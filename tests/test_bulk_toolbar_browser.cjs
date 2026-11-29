@@ -23,6 +23,30 @@ const {chromium,webkit}=require('playwright');
     assert.notEqual(await read.locator('svg path').getAttribute('d'),await unread.locator('svg path').getAttribute('d'));
     assert.equal(await unread.locator('svg circle').count(),1);
     assert.match(await page.locator('#bulk-count').textContent(),/3/);
+    const sidebarDivider=page.locator('[data-resizer="sidebar"]');
+    await sidebarDivider.press('Home');
+    const rail=page.locator('#mailbox-rail');
+    const lastRailButton=rail.locator('[data-rail-folder="favorites"]');
+    const moveFolder=toolbar.locator('#bulk-folder');
+    const iconMotion=button=>button.evaluate(node=>getComputedStyle(node.querySelector('.hover-icon-part, svg:not(:has(> .hover-icon-part))')).animationName);
+    const arrowMotion=()=>moveFolder.evaluate(node=>getComputedStyle(node.parentElement,'::after').animationName);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    for(const button of [...await rail.locator('[data-rail-folder]').all(),...await toolbar.locator('.bulk-actions button:visible').all()]) {
+      await button.hover();
+      assert.equal(await iconMotion(button),'toolbarIconNudge');
+    }
+    await moveFolder.hover();
+    assert.equal(await arrowMotion(),'toolbarIconNudge');
+    await page.evaluate(()=>setBulkOperationState(true,'正在处理',3));
+    assert.equal(await arrowMotion(),'none','The disabled move arrow stays still');
+    await page.evaluate(()=>setBulkOperationState(false));
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await arrowMotion(),'none');
+    for(const button of [lastRailButton,unread]) {
+      await button.hover();
+      assert.equal(await iconMotion(button),'none');
+    }
+    await sidebarDivider.press('ArrowRight');
     assert.notEqual(await page.locator('.reading-selection-sheet[data-depth="0"]').evaluate(n=>getComputedStyle(n).boxShadow),'none','Selection preview retains its paper depth');
     assert.equal(await page.locator('.reading-selection-sheet:visible').count(),3,'Selected messages retain their layered preview');
     assert.equal(await page.locator('.email-item.bulk-selected .mail-sender-avatar').first().evaluate(n=>getComputedStyle(n,'::after').content),'"✓"','Selected rows have an explicit check');

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '../app/web/static/app.js'), 'utf8');
+const workspace = fs.readFileSync(path.join(__dirname, '../app/web/static/workspace.js'), 'utf8');
 const onNavClick = source.slice(source.indexOf('async function onNavClick('), source.indexOf('function bindNavItems('));
 let loads = 0;
 let renders = 0;
@@ -46,5 +47,27 @@ const click = () => context.onNavClick({target:{closest:selector=>selector === '
   await click();
   assert.equal(failures, 1, 'a real failure must show retry instead of an empty mailbox');
   assert.equal(renders, 0, 'stale rows must not be filtered into the failed mailbox');
-  console.log('Inbox navigation reload and race handling passed');
+
+  let activeId = 'first';
+  let releaseActivation;
+  let reads = 0;
+  Object.assign(context, {
+    unifiedMailbox:true, unifiedReaderRevision:0, mailboxActivationQueue:Promise.resolve(),
+    allEmails:[{id:1,_account_id:'other'}],
+    activeMailAccount:()=>({id:activeId}),
+    activateMailAccount:accountId=>new Promise(resolve=>{
+      releaseActivation=()=>{activeId=accountId;resolve();};
+    }),
+    selectEmail:()=>{reads++;},
+  });
+  vm.runInContext(workspace.slice(workspace.indexOf('async function selectUnifiedEmail('),workspace.indexOf('let undoOperations')),context);
+  const read = context.selectUnifiedEmail(1, 'other');
+  while (!releaseActivation) await new Promise(resolve=>setImmediate(resolve));
+  await click();
+  const explicitSelection = context.mailboxActivationQueue.then(()=>{activeId='first';});
+  releaseActivation();
+  await Promise.all([read,explicitSelection]);
+  assert.equal(reads,0,'A delayed aggregate reader cannot reopen a message after leaving the aggregate inbox');
+  assert.equal(activeId,'first','Explicit account selection runs after any pending reader activation');
+  console.log('Inbox navigation reload, scope changes and reader race handling passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

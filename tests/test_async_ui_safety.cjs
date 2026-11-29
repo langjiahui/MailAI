@@ -85,7 +85,7 @@ async function readingRace() {
       if(options.method==='POST'){readPosts++;await waiting;return {ok:true};}
       return {id:1,is_read:0};
     }}));
-  vm.runInContext(source.slice(source.indexOf('function readSyncKey('),source.indexOf('async function selectUnifiedEmail(')),context);
+  vm.runInContext(source.slice(source.indexOf('function readSyncKey('),source.indexOf('function categoryIcon(')),context);
   await context.selectEmail(1);
   await context.selectEmail(1);
   await tick();
@@ -109,7 +109,7 @@ async function readingAbort() {
       },{once:true}));
       return Promise.resolve({id:2,is_read:1});
     }}));
-  vm.runInContext(source.slice(source.indexOf('function readSyncKey('),source.indexOf('async function selectUnifiedEmail(')),context);
+  vm.runInContext(source.slice(source.indexOf('function readSyncKey('),source.indexOf('function categoryIcon(')),context);
   const stale = context.selectEmail(1);
   await tick();
   await context.selectEmail(2);
@@ -136,7 +136,7 @@ async function rapidReadingMarksEveryClick() {
         options.signal.addEventListener('abort',()=>{const error=Error('aborted');error.name='AbortError';reject(error);},{once:true});
       });
     }}));
-  vm.runInContext(source.slice(source.indexOf('function readSyncKey('),source.indexOf('async function selectUnifiedEmail(')),context);
+  vm.runInContext(source.slice(source.indexOf('function readSyncKey('),source.indexOf('function categoryIcon(')),context);
   const selections = [];
   for (const row of rows) { selections.push(context.selectEmail(row.id)); await tick(); }
   await tick();

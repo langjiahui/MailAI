@@ -164,6 +164,7 @@ const I18N_MESSAGES = {
     'resize.sidebar': 'Resize folder pane',
     'resize.list': 'Resize mail list',
     'list.sortDesc': 'Newest first',
+    'list.sortLabel': 'Sort messages',
     'list.sortAsc': 'Oldest first',
     'list.sortScore': 'By risk score',
     'list.fetchMore': 'Sync older mail',

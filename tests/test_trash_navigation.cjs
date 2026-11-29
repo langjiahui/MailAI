@@ -13,7 +13,7 @@ for (const name of ['Trash','Deleted Items','已删除邮件','废纸篓']) {
 ctx.mailboxFolders = [{name:'Spam',flags:['\\Junk']},{name:'自定义回收站',flags:['\\Trash']}];
 assert.equal(ctx.serverFolderForRole('trash').name,'自定义回收站');
 assert.equal(ctx.serverFolderForRole('spam').name,'Spam');
-const open = src.slice(src.indexOf('async function openAccountMailbox('),src.indexOf('async function openUnifiedInbox('));
+const open = src.slice(src.indexOf('function applyInboxShortcutFilter('),src.indexOf('async function openUnifiedInbox('));
 let loadCount=0, folderLoadCount=0, syncCount=0, sidebarRenders=0, expectedMailbox='sent';
 const elements = new Map();
 const element = id => {

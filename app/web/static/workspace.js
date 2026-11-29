@@ -1,4 +1,30 @@
 /* Workspace interaction layer: preferences, task feedback and mail actions. */
+let unifiedReaderRevision = 0;
+async function selectUnifiedEmail(id, accountId) {
+  const row = allEmails.find(item => Number(item.id) === Number(id) && item._account_id === accountId);
+  if (!row) return;
+  const navigation = mailboxNavigationRevision;
+  const revision = ++unifiedReaderRevision;
+  const isCurrent = () => unifiedMailbox && navigation === mailboxNavigationRevision && revision === unifiedReaderRevision;
+  const activation = mailboxActivationQueue.then(async () => {
+    if (isCurrent() && accountId !== activeMailAccount()?.id) {
+      await activateMailAccount(accountId, {keepMailbox:true, quiet:true});
+    }
+  });
+  mailboxActivationQueue = activation.catch(() => {});
+  try { await activation; }
+  catch (err) {
+    if (isCurrent()) toast(mailaiText('无法打开该账号的邮件：') + mailaiSystemMessage(err.message), 'error');
+    return;
+  }
+  if (!isCurrent() || accountId !== activeMailAccount()?.id) return;
+  await selectEmail(id, {accountId});
+  if (isCurrent() && selectedEmailDetail && selectedEmailId === id && selectedEmailAccountId === accountId) {
+    selectedEmailDetail._account_id = accountId;
+    selectedEmailDetail._account_user = row._account_user || '';
+  }
+}
+
 let undoOperations = [];
 let operationRetry = null;
 let preferencesAccount = '';
@@ -596,8 +622,7 @@ function updateFilterChips() {
   const triggerLabel = () => count ? (mailaiT('filter.selected') || '筛选，已选 {count} 项').replace('{count}', count) : mailaiT('filter.toggle');
   mailaiBindUI(document.getElementById('btn-filter-panel'), '@aria-label', triggerLabel);
   mailaiBindUI(document.getElementById('btn-filter-panel'), 'title', triggerLabel);
-  document.getElementById('filter-chips-clear')?.classList.toggle('hidden', count === 0);
-  document.getElementById('filter-result-summary')?.classList.toggle('hidden', count === 0);
+  document.getElementById('filter-chips-clear')?.classList.toggle('hidden', count < 2);
 }
 
 let semanticPollTimer = null;
@@ -1084,12 +1109,11 @@ function initializeWorkspace() {
   filterClose.onclick = () => { filterButton.click(); filterButton.focus({preventScroll:true}); };
   const filterTools = document.querySelector('.list-workspace-tools');
   const chipHost = document.getElementById('filter-chips');
-  filterTools.insertAdjacentHTML('beforeend', '<button type="button" id="filter-chips-clear" class="hidden" data-i18n="filter.resetShort">清除</button><span id="filter-result-summary" class="hidden" role="status" aria-live="polite" aria-atomic="true"></span>');
+  filterTools.insertAdjacentHTML('beforeend', '<button type="button" id="filter-chips-clear" class="hidden" data-i18n="filter.resetShort">清除</button>');
   document.getElementById('filter-chips-clear').onclick = () => document.getElementById('btn-reset-filter').click();
   const updateFilterResult = () => {
     const text = document.getElementById('list-count').textContent;
     document.getElementById('filter-result-count').textContent = text;
-    document.getElementById('filter-result-summary').textContent = text;
   };
   new MutationObserver(updateFilterResult).observe(document.getElementById('list-count'), {childList:true, characterData:true, subtree:true});
   updateFilterResult();
@@ -1373,7 +1397,11 @@ function initializeWorkspace() {
   };
   initializeContactGroups();
   new MutationObserver(addReadingActions).observe(document.getElementById('reading-content'), {childList:true});
-  new MutationObserver(updateFilterChips).observe(document.getElementById('list-title'), {childList:true});
+  const listTitle = document.getElementById('list-title');
+  new MutationObserver(() => {
+    listTitle.title = listTitle.textContent;
+    updateFilterChips();
+  }).observe(listTitle, {childList:true});
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !document.getElementById('task-center').classList.contains('hidden')) closeTaskCenter();
     if (event.key === 'Tab') {

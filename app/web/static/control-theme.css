@@ -259,13 +259,22 @@ html[data-theme][data-theme][data-theme] body #bulk-toolbar button.bulk-trash:ho
   background:color-mix(in srgb,var(--bulk-danger) 10%,var(--desk-surface))!important;
   border-color:color-mix(in srgb,var(--bulk-danger) 30%,var(--desk-line))!important;
 }
+#bulk-toolbar .bulk-folder-control {
+  position:relative; display:grid; flex:1 1 100px; min-width:90px; margin-inline-start:auto;
+}
+#bulk-toolbar .bulk-folder-control:has(> select.hidden) { display:none; }
+#bulk-toolbar .bulk-folder-control::after {
+  content:""; position:absolute; inset-inline-end:6px; inset-block:0;
+  width:14px; height:14px; margin-block:auto; pointer-events:none;
+  background:var(--select-arrow) center / contain no-repeat;
+}
+#bulk-toolbar .bulk-folder-control:has(> select:disabled)::after { opacity:.52; }
 html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-folder {
-  flex:1 1 100px; width:auto; min-width:90px; max-width:none;
-  height:30px; min-height:30px; margin:0 0 0 auto; padding:0 22px 0 10px;
+  width:100%; min-width:0; max-width:none;
+  height:30px; min-height:30px; margin:0; padding:0 22px 0 10px;
   border:0!important; border-radius:7px;
   background-color:var(--desk-muted-surface)!important;
-  background-image:var(--select-arrow)!important;
-  background-position:right 6px center!important;
+  background-image:none!important;
   color:var(--desk-ink)!important; box-shadow:none!important;
   font-size:12px; font-weight:550;
 }
@@ -329,7 +338,8 @@ html[data-theme][data-theme][data-theme] body #bulk-toolbar.busy::after { displa
   html[data-theme][data-theme][data-theme] body #bulk-toolbar { padding-inline:8px; }
   html[data-theme][data-theme][data-theme] body #bulk-toolbar .bulk-actions { gap:2px; }
   html[data-theme][data-theme][data-theme] body #bulk-toolbar .bulk-actions button { flex-basis:30px; width:30px!important; min-width:30px!important; }
-  html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-folder { min-width:72px; font-size:11px; padding-left:7px; }
+  #bulk-toolbar .bulk-folder-control { min-width:72px; }
+  html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-folder { font-size:11px; padding-left:7px; }
 }
 @media(prefers-reduced-motion:reduce) {
   html[data-theme][data-theme][data-theme] body #bulk-toolbar :is(button,select) { transition:none!important; }
@@ -340,14 +350,15 @@ html[data-theme][data-theme][data-theme] body #bulk-toolbar.busy::after { displa
     flex-basis:auto; width:auto!important; padding-inline:4px; gap:3px;
   }
   html[data-theme][data-theme][data-theme] body #bulk-toolbar .bulk-read-action span { display:inline; font-size:11px; }
-  html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-folder { min-width:82px; padding-left:7px; }
+  #bulk-toolbar .bulk-folder-control { min-width:82px; }
+  html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-folder { padding-left:7px; }
 }
 @container mail-list-pane (328px <= width < 370px) {
   html:lang(en)[data-theme][data-theme][data-theme] body #bulk-toolbar .bulk-read-action span { display:none; }
 }
 @container mail-list-pane (max-width:280px) {
   html[data-theme][data-theme][data-theme] body #bulk-toolbar .bulk-actions { flex-wrap:wrap; }
-  html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-folder { flex-basis:100%; margin-left:0; }
+  #bulk-toolbar .bulk-folder-control { flex-basis:100%; margin-inline-start:0; }
 }
 @media(pointer:coarse) {
   html[data-theme][data-theme][data-theme] body #bulk-toolbar button { height:40px!important; min-height:40px!important; }
