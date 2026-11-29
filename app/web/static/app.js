@@ -121,6 +121,7 @@ let mailboxActivationQueue = Promise.resolve();
 let mailboxTransitionTimer = 0;
 let mailboxTransitionStartedAt = 0;
 const SERVER_FOLDER_VISIBILITY_KEY = 'mailai.preferences.showServerFolders.v1';
+const MAILBOX_SCOPE_KEY = 'mailai.mailbox.scope';
 
 function serverFoldersVisible() {
   try { return localStorage.getItem(SERVER_FOLDER_VISIBILITY_KEY) === 'true'; }
@@ -129,7 +130,9 @@ function serverFoldersVisible() {
 
 function applyServerFolderVisibility() {
   const visible = serverFoldersVisible();
-  document.getElementById('server-folder-group')?.classList.toggle('hidden', !visible);
+  const group = document.getElementById('server-folder-group');
+  group?.classList.toggle('hidden', !visible);
+  group?.classList.toggle('mailbox-unified', unifiedMailbox);
   const control = document.getElementById('show-server-folders');
   if (control) control.checked = visible;
   return visible;
@@ -3522,6 +3525,7 @@ function hideDashboard() {
 // ===== 筛选与排序 =====
 function applyFilters({silent = false, paged = false} = {}) {
   updateFilterSummary();
+  window.mailaiMailboxRail?.sync();
   if (!paged && window.mailaiMailboxStore?.filterChanged()) return;
   renderMailSearchStatus();
   document.getElementById('list-footer').classList.toggle('hidden', Boolean(specialMailbox || currentFilter.search));
@@ -4871,21 +4875,6 @@ async function selectEmail(id, options = {}) {
   }
 }
 
-async function selectUnifiedEmail(id, accountId) {
-  const row = allEmails.find(item => Number(item.id) === Number(id) && item._account_id === accountId);
-  if (!row) return;
-  if (accountId && accountId !== activeMailAccount()?.id) {
-    try { await activateMailAccount(accountId, {keepMailbox:true, quiet:true}); }
-    catch (err) { toast(mailaiText('无法打开该账号的邮件：') + mailaiSystemMessage(err.message), 'error'); return; }
-  }
-  if (accountId && accountId !== activeMailAccount()?.id) return;
-  await selectEmail(id, {accountId});
-  if (selectedEmailDetail && selectedEmailId === id && selectedEmailAccountId === accountId) {
-    selectedEmailDetail._account_id = accountId;
-    selectedEmailDetail._account_user = row._account_user || '';
-  }
-}
-
 function categoryIcon(category) {
   const c = String(category || '');
   let path;
@@ -5273,6 +5262,7 @@ function mergeAccountSyncState(accountId, state) {
 
 function renderSidebarAccounts() {
   window.mailaiMailboxRail?.sync();
+  applyServerFolderVisibility();
   if (typeof updateWorkspaceToolScope === 'function') updateWorkspaceToolScope();
   const accounts = _systemConfig?.accounts || [];
   const pausedControl = document.getElementById('auto-sync-paused');
@@ -5298,7 +5288,7 @@ function renderSidebarAccounts() {
   primary?.classList.toggle('hidden', multiple);
   if (!host || !multiple) return;
   const inboxTotal = accounts.reduce((sum, account) => sum + Number(account.inbox || 0), 0);
-  host.innerHTML = `<button type="button" class="nav-item unified-inbox-button ${unifiedMailbox ? 'active' : ''}" data-account-action="unified">
+  host.innerHTML = `<button type="button" class="nav-item unified-inbox-button ${unifiedMailbox ? 'active' : ''}" data-account-action="unified"${unifiedMailbox ? ' aria-current="page"' : ''}>
     <span class="icon"><svg viewBox="0 0 20 20"><path d="M3 5h14v11H3zM3 6l7 5 7-5"/></svg></span><span>${mailaiT('list.allInboxes') || '所有收件箱'}</span><span class="count">${inboxTotal}</span></button>` + orderedSidebarAccounts(accounts).map((account, index) => {
       const selectedAccount = selectedMailboxAccountId === account.id && !unifiedMailbox;
       const collapsed = localStorage.getItem('collapsed:' + account.id) === '1';
@@ -5445,7 +5435,26 @@ function finishMailboxTransition(revision, {immediate = false} = {}) {
   }, remaining);
 }
 
-async function openAccountMailbox(accountId, mailbox, {fromStart = false} = {}) {
+function applyInboxShortcutFilter(unread) {
+  if (unread === undefined) return;
+  currentFilter.unread = unread;
+  document.getElementById('filter-unread').checked = unread;
+  if (!unread) return;
+  currentFilter.days = 9999; currentFilter.priority = ''; currentFilter.domain = ''; currentFilter.attachments = false;
+  setSegmentedFilter('filter-days', '9999');
+  setSegmentedFilter('filter-priority', '');
+  document.getElementById('filter-domain').value = '';
+  document.getElementById('filter-attachments').checked = false;
+}
+
+function rememberMailboxScope(accountId) {
+  try {
+    if (accountId) sessionStorage.setItem(MAILBOX_SCOPE_KEY, accountId);
+    else sessionStorage.removeItem(MAILBOX_SCOPE_KEY);
+  } catch (_) {}
+}
+
+async function openAccountMailbox(accountId, mailbox, {fromStart = false, unread} = {}) {
   if (bulkOperationActive) return toast(mailaiText('批量操作正在执行，请稍候'), 'warn');
   const navigationRevision = ++mailboxNavigationRevision;
   beginMailboxTransition(navigationRevision, `${{get inbox() { return mailaiText('收件箱'); },get sent() { return mailaiText('已发送'); },get drafts() { return mailaiText('草稿箱'); },get favorites() { return mailaiText('我的收藏'); },get trash() { return mailaiText('已删除'); },get local_archive() { return mailaiText('本地归档'); }}[mailbox] || mailbox} · ${(_systemConfig?.accounts || []).find(item => item.id === accountId)?.user || ''}`);
@@ -5485,10 +5494,12 @@ async function openAccountMailbox(accountId, mailbox, {fromStart = false} = {}) 
     throw err;
   }
   if (navigationRevision !== mailboxNavigationRevision || activeMailAccount()?.id !== accountId) return;
+  rememberMailboxScope(accountId);
   currentFilter.search = ''; searchResults = null; advanceMailSearchRevision(); clearTimeout(globalSearchTimer);
   document.getElementById('global-search').value = '';
   currentFilter.verdict = ''; currentFilter.category = ''; currentFilter.mailTags = [];
   if (currentFilter.days !== 9999) { currentFilter.days = 9999; setSegmentedFilter('filter-days', '9999'); }
+  applyInboxShortcutFilter(unread);
   if (mailbox === 'trash') {
     await openTrashMailbox({resetPane:false, transitionRevision:navigationRevision});
     return;
@@ -5554,15 +5565,17 @@ async function openTrashMailbox({resetPane = true, transitionRevision = 0} = {})
   if (folder && isCurrent()) await loadData();
 }
 
-async function openUnifiedInbox() {
+async function openUnifiedInbox({unread} = {}) {
   if (bulkOperationActive) return toast(mailaiText('批量操作正在执行，请稍候'), 'warn');
   const navigationRevision = ++mailboxNavigationRevision;
   beginMailboxTransition(navigationRevision, mailaiT('list.allInboxes') || '所有收件箱');
   resetReadingPane(); clearMailSelection();
   unifiedMailbox = true; selectedMailboxAccountId = '';
-  updateActiveNav(); renderSidebarAccounts(); // 乐观高亮，不等加载完成
+  rememberMailboxScope('');
   specialMailbox = ''; currentServerFolder = '';
   currentFilter.status = ''; currentFilter.verdict = ''; currentFilter.category = ''; currentFilter.mailTags = [];
+  applyInboxShortcutFilter(unread);
+  updateActiveNav(); renderSidebarAccounts(); // 乐观高亮，不等加载完成
   currentFilter.search = ''; searchResults = null; advanceMailSearchRevision(); clearTimeout(globalSearchTimer);
   document.getElementById('global-search').value = '';
   const options = {fromStart: true};
@@ -6050,6 +6063,14 @@ async function showInterruptedAppUpdateOutcome() {
 
 async function loadSystemConfig(prefetched=null) {
   const data = prefetched || await api('/api/system/config');
+  let restoredAccount;
+  if (!_systemConfig && !selectedMailboxAccountId && !unifiedMailbox) {
+    try {
+      const savedAccountId = sessionStorage.getItem(MAILBOX_SCOPE_KEY);
+      restoredAccount = data.accounts?.find(account => account.id === savedAccountId && account.credential_available && !account.credential_authorization_required);
+    } catch (_) {}
+    if (restoredAccount) browsingAccountId = restoredAccount.id;
+  }
   if (data.accounts?.some(account => account.id === browsingAccountId)) {
     data.accounts.forEach(account => { account.active = account.id === browsingAccountId; });
     data.mail.user = data.accounts.find(account => account.active).user;
@@ -6082,7 +6103,17 @@ async function loadSystemConfig(prefetched=null) {
   mailStatus.className = `connection-status ${mail.logged_in ? 'connected' : ''}`;
   const accountsHost = document.getElementById('saved-accounts');
   const accounts = data.accounts || [];
-  if (accounts.length > 1 && !selectedMailboxAccountId && !specialMailbox && !currentServerFolder && !currentFilter.status) unifiedMailbox = true;
+  const defaultMailbox = !selectedMailboxAccountId && !specialMailbox && !currentServerFolder && !currentFilter.status;
+  if (restoredAccount && defaultMailbox) {
+    selectedMailboxAccountId = restoredAccount.id;
+    currentFilter.status = 'inbox';
+  } else if (accounts.length < 2) {
+    if (accounts.length === 1 && (defaultMailbox || unifiedMailbox)) {
+      selectedMailboxAccountId = accounts[0].id;
+      currentFilter.status = 'inbox';
+    }
+    unifiedMailbox = false;
+  } else if (defaultMailbox) unifiedMailbox = true;
   renderSidebarAccounts();
   if (!accounts.some(account => account.id === selectedManagedAccountId)) {
     selectedManagedAccountId = (accounts.find(account => account.active) || accounts[0] || {}).id || '';
@@ -8020,6 +8051,7 @@ async function loadMailboxFolders({quiet = false, force = false} = {}) {
   if (mailboxFoldersAccountId !== accountId) {
     mailboxFolders = [];
     mailboxFoldersAccountId = accountId;
+    document.getElementById('server-folder-nav').innerHTML = '<small data-i18n="side.loading">正在读取…</small>';
   }
   try {
     const cache = loadMailboxFolders.cache ||= new Map();
@@ -8057,6 +8089,10 @@ async function loadMailboxFolders({quiet = false, force = false} = {}) {
 }
 
 async function loadServerFolder(folder, {transitionRevision = 0} = {}) {
+  if (unifiedMailbox) {
+    if (transitionRevision) finishMailboxTransition(transitionRevision);
+    return toast(mailaiText('请先选择邮箱账号。'), 'warn');
+  }
   if (!transitionRevision) {
     transitionRevision = ++mailboxNavigationRevision;
     beginMailboxTransition(transitionRevision, folder);
@@ -8064,7 +8100,8 @@ async function loadServerFolder(folder, {transitionRevision = 0} = {}) {
   resetReadingPane();
   const revision = ++mailLoadRevision;
   const isCurrent = () => revision === mailLoadRevision && transitionRevision === mailboxNavigationRevision && currentServerFolder === folder;
-  currentServerFolder = folder; specialMailbox = '';
+  currentServerFolder = folder; specialMailbox = ''; unifiedMailbox = false;
+  selectedMailboxAccountId = activeMailAccount()?.id || '';
   currentFilter.status = ''; currentFilter.verdict = ''; currentFilter.category = ''; currentFilter.mailTags = []; currentFilter.search = '';
   currentFilter.priority = ''; currentFilter.domain = ''; currentFilter.attachments = false;
   searchResults = null; advanceMailSearchRevision(); clearTimeout(globalSearchTimer);
@@ -8074,6 +8111,7 @@ async function loadServerFolder(folder, {transitionRevision = 0} = {}) {
   document.getElementById('filter-attachments').checked = false;
   currentFilter.unread = false; document.getElementById('filter-unread').checked = false;
   document.getElementById('global-search').value = '';
+  updateActiveNav(); renderSidebarAccounts();
   document.querySelectorAll('[data-server-folder]').forEach(button => button.classList.toggle('active', button.dataset.serverFolder === folder));
   mailaiBindUI(document.getElementById('list-title'), "textContent", () => (serverFolderForRole('spam')?.name === folder
     ? (mailaiT('side.spam') || '垃圾邮件') : serverFolderForRole('quarantine')?.name === folder ? (mailaiT('side.quarantine') || '隔离区') : folder));
@@ -8095,6 +8133,7 @@ document.getElementById('server-folder-nav').addEventListener('click', event => 
   const button = event.target.closest('[data-server-folder]'); if (button) loadServerFolder(button.dataset.serverFolder);
 });
 document.getElementById('btn-create-folder').addEventListener('click', async () => {
+  if (unifiedMailbox) return toast(mailaiText('请先选择邮箱账号。'), 'warn');
   const accountId = activeMailAccount()?.id;
   const name = (await mailaiAsk({get title() { return mailaiText('新建邮箱文件夹'); }, get label() { return mailaiText('文件夹名称'); }, get message() { return mailaiText('将在当前邮箱服务器创建，可在其他邮件客户端同步看到。'); }, value:'', get confirmText() { return mailaiText('创建文件夹'); }}))?.trim(); if (!name) return;
   try { await api('/api/mail/folders', {accountId,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})}); toast(mailaiText('文件夹已创建'), 'success'); await loadMailboxFolders({force:true}); }
@@ -9712,8 +9751,8 @@ document.getElementById('account-mailbox-nav').addEventListener('click', event =
   const button = event.target.closest('[data-account-action]');
   if (!button) return;
   const action = button.dataset.accountAction;
-  if (action === 'unified') openUnifiedInbox().catch(err => toast(mailaiText('加载所有收件箱失败：') + mailaiSystemMessage(err.message), 'error'));
-  else openAccountMailbox(button.dataset.accountId, action, {fromStart: action === 'inbox'}).catch(err => toast(mailaiText('打开邮箱失败：') + mailaiSystemMessage(err.message), 'error'));
+  if (action === 'unified') openUnifiedInbox({unread:false}).catch(err => toast(mailaiText('加载所有收件箱失败：') + mailaiSystemMessage(err.message), 'error'));
+  else openAccountMailbox(button.dataset.accountId, action, {fromStart:action === 'inbox', unread:false}).catch(err => toast(mailaiText('打开邮箱失败：') + mailaiSystemMessage(err.message), 'error'));
 });
 document.getElementById('compose-from').addEventListener('change', async event => {
   const accountId = event.target.value;

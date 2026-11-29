@@ -1,17 +1,18 @@
-/* Compact two-row list heading: identity first, quiet actions underneath. */
+/* Keep the mailbox, result count and controls on one line. */
 .list-header {
   display:flex;
   align-items:center;
   justify-content:space-between;
   height:auto;
   min-height:44px;
-  gap:10px;
-  padding:8px 14px 3px;
+  gap:8px;
+  padding:7px 14px;
 }
 .list-header .list-title {
   display:flex;
   align-items:baseline;
-  gap:8px;
+  flex:1 1 auto;
+  gap:6px;
   min-width:0;
   line-height:1.4;
 }
@@ -21,19 +22,17 @@
   text-overflow:ellipsis;
   white-space:nowrap;
 }
-.list-header .list-count {
-  flex:0 1 auto;
-  min-width:0;
-  max-width:130px;
-  overflow:hidden;
-  text-overflow:ellipsis;
+html[data-theme] body .list-header .list-count {
+  flex:none;
   white-space:nowrap;
   padding:0;
   background:transparent!important;
   color:var(--desk-muted)!important;
   font-size:11px;
   font-weight:500;
+  font-variant-numeric:tabular-nums;
 }
+.list-pane.filters-open .list-header .list-count { visibility:hidden; }
 .list-header .list-sort { flex:none; }
 html[data-theme] body .list-header .list-sort select {
   max-width:132px;
@@ -143,8 +142,47 @@ html[data-theme] body .list-workspace-tools {
 @container mail-list-pane (max-width:360px) {
   .list-header { padding-inline:12px; gap:6px; }
   .list-header .list-title { gap:5px; }
-  .list-header .list-count { max-width:65px; font-size:10px; }
+  html[data-theme] body .list-header .list-count { font-size:10px; }
   html[data-theme] body .list-header .list-sort select { max-width:124px; }
+}
+
+@container mail-list-pane (max-width:330px) {
+  .list-header .list-sort-control {
+    position:relative;
+    display:grid;
+    place-items:center;
+    width:32px;
+    height:32px;
+    overflow:hidden;
+    border-radius:8px;
+    color:var(--desk-muted);
+    background:var(--desk-muted-surface);
+  }
+  .list-header .list-sort-control::before {
+    content:"";
+    width:18px;
+    height:18px;
+    background:currentColor;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 16V4m-3 3 3-3 3 3m4 9V4m-3 9 3 3 3-3'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  html[data-theme] body .list-header .list-sort-control select {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    min-width:0;
+    padding:0;
+    opacity:0;
+    cursor:pointer;
+  }
+  .list-header .list-sort-control:hover {
+    color:var(--desk-accent);
+    background:var(--desk-selected);
+  }
+  .list-header .list-sort-control:has(select:focus-visible) {
+    outline:2px solid var(--desk-accent);
+    outline-offset:1px;
+  }
 }
 
 /* Keep the history controls as a quiet part of the list pane, without rules
@@ -253,10 +291,7 @@ html[data-theme] body .list-workspace-tools #filter-chips button {
  overflow:hidden; overflow-wrap:anywhere;
 }
 
-/* Preserve readable labels when the pane narrows or task status grows. */
-.list-header .list-title { flex:1 1 auto; flex-wrap:wrap; gap:2px 8px; }
-.list-header #list-title { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
-.list-header .list-count { flex:none; max-width:none; overflow:visible; white-space:nowrap; }
+/* Preserve readable labels when task status grows. */
 html[data-theme] body .list-workspace-tools { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
 .list-workspace-tools #btn-filter-panel { flex:none; }
 .list-workspace-tools #filter-chips { flex:1 1 90px; min-width:90px; }

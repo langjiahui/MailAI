@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.11.2**
+当前版本：**v2026.11.3**
 
-本次更新：邮箱侧栏可手动拖成图标栏，记住栏宽与收起状态，并支持邮件列表、阅读区和小邮并排。统一分隔线的渐隐样式。已发送支持优先在本地删除，发送失败的记录和等待服务器副本同步的记录也可删除和撤销。[发布说明](https://github.com/langjiahui/MailAI/blob/v2026.11.2/docs/发布-v2026.11.2-可拖动邮箱栏与已发送本地优先删除.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：收起邮箱侧栏后可直接打开常用文件夹、筛选未读和分类，并从左下角头像切换邮箱。在所有收件箱里打开某个账号的邮件时，列表会保留当前范围。需先选邮箱的入口会在图标旁弹出选择菜单，同时优化窄栏列表头和批量工具提示。[发布说明](https://github.com/langjiahui/MailAI/blob/v2026.11.3/docs/发布-v2026.11.3-邮箱侧栏与多账号导航.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

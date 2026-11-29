@@ -1,8 +1,10 @@
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
   "rail.navigation": ["邮箱快捷导航", "Mailbox shortcuts"],
-  "rail.folders": ["邮箱与文件夹", "Accounts and folders"],
-  "rail.assistant": ["小邮", "Xiaoyou"],
+  "rail.customCategories": ["自定义分类", "Custom categories"],
+  "rail.labelsUnavailable": ["请在收件箱或其他邮件文件夹中使用自定义分类。", "Use custom categories from the inbox or another mail folder."],
+  "rail.serverScope": ["选择一个邮箱后可查看它的服务器文件夹。", "Choose a mailbox to view its server folders."],
+  "rail.resizeHint": ["向左拖动收起，向右拖动展开", "Drag left to collapse or right to expand"],
   "rail.resizeHelp": ["向左拖动收为图标，向右拖动展开。也可用左右方向键。", "Drag left to collapse to icons and right to expand. You can also use the left and right arrow keys."],
   "sent.removeLocal": ["已从本机移除 {0} 封，可撤销", "Removed {0} from this device. You can undo this."],
   "sync.background": ["后台同步中", "Syncing in background"],
@@ -16641,6 +16643,7 @@ const MAILAI_I18N_CHINESE = {
   "filter.clear": "全部清除",
   "resize.sidebar": "调整文件夹栏宽度",
   "list.sortDesc": "按时间倒序",
+  "list.sortLabel": "排序",
   "list.sortAsc": "按时间正序",
   "list.sortScore": "按风险分",
   "bulk.actionsAria": "批量邮件操作",

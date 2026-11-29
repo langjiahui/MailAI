@@ -235,7 +235,12 @@ def main():
     class FakeMail:
         def __enter__(self): return self
         def __exit__(self,*args): pass
-        def list_mailboxes(self): return [dict(name=name,flags=[flag],messages=12 if name=='INBOX' else 0,selectable=True) for name,flag in [('INBOX','\\Inbox'),('Sent','\\Sent'),('Drafts','\\Drafts'),('Trash','\\Trash')]]
+        def list_mailboxes(self):
+            folders = [dict(name=name,flags=[flag],messages=12 if name=='INBOX' else 0,selectable=True)
+                       for name,flag in [('INBOX','\\Inbox'),('Sent','\\Sent'),('Drafts','\\Drafts'),('Trash','\\Trash')]]
+            if persistent:
+                folders.append(dict(name='项目周报', flags=[], messages=0, selectable=True))
+            return folders
         def set_seen(self,*args): pass
         def set_flagged(self,*args): pass
         def move(self,uid,folder,target): return uid+1000
