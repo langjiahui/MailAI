@@ -175,8 +175,12 @@ async function contrast(locator, minimum = 4.5) {
     assert.equal(await filters.getAttribute('aria-expanded'), 'true');
     assert(Math.max(...(await contrast(filters)).background) < 80, 'expanded list filter keeps the theme surface');
     await filters.click();
-    // This legacy sidebar control can be hidden in the multi-account layout.
-    await page.evaluate(() => document.getElementById('server-folder-group').classList.remove('hidden'));
+    // Server folders are scoped to the selected mailbox.
+    await page.locator('#account-mailbox-nav .sidebar-account-head').first().click();
+    await page.evaluate(() => {
+      localStorage.setItem(SERVER_FOLDER_VISIBILITY_KEY, 'true');
+      applyServerFolderVisibility();
+    });
     const folder = page.locator('#btn-create-folder');
     await contrast(folder, 3);
     await folder.hover();

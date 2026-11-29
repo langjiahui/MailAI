@@ -87,6 +87,10 @@ function syncMailboxRail() {
   avatar.hidden = !account;
   if (account) {
     const image = avatar.querySelector('[data-rail-account-mark]');
+    const identity = image.parentElement;
+    identity.classList.toggle('sidebar-account-avatar', !showAllInboxes);
+    if (showAllInboxes) identity.removeAttribute('data-avatar-tone');
+    else identity.dataset.avatarTone = mailAvatarTone('', account.user);
     image.hidden = showAllInboxes;
     avatar.querySelector('[data-rail-all-mark]').toggleAttribute('hidden', !showAllInboxes);
     const mark = accountMark(account);
@@ -202,7 +206,7 @@ function initPaneResizers() {
         : mailboxRailText('tabs.account'));
       const currentMark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-9"/></svg>';
       const allInboxes = accounts.length > 1 && !action ? `<button type="button" data-rail-all-inboxes${showAllInboxes ? ' aria-current="true"' : ''}>
-        <span class="sidebar-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13.5 6.5 5h11l2.5 8.5V19H4zm0 0h5l1.5 2h3l1.5-2h5"/></svg></span>
+        <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13.5 6.5 5h11l2.5 8.5V19H4zm0 0h5l1.5 2h3l1.5-2h5"/></svg></span>
         <span class="rail-account-identity" data-i18n="list.allInboxes">${mailboxRailText('list.allInboxes')}</span>
         ${showAllInboxes ? currentMark : ''}
       </button>` : '';
@@ -210,7 +214,7 @@ function initPaneResizers() {
         const alias = localStorage.getItem('alias:' + account.id);
         const isCurrent = account.active && !showAllInboxes;
         return `<button type="button" data-rail-account-id="${esc(account.id)}"${isCurrent ? ' aria-current="true"' : ''}>
-          <span class="sidebar-account-avatar" aria-hidden="true">${esc(accountMark(account))}</span>
+          <span class="rail-account-avatar sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}" aria-hidden="true">${esc(accountMark(account))}</span>
           <span class="rail-account-identity">${alias ? `<strong>${esc(alias)}</strong>` : ''}<span>${esc(account.user)}</span></span>
           ${isCurrent ? currentMark : ''}
         </button>`;

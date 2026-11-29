@@ -38,6 +38,9 @@ const {chromium,webkit}=require('playwright');const assert=require('node:assert/
  await page.locator('[data-remove-filter="unread"]').click();
  await page.waitForFunction(() => unifiedMailbox && !currentFilter.unread);
  await page.locator('#mailbox-transition').waitFor({state:'hidden'});
+ // The shared browser fixture persists sidebar preferences across tests.
+ await page.locator('[data-resizer="sidebar"]').press('End');
+ assert(await page.locator('#mailbox-sidebar').isVisible());
  await page.evaluate(() => setI18nLanguage('zh-CN'));
  await page.evaluate(()=>{currentFilter.status='inbox';currentFilter.verdict='clean';unifiedMailbox=false;updateListTitle(200);updateFilterChips();document.getElementById('btn-task-center').textContent='任务与发件箱 · 1 项进行中';});
  for(const theme of ['light','dark'])for(const width of [280,310,380,480]){
