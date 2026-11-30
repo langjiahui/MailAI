@@ -5,7 +5,39 @@ const SIDEBAR_COMPACT_KEY = 'mailai.workspace.sidebarCompact.v1';
 const SIDEBAR_RAIL_WIDTH = 56;
 const SIDEBAR_MIN_WIDTH = 180;
 const SIDEBAR_SNAP_WIDTH = 126;
-const SIDEBAR_SNAP_MS = 160;
+const pendingPanePreferences = new Map();
+let paneSaveFrame = 0;
+
+function savePanePreferences(leaving = false) {
+  cancelAnimationFrame(paneSaveFrame);
+  paneSaveFrame = 0;
+  const entries = [...pendingPanePreferences].filter(([key, value]) => localStorage.getItem(key) !== value);
+  if (entries.length) {
+    if (window.mailaiSaveUIPreferences) window.mailaiSaveUIPreferences(Object.fromEntries(entries), leaving);
+    else for (const [key, value] of entries) {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }
+  }
+  pendingPanePreferences.clear();
+}
+
+function schedulePanePreferenceSave() {
+  if (paneSaveFrame || !pendingPanePreferences.size) return;
+  // Let the committed layout paint before making a synchronous disk-backed save.
+  paneSaveFrame = requestAnimationFrame(() => {
+    paneSaveFrame = requestAnimationFrame(() => {
+      paneSaveFrame = 0;
+      if (!document.querySelector('.layout.pane-resize-preview')) savePanePreferences();
+    });
+  });
+}
+
+function endPaneResizePreview(layout) {
+  layout.classList.remove('pane-resize-preview');
+  schedulePanePreferenceSave();
+  window.dispatchEvent(new Event('mailai:pane-resize-end'));
+}
 
 function paneSizePreferenceKey() {
   return document.body.dataset.mailListView === 'table' ? 'mailai.workspace.tablePaneSizes.v1' : PANE_SIZE_KEY;
@@ -104,6 +136,7 @@ function syncMailboxRail() {
   for (const button of rail.querySelectorAll('[data-rail-folder]')) {
     const folder = button.dataset.railFolder;
     const allInboxes = folder === 'inbox' && showAllInboxes;
+    if (folder === 'inbox') button.toggleAttribute('data-inbox-unified', allInboxes);
     const label = allInboxes ? mailboxRailText('list.allInboxes') : railFolderLabel(folder);
     const suffix = allInboxes ? '' : showAllInboxes ? (folder === 'unread' ? mailboxRailText('list.allInboxes') : chooseRailMailboxLabel()) : account?.user;
     setMailboxRailLabel(button, suffix ? `${label} · ${suffix}` : label);
@@ -136,7 +169,7 @@ function initPaneResizers() {
   const accountList = document.getElementById('mailbox-rail-account-list');
   let compact = localStorage.getItem(SIDEBAR_COMPACT_KEY) === '1';
   let cancelDrag;
-  let finishSidebarSnap;
+  let sidebarSnap;
   let facet, facetOpenTimer, facetCloseTimer;
   let accountAction = null;
   const renderCompact = value => layout.classList.toggle('sidebar-compact', value);
@@ -206,7 +239,7 @@ function initPaneResizers() {
         : mailboxRailText('tabs.account'));
       const currentMark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-9"/></svg>';
       const allInboxes = accounts.length > 1 && !action ? `<button type="button" data-rail-all-inboxes${showAllInboxes ? ' aria-current="true"' : ''}>
-        <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13.5 6.5 5h11l2.5 8.5V19H4zm0 0h5l1.5 2h3l1.5-2h5"/></svg></span>
+        <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#mailbox-icon-all-inboxes"/></svg></span>
         <span class="rail-account-identity" data-i18n="list.allInboxes">${mailboxRailText('list.allInboxes')}</span>
         ${showAllInboxes ? currentMark : ''}
       </button>` : '';
@@ -228,13 +261,19 @@ function initPaneResizers() {
   renderCompact(compact);
   let preferredSizes = readPaneSizes();
   let sizes = applyPaneSizes(preferredSizes);
+  window.addEventListener('pagehide', () => {
+    sidebarSnap?.finish();
+    savePanePreferences(true);
+  });
   const commit = (preferred, collapsed, preferenceKey = paneSizePreferenceKey()) => {
-    if (compact !== collapsed) localStorage.setItem(SIDEBAR_COMPACT_KEY, collapsed ? '1' : '0');
+    if (compact !== collapsed) pendingPanePreferences.set(SIDEBAR_COMPACT_KEY, collapsed ? '1' : '0');
+    if (preferred.sidebar !== preferredSizes.sidebar || preferred.list !== preferredSizes.list)
+      pendingPanePreferences.set(preferenceKey, JSON.stringify(preferred));
     compact = collapsed;
     renderCompact(compact);
     preferredSizes = preferred;
     sizes = applyPaneSizes(preferredSizes);
-    localStorage.setItem(preferenceKey, JSON.stringify(preferred));
+    schedulePanePreferenceSave();
     if (!compact) {
       closeFacet();
       setAccountsOpen(false);
@@ -250,30 +289,35 @@ function initPaneResizers() {
     rail.inert = sidebar.inert = active;
     if (!active) layout.style.removeProperty('--sidebar-rail-opacity');
   };
-  const settleSidebar = (preferred, collapsed, totalWidth) => {
+  const settleSidebar = (preferred, collapsed, totalWidth, preferenceKey = paneSizePreferenceKey()) => {
     const start = sizes.sidebar;
     const target = constrainPaneSizes(preferred, totalWidth, collapsed ? 'compact' : 'expanded').sidebar;
-    const preferenceKey = paneSizePreferenceKey();
+    const distance = Math.abs(target - start);
     let frame;
-    const finish = () => {
+    const pause = () => {
       cancelAnimationFrame(frame);
-      finishSidebarSnap = null;
+      sidebarSnap = null;
+    };
+    const finish = () => {
+      pause();
       setSidebarPreview(false);
       commit(preferred, collapsed, preferenceKey);
+      endPaneResizePreview(layout);
     };
-    if (start === target || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (distance <= 4 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       finish();
       return;
     }
+    const duration = Math.min(140, 60 + distance);
     const startTime = performance.now();
     const animate = now => {
-      const progress = Math.max(0, Math.min(1, (now - startTime) / SIDEBAR_SNAP_MS));
+      const progress = Math.max(0, Math.min(1, (now - startTime) / duration));
       if (progress === 1) { finish(); return; }
       const width = target + (start - target) * (1 - progress) ** 3;
       sizes = applyPaneSizes({...preferredSizes, sidebar:width}, totalWidth, 'preview');
       frame = requestAnimationFrame(animate);
     };
-    finishSidebarSnap = finish;
+    sidebarSnap = {finish, pause, preferred, collapsed, preferenceKey};
     frame = requestAnimationFrame(animate);
   };
   accountToggle.onclick = () => {
@@ -368,9 +412,12 @@ function initPaneResizers() {
     handle.setAttribute('aria-valuemin', isSidebar ? String(SIDEBAR_RAIL_WIDTH) : '300');
     handle.setAttribute('aria-valuemax', kind === 'sidebar' ? '380' : '720');
     handle.addEventListener('pointerdown', event => {
-      if (window.innerWidth <= 1024 || event.button !== 0 || cancelDrag) return;
+      if (window.innerWidth <= 1024 || event.button !== 0 || !event.isPrimary || cancelDrag ||
+          document.body.classList.contains('assistant-width-adjusting')) return;
       event.preventDefault();
-      finishSidebarSnap?.();
+      const interruptedSnap = isSidebar ? sidebarSnap : null;
+      if (interruptedSnap) interruptedSnap.pause();
+      else sidebarSnap?.finish();
       handle.focus({preventScroll:true});
       const startX = event.clientX;
       const startWidth = sizes[kind];
@@ -387,8 +434,9 @@ function initPaneResizers() {
       };
       handle.setPointerCapture(event.pointerId);
       handle.classList.add('dragging'); document.body.classList.add('pane-resizing');
+      layout.classList.add('pane-resize-preview');
       if (isSidebar) {
-        setSidebarPreview(true);
+        if (!interruptedSnap) setSidebarPreview(true);
         flush();
       }
       const move = moveEvent => {
@@ -412,10 +460,16 @@ function initPaneResizers() {
             const keepWidth = collapsed || (compact && sizes.sidebar < SIDEBAR_MIN_WIDTH);
             const preferred = keepWidth ? preferredSizes : {...preferredSizes, sidebar:Math.max(SIDEBAR_MIN_WIDTH, sizes.sidebar)};
             settleSidebar(preferred, collapsed, totalWidth);
-          } else commit({...preferredSizes, list:sizes.list}, compact);
+          } else {
+            commit({...preferredSizes, list:sizes.list}, compact);
+            endPaneResizePreview(layout);
+          }
+        } else if (save && interruptedSnap) {
+          settleSidebar(interruptedSnap.preferred, interruptedSnap.collapsed, totalWidth, interruptedSnap.preferenceKey);
         } else {
           if (isSidebar) setSidebarPreview(false);
           sizes = applyPaneSizes(preferredSizes);
+          endPaneResizePreview(layout);
         }
         handle.classList.remove('snap-ready');
       };
@@ -432,7 +486,7 @@ function initPaneResizers() {
       handle.addEventListener('lostpointercapture', end);
     });
     handle.addEventListener('dblclick', () => {
-      finishSidebarSnap?.();
+      sidebarSnap?.finish();
       commit({...preferredSizes, [kind]:currentPaneDefaults()[kind]}, isSidebar ? false : compact);
       toast(mailaiText('已恢复默认栏宽'), 'success');
     });
@@ -440,7 +494,7 @@ function initPaneResizers() {
       if (cancelDrag || (!['ArrowLeft','ArrowRight'].includes(event.key) &&
           !(isSidebar && ['Home','End','Enter'].includes(event.key)))) return;
       event.preventDefault();
-      finishSidebarSnap?.();
+      sidebarSnap?.finish();
       const width = sizes[kind] + (event.key === 'ArrowRight' ? 16 : -16);
       if (!isSidebar) commit({...preferredSizes, list:Math.max(300, Math.min(720,width))}, compact);
       else if (event.key === 'Home' || event.key === 'Enter' && !compact || event.key === 'ArrowLeft' && width < SIDEBAR_MIN_WIDTH)
@@ -451,14 +505,15 @@ function initPaneResizers() {
   });
   window.addEventListener('mailai:list-view-changed', () => {
     cancelDrag?.();
-    finishSidebarSnap?.();
-    preferredSizes = readPaneSizes();
+    sidebarSnap?.finish();
+    const pending = pendingPanePreferences.get(paneSizePreferenceKey());
+    preferredSizes = pending ? JSON.parse(pending) : readPaneSizes();
     sizes = applyPaneSizes(preferredSizes);
   });
   window.addEventListener('blur', () => cancelDrag?.());
   window.addEventListener('resize', () => {
     cancelDrag?.();
-    finishSidebarSnap?.();
+    sidebarSnap?.finish();
     if (innerWidth <= 1024) {
       closeFacet();
       setAccountsOpen(false);

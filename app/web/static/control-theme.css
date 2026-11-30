@@ -242,11 +242,13 @@ html[data-theme][data-theme][data-theme] body #bulk-toolbar button {
   background:transparent!important;
   color:var(--desk-ink)!important;
   box-shadow:none!important; transform:none!important;
-  transition:background-color .14s ease,border-color .14s ease;
 }
-html[data-theme][data-theme][data-theme] body #bulk-toolbar button:hover:not(:disabled) {
+html[data-theme][data-theme][data-theme] body #bulk-toolbar button:hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
   background:var(--bulk-hover)!important;
   border-color:var(--desk-line)!important;
+}
+html[data-theme][data-theme][data-theme] body #bulk-toolbar .bulk-actions button:hover:not(:disabled,.bulk-trash,[aria-disabled="true"],[aria-busy="true"]) {
+  color:color-mix(in srgb,var(--desk-accent) 55%,var(--desk-ink))!important;
 }
 html[data-theme][data-theme][data-theme] body #bulk-toolbar button:active:not(:disabled) {
   background:var(--desk-selected)!important;
@@ -281,6 +283,11 @@ html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-folder {
 html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-folder:hover:not(:disabled) {
   background-color:var(--bulk-hover)!important;
 }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  html[data-theme][data-theme][data-theme]:not([data-ui-motion-paused]) body #bulk-toolbar :is(button,#bulk-folder) {
+    transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease,border-color var(--motion-fast) ease;
+  }
+}
 html[data-theme][data-theme][data-theme] body #bulk-toolbar #bulk-cancel {
   grid-column:2; grid-row:1;
   width:auto!important; min-width:44px!important; padding:0 9px;
@@ -314,6 +321,7 @@ html[data-theme][data-theme][data-theme] body #bulk-toolbar :is(button,select):f
     opacity:1; visibility:visible; transition-delay:.18s;
   }
 }
+html[data-ui-motion-paused] #bulk-toolbar button[data-tooltip]::after { transition:none; }
 html[data-theme][data-theme][data-theme] body #bulk-toolbar.busy #bulk-count { white-space:normal; line-height:1.5; }
 html[data-theme][data-theme][data-theme] body #bulk-toolbar.busy { grid-template-columns:minmax(0,1fr) auto; }
 html[data-theme][data-theme][data-theme] body #bulk-toolbar.busy .bulk-actions { grid-column:1 / -1; grid-row:2; }

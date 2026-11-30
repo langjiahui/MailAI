@@ -4,6 +4,7 @@
   const jobs = new Map();
   let timer = 0, paused = false, nativeHidden = false, nativeRevision = -1;
   const active = () => !paused && !nativeHidden && !document.hidden && (!document.hasFocus || document.hasFocus());
+  const syncMotion = () => document.documentElement.toggleAttribute('data-ui-motion-paused', !active());
   const enabled = job => active() && (!job.visible || job.visible());
   const schedule = () => {
     clearTimeout(timer); timer = 0;
@@ -32,9 +33,10 @@
       jobs.set(name, {callback, interval, visible, next:Date.now()+interval, running:false}); schedule();
     },
     run(name, force = false) { const job = jobs.get(name); if (job) return run(job, force); },
-    pause() { paused = true; clearTimeout(timer); timer = 0; },
+    pause() { paused = true; clearTimeout(timer); timer = 0; syncMotion(); },
     resume() {
       paused = false;
+      syncMotion();
       // Focus changes are frequent (menus, dialogs, switching apps). Preserve
       // deadlines and deliver only overdue work or explicitly deferred changes.
       const now = Date.now();
@@ -59,10 +61,11 @@
   observe.observe(document.body,{attributes:true,attributeFilter:['class']});
   const accounts=document.getElementById('account-mailbox-nav');
   if (accounts) observe.observe(accounts,{childList:true});
-  window.addEventListener('blur', () => { clearTimeout(timer); timer=0; });
+  window.addEventListener('blur', () => { clearTimeout(timer); timer=0; syncMotion(); });
   window.addEventListener('focus', () => window.mailaiEnergy.resume());
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { clearTimeout(timer); timer=0; }
+    if (document.hidden) { clearTimeout(timer); timer=0; syncMotion(); }
     else window.mailaiEnergy.resume();
   });
+  syncMotion();
 })();

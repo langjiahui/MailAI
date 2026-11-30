@@ -5,10 +5,12 @@
   const list = layout?.querySelector(':scope > .list-pane');
   const reading = layout?.querySelector(':scope > .reading-pane');
   if (!list || !reading) return;
-  let frame;
+  let frame = 0;
   function update() {
-    cancelAnimationFrame(frame);
+    if (frame || layout.classList.contains('pane-resize-preview')) return;
     frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (layout.classList.contains('pane-resize-preview')) return;
       const width = parseFloat(getComputedStyle(list).width);
       if (!list.getBoundingClientRect().width || !Number.isFinite(width)) return;
       const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
@@ -22,5 +24,6 @@
   sizes.observe(list);
   sizes.observe(reading);
   window.addEventListener('resize', update);
+  window.addEventListener('mailai:pane-resize-end', update);
   update();
 })();

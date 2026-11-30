@@ -59,6 +59,20 @@ async function run(engine){
    await p.evaluate(()=>openAssistant());await handle.waitFor();
    for(let frame=0;frame<24;frame++){await settle();await geometry();}
    assert.equal(await panel.evaluate(n=>getComputedStyle(n).transform),'none');
+   const exit=await panel.evaluate(async node=>{
+    const shape=()=>{
+      const {left,top,width,height}=node.getBoundingClientRect();
+      return {left,top,width,height,radius:getComputedStyle(node).borderRadius};
+    };
+    const before=shape();
+    closeAssistant();
+    await Promise.resolve();
+    return {before,closing:node.classList.contains('closing'),during:shape(),inert:node.inert};
+   });
+   assert(exit.closing&&exit.inert,'The outgoing pane becomes noninteractive');
+   assert.deepEqual(exit.during,exit.before,'The outgoing pane keeps its docked geometry during the fade');
+   await panel.waitFor({state:'hidden'});
+   await p.waitForFunction(()=>!document.body.matches('.assistant-split,.assistant-docked'));
   }
   await p.emulateMedia({reducedMotion:'reduce'});
   await p.evaluate(()=>{closeAssistant();selectedEmailId=null;selectedEmailDetail=null;});await panel.waitFor({state:'hidden'});
@@ -112,8 +126,16 @@ async function run(engine){
   });await settle();
   const tops=()=>p.evaluate(()=>[document.querySelector('.reading-pane').scrollTop,document.getElementById('assistant-messages').scrollTop]);
   const before=await tops(),box=await handle.boundingBox();
-  await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();await p.mouse.move(box.x+box.width/2-96,box.y+box.height/2,{steps:6});await p.mouse.up();await settle();
-  assert.equal(await value(),516);assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),'516');
+  await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await p.mouse.down();
+  await p.mouse.move(box.x+box.width/2-96,box.y+box.height/2,{steps:6});
+  await p.waitForFunction(()=>document.getElementById('assistant-dock-divider').getAttribute('aria-valuenow')==='516');
+  await geometry();
+  assert.equal(await p.evaluate(()=>document.body.style.getPropertyValue('--assistant-dock-width')),'','Dock resizing leaves body styles alone');
+  assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),null,'Preview width must stay out of disk preferences');
+  await p.mouse.up();
+  await p.waitForFunction(key=>localStorage.getItem(key)==='516',key);
+  assert.equal(await value(),516);
   const after=await tops();assert(after.every((v,i)=>Math.abs(v-before[i])<2),JSON.stringify({before,after}));await geometry();
   // A canceled drag restores the preference and always releases selection/cursor capture.
   const cancelBox=await handle.boundingBox();await p.mouse.move(cancelBox.x+6,cancelBox.y+90);await p.mouse.down();await p.mouse.move(cancelBox.x-60,cancelBox.y+90);await p.keyboard.press('Escape');await p.mouse.up();

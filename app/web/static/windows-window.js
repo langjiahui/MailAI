@@ -23,10 +23,14 @@
     fullscreenButton.innerHTML = `<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">${state.fullscreen ? exitIcon : enterIcon}</svg>`;
   }
   header?.querySelector('.global-actions')?.append(fullscreenButton);
+  const layout = document.querySelector('.layout');
   function alignWorkspace() {
+    if (layout?.classList.contains('pane-resize-preview')) return;
     cancelAnimationFrame(regionFrame);
     regionFrame = requestAnimationFrame(() => {
-      const sidebar = document.querySelector('.layout>.sidebar:not(.rail-flyout)');
+      if (layout?.classList.contains('pane-resize-preview')) return;
+      const sidebar = layout?.classList.contains('sidebar-compact') && innerWidth > 1024
+        ? document.getElementById('mailbox-rail') : document.querySelector('.layout>.sidebar:not(.rail-flyout)');
       if (!sidebar?.getBoundingClientRect().width) return;
       const style = getComputedStyle(sidebar), width = parseFloat(style.width);
       if (Number.isFinite(width)) {
@@ -38,6 +42,7 @@
   const sidebar = document.querySelector('.layout>.sidebar');
   if (sidebar) new ResizeObserver(alignWorkspace).observe(sidebar);
   window.addEventListener('resize', alignWorkspace);
+  window.addEventListener('mailai:pane-resize-end', alignWorkspace);
   alignWorkspace();
   async function act(action) {
     const method = window.pywebview?.api?.[action];

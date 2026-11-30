@@ -13,8 +13,6 @@
   ),
   :where(
     .sidebar-account-folders > button,
-    .rail-shortcuts > button,
-    #bulk-toolbar .bulk-actions > button,
     #btn-filter-panel,
     .reading-start-actions > button,
     .reading-actions :is(.reading-reply-group,.reading-work-actions,.reading-ai-group) > button,
@@ -24,7 +22,8 @@
     #assistant-panel :is(.assistant-head-actions > button,.assistant-quick > button,#assistant-send)
   ):hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) :where(svg:not(:has(> .hover-icon-part)),svg > .hover-icon-part),
   #folder-nav > button:hover:not(:disabled) > .icon > svg,
-  #bulk-toolbar .bulk-folder-control:has(> select:hover:enabled)::after,
+  .unified-inbox-button:hover > .icon > svg,
+  [data-rail-all-inboxes]:hover .rail-account-avatar > svg,
   #system-tabs > button[data-system-tab]:hover:not(:disabled,[aria-disabled="true"])::before,
   .reading-actions > .reading-summary-control:hover:not(:disabled) > svg > path,
   .reading-more-actions > summary:hover > .reading-more-symbol path {
@@ -51,24 +50,19 @@
 
   /* Mailbox icons hint at the action each folder represents. */
   :is(.sidebar-account-folders > [data-account-action="favorites"], #folder-nav > [data-value="favorites"],
-      .rail-shortcuts > [data-rail-folder="favorites"], #bulk-toolbar [data-bulk-action="star"],
       .reading-actions [data-reading-action="favorite"]) { --toolbar-icon-peak:rotate(-14deg) scale(1.16); }
   :is(.sidebar-account-folders > [data-account-action="inbox"], #folder-nav > [data-value="inbox"],
-      .rail-shortcuts > [data-rail-folder="inbox"]) { --toolbar-icon-peak:translateY(2.5px); }
-  :is(.sidebar-account-folders > [data-account-action="sent"], #folder-nav > [data-value="sent"],
-      .rail-shortcuts > [data-rail-folder="sent"]) { --toolbar-icon-peak:translate(2px,-2px) rotate(9deg); }
+      .unified-inbox-button,[data-rail-all-inboxes]) { --toolbar-icon-peak:translateY(-1.5px); }
+  :is(.sidebar-account-folders > [data-account-action="sent"], #folder-nav > [data-value="sent"]) { --toolbar-icon-peak:translate(2px,-2px) rotate(9deg); }
   :is(.sidebar-account-folders > [data-account-action="drafts"], #folder-nav > [data-value="drafts"]) { --toolbar-icon-peak:translateY(-2px) rotate(-9deg); }
   :is(.sidebar-account-folders > [data-account-action="local_archive"], #folder-nav > [data-value="local_archive"]) { --toolbar-icon-peak:translateY(1.5px) scaleY(.85); }
   :is(.sidebar-account-folders > [data-account-action="trash"], #folder-nav > [data-value="trash"]) { --toolbar-icon-peak:rotate(-15deg); }
 
   #btn-filter-panel { --toolbar-icon-peak:translateY(1.5px) scaleY(.8); }
   #reading-start-assistant { --toolbar-icon-peak:rotate(16deg) scale(1.23); }
-  .rail-shortcuts > [data-rail-folder="drafts"] { --toolbar-icon-peak:translateY(-2px) rotate(-8deg); }
-  #bulk-toolbar [data-bulk-action="unread"] { --toolbar-icon-peak:translateY(-2px) scale(1.2); }
-  #bulk-toolbar .bulk-folder-control { --toolbar-icon-peak:translateY(2px); }
   :is(#reading-start-first,.reading-actions .reading-forward) { --toolbar-icon-peak:translateX(3px); }
   .reading-actions .reading-reply-left { --toolbar-icon-peak:translateX(-3px); }
-  :is(.reading-actions [data-edit-mail-tags],#bulk-toolbar [data-bulk-mail-tags]) { --toolbar-icon-peak:rotate(16deg); }
+  .reading-actions [data-edit-mail-tags] { --toolbar-icon-peak:rotate(16deg); }
   .reading-actions [data-reading-action="todo"] { --toolbar-icon-peak:translateY(-1px); }
   .reading-actions .reading-todo-check + .reading-todo-check { --toolbar-icon-delay:45ms; }
   .reading-actions [data-reading-action="summary"] { --toolbar-icon-peak:scaleX(.84); }
@@ -94,8 +88,7 @@
     --toolbar-icon-peak:skewY(-12deg);
     transform-origin:left center;
   }
-  :is(.reading-more-panel [data-reading-action="delete-current"],.special-mail-actions .special-delete,
-      #bulk-toolbar .bulk-trash) .hover-icon-part { --toolbar-icon-peak:translateY(-1.8px) rotate(-12deg); }
+  :is(.reading-more-panel [data-reading-action="delete-current"],.special-mail-actions .special-delete) .hover-icon-part { --toolbar-icon-peak:translateY(-1.8px) rotate(-12deg); }
 
   #assistant-new { --toolbar-icon-peak:scale(1.23); }
   #assistant-history { --toolbar-icon-peak:rotate(-35deg); }
@@ -125,6 +118,28 @@
 @keyframes toolbarCheckTrace {
   from { stroke-dashoffset:.74; }
   to { stroke-dashoffset:0; }
+}
+
+/* Hold the action pose while hovered. Only the edges of the interaction animate. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :root:not([data-ui-motion-paused]) :is(
+    #bulk-toolbar [data-bulk-action="star"] > svg,
+    #bulk-toolbar [data-bulk-action="read"] .bulk-envelope-flap,
+    #bulk-toolbar [data-bulk-action="unread"] circle
+  ) {
+    transform-box:fill-box;
+    transform-origin:center;
+    transition:transform var(--motion-fast) ease-out;
+  }
+  :root:not([data-ui-motion-paused]) #bulk-toolbar [data-bulk-action="star"]:hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"],[aria-expanded="true"]) > svg {
+    transform:rotate(-12deg) scale(1.1);
+  }
+  :root:not([data-ui-motion-paused]) #bulk-toolbar [data-bulk-action="read"]:hover:enabled .bulk-envelope-flap {
+    transform:translateY(-1.5px) scaleY(1.14);
+  }
+  :root:not([data-ui-motion-paused]) #bulk-toolbar [data-bulk-action="unread"]:hover:enabled circle {
+    transform:scale(1.3);
+  }
 }
 
 /* Keep reading stable, including when the same message is refreshed. */
@@ -203,14 +218,11 @@ dialog[open] { animation:menuReveal 180ms ease-out; }
   from { opacity:0; transform:translateX(28px); }
   to { opacity:1; transform:none; }
 }
-@keyframes assistantClose {
-  from { opacity:1; transform:none; }
-  to { opacity:0; transform:translateX(22px); }
-}
 /* Only the wide dock keeps the same panes throughout the transition. */
 @media(min-width:1600px) {
   .layout { transition:margin-right 280ms cubic-bezier(.2,.8,.2,1); }
   .layout > .list-pane { transition:width 280ms ease-out, flex-basis 280ms ease-out; }
+  .layout.pane-resize-preview > .list-pane { transition:none; }
 }
 
 @keyframes menuReveal { from { opacity:0; translate:0 -4px; } to { opacity:1; translate:0 0; } }

@@ -29,7 +29,20 @@ const {chromium,webkit}=require('playwright');
         await page.mouse.up();await settle();
       }
       await open();const before=await width();
-      await drag(80);assert(Math.abs(await width()-before-80)<2,'Opening the assistant must not lock the mail list width');
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      const listHeaderWidth=()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--workspace-list-width'));
+      const toolbarWidth=await listHeaderWidth();
+      const start=await handle.boundingBox();
+      await page.mouse.move(start.x+start.width/2,start.y+start.height/2);
+      await page.mouse.down();
+      await page.mouse.move(start.x+start.width/2+80,start.y+start.height/2);
+      await page.waitForFunction(before=>Math.abs(document.querySelector('.list-pane').getBoundingClientRect().width-before-80)<2,before);
+      assert.equal(await listHeaderWidth(),toolbarWidth,'Search width stays fixed while the list separator is held');
+      assert.equal(await page.locator('.list-pane').evaluate(node=>getComputedStyle(node).transitionProperty),'none');
+      await page.mouse.up();
+      await page.waitForFunction(before=>Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--workspace-list-width'))-before-80)<2,before);
+      await page.emulateMedia({reducedMotion:'reduce'});
+      assert(Math.abs(await width()-before-80)<2,'Opening the assistant must not lock the mail list width');
       await drag(-48);assert(Math.abs(await width()-before-32)<2,'List can also shrink while docked');
       await handle.focus();await page.keyboard.press('ArrowRight');await settle();
       const saved=await width();assert(Math.abs(saved-before-48)<2,'Keyboard resizing still changes the rendered width');
@@ -42,7 +55,7 @@ const {chromium,webkit}=require('playwright');
         if(await handle.isVisible()) {
           const beforeZoomDrag=await width();
           await drag(-36);
-          if(viewport===2048)assert(Math.abs(await width()-beforeZoomDrag+36/zoom)<2,`Drag follows physical pointer distance at UI zoom: ${zoom}, before ${beforeZoomDrag}, after ${await width()}`);
+          if(viewport===2048)assert(Math.abs(await width()-Math.max(300,beforeZoomDrag-36/zoom))<2,`Drag follows physical pointer distance at UI zoom: ${zoom}, before ${beforeZoomDrag}, after ${await width()}`);
         }
         const geometry=await page.evaluate(()=>{
           const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
@@ -102,6 +115,8 @@ const {chromium,webkit}=require('playwright');
       const layout=page.locator('.layout');
       const assistantMode=()=>page.evaluate(()=>document.body.classList.contains('assistant-split'));
       const wasSplit=await assistantMode();
+      const chromeSidebarWidth=()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--mac-sidebar-width'));
+      const initialChromeWidth=await chromeSidebarWidth();
       await hoverTooltip(sidebarHandle);
       assert.equal(await sidebarHandle.getAttribute('data-tooltip'),'向左拖动收起，向右拖动展开');
       const move=await startStretch();
@@ -113,6 +128,7 @@ const {chromium,webkit}=require('playwright');
         assert(Math.abs(actualLeft-startingLeft+startingWidth-expectedWidth)<=1,'The separator tracks the pointer through intermediate widths');
         assert(!await layout.evaluate(node=>node.classList.contains('sidebar-compact')),'The sidebar mode stays put until release');
         assert.equal(await assistantMode(),wasSplit,'The assistant keeps its layout while the sidebar is being dragged');
+        assert.equal(await chromeSidebarWidth(),initialChromeWidth,'Titlebar geometry stays fixed while dragging');
         assert.equal(await sidebarHandle.evaluate(node=>node.classList.contains('snap-ready')),target<126);
       }
       await page.keyboard.press('Escape');
@@ -125,9 +141,26 @@ const {chromium,webkit}=require('playwright');
       await page.evaluate(()=>document.addEventListener('pointerup',()=>{
         window.sidebarStillSettling=document.querySelector('.layout').classList.contains('sidebar-resize-preview');
       },{once:true}));
+      // Hold the first snap at its starting position while Playwright re-grabs the handle.
+      await page.evaluate(()=>document.addEventListener('pointerup',()=>{
+        const now=performance.now.bind(performance);
+        performance.now=()=>now()+10000;
+      },{capture:true,once:true}));
       await page.mouse.up();
       assert(await page.evaluate(()=>window.sidebarStillSettling),'Release starts a brief settle animation');
+      const interruptedHandle=await sidebarHandle.boundingBox();
+      await page.mouse.move(interruptedHandle.x+interruptedHandle.width/2,interruptedHandle.y+interruptedHandle.height/2);
+      await page.mouse.down();
+      const caughtHandle=await sidebarHandle.boundingBox();
+      assert(Math.abs(caughtHandle.x-interruptedHandle.x)<1,'Re-grabbing a snap starts at the current handle position');
+      await page.evaluate(()=>{delete performance.now;});
+      const collapsedPreference=page.waitForRequest(request=>request.url().endsWith('/api/ui-preferences') &&
+        request.method()==='POST' && request.postDataJSON()?.preferences?.['mailai.workspace.sidebarCompact.v1']==='1');
+      await page.mouse.up();
       await page.waitForFunction(()=>document.querySelector('.layout').classList.contains('sidebar-compact'));
+      const write=await collapsedPreference;
+      assert.deepEqual(write.postDataJSON().preferences,{'mailai.workspace.sidebarCompact.v1':'1'},'Snap saves only the changed preference');
+      await page.waitForFunction(()=>document.documentElement.style.getPropertyValue('--mac-sidebar-width')==='56px');
       await page.emulateMedia({reducedMotion:'reduce'});
       await settle();
       assert(await rail.isVisible(),'Dragging left reveals the icon rail');
@@ -359,6 +392,7 @@ const {chromium,webkit}=require('playwright');
       await sidebarHandle.focus();
       await page.keyboard.press('ArrowRight');
       assert(!await rail.isVisible(),'The separator can expand with the keyboard');
+      await page.waitForFunction(()=>localStorage.getItem(SIDEBAR_COMPACT_KEY)==='0');
       console.log(`PASS ${engine.name()}: docked list drag, keyboard, reopen/reload, narrow layouts and zoom`);
     }finally{await browser.close();}
   }
