@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.11.4**
+当前版本：**v2026.11.5**
 
-本次更新：优化侧栏与小邮停靠分栏的拖拽流畅度，拖拽预览期暂停无关重算并改为释放后批量落盘；小邮面板关闭改用防闪烁淡出并等待退场后恢复列表焦点；新增窗口失焦／隐藏时自动暂停界面微动效的节电控制，同时将侧栏与批量操作图标悬停反馈改为稳态保持样式并统一收件箱图标符号。[发布说明](docs/发布-v2026.11.4-分栏拖拽与界面动效优化.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：修复在「未读」筛选视图中点开未读邮件或触发后台刷新时，当前阅读中的邮件被立即移出列表及丢失选中状态的问题；现在列表会暂时保留当前正在阅读的条目（不计入未读计数），并在切换邮件或关闭阅读面板后自动移出。[发布说明](docs/发布-v2026.11.5-未读筛选阅读保留与列表状态修复.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

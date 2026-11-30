@@ -1,4 +1,67 @@
 // A presentation preference only: filtering, selection and reading share the existing list.
+// Keep one snapshot of the open row while the unread query stops returning it.
+let unreadReadingRow = null;
+
+function unreadReadingScope() {
+  const {sort, ...filters} = currentFilter;
+  return JSON.stringify([mailboxNavigationRevision, unifiedMailbox, currentServerFolder,
+    unifiedMailbox ? '' : activeMailAccount()?.id, filters, window.mailaiProductivityQuery?.()]);
+}
+
+function retainedUnreadReading() {
+  return currentFilter.unread && unreadReadingRow?.row.id === selectedEmailId &&
+    unreadReadingRow.scope === unreadReadingScope() ? unreadReadingRow : null;
+}
+
+function updateUnreadReadingSelection(row, accountId, selectionChanged) {
+  if (currentFilter.unread && row && !row.is_read && !row._kind && row.direction !== 'outgoing') {
+    unreadReadingRow = {row:{...row}, accountId, scope:unreadReadingScope()};
+  } else if (selectionChanged) {
+    unreadReadingRow = null;
+  }
+}
+
+function updateUnreadReadingState(id, accountId, isRead) {
+  if (unreadReadingRow?.accountId === accountId && Number(unreadReadingRow.row.id) === Number(id)) {
+    unreadReadingRow.row.is_read = isRead ? 1 : 0;
+  }
+}
+
+function resolveUnreadReadingRow(list) {
+  const reading = retainedUnreadReading();
+  if (!reading) return null;
+  const currentRow = list.find(row => Number(row.id) === Number(reading.row.id) &&
+    (!unifiedMailbox || row._account_id === reading.accountId));
+  if (currentRow) return currentRow;
+  // A failed Seen update can restore the unread state after a refresh dropped the row.
+  if (!reading.row.is_read) list.push(reading.row);
+  return reading.row;
+}
+
+function groupMailListRows(emails, retainedRead) {
+  const grouped = window.mailaiProductivityList?.(emails) || emails;
+  if (retainedRead && !grouped.some(row => row.id === retainedRead.id && row._account_id === retainedRead._account_id)) {
+    grouped.splice(emails.indexOf(retainedRead), 0, retainedRead);
+  }
+  return grouped;
+}
+
+function mailListSignature(emails) {
+  return JSON.stringify({
+    context:[document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, selectedEmailId, selectedEmailAccountId, [...selectedMailIds].sort((a,b)=>a-b)],
+    rows:emails.slice(0, mailRenderLimit).map(e => [
+      e.id, e._account_id, e._account_user, e._kind, e.status, e.direction, e.is_read,
+      e.is_favorite, e.is_starred, e.score, e.verdict, e.feedback, e.reviewed,
+      e.pending_action, e.pending_error, e.recommended_status, e.counterpart_name,
+      e.counterpart_addr, e.counterpart_count, e.from_name, e.from_addr, e.to_addr, e.cc_addr, e.bcc_addr, e.date,
+      e.subject, e.summary, e.snippet, e.category, e.priority, JSON.stringify(e.tags || []),
+      e.handle_state, e.snoozed_until, e.followup_at, e.focus_override, e._conversationCount,
+      e.outbox_token, e.due_at, e.scheduled,
+      (e.attachments || []).length,
+    ]),
+  });
+}
+
 function syncBulkSelectionVisuals() {
   if (selectedMailIds.size) mailSelectionExplicit = true;
   const revision = ++bulkVisualRevision;
@@ -123,7 +186,7 @@ function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, o
   const inlineUndo = e._kind === 'sent' && e._outbox && e.status === 'queued' && e.outbox_token
     ? ` <button type="button" class="tag sent-inline-undo" data-cancel-outbox="${esc(e.outbox_token)}"><span data-i18n="ui.dd8e7a3dcc88">${esc(mailaiText('撤销发送'))}</span></button>` : '';
   return `<div class="email-item mail-table-item ${selected} ${bulkSelected} ${unread ? 'unread' : ''} ${outgoing ? 'outgoing-mail' : ''} risk-${risk.class}"
-    data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}">
+    data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''}>
     <span class="mail-table-sender" title="${esc(senderAddress && sender !== senderAddress ? `${sender} <${senderAddress}>` : sender)}">${esc(sender)}</span>
     <span class="mail-table-recipient" title="${esc(recipients)}">${esc(recipients || '—')}</span>
     <span class="mail-table-subject" title="${esc([subject, chips, e.summary || e.snippet].filter(Boolean).join('\n'))}"><span>${esc(subject)}</span>${e._conversationCount > 1 ? `<small> ${Number(e._conversationCount)}</small>` : ''}${inlineUndo}</span>

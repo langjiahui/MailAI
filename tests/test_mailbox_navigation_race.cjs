@@ -58,6 +58,7 @@ const click = () => context.onNavClick({target:{closest:selector=>selector === '
     activateMailAccount:accountId=>new Promise(resolve=>{
       releaseActivation=()=>{activeId=accountId;resolve();};
     }),
+    retainedUnreadReading:()=>null,
     selectEmail:()=>{reads++;},
   });
   vm.runInContext(workspace.slice(workspace.indexOf('async function selectUnifiedEmail('),workspace.indexOf('let undoOperations')),context);

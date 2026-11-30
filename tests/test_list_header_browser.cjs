@@ -31,12 +31,48 @@ const {chromium,webkit}=require('playwright');const assert=require('node:assert/
   assert.equal(await page.locator('#filter-chips-clear').isVisible(),false);
   assert.equal(await page.locator('.list-workspace-tools [role="status"]').count(),0);
  }
+ // An optimistic Seen update may repaint the unread query before the body arrives.
+ const messages = page.locator('#email-list .email-item.unread');
+ const first = await messages.first().evaluate(row => ({id:row.dataset.id,account:row.dataset.accountId}));
+ const firstRow = page.locator(`#email-list .email-item[data-id="${first.id}"][data-account-id="${first.account}"]`);
+ const seen = page.waitForResponse(response => response.request().method() === 'POST' &&
+   new URL(response.url()).pathname === `/api/emails/${first.id}/read` && response.ok());
+ await firstRow.click();
+ await page.waitForFunction(({id,account}) => String(selectedEmailDetail?.id) === id &&
+   selectedEmailAccountId === account && !document.getElementById('reading-content').classList.contains('hidden'),first,{timeout:5000});
+ assert.equal(await firstRow.getAttribute('data-read-state'),'read');
+ await seen;
+ await page.evaluate(() => window.mailaiMailboxStore.heartbeat(true));
+ assert.equal(await page.evaluate(({id,account}) => allEmails.some(row =>
+   String(row.id) === id && row._account_id === account),first),false,'Server refresh must exclude the read mail');
+ assert.equal(await firstRow.getAttribute('aria-current'),'true','The reader and its selection survive a refresh');
+ assert.equal(await page.evaluate(() => String(selectedEmailDetail?.id)),first.id);
+ const second = await messages.first().evaluate(row => ({id:row.dataset.id,account:row.dataset.accountId}));
+ await page.locator(`#email-list .email-item[data-id="${second.id}"][data-account-id="${second.account}"]`).click();
+ await page.waitForFunction(({id,account}) => String(selectedEmailDetail?.id) === id && selectedEmailAccountId === account,second);
+ assert.equal(await firstRow.count(),0,'The previous read mail must leave the unread results');
  const sort = page.getByRole('combobox',{name:'Sort messages'});
  await sort.selectOption('date-asc');
  assert.equal(await page.evaluate(() => currentFilter.sort),'date-asc');
  await sort.selectOption('date-desc');
+ await page.locator('#mailbox-transition').waitFor({state:'hidden'});
  await page.locator('[data-remove-filter="unread"]').click();
  await page.waitForFunction(() => unifiedMailbox && !currentFilter.unread);
+ await page.locator('#mailbox-transition').waitFor({state:'hidden'});
+ // The account inbox must release the retained row when the reader closes.
+ await page.evaluate(account => openAccountMailbox(account,'inbox',{unread:true}),first.account);
+ await page.locator('#mailbox-transition').waitFor({state:'hidden'});
+ const accountRow = page.locator('#email-list .email-item.unread').first();
+ const accountMailId = await accountRow.getAttribute('data-id');
+ await accountRow.click();
+ await page.waitForFunction(id => !unifiedMailbox && currentFilter.unread &&
+   String(selectedEmailDetail?.id) === id,accountMailId);
+ const accountReadRow = page.locator(`#email-list .email-item[data-id="${accountMailId}"]`);
+ assert.equal(await accountReadRow.getAttribute('aria-current'),'true');
+ await page.evaluate(() => closeReadingPane());
+ await accountReadRow.waitFor({state:'detached',timeout:5000});
+ assert.equal(await page.evaluate(() => selectedEmailId),null);
+ await page.locator('[data-remove-filter="unread"]').click();
  await page.locator('#mailbox-transition').waitFor({state:'hidden'});
  // The shared browser fixture persists sidebar preferences across tests.
  await page.locator('[data-resizer="sidebar"]').press('End');

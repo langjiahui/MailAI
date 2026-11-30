@@ -1,7 +1,9 @@
 /* Workspace interaction layer: preferences, task feedback and mail actions. */
 let unifiedReaderRevision = 0;
 async function selectUnifiedEmail(id, accountId) {
-  const row = allEmails.find(item => Number(item.id) === Number(id) && item._account_id === accountId);
+  const matches = item => Number(item.id) === Number(id) && item._account_id === accountId;
+  const retained = retainedUnreadReading()?.row;
+  const row = allEmails.find(matches) || (retained && matches(retained) ? retained : null);
   if (!row) return;
   const navigation = mailboxNavigationRevision;
   const revision = ++unifiedReaderRevision;
