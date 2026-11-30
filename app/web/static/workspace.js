@@ -920,6 +920,9 @@ function updateAssistantPlacement() {
   const floating = document.body.classList.contains('assistant-floating');
   const pane = document.querySelector('.reading-pane');
   const layout = document.querySelector('.layout');
+  const panel = document.getElementById('assistant-panel');
+  // Keep the current surface geometry until the outgoing panel is hidden.
+  if (layout.classList?.contains('pane-resize-preview') || panel.classList?.contains('closing')) return;
   const reading = !document.getElementById('reading-content').classList.contains('hidden');
   const workspaceVisible = layout.getClientRects().length > 0;
   // Use the rendered zoom, not just the saved font preference. During native
@@ -928,7 +931,6 @@ function updateAssistantPlacement() {
   const scale = Number.parseFloat(bodyStyle.zoom) ||
     (layout.offsetWidth ? layout.getBoundingClientRect().width / layout.offsetWidth : 0) ||
     Number.parseFloat(bodyStyle.getPropertyValue('--fz')) || 1;
-  const panel = document.getElementById('assistant-panel');
   const viewport = window.visualViewport;
   const viewportLeft = viewport?.offsetLeft || 0, viewportTop = viewport?.offsetTop || 0;
   const viewportRight = viewportLeft + Math.min(innerWidth, viewport?.width || innerWidth);
@@ -977,9 +979,9 @@ function updateAssistantPlacement() {
   window.mailaiAssistantDivider?.update();
 }
 
-function returnToMailFromAssistant() {
+async function returnToMailFromAssistant() {
   const returnToList = document.body.classList.contains('assistant-split');
-  closeAssistant();
+  if (!await closeAssistant()) return;
   requestAnimationFrame(() => {
     const target = returnToList ? document.querySelector('#email-list .email-item.selected') : null;
     (target || document.querySelector('.reading-pane'))?.focus({preventScroll:true});
@@ -1016,13 +1018,15 @@ function initializeAssistantPolish() {
     if (event.key !== 'Escape') return;
     document.querySelectorAll('.account-menu[open], .assistant-menu[open], .assistant-scope-picker[open]').forEach(menu => { menu.open = false; menu.querySelector('summary').focus(); });
   });
+  const layout = document.querySelector('.layout');
   const observer = new MutationObserver(updateAssistantPlacement);
   observer.observe(document.body, {attributes:true,attributeFilter:['class']});
-  observer.observe(document.querySelector('.layout'), {attributes:true,attributeFilter:['class']});
+  observer.observe(layout, {attributes:true,attributeFilter:['class']});
   observer.observe(document.getElementById('reading-content'), {attributes:true,attributeFilter:['class']});
   new MutationObserver(updateAssistantScopeControl).observe(document.getElementById('reading-content'), {childList:true});
   let placementFrame=0;
   const schedulePlacement=()=>{
+    if (layout.classList.contains('pane-resize-preview')) return;
     if(!placementFrame)placementFrame=requestAnimationFrame(()=>{placementFrame=0;updateAssistantPlacement();});
   };
   new ResizeObserver(schedulePlacement).observe(document.querySelector('.reading-pane'));

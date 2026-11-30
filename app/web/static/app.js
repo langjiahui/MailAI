@@ -684,7 +684,7 @@ function assistantStreamStatusCopy(event, emailIds) {
   return [english ? (event.message_en || event.message) : event.message,
     english ? (event.detail_en || event.detail) : event.detail];
 }
-let assistantCloseTimer = null;
+let assistantCloseAnimation = null;
 let assistantOpenTimer = null;
 let assistantPollTimer = null;
 const ASSISTANT_LAYOUT_KEY = 'mailai-assistant-layout-v1';
@@ -785,9 +785,11 @@ function initAssistantLayout() {
 
 function openAssistant() {
   const panel = document.getElementById('assistant-panel');
-  clearTimeout(assistantCloseTimer);
+  assistantCloseAnimation?.cancel();
+  assistantCloseAnimation = null;
   clearTimeout(assistantOpenTimer);
   applyAssistantLayout(readAssistantLayout());
+  panel.inert = false;
   panel.classList.remove('hidden', 'closing', 'layout-stable'); document.getElementById('assistant-nudge').classList.add('hidden');
   assistantOpenTimer = setTimeout(() => panel.classList.add('layout-stable'), 320);
   document.body.classList.add('assistant-visible');
@@ -813,14 +815,22 @@ function closeAssistant() {
   const panel = document.getElementById('assistant-panel');
   if (panel.classList.contains('hidden') || panel.classList.contains('closing')) return;
   clearTimeout(assistantOpenTimer);
+  const opacity = getComputedStyle(panel).opacity;
   panel.classList.remove('layout-stable');
   panel.classList.add('closing');
-  clearTimeout(assistantCloseTimer);
-  assistantCloseTimer = setTimeout(() => {
-    if (!panel.classList.contains('closing')) return;
+  panel.inert = true;
+  const finish = () => {
     panel.classList.add('hidden');
     panel.classList.remove('closing');
-  }, 280);
+    assistantCloseAnimation?.cancel();
+    assistantCloseAnimation = null;
+    updateAssistantPlacement();
+    return true;
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !panel.animate) return finish();
+  const animation = panel.animate([{opacity}, {opacity:0}], {duration:160, easing:'ease-out', fill:'both'});
+  assistantCloseAnimation = animation;
+  return animation.finished.then(() => assistantCloseAnimation === animation && finish(), () => false);
 }
 function resetAssistantConversation({focus = true} = {}) {
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
@@ -5289,7 +5299,7 @@ function renderSidebarAccounts() {
   if (!host || !multiple) return;
   const inboxTotal = accounts.reduce((sum, account) => sum + Number(account.inbox || 0), 0);
   host.innerHTML = `<button type="button" class="nav-item unified-inbox-button ${unifiedMailbox ? 'active' : ''}" data-account-action="unified"${unifiedMailbox ? ' aria-current="page"' : ''}>
-    <span class="icon"><svg viewBox="0 0 20 20"><path d="M3 5h14v11H3zM3 6l7 5 7-5"/></svg></span><span>${mailaiT('list.allInboxes') || '所有收件箱'}</span><span class="count">${inboxTotal}</span></button>` + orderedSidebarAccounts(accounts).map((account, index) => {
+    <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mailbox-icon-all-inboxes"/></svg></span><span>${mailaiT('list.allInboxes') || '所有收件箱'}</span><span class="count">${inboxTotal}</span></button>` + orderedSidebarAccounts(accounts).map((account, index) => {
       const selectedAccount = selectedMailboxAccountId === account.id && !unifiedMailbox;
       const collapsed = localStorage.getItem('collapsed:' + account.id) === '1';
       const syncing = account.credential_available && account.sync_status === 'running';
@@ -5315,7 +5325,7 @@ function renderSidebarAccounts() {
           <button type="button" data-account-manage="${esc(account.id)}">${mailaiT('side.manageAccount') || '管理此邮箱'}</button>
         </div></details>
         </div>
-        <div class="sidebar-account-folders">${[['favorites', mailaiT('side.favorites') || '我的收藏','m10 2 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8Z'],['inbox', mailaiT('side.inbox') || '收件箱','M3 13v4h14v-4M10 3v9m-3-3 3 3 3-3'],['sent', mailaiT('side.sent') || '已发送','m3 9 14-6-5 14-3-6-6-2Zm6 2 8-8'],['drafts', mailaiT('side.drafts') || '草稿箱','M5 2h7l4 4v12H5zM12 2v5h4M8 11h5M8 14h4'],['local_archive', mailaiText('本地归档'),'M3 4h14v4H3zM4 8v9h12V8M8 11h4'],['trash', mailaiT('side.trash') || '已删除','M4 6h12M7 6V3h6v3M6 8l1 9h6l1-9']].map(([action,label,path]) => `<button type="button" class="${selectedAccount && (action === 'local_archive' ? currentFilter.status === 'local_archive' : action === 'favorites' ? currentFilter.status === 'favorites' : action === 'trash' ? currentFilter.status === 'trash' || Boolean(currentServerFolder && currentServerFolder === serverFolderForRole('trash')?.name) : action === 'inbox' ? currentFilter.status === 'inbox' && !specialMailbox && !currentServerFolder : specialMailbox === action) ? 'active' : ''}" data-account-action="${action}" data-account-id="${esc(account.id)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>${action === 'inbox' && Number(account.unread) ? `<em title="未读邮件" data-i18n-title="ui.ef3356ba548c">${Number(account.unread)}</em>` : ''}</button>`).join('')}</div>
+        <div class="sidebar-account-folders">${[['favorites', mailaiT('side.favorites') || '我的收藏','m10 2 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8Z'],['inbox', mailaiT('side.inbox') || '收件箱'],['sent', mailaiT('side.sent') || '已发送','m3 9 14-6-5 14-3-6-6-2Zm6 2 8-8'],['drafts', mailaiT('side.drafts') || '草稿箱','M5 2h7l4 4v12H5zM12 2v5h4M8 11h5M8 14h4'],['local_archive', mailaiText('本地归档'),'M3 4h14v4H3zM4 8v9h12V8M8 11h4'],['trash', mailaiT('side.trash') || '已删除','M4 6h12M7 6V3h6v3M6 8l1 9h6l1-9']].map(([action,label,path]) => `<button type="button" class="${selectedAccount && (action === 'local_archive' ? currentFilter.status === 'local_archive' : action === 'favorites' ? currentFilter.status === 'favorites' : action === 'trash' ? currentFilter.status === 'trash' || Boolean(currentServerFolder && currentServerFolder === serverFolderForRole('trash')?.name) : action === 'inbox' ? currentFilter.status === 'inbox' && !specialMailbox && !currentServerFolder : specialMailbox === action) ? 'active' : ''}" data-account-action="${action}" data-account-id="${esc(account.id)}">${action === 'inbox' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mailbox-icon-inbox"/></svg>' : `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`}<span>${label}</span>${action === 'inbox' && Number(account.unread) ? `<em title="未读邮件" data-i18n-title="ui.ef3356ba548c">${Number(account.unread)}</em>` : ''}</button>`).join('')}</div>
       </section>`;
     }).join('');
 }

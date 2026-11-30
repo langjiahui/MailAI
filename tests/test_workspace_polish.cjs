@@ -95,7 +95,21 @@ console.log('Workspace polish: scope labels, account isolation reset, responsive
 const focused=[];
 const originalQuery=ctx.document.querySelector;
 ctx.document.querySelector=selector => selector==='#email-list .email-item.selected' ? {focus:options=>focused.push(['list',options.preventScroll])} : selector==='.reading-pane' ? {focus:options=>focused.push(['reading',options.preventScroll])} : originalQuery(selector);
-ctx.closeAssistant=()=>{classes.delete('assistant-visible');classes.delete('assistant-split');};
-classes.add('assistant-split');ctx.returnToMailFromAssistant();
-ctx.returnToMailFromAssistant();
-assert.deepEqual(focused,[['list',true],['reading',true]],'Returning from assistant restores keyboard focus without scrolling');
+(async () => {
+  let finish;
+  ctx.closeAssistant=()=>new Promise(resolve=>{
+    finish=()=>{
+      classes.delete('assistant-visible');
+      classes.delete('assistant-split');
+      resolve(true);
+    };
+  });
+  classes.add('assistant-split');
+  const closing=ctx.returnToMailFromAssistant();
+  assert.deepEqual(focused,[],'Focus waits for the mail list to reappear');
+  finish();
+  await closing;
+  ctx.closeAssistant=()=>true;
+  await ctx.returnToMailFromAssistant();
+  assert.deepEqual(focused,[['list',true],['reading',true]],'Returning from assistant restores keyboard focus without scrolling');
+})().catch(error=>{console.error(error);process.exitCode=1;});

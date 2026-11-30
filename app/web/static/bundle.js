@@ -20274,6 +20274,7 @@ function mailaiLabelHTML(label) {
   const jobs = new Map();
   let timer = 0, paused = false, nativeHidden = false, nativeRevision = -1;
   const active = () => !paused && !nativeHidden && !document.hidden && (!document.hasFocus || document.hasFocus());
+  const syncMotion = () => document.documentElement.toggleAttribute('data-ui-motion-paused', !active());
   const enabled = job => active() && (!job.visible || job.visible());
   const schedule = () => {
     clearTimeout(timer); timer = 0;
@@ -20302,9 +20303,10 @@ function mailaiLabelHTML(label) {
       jobs.set(name, {callback, interval, visible, next:Date.now()+interval, running:false}); schedule();
     },
     run(name, force = false) { const job = jobs.get(name); if (job) return run(job, force); },
-    pause() { paused = true; clearTimeout(timer); timer = 0; },
+    pause() { paused = true; clearTimeout(timer); timer = 0; syncMotion(); },
     resume() {
       paused = false;
+      syncMotion();
       // Focus changes are frequent (menus, dialogs, switching apps). Preserve
       // deadlines and deliver only overdue work or explicitly deferred changes.
       const now = Date.now();
@@ -20329,12 +20331,13 @@ function mailaiLabelHTML(label) {
   observe.observe(document.body,{attributes:true,attributeFilter:['class']});
   const accounts=document.getElementById('account-mailbox-nav');
   if (accounts) observe.observe(accounts,{childList:true});
-  window.addEventListener('blur', () => { clearTimeout(timer); timer=0; });
+  window.addEventListener('blur', () => { clearTimeout(timer); timer=0; syncMotion(); });
   window.addEventListener('focus', () => window.mailaiEnergy.resume());
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { clearTimeout(timer); timer=0; }
+    if (document.hidden) { clearTimeout(timer); timer=0; syncMotion(); }
     else window.mailaiEnergy.resume();
   });
+  syncMotion();
 })();
 
 ;
@@ -21142,7 +21145,7 @@ function assistantStreamStatusCopy(event, emailIds) {
   return [english ? (event.message_en || event.message) : event.message,
     english ? (event.detail_en || event.detail) : event.detail];
 }
-let assistantCloseTimer = null;
+let assistantCloseAnimation = null;
 let assistantOpenTimer = null;
 let assistantPollTimer = null;
 const ASSISTANT_LAYOUT_KEY = 'mailai-assistant-layout-v1';
@@ -21243,9 +21246,11 @@ function initAssistantLayout() {
 
 function openAssistant() {
   const panel = document.getElementById('assistant-panel');
-  clearTimeout(assistantCloseTimer);
+  assistantCloseAnimation?.cancel();
+  assistantCloseAnimation = null;
   clearTimeout(assistantOpenTimer);
   applyAssistantLayout(readAssistantLayout());
+  panel.inert = false;
   panel.classList.remove('hidden', 'closing', 'layout-stable'); document.getElementById('assistant-nudge').classList.add('hidden');
   assistantOpenTimer = setTimeout(() => panel.classList.add('layout-stable'), 320);
   document.body.classList.add('assistant-visible');
@@ -21271,14 +21276,22 @@ function closeAssistant() {
   const panel = document.getElementById('assistant-panel');
   if (panel.classList.contains('hidden') || panel.classList.contains('closing')) return;
   clearTimeout(assistantOpenTimer);
+  const opacity = getComputedStyle(panel).opacity;
   panel.classList.remove('layout-stable');
   panel.classList.add('closing');
-  clearTimeout(assistantCloseTimer);
-  assistantCloseTimer = setTimeout(() => {
-    if (!panel.classList.contains('closing')) return;
+  panel.inert = true;
+  const finish = () => {
     panel.classList.add('hidden');
     panel.classList.remove('closing');
-  }, 280);
+    assistantCloseAnimation?.cancel();
+    assistantCloseAnimation = null;
+    updateAssistantPlacement();
+    return true;
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !panel.animate) return finish();
+  const animation = panel.animate([{opacity}, {opacity:0}], {duration:160, easing:'ease-out', fill:'both'});
+  assistantCloseAnimation = animation;
+  return animation.finished.then(() => assistantCloseAnimation === animation && finish(), () => false);
 }
 function resetAssistantConversation({focus = true} = {}) {
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
@@ -25747,7 +25760,7 @@ function renderSidebarAccounts() {
   if (!host || !multiple) return;
   const inboxTotal = accounts.reduce((sum, account) => sum + Number(account.inbox || 0), 0);
   host.innerHTML = `<button type="button" class="nav-item unified-inbox-button ${unifiedMailbox ? 'active' : ''}" data-account-action="unified"${unifiedMailbox ? ' aria-current="page"' : ''}>
-    <span class="icon"><svg viewBox="0 0 20 20"><path d="M3 5h14v11H3zM3 6l7 5 7-5"/></svg></span><span>${mailaiT('list.allInboxes') || '所有收件箱'}</span><span class="count">${inboxTotal}</span></button>` + orderedSidebarAccounts(accounts).map((account, index) => {
+    <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mailbox-icon-all-inboxes"/></svg></span><span>${mailaiT('list.allInboxes') || '所有收件箱'}</span><span class="count">${inboxTotal}</span></button>` + orderedSidebarAccounts(accounts).map((account, index) => {
       const selectedAccount = selectedMailboxAccountId === account.id && !unifiedMailbox;
       const collapsed = localStorage.getItem('collapsed:' + account.id) === '1';
       const syncing = account.credential_available && account.sync_status === 'running';
@@ -25773,7 +25786,7 @@ function renderSidebarAccounts() {
           <button type="button" data-account-manage="${esc(account.id)}">${mailaiT('side.manageAccount') || '管理此邮箱'}</button>
         </div></details>
         </div>
-        <div class="sidebar-account-folders">${[['favorites', mailaiT('side.favorites') || '我的收藏','m10 2 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8Z'],['inbox', mailaiT('side.inbox') || '收件箱','M3 13v4h14v-4M10 3v9m-3-3 3 3 3-3'],['sent', mailaiT('side.sent') || '已发送','m3 9 14-6-5 14-3-6-6-2Zm6 2 8-8'],['drafts', mailaiT('side.drafts') || '草稿箱','M5 2h7l4 4v12H5zM12 2v5h4M8 11h5M8 14h4'],['local_archive', mailaiText('本地归档'),'M3 4h14v4H3zM4 8v9h12V8M8 11h4'],['trash', mailaiT('side.trash') || '已删除','M4 6h12M7 6V3h6v3M6 8l1 9h6l1-9']].map(([action,label,path]) => `<button type="button" class="${selectedAccount && (action === 'local_archive' ? currentFilter.status === 'local_archive' : action === 'favorites' ? currentFilter.status === 'favorites' : action === 'trash' ? currentFilter.status === 'trash' || Boolean(currentServerFolder && currentServerFolder === serverFolderForRole('trash')?.name) : action === 'inbox' ? currentFilter.status === 'inbox' && !specialMailbox && !currentServerFolder : specialMailbox === action) ? 'active' : ''}" data-account-action="${action}" data-account-id="${esc(account.id)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>${action === 'inbox' && Number(account.unread) ? `<em title="未读邮件" data-i18n-title="ui.ef3356ba548c">${Number(account.unread)}</em>` : ''}</button>`).join('')}</div>
+        <div class="sidebar-account-folders">${[['favorites', mailaiT('side.favorites') || '我的收藏','m10 2 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8Z'],['inbox', mailaiT('side.inbox') || '收件箱'],['sent', mailaiT('side.sent') || '已发送','m3 9 14-6-5 14-3-6-6-2Zm6 2 8-8'],['drafts', mailaiT('side.drafts') || '草稿箱','M5 2h7l4 4v12H5zM12 2v5h4M8 11h5M8 14h4'],['local_archive', mailaiText('本地归档'),'M3 4h14v4H3zM4 8v9h12V8M8 11h4'],['trash', mailaiT('side.trash') || '已删除','M4 6h12M7 6V3h6v3M6 8l1 9h6l1-9']].map(([action,label,path]) => `<button type="button" class="${selectedAccount && (action === 'local_archive' ? currentFilter.status === 'local_archive' : action === 'favorites' ? currentFilter.status === 'favorites' : action === 'trash' ? currentFilter.status === 'trash' || Boolean(currentServerFolder && currentServerFolder === serverFolderForRole('trash')?.name) : action === 'inbox' ? currentFilter.status === 'inbox' && !specialMailbox && !currentServerFolder : specialMailbox === action) ? 'active' : ''}" data-account-action="${action}" data-account-id="${esc(account.id)}">${action === 'inbox' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mailbox-icon-inbox"/></svg>' : `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`}<span>${label}</span>${action === 'inbox' && Number(account.unread) ? `<em title="未读邮件" data-i18n-title="ui.ef3356ba548c">${Number(account.unread)}</em>` : ''}</button>`).join('')}</div>
       </section>`;
     }).join('');
 }
@@ -33197,6 +33210,9 @@ function updateAssistantPlacement() {
   const floating = document.body.classList.contains('assistant-floating');
   const pane = document.querySelector('.reading-pane');
   const layout = document.querySelector('.layout');
+  const panel = document.getElementById('assistant-panel');
+  // Keep the current surface geometry until the outgoing panel is hidden.
+  if (layout.classList?.contains('pane-resize-preview') || panel.classList?.contains('closing')) return;
   const reading = !document.getElementById('reading-content').classList.contains('hidden');
   const workspaceVisible = layout.getClientRects().length > 0;
   // Use the rendered zoom, not just the saved font preference. During native
@@ -33205,7 +33221,6 @@ function updateAssistantPlacement() {
   const scale = Number.parseFloat(bodyStyle.zoom) ||
     (layout.offsetWidth ? layout.getBoundingClientRect().width / layout.offsetWidth : 0) ||
     Number.parseFloat(bodyStyle.getPropertyValue('--fz')) || 1;
-  const panel = document.getElementById('assistant-panel');
   const viewport = window.visualViewport;
   const viewportLeft = viewport?.offsetLeft || 0, viewportTop = viewport?.offsetTop || 0;
   const viewportRight = viewportLeft + Math.min(innerWidth, viewport?.width || innerWidth);
@@ -33254,9 +33269,9 @@ function updateAssistantPlacement() {
   window.mailaiAssistantDivider?.update();
 }
 
-function returnToMailFromAssistant() {
+async function returnToMailFromAssistant() {
   const returnToList = document.body.classList.contains('assistant-split');
-  closeAssistant();
+  if (!await closeAssistant()) return;
   requestAnimationFrame(() => {
     const target = returnToList ? document.querySelector('#email-list .email-item.selected') : null;
     (target || document.querySelector('.reading-pane'))?.focus({preventScroll:true});
@@ -33293,13 +33308,15 @@ function initializeAssistantPolish() {
     if (event.key !== 'Escape') return;
     document.querySelectorAll('.account-menu[open], .assistant-menu[open], .assistant-scope-picker[open]').forEach(menu => { menu.open = false; menu.querySelector('summary').focus(); });
   });
+  const layout = document.querySelector('.layout');
   const observer = new MutationObserver(updateAssistantPlacement);
   observer.observe(document.body, {attributes:true,attributeFilter:['class']});
-  observer.observe(document.querySelector('.layout'), {attributes:true,attributeFilter:['class']});
+  observer.observe(layout, {attributes:true,attributeFilter:['class']});
   observer.observe(document.getElementById('reading-content'), {attributes:true,attributeFilter:['class']});
   new MutationObserver(updateAssistantScopeControl).observe(document.getElementById('reading-content'), {childList:true});
   let placementFrame=0;
   const schedulePlacement=()=>{
+    if (layout.classList.contains('pane-resize-preview')) return;
     if(!placementFrame)placementFrame=requestAnimationFrame(()=>{placementFrame=0;updateAssistantPlacement();});
   };
   new ResizeObserver(schedulePlacement).observe(document.querySelector('.reading-pane'));
@@ -34068,17 +34085,36 @@ function mailCardDate(value, now = new Date()) {
   const key='mailai.assistant.dockWidth.v1',defaultWidth=420;
   const handle=document.getElementById('assistant-dock-divider'),panel=document.getElementById('assistant-panel');
   const pane=document.querySelector('.reading-pane'),layout=document.querySelector('.layout');
+  const messages=document.getElementById('assistant-messages');
+  const widthTargets=[layout,panel,handle];
   let preferred=defaultWidth,drag=null,limits={min:320,max:720},effective=defaultWidth;
   try { const value=Number(localStorage.getItem(key));if(Number.isFinite(value)&&value>=240&&value<=720)preferred=value; } catch (_) {}
   const scale=()=>Number.parseFloat(getComputedStyle(document.body).zoom)||1;
   const enabled=()=>document.body.matches('.assistant-visible:is(.assistant-split,.assistant-docked)')&&!panel.classList.contains('hidden');
-  function save(){
-    try { if(preferred===defaultWidth)localStorage.removeItem(key);else localStorage.setItem(key,String(preferred)); }
+  function saveImmediately(){
+    pendingPanePreferences.set(key, preferred===defaultWidth ? null : String(preferred));
+    try { savePanePreferences(); }
     catch (_) { toast(mailaiText('显示偏好未保存，请稍后重试'),'warn'); }
+  }
+  function applyWidth(width){
+    effective=Math.round(Math.max(limits.min,Math.min(limits.max,width)));
+    const cssWidth=effective+'px';
+    if(handle.style.getPropertyValue('--assistant-dock-width')!==cssWidth){
+      for(const target of widthTargets)target.style.setProperty('--assistant-dock-width',cssWidth);
+    }
+    const value=String(effective);
+    if(handle.getAttribute('aria-valuenow')!==value){
+      handle.setAttribute('aria-valuenow',value);
+      updateWidthLabel();
+    }
+  }
+  function updateWidthLabel(){
+    handle.setAttribute('aria-valuetext',mailaiTemplate`${effective} 像素`);
   }
   function update(){
     handle.hidden=!enabled();
     if(handle.hidden){if(drag)finish(false);return;}
+    if(layout.classList.contains('pane-resize-preview'))return;
     const zoom=scale(),style=getComputedStyle(layout),box=layout.getBoundingClientRect();
     const fixed=[...layout.children].filter(node=>node!==pane&&node.getClientRects().length&&
       !node.matches('.rail-flyout,.sidebar-resize-preview > #mailbox-rail'));
@@ -34086,41 +34122,61 @@ function mailCardDate(value, now = new Date()) {
       +(parseFloat(style.columnGap)||0)*fixed.length+(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
     limits.max=Math.max(240,Math.min(720,Math.floor(innerWidth/zoom-box.left/zoom-reserved-440)));
     limits.min=Math.min(320,limits.max);
-    effective=Math.round(Math.max(limits.min,Math.min(limits.max,preferred)));
-    const readingTop=pane.scrollTop,messages=document.getElementById('assistant-messages');
+    const readingTop=pane.scrollTop;
     const heldTop=window.mailaiAssistantScroll?.isFollowing()===false?messages.scrollTop:null;
-    const width=effective+'px';
-    if(document.body.style.getPropertyValue('--assistant-dock-width')!==width)document.body.style.setProperty('--assistant-dock-width',width);
     const rect=panel.getBoundingClientRect();
-    // Anchor to the workspace edge, never a transient panel entrance transform.
-    handle.style.setProperty('--assistant-divider-left',pane.getBoundingClientRect().right/zoom+'px');
     handle.style.setProperty('--assistant-divider-top',rect.top/zoom+'px');
     handle.style.setProperty('--assistant-divider-height',rect.height/zoom+'px');
     handle.setAttribute('aria-valuemin',String(limits.min));handle.setAttribute('aria-valuemax',String(limits.max));
-    handle.setAttribute('aria-valuenow',String(effective));handle.setAttribute('aria-valuetext',mailaiTemplate`${effective} 像素`);
+    applyWidth(preferred);
     pane.scrollTop=readingTop;if(heldTop!==null)messages.scrollTop=heldTop;
+  }
+  function flushDrag(){
+    drag.frame=0;
+    applyWidth(drag.width+(drag.x-drag.latestX)/drag.zoom);
   }
   function finish(commit){
     if(!drag)return;
-    const previous=drag;drag=null;
-    if(commit&&previous.moved){preferred=effective;save();}else preferred=previous.preferred;
+    const previous=drag;
+    cancelAnimationFrame(previous.frame);
+    if(commit&&enabled()&&Math.abs(previous.latestX-previous.x)>2){
+      flushDrag();
+      if(effective!==previous.width){
+        preferred=effective;
+        pendingPanePreferences.set(key, preferred===defaultWidth ? null : String(preferred));
+      }
+    }
+    applyWidth(preferred);
+    drag=null;
     handle.classList.remove('is-dragging');document.body.classList.remove('assistant-width-adjusting');
     if(handle.hasPointerCapture(previous.pointerId))handle.releasePointerCapture(previous.pointerId);
-    update();
+    pane.scrollTop=previous.readingTop;
+    if(previous.heldTop!==null)window.mailaiAssistantScroll?.restore(previous.heldTop);
+    else window.mailaiAssistantScroll?.follow();
+    endPaneResizePreview(layout);
   }
-  function reset(){preferred=defaultWidth;save();update();}
+  function reset(){preferred=defaultWidth;update();saveImmediately();}
   handle.addEventListener('pointerdown',event=>{
-    if(!enabled()||event.button!==0||!event.isPrimary||drag)return;
+    if(!enabled()||event.button!==0||!event.isPrimary||drag||layout.classList.contains('pane-resize-preview'))return;
     event.preventDefault();handle.focus({preventScroll:true});
-    drag={x:event.clientX,width:effective,preferred,zoom:scale(),pointerId:event.pointerId};
+    update();
+    drag={
+      x:event.clientX,latestX:event.clientX,width:effective,zoom:scale(),pointerId:event.pointerId,frame:0,
+      readingTop:pane.scrollTop,heldTop:window.mailaiAssistantScroll?.isFollowing()===false?messages.scrollTop:null,
+    };
     handle.setPointerCapture(event.pointerId);handle.classList.add('is-dragging');document.body.classList.add('assistant-width-adjusting');
+    layout.classList.add('pane-resize-preview');
   });
   handle.addEventListener('pointermove',event=>{
     if(!drag||event.pointerId!==drag.pointerId)return;
-    if(Math.abs(drag.x-event.clientX)>2)drag.moved=true;
-    preferred=drag.width+(drag.x-event.clientX)/drag.zoom;update();
+    drag.latestX=event.clientX;
+    if(!drag.frame)drag.frame=requestAnimationFrame(flushDrag);
   });
-  handle.addEventListener('pointerup',event=>{if(event.pointerId===drag?.pointerId)finish(true);});
+  handle.addEventListener('pointerup',event=>{
+    if(event.pointerId!==drag?.pointerId)return;
+    drag.latestX=event.clientX;
+    finish(true);
+  });
   handle.addEventListener('pointercancel',event=>{if(event.pointerId===drag?.pointerId)finish(false);});
   handle.addEventListener('lostpointercapture',()=>finish(false));
   handle.addEventListener('dblclick',()=>{finish(false);reset();});
@@ -34132,13 +34188,14 @@ function mailCardDate(value, now = new Date()) {
     if(event.key==='Enter'){reset();return;}
     const step=event.shiftKey?48:16;
     preferred=event.key==='Home'?limits.min:event.key==='End'?limits.max:effective+(event.key==='ArrowLeft'?step:-step);
-    preferred=Math.max(limits.min,Math.min(limits.max,preferred));save();update();
+    preferred=Math.max(limits.min,Math.min(limits.max,preferred));update();saveImmediately();
   });
   window.addEventListener('blur',()=>finish(false));
   window.addEventListener('resize',()=>{finish(false);update();});
-  document.addEventListener('mailai:language-changed',update);
+  document.addEventListener('mailai:language-changed',updateWidthLabel);
   let layoutFrame=0;
   const schedule=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;update();});};
+  window.addEventListener('mailai:pane-resize-end',schedule);
   window.mailaiAssistantDivider={update:schedule};
   update();
 })();
@@ -34177,7 +34234,11 @@ function mailCardDate(value, now = new Date()) {
   jump.addEventListener('click',()=>{follow();host.focus({preventScroll:true});});
   let resizeFrame=0;
   const resize=new ResizeObserver(()=>{
-    if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;changed();});
+    if(document.body.classList.contains('assistant-width-adjusting'))return;
+    if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{
+      resizeFrame=0;
+      if(!document.body.classList.contains('assistant-width-adjusting'))changed();
+    });
   });
   resize.observe(host);
   const observed=new Set();
@@ -39317,10 +39378,12 @@ function mailCardDate(value, now = new Date()) {
   const list = layout?.querySelector(':scope > .list-pane');
   const reading = layout?.querySelector(':scope > .reading-pane');
   if (!list || !reading) return;
-  let frame;
+  let frame = 0;
   function update() {
-    cancelAnimationFrame(frame);
+    if (frame || layout.classList.contains('pane-resize-preview')) return;
     frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (layout.classList.contains('pane-resize-preview')) return;
       const width = parseFloat(getComputedStyle(list).width);
       if (!list.getBoundingClientRect().width || !Number.isFinite(width)) return;
       const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
@@ -39334,6 +39397,7 @@ function mailCardDate(value, now = new Date()) {
   sizes.observe(list);
   sizes.observe(reading);
   window.addEventListener('resize', update);
+  window.addEventListener('mailai:pane-resize-end', update);
   update();
 })();
 
@@ -39346,6 +39410,7 @@ function mailCardDate(value, now = new Date()) {
   let pending = Promise.resolve();
   let dragRevision = 0, pendingDrag = Promise.resolve(), lastDragRegion = '', queuedDragRegion = '';
   let regionFrame, dragRetryTimer, dragRetries = 0;
+  const layout = document.querySelector('.layout');
   const dragRetryDelays = [150, 500, 1500];
   function retryDragRegion(token) {
     if (token !== dragRevision || dragRetryTimer || dragRetries >= dragRetryDelays.length) return;
@@ -39356,10 +39421,13 @@ function mailCardDate(value, now = new Date()) {
     }, dragRetryDelays[dragRetries++]);
   }
   function updateDragRegion() {
+    if (layout?.classList.contains('pane-resize-preview')) return;
     cancelAnimationFrame(regionFrame);
     regionFrame = requestAnimationFrame(() => {
+      if (layout?.classList.contains('pane-resize-preview')) return;
       if (!document.documentElement.matches('.macos-native-window,.integrated-workspace')) return;
-      const sidebar = document.querySelector('.layout > .sidebar:not(.rail-flyout)');
+      const sidebar = layout?.classList.contains('sidebar-compact') && innerWidth > 1024
+        ? document.getElementById('mailbox-rail') : document.querySelector('.layout > .sidebar:not(.rail-flyout)');
       if (sidebar && sidebar.getBoundingClientRect().width) {
         const style = getComputedStyle(sidebar);
         const width = parseFloat(style.width);
@@ -39434,6 +39502,7 @@ function mailCardDate(value, now = new Date()) {
   // Font zoom and opening/closing chat also change the pet's native hit target.
   new MutationObserver(updateDragRegion).observe(document.body, {attributes:true, attributeFilter:['class','style']});
   window.addEventListener('resize', updateDragRegion);
+  window.addEventListener('mailai:pane-resize-end', updateDragRegion);
   window.addEventListener('focus', updateDragRegion);
   document.fonts?.ready.then(updateDragRegion);
   updateDragRegion();
@@ -39496,10 +39565,14 @@ function mailCardDate(value, now = new Date()) {
     fullscreenButton.innerHTML = `<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">${state.fullscreen ? exitIcon : enterIcon}</svg>`;
   }
   header?.querySelector('.global-actions')?.append(fullscreenButton);
+  const layout = document.querySelector('.layout');
   function alignWorkspace() {
+    if (layout?.classList.contains('pane-resize-preview')) return;
     cancelAnimationFrame(regionFrame);
     regionFrame = requestAnimationFrame(() => {
-      const sidebar = document.querySelector('.layout>.sidebar:not(.rail-flyout)');
+      if (layout?.classList.contains('pane-resize-preview')) return;
+      const sidebar = layout?.classList.contains('sidebar-compact') && innerWidth > 1024
+        ? document.getElementById('mailbox-rail') : document.querySelector('.layout>.sidebar:not(.rail-flyout)');
       if (!sidebar?.getBoundingClientRect().width) return;
       const style = getComputedStyle(sidebar), width = parseFloat(style.width);
       if (Number.isFinite(width)) {
@@ -39511,6 +39584,7 @@ function mailCardDate(value, now = new Date()) {
   const sidebar = document.querySelector('.layout>.sidebar');
   if (sidebar) new ResizeObserver(alignWorkspace).observe(sidebar);
   window.addEventListener('resize', alignWorkspace);
+  window.addEventListener('mailai:pane-resize-end', alignWorkspace);
   alignWorkspace();
   async function act(action) {
     const method = window.pywebview?.api?.[action];
@@ -48817,7 +48891,39 @@ const SIDEBAR_COMPACT_KEY = 'mailai.workspace.sidebarCompact.v1';
 const SIDEBAR_RAIL_WIDTH = 56;
 const SIDEBAR_MIN_WIDTH = 180;
 const SIDEBAR_SNAP_WIDTH = 126;
-const SIDEBAR_SNAP_MS = 160;
+const pendingPanePreferences = new Map();
+let paneSaveFrame = 0;
+
+function savePanePreferences(leaving = false) {
+  cancelAnimationFrame(paneSaveFrame);
+  paneSaveFrame = 0;
+  const entries = [...pendingPanePreferences].filter(([key, value]) => localStorage.getItem(key) !== value);
+  if (entries.length) {
+    if (window.mailaiSaveUIPreferences) window.mailaiSaveUIPreferences(Object.fromEntries(entries), leaving);
+    else for (const [key, value] of entries) {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }
+  }
+  pendingPanePreferences.clear();
+}
+
+function schedulePanePreferenceSave() {
+  if (paneSaveFrame || !pendingPanePreferences.size) return;
+  // Let the committed layout paint before making a synchronous disk-backed save.
+  paneSaveFrame = requestAnimationFrame(() => {
+    paneSaveFrame = requestAnimationFrame(() => {
+      paneSaveFrame = 0;
+      if (!document.querySelector('.layout.pane-resize-preview')) savePanePreferences();
+    });
+  });
+}
+
+function endPaneResizePreview(layout) {
+  layout.classList.remove('pane-resize-preview');
+  schedulePanePreferenceSave();
+  window.dispatchEvent(new Event('mailai:pane-resize-end'));
+}
 
 function paneSizePreferenceKey() {
   return document.body.dataset.mailListView === 'table' ? 'mailai.workspace.tablePaneSizes.v1' : PANE_SIZE_KEY;
@@ -48916,6 +49022,7 @@ function syncMailboxRail() {
   for (const button of rail.querySelectorAll('[data-rail-folder]')) {
     const folder = button.dataset.railFolder;
     const allInboxes = folder === 'inbox' && showAllInboxes;
+    if (folder === 'inbox') button.toggleAttribute('data-inbox-unified', allInboxes);
     const label = allInboxes ? mailboxRailText('list.allInboxes') : railFolderLabel(folder);
     const suffix = allInboxes ? '' : showAllInboxes ? (folder === 'unread' ? mailboxRailText('list.allInboxes') : chooseRailMailboxLabel()) : account?.user;
     setMailboxRailLabel(button, suffix ? `${label} · ${suffix}` : label);
@@ -48948,7 +49055,7 @@ function initPaneResizers() {
   const accountList = document.getElementById('mailbox-rail-account-list');
   let compact = localStorage.getItem(SIDEBAR_COMPACT_KEY) === '1';
   let cancelDrag;
-  let finishSidebarSnap;
+  let sidebarSnap;
   let facet, facetOpenTimer, facetCloseTimer;
   let accountAction = null;
   const renderCompact = value => layout.classList.toggle('sidebar-compact', value);
@@ -49018,7 +49125,7 @@ function initPaneResizers() {
         : mailboxRailText('tabs.account'));
       const currentMark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-9"/></svg>';
       const allInboxes = accounts.length > 1 && !action ? `<button type="button" data-rail-all-inboxes${showAllInboxes ? ' aria-current="true"' : ''}>
-        <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13.5 6.5 5h11l2.5 8.5V19H4zm0 0h5l1.5 2h3l1.5-2h5"/></svg></span>
+        <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#mailbox-icon-all-inboxes"/></svg></span>
         <span class="rail-account-identity" data-i18n="list.allInboxes">${mailboxRailText('list.allInboxes')}</span>
         ${showAllInboxes ? currentMark : ''}
       </button>` : '';
@@ -49040,13 +49147,19 @@ function initPaneResizers() {
   renderCompact(compact);
   let preferredSizes = readPaneSizes();
   let sizes = applyPaneSizes(preferredSizes);
+  window.addEventListener('pagehide', () => {
+    sidebarSnap?.finish();
+    savePanePreferences(true);
+  });
   const commit = (preferred, collapsed, preferenceKey = paneSizePreferenceKey()) => {
-    if (compact !== collapsed) localStorage.setItem(SIDEBAR_COMPACT_KEY, collapsed ? '1' : '0');
+    if (compact !== collapsed) pendingPanePreferences.set(SIDEBAR_COMPACT_KEY, collapsed ? '1' : '0');
+    if (preferred.sidebar !== preferredSizes.sidebar || preferred.list !== preferredSizes.list)
+      pendingPanePreferences.set(preferenceKey, JSON.stringify(preferred));
     compact = collapsed;
     renderCompact(compact);
     preferredSizes = preferred;
     sizes = applyPaneSizes(preferredSizes);
-    localStorage.setItem(preferenceKey, JSON.stringify(preferred));
+    schedulePanePreferenceSave();
     if (!compact) {
       closeFacet();
       setAccountsOpen(false);
@@ -49062,30 +49175,35 @@ function initPaneResizers() {
     rail.inert = sidebar.inert = active;
     if (!active) layout.style.removeProperty('--sidebar-rail-opacity');
   };
-  const settleSidebar = (preferred, collapsed, totalWidth) => {
+  const settleSidebar = (preferred, collapsed, totalWidth, preferenceKey = paneSizePreferenceKey()) => {
     const start = sizes.sidebar;
     const target = constrainPaneSizes(preferred, totalWidth, collapsed ? 'compact' : 'expanded').sidebar;
-    const preferenceKey = paneSizePreferenceKey();
+    const distance = Math.abs(target - start);
     let frame;
-    const finish = () => {
+    const pause = () => {
       cancelAnimationFrame(frame);
-      finishSidebarSnap = null;
+      sidebarSnap = null;
+    };
+    const finish = () => {
+      pause();
       setSidebarPreview(false);
       commit(preferred, collapsed, preferenceKey);
+      endPaneResizePreview(layout);
     };
-    if (start === target || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (distance <= 4 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       finish();
       return;
     }
+    const duration = Math.min(140, 60 + distance);
     const startTime = performance.now();
     const animate = now => {
-      const progress = Math.max(0, Math.min(1, (now - startTime) / SIDEBAR_SNAP_MS));
+      const progress = Math.max(0, Math.min(1, (now - startTime) / duration));
       if (progress === 1) { finish(); return; }
       const width = target + (start - target) * (1 - progress) ** 3;
       sizes = applyPaneSizes({...preferredSizes, sidebar:width}, totalWidth, 'preview');
       frame = requestAnimationFrame(animate);
     };
-    finishSidebarSnap = finish;
+    sidebarSnap = {finish, pause, preferred, collapsed, preferenceKey};
     frame = requestAnimationFrame(animate);
   };
   accountToggle.onclick = () => {
@@ -49180,9 +49298,12 @@ function initPaneResizers() {
     handle.setAttribute('aria-valuemin', isSidebar ? String(SIDEBAR_RAIL_WIDTH) : '300');
     handle.setAttribute('aria-valuemax', kind === 'sidebar' ? '380' : '720');
     handle.addEventListener('pointerdown', event => {
-      if (window.innerWidth <= 1024 || event.button !== 0 || cancelDrag) return;
+      if (window.innerWidth <= 1024 || event.button !== 0 || !event.isPrimary || cancelDrag ||
+          document.body.classList.contains('assistant-width-adjusting')) return;
       event.preventDefault();
-      finishSidebarSnap?.();
+      const interruptedSnap = isSidebar ? sidebarSnap : null;
+      if (interruptedSnap) interruptedSnap.pause();
+      else sidebarSnap?.finish();
       handle.focus({preventScroll:true});
       const startX = event.clientX;
       const startWidth = sizes[kind];
@@ -49199,8 +49320,9 @@ function initPaneResizers() {
       };
       handle.setPointerCapture(event.pointerId);
       handle.classList.add('dragging'); document.body.classList.add('pane-resizing');
+      layout.classList.add('pane-resize-preview');
       if (isSidebar) {
-        setSidebarPreview(true);
+        if (!interruptedSnap) setSidebarPreview(true);
         flush();
       }
       const move = moveEvent => {
@@ -49224,10 +49346,16 @@ function initPaneResizers() {
             const keepWidth = collapsed || (compact && sizes.sidebar < SIDEBAR_MIN_WIDTH);
             const preferred = keepWidth ? preferredSizes : {...preferredSizes, sidebar:Math.max(SIDEBAR_MIN_WIDTH, sizes.sidebar)};
             settleSidebar(preferred, collapsed, totalWidth);
-          } else commit({...preferredSizes, list:sizes.list}, compact);
+          } else {
+            commit({...preferredSizes, list:sizes.list}, compact);
+            endPaneResizePreview(layout);
+          }
+        } else if (save && interruptedSnap) {
+          settleSidebar(interruptedSnap.preferred, interruptedSnap.collapsed, totalWidth, interruptedSnap.preferenceKey);
         } else {
           if (isSidebar) setSidebarPreview(false);
           sizes = applyPaneSizes(preferredSizes);
+          endPaneResizePreview(layout);
         }
         handle.classList.remove('snap-ready');
       };
@@ -49244,7 +49372,7 @@ function initPaneResizers() {
       handle.addEventListener('lostpointercapture', end);
     });
     handle.addEventListener('dblclick', () => {
-      finishSidebarSnap?.();
+      sidebarSnap?.finish();
       commit({...preferredSizes, [kind]:currentPaneDefaults()[kind]}, isSidebar ? false : compact);
       toast(mailaiText('已恢复默认栏宽'), 'success');
     });
@@ -49252,7 +49380,7 @@ function initPaneResizers() {
       if (cancelDrag || (!['ArrowLeft','ArrowRight'].includes(event.key) &&
           !(isSidebar && ['Home','End','Enter'].includes(event.key)))) return;
       event.preventDefault();
-      finishSidebarSnap?.();
+      sidebarSnap?.finish();
       const width = sizes[kind] + (event.key === 'ArrowRight' ? 16 : -16);
       if (!isSidebar) commit({...preferredSizes, list:Math.max(300, Math.min(720,width))}, compact);
       else if (event.key === 'Home' || event.key === 'Enter' && !compact || event.key === 'ArrowLeft' && width < SIDEBAR_MIN_WIDTH)
@@ -49263,14 +49391,15 @@ function initPaneResizers() {
   });
   window.addEventListener('mailai:list-view-changed', () => {
     cancelDrag?.();
-    finishSidebarSnap?.();
-    preferredSizes = readPaneSizes();
+    sidebarSnap?.finish();
+    const pending = pendingPanePreferences.get(paneSizePreferenceKey());
+    preferredSizes = pending ? JSON.parse(pending) : readPaneSizes();
     sizes = applyPaneSizes(preferredSizes);
   });
   window.addEventListener('blur', () => cancelDrag?.());
   window.addEventListener('resize', () => {
     cancelDrag?.();
-    finishSidebarSnap?.();
+    sidebarSnap?.finish();
     if (innerWidth <= 1024) {
       closeFacet();
       setAccountsOpen(false);

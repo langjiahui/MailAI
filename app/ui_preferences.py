@@ -40,16 +40,26 @@ def load():
 
 
 def save(key, value):
-    if not allowed(key) or (value is not None and (not isinstance(value, str) or len(value) > 16384)):
+    if not allowed(key):
+        raise ValueError("不支持的界面偏好设置")
+    save_many({key: value})
+
+
+def save_many(preferences):
+    if not isinstance(preferences, dict) or not preferences or any(
+        not allowed(key) or (value is not None and (not isinstance(value, str) or len(value) > 16384))
+        for key, value in preferences.items()
+    ):
         raise ValueError("不支持的界面偏好设置")
     with closing(connection()) as conn, conn:
-        if conn.execute("SELECT count(*) FROM preferences").fetchone()[0] >= 512 and not conn.execute(
-            "SELECT 1 FROM preferences WHERE key=?", (key,)
-        ).fetchone():
-            raise ValueError("界面偏好数量超出限制")
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT count(*) FROM preferences").fetchone()[0] + len(preferences) > 512:
+            existing = {key for key, in conn.execute("SELECT key FROM preferences")}
+            if len(existing | preferences.keys()) > 512:
+                raise ValueError("界面偏好数量超出限制")
         # Null tombstones prevent an old origin's cache resurrecting a reset.
-        conn.execute("INSERT OR REPLACE INTO preferences VALUES (?,?)", (key, value))
-    if key == 'mailai-language':
+        conn.executemany("INSERT OR REPLACE INTO preferences VALUES (?,?)", preferences.items())
+    if 'mailai-language' in preferences:
         for name in ('app.desktop', 'app.windows_desktop'):
             runtime = getattr(sys.modules.get(name), '_runtime', None)
             if runtime is not None and hasattr(runtime, 'refresh_language'):

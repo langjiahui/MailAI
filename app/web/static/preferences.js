@@ -21,13 +21,37 @@
   const nativeGet = Storage.prototype.getItem;
   const nativeSet = Storage.prototype.setItem;
   const nativeRemove = Storage.prototype.removeItem;
-  const save = (key, value) => {
+  const send = payload => {
     const request = new XMLHttpRequest();
     request.open('POST', '/api/ui-preferences', false);
     request.setRequestHeader('Content-Type', 'application/json');
-    request.send(JSON.stringify({key, value}));
+    request.send(JSON.stringify(payload));
     if (request.status !== 200) throw new Error(copy('本地偏好保存失败', 'Could not save local preferences'));
+  };
+  const save = (key, value) => {
+    send({key, value});
     seed[key] = value;
+  };
+  const reportSaveError = error => {
+    window.alert(copy('设置未能保存到本地，请检查磁盘空间或目录权限后重试。', 'Settings could not be saved locally. Check disk space or folder permissions and retry.'));
+    throw error;
+  };
+  window.mailaiSaveUIPreferences = (preferences, leaving = false) => {
+    const payload = {preferences};
+    if (leaving) {
+      const data = new Blob([JSON.stringify(payload)], {type:'application/json'});
+      if (!navigator.sendBeacon('/api/ui-preferences', data))
+        void fetch('/api/ui-preferences', {method:'POST', body:data, keepalive:true}).catch(console.warn);
+    } else {
+      try { send(payload); } catch (error) { reportSaveError(error); }
+    }
+    for (const [key, value] of Object.entries(preferences)) {
+      seed[key] = value;
+      try {
+        if (value === null) nativeRemove.call(store, key);
+        else nativeSet.call(store, key, value);
+      } catch (_) { /* The local server holds the preference. */ }
+    }
   };
   // Migrate only currently accessible legacy preferences; disk wins otherwise.
   for (const key of Object.keys(store)) {
@@ -42,10 +66,7 @@
   const change = (storage, key, value, nativeOperation) => {
     if (storage === store && allowed(key)) {
       try { save(key, value); }
-      catch (error) {
-        window.alert(copy('设置未能保存到本地，请检查磁盘空间或目录权限后重试。', 'Settings could not be saved locally. Check disk space or folder permissions and retry.'));
-        throw error;
-      }
+      catch (error) { reportSaveError(error); }
     }
     try { nativeOperation(); } catch (error) {
       if (!(storage === store && allowed(key))) throw error;

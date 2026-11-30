@@ -99,9 +99,12 @@ def ui_preferences_bootstrap():
 
 @app.post("/api/ui-preferences")
 def save_ui_preference(payload: dict):
-    from ..ui_preferences import save
+    from ..ui_preferences import save, save_many
     try:
-        save(payload.get("key"), payload.get("value"))
+        if "preferences" in payload:
+            save_many(payload["preferences"])
+        else:
+            save(payload.get("key"), payload.get("value"))
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     return {"ok": True}

@@ -5,6 +5,7 @@
   let pending = Promise.resolve();
   let dragRevision = 0, pendingDrag = Promise.resolve(), lastDragRegion = '', queuedDragRegion = '';
   let regionFrame, dragRetryTimer, dragRetries = 0;
+  const layout = document.querySelector('.layout');
   const dragRetryDelays = [150, 500, 1500];
   function retryDragRegion(token) {
     if (token !== dragRevision || dragRetryTimer || dragRetries >= dragRetryDelays.length) return;
@@ -15,10 +16,13 @@
     }, dragRetryDelays[dragRetries++]);
   }
   function updateDragRegion() {
+    if (layout?.classList.contains('pane-resize-preview')) return;
     cancelAnimationFrame(regionFrame);
     regionFrame = requestAnimationFrame(() => {
+      if (layout?.classList.contains('pane-resize-preview')) return;
       if (!document.documentElement.matches('.macos-native-window,.integrated-workspace')) return;
-      const sidebar = document.querySelector('.layout > .sidebar:not(.rail-flyout)');
+      const sidebar = layout?.classList.contains('sidebar-compact') && innerWidth > 1024
+        ? document.getElementById('mailbox-rail') : document.querySelector('.layout > .sidebar:not(.rail-flyout)');
       if (sidebar && sidebar.getBoundingClientRect().width) {
         const style = getComputedStyle(sidebar);
         const width = parseFloat(style.width);
@@ -93,6 +97,7 @@
   // Font zoom and opening/closing chat also change the pet's native hit target.
   new MutationObserver(updateDragRegion).observe(document.body, {attributes:true, attributeFilter:['class','style']});
   window.addEventListener('resize', updateDragRegion);
+  window.addEventListener('mailai:pane-resize-end', updateDragRegion);
   window.addEventListener('focus', updateDragRegion);
   document.fonts?.ready.then(updateDragRegion);
   updateDragRegion();

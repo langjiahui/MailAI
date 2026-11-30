@@ -53,6 +53,7 @@ async function pageAt(url) {
     'mailai-companion-sound':'on','mailai-companion-chatter':'off',
     'mailai-assistant-layout-v1':'{"width":400}',
     'mailai.workspace.paneSizes.v1':'{"sidebar":250,"list":420}',
+    'mailai.workspace.sidebarCompact.v1':'1',
     'mailai.assistant.dockWidth.v1':'548',
     'mailai-companion-position-v1':'{"version":1,"x":0,"y":0.6,"dock":"left"}',
     'mailai.preferences.showServerFolders.v1':'true',
@@ -63,9 +64,16 @@ async function pageAt(url) {
   };
   const first = await start();
   let page = await pageAt(first);
-  await page.evaluate(values => { for (const [key,value] of Object.entries(values)) localStorage.setItem(key,value); }, values);
+  await page.evaluate(values => {
+    const {'mailai.workspace.paneSizes.v1':sizes, 'mailai.workspace.sidebarCompact.v1':compact, ...other} = values;
+    for (const [key,value] of Object.entries(other)) localStorage.setItem(key,value);
+    window.mailaiSaveUIPreferences({'mailai.workspace.paneSizes.v1':sizes, 'mailai.workspace.sidebarCompact.v1':compact});
+  }, values);
   assert.equal((await fetch(first+'/api/ui-preferences',{method:'POST',headers:{'Content-Type':'application/json',Origin:'http://evil.test'},body:'{"key":"mailai-language","value":"zh"}'})).status,403);
   assert.equal((await fetch(first+'/api/ui-preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"key":"password","value":"secret"}'})).status,400);
+  assert.equal((await fetch(first+'/api/ui-preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    preferences:{'mailai.workspace.sidebarCompact.v1':'0', password:'secret'},
+  })})).status,400,'reject the entire batch when any key is invalid');
   await browser.close(); browser=null;
   await stop();
   const second = await start();

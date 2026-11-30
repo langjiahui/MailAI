@@ -20,32 +20,73 @@ const {chromium,webkit}=require('playwright');
       const css=getComputedStyle(node,'::after');
       return {content:css.content,visibility:css.visibility};
     });
-    assert.notEqual(await read.locator('svg path').getAttribute('d'),await unread.locator('svg path').getAttribute('d'));
+    assert.notEqual(await read.locator('svg path').first().getAttribute('d'),await unread.locator('svg path').getAttribute('d'));
     assert.equal(await unread.locator('svg circle').count(),1);
     assert.match(await page.locator('#bulk-count').textContent(),/3/);
     const sidebarDivider=page.locator('[data-resizer="sidebar"]');
     await sidebarDivider.press('Home');
     const rail=page.locator('#mailbox-rail');
-    const lastRailButton=rail.locator('[data-rail-folder="favorites"]');
+    const railButtons=await rail.locator('.rail-shortcuts > button, #mailbox-rail-account').all();
+    assert.equal(railButtons.length,11);
+    const account=rail.locator('#mailbox-rail-account');
+    const star=toolbar.locator('[data-bulk-action="star"]');
     const moveFolder=toolbar.locator('#bulk-folder');
-    const iconMotion=button=>button.evaluate(node=>getComputedStyle(node.querySelector('.hover-icon-part, svg:not(:has(> .hover-icon-part))')).animationName);
-    const arrowMotion=()=>moveFolder.evaluate(node=>getComputedStyle(node.parentElement,'::after').animationName);
+    const visual=button=>button.evaluate(node=>{
+      const icon=node.querySelector('.rail-icon-motion') ||
+        node.querySelector('.bulk-envelope-flap,circle,svg:not(:has(.bulk-envelope-flap,circle))');
+      const style=getComputedStyle(node);
+      return {transform:getComputedStyle(icon).transform,background:style.backgroundColor,color:style.color,
+        animations:node.getAnimations({subtree:true}).length};
+    });
+    const waitForStill=button=>page.waitForFunction(node=>!node.getAnimations({subtree:true}).length,button);
     await page.emulateMedia({reducedMotion:'no-preference'});
-    for(const button of [...await rail.locator('[data-rail-folder]').all(),...await toolbar.locator('.bulk-actions button:visible').all()]) {
+    const railTransforms=new Set();
+    for(const button of [...railButtons,star,read,unread]) {
+      await page.mouse.move(1300,950);
+      await waitForStill(await button.elementHandle());
+      const rest=await visual(button);
+      const bounds=await button.boundingBox();
+      assert.equal(rest.transform,'none','The icon is at rest before hover');
       await button.hover();
-      assert.equal(await iconMotion(button),'toolbarIconNudge');
+      if (await button.getAttribute('data-rail-facet')) {
+        await page.waitForFunction(node=>node.getAttribute('aria-expanded')==='true',await button.elementHandle());
+        await page.locator('#mailbox-rail-facet').waitFor({state:'visible'});
+      }
+      await waitForStill(await button.elementHandle());
+      const hover=await visual(button);
+      assert.notEqual(hover.background,rest.background,'The hover surface remains highlighted after the transition');
+      assert.notEqual(hover.transform,'none','The icon holds its action pose');
+      assert.deepEqual(await button.boundingBox(),bounds,'The click target stays in place');
+      assert.equal(hover.animations,0,'A steady hover has no active animations');
+      if(railButtons.includes(button)) railTransforms.add(hover.transform);
+      else assert.notEqual(hover.color,rest.color,'The icon keeps its hover color');
     }
-    await moveFolder.hover();
-    assert.equal(await arrowMotion(),'toolbarIconNudge');
+    assert.equal(railTransforms.size,railButtons.length,'Each shortcut has distinct feedback');
+    for (const [revision,button] of [[1,unread],[3,account]]) {
+      await button.hover();
+      await waitForStill(await button.elementHandle());
+      await page.evaluate(revision=>mailaiEnergy.nativeVisibility(revision,false),revision);
+      assert.equal((await visual(button)).transform,'none');
+      assert.equal((await visual(button)).animations,0);
+      await page.evaluate(revision=>mailaiEnergy.nativeVisibility(revision+1,true),revision);
+    }
+    await unread.hover();
     await page.evaluate(()=>setBulkOperationState(true,'正在处理',3));
-    assert.equal(await arrowMotion(),'none','The disabled move arrow stays still');
+    assert(await moveFolder.isDisabled());
+    await waitForStill(await unread.elementHandle());
+    assert.equal((await visual(unread)).transform,'none','A disabled mail action returns to rest');
     await page.evaluate(()=>setBulkOperationState(false));
     await page.emulateMedia({reducedMotion:'reduce'});
-    assert.equal(await arrowMotion(),'none');
-    for(const button of [lastRailButton,unread]) {
+    for(const button of [...railButtons,unread]) {
+      await page.mouse.move(1300,950);
+      const rest=await visual(button);
       await button.hover();
-      assert.equal(await iconMotion(button),'none');
+      const hover=await visual(button);
+      assert.notEqual(hover.background,rest.background,'Reduced motion still provides a visible hover state');
+      assert.equal(hover.transform,'none');
+      assert.equal(hover.animations,0);
     }
+    await page.mouse.move(1300,950);
     await sidebarDivider.press('ArrowRight');
     assert.notEqual(await page.locator('.reading-selection-sheet[data-depth="0"]').evaluate(n=>getComputedStyle(n).boxShadow),'none','Selection preview retains its paper depth');
     assert.equal(await page.locator('.reading-selection-sheet:visible').count(),3,'Selected messages retain their layered preview');

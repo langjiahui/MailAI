@@ -2358,8 +2358,7 @@ body { font-size: 13px; background: var(--bg); }
 @keyframes petFloat{50%{transform:translateY(-4px)}}@keyframes petBlink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.1)}}@keyframes petSpark{50%{transform:rotate(18deg) scale(1.18);opacity:.72}}@keyframes assistantBreathe{50%{transform:scale(1.06);opacity:.45}}@keyframes assistantOpen{from{opacity:0;transform:translateY(18px) scale(.88)}to{opacity:1;transform:none}}@keyframes nudgeIn{from{opacity:0;transform:translateY(8px) scale(.96)}}@keyframes messageIn{from{opacity:0;transform:translateY(6px)}}@keyframes thinkingDot{to{transform:translateY(-4px);opacity:.45}}
 @media(max-width:760px){.mail-assistant{right:12px;bottom:12px}.assistant-panel{position:fixed;inset:8px;width:auto;height:auto;border-radius:20px}.assistant-orb{width:64px;height:64px}.assistant-pet{width:56px;height:58px}}
 
-.assistant-panel.closing{pointer-events:none;animation:assistantClose .26s cubic-bezier(.4,0,.8,.2) forwards}
-@keyframes assistantClose{from{opacity:1;transform:none;filter:blur(0)}to{opacity:0;transform:translate(12px,16px) scale(.9);filter:blur(2px)}}
+.assistant-panel.closing{pointer-events:none;animation:none!important}
 @media(prefers-reduced-motion:reduce){.assistant-panel,.assistant-panel.closing{animation-duration:.01ms}}
 
 /* Movable and resizable Copilot window. */

@@ -30,7 +30,11 @@
   jump.addEventListener('click',()=>{follow();host.focus({preventScroll:true});});
   let resizeFrame=0;
   const resize=new ResizeObserver(()=>{
-    if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;changed();});
+    if(document.body.classList.contains('assistant-width-adjusting'))return;
+    if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{
+      resizeFrame=0;
+      if(!document.body.classList.contains('assistant-width-adjusting'))changed();
+    });
   });
   resize.observe(host);
   const observed=new Set();

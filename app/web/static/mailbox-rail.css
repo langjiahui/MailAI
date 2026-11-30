@@ -30,7 +30,6 @@
   }
   .layout.sidebar-resize-preview > .sidebar { pointer-events:none; overflow:hidden!important; }
   .layout.sidebar-resize-preview > .sidebar > * { opacity:calc(1 - var(--sidebar-rail-opacity,0)); }
-  .layout.sidebar-resize-preview > .list-pane { transition:none; }
   .layout > .pane-resizer[data-resizer="sidebar"].snap-ready i {
     background:var(--desk-accent); box-shadow:0 0 0 4px color-mix(in srgb,var(--desk-accent) 20%,transparent);
   }
@@ -41,9 +40,41 @@
     padding:0; flex:none; border:1px solid transparent; border-radius:10px;
     background:transparent; color:var(--desk-muted); cursor:pointer;
   }
-  #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):hover { background:var(--desk-hover); color:var(--desk-ink); }
   #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):is([aria-current="page"],[aria-expanded="true"],.active) {
     background:var(--desk-selected); color:var(--desk-accent); border-color:var(--desk-line);
+  }
+  @media (hover:hover) {
+    #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):hover:not(:disabled,[aria-expanded="true"]) {
+      background:var(--desk-hover); color:var(--desk-accent); border-color:var(--desk-line);
+    }
+    #mailbox-rail .rail-shortcuts > button:is([aria-current="page"],.active):hover {
+      background:color-mix(in srgb,var(--desk-selected) 90%,var(--desk-accent)); border-color:var(--desk-accent);
+    }
+  }
+  @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+    :root:not([data-ui-motion-paused]) #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account) {
+      transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease,border-color var(--motion-fast) ease;
+    }
+    :root:not([data-ui-motion-paused]) #mailbox-rail .rail-icon-motion {
+      transform-box:fill-box;
+      transform-origin:center;
+      transition:transform var(--motion-fast) ease-out;
+    }
+    :root:not([data-ui-motion-paused]) #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):hover:enabled .rail-icon-motion {
+      transform:var(--rail-hover-transform);
+    }
+    #mailbox-rail [data-rail-folder="inbox"] { --rail-hover-transform:translateY(-1.6px) scale(1.08); }
+    #mailbox-rail [data-rail-folder="unread"] { --rail-hover-transform:scale(1.07); }
+    #mailbox-rail [data-rail-folder="unread"] > i { --rail-hover-transform:scale(1.25); }
+    #mailbox-rail [data-rail-folder="sent"] { --rail-hover-transform:translate(2px,-2px) rotate(7deg); }
+    #mailbox-rail [data-rail-folder="drafts"] { --rail-hover-transform:translateX(1.4px) scaleX(1.09); }
+    #mailbox-rail [data-rail-folder="favorites"] { --rail-hover-transform:rotate(-12deg) scale(1.1); }
+    #mailbox-rail [data-rail-folder="local_archive"] { --rail-hover-transform:translateY(-1.5px); }
+    #mailbox-rail [data-rail-folder="trash"] { --rail-hover-transform:translateY(-1px) rotate(-12deg); }
+    #mailbox-rail [data-rail-facet="server-folder-group"] { --rail-hover-transform:translate(1px,-1.6px); }
+    #mailbox-rail [data-rail-facet="ai-category-group"] { --rail-hover-transform:scale(1.2) rotate(15deg); }
+    #mailbox-rail [data-rail-facet="mail-tag-group"] { --rail-hover-transform:rotate(12deg); }
+    #mailbox-rail-account { --rail-hover-transform:scale(1.08); }
   }
   #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):focus-visible { outline:2px solid var(--desk-accent); outline-offset:1px; }
   #mailbox-rail > #mailbox-rail-account { margin-block-start:auto; margin-block-end:3px; border-radius:50%; }
@@ -56,6 +87,11 @@
   #mailbox-rail [data-rail-all-mark] { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
   #mailbox-rail [data-rail-all-mark][hidden] { display:none; }
   #mailbox-rail :is(.rail-shortcuts,#mailbox-rail-account-list) svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+  #mailbox-rail [data-rail-folder="inbox"]:not([data-inbox-unified]) use[data-inbox-stack],
+  #mailbox-rail [data-rail-folder="inbox"][data-inbox-unified] use:not([data-inbox-stack]) { opacity:0; }
+  @media (prefers-reduced-motion:no-preference) {
+    :root:not([data-ui-motion-paused]) #mailbox-rail [data-rail-folder="inbox"] use { transition:opacity var(--motion-fast) ease; }
+  }
   #mailbox-rail :is(#mailbox-rail-accounts,.rail-panel) {
     position:absolute; z-index:2; inset-inline-start:calc(100% + 6px);
     width:268px; max-height:calc(100% - 20px); padding:6px; overflow:auto; overscroll-behavior:contain;
@@ -105,7 +141,13 @@
   @media (hover:hover) {
     #mailbox-rail :is(.rail-shortcuts > [data-tooltip],#mailbox-rail-account):hover::after,
     .layout:not(.sidebar-resize-preview) > .pane-resizer[data-resizer="sidebar"]:not(.dragging):hover::after {
-      visibility:visible; transition:visibility 0s .2s;
+      visibility:visible;
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      :root:not([data-ui-motion-paused]) #mailbox-rail :is(.rail-shortcuts > [data-tooltip],#mailbox-rail-account):hover:not([aria-expanded="true"])::after,
+      :root:not([data-ui-motion-paused]) .layout:not(.sidebar-resize-preview) > .pane-resizer[data-resizer="sidebar"]:not(.dragging):hover::after {
+        transition:visibility 0s .2s;
+      }
     }
   }
   #mailbox-rail :is(#mailbox-rail-account,.rail-shortcuts > [data-tooltip])[aria-expanded="true"]::after { visibility:hidden; transition:none; }
