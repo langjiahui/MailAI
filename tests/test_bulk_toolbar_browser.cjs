@@ -5,8 +5,11 @@ const {chromium,webkit}=require('playwright');
   const browser=await (process.env.MAILAI_BROWSER==='webkit'?webkit:chromium).launch({headless:true});
   try {
     const page=await browser.newPage({viewport:{width:1600,height:1000},reducedMotion:'reduce'});
-    await page.addInitScript(()=>localStorage.setItem('mailai.onboarding.v2',JSON.stringify({mailboxDone:true,aiDone:true,deferred:true})));
-    await page.goto((process.env.MAILAI_TEST_URL||'http://127.0.0.1:18795')+'/?shell=macos');
+    const url=(process.env.MAILAI_TEST_URL||'http://127.0.0.1:18795')+'/?shell=macos';
+    const onboarding=JSON.stringify({mailboxDone:true,aiDone:true,deferred:true});
+    await page.request.post(new URL('/api/ui-preferences',url).href,{data:{key:'mailai.onboarding.v2',value:onboarding}});
+    await page.addInitScript(value=>localStorage.setItem('mailai.onboarding.v2',value),onboarding);
+    await page.goto(url);
     await page.locator('#app-preloader').waitFor({state:'detached'});
     await page.evaluate(()=>setI18nLanguage('zh-CN'));
     await page.locator('.sidebar-account-folders [data-account-action="inbox"]').first().click();
