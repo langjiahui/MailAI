@@ -21782,6 +21782,7 @@ function resetReadingPane() {
   selectedEmailId = null;
   selectedEmailAccountId = '';
   selectedEmailDetail = null;
+  unreadReadingRow = null;
   removeSecurityFlyout();
   syncSelectedEmailVisual(null);
   const pane = document.querySelector('.reading-pane');
@@ -24022,6 +24023,7 @@ function applyFilters({silent = false, paged = false} = {}) {
     return;
   }
   let list = [...(currentFilter.search && searchResults !== null ? searchResults : allEmails)];
+  const retained = resolveUnreadReadingRow(list);
   if (!paged) list = window.mailaiProductivityFilter?.(list) || list;
 
   // 全局搜索返回完整历史；仍要遵守用户当前选择的时间范围。
@@ -24078,6 +24080,10 @@ function applyFilters({silent = false, paged = false} = {}) {
     list = list.filter(e => (e.category || '未分类') === currentFilter.category);
   }
 
+  // Keep the open message visible after Seen removes it from the unread query.
+  const count = list.length;
+  const retainedRead = retained?.is_read ? retained : null;
+  if (retainedRead) list.push(retainedRead);
   // 排序
   list.sort((a, b) => {
     if (currentFilter.sort === 'date-desc') return new Date(b.date || 0) - new Date(a.date || 0);
@@ -24086,8 +24092,8 @@ function applyFilters({silent = false, paged = false} = {}) {
     return 0;
   });
 
-  renderEmailList(list, {silent});
-  updateListTitle(list.length);
+  renderEmailList(list, {silent, retainedRead});
+  updateListTitle(count);
 }
 
 function updateListTitle(count) {
@@ -24163,24 +24169,8 @@ function renderSpecialMailbox({silent = false} = {}) {
 }
 
 // ===== 渲染邮件列表 =====
-function mailListSignature(emails) {
-  return JSON.stringify({
-    context:[document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, selectedEmailId, selectedEmailAccountId, [...selectedMailIds].sort((a,b)=>a-b)],
-    rows:emails.slice(0, mailRenderLimit).map(e => [
-      e.id, e._account_id, e._account_user, e._kind, e.status, e.direction, e.is_read,
-      e.is_favorite, e.is_starred, e.score, e.verdict, e.feedback, e.reviewed,
-      e.pending_action, e.pending_error, e.recommended_status, e.counterpart_name,
-      e.counterpart_addr, e.counterpart_count, e.from_name, e.from_addr, e.to_addr, e.cc_addr, e.bcc_addr, e.date,
-      e.subject, e.summary, e.snippet, e.category, e.priority, JSON.stringify(e.tags || []),
-      e.handle_state, e.snoozed_until, e.followup_at, e.focus_override, e._conversationCount,
-      e.outbox_token, e.due_at, e.scheduled,
-      (e.attachments || []).length,
-    ]),
-  });
-}
-
-function renderEmailList(emails, {silent = false} = {}) {
-  emails = window.mailaiProductivityList?.(emails) || emails;
+function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
+  emails = groupMailListRows(emails, retainedRead);
   const container = document.getElementById('email-list');
   renderedEmailIds = emails.filter(item => specialMailbox === 'sent'
     ? !item._outbox && ['sent','accepted','failed'].includes(item.status) && Number.isSafeInteger(Number(item.id)) && Number(item.id) !== 0
@@ -24313,7 +24303,7 @@ function renderEmailList(emails, {silent = false} = {}) {
   container.querySelector('[data-render-more-mail]')?.addEventListener('click', () => {
     mailRenderLimit += 240;
     if (window.mailaiMailboxStore?.supports()) window.mailaiMailboxStore.rendered();
-    else renderEmailList(emails);
+    else applyFilters();
   });
   if (silent) {
     container.scrollTop = scrollTop;
@@ -24384,7 +24374,7 @@ function renderEmailItem(e, idx = 0) {
     ? (e.scheduled ? mailaiText('定时发送') : mailaiText('发送中'))
     : ({get failed() { return mailaiText('失败'); },get unknown() { return mailaiText('待确认'); },get sending() { return mailaiText('发送中'); },get sent() { return mailaiText('已发送'); },get accepted() { return mailaiText('已接受'); }})[e.status] || mailaiText('待确认');
   return `
-    <div class="email-item ${selected} ${bulkSelected} ${e.status} ${outgoing ? 'outgoing-mail' : ''} ${unread ? 'unread' : ''} risk-${risk.class}" data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}" style="animation-delay:${Math.min(idx, 12) * 0.035}s">
+    <div class="email-item ${selected} ${bulkSelected} ${e.status} ${outgoing ? 'outgoing-mail' : ''} ${unread ? 'unread' : ''} risk-${risk.class}" data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''} style="animation-delay:${Math.min(idx, 12) * 0.035}s">
       ${mailSenderAvatar(counterparty,counterpartyAddr)}
       <div class="email-row-top">
         <div class="email-sender">
@@ -25159,6 +25149,7 @@ function setLocalEmailReadState(id, accountId, isRead) {
     (item._account_id ? item._account_id === accountId : stillInAccount));
   const changed = Boolean(local) && Boolean(local.is_read) !== Boolean(isRead);
   if (local) local.is_read = isRead ? 1 : 0;
+  updateUnreadReadingState(id, accountId, isRead);
   for (const row of searchResults || []) {
     if (Number(row.id) === Number(id) && (row._account_id ? row._account_id === accountId : stillInAccount)) row.is_read = isRead ? 1 : 0;
   }
@@ -25192,7 +25183,7 @@ function setLocalEmailReadState(id, accountId, isRead) {
       if (typeof renderSidebarAccounts === 'function') renderSidebarAccounts();
     }
   }
-  if (currentFilter.unread) applyFilters();
+  if (currentFilter.unread) applyFilters({silent:true});
 }
 
 async function drainEmailReadSyncQueue() {
@@ -25315,8 +25306,10 @@ async function selectEmail(id, options = {}) {
   syncSelectedEmailVisual(id, options);
   // A click is the user's read intent. Queue it before loading the detail so
   // rapid navigation cannot cancel the read action with the previous request.
-  const clickedRow = allEmails.find(item => Number(item.id) === Number(id) &&
-    (item._account_id ? item._account_id === requestAccountId : true));
+  const matchesClick = item => Number(item.id) === Number(id) &&
+    (!item._account_id || item._account_id === requestAccountId);
+  const clickedRow = (currentFilter.search && searchResults?.find(matchesClick)) || allEmails.find(matchesClick);
+  updateUnreadReadingSelection(clickedRow, requestAccountId, animateArrival);
   if (clickedRow && !clickedRow.is_read) queueEmailReadSync(id, requestAccountId);
   const readingPane = document.querySelector('.reading-pane');
   readingPane.classList.add('show');
@@ -26759,6 +26752,11 @@ function toggleRecipients(button) {
 }
 
 function closeReadingPane() {
+  if (unreadReadingRow) {
+    resetReadingPane();
+    applyFilters({silent:true});
+    return;
+  }
   removeSecurityFlyout();
   document.querySelector('.reading-pane').classList.remove('show');
 }
@@ -32291,7 +32289,9 @@ document.getElementById('cleanup-auto-save').onclick = async event => {
 /* Workspace interaction layer: preferences, task feedback and mail actions. */
 let unifiedReaderRevision = 0;
 async function selectUnifiedEmail(id, accountId) {
-  const row = allEmails.find(item => Number(item.id) === Number(id) && item._account_id === accountId);
+  const matches = item => Number(item.id) === Number(id) && item._account_id === accountId;
+  const retained = retainedUnreadReading()?.row;
+  const row = allEmails.find(matches) || (retained && matches(retained) ? retained : null);
   if (!row) return;
   const navigation = mailboxNavigationRevision;
   const revision = ++unifiedReaderRevision;
@@ -33823,6 +33823,69 @@ document.getElementById('task-center-list').addEventListener('click', async even
 ;
 /* ---- mail-list-view.js ---- */
 // A presentation preference only: filtering, selection and reading share the existing list.
+// Keep one snapshot of the open row while the unread query stops returning it.
+let unreadReadingRow = null;
+
+function unreadReadingScope() {
+  const {sort, ...filters} = currentFilter;
+  return JSON.stringify([mailboxNavigationRevision, unifiedMailbox, currentServerFolder,
+    unifiedMailbox ? '' : activeMailAccount()?.id, filters, window.mailaiProductivityQuery?.()]);
+}
+
+function retainedUnreadReading() {
+  return currentFilter.unread && unreadReadingRow?.row.id === selectedEmailId &&
+    unreadReadingRow.scope === unreadReadingScope() ? unreadReadingRow : null;
+}
+
+function updateUnreadReadingSelection(row, accountId, selectionChanged) {
+  if (currentFilter.unread && row && !row.is_read && !row._kind && row.direction !== 'outgoing') {
+    unreadReadingRow = {row:{...row}, accountId, scope:unreadReadingScope()};
+  } else if (selectionChanged) {
+    unreadReadingRow = null;
+  }
+}
+
+function updateUnreadReadingState(id, accountId, isRead) {
+  if (unreadReadingRow?.accountId === accountId && Number(unreadReadingRow.row.id) === Number(id)) {
+    unreadReadingRow.row.is_read = isRead ? 1 : 0;
+  }
+}
+
+function resolveUnreadReadingRow(list) {
+  const reading = retainedUnreadReading();
+  if (!reading) return null;
+  const currentRow = list.find(row => Number(row.id) === Number(reading.row.id) &&
+    (!unifiedMailbox || row._account_id === reading.accountId));
+  if (currentRow) return currentRow;
+  // A failed Seen update can restore the unread state after a refresh dropped the row.
+  if (!reading.row.is_read) list.push(reading.row);
+  return reading.row;
+}
+
+function groupMailListRows(emails, retainedRead) {
+  const grouped = window.mailaiProductivityList?.(emails) || emails;
+  if (retainedRead && !grouped.some(row => row.id === retainedRead.id && row._account_id === retainedRead._account_id)) {
+    grouped.splice(emails.indexOf(retainedRead), 0, retainedRead);
+  }
+  return grouped;
+}
+
+function mailListSignature(emails) {
+  return JSON.stringify({
+    context:[document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, selectedEmailId, selectedEmailAccountId, [...selectedMailIds].sort((a,b)=>a-b)],
+    rows:emails.slice(0, mailRenderLimit).map(e => [
+      e.id, e._account_id, e._account_user, e._kind, e.status, e.direction, e.is_read,
+      e.is_favorite, e.is_starred, e.score, e.verdict, e.feedback, e.reviewed,
+      e.pending_action, e.pending_error, e.recommended_status, e.counterpart_name,
+      e.counterpart_addr, e.counterpart_count, e.from_name, e.from_addr, e.to_addr, e.cc_addr, e.bcc_addr, e.date,
+      e.subject, e.summary, e.snippet, e.category, e.priority, JSON.stringify(e.tags || []),
+      e.handle_state, e.snoozed_until, e.followup_at, e.focus_override, e._conversationCount,
+      e.outbox_token, e.due_at, e.scheduled,
+      (e.attachments || []).length,
+    ]),
+  });
+}
+
 function syncBulkSelectionVisuals() {
   if (selectedMailIds.size) mailSelectionExplicit = true;
   const revision = ++bulkVisualRevision;
@@ -33947,7 +34010,7 @@ function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, o
   const inlineUndo = e._kind === 'sent' && e._outbox && e.status === 'queued' && e.outbox_token
     ? ` <button type="button" class="tag sent-inline-undo" data-cancel-outbox="${esc(e.outbox_token)}"><span data-i18n="ui.dd8e7a3dcc88">${esc(mailaiText('撤销发送'))}</span></button>` : '';
   return `<div class="email-item mail-table-item ${selected} ${bulkSelected} ${unread ? 'unread' : ''} ${outgoing ? 'outgoing-mail' : ''} risk-${risk.class}"
-    data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}">
+    data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''}>
     <span class="mail-table-sender" title="${esc(senderAddress && sender !== senderAddress ? `${sender} <${senderAddress}>` : sender)}">${esc(sender)}</span>
     <span class="mail-table-recipient" title="${esc(recipients)}">${esc(recipients || '—')}</span>
     <span class="mail-table-subject" title="${esc([subject, chips, e.summary || e.snippet].filter(Boolean).join('\n'))}"><span>${esc(subject)}</span>${e._conversationCount > 1 ? `<small> ${Number(e._conversationCount)}</small>` : ''}${inlineUndo}</span>
