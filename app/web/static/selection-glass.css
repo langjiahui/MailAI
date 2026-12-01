@@ -13,7 +13,13 @@ html[data-theme="dark"] {
 }
 
 html[data-theme] body .sidebar,
-html[data-theme] body #email-list { position:relative; isolation:isolate; }
+html[data-theme] body #email-list { isolation:isolate; }
+html[data-theme] body #email-list { position:relative; }
+
+/* The narrow sidebar is already positioned as a fixed drawer in style.css. */
+@media (min-width:1025px) {
+  html[data-theme] body .sidebar { position:relative; }
+}
 
 html[data-theme] body .selection-glass-plate {
   position:absolute;

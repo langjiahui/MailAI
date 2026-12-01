@@ -11,7 +11,8 @@
   const save = () => { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) {} notify(); };
   const el = id => document.getElementById(id);
   const ready = () => !!(_systemConfig?.model?.available && _systemConfig?.model?.verified);
-  let mailboxRunning = false, aiRunning = false, busy = false, modelHome, priorFocus;
+  let mailboxRunning = false, aiRunning = false, assistantHistoryChecked = false, busy = false, modelHome, priorFocus;
+  const readingTip = el('reading-assistant-tip');
 
   const card = document.createElement('aside');
   card.className = 'start-card hidden'; mailaiBindUI(card, "@aria-label", () => (mailaiText('快速上手')));
@@ -107,22 +108,24 @@
     }
   }
   function inviteAi() {
-    if (!state.mailboxDone || state.aiDone || state.deferred || !ready()) return;
-    el('assistant-orb')?.classList.add('start-highlight');
-    show(mailaiText('体验小邮'), copy('learn.aiInvite'), selectedEmailDetail ? mailaiText('总结当前邮件') : copy('learn.openAssistant'), button => {
-      if (!selectedEmailDetail) { openAssistant(); toast(copy('learn.noMailAI'), 'info'); return; }
-      if (aiRunning || el('assistant-send')?.disabled) return toast(mailaiText('小邮正在处理当前请求，请稍候'), 'warn');
-      aiRunning = true; button.disabled = true; mailaiBindUI(button, "textContent", () => (mailaiText('正在总结…')));
-      openAssistant();
-      Promise.resolve(askAssistant(mailaiText('请总结当前邮件的重点和待办。'), [selectedEmailId])).finally(() => {
-        if (state.aiDone) return;
-        aiRunning = false;
-        if (button.isConnected && !card.classList.contains('hidden')) {
-          button.disabled = false; mailaiBindUI(button, "textContent", () => (mailaiText('重新总结')));
-        }
-      });
-    });
+    readingTip.hidden = !(assistantHistoryChecked && state.mailboxDone && !state.aiDone &&
+      !state.deferred && _systemConfig?.mail?.logged_in && ready() && selectedEmailDetail);
   }
+  el('reading-assistant-try').onclick = async ({currentTarget:button}) => {
+    if (readingTip.hidden || !selectedEmailDetail) return;
+    if (aiRunning || el('assistant-send')?.disabled) return;
+    aiRunning = true;
+    button.disabled = true;
+    openAssistant();
+    try { await askAssistant(mailaiText('请总结当前邮件的重点和待办。'), [selectedEmailId]); }
+    finally { aiRunning = false; button.disabled = false; }
+  };
+  el('reading-assistant-dismiss').onclick = () => {
+    state.deferred = true;
+    save();
+    inviteAi();
+    el('assistant-orb').focus({preventScroll:true});
+  };
 
   async function hasAssistantHistory() {
     try {
@@ -183,6 +186,7 @@
     mailaiBindUI(el('assistant-orb'), "title", () => (enabled ? mailaiText('打开小邮') : mailaiText('小邮 · 待验证模型')));
   }
   function disconnected(cfg) {
+    readingTip.hidden = true;
     const returning = state.connected || cfg.accounts?.length;
     mailaiBindUI(el('onboarding-title'), "textContent", () => (returning ? mailaiText('重新连接邮箱') : mailaiText('欢迎使用 MailAI')));
     if (state.browsed) el('onboarding-later').click();
@@ -196,6 +200,7 @@
     if (!state.aiDone && ready() && await hasAssistantHistory()) {
       state.aiDone = state.assistantUsed = true; aiRunning = false; save(); hideCard();
     }
+    assistantHistoryChecked = true;
     inviteMailbox();
   }
   el('onboarding-later').onclick = () => {
@@ -209,9 +214,11 @@
   applyI18n(replay);
   window.mailOnboarding = {openModel, refreshAssistant, disconnected, connected, progress, opened: () => {
     if (!state.readDone) { state.readDone = true; save(); }
-  }, configChanged: () => setTimeout(() => { refreshAssistant(); notify(); }, 0), answered: () => {
+    inviteAi();
+  }, configChanged: () => setTimeout(() => { refreshAssistant(); inviteAi(); notify(); }, 0), answered: () => {
     const guided = aiRunning; state.aiDone = true; state.assistantUsed = true; aiRunning = false; save();
     if (state.mailboxDone) hideCard();
+    inviteAi();
     if (guided) toast(mailaiText('准备好了，开始处理邮件吧'), 'success');
     notify();
   }};

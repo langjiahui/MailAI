@@ -62,6 +62,65 @@ function mailListSignature(emails) {
   });
 }
 
+function showReadingPane(pane) {
+  const listHadFocus = document.activeElement?.closest('#email-list');
+  pane.classList.add('show');
+  const back = document.getElementById('reading-back');
+  if (listHadFocus && back.getClientRects().length) back.focus({preventScroll:true});
+}
+
+async function closeReadingPane() {
+  if (document.body.classList.contains('assistant-split')) {
+    const revision = readingLoadRevision;
+    if (!await closeAssistant() || revision !== readingLoadRevision) return;
+  }
+  const list = document.getElementById('email-list');
+  const rows = [...list.querySelectorAll('.email-item')];
+  const index = rows.findIndex(row => row.classList.contains('selected'));
+  const anchors = [rows[index], rows[index + 1], rows[index - 1]].filter(Boolean);
+  if (unreadReadingRow) {
+    resetReadingPane();
+    applyFilters({silent:true});
+  } else {
+    removeSecurityFlyout();
+    document.getElementById('reading-pane').classList.remove('show');
+  }
+  const visibleRows = [...list.querySelectorAll('.email-item')];
+  const target = anchors.map(anchor => visibleRows.find(row => row.dataset.id === anchor.dataset.id &&
+    row.dataset.accountId === anchor.dataset.accountId)).find(Boolean);
+  (target || list).focus({preventScroll:true});
+}
+
+function renderMailSearchStatus(count) {
+  const current = mailSearchState.revision === searchRevision && Boolean(currentFilter.search);
+  if (current && mailSearchState.phase === 'done' && Number.isInteger(count)) mailSearchState.matchCount = count;
+  const host = document.getElementById('search-progress');
+  host.classList.toggle('hidden', !current);
+  const busy = current && mailSearchState.phase === 'loading';
+  document.getElementById('global-search').setAttribute('aria-busy', String(busy));
+  document.getElementById('email-list').setAttribute('aria-busy', String(busy));
+  if (current) {
+    const {phase, matchCount} = mailSearchState;
+    mailaiBindUI(document.getElementById('search-result-heading'), 'textContent', () =>
+      phase === 'error' ? mailaiText('搜索未完成') : phase === 'done' && Number.isInteger(matchCount)
+        ? mailaiTemplate`${matchCount} 封匹配` : mailaiText('正在搜索…'));
+    mailaiBindUI(document.getElementById('search-result-scope'), 'textContent', () =>
+      [!unifiedMailbox && activeMailAccount()?.user, currentMailboxScopeLabel(), mailaiText('仅已同步邮件')]
+        .filter(Boolean).join(' · '));
+  }
+  let helper=document.getElementById('search-ai-assist');
+  if (!helper) {
+    helper = document.createElement('button');
+    helper.type = 'button';
+    helper.id = 'search-ai-assist';
+    helper.className = 'search-ai-assist';
+    helper.onclick = startSearchInAssistant;
+    document.getElementById('search-error').before(helper);
+    mailaiBindUI(helper, 'textContent', () => mailaiText(MAILAI_UI_COPY['searchLoop.entryResults'][0]));
+  }
+  helper.hidden = !(current && mailSearchState.phase === 'done' && mailSearchState.matchCount > 0);
+}
+
 function syncBulkSelectionVisuals() {
   if (selectedMailIds.size) mailSelectionExplicit = true;
   const revision = ++bulkVisualRevision;
@@ -175,9 +234,22 @@ function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, o
   const senderAddress = e._kind ? (e._account_user || activeMailAccount()?.user || '') : e.from_addr || '';
   const sender = e._kind ? senderAddress : e.from_name || senderAddress || mailaiText('未知联系人');
   const recipients = e.to_addr || e.cc_addr || e.bcc_addr || '';
+  const addresses = recipientEmails(recipients);
+  const recipientShort = addresses.length
+    ? addresses[0].split('@')[0] + (addresses.length > 1 ? ` +${addresses.length - 1}` : '')
+    : recipients || '—';
   const date = new Date(e.date || e.created_at || '');
   const dateText = Number.isFinite(date.getTime())
     ? `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}` : '—';
+  let dateShort = dateText;
+  if (dateText !== '—') {
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) dateShort = dateText.slice(-5);
+    else if (date.toDateString() === yesterday.toDateString()) dateShort = mailaiT('list.dateYesterday') || '昨天';
+    else if (date.getFullYear() === today.getFullYear()) dateShort = dateText.slice(5, 10);
+    else dateShort = dateText.slice(0, 10);
+  }
   const pending = e.pending_action ? (e.pending_error ? mailaiText('后台重试中') : mailaiText('正在同步删除'))
     : e._kind === 'sent' && e.status === 'queued' ? (e.scheduled ? mailaiText('定时发送') : mailaiText('等待发送'))
     : e._kind === 'sent' && e.status === 'sending' ? mailaiText('发送中')
@@ -188,9 +260,9 @@ function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, o
   return `<div class="email-item mail-table-item ${selected} ${bulkSelected} ${unread ? 'unread' : ''} ${outgoing ? 'outgoing-mail' : ''} risk-${risk.class}"
     data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''}>
     <span class="mail-table-sender" title="${esc(senderAddress && sender !== senderAddress ? `${sender} <${senderAddress}>` : sender)}">${esc(sender)}</span>
-    <span class="mail-table-recipient" title="${esc(recipients)}">${esc(recipients || '—')}</span>
+    <span class="mail-table-recipient" title="${esc(recipients)}"><span class="mail-table-recipient-full">${esc(recipients || '—')}</span><span class="mail-table-recipient-short" aria-hidden="true">${esc(recipientShort)}</span></span>
     <span class="mail-table-subject" title="${esc([subject, chips, e.summary || e.snippet].filter(Boolean).join('\n'))}"><span>${esc(subject)}</span>${e._conversationCount > 1 ? `<small> ${Number(e._conversationCount)}</small>` : ''}${inlineUndo}</span>
-    <time class="mail-table-date" title="${esc(dateText)}"><span class="mail-table-date-full">${dateText}</span><span class="mail-table-date-short">${dateText.length>5?dateText.slice(5):dateText}</span></time>
+    <time class="mail-table-date" title="${esc(dateText)}"><span class="mail-table-date-full">${dateText}</span><span class="mail-table-date-short" aria-hidden="true">${esc(dateShort)}</span></time>
     ${currentFilter.search && e.search_match ? `<div class="mail-table-match">${renderSearchPreview(e)}</div>` : ''}
   </div>`;
 }
@@ -221,6 +293,7 @@ function mailCardDate(value, now = new Date()) {
 (() => {
   document.body.dataset.mailListView = localStorage.getItem('mailai-mail-list-view') === 'table' ? 'table' : 'cards';
   window.dispatchEvent(new Event('mailai:list-view-changed'));
+  document.getElementById('reading-back').addEventListener('click', closeReadingPane);
   const list = document.getElementById('email-list');
   const columnKey = 'mailai-mail-table-columns';
   let savedColumns = null, columnFrame;
@@ -253,8 +326,9 @@ function mailCardDate(value, now = new Date()) {
       desired=savedColumns.map((width,index)=>Math.max(0,width/total*available-minimum[index]));
     } else {
       // Reserve a readable date and give the subject most of the remaining room.
-      desired=[.2,.2,.6,0];
-      const dateExtra=Math.min(available*.19,132)-minimum[3];
+      const compact = list.closest('.list-pane').clientWidth <= 560;
+      desired=compact ? [.22,.13,.65,0] : [.2,.2,.6,0];
+      const dateExtra=Math.min(available*.19,compact ? 77 : 132)-minimum[3];
       minimum[3]+=Math.max(0,Math.min(dateExtra,available-totalMin));
     }
     const free=available-minimum.reduce((a,b)=>a+b,0), total=desired.reduce((a,b)=>a+b,0);

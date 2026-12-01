@@ -805,3 +805,81 @@ dialog.pet-journal[data-pet-space] {--dialog-room:min(760px,calc(100dvh / var(--
 }
 .pet-journal[data-pet-space] .pet-backpack-grid .pet-backpack-item[data-selected="true"] {background:color-mix(in srgb,var(--pet-accent) 12%,var(--pet-paper));}
 .pet-backpack-item[data-selected="true"] b {color:var(--pet-accent);}
+
+/* The illustrated rule belongs to the subject and scrolls with the letter. */
+:root {
+  --letterpress-family:"Baskerville","Songti SC","Songti TC","Noto Serif CJK SC",SimSun,Georgia,serif;
+}
+html[data-frame="stamp_edge"] :is(#reading-content .reading-subject,.special-mail-header>h1,#reading-empty .reading-start-copy h2)::after,
+.pet-decor-letter[data-frame="stamp_edge"] h4::after {
+  content:""; display:block; width:min(100%,360px); height:26px; margin-block:3px 2px;
+  background:var(--reward-accent,var(--desk-accent));
+  mask:radial-gradient(circle at var(--letterhead-sun-x,50%) var(--letterhead-sun-y,5px),
+         rgb(0 0 0 / var(--letterhead-sun-opacity,0)) 2.5px,transparent 3.25px) left bottom / min(100%,130px) 100% no-repeat,
+       url("assets/letterhead-hills.svg?v=2") left bottom / min(100%,130px) auto no-repeat,
+       linear-gradient(to right,#0006,transparent) 130px calc(100% - 5px) / max(0px,calc(100% - 130px)) 1px no-repeat;
+  pointer-events:none;
+}
+html[data-frame="stamp_edge"] #reading-empty .reading-start-copy h2::after { width:130px; margin-inline:auto; }
+html[data-typeface="letterpress"] :is(#list-title,.reading-subject,.special-mail-header>h1,#compose-subject,.reading-start-copy h2),
+.pet-decor-letter[data-typeface="letterpress"] h4 {
+  font-family:var(--letterpress-family)!important; font-weight:500!important;
+  letter-spacing:.045em!important; font-optical-sizing:auto;
+}
+html[data-typeface="letterpress"] #reading-content .reading-heading-row .reading-subject,
+.pet-decor-letter[data-typeface="letterpress"] h4 { font-size:clamp(23px,1.85vw,30px); line-height:1.4; }
+.workspace-paper-shade {
+  position:fixed; inset:0 auto auto 0; width:1px; height:1px; opacity:0;
+  z-index:2147483647; pointer-events:none; background:currentColor;
+}
+/* Let the decoration own movement where these controls already animate on press. */
+html body :is(.compose-send-button,.assistant-send-button,.todo-status-action,.todo-complete-action,
+  .icon-text-button,.saved-account,#rules-view button,#contact-center .contact-center-filters button)[data-paper-press]:active {
+  transform:none!important;
+}
+/* The compact sort control paints its icon separately from the native select. */
+@container mail-list-pane (max-width:330px) {
+  @media (prefers-reduced-motion:no-preference) {
+    html[data-pointer="ink_ripple"] .list-sort-control::before { transition:translate 150ms ease-out; }
+    html[data-pointer="ink_ripple"] .list-sort-control:has(select:active:not(:disabled))::before {
+      translate:0 1px; transition-duration:60ms;
+    }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    html[data-pointer="ink_ripple"] .list-sort-control:has(select:active:not(:disabled)) {
+      background:var(--desk-selected);
+    }
+  }
+}
+.pet-decor-shop { margin:0 0 30px; }
+.pet-journal .pet-decor-shop h3 { margin:0; font-size:22px; }
+.pet-decor-options { display:flex; gap:18px; margin:12px 0 0; border-bottom:1px solid var(--pet-line); }
+.pet-journal .pet-decor-options button { min-height:40px; padding:6px 2px; border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; color:var(--pet-muted); font:inherit; font-size:13px; }
+.pet-journal .pet-decor-options [aria-pressed="true"] { color:var(--pet-accent); border-bottom-color:currentColor; font-weight:650; }
+.pet-decor-detail { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); align-items:center; gap:24px; padding:16px 0 0; }
+.pet-decor-stage { min-width:0; padding:16px; border-radius:12px; background:var(--pet-tint); }
+.pet-decor-letter { box-sizing:border-box; min-height:164px; padding:20px 23px; border-radius:7px; background:var(--pet-paper); color:var(--pet-ink); box-shadow:0 1px 4px color-mix(in srgb,var(--pet-ink) 9%,transparent); }
+.pet-decor-byline { display:flex; align-items:center; gap:8px; color:var(--pet-muted); }
+.pet-decor-byline small,.pet-decor-order small { font-size:12px; }
+.pet-decor-envelope { width:22px; height:22px; display:grid; place-items:center; border-radius:50%; color:var(--pet-accent); background:var(--pet-tint); }
+.pet-decor-envelope::before { content:''; box-sizing:border-box; width:13px; height:10px; border:1px solid currentColor; border-radius:2px; background:linear-gradient(35deg,transparent 43%,currentColor 46% 55%,transparent 58%) left top / 50% 60% no-repeat,linear-gradient(-35deg,transparent 43%,currentColor 46% 55%,transparent 58%) right top / 50% 60% no-repeat; }
+.pet-decor-letter h4 { margin:12px 0 4px; font-size:23px; line-height:1.35; color:var(--pet-ink); }
+.pet-decor-letter p,.pet-decor-order p { margin:5px 0; font-size:13px; line-height:1.65; }
+.pet-decor-order h4 { margin:0; font-size:16px; }
+.pet-decor-order p,.pet-decor-order small { color:var(--pet-muted); }
+.pet-decor-order>small { display:block; margin-top:5px; }
+.pet-journal .pet-decor-order button,.pet-journal .pet-decor-letter button { margin-top:8px; border:0; border-radius:8px; padding:8px 12px; background:var(--pet-accent); color:var(--pet-on-accent); }
+.pet-journal .pet-decor-letter button,.pet-journal .pet-decor-order [data-pet-equip=""] { background:var(--pet-tint); color:var(--pet-ink); }
+@container xiaoyou (max-width:650px) {
+  .pet-decor-detail { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .pet-decor-options { gap:12px; }
+  .pet-decor-stage { padding:12px; }
+}
+@media(forced-colors:active) {
+  html[data-frame="stamp_edge"] :is(#reading-content .reading-subject,.special-mail-header>h1,#reading-empty .reading-start-copy h2)::after,
+  .pet-decor-letter[data-frame="stamp_edge"] h4::after {
+    forced-color-adjust:none;
+    background:CanvasText;
+  }
+  .workspace-paper-shade { forced-color-adjust:none; background:Highlight; }
+}

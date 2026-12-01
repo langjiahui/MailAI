@@ -843,7 +843,10 @@ function addReadingActions() {
   });
   host.onclick = async event => {
     const more = event.target.closest('.reading-more-actions');
-    if (more && event.target.closest('button:not(:disabled)')) more.open = false;
+    if (more && event.target.closest('button:not(:disabled)')) {
+      more.open = false;
+      if (event.target.closest('[data-summary-toggle]')) more.querySelector('summary').focus({preventScroll:true});
+    }
     const actionButton = event.target.closest('button[data-reading-action]');
     const action = actionButton?.dataset.readingAction;
     if (!action || !selectedEmailDetail) return;

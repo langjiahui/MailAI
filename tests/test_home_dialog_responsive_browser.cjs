@@ -3,6 +3,60 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const {chromium,webkit}=require('playwright');
 const {partition}=require('./helpers/ci-shard.cjs');
 const cases=partition(require('./helpers/home-dialog-cases.cjs'));
+// The mobile menu gets a larger default hit box on coarse pointers.
+async function verifyNarrowReadHeader(browser, url) {
+ const page = await browser.newPage({viewport:{width:524,height:844},hasTouch:true,reducedMotion:'reduce'});
+ try {
+  await page.route('**/api/ui-preferences.js',route=>route.fulfill({contentType:'text/javascript',body:'/* isolated UI state */'}));
+  await page.addInitScript(()=>localStorage.setItem('mailai.onboarding.v2',JSON.stringify({deferred:true,mailboxDone:true,aiDone:true})));
+  await page.goto(url);
+  await page.locator('#app-preloader').waitFor({state:'detached'});
+  await page.locator('.email-item').first().click();
+  const sender = page.locator('#reading-content .meta-sender-row');
+  await sender.waitFor();
+  for (const width of [320,390,524,760]) for (const language of ['zh-CN','en']) {
+   for (const theme of ['', 'theme_monochrome','theme_baowu']) for (const tone of ['light','dark']) {
+    const scale = width === 320 || width === 390 ? 1.25 : 1;
+    await page.setViewportSize({width,height:844});
+    await page.evaluate(({scale,language,theme,tone})=>{
+     document.body.style.zoom=scale;
+     document.documentElement.style.setProperty('--fz',scale);
+     if(theme)document.documentElement.dataset.rewardTheme=theme;
+     else delete document.documentElement.dataset.rewardTheme;
+     setI18nLanguage(language);
+     applyTheme(tone);
+    },{scale,language,theme,tone});
+    const result = await sender.evaluate(async row=>{
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const buttonRects=[...document.querySelectorAll('#btn-mobile-nav,.topbar .global-actions .nav-action')]
+      .filter(node=>node.getClientRects().length).map(node=>({node,box:node.getBoundingClientRect()}))
+      .sort((a,b)=>a.box.left-b.box.left);
+     const first=buttonRects[0].box;
+     const displaced=buttonRects.filter(({node,box},index)=>{
+      const prev=buttonRects[index-1]?.box;
+      return Math.abs(box.top-first.top)>1 || Math.abs(box.width-first.width)>1 ||
+       Math.abs(box.height-first.height)>1 || box.right>innerWidth+1 ||
+       (prev&&prev.right>=box.left) ||
+       !node.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+     }).map(({node})=>node.id);
+     const label=row.querySelector('.meta-label');
+     const name=row.querySelector('.sender-contact-link>span');
+     const address=row.querySelector('.sender-contact-link>small');
+     const [labelBox,nameBox,addressBox]=[label,name,address].map(node=>node.getBoundingClientRect());
+     const sameLine=Math.abs(addressBox.top-nameBox.top)<=1;
+     const senderAligned=Math.abs(labelBox.top-nameBox.top)<=1 && labelBox.right<nameBox.left &&
+      (sameLine ? nameBox.right<addressBox.left : nameBox.bottom<=addressBox.top && Math.abs(addressBox.left-nameBox.left)<=1) &&
+      addressBox.right<=row.getBoundingClientRect().right+1 &&
+      new Set([label,name,address].map(node=>getComputedStyle(node).fontSize)).size===1;
+     return {commands:buttonRects.length,displaced,senderAligned};
+    });
+    assert(result.commands===10 && !result.displaced.length && result.senderAligned, JSON.stringify({width,scale,language,theme,tone,result}));
+   }
+  }
+ } finally { await page.close(); }
+ console.log('PASS narrow touch toolbar and sender alignment: 48 language/background/width combinations');
+}
+
 (async()=>{
  const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
  const browser=await engine.launch({headless:true});const errors=[];let checked=0;
@@ -64,6 +118,7 @@ const cases=partition(require('./helpers/home-dialog-cases.cjs'));
    assert(!geometry.overflow&&!geometry.bad.length,JSON.stringify({language,width,scale,geometry}));checked++;
   }
  }
+ await verifyNarrowReadHeader(browser,process.env.MAILAI_TEST_URL||'http://127.0.0.1:18795/');
  // Nested Escape closes the confirmation, preserving the attachment preview.
  await p.setViewportSize({width:900,height:640});await p.evaluate(()=>{document.body.style.zoom='1.25';document.documentElement.style.setProperty('--fz','1.25');setI18nLanguage('en');});
  await p.evaluate(()=>document.querySelector('.file-preview').showModal());
@@ -84,7 +139,38 @@ const cases=partition(require('./helpers/home-dialog-cases.cjs'));
  assert(!(await p.locator('#compose-from option:checked').textContent()).includes('当前'));
  assert.equal(await p.locator('#compose-signature-select option').first().textContent(),'No signature');
  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1')});
+ const format=p.locator('#btn-compose-format'),formatTools=p.locator('#compose-format-tools'),attachmentHint=p.locator('.compose-attachment-hint');
+ const editor=p.locator('#compose-message');
+ assert.equal(await format.innerText(),'Format');
+ assert(await format.locator('span').isVisible());
+ assert(await p.locator('#btn-add-attachment span').isVisible());
+ assert.equal(await formatTools.isVisible(),false);
+ assert.equal(await attachmentHint.isVisible(),false);
+ const editorTop=await editor.evaluate(n=>n.getBoundingClientRect().top);
+ await editor.fill('Keep this selection');
+ await editor.press('ControlOrMeta+a');
+ await format.click();
+ assert.equal(await format.getAttribute('aria-expanded'),'true');
+ assert(await editor.evaluate((n,top)=>n.getBoundingClientRect().top>top,editorTop));
+ await formatTools.locator('[data-command="bold"]').click();
+ assert.match(await editor.innerHTML(),/font-weight:\s*(?:bold|700)|<b>|<strong>/i);
  await p.locator('.compose-format-tools button').last().focus();assert(await p.locator('.compose-format-tools button').last().evaluate(n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth}),'Keyboard can reach the end of the format rail');
+ await p.keyboard.press('Escape');
+ assert.equal(await formatTools.isVisible(),false);
+ assert(await format.evaluate(n=>document.activeElement===n));
+ await p.keyboard.press('Enter');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'compose-block-format');
+ await p.keyboard.press('Escape');
+ await p.locator('.compose-card').dispatchEvent('dragover',{dataTransfer:await p.evaluateHandle(()=>{const data=new DataTransfer();data.items.add(new File(['fixture'],'fixture.txt'));return data;})});
+ assert(await attachmentHint.isVisible());
+ assert(await attachmentHint.getByText('Drop to attach files').isVisible());
+ await p.locator('.compose-card').dispatchEvent('dragleave');
+ assert.equal(await attachmentHint.isVisible(),false);
+ await p.locator('#compose-attachments-input').setInputFiles({name:'fixture.txt',mimeType:'text/plain',buffer:Buffer.from('fixture only')});
+ await attachmentHint.waitFor({state:'visible'});
+ assert(await attachmentHint.getByText('Direct attachments · 20 MB per file / 25 MB total').isVisible());
+ await p.locator('[data-remove-attachment]').click();
+ assert.equal(await attachmentHint.isVisible(),false);
  await p.evaluate(()=>closeCompose());
  }
  await p.evaluate(async()=>{setI18nLanguage('zh-CN');applyTheme('light');await api('/api/companion/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:'theme',item:''})});});

@@ -137,7 +137,7 @@ class MailClient:
                 kind = issue_kind(exc)
                 if kind == 'credentials':
                     raise ValueError('邮箱登录已失效，请重新登录或更新授权码。') from exc
-                if attempt == 2 or kind != 'connection':
+                if attempt == 2 or kind not in ('connection', 'dns'):
                     raise
                 time.sleep(0.5 * (attempt + 1))
         return self

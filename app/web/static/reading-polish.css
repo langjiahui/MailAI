@@ -339,7 +339,6 @@ html[data-theme] body .reading-header .reading-actions>.reading-risk-group butto
 html[data-theme] body .reading-header .reading-actions>.reading-risk-group button span { display:inline; }
 @media(max-width:760px) {
   html[data-theme] body .reading-header .reading-actions .reading-reply-actions { width:auto; }
-  html[data-theme] body .reading-header .reading-actions .mobile-back { width:auto; padding:0 10px; }
   html[data-theme] body .reading-header .reading-actions .reading-mail-controls { gap:8px; }
 }
 /* Final optical balance: readable copy, quieter metadata, stable alignment. */
@@ -690,9 +689,45 @@ html[data-theme] body #reading-empty .reading-start-actions button:disabled { op
 #reading-content .body-section .email-body { min-height:0; padding:8px 0 16px; }
 #reading-content .body-section .rich-email-frame { border-radius:0; }
 @media(max-width:760px) {
-  #reading-content .reading-header .reading-header-inner { padding:18px 20px 16px; }
-  #reading-content .reading-workspace { padding:0 20px 32px; }
-  #reading-content .reading-heading-row .reading-subject { font-size:22px; }
+  #reading-content .reading-header .reading-header-inner { padding:12px 16px; }
+  #reading-content .reading-workspace { padding:0 16px 32px; }
+  #reading-content .reading-heading-row .reading-subject { font-size:21px; line-height:1.3; }
+  #reading-content .reading-header .reading-meta .meta-avatar { margin-top:0; }
+  #reading-content .reading-header .meta-sender-row { align-items:baseline; gap:6px; }
+  #reading-content .reading-header .meta-sender-row>.meta-label { flex:none; margin:0; white-space:nowrap; }
+  #reading-content .reading-header .meta-sender-row>.sender-contact-link {
+    min-width:0; min-height:32px!important; padding:3px 4px; flex-wrap:wrap;
+    align-items:baseline; align-content:center; gap:2px 6px; font:inherit;
+  }
+  #reading-content .reading-header .meta-sender-row :is(.sender-contact-link>span,.sender-contact-link>small,.meta-label+span) {
+    min-width:0; overflow-wrap:anywhere; font-size:inherit;
+  }
+  @container message-header (max-width:440px) {
+    #reading-content .reading-heading-row:has(.security-success:not(.needs-attention)) {
+      display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px;
+    }
+    #reading-content .reading-heading-row .security-success:not(.needs-attention) {
+      display:inline-flex; justify-content:center; gap:4px; min-height:32px; margin:0; padding:3px 6px;
+    }
+    #reading-content .security-success:not(.needs-attention) :is(small,em) { display:none; }
+    #reading-content .security-success:not(.needs-attention) > span { width:17px; height:17px; border-radius:5px; }
+    #reading-content .reading-header .reading-meta { margin-top:10px; grid-template-columns:28px minmax(0,1fr); gap:3px 8px; }
+    #reading-content .reading-header .meta-avatar { width:28px; height:28px; border-radius:7px; font-size:12px; }
+    #reading-content .reading-header :is(.meta-fields,.reading-message-time) { line-height:1.4; }
+    #reading-content .reading-header .meta-badges { gap:2px 8px; }
+    #reading-content .reading-header .reading-header-inner .reading-actions {
+      flex-direction:row; align-items:center; margin-top:6px; padding:2px 0; gap:4px;
+    }
+    #reading-content .reading-header .reading-actions>.reading-mail-group { flex:0 0 auto; }
+    #reading-content .reading-header .reading-header-inner .reading-actions>.reading-ai-group { margin:0; padding:0; border:0; }
+    #reading-content .reading-header .reading-actions :is(.reading-reply-group>.reading-icon-action,.reading-ai-group>button,.reading-more-actions>summary) {
+      justify-content:center; padding-inline:7px; min-height:40px;
+    }
+    #reading-content .reading-header .reading-actions::after { inset-block-start:calc(100% + 6px); }
+  }
+}
+@media(max-width:760px) and (pointer:coarse) {
+  #reading-content .reading-header .reading-actions :is(.reading-reply-group>.reading-icon-action,.reading-ai-group>button,.reading-more-actions>summary) { min-height:44px; }
 }
 @media(pointer:coarse) {
   #reading-content .reading-attachments :is(.attachment-preview-action,.attachment-save-action) { width:40px; height:40px; }

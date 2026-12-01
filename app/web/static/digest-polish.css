@@ -1,7 +1,8 @@
 /* Daily report only: a compact toolbar and a calm, readable document. */
 html[data-theme] body #digest-modal .modal-content {
-  width:min(860px,calc(100vw - 40px)); max-width:860px; max-height:calc(100dvh - 72px);
+  width:min(860px,calc(100vw / var(--fz,1) - 40px)); max-width:860px; max-height:calc(100dvh / var(--fz,1) - 72px);
   border-radius:20px; overflow:hidden;
+  container:digest-dialog / inline-size;
 }
 html[data-theme] body #digest-modal .modal-header {
   flex:0 0 auto; align-items:center; gap:20px; padding:18px 24px;
@@ -55,11 +56,14 @@ html[data-theme] body #digest-body .digest-email-link:hover { border-color:var(-
 html[data-theme="dark"] body #digest-body .digest-status-icon.warn { color:#e6b778; background:#e6b7781a; }
 #digest-body .digest-empty { display:grid; justify-items:center; gap:8px; padding:48px 16px; text-align:center; }
 @media(max-width:650px) {
-  html[data-theme] body #digest-modal .modal-content { width:calc(100vw - 24px); max-height:calc(100dvh - 32px); border-radius:16px; }
-  html[data-theme] body #digest-modal .modal-header { flex-wrap:wrap; gap:12px; padding:16px 18px; }
-  #digest-modal .digest-title-group { flex-basis:100%; padding-right:40px; }
-  #digest-modal .digest-header-actions { width:100%; }
-  html[data-theme] body #digest-modal .modern-close { position:absolute; top:16px; right:18px; }
-  html[data-theme] body #digest-modal .digest-history-select { flex:1; width:auto; }
+  html[data-theme] body #digest-modal .modal-content { width:calc(100vw / var(--fz,1) - 24px); max-height:calc(100dvh / var(--fz,1) - 32px); border-radius:16px; }
+}
+@container digest-dialog (max-width:650px) {
+  html[data-theme] body #digest-modal .modal-header { position:relative; flex-direction:column; align-items:stretch; gap:10px; padding:14px 16px; }
+  #digest-modal .digest-title-group { padding-inline-end:44px; }
+  #digest-modal .digest-header-actions { flex-wrap:wrap; gap:6px; min-width:0; }
+  #digest-modal .digest-mode-tabs { max-width:100%; flex-wrap:wrap; margin:0; }
+  html[data-theme] body #digest-modal .modern-close { position:absolute; top:14px; inset-inline-end:16px; }
+  html[data-theme] body #digest-modal .digest-history-select { flex:1 1 110px; width:auto; }
   html[data-theme] body #digest-body { padding:18px 20px 24px; font-size:13px; }
 }

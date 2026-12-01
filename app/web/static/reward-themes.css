@@ -109,9 +109,9 @@ html[data-theme][data-reward-theme] body .feedback-reasons button.selected {
   background:var(--reward-selected)!important; border-color:var(--reward-accent)!important;
 }
 html[data-theme][data-reward-theme] body .feedback-reasons button > span[data-i18n] { color:inherit!important; }
-/* Keep the primary action above the native-window hover palette. */
+/* Change fill and label together when switching between light and dark palettes. */
 html[data-theme][data-reward-theme]:is(html,.integrated-workspace,.desktop-native-window) body .topbar #btn-compose {
-  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
+  transition:border-color .16s ease,box-shadow .16s ease;
 }
 html[data-theme][data-reward-theme]:is(html,.integrated-workspace,.desktop-native-window) body .topbar #btn-compose:hover:not(:disabled) {
   background:color-mix(in srgb,var(--reward-accent) 92%,var(--reward-on-accent))!important;

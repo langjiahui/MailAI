@@ -77,6 +77,7 @@
 
   // Move the actual buttons, keeping their handlers and accessible names.
   let observedHost, resize, readingLayoutFrame=0, moving=[];
+  const narrowReader = matchMedia('(max-width:760px)');
   let sentHost, sentActionsWidth=0;
   const sentResize = new ResizeObserver(() => requestAnimationFrame(layoutSentActions));
   function layoutSentActions() {
@@ -122,17 +123,21 @@
   function layoutReading() {
     const host=observedHost;if(!host?.isConnected)return;
     const width=host.getBoundingClientRect().width;
+    const compact = narrowReader.matches && host.clientWidth <= 440;
+    const more = host.querySelector('.reading-more-actions');
     for (const {node, home, before, threshold} of moving) {
-      if (width < threshold) {
-        if (node.parentNode !== before.parentNode) before.before(node);
-      } else if (node.parentNode !== home) {
-        home.append(node);
+      const overflow = threshold === null ? compact : width < threshold;
+      const anchor = overflow ? before : home;
+      if (node.parentNode !== anchor.parentNode) {
+        const focused = document.activeElement === node;
+        if (overflow) anchor.before(node);
+        else anchor.after(node);
+        if (focused) (overflow && !more.open ? more.querySelector('summary') : node).focus({preventScroll:true});
       }
     }
     host.classList.add('prioritized-actions');
     host.querySelectorAll('.reading-action-group').forEach(group=>group.classList.toggle('empty-actions',!group.querySelector('button')));
-    const more=host.querySelector('.reading-more-actions[open]');
-    if(more)positionReadingMorePanel(more);
+    if (more?.open) positionReadingMorePanel(more);
   }
   const observer=new MutationObserver(()=>{
     const nextSentHost = document.querySelector('.special-mail-actions:has(> .special-mail-direct-actions)');
@@ -153,16 +158,24 @@
       ['[data-reading-action="favorite"]', 850, remind],
       ['[data-reading-action="todo"]', 740, remind],
       ['[onclick*="reply_all"]', 660, remind],
+      ['.reading-forward', null, remind],
+      ['[data-edit-mail-tags]', null, remind],
+      ['[data-summary-toggle]', null, image],
       ['[data-reading-action="summary"]', 980, image],
     ]) {
       const node = host.querySelector(selector);
-      if (node && before) moving.push({node, home:node.parentNode, before, threshold});
+      if (node && before) {
+        const home = document.createComment('toolbar position');
+        node.before(home);
+        moving.push({node, home, before, threshold});
+      }
     }
     // Apply pending responsive moves before keyboard navigation selects a row.
     host.addEventListener('keydown',layoutReading);
     resize=new ResizeObserver(scheduleReadingLayout);resize.observe(host);layoutReading();
   });
   observer.observe(document.getElementById('reading-content'),{childList:true,subtree:true});
+  narrowReader.addEventListener('change', scheduleReadingLayout);
 
   const output=document.getElementById('compose-ai-output');
   output.addEventListener('click',e=>{

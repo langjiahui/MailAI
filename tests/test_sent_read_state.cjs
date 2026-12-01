@@ -14,6 +14,9 @@ const ctx = {
   esc:value=>String(value ?? ''), fmtDate:()=>'', needsRiskAttention:()=>false,
 };
 vm.createContext(i18nContext(ctx)); vm.runInContext(source.slice(start,end),ctx);
+for (const [first,last] of [['splitRecipientTokens','normalizeRecipientText'],['recipientEmails','appendRecipients']]) {
+  vm.runInContext(source.slice(source.indexOf(`function ${first}(`),source.indexOf(`function ${last}(`)),ctx);
+}
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/web/static/mail-list-view.js'),'utf8').split('(() => {')[0],ctx);
 ctx.sentMessages=[{id:1,to_addr:'receiver@example.test',subject:'已发送',status:'sent',is_read:0}];
 ctx.savedDrafts=[];
@@ -43,7 +46,8 @@ console.log('Unified inbox selection stays scoped to the opened account');
 ctx.document.body.dataset.mailListView='table';
 html=ctx.renderEmailItem(sent);
 assert.match(html,/mail-table-sender[^>]*>owner@example.test/);
-assert.match(html,/mail-table-recipient[^>]*>receiver@example.test/);
+assert.match(html,/mail-table-recipient-full[^>]*>receiver@example.test/);
+assert.match(html,/mail-table-recipient-short[^>]*>receiver<\/span>/);
 assert.match(html,/data-read-state="not-applicable"/);
 assert.doesNotMatch(html,/class="email-item[^"]*\bunread\b/);
 console.log('Classic table preserves sent-mail identity and read state');

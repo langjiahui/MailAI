@@ -34,6 +34,10 @@ html[data-theme] body .list-header .list-count {
 }
 .list-pane.filters-open .list-header .list-count { visibility:hidden; }
 .list-header .list-sort { flex:none; }
+.list-header:has(#search-progress:not(.hidden)) .list-title > :is(#list-title,#list-count) { display:none; }
+.list-header .search-progress { flex:1 1 auto; min-width:0; margin:0; line-height:1.35; }
+.list-header .search-progress strong { display:block; font-size:14px; font-weight:650; color:var(--desk-ink); }
+.list-header .search-progress small { display:block; margin-top:3px; font-size:11px; color:var(--desk-muted); overflow-wrap:anywhere; }
 html[data-theme] body .list-header .list-sort select {
   max-width:132px;
   min-height:32px;

@@ -23,7 +23,7 @@ class Purchase(BaseModel):
 
 
 class Outfit(BaseModel):
-    slot: Literal['palette', 'accessory', 'effect', 'theme', 'head', 'neck', 'body', 'back']
+    slot: Literal['palette', 'accessory', 'effect', 'theme', 'frame', 'typeface', 'pointer', 'head', 'neck', 'body', 'back']
     item: str = Field(default='', max_length=32)
 
 

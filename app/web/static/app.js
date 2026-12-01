@@ -1688,6 +1688,7 @@ async function composeFromEmail(mode) {
 
 function hideCompose() {
   window.mailaiProductivityComposeClosed?.();
+  composeDropHost.classList.remove('attachment-drag-over');
   draftSession.attachmentsClosed = true;
   ++composeAiRevision;
   composeAiController?.abort(); composeAiController = null;
@@ -1702,7 +1703,8 @@ function hideCompose() {
   clearComposePreflight();
   const returnFocus = composeReturnFocus;
   composeReturnFocus = null;
-  (returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : document.getElementById('btn-compose'))?.focus({preventScroll:true});
+  (returnFocus !== document.body && returnFocus?.isConnected && returnFocus.getClientRects().length
+    ? returnFocus : document.getElementById('btn-compose'))?.focus({preventScroll:true});
 }
 
 async function closeCompose() {
@@ -1936,7 +1938,7 @@ function setDraftStatus(session, state) {
   if (session !== draftSession) return;
   const status = document.getElementById('draft-state');
   const labels = {get idle() { return mailaiText('草稿自动保存'); }, get pending() { return mailaiText('有修改 · 等待保存'); }, get saving() { return mailaiText('正在保存…'); }, get saved() { return mailaiText('已存至本地草稿'); }, get error() { return mailaiText('保存失败 · 点击重试'); }};
-  status.textContent = labels[state];
+  mailaiBindUI(status, "textContent", () => labels[state]);
   status.dataset.state = state;
   status.disabled = state !== 'error';
   mailaiBindUI(status, "title", () => (state === 'error' ? mailaiText('内容仍在当前窗口，请重试保存') : mailaiText('草稿仅保存在本机，不会同步到邮箱服务器')));
@@ -2636,7 +2638,11 @@ function startFetchMonitor() {
         showInboxReadyNotice();
       }
       if (!st.running) {
+        const manualPollFailed = st.operation === 'poll' && st.error &&
+          document.getElementById('btn-poll')?.classList.contains('loading');
         stopFetchMonitor();
+        renderSidebarAccounts();
+        if (manualPollFailed) toast(mailaiText('同步失败：') + syncFailureReason(st.error, st.issue_kind), 'error');
         if (!st.resumable) firstInboxSync.delete(accountId);
         document.getElementById('inbox-ready-notice')?.classList.add('hidden');
         // Refresh both sources before repainting the local/server count pair.
@@ -3315,7 +3321,8 @@ async function onNavClick(e) {
   if (emptyAction) {
     e.preventDefault();
     e.stopPropagation();
-    document.getElementById(emptyAction.dataset.categoryEmptyAction === 'sync' ? 'btn-poll' : 'btn-reset-filter')?.click();
+    if (emptyAction.dataset.categoryEmptyAction === 'sync') void syncActiveMailbox();
+    else document.getElementById('btn-reset-filter')?.click();
     return;
   }
   const btn = e.target.closest('.nav-item');
@@ -3666,6 +3673,7 @@ function updateListTitle(count) {
   const countNode = document.getElementById('list-count');
   const countUnit = mailaiT('list.countMail') || ' 封';
   countNode.textContent = count + countUnit;
+  if (currentFilter.search) renderMailSearchStatus(count);
   mailaiBindUI(countNode, "title", () => (serverTotal > count && hasFacet
     ? (mailaiT('list.countScopedTitle') || '当前筛选结果 {count} 封；邮箱范围共 {total} 封').replace('{count}', count).replace('{total}', serverTotal)
     : ''));
@@ -3705,6 +3713,7 @@ function renderSpecialMailbox({silent = false} = {}) {
   renderEmailList(rows, {silent});
   mailaiBindUI(document.getElementById('list-title'), "textContent", () => (specialMailbox === 'drafts' ? (mailaiT('side.drafts') || '草稿箱') : (mailaiT('side.sent') || '已发送')));
   mailaiBindUI(document.getElementById('list-count'), "textContent", () => (rows.length + (specialMailbox === 'drafts' ? (mailaiT('list.countDraft') || ' 封草稿') : (mailaiT('list.countMail') || ' 封'))));
+  if (query) renderMailSearchStatus(rows.length);
 }
 
 // ===== 渲染邮件列表 =====
@@ -4035,7 +4044,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
   selectedEmailDetail = null;
   syncSelectedEmailVisual(id);
   const readingPane = document.querySelector('.reading-pane');
-  readingPane.classList.add('show');
+  showReadingPane(readingPane);
   readingPane.scrollTop = 0;
   document.getElementById('reading-empty').classList.add('hidden');
   const pane = document.getElementById('reading-content');
@@ -4629,9 +4638,7 @@ async function purgeTrash(empty) {
     if (typeof refreshTaskCenter === 'function') refreshTaskCenter({lightweight:true});
     if (activeMailAccount()?.id === accountId) {
       selectedMailIds.clear(); mailSelectionExplicit = false; selectionAnchorId = null;
-      selectedEmailId = null; selectedEmailDetail = null;
-      document.getElementById('reading-content').classList.add('hidden');
-      document.getElementById('reading-empty').classList.remove('hidden');
+      resetReadingPane();
       await loadData();
     }
   } catch (error) { toast(mailaiText('彻底删除未完成：') + mailaiSystemMessage(error.message), 'error'); }
@@ -4851,7 +4858,7 @@ async function selectEmail(id, options = {}) {
   updateUnreadReadingSelection(clickedRow, requestAccountId, animateArrival);
   if (clickedRow && !clickedRow.is_read) queueEmailReadSync(id, requestAccountId);
   const readingPane = document.querySelector('.reading-pane');
-  readingPane.classList.add('show');
+  showReadingPane(readingPane);
   const transition = beginReadingTransition(requestRevision, animateArrival);
 
   try {
@@ -5231,7 +5238,6 @@ function renderComposeAccountPicker(preferredId = '') {
 function accountSyncLabel(account) {
   if (account.credential_authorization_required) return mailaiText('点击邮箱解锁凭据');
   if (!account.credential_available) return mailaiText('需要重新登录');
-  if (account.auto_sync_paused && account.sync_status !== 'running') return mailaiText('自动收信已暂停');
   if (account.sync_status === 'running') {
     if (Number(account.sync_quiet_seconds) >= 90) return mailaiText('等待服务器响应…');
     if (account.sync_total > 0) {
@@ -5240,6 +5246,8 @@ function accountSyncLabel(account) {
     }
     return {get poll() { return mailaiText('正在检查新邮件'); }, get fetch_all() { return mailaiText('正在扫描历史邮件'); }, get fetch_more() { return mailaiText('正在加载更多邮件'); }, get sync_folders() { return mailaiText('正在同步文件夹'); }, get sync_folder() { return mailaiText('正在同步文件夹'); }}[account.sync_operation] || mailaiText('正在连接邮箱');
   }
+  if (account.sync_error && account.sync_issue_kind === 'dns') return mailaiText('域名解析失败');
+  if (account.auto_sync_paused) return mailaiText('自动收信已暂停');
   if (account.sync_status === 'interrupted') return mailaiText('上次同步中断');
   if (Number(account.sync_deferred_count) > 0) return mailaiTemplate`${account.sync_deferred_count} 封待重试`;
   if (account.sync_error) {
@@ -5254,11 +5262,17 @@ function accountSyncLabel(account) {
   return '';
 }
 
+function accountNeedsSyncAttention(account) {
+  return Boolean(account.sync_error || Number(account.sync_deferred_count) > 0 ||
+    Number(account.sync_oversized_count) > 0 || Number(account.oversized_mail_count) > 0 ||
+    !account.credential_available || account.sync_status === 'interrupted');
+}
+
 function mergeAccountSyncState(accountId, state) {
   const account = (_systemConfig?.accounts || []).find(item => item.id === accountId);
   if (!account || !state) return;
   account.sync_status = state.running ? 'running' : state.canceled ? 'canceled' : state.error ? 'failed' : 'completed';
-  ['message','error','operation','phase','processed','total','elapsed_seconds','quiet_seconds','current_folder','folder_progress','folder_omitted'].forEach(key => {
+  ['message','error','issue_kind','operation','phase','processed','total','elapsed_seconds','quiet_seconds','current_folder','folder_progress','folder_omitted'].forEach(key => {
     account['sync_' + key] = state[key] ?? (key === 'folder_progress' ? [] : '');
   });
 }
@@ -5270,23 +5284,22 @@ function renderSidebarAccounts() {
   const accounts = _systemConfig?.accounts || [];
   const pausedControl = document.getElementById('auto-sync-paused');
   const currentPaused = !!accounts.find(account => account.id === activeMailAccount()?.id)?.auto_sync_paused;
-  const oversizedCount = accounts.reduce((total, account) => total + Math.max(Number(account.oversized_mail_count || 0), Number(account.sync_oversized_count || 0)), 0);
-  const deferredCount = accounts.reduce((total, account) => total + Number(account.sync_deferred_count || 0), 0);
   if (pausedControl) pausedControl.checked = currentPaused;
   const syncButton = document.getElementById('btn-poll');
   if (syncButton) {
-    const syncHint = currentPaused ? mailaiText('自动收信已暂停；点击可手动同步') : mailaiText('立即从服务器拉取邮件');
-    const oversizedHint = oversizedCount ? mailaiTemplate`${oversizedCount} 封邮件超过 256 MB，请在原邮箱下载原件` : '';
-    const deferredHint = deferredCount ? mailaiTemplate`${deferredCount} 封邮件待重试；点击同步立即重试` : '';
-    syncButton.title = [syncHint, deferredHint, oversizedHint].filter(Boolean).join('；');
-    mailaiBindUI(syncButton, "@aria-label", () => ([currentPaused ? mailaiText('手动同步（自动收信已暂停）') : mailaiText('同步邮件'), deferredHint, oversizedHint].filter(Boolean).join('；')));
+    const attention = accounts.some(accountNeedsSyncAttention);
+    syncButton.classList.toggle('attention', attention);
+    mailaiBindUI(syncButton, 'title', () => attention ? mailaiText('查看同步问题')
+      : currentPaused ? mailaiText('自动收信已暂停；点击可手动同步') : mailaiText('立即从服务器拉取邮件'));
+    mailaiBindUI(syncButton, '@aria-label', () => attention ? mailaiText('查看同步问题')
+      : currentPaused ? mailaiText('手动同步（自动收信已暂停）') : mailaiText('同步邮件'));
+    if (attention) syncButton.setAttribute('aria-haspopup', 'dialog');
+    else syncButton.removeAttribute('aria-haspopup');
   }
   const group = document.getElementById('account-mailbox-group');
   const primary = document.getElementById('primary-folder-group');
   const host = document.getElementById('account-mailbox-nav');
   const multiple = accounts.length > 1;
-  // 同步图标兼作状态灯：任一账号同步异常时在顶栏同步按钮上点红点
-  document.getElementById('btn-poll')?.classList.toggle('attention', accounts.some(account => account.sync_error || Number(account.sync_deferred_count) > 0 || Number(account.sync_oversized_count) > 0 || Number(account.oversized_mail_count) > 0 || !account.credential_available || account.sync_status === 'interrupted'));
   group?.classList.toggle('hidden', !multiple);
   primary?.classList.toggle('hidden', multiple);
   if (!host || !multiple) return;
@@ -5297,19 +5310,19 @@ function renderSidebarAccounts() {
       const collapsed = localStorage.getItem('collapsed:' + account.id) === '1';
       const syncing = account.credential_available && account.sync_status === 'running';
       const status = accountSyncLabel(account);
-      const statusVisible = Boolean(status) && (!syncing && (account.auto_sync_paused || mailaiSystemMessage(account.sync_error) || Number(account.sync_deferred_count) > 0 || Number(account.sync_oversized_count) > 0 || Number(account.oversized_mail_count) > 0 || !account.credential_available || account.sync_status === 'interrupted'));
+      const statusVisible = Boolean(status) && !syncing && (account.auto_sync_paused || accountNeedsSyncAttention(account));
       const accountOversizedCount = Math.max(Number(account.oversized_mail_count || 0), Number(account.sync_oversized_count || 0));
       const oversizedDetail = accountOversizedCount > 0 ? mailaiTemplate`${accountOversizedCount} 封邮件超过 256 MB，请在原邮箱下载原件` : '';
       const retryAt = account.sync_next_retry_at ? new Date(Number(account.sync_next_retry_at) * 1000).toLocaleTimeString(currentI18nLanguage(), {hour:'2-digit',minute:'2-digit'}) : '';
-      const deferredDetail = Number(account.sync_deferred_count) > 0 ? mailaiTemplate`${account.sync_deferred_count} 封邮件待重试${account.sync_deferred_detail?.uid ? mailaiTemplate`（邮件编号 ${account.sync_deferred_detail.uid}：${mailaiSystemMessage(account.sync_deferred_detail.error) || mailaiText('下载失败')}）` : ''}；${retryAt ? mailaiTemplate`预计 ${retryAt} 自动重试，` : ''}点击顶部「同步」可立即重试` : '';
-      const syncDetail = [mailaiSystemMessage(account.sync_error) || oversizedDetail || mailaiSystemMessage(account.sync_message) || account.user, deferredDetail, syncing ? mailaiTemplate`已用时 ${account.sync_elapsed_seconds || 0} 秒；距上次进度更新 ${account.sync_quiet_seconds || 0} 秒` : '', account.sync_status === 'interrupted' ? mailaiText('当前没有同步任务，点击顶部「同步」重新检查') : ''].filter(Boolean).join(' · ');
+      const deferredDetail = Number(account.sync_deferred_count) > 0 ? mailaiTemplate`${account.sync_deferred_count} 封邮件待重试${account.sync_deferred_detail?.uid ? mailaiTemplate`（邮件编号 ${account.sync_deferred_detail.uid}：${mailaiSystemMessage(account.sync_deferred_detail.error) || mailaiText('下载失败')}）` : ''}；${retryAt ? mailaiTemplate`预计 ${retryAt} 自动重试，` : ''}点击查看详情或重试` : '';
+      const syncDetail = [syncFailureReason(account.sync_error, account.sync_issue_kind) || oversizedDetail || mailaiSystemMessage(account.sync_message) || account.user, deferredDetail].filter(Boolean).join(' · ');
       return `<section class="sidebar-account ${selectedAccount ? 'active' : ''} ${collapsed ? 'collapsed' : ''}" data-sidebar-account="${esc(account.id)}">
         <div class="sidebar-account-heading">
         <button type="button" class="account-collapse" data-account-collapse="${esc(account.id)}" aria-label="${collapsed ? mailaiText('展开') : mailaiText('收起')} ${esc(account.user)}" aria-expanded="${!collapsed}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
         <button type="button" class="sidebar-account-head" data-account-action="inbox" data-account-id="${esc(account.id)}" title="查看 ${esc(account.user)} 的收件箱" data-i18n-title="ui.81208a9b139f">
           <span class="sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}">${esc(accountMark(account))}</span><span class="sidebar-account-identity"><b>${esc(localStorage.getItem('alias:' + account.id) || account.user.split('@')[0])}</b><small>${esc(account.user.split('@')[1] || (mailaiT('acct.stateReady') || '已连接'))}</small></span>
         </button>
-        ${statusVisible ? `<button type="button" data-account-recovery="${esc(account.id)}" class="account-sync-state ${syncing ? 'running' : 'warning'}" title="${esc(syncDetail)}">${syncing ? '<i class="account-sync-spinner" aria-hidden="true"></i>' : ''}${esc(status)}</button>` : ''}
+        ${statusVisible ? `<button type="button" data-account-recovery="${esc(account.id)}" class="account-sync-state warning" aria-haspopup="dialog" title="${esc(syncDetail)}">${esc(status)}</button>` : ''}
         <details class="account-menu"><summary aria-label="管理 ${esc(account.user)}" title="${mailaiT('side.accountOptions') || '邮箱选项'}" data-i18n-aria="ui.01040917d2fe">⋯</summary><div>
           ${index > 0 ? `<button type="button" data-account-move="up">${mailaiT('side.moveAccountUp') || '上移邮箱'}</button>` : ''}
           ${index < accounts.length - 1 ? `<button type="button" data-account-move="down">${mailaiT('side.moveAccountDown') || '下移邮箱'}</button>` : ''}
@@ -6290,16 +6303,6 @@ function toggleRecipients(button) {
   field.classList.toggle('expanded', !expanded);
 }
 
-function closeReadingPane() {
-  if (unreadReadingRow) {
-    resetReadingPane();
-    applyFilters({silent:true});
-    return;
-  }
-  removeSecurityFlyout();
-  document.querySelector('.reading-pane').classList.remove('show');
-}
-
 function externalLinkUrl(value, base = location.href) {
   try {
     const url = new URL(String(value || '').trim(), base);
@@ -7002,8 +7005,7 @@ function renderReadingPane(e) {
   ` : '';
 
   // 操作按钮
-  let replyActions = "<button type=\"button\" class=\"btn-ghost mobile-back\" onclick=\"closeReadingPane()\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m10 5-7 7 7 7M3 12h18\"/></svg><span><span data-i18n=\"ui.e9d5ca6c1406\">返回列表</span></span></button>";
-  replyActions += `<div class="reading-reply-group" role="toolbar" aria-label="邮件回复操作" data-i18n-aria="ui.28acc057be3f">
+  const replyActions = `<div class="reading-reply-group" role="toolbar" aria-label="邮件回复操作" data-i18n-aria="ui.28acc057be3f">
     <button type="button" class="btn-ghost reading-icon-action reading-primary-action reading-reply-left" aria-label="回复" data-tooltip="回复" data-mail-action="reply" onclick="composeFromEmail('reply')" data-i18n-aria="ui.cf945e21ddef" data-i18n-tooltip="ui.cf945e21ddef"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h9c4 0 6.5 2 7 6"/></svg><span class="reading-action-label"><span data-i18n="ui.cf945e21ddef">回复</span></span></button>
     <button type="button" class="btn-ghost reading-icon-action reading-reply-left" aria-label="回复全部" data-tooltip="回复全部" onclick="composeFromEmail('reply_all')" data-i18n-aria="ui.6053deabe328" data-i18n-tooltip="ui.6053deabe328"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6-6 6 6 6m5-12-6 6 6 6M9 12h5c3.5 0 6 2 6.5 6"/></svg><span class="reading-action-label"><span data-i18n="ui.6053deabe328">回复全部</span></span></button>
     <button type="button" class="btn-ghost reading-icon-action reading-forward" aria-label="转发" data-tooltip="转发" onclick="composeFromEmail('forward')" data-i18n-aria="ui.02107ba378e2" data-i18n-tooltip="ui.02107ba378e2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 6 6-6 6m6-6h-9c-4 0-6.5 2-7 6"/></svg><span class="reading-action-label"><span data-i18n="ui.02107ba378e2">转发</span></span></button>
@@ -7974,19 +7976,6 @@ if (typeof MutationObserver !== 'undefined') {
     .forEach(id => { const el = document.getElementById(id); if (el) topbarObserver.observe(el, {attributes: true, attributeFilter: ['class']}); });
   syncTopbarActive();
 }
-
-document.getElementById('btn-poll').addEventListener('click', async () => {
-  const btn = document.getElementById('btn-poll');
-  setLoading(btn, true, mailaiText('拉取中…'));
-  try {
-    const result = await api('/api/poll', { method: 'POST' });
-    if (result.queued) toast(result.msg);
-    startFetchMonitor();
-  } catch (e) {
-    toast(mailaiText('拉取失败：') + mailaiSystemMessage(e.message), 'error');
-    setLoading(btn, false);
-  }
-});
 
 document.getElementById('auto-sync-paused').addEventListener('change', async event => {
   const accountId = activeMailAccount()?.id;
@@ -9015,7 +9004,11 @@ document.getElementById('todo-list').addEventListener('click', async event => {
     closeTodoCenter();
     if (accountId !== activeMailAccount()?.id) await openAccountMailbox(accountId, 'inbox');
     await revealEmailFromSource(context.emailId);
-    if(accountId === activeMailAccount()?.id && selectedEmailId === context.emailId) {todoSourceReturn=context;document.getElementById('todo-source-return').classList.remove('hidden');}
+    if (accountId === activeMailAccount()?.id && selectedEmailId === context.emailId) {
+      todoSourceReturn = context;
+      document.getElementById('todo-source-return').classList.remove('hidden');
+      document.getElementById('todo-source-back').focus({preventScroll:true});
+    }
   }
 });
 document.getElementById('todo-source-back').addEventListener('click',()=>{
@@ -9552,19 +9545,6 @@ document.getElementById('correspondence-body').addEventListener('change', event 
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !document.getElementById('correspondence-drawer').classList.contains('hidden')) closeCorrespondence();
 });
-
-function renderMailSearchStatus() {
-  const current = mailSearchState.revision === searchRevision && Boolean(currentFilter.search);
-  const host = document.getElementById('search-progress');
-  host.classList.toggle('hidden', !current);
-  const busy = current && mailSearchState.phase === 'loading';
-  document.getElementById('global-search').setAttribute('aria-busy', String(busy));
-  document.getElementById('email-list').setAttribute('aria-busy', String(busy));
-  if (current) mailaiBindUI(host, "textContent", () => (busy ? mailaiTemplate`正在搜索${currentMailboxScopeLabel()}…` : mailSearchState.phase === 'error' ? mailaiText('搜索未完成，以下不能作为完整结果') : mailaiTemplate`搜索完成 · ${currentMailboxScopeLabel()} · 仅已同步邮件`));
-  let helper=document.getElementById('search-ai-assist');
-  if(!helper){helper=document.createElement('button');helper.type='button';helper.id='search-ai-assist';helper.className='search-ai-assist';helper.onclick=startSearchInAssistant;host.after(helper);mailaiBindUI(helper,'textContent',()=>mailaiText(MAILAI_UI_COPY['searchLoop.entryResults'][0]));}
-  helper.hidden=!(current && mailSearchState.phase==='done' && searchResults?.length);
-}
 
 function advanceMailSearchRevision() {
   mailSearchController?.abort();
@@ -10583,6 +10563,10 @@ document.addEventListener('keydown', event => {
   else if (visible('share-link-dialog')) { close = closeShareLinkDialog; focus = document.getElementById('btn-share-link'); }
   else if (visible('signature-manager')) { close = closeSignatureManager; focus = document.getElementById('btn-manage-signatures'); }
   else if (visible('compose-ai-panel')) { close = () => toggleComposeAiPanel(false); }
+  else if (!document.getElementById('compose-format-tools').hidden) {
+    focus = document.getElementById('btn-compose-format');
+    close = () => focus.click();
+  }
   if (!close) return;
   event.preventDefault(); event.stopImmediatePropagation();
   close();

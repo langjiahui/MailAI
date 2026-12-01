@@ -22,7 +22,12 @@ const {chromium,webkit}=require('playwright');
      await p.evaluate(({mode,language})=>{applyTheme(mode);setI18nLanguage(language);},{mode,language});
      for(const width of [1440,900,390]){
       await p.setViewportSize({width,height:800});
-      await p.evaluate(()=>document.querySelector('.reading-pane').classList.add('show'));
+      if(width<=1024){
+       assert.equal(await empty.isVisible(),false);
+       const widths=await p.locator('.list-pane').evaluate(n=>[n.getBoundingClientRect().width,n.parentElement.getBoundingClientRect().width]);
+       assert(Math.abs(widths[0]-widths[1])<=16,`List fills the compact workspace at ${width}: ${widths}`);
+       continue;
+      }
       const result=await empty.evaluate(n=>{
        const pane=n.closest('.reading-pane'),r=pane.getBoundingClientRect(),art=n.querySelector('svg').getBoundingClientRect(),buttons=[...n.querySelectorAll('button')];
        const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
@@ -46,8 +51,49 @@ const {chromium,webkit}=require('playwright');
    assert(await p.locator('#assistant-input').evaluate(n=>n===document.activeElement));
    await p.evaluate(()=>{closeAssistant();document.getElementById('email-list').replaceChildren()});await p.waitForFunction(()=>document.getElementById('reading-start-first').disabled);
    await p.evaluate(()=>renderEmailList(allEmails));await p.waitForFunction(()=>!document.getElementById('reading-start-first').disabled);
+   for(const width of [900,390]){
+    await p.setViewportSize({width,height:540});
+    const list=p.locator('#email-list'), message=list.locator('.email-item').nth(8);
+    await message.scrollIntoViewIfNeeded();
+    const position=await list.evaluate(n=>n.scrollTop);
+    assert(position>0);
+    await message.focus();
+    await p.keyboard.press('Enter');
+    const back=p.locator('#reading-back');
+    await back.waitFor({state:'visible'});
+    assert(await back.evaluate(n=>document.activeElement===n));
+    assert.equal(await list.isVisible(),false);
+    await p.waitForFunction(()=>!!selectedEmailDetail);
+    await p.keyboard.press('Enter');
+    await list.waitFor({state:'visible'});
+    assert.equal(await list.evaluate(n=>n.scrollTop),position);
+    assert(await message.evaluate(n=>document.activeElement===n && n.getAttribute('aria-current')==='true'));
+    await p.keyboard.press('ArrowDown');
+    assert(await list.locator('.email-item').nth(9).evaluate(n=>document.activeElement===n));
+   }
+   await p.setViewportSize({width:900,height:720});
+   const withAttachment=p.locator('#email-list .email-item[data-id="1"]').first();
+   await withAttachment.click();
+   await p.locator('.attachments .attachment-preview-action').first().click();
+   await p.locator('.file-preview pre').waitFor();
+   await p.keyboard.press('Escape');
+   await p.locator('.file-preview').waitFor({state:'hidden'});
+   await p.locator('[data-mail-action="reply"]').click();
+   await p.locator('#compose-message').fill('Synthetic draft for the compact reader');
+   await p.locator('#btn-save-draft').click();
+   await p.locator('#compose-modal').waitFor({state:'hidden'});
+   await p.locator('#reading-back').click();
+   assert(await withAttachment.evaluate(n=>n===document.activeElement));
+   await p.setViewportSize({width:1024,height:720});
+   await withAttachment.click();
+   await p.locator('.reading-header').waitFor();
+   await p.evaluate(()=>openAssistant());
+   await p.waitForFunction(()=>document.body.classList.contains('assistant-split'));
+   await p.locator('#reading-back').click();
+   await p.locator('#assistant-panel').waitFor({state:'hidden'});
+   assert(await withAttachment.evaluate(n=>n===document.activeElement));
    assert.deepEqual(errors,[]);
-   console.log(`PASS ${engine.name()}: reading start across 3 themes, 2 modes, 2 languages, 3 widths; first-message account, keyboard, assistant and empty queue`);
+   console.log(`PASS ${engine.name()}: reading start across themes and widths; compact list, keyboard, attachment preview and draft round trip`);
   }finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,4 +1,26 @@
 /* Account-pinned sync repair. Closing the dialog keeps a requested download alive. */
+function syncFailureReason(error, issueKind) {
+  if (!error) return '';
+  if (issueKind === 'dns') return mailaiText('无法解析邮箱服务器域名（DNS）。请检查网络连接和邮箱服务器地址，再重试同步。');
+  if (issueKind === 'credentials') return mailaiText('邮箱登录已失效，请重新登录或更新授权码。');
+  if (issueKind === 'certificate') return mailaiText('邮箱服务器的安全证书验证失败。请核对服务器地址和系统时间。');
+  return mailaiSystemMessage(error);
+}
+
+async function syncActiveMailbox() {
+  const btn = document.getElementById('btn-poll');
+  if (!btn || btn.disabled) return;
+  setLoading(btn, true, mailaiText('拉取中…'));
+  try {
+    const result = await api('/api/poll', {method:'POST'});
+    if (result.queued) toast(result.msg);
+    startFetchMonitor();
+  } catch (error) {
+    toast(mailaiText('拉取失败：') + mailaiSystemMessage(error.message), 'error');
+    setLoading(btn, false);
+  }
+}
+
 (() => {
   const dialog = document.createElement('dialog');
   dialog.id = 'mail-recovery-dialog'; dialog.className = 'mail-import-dialog';
@@ -22,9 +44,16 @@
     const syncError = Object.prototype.hasOwnProperty.call(sync, 'error') ? sync.error : account?.sync_error;
     const issue = sync.issue_kind || account?.sync_issue_kind;
     $('[data-recovery-manage]').textContent = issue === 'credentials' ? mailaiText('重新连接邮箱') : mailaiText('管理此邮箱');
-    $('[data-recovery-sync]').textContent = sync.running ? mailaiSystemMessage(sync.message) || mailaiText('正在同步，请稍候…') : syncError ? mailaiText('同步失败：') + mailaiSystemMessage(syncError) : mailaiSystemMessage(sync.message) || mailaiText('当前没有正在运行的同步任务。');
-    if (!sync.running && syncError && issue === 'connection') $('[data-recovery-sync]').textContent = mailaiText('正在重新连接，状态会自动更新。');
-    if (!sync.running && syncError && issue === 'credentials') $('[data-recovery-sync]').textContent = mailaiText('邮箱登录已失效，请重新登录或更新授权码。');
+    if (sync.running) {
+      $('[data-recovery-sync]').textContent = mailaiSystemMessage(sync.message) || mailaiText('正在同步，请稍候…');
+    } else if (syncError) {
+      const detail = mailaiText('同步失败：') + syncFailureReason(syncError, issue);
+      const retry = issue === 'connection' && !account?.auto_sync_paused
+        ? mailaiText('正在重新连接，状态会自动更新。') : '';
+      $('[data-recovery-sync]').textContent = [detail, retry].filter(Boolean).join(' ');
+    } else {
+      $('[data-recovery-sync]').textContent = mailaiSystemMessage(sync.message) || mailaiText('当前没有正在运行的同步任务。');
+    }
     for (const selector of ['[data-recovery-poll]','[data-recovery-full]']) $(selector).disabled = working || Boolean(task.running) || Boolean(sync.running);
     $('[data-recovery-refresh]').disabled = working;
     $('[data-recovery-task]').replaceChildren();
@@ -113,6 +142,13 @@
     const id=accountId, emailId=Number(node.dataset.recoveryOpen);close();hideSystemView(true);
     await openAccountMailbox(id,'inbox');await selectEmail(emailId,{accountId:id});
   };
+  document.getElementById('btn-poll').addEventListener('click', () => {
+    const active = activeMailAccount();
+    const affected = active && accountNeedsSyncAttention(active) ? active
+      : _systemConfig?.accounts?.find(accountNeedsSyncAttention);
+    if (affected) void open(affected.id);
+    else void syncActiveMailbox();
+  });
   document.addEventListener('click',event=>{
     const node=event.target.closest('[data-account-recovery]');
     if(node){event.preventDefault();node.closest('details')?.removeAttribute('open');void open(node.dataset.accountRecovery || activeMailAccount()?.id);}

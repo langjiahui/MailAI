@@ -545,10 +545,6 @@ html[data-theme] body .list-workspace-tools:has(#filter-chips:empty) { display:n
 html[data-theme] body .list-sort #btn-filter-panel { border:0; background:transparent; color:var(--desk-muted, #64776e); border-radius:8px; padding:6px 8px; font-size:12px; cursor:pointer; flex:none; }
 html[data-theme] body .list-sort #btn-filter-panel:hover, html[data-theme] body .list-sort #btn-filter-panel[aria-expanded="true"] { background:var(--desk-selected, #e7f0eb); color:var(--desk-accent, #327b62); }
 .list-sort #btn-filter-panel:focus-visible { outline:2px solid var(--desk-accent,#34775b); outline-offset:2px; }
-/* The selection highlight must not return the off-canvas sidebar to layout. */
-@media(max-width:1024px) {
-  html[data-theme] body .layout>.sidebar.glass-selection-ready { position:fixed; }
-}
 /* Focused utility dialogs: readable surfaces, one next action, and compact controls. */
 html[data-theme] body .productivity-dialog { width:min(760px,calc(100vw - 32px)); background:var(--desk-surface,#fff)!important; color:var(--desk-ink,#24372f)!important; border:1px solid var(--desk-line,#dce5e0); border-radius:14px; backdrop-filter:none; font-size:14px; }
 html[data-theme] body .productivity-dialog>header { background:var(--desk-surface,#fff)!important; padding:18px 22px; border-color:var(--desk-line); }

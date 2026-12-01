@@ -46,6 +46,9 @@ ITEMS = {
     'star_crest': {'slot': 'accessory', 'cost': 320, 'stage': 4},
     'theme_monochrome': {'slot': 'theme', 'cost': 300, 'stage': 1},
     'theme_baowu': {'slot': 'theme', 'cost': 480, 'stage': 1},
+    'stamp_edge': {'slot': 'frame', 'cost': 80, 'stage': 1},
+    'letterpress': {'slot': 'typeface', 'cost': 120, 'stage': 1},
+    'ink_ripple': {'slot': 'pointer', 'cost': 100, 'stage': 1},
     'berry': {'slot': 'consumable', 'cost': 120, 'stage': 1, 'xp': 80},
 }
 
@@ -600,7 +603,7 @@ def purchase(item_id, token=''):
 
 
 def equip(slot, item_id):
-    if slot not in ('palette', 'accessory', 'effect', 'theme', 'head', 'neck', 'body', 'back'):
+    if slot not in ('palette', 'accessory', 'effect', 'theme', 'frame', 'typeface', 'pointer', 'head', 'neck', 'body', 'back'):
         raise ValueError('装扮位置无效')
     with connection() as c:
         c.execute('BEGIN IMMEDIATE')

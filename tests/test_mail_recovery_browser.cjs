@@ -9,6 +9,7 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   await page.goto(process.env.MAILAI_FIXTURE_URL || 'http://127.0.0.1:18795/');
   await page.locator('#app-preloader').waitFor({state:'detached'});
   await page.waitForFunction(()=>Boolean(window.mailaiMailRecovery && _systemConfig?.accounts?.length));
+  await page.evaluate(()=>setI18nLanguage('zh-CN'));
   const accounts=await page.evaluate(()=>_systemConfig.accounts.map(row=>({id:row.id,user:row.user})));
   const active=await page.evaluate(()=>activeMailAccount().id),target=accounts.find(row=>row.id!==active);
   let items=[{folder:'INBOX',uid:80,size:53*1024**2,error:'邮件 80 超过 50 MB，已暂停自动下载'}];
@@ -23,9 +24,25 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
    await route.fulfill({contentType:'application/json',body:JSON.stringify(response)});
   });
   await page.route('**/api/poll',async route=>{calls.push({pathname:'/api/poll',account:route.request().headers()['x-mailai-account']});await route.fulfill({contentType:'application/json',body:'{"ok":true}'});});
-  await page.evaluate(id=>{const account=_systemConfig.accounts.find(row=>row.id===id);account.sync_error='synthetic sync failure';account.sync_status='failed';renderSidebarAccounts();},target.id);
-  await page.locator(`.account-sync-state[data-account-recovery="${target.id}"]`).click();
+  const dnsError = '[Errno 8] nodename nor servname provided, or not known';
+  sync = {running:false,error:dnsError,issue_kind:'dns'};
+  await page.evaluate(({id,error})=>{
+    const account=_systemConfig.accounts.find(row=>row.id===id);
+    Object.assign(account,{sync_error:error,sync_status:'failed',sync_issue_kind:'dns'});
+    renderSidebarAccounts();
+  },{id:target.id,error:dnsError});
+  const toolbarSync=page.locator('#btn-poll');
+  assert.equal(await toolbarSync.getAttribute('aria-label'),'查看同步问题');
+  await toolbarSync.click();
   const dialog=page.locator('#mail-recovery-dialog');await dialog.waitFor({state:'visible'});
+  assert.equal(await dialog.locator('[data-recovery-account]').inputValue(),target.id);
+  assert.match(await dialog.locator('[data-recovery-sync]').textContent(),/无法解析邮箱服务器域名.*再重试同步/);
+  assert(!calls.some(row=>row.pathname==='/api/poll'),'Toolbar warning opens details before retrying');
+  await dialog.locator('[data-recovery-close]').last().click();
+  sync = {running:false,error:'邮箱连接中断，请稍后重试同步'};
+  await page.evaluate(id=>{const account=_systemConfig.accounts.find(row=>row.id===id);account.sync_error='synthetic sync failure';account.sync_issue_kind='unknown';renderSidebarAccounts();},target.id);
+  await page.locator(`.account-sync-state[data-account-recovery="${target.id}"]`).click();
+  await dialog.waitFor({state:'visible'});
   assert.equal(await dialog.locator('[data-recovery-account]').inputValue(),target.id);
   assert.match(await dialog.locator('[data-recovery-sync]').textContent(),/同步失败/);
   // Temporary disconnections recover automatically; expired credentials get an
@@ -82,6 +99,16 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   await page.locator('[data-system-panel=maintenance] [data-account-recovery]').click();
   await dialog.waitFor({state:'visible'});
   assert.equal(await dialog.locator('[data-recovery-account]').inputValue(),active);
+  await dialog.locator('[data-recovery-close]').last().click();
+  await page.evaluate(async()=>{hideSystemView(true);await loadSystemConfig();});
+  assert.equal(await toolbarSync.getAttribute('aria-haspopup'),null);
+  await page.route('**/api/fetch_status',route=>route.fulfill({json:{
+    operation:'poll',running:false,error:dnsError,issue_kind:'dns',
+  }}));
+  await toolbarSync.click();
+  await page.waitForFunction(()=>document.querySelector('#toast[role="alert"]')?.textContent.includes('无法解析邮箱服务器域名'));
+  assert.equal(await toolbarSync.getAttribute('aria-label'),'查看同步问题');
+  assert.equal(calls.filter(row=>row.pathname==='/api/poll').at(-1).account,active);
   assert.deepEqual(errors,[]);
   console.log('Sync recovery UI: clickable warnings, account pinning, safe metadata, retry locking, persistent task entry, no hidden polling, oversized guidance, English/dark/mobile and management closure passed');
  }finally{await browser.close();}
