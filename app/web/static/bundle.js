@@ -2247,6 +2247,7 @@ const MAILAI_UI_COPY = {
   "pet.nav.today": ["日常陪伴", "Together"],
   "pet.itemHint.star_crest": ["珍珠蓝星邮徽，连接星海巡邮的完整造型。", "A pearl-blue star-post crest, part of the Star courier collection."],
   "pet.item.star_crest": ["星邮额饰", "Star-post crest"],
+  "pet.cornerPost": ["在邮箱角落演示递信", "Rehearse in the mailbox corner"],
   "pet.setAction": ["寄出纪念信", "Send a keepsake letter"],
   "pet.collectionUnowned": ["请先收藏此套系中的装扮", "Collect a piece from this collection first"],
   "pet.collectionMissing": ["套系不存在", "Collection not found"],
@@ -2657,8 +2658,15 @@ const MAILAI_UI_COPY = {
   "pet.boutiqueHint": ["圆润的小信使，也有自己的风格。先试穿，再看看它动起来的样子。", "A little messenger with a style of its own. Try a look and see it come to life."],
   "pet.boutiqueTitle": ["为下一段旅程，挑件喜欢的", "A little something for the next journey"],
   "pet.boutiqueEyebrow": ["小邮 · 旅行衣橱", "XIAOYOU · TRAVEL WARDROBE"],
+  "pet.naturalForm": ["原生形态", "Natural form"],
+  "pet.nextChapter": ["下一阶段 · {0}", "Next stage · {0}"],
+  "pet.stageOutfits": ["本阶装扮 · 点选试穿", "Stage wardrobe · select to try on"],
   "pet.tryStage": ["预览形态与动作", "Preview form & moves"],
   "pet.try.signature": ["阶段专属动作", "Stage signature"],
+  "pet.try.deliver": ["递封信", "Deliver a letter"],
+  "pet.compareLook": ["对比当前装扮", "Compare outfit"],
+  "pet.try.walk": ["走两步", "Take a walk"],
+  "pet.try.swim": ["游一圈", "Go for a swim"],
   "pet.try.travel": ["跑动 / 游动", "Move around"],
   "pet.try.greet": ["打个招呼", "Say hello"],
   "pet.fittingStage": ["成长形态试穿", "Try a growth stage"],
@@ -16860,7 +16868,7 @@ const MAILAI_UI_COPY = {
     "只计前台活跃时间，超过 90 秒未操作即暂停。邮件阅读满 8 秒计为认真阅读，同一封每天奖励一次；帮助主题展开并阅读 8 秒获得学习奖励。进度条显示今日奖励上限，次数与时间仍继续统计。",
     "Only active foreground time counts; timers pause after 90 seconds without input. Read an email for 8 seconds to earn one reading reward per email per day. Keep a help topic open for 8 seconds to earn learning rewards. Progress bars show daily reward limits; activity totals continue counting."
   ],
-  "pet.journeyNote": ["七个成长阶段，保留熟悉的脸，逐渐长出新的羽翼与尾羽。成长来自日常积累，切换路线时共享进度。", "Seven growth stages keep the familiar face while wings and tails develop. Everyday activity builds progress, shared across both routes."],
+  "pet.journeyNote": ["小邮雀与小邮鱼共享成长进度。点选阶段，看看羽翼或鱼鳍怎样长成。", "Your mailbird and mailfish share their progress. Select a stage to see how their feathers or fins develop."],
   "pet.stage1": ["小邮雀", "Little mailbird"],
   "pet.stage2": ["初羽小雀", "First-feather sparrow"],
   "pet.stage3": ["青羽信使", "Blue-feather courier"],
@@ -16870,7 +16878,7 @@ const MAILAI_UI_COPY = {
   "pet.stage7": ["青羽凤凰", "Azure phoenix"],
   "pet.stageHint1": ["一封小信，两只小翅膀，从今天开始相伴。", "A little letter and two little wings. Our journey starts today."],
   "pet.stageHint2": ["长出第一根冠羽，学会轻快地向你跳来。", "The first crest feather appears, with a cheerful little hop."],
-  "pet.stageHint3": ["青羽渐丰，带着小信封熟悉你的工作节奏。", "Blue feathers grow as your little courier learns your rhythm."],
+  "pet.stageHint3": ["第一对青色短尾羽，从信封后面探了出来。", "A pair of short blue tail feathers peeks out behind the letter."],
   "pet.stageHint4": ["冠羽与短尾悄悄长大，分享每一次小小的进步。", "A second crest feather and a short tail mark each little milestone."],
   "pet.stageHint5": ["翼羽舒展，长出轻盈尾羽，学会乘风滑翔。", "Flight feathers and a flowing tail bring the first gentle glide."],
   "pet.stageHint6": ["冠羽渐成，羽尖染上晨光，安静守护你的每一天。", "A full crest and dawn-tinted feather tips accompany every day."],
@@ -17180,7 +17188,7 @@ const MAILAI_UI_COPY = {
   "pet.rangerStage7": ["星海鲲鹏", "Star-sea Kunpeng"],
   "pet.rangerHint1": ["一封小信，一条小尾巴，从小小水域开始出发。", "A little letter and a tiny tail begin a journey from a small pond."],
   "pet.rangerHint2": ["长出小背鳍，摆尾逐浪，慢慢熟悉你的节奏。", "A small dorsal fin appears as playful tail swishes find your rhythm."],
-  "pet.rangerHint3": ["小鱼渐渐长成小鲲，带着信件游向更远的地方。", "The little fish becomes a young Kun, carrying letters farther."],
+  "pet.rangerHint3": ["圆背鳍长成弯弯的小帆，前鳍也舒展开来。", "The rounded dorsal fin grows into a curved sail and the front fins lengthen."],
   "pet.rangerHint4": ["鱼鳍萌出星翼，第一次感受到天空的轻盈。", "The first star wings bring a hint of the open sky."],
   "pet.rangerHint5": ["鱼尾舒展成鲲尾，张开小翼，试着跃出水面。", "A broad Kun tail and growing wings bring the first skyward leap."],
   "pet.rangerHint6": ["星翼渐丰，轻轻掠过星海，再回到你身边。", "Fuller star wings glide across the star sea and back to you."],
@@ -21289,6 +21297,8 @@ function assistantStreamStatusCopy(event, emailIds) {
     english ? (event.detail_en || event.detail) : event.detail];
 }
 let assistantCloseAnimation = null;
+let assistantCloseResult = null;
+let assistantOpener = null;
 let assistantOpenTimer = null;
 let assistantPollTimer = null;
 const ASSISTANT_LAYOUT_KEY = 'mailai-assistant-layout-v1';
@@ -21352,7 +21362,8 @@ function initAssistantLayout() {
   applyAssistantLayout(layout);
 
   const startInteraction = (event, mode) => {
-    if (!assistantDesktopLayout() || !document.body.classList.contains('assistant-floating') || event.button !== 0) return;
+    if (!assistantDesktopLayout() || !document.body.classList.contains('assistant-floating') || event.button !== 0 ||
+        !event.isPrimary || document.body.classList.contains('assistant-adjusting')) return;
     if (mode === 'move' && event.target.closest('button, details')) return;
     event.preventDefault();
     const start = {...readAssistantLayout(), pointerX: event.clientX, pointerY: event.clientY};
@@ -21361,22 +21372,27 @@ function initAssistantLayout() {
     panel.classList.add('layout-stable', mode === 'move' ? 'is-moving' : 'is-resizing');
     document.body.classList.add('assistant-adjusting');
     const move = moveEvent => {
+      if (moveEvent.pointerId !== event.pointerId) return;
       const scale = assistantLayoutViewport().scale;
       const dx = (moveEvent.clientX - start.pointerX) / scale, dy = (moveEvent.clientY - start.pointerY) / scale;
       layout = mode === 'move'
         ? applyAssistantLayout({...start, x: start.x + dx, y: start.y + dy})
         : applyAssistantLayout({...start, width: start.width + dx, height: start.height + dy});
     };
-    const finish = () => {
-      target.removeEventListener('pointermove', move); target.removeEventListener('pointerup', finish); target.removeEventListener('pointercancel', finish);
-      panel.classList.remove('is-moving', 'is-resizing'); document.body.classList.remove('assistant-adjusting');
-      layout = applyAssistantLayout(layout, true);
+    const finish = endEvent => {
+      if (endEvent.pointerId != null && endEvent.pointerId !== event.pointerId) return;
+      target.removeEventListener('pointermove', move);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.removeEventListener(type, finish);
+      window.removeEventListener('blur', finish);
+      if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+      panel.classList.remove('is-moving', 'is-resizing');
+      document.body.classList.remove('assistant-adjusting');
+      const commit = endEvent.type === 'pointerup';
+      layout = applyAssistantLayout(commit ? layout : start, commit);
     };
-    const finishOnce = () => {
-      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', finishOnce); document.removeEventListener('pointercancel', finishOnce);
-      finish();
-    };
-    document.addEventListener('pointermove', move); document.addEventListener('pointerup', finishOnce); document.addEventListener('pointercancel', finishOnce);
+    target.addEventListener('pointermove', move);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.addEventListener(type, finish);
+    window.addEventListener('blur', finish);
   };
   header.addEventListener('pointerdown', event => startInteraction(event, 'move'));
   resizeHandle.addEventListener('pointerdown', event => startInteraction(event, 'resize'));
@@ -21387,10 +21403,21 @@ function initAssistantLayout() {
   window.addEventListener('resize', () => { layout = applyAssistantLayout(readAssistantLayout()); });
 }
 
-function openAssistant() {
+function openAssistant(event) {
   const panel = document.getElementById('assistant-panel');
+  const orb = document.getElementById('assistant-orb');
+  if (document.body.classList.contains('assistant-visible') && !panel.classList.contains('hidden')) {
+    document.getElementById('assistant-input').focus({preventScroll:true});
+    return;
+  }
+  if (panel.classList.contains('hidden')) {
+    const current = event?.currentTarget instanceof HTMLElement ? event.currentTarget : document.activeElement;
+    assistantOpener = current instanceof HTMLElement && current !== document.body && !panel.contains(current) ? current : orb;
+  }
   assistantCloseAnimation?.cancel();
   assistantCloseAnimation = null;
+  assistantCloseResult = null;
+  orb?.setAttribute('aria-expanded', 'true');
   clearTimeout(assistantOpenTimer);
   applyAssistantLayout(readAssistantLayout());
   panel.inert = false;
@@ -21417,9 +21444,10 @@ function closeAssistant() {
   document.body.classList.remove('assistant-visible');
   document.getElementById('assistant-orb')?.setAttribute('aria-expanded', 'false');
   const panel = document.getElementById('assistant-panel');
-  if (panel.classList.contains('hidden') || panel.classList.contains('closing')) return;
+  if (panel.classList.contains('hidden')) return true;
+  if (panel.classList.contains('closing')) return assistantCloseResult;
   clearTimeout(assistantOpenTimer);
-  const opacity = getComputedStyle(panel).opacity;
+  const {opacity, transform} = getComputedStyle(panel);
   panel.classList.remove('layout-stable');
   panel.classList.add('closing');
   panel.inert = true;
@@ -21428,13 +21456,17 @@ function closeAssistant() {
     panel.classList.remove('closing');
     assistantCloseAnimation?.cancel();
     assistantCloseAnimation = null;
+    assistantCloseResult = null;
     updateAssistantPlacement();
     return true;
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-ui-motion-paused') || !panel.animate) return finish();
-  const animation = panel.animate([{opacity}, {opacity:0}], {duration:160, easing:'ease-out', fill:'both'});
+  const exit = document.body.classList.contains('assistant-floating') || !assistantDesktopLayout()
+    ? 'translateY(8px)' : 'translateX(10px)';
+  const animation = panel.animate([{opacity, transform}, {opacity:0, transform:exit}], {duration:160, easing:'ease-out', fill:'both'});
   assistantCloseAnimation = animation;
-  return animation.finished.then(() => assistantCloseAnimation === animation && finish(), () => false);
+  assistantCloseResult = animation.finished.then(() => assistantCloseAnimation === animation && finish(), () => false);
+  return assistantCloseResult;
 }
 function resetAssistantConversation({focus = true} = {}) {
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
@@ -30307,7 +30339,12 @@ document.getElementById('btn-reset-filter').addEventListener('click', async () =
 bindNavItems();
 document.getElementById('assistant-orb').addEventListener('click', openAssistant);
 initAssistantLayout();
-document.getElementById('assistant-close').addEventListener('click', closeAssistant);
+document.getElementById('assistant-close').addEventListener('click', async () => {
+  if (!(await closeAssistant()) || document.body.classList.contains('assistant-visible')) return;
+  if (document.activeElement !== document.body && !document.getElementById('assistant-panel').contains(document.activeElement)) return;
+  const target = assistantOpener?.isConnected && assistantOpener.getClientRects().length ? assistantOpener : document.getElementById('assistant-orb');
+  target?.focus({preventScroll:true});
+});
 document.getElementById('assistant-history').addEventListener('click', showAssistantHistory);
 document.getElementById('assistant-new').addEventListener('click', resetAssistantConversation);
 document.getElementById('assistant-history-back').addEventListener('click', () => document.getElementById('assistant-history-panel').classList.add('hidden'));
@@ -37280,6 +37317,9 @@ function startSearchInAssistant() {
     <linearGradient id="pet-eye" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#183F54"/><stop offset="1" stop-color="#346C80"/></linearGradient>
     <radialGradient id="pet-blush"><stop stop-color="#FFC7B6" stop-opacity=".8"/><stop offset=".65" stop-color="#FFD0BF" stop-opacity=".65"/><stop offset="1" stop-color="#FFD0BF" stop-opacity="0"/></radialGradient>
     <radialGradient id="pet-ground"><stop stop-color="#63869E"/><stop offset=".55" stop-color="#63869E" stop-opacity=".45"/><stop offset="1" stop-color="#63869E" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pet-tide-tip" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#7494ba"/><stop offset=".42" stop-color="#99d4ce"/><stop offset=".77" stop-color="#e2ecdf"/><stop offset="1" stop-color="#b8c8df"/></linearGradient>
+    <linearGradient id="pet-wax" x2=".7" y2="1"><stop stop-color="#edbd89"/><stop offset=".42" stop-color="#cb795f"/><stop offset="1" stop-color="#914c4a"/></linearGradient>
+    <linearGradient id="pet-collar" x2="0" y2="1"><stop stop-color="#fff7de"/><stop offset=".57" stop-color="#e4f0e9"/><stop offset="1" stop-color="#a3c9cb"/></linearGradient>
     <linearGradient id="pet-letter" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FFFCF0"/><stop offset="1" stop-color="#F3E7C9"/></linearGradient>
   </defs>`;
   document.body.appendChild(paints);
@@ -37305,7 +37345,7 @@ function startSearchInAssistant() {
     ['middle','M36 65C22 60 3 50 0 56c-3 11 16 22 37 19Z'],
     ['outer','M36 61C24 53 2 33-5 39c-7 10 14 29 41 33Z'],
     ['tip','M36 59C24 47-2 25-10 31c-8 12 17 30 46 37Z'],
-  ].map(([layer,d])=>`<g class="evolution-peng-${layer}">${fishFinSurface(d,'url(#pet-peng-feather)')}</g>`).join('')}</g>`;
+  ].map(([layer,d])=>`<g class="evolution-peng-${layer}">${fishFinSurface(d,layer==='tip'?'url(#pet-tide-tip)':'url(#pet-peng-feather)')}</g>`).join('')}</g>`;
   const creatureFlightWing = side => `<g class="companion-flight-${side}"><g transform="${side === 'right' ? 'translate(112 0) scale(-1 1)' : ''}"><g class="companion-nature-only"><g class="evolution-wing-grown">${naturalFlightWing('nature')}</g></g><g class="companion-ranger-only"><g class="evolution-peng-wing">${fishFlightWing}</g></g></g></g>`;
   const art = `<svg class="mail-companion" viewBox="0 0 112 112" fill="none" aria-hidden="true">
     <ellipse class="companion-shadow" cx="56" cy="102" rx="30" ry="4.5" fill="url(#pet-ground)" opacity=".16"/>
@@ -37317,7 +37357,7 @@ function startSearchInAssistant() {
       <g class="companion-torso">
         <g class="companion-dock-tail"><g class="companion-heading"><g class="companion-tail">
           <g class="companion-nature-only">
-            <g class="evolution-tail-bud"><path d="M78 86q13-10 17-4 1 7-17 12Z" fill="var(--pet-body)"/><path d="M78 86q13-10 17-4 1 7-17 12Z" fill="url(#pet-feather-light)"/></g>
+            <g class="evolution-tail-bud"><path d="M77 88c10-4 20-14 26-12 4 3-4 11-12 14 7-1 12-2 12 1-2 6-18 8-26 3Z" fill="var(--pet-body)"/><path d="M77 88c10-4 20-14 26-12 4 3-4 11-12 14 7-1 12-2 12 1-2 6-18 8-26 3Z" fill="url(#pet-feather-light)"/></g>
             <g class="evolution-tail-long"><path d="M75 91C90 96 101 94 109 88c10-8 11 0 4 6-11 7-26 6-38 1Z" fill="url(#pet-gold)"/><path d="M74 90C89 91 97 86 104 77c7-11 13-6 7 4-8 14-23 17-37 13Z" fill="url(#pet-gold)"/><path d="M75 90C86 86 90 77 94 69c5-10 11-7 8 3-5 16-17 23-27 22Z" fill="url(#pet-gold)"/></g>
             <path class="evolution-tail-curl" d="M78 93c20 2 29-7 30-17 1-9-5-12-7-8-2 4 4 6 4 2 3 6-5 8-7 2-3-9 7-14 13-7 10 14-5 35-33 30Z" fill="url(#pet-gold)"/>
           </g>
@@ -37325,12 +37365,26 @@ function startSearchInAssistant() {
             <g class="evolution-fish-young"><path d="M76 79C86 78 91 87 99 81c-5-4-5-13-1-14 4-1 6 6 5 10 5-7 11-8 11-4 0 7-6 12-12 11-5 10-15 13-26 8Z" fill="var(--pet-body)"/><path d="M76 79C86 78 91 87 99 81c-5-4-5-13-1-14 4-1 6 6 5 10 5-7 11-8 11-4 0 7-6 12-12 11-5 10-15 13-26 8Z" fill="url(#pet-feather-light)"/></g>
             <g class="evolution-fish-mature"><path d="M76 79C86 78 91 87 99 80c-6-6-5-16-1-17 6-1 8 9 6 14 7-9 16-12 16-6 0 10-8 16-16 14-6 11-17 13-28 7Z" fill="var(--pet-body)"/><path d="M76 79C86 78 91 87 99 80c-6-6-5-16-1-17 6-1 8 9 6 14 7-9 16-12 16-6 0 10-8 16-16 14-6 11-17 13-28 7Z" fill="url(#pet-feather-light)"/></g>
           </g></g>
-<g class="growth-star-tail"><g class="companion-nature-only"><path d="M77 88C98 85 108 105 122 96l-6 9c-17 1-24-15-39-13Z M77 88c16 1 27-14 38-9l-1 6c-11-4-19 13-36 8Z" fill="#40537D" stroke="#D1B178" stroke-width=".6"/></g><g class="companion-ranger-only"><path d="M77 85c19 1 24-17 40-13l-5 16 10 12c-21 1-27-9-45-8Z" fill="#40537D" stroke="#D1B178" stroke-width=".7"/><path d="m87 88 25-12-8 12 12 8-29-5" fill="#A6C4E1" opacity=".65"/></g></g>
+          <g class="growth-star-tail" stroke-linejoin="round">
+            <g class="companion-nature-only">
+              <path d="M77 88c17-3 30 12 44 7l-6 8c-18 0-23-12-38-11Zm0 0c17 1 24-16 38-13l-2 7c-12-2-20 14-35 11Z" fill="#40537d" stroke="#d1b178" stroke-width="1.2"/>
+            </g>
+            <g class="companion-ranger-only">
+              <path d="M79 84q15 2 22-7-1-14 8-20 4 7 3 17 4-5 10-7 1 14-11 20-11 10-32 7Z" fill="#4c6c93" stroke="#e3c48a" stroke-width="1.5"/>
+              <path d="M95 88q10-3 13-11l.5-12m0 14 9-7" fill="none" stroke="#b2dadf" stroke-width="1.7" stroke-linecap="round"/>
+            </g>
+          </g>
         </g>
         </g></g>
         ${creatureFlightWing('left')}${creatureFlightWing('right')}
         <g class="growth-wings">${featherWing('left')}${featherWing('right')}</g>
-        <g class="growth-mech-wings">${mechWing('left')}${mechWing('right')}</g>
+        <g class="growth-mech-wings">
+          <g class="pet-star-mantle" stroke-linejoin="round">
+            <path class="companion-nature-only" d="M33 61Q20 66 12 81L3 94l13-2-4 12 16-8 8 5 11-29Zm46 0q13 5 21 20l9 13-13-2 4 12-16-8-8 5-11-29Z" fill="#39496f" stroke="#e3c48a" stroke-width="1.8"/>
+            <path class="companion-ranger-only" d="M34 60Q15 66 3 79l10 2-9 13q21 0 34-14l8-11Zm44 0q19 6 31 19l-10 2 9 13q-21 0-34-14l-8-11Z" fill="#39496f" stroke="#e3c48a" stroke-width="1.8"/>
+          </g>
+          ${mechWing('left')}${mechWing('right')}
+        </g>
           <g class="growth-body">
             <g class="companion-nature-only">
               <path d="M16 65C16 42 33 25 55 25c25 0 41 17 41 40 0 22-17 33-41 33-25 0-39-12-39-33Z"/>
@@ -37343,19 +37397,56 @@ function startSearchInAssistant() {
               <path class="ranger-face" d="M18 65C19 47 29 35 46 35c20-1 32 14 35 32 2 13-1 21-6 25-6 4-12 5-19 5-25 0-39-10-38-32Z" fill="url(#pet-ivory)"/>
             </g>
           </g>
+          <g class="companion-nature-only">
+            <path d="M31 69q8 2 12-2 5 6 12 4 7 2 13-4 6 4 12 1-1 8-9 11l1-5q-6 7-15 9l1-4q-9 2-16-5l1 4q-8-2-12-9Z" fill="url(#pet-collar)"/>
+            <path d="M36 71q5 4 9 3m5 2q4 2 8 0m6-2q4 0 8-3" stroke="#fffcf0" stroke-width="1.2" stroke-linecap="round"/>
+          </g>
+          <g class="companion-ranger-only" fill="none" stroke="var(--pet-outline)" stroke-width="1.5" stroke-linecap="round" opacity=".66">
+            <path d="M26 62q3 1 5-1m-4 5q3 1 5-1m45-3q3 2 6 0m-6 4q2 2 5 1"/>
+          </g>
           <ellipse class="pet-reward-motion pet-palette-shine" cx="46" cy="41" rx="19" ry="12" fill="url(#pet-glint)"/>
           <g class="companion-leaves companion-nature-only evolution-crest">
             <g class="evolution-crest-one"><path d="M58 25C60 18 66 12 72 13c5 2-5 11-14 12Z" fill="var(--pet-body)"/><path d="M58 25C60 18 66 12 72 13c5 2-5 11-14 12Z" fill="url(#pet-feather-light)"/></g>
             <path class="evolution-crest-two" d="M60 25C64 16 76 11 79 15c1 6-11 12-19 10Z" fill="url(#pet-gold)"/>
             <g class="evolution-crest-three"><path d="M61 26C70 21 80 15 84 20c3 6-10 12-23 6Z" fill="var(--pet-body)"/><path d="M61 26C70 21 80 15 84 20c3 6-10 12-23 6Z" fill="url(#pet-feather-light)"/></g>
+            <g class="evolution-crown-plumes">
+              <path d="M54 28C53 20 58 7 72 3c4-1 7-1 8 0-8 1-9 7-12 12-3 5-9 9-14 13Z" fill="url(#pet-blue)"/>
+              <path d="M59 22q5-13 14-17" fill="none" stroke="url(#pet-gold)" stroke-width="2" stroke-linecap="round"/>
+            </g>
           </g>
-          <g class="companion-ranger-only evolution-fish-fin">${fishFinSurface('M62 31C64 27 69 23 72 25c2 2 0 5-1 8Z')}</g>
+          <g class="companion-ranger-only evolution-fish-fin">
+            ${fishFinSurface('M60 32C62 27 68 19 74 21q-3 5-2 13Z')}
+            <g class="evolution-sail">${fishFinSurface('M58 31C59 25 64 15 74 13c-2 4-4 8-2 12 2 3 4 6 3 9Z')}</g>
+            <g class="evolution-sky-fin">
+              <path d="M54 30C57 20 68 7 84 7c-6 3-9 9-10 15-1 5 0 9 2 13Z" fill="url(#pet-peng-feather)"/>
+              <path d="M61 27q7-12 16-16m-8 18 3-9" fill="none" stroke="#d8eee9" stroke-width="1.5" stroke-linecap="round"/>
+            </g>
+          </g>
           <path class="companion-ranger-only evolution-star-mark" d="m55 32 1.2 3.5L60 37l-3.8 1.2L55 42l-1.2-3.8L50 37l3.8-1.5Z" fill="url(#pet-gold)"/>
-          <g class="growth-cap"><path d="M31 32C29 24 39 18 52 19c14 0 24 6 23 13-10 5-33 7-44 0Z" fill="var(--pet-cloth)"/><path d="M31 32C29 24 39 18 52 19c14 0 24 6 23 13-10 5-33 7-44 0Z" fill="url(#pet-feather-light)"/><path d="M29 32q23 4 47-2 8 3 5 6-12 6-27 3-14-1-25-4Z" fill="var(--pet-cloth-edge)"/><path class="pet-reward-motion pet-cap-shine" d="M47 24h12v8H47Zm0 0 6 4 6-4" fill="#FFF2D5" stroke="#FFF9E9" stroke-width=".4" stroke-linejoin="round"/></g>
-<g class="growth-star-crest"><path d="M28 35q27-13 56 0l-2 3q-27-11-52 0Z" fill="#40537D" stroke="#D1B178" stroke-width=".6"/><path d="m55 23 3 7 8 3-8 3-3 7-3-7-8-3 8-3Z" fill="#F1D7A3"/><path d="m55 27 1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8Z" fill="#7095C6"/><path class="pet-reward-motion pet-cap-shine" d="m55 28 0 10" stroke="#D9EAF7" stroke-width=".7"/></g>
+          <g class="growth-cap">
+            <path d="M25 30C20 23 24 17 34 14q16-6 33-2 13 3 14 13l-5 6q-26 6-51-1Z" fill="var(--pet-cloth)" stroke="var(--pet-cloth-edge)" stroke-width="1.3"/>
+            <path d="M26 23q7-10 24-10 13-1 22 3" fill="none" stroke="#b4cbd2" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M25 27q26 6 54-2l-2 7q-26 7-51 0Z" fill="var(--pet-cloth-edge)"/>
+            <path d="M25 30q25 6 52-2" fill="none" stroke="#e9bc71" stroke-width="2.5"/>
+            <path d="M24 31q15 4 35 3-11 9-32 9-15 0-18-4-1-3 15-8Z" fill="var(--pet-cloth-edge)" stroke="#273e53" stroke-width="1"/>
+            <path d="M12 39q12 5 32 0" fill="none" stroke="#eed297" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M45 17q7-2 14 0l-1 9-6 3-6-3Z" fill="#d5aa69" stroke="#ffebbe" stroke-width="1"/>
+            <path class="pet-reward-motion pet-cap-shine" d="M47.5 19h9v5.6h-9Z" fill="#fff2d5"/><path d="m48 19.5 4 3 4-3" fill="none" stroke="#846846" stroke-width="1"/>
+          </g>
+          <g class="growth-star-crest" stroke-linejoin="round">
+            <path d="M24 20q13 6 23 8l8-6 8 6q12-3 24-11l-7 18-14 2-11 6-12-6-13-1Z" fill="#354368" stroke="#f1cd83" stroke-width="1.6"/>
+            <path d="m28 24 8 7 10 2m18 0 12-4 6-7" fill="none" stroke="#a6cce7" stroke-width="1.8"/>
+            <path d="m55 5 5.3 14.7L73 25l-12.8 5.6L55 44l-5.4-13.4L37 25l12.8-5.3Z" fill="#f3c26d" stroke="#5d4c63" stroke-width="1.2"/>
+            <path d="m55 9 3.8 13L69 25l-10.2 3.8L55 40l-3.8-11.2L41 25l10.2-3Z" fill="#fff0be"/>
+            <path class="pet-reward-motion pet-cap-shine" d="m55 16 4 9-4 9-4-9Z" fill="#6c95c5" stroke="#fff5d6" stroke-width="1"/>
+          </g>
         <g class="companion-look"><g class="companion-head">
           <g class="companion-gaze">
-            <g class="companion-eyes" fill="url(#pet-eye)"><ellipse cx="43" cy="54" rx="3.4" ry="4.8"/><ellipse cx="67" cy="54" rx="3.4" ry="4.8"/><g fill="white"><circle cx="42" cy="52.3" r="1.1"/><circle cx="66" cy="52.3" r="1.1"/><circle cx="44.2" cy="56" r=".55" opacity=".35"/><circle cx="68.2" cy="56" r=".55" opacity=".35"/></g></g>
+            <g class="companion-eyes" fill="url(#pet-eye)">
+              <path d="M38.8 54q0-5.5 4.5-5.7 4.2.1 4 5.7-.2 5.2-4.2 5.2-4.3 0-4.3-5.2Zm24 0q0-5.5 4.3-5.7 4.4.1 4.2 5.7-.2 5.2-4.3 5.2-4.2 0-4.2-5.2Z"/>
+              <path d="M41 56q2 2.6 4.5-.2m19.5.2q2.1 2.6 4.5-.2" fill="none" stroke="#83c9c3" stroke-width="1.15" stroke-linecap="round"/>
+              <g fill="#fffdf4"><ellipse cx="41.8" cy="51.5" rx="1.35" ry="1.55"/><ellipse cx="65.8" cy="51.5" rx="1.35" ry="1.55"/></g>
+            </g>
             <g class="companion-happy-eyes" stroke="#2B5365" stroke-width="1.8" stroke-linecap="round"><path d="M39 55q4-5 8 0m16 0q4-5 8 0"/></g>
             <g class="companion-smile"><g class="companion-nature-only"><path d="M50.5 59q4.5-4 9 0-1 6-4.5 6t-4.5-6Z" fill="url(#pet-peach)"/><path d="M51.5 59.5q3.5 2 7 0" stroke="#E19B75" stroke-width=".6"/></g><path class="companion-ranger-only" d="M50 60q5 4 10 0-1 5-5 5t-5-5Z" fill="#C46F58" stroke="none"/></g>
             <g class="companion-grin"><path d="M50 60q5 2 10 0-1 7-5 7t-5-7Z" fill="#B87766"/><path d="M52 64.5q3-2 6 0-3 4-6 0" fill="#F3B698"/><path class="companion-nature-only" d="M50 59q5-3 10 0-5 3-10 0Z" fill="url(#pet-peach)"/></g>
@@ -37367,7 +37458,7 @@ function startSearchInAssistant() {
             <path d="M50 49q4-5 8 0" fill="none" stroke="#AABCC6" stroke-width="3"/>
             <path d="M50 48.7q4-4 8 0" fill="none" stroke="#F1DFB9" stroke-width="1.8"/>
             ${[0,24].map(x => `<g transform="translate(${x} 0)">
-              <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="url(#pet-visor-lens)" stroke="#8EAEBE" stroke-width="2.8"/>
+              <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="url(#pet-visor-lens)" stroke="var(--pet-goggle-rim,#8eaebe)" stroke-width="3.5"/>
               <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="none" stroke="url(#pet-pearl)" stroke-width="1.9"/>
               <path d="M34 45q6-3 14 1" fill="none" stroke="#FFF7DF" stroke-width="1"/>
               <path d="M34 55q1 4 5 5" fill="none" stroke="#DFEFF5" stroke-width=".65"/>
@@ -37379,7 +37470,7 @@ function startSearchInAssistant() {
           </g>
         </g>
         </g>
-        <g class="growth-jacket"><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="var(--pet-cloth)"/><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="url(#pet-feather-light)"/><path class="pet-reward-motion pet-jacket-trace" d="m40 71 8 7-3 15m25-22-7 7 3 15" fill="none" stroke="#FFF2D5" stroke-width="1"/><path d="M47 77q8 3 16 0" stroke="#D5B984" stroke-width=".8"/><rect x="50" y="75" width="9" height="6" rx="1.8" fill="#FFF0CC" stroke="#D9BC88" stroke-width=".5"/><path d="m51 76 3.5 2.5L58 76" fill="none" stroke="#B79E73" stroke-width=".65"/></g>
+        <g class="growth-jacket"><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="var(--pet-cloth)"/><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="url(#pet-feather-light)"/><path d="M28 68q5 2 12 1l9 8-6 5-8-9-6 1Zm41 1q7 1 14-1l-1 6-8-1-8 9-5-5Z" fill="url(#pet-collar)" stroke="var(--pet-cloth-edge)" stroke-width=".8"/><path class="pet-reward-motion pet-jacket-trace" d="m40 71 8 7-3 15m25-22-7 7 3 15" fill="none" stroke="#FFF2D5" stroke-width="1"/><path d="M47 77q8 3 16 0" stroke="#D5B984" stroke-width=".8"/><rect x="50" y="75" width="9" height="6" rx="1.8" fill="#FFF0CC" stroke="#D9BC88" stroke-width=".5"/><path d="m51 76 3.5 2.5L58 76" fill="none" stroke="#B79E73" stroke-width=".65"/></g>
         <g class="growth-armor">
           <path d="M38 72q17 6 34 0l-2 16q-4 8-15 9-12-2-16-10Z" fill="url(#pet-metal)" stroke="#B5CDDC" stroke-width=".5"/>
           <path d="M41 73q14 6 28 0l-3 14q-4 7-11 8-8-2-12-8Z" fill="url(#pet-pearl)"/>
@@ -37390,12 +37481,33 @@ function startSearchInAssistant() {
           <path d="M44 80q4 3 9 4l-2 7q-6-3-7-11Z" fill="url(#pet-glass)" opacity=".65"/>
           <g class="pet-reward-motion pet-armor-core"><circle cx="39" cy="78" r="4" fill="url(#pet-glass)" stroke="#F6E8C7" stroke-width=".75"/><path d="m39 75 1 2 2 .9-2 .9-1 2-1-2-2-.9 2-.9Z" fill="#FFFDF3"/><circle class="pet-reward-motion pet-core-ring" cx="39" cy="78" r="4.8" fill="none" stroke="#D3E7EE" stroke-width=".5" pathLength="100"/></g>
         </g>
-<g class="growth-postbag"><path d="M29 68q15 17 45 25" fill="none" stroke="#92714B" stroke-width="2.5"/><rect x="17" y="83" width="22" height="14" rx="3" fill="#A88258" stroke="#7D6247" stroke-width=".65"/><path d="M18 84h20v6q-11 6-20 0Z" fill="#C49C6B" stroke="#E2C794" stroke-width=".5"/><rect x="26" y="89" width="4" height="5" rx="1" fill="#EAD4A6"/><path d="m22 86 4 3 5-3" fill="none" stroke="#F3E5C8" stroke-width=".7"/></g>
-        <g class="growth-scarf"><g class="pet-reward-motion pet-scarf-tail"><path d="M34 76q2 6-3 13 3 5 9 5 8-8 4-17Z" fill="#E9B895"/><g class="pet-reward-motion pet-scarf-tip"><path d="m32 88 10 3-2 5q-8-1-10-5Z" fill="#DCA686"/><path d="m33 91 5 2" stroke="#FCE3C4" stroke-width=".8"/></g></g><path d="M28 69q26 9 55 0l-1 7q-25 10-52 0Z" fill="url(#pet-peach)"/><path d="M30 70q25 8 51 0" stroke="#FFE4CC" stroke-width="1"/><path d="M32 74q19 6 39 1" fill="none" stroke="#FFF6E5" stroke-width=".6" stroke-dasharray="1.2 2"/><path d="M34 73q-4 4 1 7l7-1q3-5-1-7Z" fill="#EDBE9C"/></g>
+        <g class="growth-postbag" stroke-linejoin="round">
+          <path d="M74 68Q54 76 27 91" fill="none" stroke="#775333" stroke-width="4.2"/>
+          <path d="M73 67Q51 77 27 89" fill="none" stroke="#e0b57c" stroke-width="1.25"/>
+          <g transform="rotate(6 24 87)">
+            <rect x="10" y="78" width="29" height="22" rx="4" fill="#a56a40" stroke="#725039" stroke-width="1.6"/>
+            <path d="M10 80q15-4 29-1v9q-15 8-29 0Z" fill="#cd9960" stroke="#805738" stroke-width="1.3"/>
+            <path d="M13 92v4q12 3 23 0v-4" fill="none" stroke="#f5d3a0" stroke-width="1" stroke-dasharray="2 1.5"/>
+            <rect x="21" y="86" width="6" height="7" rx="1.4" fill="#f7d896" stroke="#785936" stroke-width=".9"/>
+          </g>
+        </g>
+        <g class="growth-scarf">
+          <g class="pet-reward-motion pet-scarf-tail">
+            <path d="M37 72Q26 76 21 71 14 64 5 66l5 7-7 3q12 7 21 3l13 1Z" fill="var(--pet-scarf-shadow,#d39b78)"/>
+            <g class="pet-reward-motion pet-scarf-tip"><path d="M36 74Q26 83 14 83l5 4-4 4q17 1 24-12Z" fill="var(--pet-scarf-color,#e5af8b)"/><path d="m19 83 3 6" stroke="#ffe6bf" stroke-width="1.5"/></g>
+          </g>
+          <path d="M27 68q27 11 57 0l-2 9q-26 11-53 0Z" fill="var(--pet-scarf-color,#edb18f)"/>
+          <path d="M30 71q24 8 50 0" fill="none" stroke="#ffe0b0" stroke-width="1.3"/>
+          <path d="M32 72q-5 6 1 9l8-1q4-5-1-8Z" fill="var(--pet-scarf-shadow,#d39b78)" stroke="#f0bf94" stroke-width=".8"/>
+        </g>
         <g class="companion-dock-free"><g class="companion-arm-left"><g class="companion-rest-wing"><g class="companion-nature-only">${babyWing}</g><g class="companion-ranger-only">${fishFlipper}</g></g><g class="companion-edge-grip"><path d="M31 63C21 64 8 56 7 48C5 43 8 40 12 41C11 37 16 35 20 39C22 35 27 38 26 43C30 40 34 44 31 49C28 54 37 57 35 61Q34 64 31 63Z" fill="var(--pet-body)"/><path d="M31 63C21 64 8 56 7 48C5 43 8 40 12 41C11 37 16 35 20 39C22 35 27 38 26 43C30 40 34 44 31 49C28 54 37 57 35 61Q34 64 31 63Z" fill="url(#pet-feather-light)"/><path d="M13 43q3 5 7 7M23 43q1 4 4 6" stroke="#EAF6FF" stroke-width=".8" stroke-linecap="round" opacity=".7"/></g></g>
         </g>
         <g class="companion-dock-carry"><g class="companion-carry">
-          <g class="companion-bag"><g transform="rotate(8 67 79)"><rect x="56" y="69" width="24" height="22" rx="3.3" fill="url(#pet-letter)" stroke="#E4D7B7" stroke-width=".35"/><path d="m57 71 11 9 11-9" stroke="#DDCBA2" stroke-width=".8" stroke-linejoin="round"/><path class="growth-satchel-details" d="M57 70h22v9q-10 6-22 0Z" fill="url(#pet-satchel)" stroke="#CDAE78" stroke-width=".45"/><path class="growth-satchel-details" d="M66 78h4v5h-4Z" fill="#FFF0C7" stroke="#BA9C68" stroke-width=".45"/><path class="growth-satchel-details" d="M60 83h5v5h-5Z" fill="#F8E4BA" stroke="#CCAB77" stroke-width=".6" stroke-dasharray=".8 .8"/><path class="pet-reward-motion pet-satchel-glint" d="m58 70 9 18m-4-18 9 18" stroke="#FFFDF2" stroke-width="1" stroke-linecap="round"/></g></g>
+          <g class="companion-bag"><g transform="rotate(8 67 79)"><rect x="56" y="69" width="24" height="22" rx="3.3" fill="url(#pet-letter)" stroke="#E4D7B7" stroke-width=".35"/><path d="m57 71 11 9 11-9" stroke="#DDCBA2" stroke-width=".8" stroke-linejoin="round"/><g class="companion-airmail" transform="translate(56 69)">
+              <path d="m1 18 5-4m12 0 5 4" stroke="#d3be97" stroke-width=".75"/>
+              <path d="m2 2 3.2.1m3 0h3.3" stroke="#789b9d" stroke-width="1.25"/><path d="M5.3 2h2.8M12 2h2.8" stroke="#ce8b74" stroke-width="1.25"/>
+              <path d="M8.5 10q.4-2.6 3-2.7 2.8 0 3.4 2.8.1 2.8-3.2 3.2-3.1-.3-3.2-3.3Z" fill="url(#pet-wax)"/><path d="m10 10.1 1.4 1 2-1.8" stroke="#fbd8a1" stroke-width=".65"/>
+            </g><path class="growth-satchel-details" d="M57 70h22v9q-10 6-22 0Z" fill="url(#pet-satchel)" stroke="#CDAE78" stroke-width=".45"/><path class="growth-satchel-details" d="M66 78h4v5h-4Z" fill="#FFF0C7" stroke="#BA9C68" stroke-width=".45"/><path class="growth-satchel-details" d="M60 83h5v5h-5Z" fill="#F8E4BA" stroke="#CCAB77" stroke-width=".6" stroke-dasharray=".8 .8"/><path class="pet-reward-motion pet-satchel-glint" d="m58 70 9 18m-4-18 9 18" stroke="#FFFDF2" stroke-width="1" stroke-linecap="round"/></g></g>
 <g class="growth-collection-seal"><circle cx="69" cy="81" r="3" fill="var(--pet-seal-color,#40537D)" stroke="#D1B178" stroke-width=".6"/><path d="m69 78.8 .7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7Z" fill="#FFF0CB"/></g>
           <g class="companion-wave"><g class="companion-nature-only"><path d="M82 65C89 62 95 69 92 77c-2 7-9 10-16 9-5-1-6-4-2-6-3-1-1-4 3-5 6-1 8-5 5-10Z" fill="var(--pet-body)"/><path d="M82 65C89 62 95 69 92 77c-2 7-9 10-16 9-5-1-6-4-2-6-3-1-1-4 3-5 6-1 8-5 5-10Z" fill="url(#pet-feather-light)"/></g><g class="companion-ranger-only"><path d="M82 65C89 62 95 69 92 77c-2 7-9 10-16 9-6-1-6-6-1-9 7-2 10-6 7-12Z" fill="var(--pet-body)"/><path d="M82 65C89 62 95 69 92 77c-2 7-9 10-16 9-6-1-6-6-1-9 7-2 10-6 7-12Z" fill="url(#pet-feather-light)"/></g></g>
         </g></g>
@@ -37504,20 +37616,23 @@ function startSearchInAssistant() {
     document.querySelector('.compose-card').addEventListener('pointermove', event => {
       if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch') return resetLook();
       const bounds = perch.getBoundingClientRect();
-      perch.style.setProperty('--look-x', `${Math.max(-3, Math.min(3, (event.clientX - bounds.left - 35) / 55))}px`);
-      perch.style.setProperty('--look-y', `${Math.max(-2, Math.min(2, (event.clientY - bounds.top - 20) / 65))}px`);
+      perch.style.setProperty('--look-x', `${Math.max(-3, Math.min(3, (event.clientX - bounds.left - bounds.width / 2) / 55))}px`);
+      perch.style.setProperty('--look-y', `${Math.max(-2, Math.min(2, (event.clientY - bounds.top - bounds.height / 2) / 65))}px`);
     });
     document.querySelector('.compose-card').addEventListener('pointerleave', resetLook);
     toggle.addEventListener('change', resetLook);
     reducedMotion.addEventListener('change', resetLook);
   }
   orb.addEventListener('pointermove', event => {
-    if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch') return;
+    if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons) return;
     const bounds = orb.getBoundingClientRect();
     orb.style.setProperty('--look-x', `${Math.max(-2, Math.min(2, (event.clientX - bounds.left - bounds.width / 2) / 12))}px`);
     orb.style.setProperty('--look-y', `${Math.max(-1.5, Math.min(1.5, (event.clientY - bounds.top - bounds.height / 2) / 18))}px`);
   });
-  orb.addEventListener('pointerleave', () => { orb.style.removeProperty('--look-x'); orb.style.removeProperty('--look-y'); });
+  const resetOrbGaze = () => { orb.style.removeProperty('--look-x'); orb.style.removeProperty('--look-y'); };
+  for (const type of ['pointerleave','pointerdown','pointercancel']) orb.addEventListener(type, resetOrbGaze);
+  toggle.addEventListener('change', resetOrbGaze);
+  reducedMotion.addEventListener('change', resetOrbGaze);
   let previous = '', successTimer, wasWorking = false;
   const sync = () => {
     const working = document.body.classList.contains('companion-working');
@@ -37598,10 +37713,17 @@ function startSearchInAssistant() {
       const y = Math.max(topLimit, Math.min(bottomLimit - height, useAbove ? above - height : below));
       if (useAbove) above = y - gap;
       else below = y + height + gap;
-      const origin = localNotices.has(notice) ? notice.offsetParent.getBoundingClientRect() : {left:0, top:0};
-      return {notice, inset:`${(y - origin.top) / scale}px auto auto ${(x - origin.left) / scale}px`};
+      const origin = localNotices.has(notice) ? notice.offsetParent?.getBoundingClientRect() : {left:0, top:0};
+      const tip = Math.max(12, Math.min(notice.offsetWidth - 12, (box.left + box.width / 2 - x) / scale));
+      return {notice, side:useAbove ? 'above' : 'below', tip, inset:`${(y - (origin?.top || 0)) / scale}px auto auto ${(x - (origin?.left || 0)) / scale}px`};
     });
-    for (const {notice, inset} of placements) notice.style.inset = inset;
+    for (const {notice, side, tip, inset} of placements) {
+      notice.style.inset = inset;
+      if (localNotices.has(notice)) {
+        notice.dataset.bubbleSide = side;
+        notice.style.setProperty('--companion-tip-x', tip + 'px');
+      }
+    }
     if (snapAnimations.length) scheduleNotices();
   }
 
@@ -37855,9 +37977,79 @@ function startSearchInAssistant() {
     [.85,{figure:pose(side,1,side*2),torso:pose(0,1), 'arm-left':pose(0,0,8)}],
     [.94,{head:pose(side,0,side*2)}], [1,{}],
   ]});
+  // Couriers shift their weight onto the leading foot (or fin) and reach out.
+  // Star messengers rise first, glide through the handoff, then brake and land.
+  function courierFrames(side, fish) {
+    return [
+      [0,{}], [.14,{}],
+      [.29,{head:pose(0,1,4),torso:pose(-side,2,-side*6),'arm-left':pose(0,0,-20),tail:pose(0,0,fish?-9:3)}],
+      [.43,{figure:pose(-side*3,fish?1:2,-side*6),'foot-left':pose(-1,-3,-12),bag:pose(0,0,8),'arm-left':pose(0,0,-24)}],
+      [.55,{figure:pose(side*4,fish?-2:-1,side*5),torso:pose(side,0,side*4),'arm-left':pose(0,0,9),'foot-right':pose(0,-2,8),tail:pose(0,0,fish?9:4)}],
+      [.64,{figure:pose(side*10,fish?-3:0,side*11),head:pose(side,0,-side*4),'arm-left':pose(0,0,38),'foot-right':pose(1,-4,16),bag:pose(0,0,-10)}],
+      [.73,{figure:pose(side*9,fish?-2:1,side*8),'arm-left':pose(0,0,32),head:pose(side,1,3)}],
+      [.86,{figure:pose(side*3,1,side*2),'arm-left':pose(0,0,8),tail:pose(0,0,fish?-7:-3)}],
+      [.95,{head:pose(0,1,3)}], [1,{}],
+    ];
+  }
+  function starFrames(side, fish) {
+    return [
+      [0,{}], [.12,{}],
+      [.26,{figure:pose(-side,3,-side*5),head:pose(0,1,3),'arm-left':pose(0,0,-16),tail:pose(0,0,fish?-10:4)}],
+      [.40,{figure:pose(-side*3,fish?-6:-10,-side*9),'flight-left':pose(0,0,-15),'flight-right':pose(0,0,15),'arm-left':pose(0,0,-22),'foot-left':pose(0,-3,-12),'foot-right':pose(0,-3,12),shadow:pose(0,0,0,.77,.84)}],
+      [.54,{figure:pose(side*2,fish?-14:-16,side*2),head:pose(side,-1,-3),'arm-left':pose(0,0,5),tail:pose(0,0,fish?10:6),shadow:pose(0,0,0,.64,.76)}],
+      [.68,{figure:pose(side*10,-12,side*11),'arm-left':pose(0,0,38),bag:pose(0,0,-10),'foot-left':pose(0,-3,-9),'foot-right':pose(0,-3,12),shadow:pose(0,0,0,.72,.8)}],
+      [.79,{figure:pose(side*7,fish?-7:-5,side*6),'arm-left':pose(0,0,25),tail:pose(0,0,fish?-9:-5),shadow:pose(0,0,0,.88,.94)}],
+      [.88,{figure:pose(side*2,fish?0:2,-side*3),torso:pose(0,1),head:pose(0,1,3)}],
+      [.96,{figure:pose(0,fish?-1:0,0)}], [1,{}],
+    ];
+  }
+  // The mailbird pushes down once, then keeps its flight feathers open on a
+  // low glide. The mailfish starts with the tail and opens its fins at the apex.
+  function cloudBirdFrames(side) {
+    return [
+      [0,{}], [.12,{head:pose(side,-1,-side*3)}],
+      [.27,{figure:pose(-side*3,3,-side*5),'arm-left':pose(0,0,-18),sail:pose(0,0,22,.93,.98)}],
+      [.39,{figure:pose(side*2,-5,side*5),'foot-left':pose(0,-2,-11),'foot-right':pose(0,-4,13),'arm-left':pose(0,0,-22),sail:pose(0,0,-22,1.05,.94),tail:pose(0,0,-6)}],
+      [.51,{figure:pose(side*8,-10,side*8),'arm-left':pose(0,0,2),sail:pose(0,0,9,1.14,.94),shadow:pose(side*6,0,0,.82,.9)}],
+      [.66,{figure:pose(side*17,-9,side*10),head:pose(side,-1,-side*4),'arm-left':pose(0,0,38),bag:pose(0,0,-9),sail:pose(0,0,11,1.16,.92),shadow:pose(side*12,0,0,.82,.9)}],
+      [.77,{figure:pose(side*19,-6,side*4),'arm-left':pose(0,0,24),sail:pose(0,0,20,1.03,1),shadow:pose(side*13,0,0,.91,.95)}],
+      [.89,{figure:pose(side*5,1,-side*3),torso:pose(0,1),sail:pose(0,0,-5,.79,.82)}], [1,{}],
+    ];
+  }
+  function cloudFishFrames(side) {
+    return [
+      [0,{}], [.13,{tail:pose(0,0,-8),head:pose(side,0,side*2)}],
+      [.28,{figure:pose(-side*3,4,-side*11),tail:pose(0,0,10),sail:pose(0,0,-17,.65,.72),'arm-left':pose(0,0,-20)}],
+      [.40,{figure:pose(side*2,-6,-side*16),tail:pose(0,0,-10),sail:pose(0,0,-8,.77,.85),'arm-left':pose(0,0,-18),shadow:pose(side,0,0,.81,.87)}],
+      [.54,{figure:pose(side*7,-20,-side*8),tail:pose(0,0,-5),sail:pose(0,0,17,1.03,.97),'arm-left':pose(0,0,5),shadow:pose(side*4,0,0,.63,.76)}],
+      [.62,{figure:pose(side*12,-23,side*4),head:pose(side,1,side*4),tail:pose(0,0,7),sail:pose(0,0,20,1.07,1),'arm-left':pose(0,0,38),shadow:pose(side*8,0,0,.61,.73)}],
+      [.73,{figure:pose(side*15,-15,side*14),tail:pose(0,0,10),sail:pose(0,0,3,.87,.94),'arm-left':pose(0,0,24),shadow:pose(side*10,0,0,.74,.83)}],
+      [.84,{figure:pose(side*9,2,side*10),tail:pose(0,0,-8),sail:pose(0,0,-16,.71,.8)}],
+      [.93,{figure:pose(side*3,-2,-side*3),tail:pose(0,0,5),sail:pose(0,0,-6,.75,.79)}], [1,{}],
+    ];
+  }
+  const deliveries = {
+    post:{prefix:'courier',frames:courierFrames,duration:1400,release:releaseBeat},
+    star:{prefix:'star',frames:starFrames,duration:1550,release:.68},
+    cloud:{prefix:'cloud',frames:(side,fish)=>fish?cloudFishFrames(side):cloudBirdFrames(side),duration:1620,release:.66},
+  };
+  function deliveryClip(collection, route, side, quick=false) {
+    const outfit = deliveries[collection]?.prefix || '';
+    const swimmer = outfit && route==='ranger' ? 'Fish' : '';
+    const direction = side<0 ? 'Left' : 'Right';
+    if (!outfit) return (quick?'quickPost':'post')+direction;
+    return outfit+swimmer+'Post'+direction+(quick?'Quick':'');
+  }
   const clips = {
     postLeft:postLetter(-1), postRight:postLetter(1),
     quickPostLeft:postLetter(-1,800), quickPostRight:postLetter(1,800),
+    fitCap: {duration:1150,frames:[
+      [0,{}],
+      [.18,{torso:pose(0,1,2),head:pose(-1,1,3)}],
+      [.47,{torso:pose(0,-1,-4),head:pose(-1,1,-4),'arm-left':pose(0,0,36)}],
+      [.69,{torso:pose(0,-1,-2),head:pose(0,1,3),'arm-left':pose(0,0,30)}],
+      [.87,{torso:pose(0,0,1),'arm-left':pose(0,0,8)}], [1,{}],
+    ]},
     collectionPost: {duration:2800,frames:[
       [0,{}], [.18,{head:pose(0,2,5),carry:pose(0,-1,-5)}],
       [.38,{torso:pose(0,-2),carry:pose(0,-3,-10),'arm-left':pose(0,0,12)}],
@@ -38084,6 +38276,18 @@ function startSearchInAssistant() {
       'foot-left':left,'foot-right':right,
       'arm-left':pose(0,0,swing-roll*.45),tail:pose(0,0,tail)}];
   });
+  for (const [collection,delivery] of Object.entries(deliveries)) {
+    for (const route of ['nature','ranger']) {
+      const fish = route==='ranger';
+      for (const side of [-1,1]) {
+        const frames = delivery.frames(side,fish);
+        const release = collection==='cloud' && fish ? .62 : delivery.release;
+        const clip = {frames,collection,release,duration:delivery.duration};
+        clips[deliveryClip(collection,route,side)] = clip;
+        clips[deliveryClip(collection,route,side,true)] = {...clip,duration:800};
+      }
+    }
+  }
   clips.step={duration:3200,directional:true,frames:travelFrames(false)};
   clips.march={duration:3000,directional:true,frames:clips.step.frames};
   clips.swim={duration:3600,directional:true,frames:travelFrames(true)};
@@ -38284,6 +38488,33 @@ function startSearchInAssistant() {
       rig.animations.push(anim);
       if(entryKeys)rig.animations.push(rig.parts[part].animate(entryKeys,{duration:entryDuration,fill:'none'}));
     }
+    if (clip.collection==='cloud') {
+      // Both wings use the same local shoulder axes under mirrored parents.
+      // Drive the worn feathers, which replace the native flight wings.
+      const rest = pose(0,0,-10,.7,.76);
+      // The authored clip table is finite. Cache feather samples alongside each
+      // clip so replaying it or trying another outfit allocates no new curves.
+      clip.sailKeys ??= fluidKeys(clip.frames.map(([offset,frame])=>({offset,value:frame.sail || rest})),clip.duration)
+        .filter(key=>key.offset>=clip.frames[1][0]);
+      for (const wing of rig.svg.querySelectorAll('.pet-wing-left,.pet-wing-right')) {
+        const first = {offset:0,transform:getComputedStyle(wing).transform};
+        rig.animations.push(wing.animate([first,...clip.sailKeys],{duration:clip.duration,fill:'forwards'}));
+      }
+    } else if (clip.collection) {
+      const star = clip.collection==='star';
+      const fabric = rig.svg.querySelector(star?'.pet-star-mantle':'.pet-scarf-tail');
+      const fabricKeys = star ? [
+        {offset:0,transform:'scale(1)'},{offset:.26,transform:'scale(.80,.96)'},
+        {offset:.5,transform:'scale(1.15,.79)'},{offset:.68,transform:'scale(1.13,.85)'},
+        {offset:.88,transform:'scale(.96,1.04)'},{offset:1,transform:'scale(1)'}
+      ] : [
+        {offset:0,transform:getComputedStyle(fabric).transform},{offset:.40,transform:'rotate(6deg)'},
+        {offset:.62,transform:'rotate(21deg)'},{offset:.79,transform:'rotate(12deg)'},
+        {offset:.91,transform:'rotate(-5deg)'},{offset:1,transform:'rotate(-2deg)'}
+      ];
+      rig.animations.push(fabric.animate(fabricKeys.map(key=>({...key,easing:'ease-in-out',
+        transformOrigin:star?'56px 65px':'39px 77px'})),{duration:clip.duration}));
+    }
     if(rig.mode==='ambient') {
       const eyes=rig.svg.querySelector('.companion-eyes');
       if(eyes) rig.animations.push(eyes.animate([
@@ -38396,23 +38627,38 @@ function startSearchInAssistant() {
   const preview=(svg,stage,name='signature')=>{
     stopPreview();
     if(!enabled() || !svg?.isConnected || svg.dataset.rewardVisible!=='true')return false;
-    const clip=name==='signature'?signature(stage):name==='travel'?(style()==='ranger'?'swim':'march'):name;
+    const collection = svg.closest('[data-collection-look]')?.dataset.collectionLook ?? document.body.dataset.petCollection;
+    const dressDelivery = ['deliver','collectionPost'].includes(name) && Object.hasOwn(deliveries,collection);
+    const clip = dressDelivery ? deliveryClip(collection,style(),-1) :
+      name==='signature'?signature(stage):name==='travel'?(style()==='ranger'?'swim':'march'):name;
     if(!clips[profiles[style()].reactions[clip] || clip])return false;
     previewRig={svg,stage,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,mode:'preview',intersecting:true};
     play(previewRig,clip);
     const current=previewRig;
+    if (dressDelivery) void holdLetter(current,clip).released.then(letter=>{
+      if (letter && previewRig===current && enabled()) flyFromWing(current,letter,-1);
+    });
     setTimeout(()=>{if(previewRig===current && current.animations.length===0)stopPreview();},clips[profiles[style()].reactions[clip] || clip].duration+40);
     return true;
   };
   function post(target, destination, quick=false) {
     const rig=rigs.find(item=>target.contains(item.svg) && visible(item));
     if(!rig || !enabled())return null;
-    const arm=rig.parts['arm-left'];
     const bounds=target.getBoundingClientRect();
     const side=destination.x < bounds.left+bounds.width/2 ? -1 : 1;
-    const name=quick ? (side<0?'quickPostLeft':'quickPostRight') : (side<0?'postLeft':'postRight');
+    const name=deliveryClip(document.body.dataset.petCollection,style(),side,quick);
     rig.mode='posting';
     play(rig,name);
+    const {released,draw}=holdLetter(rig,name);
+    return {released,cancel(){
+      if(rig.mode==='posting' && rig.animations.includes(draw)){
+        stop(rig,true);rig.mode='off';refresh();
+      }
+    }};
+  }
+  function holdLetter(rig,name) {
+    const beat = clips[name].release ?? releaseBeat;
+    const arm=rig.parts['arm-left'];
     const ns='http://www.w3.org/2000/svg';
     const grip=document.createElementNS(ns,'g');
     grip.setAttribute('transform','translate(-2 72)');
@@ -38440,25 +38686,50 @@ function startSearchInAssistant() {
     }
     const draw=paper.animate([
       {opacity:0,transform:pickup,offset:0},
-      {opacity:0,transform:pickup,offset:.25/releaseBeat},
-      {opacity:1,transform:pickup,offset:.33/releaseBeat,easing:'cubic-bezier(.3,0,.2,1)'},
-      {opacity:1,transform:'rotate(-8deg)',offset:.51/releaseBeat},
+      {opacity:0,transform:pickup,offset:.25/beat},
+      {opacity:1,transform:pickup,offset:.33/beat,easing:'cubic-bezier(.3,0,.2,1)'},
+      {opacity:1,transform:'rotate(-8deg)',offset:.51/beat},
       {opacity:1,transform:'none',offset:1},
-    ],{duration:duration*releaseBeat,fill:'both'});
+    ],{duration:duration*beat,fill:'both'});
     rig.animations.push(draw);
     const released=draw.finished.then(()=>{
       const matrix=paper.getScreenCTM();
-      if(!matrix || !paper.isConnected || rig.mode!=='posting')return null;
+      if(!matrix || !paper.isConnected || !['posting','preview'].includes(rig.mode))return null;
       const {x,y}=new DOMPoint(14,9.5).matrixTransform(matrix);
       return {x,y,width:28*Math.hypot(matrix.a,matrix.b),angle:Math.atan2(matrix.b,matrix.a)*180/Math.PI,art:paper.innerHTML};
     },()=>null).finally(()=>grip.remove());
-    return {released,cancel(){
-      if(rig.mode==='posting' && rig.animations.includes(draw)){
-        stop(rig,true);rig.mode='off';refresh();
-      }
-    }};
+    return {released,draw};
   }
-  window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,scan:()=>scan()};
+  // The fitting room has no mailbox destination. Follow through for a short
+  // distance in SVG coordinates, so the letter also scales with its portrait.
+  function flyFromWing(rig,letter,side) {
+    const svg=rig.svg;
+    const ns='http://www.w3.org/2000/svg';
+    const matrix=svg.getScreenCTM();
+    if (!matrix) return;
+    const point=new DOMPoint(letter.x,letter.y).matrixTransform(matrix.inverse());
+    const paper=document.createElementNS(ns,'g');
+    paper.innerHTML=letter.art;
+    const scale=letter.width/(28*Math.hypot(matrix.a,matrix.b));
+    const angle=letter.angle-Math.atan2(matrix.b,matrix.a)*180/Math.PI;
+    const origin=`translate(${point.x}px,${point.y}px)`;
+    const shape=`rotate(${angle}deg) scale(${scale}) translate(-14px,-9.5px)`;
+    svg.append(paper);
+    const flight=paper.animate([{transform:origin+' '+shape,opacity:1},
+      {transform:origin+` translate(${side*48}px,-22px) `+shape,opacity:0}],
+      {duration:360,easing:'ease-out'});
+    rig.animations.push(flight);
+    flight.finished.then(()=>paper.remove(),()=>paper.remove());
+  }
+  async function rehearseCorner() {
+    const rig=rigs.find(item=>orb.contains(item.svg) && visible(item));
+    if (!rig || !enabled()) return;
+    const side=orb.getBoundingClientRect().x>innerWidth/2?-1:1;
+    const gesture=post(orb,{x:side<0?0:innerWidth});
+    const letter=await gesture?.released;
+    if (letter && rig.mode==='posting' && visible(rig)) flyFromWing(rig,letter,side);
+  }
+  window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,rehearseCorner,scan:()=>scan()};
   let greetingAt=-Infinity;
   const greet=event=>{
     const rig=rigs.find(item=>item.svg.closest('#assistant-orb,.assistant-mini,.compose-perch,.assistant-welcome-portrait')?.contains(event.target));
@@ -38541,7 +38812,7 @@ function startSearchInAssistant() {
   const soundKey = 'mailai-companion-sound', chatterKey = 'mailai-companion-chatter';
   let sound = stored(soundKey,'off') === 'on', chatter = stored(chatterKey,'on') !== 'off';
   let bubbleTimer = 0, lastSpoken = -Infinity, lastSound = -Infinity, audio = null, audioTimer = 0;
-  let line = '', idleLine = 0, lastInteraction = -Infinity;
+  let line = '', idleLine = 0, lastInteraction = -Infinity, lastAction = '';
   let reactionEpoch = 0;
   const orb = document.getElementById('assistant-orb');
   const root = document.getElementById('mail-assistant');
@@ -38627,7 +38898,8 @@ function startSearchInAssistant() {
       else silence();
       return;
     }
-    if(performance.now()-lastInteraction<1800) return;
+    if(action===lastAction && performance.now()-lastInteraction<1800) return;
+    lastAction=action;
     lastInteraction=performance.now();
     const stage=Math.max(1,Math.min(7,Number(document.body.dataset.petStage)||1));
     if(!motionAllowed()) {say('still',true);return;}
@@ -38639,7 +38911,10 @@ function startSearchInAssistant() {
     void chime('hello',true);
     afterLayout(()=>{
       if(!portrait?.isConnected || !portrait.closest('dialog[open]')) return;
-      window.mailaiCompanionMotion?.react(action==='signature'?'signature':'greet',portrait);
+      if(!window.mailaiCompanionMotion?.react(action==='signature'?'signature':'greet',portrait)) {
+        say(motionAllowed()?'busy':'still',true);
+        return;
+      }
       say(action==='signature'?`${ranger()?'rangerStage':'stage'}${stage}`:ranger()?'rangerHelloReply':'helloReply',true);
     });
   });
@@ -38889,6 +39164,7 @@ function startSearchInAssistant() {
   let giftPending = '', giftFileName = '', giftReadRevision = 0, giftOperation = '';
   let giftOutfitItems=[];
   let wardrobeSelected='', wardrobeTrial='', wardrobeConfirm='', wardrobeOrigin=null, outfitUndo=null, collectionActual=false;
+  let comparingTrial = false;
   const cleanGiftCode = code => String(code).replace(/\s+/g,'').replace(/^\uFEFF+/,'');
   try { giftPending = localStorage.getItem('mailai-companion-gift-pending') || ''; giftDraft = giftPending; } catch (_) {}
   const saveGiftPending = code => {
@@ -39005,7 +39281,16 @@ function startSearchInAssistant() {
   const previewNote = () => previewMode === 'current' ? 'fittingCurrentHint' : motionAllowed() ? tab === 'gifts' ? 'giftPreviewSafe' : 'previewSafe' : 'previewStatic';
   const motionHosts = new Set();
   const motionVisibility = new IntersectionObserver(entries => {
-    for (const entry of entries) { entry.target.dataset.rewardVisible = String(entry.isIntersecting); if(!entry.isIntersecting)window.mailaiCompanionMotion?.stopPreview(entry.target); }
+    for (const entry of entries) {
+      const svg = entry.target;
+      svg.dataset.rewardVisible = String(entry.isIntersecting);
+      if (!entry.isIntersecting) window.mailaiCompanionMotion?.stopPreview(svg);
+      const action = svg.dataset.tryOnAction;
+      if (action && entry.isIntersecting) {
+        delete svg.dataset.tryOnAction;
+        if (dialog?.open && motionAllowed()) window.mailaiCompanionMotion?.preview(svg,state.stage,action);
+      }
+    }
   });
   function watchRewardMotion() {
     for (const svg of motionHosts) if (!svg.isConnected) { motionVisibility.unobserve(svg); motionHosts.delete(svg); }
@@ -39018,10 +39303,10 @@ function startSearchInAssistant() {
   }
   function updatePreviewMotion() {
     if(!previewPlaying || !motionAllowed())window.mailaiCompanionMotion?.stopPreview();
-    dialog?.querySelectorAll('[data-pet-try-action],[data-pet-set-action]').forEach(n=>n.disabled=!motionAllowed());
+    dialog?.querySelectorAll('[data-pet-try-action],[data-pet-set-action],[data-pet-studio-action],[data-pet-corner-post]').forEach(n=>n.disabled=!motionAllowed());
     const art = dialog?.querySelector('.pet-live-art');
     const button = dialog?.querySelector('[data-pet-preview-play]');
-    if (art) art.dataset.previewPlaying = String(previewPlaying && motionAllowed());
+    if (art && !art.closest('.pet-backpack-companion')) art.dataset.previewPlaying = String(previewPlaying && motionAllowed());
     if (button) {
       button.disabled = !motionAllowed();
       button.textContent = t(previewPlaying && motionAllowed() ? 'previewPause' : 'previewPlay');
@@ -39224,6 +39509,16 @@ function startSearchInAssistant() {
         return;
       }
       if (button.hasAttribute('data-pet-retry')) return refresh();
+      if (button.hasAttribute('data-pet-compare-look')) {
+        comparingTrial = !comparingTrial;
+        render();
+        return;
+      }
+      if (button.dataset.petStudioAction) {
+        const art = dialog.querySelector('.pet-backpack-companion .mail-companion');
+        if (motionAllowed()) window.mailaiCompanionMotion?.preview(art,state.stage,button.dataset.petStudioAction);
+        return;
+      }
       if(button.hasAttribute('data-pet-trial-end')) {if(busy)return;const item=wardrobeTrial;wardrobeTrial='';wardrobeConfirm='';renderKey='';render();(dialog.querySelector(`[data-pet-preview="${item}"]`)||dialog.querySelector('[data-pet-shop-filter="all"]'))?.focus({preventScroll:true});return;}
       if(button.hasAttribute('data-pet-purchase-cancel')) {const item=wardrobeConfirm;wardrobeConfirm='';renderKey='';render();dialog.querySelector(`[data-pet-purchase-open="${item}"]`)?.focus({preventScroll:true});return;}
       if(button.dataset.petPurchaseOpen) {const item=state.items.find(i=>i.id===button.dataset.petPurchaseOpen);if(!item||shopItemState(item).disabled)return;wardrobeConfirm=item.id;renderKey='';render();dialog.querySelector('[data-pet-purchase-cancel]')?.focus({preventScroll:true});return;}
@@ -39234,12 +39529,19 @@ function startSearchInAssistant() {
       if (button.dataset.petShopFilter || button.hasAttribute('data-pet-browse-all')) { if(button.closest('.pet-task-nav')){tab='wardrobe';previewOpen=false;previewOrigin=null;previewStage=null;}shopFilter=button.dataset.petShopFilter || 'all'; if(button.hasAttribute('data-pet-browse-all'))shopCategory='all';shopPage=0;renderKey='';render();dialog.querySelector(`[data-pet-shop-filter="${shopFilter}"]`)?.focus({preventScroll:true});return; }
       if (button.hasAttribute('data-pet-page')) { shopPage=Number(button.dataset.petPage);renderKey='';render();dialog.querySelector('[data-pet-page-select]')?.focus({preventScroll:true});return; }
       if (button.dataset.petSeries) { collectionActual=false;collectionId=button.dataset.petSeries;previewOpen=false;renderKey='';render();dialog.querySelector(`[data-pet-series="${collectionId}"]`)?.focus({preventScroll:true});return; }
+      if (button.hasAttribute('data-pet-corner-post')) {
+        if (!motionAllowed() || !await mailaiDismissDialog(dialog)) return;
+        if (document.body.classList.contains('assistant-visible')) await closeAssistant();
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        if (!dialog.open) await window.mailaiCompanionMotion?.rehearseCorner();
+        return;
+      }
       if (button.dataset.petSetAction) {
         const set=state?.collections.find(s=>s.id===button.dataset.petSetAction);
         if(set?.complete && motionAllowed())window.mailaiCompanionMotion?.preview(dialog.querySelector('.pet-set-portrait svg'),state.stage,'collectionPost');
         return;
       }
-      if (button.dataset.petJourneyStage) { journeyStage=Number(button.dataset.petJourneyStage);renderKey='';render();dialog.querySelector(`[data-pet-journey-stage="${journeyStage}"]`)?.focus({preventScroll:true});return; }
+      if (button.dataset.petJourneyStage || button.dataset.petNextChapter) { journeyStage=Number(button.dataset.petJourneyStage || button.dataset.petNextChapter);renderKey='';render();dialog.querySelector(`[data-pet-journey-stage="${journeyStage}"]`)?.focus({preventScroll:true});return; }
       if (button.hasAttribute('data-pet-back-shelf')) return leavePreview();
       if (button.hasAttribute('data-pet-earn')) {
         shopReturnScroll=dialog.querySelector('.pet-tab-content').scrollTop;
@@ -39267,7 +39569,17 @@ function startSearchInAssistant() {
         previewPlaying=playing;updatePreviewMotion();
         dialog.querySelector(`[data-pet-preview-mode="${button.dataset.petPreviewMode}"]`)?.focus({preventScroll:true});return;
       }
-      if (button.dataset.petTryStage) { previewOrigin={tab,scroll:dialog.querySelector('.pet-tab-content').scrollTop,selector:`[data-pet-try-stage="${button.dataset.petTryStage}"]`};previewStage=Number(button.dataset.petTryStage);previewOpen=true;selectPreview(previewItem,true);previewAdvanced=true;dialog.querySelector('.pet-fitting-extras').open=true;return; }
+      if (button.dataset.petTryStage || button.dataset.petJourneyItem) {
+        const item = button.dataset.petJourneyItem;
+        const stage = Number(button.dataset.petTryStage || button.closest('article').dataset.stage);
+        previewOrigin = {tab, scroll:dialog.querySelector('.pet-tab-content').scrollTop,
+          selector:item ? `[data-pet-journey-item="${item}"]` : `[data-pet-try-stage="${stage}"]`};
+        previewStage = stage;
+        previewAdvanced = true;
+        previewOpen = true;
+        selectPreview(item || '', true, null, item ? 'single' : 'combined');
+        return;
+      }
       if (button.dataset.petTryAction) {
         previewPlaying=true;updatePreviewMotion();
         window.mailaiCompanionMotion?.preview(dialog.querySelector('.pet-live-art svg'),previewStage || state.stage,button.dataset.petTryAction);return;
@@ -39506,24 +39818,31 @@ function startSearchInAssistant() {
     return look;
   }
   function fittedArt(item) {
-    const look=fittedLook(item), stage=previewStage || state.stage;
-    return `<div class="pet-live-art pet-item-art" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="${look.accessory || ''}" data-fitting-palette="${look.palette || ''}" data-fitting-effect="${look.effect || ''}" data-collection-look="${collectionFor(look)}" data-fitting-seal="${previewMode === 'current' ? document.body.dataset.petSeal || '' : ''}" data-item-preview="${previewMode === 'current' ? '' : item.id}" data-preview-playing="${previewPlaying && motionAllowed()}">${avatar('',stage)}<span class="pet-fitting-stage">${esc(stageName(stage))}</span></div>`;
+    const look=item ? fittedLook(item) : {}, stage=previewStage || state.stage;
+    return `<div class="pet-live-art pet-item-art" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="${look.accessory || ''}" data-fitting-palette="${look.palette || ''}" data-fitting-effect="${look.effect || ''}" data-collection-look="${collectionFor(look)}" data-fitting-seal="${previewMode === 'current' ? document.body.dataset.petSeal || '' : ''}" data-item-preview="${previewMode === 'current' ? '' : item?.id || ''}" data-preview-playing="${previewPlaying && motionAllowed()}">${avatar('',stage)}<span class="pet-fitting-stage">${esc(stageName(stage))}</span></div>`;
   }
   function previewView() {
     const items = state.items.filter(item => !isWorkspaceItem(item) && (tab !== 'gifts' || giftPreview?.items.some(gift=>gift.id===item.id)));
     if (!items.length) return '';
-    const item = items.find(item => item.id === previewItem) || items[0];
-    previewItem = item.id;
     const stage=previewStage || state.stage;
     const extras=`<details class="pet-fitting-extras" ${previewAdvanced?'open':''}><summary>${label('fittingExtras')}</summary><div class="pet-fitting-controls"><label>${label('fittingStage')}<select data-pet-preview-stage>${state.stages.map((_,i)=>`<option value="${i+1}" ${stage===i+1?'selected':''}>${numerals[i]} · ${esc(stageName(i+1))}</option>`).join('')}</select></label><div class="pet-fitting-actions">${['greet','travel','signature'].map(action=>`<button type="button" data-pet-try-action="${action}" ${!motionAllowed()?'disabled':''}>${label('try.'+action)}</button>`).join('')}</div></div></details>`;
+    const stageNotice = stage!==state.stage?`<div class="pet-fitting-stage-notice"><span>${label('futureStagePreview',stageName(state.stage))}</span><button type="button" data-pet-reset-stage>${label('resetStagePreview')}</button></div>`:'';
+    const choices = `<select data-pet-preview-select aria-label="${label('previewChoose')}">${previewOrigin?.tab==='journey'?`<option value="">${label('naturalForm')}</option>`:''}${items.map(entry=>`<option value="${entry.id}" ${entry.id===previewItem?'selected':''}>${label('item.'+entry.id)}</option>`).join('')}</select>`;
+    if (previewOrigin?.tab === 'journey' && !previewItem) {
+      return `<div class="pet-preview-copy"><div class="pet-preview-heading"><h4 id="pet-preview-title">${esc(stageName(stage))}</h4></div>
+        <p>${stageHint(stage)}</p>${stageNotice}${extras}
+        <div class="pet-preview-controls">${choices}</div></div>`;
+    }
+    const item = items.find(item => item.id === previewItem) || items[0];
+    previewItem = item.id;
     return `${tab==='gifts' ? fittedArt(item) : ''}
     <div class="pet-preview-copy">
       <div class="pet-preview-heading"><h4 id="pet-preview-title">${label(`item.${item.id}`)}</h4><div class="pet-preview-tools"><small>${label(previewMode === 'current' ? 'fittingMode.current' : 'previewTitle')}</small>${tab==='gifts'?`<button type="button" data-pet-preview-close title="${label('previewClose')}" aria-label="${label('previewClose')}">×</button>`:''}</div></div>
       <p>${label(`itemHint.${item.id}`)}</p>
       <div class="pet-fitting-mode" role="group" aria-label="${label('fittingMode')}">${['current','combined','single'].map(mode=>`<button type="button" data-pet-preview-mode="${mode}" aria-pressed="${previewMode===mode}">${label('fittingMode.'+mode)}</button>`).join('')}</div>
       <p class="pet-fitting-context">${label(previewMode === 'current' ? 'fittingCurrentHint' : previewMode === 'combined' ? 'fittingCombinedHint' : 'fittingSingleHint')}</p>
-      <div class="pet-preview-controls"><select data-pet-preview-select aria-label="${label('previewChoose')}">${items.map(entry => `<option value="${entry.id}" ${entry.id === item.id ? 'selected' : ''}>${label(`item.${entry.id}`)}</option>`).join('')}</select><button type="button" data-pet-preview-play aria-pressed="${previewPlaying && motionAllowed()}" ${!motionAllowed() ? 'disabled' : ''}>${label(previewPlaying && motionAllowed() ? 'previewPause' : 'previewPlay')}</button></div>
-      ${stage!==state.stage?`<div class="pet-fitting-stage-notice"><span>${label('futureStagePreview',stageName(state.stage))}</span><button type="button" data-pet-reset-stage>${label('resetStagePreview')}</button></div>`:''}
+      <div class="pet-preview-controls">${choices}<button type="button" data-pet-preview-play aria-pressed="${previewPlaying && motionAllowed()}" ${!motionAllowed() ? 'disabled' : ''}>${label(previewPlaying && motionAllowed() ? 'previewPause' : 'previewPlay')}</button></div>
+      ${stageNotice}
       ${tab==='wardrobe'?previewAction(item):''}
       ${extras}
       <p class="pet-preview-footnote" data-pet-motion-note ${previewMode === 'current' ? 'hidden' : ''}>${label(previewNote())}</p>
@@ -39543,7 +39862,8 @@ function startSearchInAssistant() {
     (target || dialog.querySelector(tab==='wardrobe'?`[data-pet-shop-filter="${shopFilter}"]`:`[data-pet-tab="${tab}"]`))?.focus({preventScroll:true});
   }
   function selectPreview(item, scroll = false, source = null, mode = previewMode === 'current' ? 'combined' : previewMode) {
-    if (!state?.items.some(entry => entry.id === item && !isWorkspaceItem(entry))) return;
+    const naturalForm = item === '' && previewOrigin?.tab === 'journey';
+    if (!naturalForm && !state?.items.some(entry => entry.id === item && !isWorkspaceItem(entry))) return;
     if(tab!=='gifts'&&previewOrigin?.tab!=='journey')return chooseWardrobe(item,source);
     previewMode = mode;
     if (mode === 'current') previewStage = null;
@@ -39554,7 +39874,7 @@ function startSearchInAssistant() {
       previewItem=item;previewOpen=true;previewPlaying=true;tab='wardrobe';renderKey='';render();
       dialog.querySelector('.pet-tab-content').scrollTop=0;
       if(scroll)dialog.querySelector('[data-pet-preview-select]')?.focus({preventScroll:true});
-      message(t('previewing',t(`item.${item}`)));return;
+      message(naturalForm ? '' : t('previewing',t(`item.${item}`)));return;
     }
     let host = dialog?.querySelector('.pet-live-preview');
     if (!host) return;
@@ -39580,12 +39900,29 @@ function startSearchInAssistant() {
       return `<article><div><b>${label(`activity.${kind}`)}</b><strong>${timed ? duration(value) : value}</strong></div><progress value="${Math.min(value,r.cap)}" max="${r.cap}" aria-label="${label(`activity.${kind}`)}"></progress><small>${label(timed ? 'timeRule' : 'countRule',r.unit,r.xp,r.stamps,r.cap)}</small></article>`;
     }).join('')}</div><p class="pet-note">${label('timingNote')}</p></details><div class="pet-daily-collection"><span>${label('dailyCollectionHint')}</span><button type="button" data-pet-go="shop">${label('seeCollections')} ↗</button></div>`;
   }
+  function stageStudy(stage) {
+    const phases = stage === 1 ? [stage] : [stage-1,stage];
+    return phases.map(phase=>`<figure>${avatar('',phase)}<figcaption>${numerals[phase-1]} · ${esc(stageName(phase))}</figcaption></figure>`).join('');
+  }
   function journeyView() {
-    const selected=journeyStage || state.stage;
-    return `<div class="pet-page-heading"><small>${label('journeyEyebrow')}</small><h3>${label('journey')}</h3><p>${label('journeyNote')}</p></div><div class="pet-stage-selector" role="group" aria-label="${label('journey')}">${state.stages.map((_,i)=>`<button type="button" data-pet-journey-stage="${i+1}" aria-label="${esc(stageName(i+1))}" aria-pressed="${selected===i+1}">${numerals[i]}<small>${esc(stageName(i+1))}</small>${state.stage===i+1?'<i></i>':''}</button>`).join('')}</div><div class="pet-journey">${state.stages.map((floor,index) => {
-      const stage = index+1, unlocked = state.stage >= stage;
-      return `<article ${stage!==selected?'hidden':''} class="${unlocked ? 'is-unlocked' : ''} ${state.stage === stage ? 'is-current' : ''}"><span class="pet-stage-number">${numerals[index]}</span>${avatar('pet-evolution-preview',stage)}<div><b>${esc(stageName(stage))}</b><p>${stageHint(stage)}</p><p class="pet-stage-ability">${label('life.'+(state.style === 'ranger' ? 'rangerStage' : 'stage')+stage)}</p><div class="pet-unlock-list">${state.items.filter(item=>item.stage===stage&&item.slot!=='consumable').map(item=>`<span>${label('item.'+item.id)}</span>`).join('')}</div><button type="button" data-pet-try-stage="${stage}">${label('tryStage')}</button><small>${label('threshold',floor)}${state.stage === stage ? ' · '+label('current') : ' · '+label(unlocked?'unlocked':'state.locked')}</small></div></article>`;
-    }).join('')}</div><p class="pet-note">${label('streakNote')}</p>`;
+    const selected = journeyStage || state.stage;
+    const selector = state.stages.map((_,i)=>`<button type="button" data-pet-journey-stage="${i+1}" aria-label="${esc(stageName(i+1))}" aria-pressed="${selected===i+1}">${numerals[i]}<small>${esc(stageName(i+1))}</small>${state.stage===i+1?'<i></i>':''}</button>`).join('');
+    const chapters = state.stages.map((floor,index)=>{
+      const stage = index+1, current = state.stage === stage, reached = state.stage >= stage;
+      const pieces = state.items.filter(item=>item.stage===stage && !isWorkspaceItem(item) && item.slot!=='consumable');
+      const unlocks = pieces.map(item=>`<button type="button" data-pet-journey-item="${item.id}"><b>${label('item.'+item.id)}</b><span>${item.owned ? label('state.owned') : label('stampPrice',item.cost)}</span></button>`).join('');
+      const status = reached ? label(current?'current':'unlocked') : label('growthShortage',(floor-state.xp).toLocaleString());
+      return `<article data-stage="${stage}" ${stage!==selected?'hidden':''} class="${reached?'is-unlocked':''} ${current?'is-current':''}">
+        <div class="pet-evolution-preview pet-stage-study pet-live-art pet-item-art" data-fitting-outfits="" data-fitting-palette="" data-fitting-effect="" data-fitting-seal="" data-collection-look="">${stage===selected?stageStudy(stage):''}</div>
+        <div class="pet-chapter-copy"><small>${label('threshold',floor.toLocaleString())} · ${status}</small><b>${esc(stageName(stage))}</b><p>${stageHint(stage)}</p>
+        <p class="pet-stage-ability">${label('life.'+(state.style==='ranger'?'rangerStage':'stage')+stage)}</p>
+        <button type="button" data-pet-try-stage="${stage}">${label('tryStage')}</button>
+        ${unlocks?`<section class="pet-stage-rewards"><h4>${label('stageOutfits')}</h4><div class="pet-unlock-list">${unlocks}</div></section>`:''}</div></article>`;
+    }).join('');
+    const next = state.stage+1;
+    const nextChapter = state.next_stage_xp && selected === state.stage
+      ? `<button type="button" class="pet-next-chapter" data-pet-next-chapter="${next}"><span>${label('nextChapter',stageName(next))}</span><span>${label('growthShortage',(state.next_stage_xp-state.xp).toLocaleString())} →</span></button>` : '';
+    return `<div class="pet-page-heading"><small>${label('journeyEyebrow')}</small><h3>${label('journey')}</h3><p>${label('journeyNote')}</p></div><div class="pet-stage-selector" role="group" aria-label="${label('journey')}">${selector}</div><div class="pet-journey">${chapters}</div>${nextChapter}<p class="pet-note">${label('streakNote')}</p>`;
   }
   function shopItemState(item) {
     const equipped = state.equipped[itemSlot(item)] === item.id;
@@ -39616,6 +39953,7 @@ function startSearchInAssistant() {
   function collectionView() {
     const set=collection();
     if(!set)return '';
+    const wearingDeliverySet = set.complete && collectionFor(state.equipped)===set.id;
     const pieces=set.items.map(id=>state.items.find(item=>item.id===id)).sort((a,b)=>a.stage-b.stage||a.cost-b.cost);
     const missing=pieces.filter(item=>!item.owned);
     const next=missing.find(item=>item.stage<=state.stage&&item.cost<=state.stamps)||missing[0];
@@ -39624,7 +39962,7 @@ function startSearchInAssistant() {
     <section class="pet-series-detail" data-series="${set.id}"><div class="pet-section-title"><div><small>${label(set.id==='star'?'flagship':'collectionSeries')}</small><h3>${label('collection.'+set.id)}</h3></div><strong>${set.owned}<span> / ${set.items.length}</span></strong></div><p>${label('collection.'+set.id+'.tag')}</p><progress max="${set.items.length}" value="${set.owned}" aria-label="${label('collectionProgress',set.owned,set.items.length)}"></progress>
     <div class="pet-series-pieces">${pieces.map((item,index)=>{const id=item.id,view=shopItemState(item);return `<button type="button" data-pet-preview="${id}" data-owned="${item.owned}"><span class="pet-piece-check" aria-hidden="true">${item.owned?'✓':index+1}</span><span><b>${label('item.'+id)}</b><small>${item.owned?label(view.equipped?'state.equipped':'state.owned'):label('stampPrice',item.cost)}</small></span><span class="pet-piece-link">${label('tryOn')} ↗</span></button>`;}).join('')}</div>
     <div class="pet-series-completion ${set.complete?'is-complete':''}"><span class="pet-collection-stamp" aria-hidden="true">${set.complete?'✦':'◇'}</span><div><b>${label(set.complete?'setComplete':'setKeepsake')}</b><small>${set.complete?label('setCompletedOn',dateLabel(set.completed_at)):label('setKeepsakeHint')}</small></div></div>
-    <div class="pet-series-actions">${set.owned?`<button type="button" class="pet-primary" data-pet-wear-collection="${set.id}" title="${label('setWearHint')}" ${busy?'disabled':''}>${label(set.complete?'wearSet':'wearCollected')}</button>`:''}${next?`<button type="button" ${set.owned?'':'class="pet-primary"'} data-pet-collection="${next.id}">${label('tryPieceNamed',t('item.'+next.id))}</button>`:''}<button type="button" data-pet-go="wardrobe">${label('freeStyling')} ↗</button>${set.complete?`<button type="button" data-pet-set-action="${set.id}" ${!motionAllowed()?'disabled':''}>${label('setAction')}</button>`:''}</div>${set.owned?`<p class="pet-set-wear-note">${label('setWearHint')}</p>`:''}</section>`;
+    <div class="pet-series-actions">${set.owned?`<button type="button" class="pet-primary" data-pet-wear-collection="${set.id}" title="${label('setWearHint')}" ${busy?'disabled':''}>${label(set.complete?'wearSet':'wearCollected')}</button>`:''}${next?`<button type="button" ${set.owned?'':'class="pet-primary"'} data-pet-collection="${next.id}">${label('tryPieceNamed',t('item.'+next.id))}</button>`:''}<button type="button" data-pet-go="wardrobe">${label('freeStyling')} ↗</button>${set.complete?`<button type="button" data-pet-set-action="${set.id}" ${!motionAllowed()?'disabled':''}>${label('setAction')}</button>`:''}${wearingDeliverySet?`<button type="button" data-pet-corner-post ${!motionAllowed()?'disabled':''}>${label('cornerPost')}</button>`:''}</div>${set.owned?`<p class="pet-set-wear-note">${label('setWearHint')}</p>`:''}</section>`;
   }
   function giftOutfitContext(themes=false) {
     if(!giftOutfitItems.length)return '';
@@ -39646,10 +39984,17 @@ function startSearchInAssistant() {
     const browsing=tab==='wardrobe'&&!previewOpen;
     if(tab==='shop')wardrobeOrigin='shop';
     else if(tab!=='wardrobe')wardrobeOrigin=null;
+    const changed = wardrobeTrial !== item;
+    comparingTrial=false;
     wardrobeSelected=item;wardrobeTrial=state.items.find(i=>i.id===item).owned?'':item;
     wardrobeConfirm='';previewOpen=false;previewStage=null;tab='wardrobe';
     if(!browsing){shopFilter='all';shopCategory='all';const all=state.items.filter(i=>!isWorkspaceItem(i));shopPage=Math.floor(all.findIndex(i=>i.id===item)/shelfCapacity());}
     renderKey='';render();
+    if (changed && wardrobeTrial && motionAllowed()) {
+      const svg = dialog.querySelector('.pet-backpack-companion .mail-companion');
+      const slot = itemSlot(state.items.find(entry => entry.id === item));
+      if (svg) svg.dataset.tryOnAction = ({head:'fitCap',back:'travel',body:'bow'})[slot] || 'greet';
+    }
     dialog.querySelector(`[data-pet-preview="${item}"],[data-pet-item-action="${item}"]`)?.focus({preventScroll:true});
   }
   const wardrobeThumbs=new Map();
@@ -39657,17 +40002,40 @@ function startSearchInAssistant() {
     if(item.slot==='palette')return `<span class="pet-equipment-swatch" data-palette="${item.id}" aria-hidden="true"></span>`;
     if(!wardrobeThumbs.has(item.id)) {
       const template=document.createElement('template');template.innerHTML=window.mailaiCompanionArt || '';
-      const parts={scarf:['.growth-scarf','20 62 73 39'],cap:['.growth-cap','16 8 80 38'],satchel:['.growth-postbag','10 62 83 40'],jacket:['.growth-jacket','18 60 79 42'],visor:['.growth-visor','20 30 73 34'],armor:['.growth-armor','20 60 78 42'],wings:['.growth-wings','0 20 115 87'],mech_wings:['.growth-mech-wings','0 17 115 93'],star_crest:['.growth-star-crest','20 0 73 44'],sparkles:['.growth-stars','0 0 115 110'],orbit:['.growth-orbit','0 0 115 110'],aurora:['.growth-aura','0 0 115 110'],lightning:['.growth-lightning','0 0 115 110'],berry:['.growth-berry','20 40 75 65']};
+      const parts={scarf:['.growth-scarf','-1 61 91 39'],cap:['.growth-cap','3 3 85 48'],satchel:['.growth-postbag','4 61 83 44'],jacket:['.growth-jacket','18 60 79 42'],visor:['.growth-visor','20 30 73 34'],armor:['.growth-armor','20 60 78 42'],wings:['.growth-wings','0 20 115 87'],mech_wings:['.growth-mech-wings','0 17 115 93'],star_crest:['.growth-star-crest','18 -3 76 54'],sparkles:['.growth-stars','0 0 115 110'],orbit:['.growth-orbit','0 0 115 110'],aurora:['.growth-aura','0 0 115 110'],lightning:['.growth-lightning','0 0 115 110'],berry:['.growth-berry','20 40 75 65']};
       const part=parts[item.id],node=part&&template.content.querySelector(part[0]);
       wardrobeThumbs.set(item.id,node?`<svg class="pet-equipment-svg" viewBox="${part[1]}" aria-hidden="true">${node.outerHTML}</svg>`:avatar());
     }
     return wardrobeThumbs.get(item.id);
   }
   function wardrobePortrait() {
-    const item=state.items.find(i=>i.id===wardrobeTrial&&!i.owned),look=wardrobeLook(state.equipped);
-    if(item&&item.slot!=='consumable')look[itemSlot(item)]=item.id;
-    const set=collectionFor(look),sealed=state.collections.find(s=>s.id===set)?.complete;
-    return `<aside class="pet-center-companion pet-backpack-companion"><div class="pet-backpack-look-label"><span>${label(item?'backpackTrial':'backpackCurrent')}</span>${item?`<button type="button" data-pet-trial-end ${busy?'disabled':''}>${label('backpackEndTrial')}</button>`:''}</div><div class="pet-hero"><div class="pet-live-art pet-item-art" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="" data-fitting-palette="${look.palette}" data-fitting-effect="${look.effect}" data-collection-look="${set}" data-fitting-seal="${!item&&sealed?set:''}" data-item-preview="${item?.id || ''}" data-preview-playing="false">${avatar('',state.stage)}</div><div class="pet-hero-copy">${esc(stageName(state.stage))} · ${label('level',state.stage)}</div></div><div class="pet-backpack-slots" aria-label="${label('currentLook')}">${wardrobeSlots.map(slot=>`<button type="button" data-pet-wardrobe-slot="${slot}" ${busy?'disabled':''} aria-pressed="${shopCategory===slot}"><small>${label('slot.'+slot)}</small><b>${state.equipped[slot]?label('item.'+state.equipped[slot]):label('slotEmpty')}</b></button>`).join('')}</div></aside>`;
+    const trial = state.items.find(entry => entry.id === wardrobeTrial && !entry.owned);
+    const item = comparingTrial ? null : trial;
+    const look = wardrobeLook(state.equipped);
+    if (item && item.slot !== 'consumable') look[itemSlot(item)] = item.id;
+    const set = collectionFor(look), sealed = state.collections.find(entry => entry.id === set)?.complete;
+    const travelLabel = state.style === 'ranger' ? 'try.swim' : 'try.walk';
+    const backdrop = `<svg class="pet-postal-landscape" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true" fill="none">
+      <circle class="pet-stage-sun" cx="240" cy="51" r="19"/>
+      <path class="pet-stage-stars" d="m52 36 1.3 3.7L57 41l-3.7 1.3L52 46l-1.3-3.7L47 41l3.7-1.3Zm211 53 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
+      <path d="M-9 111Q40 61 68 89T145 103Q184 72 211 93T277 87Q300 69 336 87V201H-9Z" fill="var(--ridge-far)"/>
+      <path d="M-4 123Q45 97 79 117T159 123Q196 106 234 118T329 103V201H-4Z" fill="var(--ridge-near)"/>
+      <path d="M-5 157Q49 133 112 149T214 146Q270 131 325 142V201H-5Z" fill="var(--stage-ground)"/>
+      <path d="M-12 168Q22 146 49 154t64 4q29-6 65-1t80-4q36-7 71-1" stroke="var(--route-ink)" stroke-opacity=".28" stroke-dasharray="3 4"/>
+      <path d="M20 77q27 11 44-9t28-13" stroke="var(--route-ink)" stroke-dasharray="2 4" stroke-linecap="round"/>
+      <path d="m91 55 14-7-4 11-4-4-3 2 .4-3" fill="var(--stage-paper)" stroke="var(--route-ink)" stroke-width=".8" stroke-linejoin="round"/>
+    </svg>`;
+    return `<aside class="pet-center-companion pet-backpack-companion">
+      <div class="pet-backpack-look-label"><span>${label(item?'backpackTrial':'backpackCurrent')}</span>${trial?`<button type="button" data-pet-trial-end ${busy?'disabled':''}>${label('backpackEndTrial')}</button>`:''}</div>
+      <div class="pet-hero"><div class="pet-live-art pet-item-art" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="" data-fitting-palette="${look.palette}" data-fitting-effect="${look.effect}" data-collection-look="${set}" data-fitting-seal="${!item&&sealed?set:''}" data-item-preview="${item?.id || ''}" data-preview-playing="false">${avatar('',state.stage)}${backdrop}</div>
+        <div class="pet-hero-copy">${esc(stageName(state.stage))} · ${label('level',state.stage)}</div>
+      </div>
+      <div class="pet-studio-controls">
+        ${trial?`<button type="button" data-pet-compare-look aria-pressed="${comparingTrial}">${label('compareLook')}</button>`:''}
+        ${['travel','deliver'].map(action=>`<button type="button" data-pet-studio-action="${action}" ${!motionAllowed()?'disabled':''}>${label(action==='travel'?travelLabel:'try.deliver')}</button>`).join('')}
+      </div>
+      <div class="pet-backpack-slots" aria-label="${label('currentLook')}">${wardrobeSlots.map(slot=>`<button type="button" data-pet-wardrobe-slot="${slot}" ${busy?'disabled':''} aria-pressed="${shopCategory===slot}"><small>${label('slot.'+slot)}</small><b>${look[slot]?label('item.'+look[slot]):label('slotEmpty')}</b>${item && itemSlot(item)===slot?`<span class="pet-slot-trial">${label('backpackTrying')}</span>`:''}</button>`).join('')}</div>
+    </aside>`;
   }
   function wardrobeDetail() {
     const item=state.items.find(i=>i.id===wardrobeSelected);
@@ -39770,7 +40138,7 @@ function startSearchInAssistant() {
       caption=t(collectionActual?'backpackCurrent':'fullSetPreview');
     } else if(tab==='wardrobe' && !previewOpen) { return wardrobePortrait();
     } else if(tab==='wardrobe' && previewOpen) {
-      portrait=fittedArt(state.items.find(i=>i.id===previewItem)||state.items[0]);caption=t(previewMode === 'current' ? 'fittingMode.current' : 'previewTitle');
+      portrait=fittedArt(state.items.find(i=>i.id===previewItem));caption=t(previewMode === 'current' ? 'fittingMode.current' : 'previewTitle');
     }
     return `<aside class="pet-center-companion"><section class="pet-hero">${portrait}<div class="pet-hero-copy"><span>${tab==='home'?esc(stageName(state.stage))+' · '+label('level',state.stage):esc(caption)}</span>${tab==='home'||(tab==='shop'&&collectionActual)||(tab==='wardrobe'&&previewMode==='current')?'':`<p>${label('setPreviewSafe')}</p>`}</div></section></aside>`;
   }
@@ -39795,7 +40163,8 @@ function startSearchInAssistant() {
       host.innerHTML = `<p class="pet-empty">${label(account ? 'loading' : 'login')}</p><button type="button" data-pet-retry>${label('retry')}</button>`;
       return;
     }
-    const key = JSON.stringify([selectedDecor,wardrobeSelected,wardrobeTrial,wardrobeConfirm,wardrobeOrigin,outfitUndo,collectionActual,state.items.map(item=>[item.id,item.owned]),state.collections,state.gifts,giftOutfitItems,shelfSize,collectionId,journeyStage,shopPage,shopFilter,shopCategory,previewOpen,previewItem,previewMode,previewStage,tab === 'gifts' ? [giftDraft,giftPreview,giftError,giftErrorKey,giftBusy,giftPending,giftFileName] : null,tab,state.style,state.xp,state.stamps,state.earned,state.streak,state.enabled,state.equipped,state.berry_today,state.day,purchaseIntent,busy,outfitPending,shopReceipt,earnReturn,feedback && Date.now()<feedback.until ? feedback.copy : '',['home','today'].includes(tab) ? [state.today,state.quests] : tab === 'history' ? [state.history,state.purchases] : null]);
+    if (!wardrobeTrial || tab !== 'wardrobe') comparingTrial=false;
+    const key = JSON.stringify([comparingTrial,selectedDecor,wardrobeSelected,wardrobeTrial,wardrobeConfirm,wardrobeOrigin,outfitUndo,collectionActual,state.items.map(item=>[item.id,item.owned]),state.collections,state.gifts,giftOutfitItems,shelfSize,collectionId,journeyStage,shopPage,shopFilter,shopCategory,previewOpen,previewItem,previewMode,previewStage,tab === 'gifts' ? [giftDraft,giftPreview,giftError,giftErrorKey,giftBusy,giftPending,giftFileName] : null,tab,state.style,state.xp,state.stamps,state.earned,state.streak,state.enabled,state.equipped,state.berry_today,state.day,purchaseIntent,busy,outfitPending,shopReceipt,earnReturn,feedback && Date.now()<feedback.until ? feedback.copy : '',['home','today'].includes(tab) ? [state.today,state.quests] : tab === 'history' ? [state.history,state.purchases] : null]);
     if (key === renderKey) return;
     renderKey = key;
     const focus = document.activeElement;
@@ -39804,7 +40173,7 @@ function startSearchInAssistant() {
     const equippedOpen=host.querySelector('.pet-equipped-details')?.open;
     const collectionsOpen = host.querySelector('.pet-collection-discovery')?.open;
     previewAdvanced=host.querySelector('.pet-fitting-extras')?.open ?? previewAdvanced;
-    const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petDecor','petPressSample','petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petWearCollection','petSetAction','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
+    const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petDecor','petPressSample','petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petJourneyItem','petNextChapter','petWearCollection','petSetAction','petCornerPost','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petCompareLook','petStudioAction','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
     const scroll = host.querySelector('.pet-tab-content')?.scrollTop || 0;
     // Progress, receipts and tab updates must not replace the live animation rig or ephemeral life status on the same tab.
     const prevLifeStatus = host.dataset.petRenderedTab === tab ? (host.querySelector('[data-pet-life-status]')?.textContent || '') : '';

@@ -28,9 +28,79 @@
     [.85,{figure:pose(side,1,side*2),torso:pose(0,1), 'arm-left':pose(0,0,8)}],
     [.94,{head:pose(side,0,side*2)}], [1,{}],
   ]});
+  // Couriers shift their weight onto the leading foot (or fin) and reach out.
+  // Star messengers rise first, glide through the handoff, then brake and land.
+  function courierFrames(side, fish) {
+    return [
+      [0,{}], [.14,{}],
+      [.29,{head:pose(0,1,4),torso:pose(-side,2,-side*6),'arm-left':pose(0,0,-20),tail:pose(0,0,fish?-9:3)}],
+      [.43,{figure:pose(-side*3,fish?1:2,-side*6),'foot-left':pose(-1,-3,-12),bag:pose(0,0,8),'arm-left':pose(0,0,-24)}],
+      [.55,{figure:pose(side*4,fish?-2:-1,side*5),torso:pose(side,0,side*4),'arm-left':pose(0,0,9),'foot-right':pose(0,-2,8),tail:pose(0,0,fish?9:4)}],
+      [.64,{figure:pose(side*10,fish?-3:0,side*11),head:pose(side,0,-side*4),'arm-left':pose(0,0,38),'foot-right':pose(1,-4,16),bag:pose(0,0,-10)}],
+      [.73,{figure:pose(side*9,fish?-2:1,side*8),'arm-left':pose(0,0,32),head:pose(side,1,3)}],
+      [.86,{figure:pose(side*3,1,side*2),'arm-left':pose(0,0,8),tail:pose(0,0,fish?-7:-3)}],
+      [.95,{head:pose(0,1,3)}], [1,{}],
+    ];
+  }
+  function starFrames(side, fish) {
+    return [
+      [0,{}], [.12,{}],
+      [.26,{figure:pose(-side,3,-side*5),head:pose(0,1,3),'arm-left':pose(0,0,-16),tail:pose(0,0,fish?-10:4)}],
+      [.40,{figure:pose(-side*3,fish?-6:-10,-side*9),'flight-left':pose(0,0,-15),'flight-right':pose(0,0,15),'arm-left':pose(0,0,-22),'foot-left':pose(0,-3,-12),'foot-right':pose(0,-3,12),shadow:pose(0,0,0,.77,.84)}],
+      [.54,{figure:pose(side*2,fish?-14:-16,side*2),head:pose(side,-1,-3),'arm-left':pose(0,0,5),tail:pose(0,0,fish?10:6),shadow:pose(0,0,0,.64,.76)}],
+      [.68,{figure:pose(side*10,-12,side*11),'arm-left':pose(0,0,38),bag:pose(0,0,-10),'foot-left':pose(0,-3,-9),'foot-right':pose(0,-3,12),shadow:pose(0,0,0,.72,.8)}],
+      [.79,{figure:pose(side*7,fish?-7:-5,side*6),'arm-left':pose(0,0,25),tail:pose(0,0,fish?-9:-5),shadow:pose(0,0,0,.88,.94)}],
+      [.88,{figure:pose(side*2,fish?0:2,-side*3),torso:pose(0,1),head:pose(0,1,3)}],
+      [.96,{figure:pose(0,fish?-1:0,0)}], [1,{}],
+    ];
+  }
+  // The mailbird pushes down once, then keeps its flight feathers open on a
+  // low glide. The mailfish starts with the tail and opens its fins at the apex.
+  function cloudBirdFrames(side) {
+    return [
+      [0,{}], [.12,{head:pose(side,-1,-side*3)}],
+      [.27,{figure:pose(-side*3,3,-side*5),'arm-left':pose(0,0,-18),sail:pose(0,0,22,.93,.98)}],
+      [.39,{figure:pose(side*2,-5,side*5),'foot-left':pose(0,-2,-11),'foot-right':pose(0,-4,13),'arm-left':pose(0,0,-22),sail:pose(0,0,-22,1.05,.94),tail:pose(0,0,-6)}],
+      [.51,{figure:pose(side*8,-10,side*8),'arm-left':pose(0,0,2),sail:pose(0,0,9,1.14,.94),shadow:pose(side*6,0,0,.82,.9)}],
+      [.66,{figure:pose(side*17,-9,side*10),head:pose(side,-1,-side*4),'arm-left':pose(0,0,38),bag:pose(0,0,-9),sail:pose(0,0,11,1.16,.92),shadow:pose(side*12,0,0,.82,.9)}],
+      [.77,{figure:pose(side*19,-6,side*4),'arm-left':pose(0,0,24),sail:pose(0,0,20,1.03,1),shadow:pose(side*13,0,0,.91,.95)}],
+      [.89,{figure:pose(side*5,1,-side*3),torso:pose(0,1),sail:pose(0,0,-5,.79,.82)}], [1,{}],
+    ];
+  }
+  function cloudFishFrames(side) {
+    return [
+      [0,{}], [.13,{tail:pose(0,0,-8),head:pose(side,0,side*2)}],
+      [.28,{figure:pose(-side*3,4,-side*11),tail:pose(0,0,10),sail:pose(0,0,-17,.65,.72),'arm-left':pose(0,0,-20)}],
+      [.40,{figure:pose(side*2,-6,-side*16),tail:pose(0,0,-10),sail:pose(0,0,-8,.77,.85),'arm-left':pose(0,0,-18),shadow:pose(side,0,0,.81,.87)}],
+      [.54,{figure:pose(side*7,-20,-side*8),tail:pose(0,0,-5),sail:pose(0,0,17,1.03,.97),'arm-left':pose(0,0,5),shadow:pose(side*4,0,0,.63,.76)}],
+      [.62,{figure:pose(side*12,-23,side*4),head:pose(side,1,side*4),tail:pose(0,0,7),sail:pose(0,0,20,1.07,1),'arm-left':pose(0,0,38),shadow:pose(side*8,0,0,.61,.73)}],
+      [.73,{figure:pose(side*15,-15,side*14),tail:pose(0,0,10),sail:pose(0,0,3,.87,.94),'arm-left':pose(0,0,24),shadow:pose(side*10,0,0,.74,.83)}],
+      [.84,{figure:pose(side*9,2,side*10),tail:pose(0,0,-8),sail:pose(0,0,-16,.71,.8)}],
+      [.93,{figure:pose(side*3,-2,-side*3),tail:pose(0,0,5),sail:pose(0,0,-6,.75,.79)}], [1,{}],
+    ];
+  }
+  const deliveries = {
+    post:{prefix:'courier',frames:courierFrames,duration:1400,release:releaseBeat},
+    star:{prefix:'star',frames:starFrames,duration:1550,release:.68},
+    cloud:{prefix:'cloud',frames:(side,fish)=>fish?cloudFishFrames(side):cloudBirdFrames(side),duration:1620,release:.66},
+  };
+  function deliveryClip(collection, route, side, quick=false) {
+    const outfit = deliveries[collection]?.prefix || '';
+    const swimmer = outfit && route==='ranger' ? 'Fish' : '';
+    const direction = side<0 ? 'Left' : 'Right';
+    if (!outfit) return (quick?'quickPost':'post')+direction;
+    return outfit+swimmer+'Post'+direction+(quick?'Quick':'');
+  }
   const clips = {
     postLeft:postLetter(-1), postRight:postLetter(1),
     quickPostLeft:postLetter(-1,800), quickPostRight:postLetter(1,800),
+    fitCap: {duration:1150,frames:[
+      [0,{}],
+      [.18,{torso:pose(0,1,2),head:pose(-1,1,3)}],
+      [.47,{torso:pose(0,-1,-4),head:pose(-1,1,-4),'arm-left':pose(0,0,36)}],
+      [.69,{torso:pose(0,-1,-2),head:pose(0,1,3),'arm-left':pose(0,0,30)}],
+      [.87,{torso:pose(0,0,1),'arm-left':pose(0,0,8)}], [1,{}],
+    ]},
     collectionPost: {duration:2800,frames:[
       [0,{}], [.18,{head:pose(0,2,5),carry:pose(0,-1,-5)}],
       [.38,{torso:pose(0,-2),carry:pose(0,-3,-10),'arm-left':pose(0,0,12)}],
@@ -257,6 +327,18 @@
       'foot-left':left,'foot-right':right,
       'arm-left':pose(0,0,swing-roll*.45),tail:pose(0,0,tail)}];
   });
+  for (const [collection,delivery] of Object.entries(deliveries)) {
+    for (const route of ['nature','ranger']) {
+      const fish = route==='ranger';
+      for (const side of [-1,1]) {
+        const frames = delivery.frames(side,fish);
+        const release = collection==='cloud' && fish ? .62 : delivery.release;
+        const clip = {frames,collection,release,duration:delivery.duration};
+        clips[deliveryClip(collection,route,side)] = clip;
+        clips[deliveryClip(collection,route,side,true)] = {...clip,duration:800};
+      }
+    }
+  }
   clips.step={duration:3200,directional:true,frames:travelFrames(false)};
   clips.march={duration:3000,directional:true,frames:clips.step.frames};
   clips.swim={duration:3600,directional:true,frames:travelFrames(true)};
@@ -457,6 +539,33 @@
       rig.animations.push(anim);
       if(entryKeys)rig.animations.push(rig.parts[part].animate(entryKeys,{duration:entryDuration,fill:'none'}));
     }
+    if (clip.collection==='cloud') {
+      // Both wings use the same local shoulder axes under mirrored parents.
+      // Drive the worn feathers, which replace the native flight wings.
+      const rest = pose(0,0,-10,.7,.76);
+      // The authored clip table is finite. Cache feather samples alongside each
+      // clip so replaying it or trying another outfit allocates no new curves.
+      clip.sailKeys ??= fluidKeys(clip.frames.map(([offset,frame])=>({offset,value:frame.sail || rest})),clip.duration)
+        .filter(key=>key.offset>=clip.frames[1][0]);
+      for (const wing of rig.svg.querySelectorAll('.pet-wing-left,.pet-wing-right')) {
+        const first = {offset:0,transform:getComputedStyle(wing).transform};
+        rig.animations.push(wing.animate([first,...clip.sailKeys],{duration:clip.duration,fill:'forwards'}));
+      }
+    } else if (clip.collection) {
+      const star = clip.collection==='star';
+      const fabric = rig.svg.querySelector(star?'.pet-star-mantle':'.pet-scarf-tail');
+      const fabricKeys = star ? [
+        {offset:0,transform:'scale(1)'},{offset:.26,transform:'scale(.80,.96)'},
+        {offset:.5,transform:'scale(1.15,.79)'},{offset:.68,transform:'scale(1.13,.85)'},
+        {offset:.88,transform:'scale(.96,1.04)'},{offset:1,transform:'scale(1)'}
+      ] : [
+        {offset:0,transform:getComputedStyle(fabric).transform},{offset:.40,transform:'rotate(6deg)'},
+        {offset:.62,transform:'rotate(21deg)'},{offset:.79,transform:'rotate(12deg)'},
+        {offset:.91,transform:'rotate(-5deg)'},{offset:1,transform:'rotate(-2deg)'}
+      ];
+      rig.animations.push(fabric.animate(fabricKeys.map(key=>({...key,easing:'ease-in-out',
+        transformOrigin:star?'56px 65px':'39px 77px'})),{duration:clip.duration}));
+    }
     if(rig.mode==='ambient') {
       const eyes=rig.svg.querySelector('.companion-eyes');
       if(eyes) rig.animations.push(eyes.animate([
@@ -569,23 +678,38 @@
   const preview=(svg,stage,name='signature')=>{
     stopPreview();
     if(!enabled() || !svg?.isConnected || svg.dataset.rewardVisible!=='true')return false;
-    const clip=name==='signature'?signature(stage):name==='travel'?(style()==='ranger'?'swim':'march'):name;
+    const collection = svg.closest('[data-collection-look]')?.dataset.collectionLook ?? document.body.dataset.petCollection;
+    const dressDelivery = ['deliver','collectionPost'].includes(name) && Object.hasOwn(deliveries,collection);
+    const clip = dressDelivery ? deliveryClip(collection,style(),-1) :
+      name==='signature'?signature(stage):name==='travel'?(style()==='ranger'?'swim':'march'):name;
     if(!clips[profiles[style()].reactions[clip] || clip])return false;
     previewRig={svg,stage,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,mode:'preview',intersecting:true};
     play(previewRig,clip);
     const current=previewRig;
+    if (dressDelivery) void holdLetter(current,clip).released.then(letter=>{
+      if (letter && previewRig===current && enabled()) flyFromWing(current,letter,-1);
+    });
     setTimeout(()=>{if(previewRig===current && current.animations.length===0)stopPreview();},clips[profiles[style()].reactions[clip] || clip].duration+40);
     return true;
   };
   function post(target, destination, quick=false) {
     const rig=rigs.find(item=>target.contains(item.svg) && visible(item));
     if(!rig || !enabled())return null;
-    const arm=rig.parts['arm-left'];
     const bounds=target.getBoundingClientRect();
     const side=destination.x < bounds.left+bounds.width/2 ? -1 : 1;
-    const name=quick ? (side<0?'quickPostLeft':'quickPostRight') : (side<0?'postLeft':'postRight');
+    const name=deliveryClip(document.body.dataset.petCollection,style(),side,quick);
     rig.mode='posting';
     play(rig,name);
+    const {released,draw}=holdLetter(rig,name);
+    return {released,cancel(){
+      if(rig.mode==='posting' && rig.animations.includes(draw)){
+        stop(rig,true);rig.mode='off';refresh();
+      }
+    }};
+  }
+  function holdLetter(rig,name) {
+    const beat = clips[name].release ?? releaseBeat;
+    const arm=rig.parts['arm-left'];
     const ns='http://www.w3.org/2000/svg';
     const grip=document.createElementNS(ns,'g');
     grip.setAttribute('transform','translate(-2 72)');
@@ -613,25 +737,50 @@
     }
     const draw=paper.animate([
       {opacity:0,transform:pickup,offset:0},
-      {opacity:0,transform:pickup,offset:.25/releaseBeat},
-      {opacity:1,transform:pickup,offset:.33/releaseBeat,easing:'cubic-bezier(.3,0,.2,1)'},
-      {opacity:1,transform:'rotate(-8deg)',offset:.51/releaseBeat},
+      {opacity:0,transform:pickup,offset:.25/beat},
+      {opacity:1,transform:pickup,offset:.33/beat,easing:'cubic-bezier(.3,0,.2,1)'},
+      {opacity:1,transform:'rotate(-8deg)',offset:.51/beat},
       {opacity:1,transform:'none',offset:1},
-    ],{duration:duration*releaseBeat,fill:'both'});
+    ],{duration:duration*beat,fill:'both'});
     rig.animations.push(draw);
     const released=draw.finished.then(()=>{
       const matrix=paper.getScreenCTM();
-      if(!matrix || !paper.isConnected || rig.mode!=='posting')return null;
+      if(!matrix || !paper.isConnected || !['posting','preview'].includes(rig.mode))return null;
       const {x,y}=new DOMPoint(14,9.5).matrixTransform(matrix);
       return {x,y,width:28*Math.hypot(matrix.a,matrix.b),angle:Math.atan2(matrix.b,matrix.a)*180/Math.PI,art:paper.innerHTML};
     },()=>null).finally(()=>grip.remove());
-    return {released,cancel(){
-      if(rig.mode==='posting' && rig.animations.includes(draw)){
-        stop(rig,true);rig.mode='off';refresh();
-      }
-    }};
+    return {released,draw};
   }
-  window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,scan:()=>scan()};
+  // The fitting room has no mailbox destination. Follow through for a short
+  // distance in SVG coordinates, so the letter also scales with its portrait.
+  function flyFromWing(rig,letter,side) {
+    const svg=rig.svg;
+    const ns='http://www.w3.org/2000/svg';
+    const matrix=svg.getScreenCTM();
+    if (!matrix) return;
+    const point=new DOMPoint(letter.x,letter.y).matrixTransform(matrix.inverse());
+    const paper=document.createElementNS(ns,'g');
+    paper.innerHTML=letter.art;
+    const scale=letter.width/(28*Math.hypot(matrix.a,matrix.b));
+    const angle=letter.angle-Math.atan2(matrix.b,matrix.a)*180/Math.PI;
+    const origin=`translate(${point.x}px,${point.y}px)`;
+    const shape=`rotate(${angle}deg) scale(${scale}) translate(-14px,-9.5px)`;
+    svg.append(paper);
+    const flight=paper.animate([{transform:origin+' '+shape,opacity:1},
+      {transform:origin+` translate(${side*48}px,-22px) `+shape,opacity:0}],
+      {duration:360,easing:'ease-out'});
+    rig.animations.push(flight);
+    flight.finished.then(()=>paper.remove(),()=>paper.remove());
+  }
+  async function rehearseCorner() {
+    const rig=rigs.find(item=>orb.contains(item.svg) && visible(item));
+    if (!rig || !enabled()) return;
+    const side=orb.getBoundingClientRect().x>innerWidth/2?-1:1;
+    const gesture=post(orb,{x:side<0?0:innerWidth});
+    const letter=await gesture?.released;
+    if (letter && rig.mode==='posting' && visible(rig)) flyFromWing(rig,letter,side);
+  }
+  window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,rehearseCorner,scan:()=>scan()};
   let greetingAt=-Infinity;
   const greet=event=>{
     const rig=rigs.find(item=>item.svg.closest('#assistant-orb,.assistant-mini,.compose-perch,.assistant-welcome-portrait')?.contains(event.target));

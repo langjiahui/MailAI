@@ -39,10 +39,17 @@
       const y = Math.max(topLimit, Math.min(bottomLimit - height, useAbove ? above - height : below));
       if (useAbove) above = y - gap;
       else below = y + height + gap;
-      const origin = localNotices.has(notice) ? notice.offsetParent.getBoundingClientRect() : {left:0, top:0};
-      return {notice, inset:`${(y - origin.top) / scale}px auto auto ${(x - origin.left) / scale}px`};
+      const origin = localNotices.has(notice) ? notice.offsetParent?.getBoundingClientRect() : {left:0, top:0};
+      const tip = Math.max(12, Math.min(notice.offsetWidth - 12, (box.left + box.width / 2 - x) / scale));
+      return {notice, side:useAbove ? 'above' : 'below', tip, inset:`${(y - (origin?.top || 0)) / scale}px auto auto ${(x - (origin?.left || 0)) / scale}px`};
     });
-    for (const {notice, inset} of placements) notice.style.inset = inset;
+    for (const {notice, side, tip, inset} of placements) {
+      notice.style.inset = inset;
+      if (localNotices.has(notice)) {
+        notice.dataset.bubbleSide = side;
+        notice.style.setProperty('--companion-tip-x', tip + 'px');
+      }
+    }
     if (snapAnimations.length) scheduleNotices();
   }
 

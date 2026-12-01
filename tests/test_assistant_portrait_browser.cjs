@@ -39,6 +39,18 @@ const port=18865;
    await p.emulateMedia({reducedMotion:'reduce'});await p.waitForFunction(()=>document.querySelector('.assistant-welcome-portrait svg').dataset.motionActive==='false');
    await p.evaluate(()=>closeAssistant());await p.locator('#assistant-panel').waitFor({state:'hidden'});assert(!await hero.isVisible());
    await p.emulateMedia({reducedMotion:'no-preference'});
+   // A second close shares the outcome. Reopening supersedes both waiters and
+   // leaves the current conversation and its keyboard controls available.
+   await p.locator('#assistant-orb').focus();
+   await p.locator('#assistant-orb').press('Enter');
+   assert.equal(await p.locator('#assistant-orb').getAttribute('aria-expanded'),'true');
+   const interrupted=await p.evaluate(async()=>{
+    const first=closeAssistant(),second=closeAssistant();
+    openAssistant();return Promise.all([first,second]);
+   });
+   assert.deepEqual(interrupted,[false,false]);
+   await p.locator('#assistant-close').press('Enter');
+   await p.waitForFunction(()=>document.activeElement.id==='assistant-orb' && document.getElementById('assistant-panel').classList.contains('hidden'));
    // Only explicit opening/entry events animate this portrait. Shared wake,
    // lingering hover, rapid re-entry and foreground resume must not loop it.
    await p.evaluate(()=>{

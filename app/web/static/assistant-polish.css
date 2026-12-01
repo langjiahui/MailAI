@@ -111,6 +111,20 @@ html[data-theme] body #assistant-panel .assistant-sources .source-index {
  background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--desk-accent) 9%,transparent),transparent 70%);
  pointer-events:none;
 }
+/* The welcome portrait keeps the visual signature of the outfit seen in the corner. */
+body[data-pet-collection="post"] #assistant-panel .assistant-welcome-portrait::before {
+ background:radial-gradient(ellipse at 50% 74%,color-mix(in srgb,#ba7d46 19%,transparent),transparent 66%);
+}
+body[data-pet-collection="star"] #assistant-panel .assistant-welcome-portrait::before {
+ background:radial-gradient(circle at 20% 44%,#c69a53 1.5px,transparent 2px),
+  radial-gradient(circle at 82% 27%,#bda7db 2px,transparent 2.5px),
+  radial-gradient(circle at 76% 64%,#c69a53 1px,transparent 1.5px),
+  radial-gradient(ellipse at 50% 57%,color-mix(in srgb,#9083c4 24%,transparent),transparent 68%);
+}
+body[data-pet-collection="cloud"] #assistant-panel .assistant-welcome-portrait::before {
+ background:radial-gradient(ellipse at 32% 70%,color-mix(in srgb,#7fb8ba 21%,transparent),transparent 40%),
+  radial-gradient(ellipse at 68% 58%,color-mix(in srgb,#95bad1 22%,transparent),transparent 48%);
+}
 #assistant-panel .assistant-welcome-portrait .mail-companion { overflow:visible; }
 #assistant-panel .assistant-welcome h3,#assistant-panel .assistant-welcome>p { text-align:center; }
 @media(max-height:740px) {

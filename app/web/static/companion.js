@@ -163,6 +163,9 @@
     <linearGradient id="pet-eye" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#183F54"/><stop offset="1" stop-color="#346C80"/></linearGradient>
     <radialGradient id="pet-blush"><stop stop-color="#FFC7B6" stop-opacity=".8"/><stop offset=".65" stop-color="#FFD0BF" stop-opacity=".65"/><stop offset="1" stop-color="#FFD0BF" stop-opacity="0"/></radialGradient>
     <radialGradient id="pet-ground"><stop stop-color="#63869E"/><stop offset=".55" stop-color="#63869E" stop-opacity=".45"/><stop offset="1" stop-color="#63869E" stop-opacity="0"/></radialGradient>
+    <linearGradient id="pet-tide-tip" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#7494ba"/><stop offset=".42" stop-color="#99d4ce"/><stop offset=".77" stop-color="#e2ecdf"/><stop offset="1" stop-color="#b8c8df"/></linearGradient>
+    <linearGradient id="pet-wax" x2=".7" y2="1"><stop stop-color="#edbd89"/><stop offset=".42" stop-color="#cb795f"/><stop offset="1" stop-color="#914c4a"/></linearGradient>
+    <linearGradient id="pet-collar" x2="0" y2="1"><stop stop-color="#fff7de"/><stop offset=".57" stop-color="#e4f0e9"/><stop offset="1" stop-color="#a3c9cb"/></linearGradient>
     <linearGradient id="pet-letter" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FFFCF0"/><stop offset="1" stop-color="#F3E7C9"/></linearGradient>
   </defs>`;
   document.body.appendChild(paints);
@@ -188,7 +191,7 @@
     ['middle','M36 65C22 60 3 50 0 56c-3 11 16 22 37 19Z'],
     ['outer','M36 61C24 53 2 33-5 39c-7 10 14 29 41 33Z'],
     ['tip','M36 59C24 47-2 25-10 31c-8 12 17 30 46 37Z'],
-  ].map(([layer,d])=>`<g class="evolution-peng-${layer}">${fishFinSurface(d,'url(#pet-peng-feather)')}</g>`).join('')}</g>`;
+  ].map(([layer,d])=>`<g class="evolution-peng-${layer}">${fishFinSurface(d,layer==='tip'?'url(#pet-tide-tip)':'url(#pet-peng-feather)')}</g>`).join('')}</g>`;
   const creatureFlightWing = side => `<g class="companion-flight-${side}"><g transform="${side === 'right' ? 'translate(112 0) scale(-1 1)' : ''}"><g class="companion-nature-only"><g class="evolution-wing-grown">${naturalFlightWing('nature')}</g></g><g class="companion-ranger-only"><g class="evolution-peng-wing">${fishFlightWing}</g></g></g></g>`;
   const art = `<svg class="mail-companion" viewBox="0 0 112 112" fill="none" aria-hidden="true">
     <ellipse class="companion-shadow" cx="56" cy="102" rx="30" ry="4.5" fill="url(#pet-ground)" opacity=".16"/>
@@ -200,7 +203,7 @@
       <g class="companion-torso">
         <g class="companion-dock-tail"><g class="companion-heading"><g class="companion-tail">
           <g class="companion-nature-only">
-            <g class="evolution-tail-bud"><path d="M78 86q13-10 17-4 1 7-17 12Z" fill="var(--pet-body)"/><path d="M78 86q13-10 17-4 1 7-17 12Z" fill="url(#pet-feather-light)"/></g>
+            <g class="evolution-tail-bud"><path d="M77 88c10-4 20-14 26-12 4 3-4 11-12 14 7-1 12-2 12 1-2 6-18 8-26 3Z" fill="var(--pet-body)"/><path d="M77 88c10-4 20-14 26-12 4 3-4 11-12 14 7-1 12-2 12 1-2 6-18 8-26 3Z" fill="url(#pet-feather-light)"/></g>
             <g class="evolution-tail-long"><path d="M75 91C90 96 101 94 109 88c10-8 11 0 4 6-11 7-26 6-38 1Z" fill="url(#pet-gold)"/><path d="M74 90C89 91 97 86 104 77c7-11 13-6 7 4-8 14-23 17-37 13Z" fill="url(#pet-gold)"/><path d="M75 90C86 86 90 77 94 69c5-10 11-7 8 3-5 16-17 23-27 22Z" fill="url(#pet-gold)"/></g>
             <path class="evolution-tail-curl" d="M78 93c20 2 29-7 30-17 1-9-5-12-7-8-2 4 4 6 4 2 3 6-5 8-7 2-3-9 7-14 13-7 10 14-5 35-33 30Z" fill="url(#pet-gold)"/>
           </g>
@@ -208,12 +211,26 @@
             <g class="evolution-fish-young"><path d="M76 79C86 78 91 87 99 81c-5-4-5-13-1-14 4-1 6 6 5 10 5-7 11-8 11-4 0 7-6 12-12 11-5 10-15 13-26 8Z" fill="var(--pet-body)"/><path d="M76 79C86 78 91 87 99 81c-5-4-5-13-1-14 4-1 6 6 5 10 5-7 11-8 11-4 0 7-6 12-12 11-5 10-15 13-26 8Z" fill="url(#pet-feather-light)"/></g>
             <g class="evolution-fish-mature"><path d="M76 79C86 78 91 87 99 80c-6-6-5-16-1-17 6-1 8 9 6 14 7-9 16-12 16-6 0 10-8 16-16 14-6 11-17 13-28 7Z" fill="var(--pet-body)"/><path d="M76 79C86 78 91 87 99 80c-6-6-5-16-1-17 6-1 8 9 6 14 7-9 16-12 16-6 0 10-8 16-16 14-6 11-17 13-28 7Z" fill="url(#pet-feather-light)"/></g>
           </g></g>
-<g class="growth-star-tail"><g class="companion-nature-only"><path d="M77 88C98 85 108 105 122 96l-6 9c-17 1-24-15-39-13Z M77 88c16 1 27-14 38-9l-1 6c-11-4-19 13-36 8Z" fill="#40537D" stroke="#D1B178" stroke-width=".6"/></g><g class="companion-ranger-only"><path d="M77 85c19 1 24-17 40-13l-5 16 10 12c-21 1-27-9-45-8Z" fill="#40537D" stroke="#D1B178" stroke-width=".7"/><path d="m87 88 25-12-8 12 12 8-29-5" fill="#A6C4E1" opacity=".65"/></g></g>
+          <g class="growth-star-tail" stroke-linejoin="round">
+            <g class="companion-nature-only">
+              <path d="M77 88c17-3 30 12 44 7l-6 8c-18 0-23-12-38-11Zm0 0c17 1 24-16 38-13l-2 7c-12-2-20 14-35 11Z" fill="#40537d" stroke="#d1b178" stroke-width="1.2"/>
+            </g>
+            <g class="companion-ranger-only">
+              <path d="M79 84q15 2 22-7-1-14 8-20 4 7 3 17 4-5 10-7 1 14-11 20-11 10-32 7Z" fill="#4c6c93" stroke="#e3c48a" stroke-width="1.5"/>
+              <path d="M95 88q10-3 13-11l.5-12m0 14 9-7" fill="none" stroke="#b2dadf" stroke-width="1.7" stroke-linecap="round"/>
+            </g>
+          </g>
         </g>
         </g></g>
         ${creatureFlightWing('left')}${creatureFlightWing('right')}
         <g class="growth-wings">${featherWing('left')}${featherWing('right')}</g>
-        <g class="growth-mech-wings">${mechWing('left')}${mechWing('right')}</g>
+        <g class="growth-mech-wings">
+          <g class="pet-star-mantle" stroke-linejoin="round">
+            <path class="companion-nature-only" d="M33 61Q20 66 12 81L3 94l13-2-4 12 16-8 8 5 11-29Zm46 0q13 5 21 20l9 13-13-2 4 12-16-8-8 5-11-29Z" fill="#39496f" stroke="#e3c48a" stroke-width="1.8"/>
+            <path class="companion-ranger-only" d="M34 60Q15 66 3 79l10 2-9 13q21 0 34-14l8-11Zm44 0q19 6 31 19l-10 2 9 13q-21 0-34-14l-8-11Z" fill="#39496f" stroke="#e3c48a" stroke-width="1.8"/>
+          </g>
+          ${mechWing('left')}${mechWing('right')}
+        </g>
           <g class="growth-body">
             <g class="companion-nature-only">
               <path d="M16 65C16 42 33 25 55 25c25 0 41 17 41 40 0 22-17 33-41 33-25 0-39-12-39-33Z"/>
@@ -226,19 +243,56 @@
               <path class="ranger-face" d="M18 65C19 47 29 35 46 35c20-1 32 14 35 32 2 13-1 21-6 25-6 4-12 5-19 5-25 0-39-10-38-32Z" fill="url(#pet-ivory)"/>
             </g>
           </g>
+          <g class="companion-nature-only">
+            <path d="M31 69q8 2 12-2 5 6 12 4 7 2 13-4 6 4 12 1-1 8-9 11l1-5q-6 7-15 9l1-4q-9 2-16-5l1 4q-8-2-12-9Z" fill="url(#pet-collar)"/>
+            <path d="M36 71q5 4 9 3m5 2q4 2 8 0m6-2q4 0 8-3" stroke="#fffcf0" stroke-width="1.2" stroke-linecap="round"/>
+          </g>
+          <g class="companion-ranger-only" fill="none" stroke="var(--pet-outline)" stroke-width="1.5" stroke-linecap="round" opacity=".66">
+            <path d="M26 62q3 1 5-1m-4 5q3 1 5-1m45-3q3 2 6 0m-6 4q2 2 5 1"/>
+          </g>
           <ellipse class="pet-reward-motion pet-palette-shine" cx="46" cy="41" rx="19" ry="12" fill="url(#pet-glint)"/>
           <g class="companion-leaves companion-nature-only evolution-crest">
             <g class="evolution-crest-one"><path d="M58 25C60 18 66 12 72 13c5 2-5 11-14 12Z" fill="var(--pet-body)"/><path d="M58 25C60 18 66 12 72 13c5 2-5 11-14 12Z" fill="url(#pet-feather-light)"/></g>
             <path class="evolution-crest-two" d="M60 25C64 16 76 11 79 15c1 6-11 12-19 10Z" fill="url(#pet-gold)"/>
             <g class="evolution-crest-three"><path d="M61 26C70 21 80 15 84 20c3 6-10 12-23 6Z" fill="var(--pet-body)"/><path d="M61 26C70 21 80 15 84 20c3 6-10 12-23 6Z" fill="url(#pet-feather-light)"/></g>
+            <g class="evolution-crown-plumes">
+              <path d="M54 28C53 20 58 7 72 3c4-1 7-1 8 0-8 1-9 7-12 12-3 5-9 9-14 13Z" fill="url(#pet-blue)"/>
+              <path d="M59 22q5-13 14-17" fill="none" stroke="url(#pet-gold)" stroke-width="2" stroke-linecap="round"/>
+            </g>
           </g>
-          <g class="companion-ranger-only evolution-fish-fin">${fishFinSurface('M62 31C64 27 69 23 72 25c2 2 0 5-1 8Z')}</g>
+          <g class="companion-ranger-only evolution-fish-fin">
+            ${fishFinSurface('M60 32C62 27 68 19 74 21q-3 5-2 13Z')}
+            <g class="evolution-sail">${fishFinSurface('M58 31C59 25 64 15 74 13c-2 4-4 8-2 12 2 3 4 6 3 9Z')}</g>
+            <g class="evolution-sky-fin">
+              <path d="M54 30C57 20 68 7 84 7c-6 3-9 9-10 15-1 5 0 9 2 13Z" fill="url(#pet-peng-feather)"/>
+              <path d="M61 27q7-12 16-16m-8 18 3-9" fill="none" stroke="#d8eee9" stroke-width="1.5" stroke-linecap="round"/>
+            </g>
+          </g>
           <path class="companion-ranger-only evolution-star-mark" d="m55 32 1.2 3.5L60 37l-3.8 1.2L55 42l-1.2-3.8L50 37l3.8-1.5Z" fill="url(#pet-gold)"/>
-          <g class="growth-cap"><path d="M31 32C29 24 39 18 52 19c14 0 24 6 23 13-10 5-33 7-44 0Z" fill="var(--pet-cloth)"/><path d="M31 32C29 24 39 18 52 19c14 0 24 6 23 13-10 5-33 7-44 0Z" fill="url(#pet-feather-light)"/><path d="M29 32q23 4 47-2 8 3 5 6-12 6-27 3-14-1-25-4Z" fill="var(--pet-cloth-edge)"/><path class="pet-reward-motion pet-cap-shine" d="M47 24h12v8H47Zm0 0 6 4 6-4" fill="#FFF2D5" stroke="#FFF9E9" stroke-width=".4" stroke-linejoin="round"/></g>
-<g class="growth-star-crest"><path d="M28 35q27-13 56 0l-2 3q-27-11-52 0Z" fill="#40537D" stroke="#D1B178" stroke-width=".6"/><path d="m55 23 3 7 8 3-8 3-3 7-3-7-8-3 8-3Z" fill="#F1D7A3"/><path d="m55 27 1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8Z" fill="#7095C6"/><path class="pet-reward-motion pet-cap-shine" d="m55 28 0 10" stroke="#D9EAF7" stroke-width=".7"/></g>
+          <g class="growth-cap">
+            <path d="M25 30C20 23 24 17 34 14q16-6 33-2 13 3 14 13l-5 6q-26 6-51-1Z" fill="var(--pet-cloth)" stroke="var(--pet-cloth-edge)" stroke-width="1.3"/>
+            <path d="M26 23q7-10 24-10 13-1 22 3" fill="none" stroke="#b4cbd2" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M25 27q26 6 54-2l-2 7q-26 7-51 0Z" fill="var(--pet-cloth-edge)"/>
+            <path d="M25 30q25 6 52-2" fill="none" stroke="#e9bc71" stroke-width="2.5"/>
+            <path d="M24 31q15 4 35 3-11 9-32 9-15 0-18-4-1-3 15-8Z" fill="var(--pet-cloth-edge)" stroke="#273e53" stroke-width="1"/>
+            <path d="M12 39q12 5 32 0" fill="none" stroke="#eed297" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M45 17q7-2 14 0l-1 9-6 3-6-3Z" fill="#d5aa69" stroke="#ffebbe" stroke-width="1"/>
+            <path class="pet-reward-motion pet-cap-shine" d="M47.5 19h9v5.6h-9Z" fill="#fff2d5"/><path d="m48 19.5 4 3 4-3" fill="none" stroke="#846846" stroke-width="1"/>
+          </g>
+          <g class="growth-star-crest" stroke-linejoin="round">
+            <path d="M24 20q13 6 23 8l8-6 8 6q12-3 24-11l-7 18-14 2-11 6-12-6-13-1Z" fill="#354368" stroke="#f1cd83" stroke-width="1.6"/>
+            <path d="m28 24 8 7 10 2m18 0 12-4 6-7" fill="none" stroke="#a6cce7" stroke-width="1.8"/>
+            <path d="m55 5 5.3 14.7L73 25l-12.8 5.6L55 44l-5.4-13.4L37 25l12.8-5.3Z" fill="#f3c26d" stroke="#5d4c63" stroke-width="1.2"/>
+            <path d="m55 9 3.8 13L69 25l-10.2 3.8L55 40l-3.8-11.2L41 25l10.2-3Z" fill="#fff0be"/>
+            <path class="pet-reward-motion pet-cap-shine" d="m55 16 4 9-4 9-4-9Z" fill="#6c95c5" stroke="#fff5d6" stroke-width="1"/>
+          </g>
         <g class="companion-look"><g class="companion-head">
           <g class="companion-gaze">
-            <g class="companion-eyes" fill="url(#pet-eye)"><ellipse cx="43" cy="54" rx="3.4" ry="4.8"/><ellipse cx="67" cy="54" rx="3.4" ry="4.8"/><g fill="white"><circle cx="42" cy="52.3" r="1.1"/><circle cx="66" cy="52.3" r="1.1"/><circle cx="44.2" cy="56" r=".55" opacity=".35"/><circle cx="68.2" cy="56" r=".55" opacity=".35"/></g></g>
+            <g class="companion-eyes" fill="url(#pet-eye)">
+              <path d="M38.8 54q0-5.5 4.5-5.7 4.2.1 4 5.7-.2 5.2-4.2 5.2-4.3 0-4.3-5.2Zm24 0q0-5.5 4.3-5.7 4.4.1 4.2 5.7-.2 5.2-4.3 5.2-4.2 0-4.2-5.2Z"/>
+              <path d="M41 56q2 2.6 4.5-.2m19.5.2q2.1 2.6 4.5-.2" fill="none" stroke="#83c9c3" stroke-width="1.15" stroke-linecap="round"/>
+              <g fill="#fffdf4"><ellipse cx="41.8" cy="51.5" rx="1.35" ry="1.55"/><ellipse cx="65.8" cy="51.5" rx="1.35" ry="1.55"/></g>
+            </g>
             <g class="companion-happy-eyes" stroke="#2B5365" stroke-width="1.8" stroke-linecap="round"><path d="M39 55q4-5 8 0m16 0q4-5 8 0"/></g>
             <g class="companion-smile"><g class="companion-nature-only"><path d="M50.5 59q4.5-4 9 0-1 6-4.5 6t-4.5-6Z" fill="url(#pet-peach)"/><path d="M51.5 59.5q3.5 2 7 0" stroke="#E19B75" stroke-width=".6"/></g><path class="companion-ranger-only" d="M50 60q5 4 10 0-1 5-5 5t-5-5Z" fill="#C46F58" stroke="none"/></g>
             <g class="companion-grin"><path d="M50 60q5 2 10 0-1 7-5 7t-5-7Z" fill="#B87766"/><path d="M52 64.5q3-2 6 0-3 4-6 0" fill="#F3B698"/><path class="companion-nature-only" d="M50 59q5-3 10 0-5 3-10 0Z" fill="url(#pet-peach)"/></g>
@@ -250,7 +304,7 @@
             <path d="M50 49q4-5 8 0" fill="none" stroke="#AABCC6" stroke-width="3"/>
             <path d="M50 48.7q4-4 8 0" fill="none" stroke="#F1DFB9" stroke-width="1.8"/>
             ${[0,24].map(x => `<g transform="translate(${x} 0)">
-              <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="url(#pet-visor-lens)" stroke="#8EAEBE" stroke-width="2.8"/>
+              <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="url(#pet-visor-lens)" stroke="var(--pet-goggle-rim,#8eaebe)" stroke-width="3.5"/>
               <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="none" stroke="url(#pet-pearl)" stroke-width="1.9"/>
               <path d="M34 45q6-3 14 1" fill="none" stroke="#FFF7DF" stroke-width="1"/>
               <path d="M34 55q1 4 5 5" fill="none" stroke="#DFEFF5" stroke-width=".65"/>
@@ -262,7 +316,7 @@
           </g>
         </g>
         </g>
-        <g class="growth-jacket"><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="var(--pet-cloth)"/><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="url(#pet-feather-light)"/><path class="pet-reward-motion pet-jacket-trace" d="m40 71 8 7-3 15m25-22-7 7 3 15" fill="none" stroke="#FFF2D5" stroke-width="1"/><path d="M47 77q8 3 16 0" stroke="#D5B984" stroke-width=".8"/><rect x="50" y="75" width="9" height="6" rx="1.8" fill="#FFF0CC" stroke="#D9BC88" stroke-width=".5"/><path d="m51 76 3.5 2.5L58 76" fill="none" stroke="#B79E73" stroke-width=".65"/></g>
+        <g class="growth-jacket"><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="var(--pet-cloth)"/><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="url(#pet-feather-light)"/><path d="M28 68q5 2 12 1l9 8-6 5-8-9-6 1Zm41 1q7 1 14-1l-1 6-8-1-8 9-5-5Z" fill="url(#pet-collar)" stroke="var(--pet-cloth-edge)" stroke-width=".8"/><path class="pet-reward-motion pet-jacket-trace" d="m40 71 8 7-3 15m25-22-7 7 3 15" fill="none" stroke="#FFF2D5" stroke-width="1"/><path d="M47 77q8 3 16 0" stroke="#D5B984" stroke-width=".8"/><rect x="50" y="75" width="9" height="6" rx="1.8" fill="#FFF0CC" stroke="#D9BC88" stroke-width=".5"/><path d="m51 76 3.5 2.5L58 76" fill="none" stroke="#B79E73" stroke-width=".65"/></g>
         <g class="growth-armor">
           <path d="M38 72q17 6 34 0l-2 16q-4 8-15 9-12-2-16-10Z" fill="url(#pet-metal)" stroke="#B5CDDC" stroke-width=".5"/>
           <path d="M41 73q14 6 28 0l-3 14q-4 7-11 8-8-2-12-8Z" fill="url(#pet-pearl)"/>
@@ -273,12 +327,33 @@
           <path d="M44 80q4 3 9 4l-2 7q-6-3-7-11Z" fill="url(#pet-glass)" opacity=".65"/>
           <g class="pet-reward-motion pet-armor-core"><circle cx="39" cy="78" r="4" fill="url(#pet-glass)" stroke="#F6E8C7" stroke-width=".75"/><path d="m39 75 1 2 2 .9-2 .9-1 2-1-2-2-.9 2-.9Z" fill="#FFFDF3"/><circle class="pet-reward-motion pet-core-ring" cx="39" cy="78" r="4.8" fill="none" stroke="#D3E7EE" stroke-width=".5" pathLength="100"/></g>
         </g>
-<g class="growth-postbag"><path d="M29 68q15 17 45 25" fill="none" stroke="#92714B" stroke-width="2.5"/><rect x="17" y="83" width="22" height="14" rx="3" fill="#A88258" stroke="#7D6247" stroke-width=".65"/><path d="M18 84h20v6q-11 6-20 0Z" fill="#C49C6B" stroke="#E2C794" stroke-width=".5"/><rect x="26" y="89" width="4" height="5" rx="1" fill="#EAD4A6"/><path d="m22 86 4 3 5-3" fill="none" stroke="#F3E5C8" stroke-width=".7"/></g>
-        <g class="growth-scarf"><g class="pet-reward-motion pet-scarf-tail"><path d="M34 76q2 6-3 13 3 5 9 5 8-8 4-17Z" fill="#E9B895"/><g class="pet-reward-motion pet-scarf-tip"><path d="m32 88 10 3-2 5q-8-1-10-5Z" fill="#DCA686"/><path d="m33 91 5 2" stroke="#FCE3C4" stroke-width=".8"/></g></g><path d="M28 69q26 9 55 0l-1 7q-25 10-52 0Z" fill="url(#pet-peach)"/><path d="M30 70q25 8 51 0" stroke="#FFE4CC" stroke-width="1"/><path d="M32 74q19 6 39 1" fill="none" stroke="#FFF6E5" stroke-width=".6" stroke-dasharray="1.2 2"/><path d="M34 73q-4 4 1 7l7-1q3-5-1-7Z" fill="#EDBE9C"/></g>
+        <g class="growth-postbag" stroke-linejoin="round">
+          <path d="M74 68Q54 76 27 91" fill="none" stroke="#775333" stroke-width="4.2"/>
+          <path d="M73 67Q51 77 27 89" fill="none" stroke="#e0b57c" stroke-width="1.25"/>
+          <g transform="rotate(6 24 87)">
+            <rect x="10" y="78" width="29" height="22" rx="4" fill="#a56a40" stroke="#725039" stroke-width="1.6"/>
+            <path d="M10 80q15-4 29-1v9q-15 8-29 0Z" fill="#cd9960" stroke="#805738" stroke-width="1.3"/>
+            <path d="M13 92v4q12 3 23 0v-4" fill="none" stroke="#f5d3a0" stroke-width="1" stroke-dasharray="2 1.5"/>
+            <rect x="21" y="86" width="6" height="7" rx="1.4" fill="#f7d896" stroke="#785936" stroke-width=".9"/>
+          </g>
+        </g>
+        <g class="growth-scarf">
+          <g class="pet-reward-motion pet-scarf-tail">
+            <path d="M37 72Q26 76 21 71 14 64 5 66l5 7-7 3q12 7 21 3l13 1Z" fill="var(--pet-scarf-shadow,#d39b78)"/>
+            <g class="pet-reward-motion pet-scarf-tip"><path d="M36 74Q26 83 14 83l5 4-4 4q17 1 24-12Z" fill="var(--pet-scarf-color,#e5af8b)"/><path d="m19 83 3 6" stroke="#ffe6bf" stroke-width="1.5"/></g>
+          </g>
+          <path d="M27 68q27 11 57 0l-2 9q-26 11-53 0Z" fill="var(--pet-scarf-color,#edb18f)"/>
+          <path d="M30 71q24 8 50 0" fill="none" stroke="#ffe0b0" stroke-width="1.3"/>
+          <path d="M32 72q-5 6 1 9l8-1q4-5-1-8Z" fill="var(--pet-scarf-shadow,#d39b78)" stroke="#f0bf94" stroke-width=".8"/>
+        </g>
         <g class="companion-dock-free"><g class="companion-arm-left"><g class="companion-rest-wing"><g class="companion-nature-only">${babyWing}</g><g class="companion-ranger-only">${fishFlipper}</g></g><g class="companion-edge-grip"><path d="M31 63C21 64 8 56 7 48C5 43 8 40 12 41C11 37 16 35 20 39C22 35 27 38 26 43C30 40 34 44 31 49C28 54 37 57 35 61Q34 64 31 63Z" fill="var(--pet-body)"/><path d="M31 63C21 64 8 56 7 48C5 43 8 40 12 41C11 37 16 35 20 39C22 35 27 38 26 43C30 40 34 44 31 49C28 54 37 57 35 61Q34 64 31 63Z" fill="url(#pet-feather-light)"/><path d="M13 43q3 5 7 7M23 43q1 4 4 6" stroke="#EAF6FF" stroke-width=".8" stroke-linecap="round" opacity=".7"/></g></g>
         </g>
         <g class="companion-dock-carry"><g class="companion-carry">
-          <g class="companion-bag"><g transform="rotate(8 67 79)"><rect x="56" y="69" width="24" height="22" rx="3.3" fill="url(#pet-letter)" stroke="#E4D7B7" stroke-width=".35"/><path d="m57 71 11 9 11-9" stroke="#DDCBA2" stroke-width=".8" stroke-linejoin="round"/><path class="growth-satchel-details" d="M57 70h22v9q-10 6-22 0Z" fill="url(#pet-satchel)" stroke="#CDAE78" stroke-width=".45"/><path class="growth-satchel-details" d="M66 78h4v5h-4Z" fill="#FFF0C7" stroke="#BA9C68" stroke-width=".45"/><path class="growth-satchel-details" d="M60 83h5v5h-5Z" fill="#F8E4BA" stroke="#CCAB77" stroke-width=".6" stroke-dasharray=".8 .8"/><path class="pet-reward-motion pet-satchel-glint" d="m58 70 9 18m-4-18 9 18" stroke="#FFFDF2" stroke-width="1" stroke-linecap="round"/></g></g>
+          <g class="companion-bag"><g transform="rotate(8 67 79)"><rect x="56" y="69" width="24" height="22" rx="3.3" fill="url(#pet-letter)" stroke="#E4D7B7" stroke-width=".35"/><path d="m57 71 11 9 11-9" stroke="#DDCBA2" stroke-width=".8" stroke-linejoin="round"/><g class="companion-airmail" transform="translate(56 69)">
+              <path d="m1 18 5-4m12 0 5 4" stroke="#d3be97" stroke-width=".75"/>
+              <path d="m2 2 3.2.1m3 0h3.3" stroke="#789b9d" stroke-width="1.25"/><path d="M5.3 2h2.8M12 2h2.8" stroke="#ce8b74" stroke-width="1.25"/>
+              <path d="M8.5 10q.4-2.6 3-2.7 2.8 0 3.4 2.8.1 2.8-3.2 3.2-3.1-.3-3.2-3.3Z" fill="url(#pet-wax)"/><path d="m10 10.1 1.4 1 2-1.8" stroke="#fbd8a1" stroke-width=".65"/>
+            </g><path class="growth-satchel-details" d="M57 70h22v9q-10 6-22 0Z" fill="url(#pet-satchel)" stroke="#CDAE78" stroke-width=".45"/><path class="growth-satchel-details" d="M66 78h4v5h-4Z" fill="#FFF0C7" stroke="#BA9C68" stroke-width=".45"/><path class="growth-satchel-details" d="M60 83h5v5h-5Z" fill="#F8E4BA" stroke="#CCAB77" stroke-width=".6" stroke-dasharray=".8 .8"/><path class="pet-reward-motion pet-satchel-glint" d="m58 70 9 18m-4-18 9 18" stroke="#FFFDF2" stroke-width="1" stroke-linecap="round"/></g></g>
 <g class="growth-collection-seal"><circle cx="69" cy="81" r="3" fill="var(--pet-seal-color,#40537D)" stroke="#D1B178" stroke-width=".6"/><path d="m69 78.8 .7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7Z" fill="#FFF0CB"/></g>
           <g class="companion-wave"><g class="companion-nature-only"><path d="M82 65C89 62 95 69 92 77c-2 7-9 10-16 9-5-1-6-4-2-6-3-1-1-4 3-5 6-1 8-5 5-10Z" fill="var(--pet-body)"/><path d="M82 65C89 62 95 69 92 77c-2 7-9 10-16 9-5-1-6-4-2-6-3-1-1-4 3-5 6-1 8-5 5-10Z" fill="url(#pet-feather-light)"/></g><g class="companion-ranger-only"><path d="M82 65C89 62 95 69 92 77c-2 7-9 10-16 9-6-1-6-6-1-9 7-2 10-6 7-12Z" fill="var(--pet-body)"/><path d="M82 65C89 62 95 69 92 77c-2 7-9 10-16 9-6-1-6-6-1-9 7-2 10-6 7-12Z" fill="url(#pet-feather-light)"/></g></g>
         </g></g>
@@ -387,20 +462,23 @@
     document.querySelector('.compose-card').addEventListener('pointermove', event => {
       if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch') return resetLook();
       const bounds = perch.getBoundingClientRect();
-      perch.style.setProperty('--look-x', `${Math.max(-3, Math.min(3, (event.clientX - bounds.left - 35) / 55))}px`);
-      perch.style.setProperty('--look-y', `${Math.max(-2, Math.min(2, (event.clientY - bounds.top - 20) / 65))}px`);
+      perch.style.setProperty('--look-x', `${Math.max(-3, Math.min(3, (event.clientX - bounds.left - bounds.width / 2) / 55))}px`);
+      perch.style.setProperty('--look-y', `${Math.max(-2, Math.min(2, (event.clientY - bounds.top - bounds.height / 2) / 65))}px`);
     });
     document.querySelector('.compose-card').addEventListener('pointerleave', resetLook);
     toggle.addEventListener('change', resetLook);
     reducedMotion.addEventListener('change', resetLook);
   }
   orb.addEventListener('pointermove', event => {
-    if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch') return;
+    if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons) return;
     const bounds = orb.getBoundingClientRect();
     orb.style.setProperty('--look-x', `${Math.max(-2, Math.min(2, (event.clientX - bounds.left - bounds.width / 2) / 12))}px`);
     orb.style.setProperty('--look-y', `${Math.max(-1.5, Math.min(1.5, (event.clientY - bounds.top - bounds.height / 2) / 18))}px`);
   });
-  orb.addEventListener('pointerleave', () => { orb.style.removeProperty('--look-x'); orb.style.removeProperty('--look-y'); });
+  const resetOrbGaze = () => { orb.style.removeProperty('--look-x'); orb.style.removeProperty('--look-y'); };
+  for (const type of ['pointerleave','pointerdown','pointercancel']) orb.addEventListener(type, resetOrbGaze);
+  toggle.addEventListener('change', resetOrbGaze);
+  reducedMotion.addEventListener('change', resetOrbGaze);
   let previous = '', successTimer, wasWorking = false;
   const sync = () => {
     const working = document.body.classList.contains('companion-working');
