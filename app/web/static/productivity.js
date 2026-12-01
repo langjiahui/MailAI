@@ -127,6 +127,7 @@
         }
       });
     }
+    mailaiKeepDialogOpen(dialog);
     ++modalRevision;
     document
       .querySelector(".search-filter-button")
@@ -1997,6 +1998,7 @@
     };
   }
   async function palette() {
+    if(dialog?.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
     if(paletteBlocked())return;
     // A native close event can arrive after the next keyboard shortcut. Let
     // the old panel finish restoring focus and invalidating its requests first.

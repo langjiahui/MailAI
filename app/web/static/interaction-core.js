@@ -1,4 +1,9 @@
 /* Shared interaction primitives. Loaded before app.js so modal keys are contained. */
+const pendingDialogDismissals = new WeakMap();
+function mailaiKeepDialogOpen(dialog) {
+  pendingDialogDismissals.get(dialog)?.();
+}
+
 // Keep native dialogs in the top layer while they fade, including on WebKit.
 function mailaiDismissDialog(dialog, ...result) {
   if (!dialog?.open || dialog.hasAttribute('data-dialog-exit')) return Promise.resolve(false);
@@ -23,11 +28,12 @@ function mailaiDismissDialog(dialog, ...result) {
     const timeout = setTimeout(complete, animation.effect.getComputedTiming().endTime + 100);
     function cleanup() {
       clearTimeout(timeout);
+      pendingDialogDismissals.delete(dialog);
       dialog.removeEventListener('close', closed);
       reset();
     }
     function complete() {
-      if (!dialog.hasAttribute('data-dialog-exit')) return;
+      if (pendingDialogDismissals.get(dialog) !== closed) return;
       cleanup();
       resolve(dialog.open && finish());
     }
@@ -35,6 +41,7 @@ function mailaiDismissDialog(dialog, ...result) {
       cleanup();
       resolve(false);
     }
+    pendingDialogDismissals.set(dialog, closed);
     dialog.addEventListener('close', closed, {once:true});
     animation.finished.then(complete, complete);
   });
