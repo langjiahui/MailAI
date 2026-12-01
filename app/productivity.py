@@ -136,6 +136,7 @@ def criteria_from_query(query, criteria=None):
         raise ValueError("搜索引号未闭合")
     plain = []
     names = {
+        "with": "correspondent",
         "from": "sender",
         "to": "recipient",
         "subject": "subject",
@@ -205,10 +206,12 @@ def search_conditions(criteria, *, kind='email', date_expr="COALESCE(NULLIF(date
     condition, args = '1=1', []
     after, before = criteria.get('after') or '', criteria.get('before') or ''
     state = criteria.get('state') or ''
+    person = str(criteria.get('correspondent') or '')[:250].strip()
+    exact_address = bool(re.fullmatch(r'[^@\s<>]+@[^@\s<>]+', person))
     alias_matches = {}
     if connection is not None and kind in {'email', 'sent'}:
         from .mail_search import sender_alias_addresses
-        values = list(dict.fromkeys([value for value in [criteria.get('sender'), *criteria.get('terms', [])] if value]))
+        values = list(dict.fromkeys([value for value in [criteria.get('sender'), person if not exact_address else '', *criteria.get('terms', [])] if value]))
         if values:
             alias_matches = dict(zip(values, sender_alias_addresses(connection, values, allow_raw=allow_raw)))
 
@@ -236,6 +239,35 @@ def search_conditions(criteria, *, kind='email', date_expr="COALESCE(NULLIF(date
     recipient = "coalesce(to_addr,'')||' '||coalesce(cc_addr,'')"
     if kind in {'email', 'sent'}:
         recipient += f"||' '||coalesce((SELECT group_concat(value,' ') FROM json_each(CASE WHEN json_valid({recipient_names}) THEN {recipient_names} ELSE '{{}}' END)),'')"
+    if person and kind == 'draft':
+        condition += " AND 0"
+    elif person:
+        # Incoming correspondence is identified by the sender. Only outgoing
+        # mail can match the contact through a To/Cc address.
+        addresses = {person.casefold()} if exact_address else alias_matches.get(person, set())
+        incoming, outgoing = [], []
+        incoming_args, outgoing_args = [], []
+        if not exact_address:
+            pattern = "%" + _like(person.lower()) + "%"
+            incoming.append(f"lower({sender}) LIKE ? ESCAPE '\\'")
+            outgoing.append("lower(coalesce(to_addr,'')||' '||coalesce(cc_addr,'')) LIKE ? ESCAPE '\\'")
+            incoming_args.append(pattern)
+            outgoing_args.append(pattern)
+        if addresses:
+            encoded = json.dumps(sorted(addresses))
+            incoming.append("lower(trim(from_addr)) IN (SELECT value FROM json_each(?))")
+            outgoing.append("EXISTS(SELECT 1 FROM json_each(mailai_recipient_addresses(to_addr,cc_addr)) "
+                            "WHERE value IN (SELECT value FROM json_each(?)))")
+            incoming_args.append(encoded)
+            outgoing_args.append(encoded)
+        if kind == 'email':
+            condition += (" AND status NOT IN ('draft','drafts') AND (CASE WHEN status='sent' OR "
+                          "(trim(from_addr)<>'' AND lower(trim(from_addr))=?) THEN "
+                          + ' OR '.join(outgoing) + " ELSE " + ' OR '.join(incoming) + " END)")
+            args.extend([(config.IMAP_USER or '').strip().lower(), *outgoing_args, *incoming_args])
+        else:
+            condition += " AND (" + ' OR '.join(outgoing) + ")"
+            args.extend(outgoing_args)
     expressions = {
         "sender": sender,
         "recipient": recipient,

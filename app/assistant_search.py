@@ -5,7 +5,7 @@ from datetime import datetime
 from . import db, config, productivity
 
 ACTIONS = {'exclude_results','relax_dates','relax_keywords','set_sender','set_keywords','refine_filters','clear_unread','clear_attachment','show_results','summarize_results','undo','retry'}
-FIELDS = ('sender','recipient','subject','filename','after','before','mailbox','state','category','has_attachment','unread')
+FIELDS = ('correspondent','sender','recipient','subject','filename','after','before','mailbox','state','category','has_attachment','unread')
 
 
 def checked_criteria(value):
@@ -115,6 +115,11 @@ def prepare(run_id, conversation_id, action='', value=''):
         if parsed['criteria'].get('after') or parsed['criteria'].get('before'):
             criteria.pop('after',None)
             criteria.pop('before',None)
+        if parsed['criteria'].get('correspondent'):
+            for field in ('sender','recipient'):
+                criteria.pop(field, None)
+        elif parsed['criteria'].get('sender') or parsed['criteria'].get('recipient'):
+            criteria.pop('correspondent', None)
         criteria.update({key:parsed['criteria'][key] for key in FIELDS if parsed['criteria'].get(key)})
     elif action == 'relax_keywords':
         if criteria.get('subject'):
@@ -127,6 +132,7 @@ def prepare(run_id, conversation_id, action='', value=''):
         if not value or len(value)>250:
             raise ValueError('请输入姓名、邮箱或一个主题关键词（最多250字）')
         if action == 'set_sender':
+            criteria.pop('correspondent', None)
             criteria['sender'] = value
         else:
             criteria.pop('subject',None)

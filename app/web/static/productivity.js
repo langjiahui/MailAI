@@ -399,6 +399,7 @@
           </div>
           <div class="advanced-search-checks"><label><input type="checkbox" id="productivity-all-accounts"><span data-i18n="ui.8d1630336cbf">搜索所有可见账号</span></label><label><input type="checkbox" data-criterion="has_attachment"><span data-i18n="ui.184ea93ac496">有附件</span></label><label><input type="checkbox" data-criterion="unread"><span data-i18n="ui.975b35e1ec59">仅未读</span></label></div>
           <details class="advanced-search-more"><summary data-i18n="search.more">更多筛选</summary><div class="productivity-grid">
+            <label><span data-i18n="searchLoop.correspondent">往来联系人</span><input data-criterion="correspondent" maxlength="250"></label>
             <label><span data-i18n="ui.04229dd66789">AI 分类</span><input data-criterion="category" placeholder="例如 订阅推送、项目工作" data-i18n-placeholder="ui.6b2603525721"></label>
             <label><span data-i18n="ui.d5e74de3449e">处理状态</span><select data-criterion="state"><option value="" data-i18n="ui.f203d577d142">不限</option>${Object.entries(labels).map(([k,v])=>`<option value="${k}" data-i18n="${mailaiUICopyKeys.get(mailaiCopySource(v))}">${v}</option>`).join('')}<option value="due" data-i18n="ui.dcaf2b13ca8f">等待反馈已到期</option><option value="focus" data-i18n="ui.17cf368141bb">重点邮件</option></select></label>
           </div><p class="productivity-hint" data-i18n="search.receivedFilters">分类和处理状态用于已同步邮件；本地发件记录和草稿不会匹配这些条件。</p></details>
@@ -428,7 +429,7 @@
       else if (value !== undefined) node.value = value;
     });
     allControl.checked = allAccounts ?? Boolean(seed.all_accounts);
-    form.querySelector('.advanced-search-more').open = Boolean(seed.state || seed.category);
+    form.querySelector('.advanced-search-more').open = Boolean(seed.correspondent || seed.state || seed.category);
     const working = value => {
       submit.disabled = value;
       host.setAttribute('aria-busy', String(value));
@@ -442,7 +443,7 @@
       const chips = dialog.querySelector('[data-search-applied]'); chips.replaceChildren();
       const mailboxLabel = form.querySelector(`[data-criterion="mailbox"] option[value="${effective.mailbox || 'all'}"]`)?.textContent || '';
       const entries = [[mailaiText('邮件范围'),mailboxLabel], [mailaiText('邮箱'),all ? mailaiText('所有可见账号') : (_systemConfig?.accounts?.find(a=>a.id===account)?.user || mailaiText('当前邮箱'))]];
-      for (const [key,label] of [['text',mailaiText('关键词')],['sender',mailaiText('发件人')],['recipient',mailaiText('收件人 / 抄送')],['subject',mailaiText('主题')],['filename',mailaiText('附件名称或类型')],['after',mailaiText('开始日期')],['before',mailaiText('结束日期')],['category',mailaiText('AI 分类')],['state',mailaiText('处理状态')]]) {
+      for (const [key,label] of [['text',mailaiText('关键词')],['correspondent',mailaiText('往来联系人')],['sender',mailaiText('发件人')],['recipient',mailaiText('收件人 / 抄送')],['subject',mailaiText('主题')],['filename',mailaiText('附件名称或类型')],['after',mailaiText('开始日期')],['before',mailaiText('结束日期')],['category',mailaiText('AI 分类')],['state',mailaiText('处理状态')]]) {
         if (effective[key]) entries.push([label,key==='state' ? form.querySelector(`[data-criterion="state"] option[value="${effective[key]}"]`)?.textContent || effective[key] : effective[key]]);
       }
       if (effective.has_attachment) entries.push(['',mailaiText('有附件')]);

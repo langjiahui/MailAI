@@ -169,7 +169,12 @@
     if(!entry){entry={key,query:q,owner:owner(),pages:new Map(),cursors:new Map([[0,'']]),scroll:0};entries.set(key,entry);}
     const old=current?.key===key && entry.data;
     if(old && entry.invalid && !force && !fromStart){await refreshWindow(entry,key,nav);finishMailboxTransition(nav);return requireFresh ? !entry.invalid : true;}
-    if(!old && !silent)document.getElementById('email-list').innerHTML=skeletonRows();
+    if(!old && !silent){
+      // A background filter refresh may run while the placeholder is visible.
+      // Its scroll position no longer belongs to the cached view we just left.
+      current=null;
+      document.getElementById('email-list').innerHTML=skeletonRows();
+    }
     try {
       if(!entry.pending || entry.controller.signal.aborted){
         const controller=new AbortController();

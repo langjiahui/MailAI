@@ -11,7 +11,7 @@ from calendar import monthrange
 
 _FIELDS = {
     '发件人': 'from', '发送人': 'from', '寄件人': 'from',
-    '收件人': 'to', '接收人': 'to', '抄送': 'to',
+    '往来联系人': 'with', '收件人': 'to', '接收人': 'to', '抄送': 'to',
     '主题': 'subject', '标题': 'subject',
     '附件名': 'filename', '附件名称': 'filename', '文件名': 'filename',
     '开始日期': 'after', '结束日期': 'before', '邮件范围':'in', '处理状态':'state', '分类':'category',
@@ -69,6 +69,18 @@ _PERSON_QUERY = re.compile(
     rf'|{_SEND_VERB}(?:{_WHICH_MAIL}|{_COUNT_MAIL}|(?={_MAIL})))'
     rf'{_PERSON_END}'
 )
+_EXCHANGE_QUANTITY = rf'(?:{_ASK_AMOUNT})?(?:有过|有)?(?:{_COUNT_MAIL}|{_WHICH_MAIL}|{_MAIL_QUANTITY})?'
+_CORRESPONDENCE = re.compile(
+    rf'^(?:(?:我)?(?:和|与|跟))?\s*(?P<name>{_PERSON})(?:和我|与我|跟我)?'
+    rf'(?:之间)?(?P<period>{_DATES})?的?{_EXCHANGE_QUANTITY}(?:邮件)?(?:往来|来往)过?的?{_EXCHANGE_QUANTITY}'
+    rf'(?P<filters>{_TRAILING_FILTERS})(?:的?{_MAIL})?{_MAIL_TAIL}$')
+
+
+def _ambiguous_correspondent(name):
+    return bool(_UNSUPPORTED_PERSON.search(name) or name in {'我','他','她','对方','谁','他们','她们'}
+                or re.search(r'^(?:总结|分析|关于|不是|除了|排除)', name))
+
+
 _INITIAL_PERSON = re.compile(
     rf'^(?P<role>来自|发给|发送给|寄给)\s*(?P<name>{_PERSON}){_PERSON_END}'
 )
@@ -124,6 +136,13 @@ def _person_parts(text):
     clause = text[initial_period.end():] if initial_period else text
     clause = re.sub(rf'^{_MAIL_QUANTITY}(?:的)?\s*(?=\S)', '', clause)
     clause = re.sub(r'^有没有', '', clause)
+    correspondence = _CORRESPONDENCE.fullmatch(clause)
+    if correspondence and not _ambiguous_correspondent(correspondence['name']):
+        parts = ['with:' + shlex.quote(correspondence['name'])]
+        if initial_period or correspondence['period']:
+            parts.append(initial_period[1] if initial_period else correspondence['period'])
+        parts.extend(re.findall(rf'{_ATTACHMENT}|{_UNREAD}', correspondence['filters']))
+        return ' '.join(parts)
     clause = re.sub(r'^(?:我)?收到(?:过|的)?(?=.+(?:发|寄))', '', clause)
     if not _RECEIVE_PERSON.match(clause) and not re.search(r'发|寄', clause):
         clause = re.sub(r'^(?:我)?收到(?:过)?(?=.+的(?:邮件|信件))', '来自', clause)
@@ -172,12 +191,15 @@ def needs_person_clarification(query):
     command = search_prefix(query)
     text = query[command.end():] if command else query
     text = re.sub(r'["“‘][^"”’]*["”’]|\'[^\']*\'|[\w.+%-]+@[a-zA-Z0-9.-]+', '名', text, flags=re.ASCII)
-    named = re.match(r'^(?:发件人|发送人|寄件人|收件人|接收人|from|to)\s*(?:是|为|[:：])?\s*([^\s,，;；]+)', text, re.I)
+    named = re.match(r'^(?:往来联系人|发件人|发送人|寄件人|收件人|接收人|with|from|to)\s*(?:是|为|[:：])?\s*([^\s,，;；]+)', text, re.I)
     if named and _UNSUPPORTED_PERSON.search(named[1]):
         return True
     text = _mail_question_clause(text.rstrip('。！？!?'))
-    if re.fullmatch(r'(?:我和)?[^，。？！\s:：]{1,32}的往来邮件', text):
-        return True
+    correspondence_text = re.sub(rf'^(?:{_DATES})(?:的)?\s*', '', text)
+    correspondence_text = re.sub(rf'^{_MAIL_QUANTITY}(?:的)?', '', correspondence_text)
+    correspondence = _CORRESPONDENCE.fullmatch(correspondence_text)
+    if correspondence:
+        return _ambiguous_correspondent(correspondence['name'])
     match = _RECEIVE_PERSON.match(text) or _GIVE_PERSON.match(text) or _INITIAL_PERSON.match(text) or _PERSON_QUERY.match(text)
     return bool(match and any(_UNSUPPORTED_PERSON.search(value) or value in {'他','她','对方','他们','她们','谁'}
                               for value in match.groupdict().values() if value))
@@ -376,7 +398,7 @@ def expand_natural_query(query, *, today=None):
         start, end = _period_bounds(match[1], today)
         return ' '.join(f'{key}:{day.isoformat()}' for key, day in [('after',start),('before',end)] if day)
     text = re.sub(r'(?<!\S)(' + _DATES + r')(?:的?(?:邮件|信件))?(?!\S)', period, text)
-    if unwrapped and not re.search(r'(?<!\S)(?:from|to|subject|filename|after|before|in|state|category|has|is):', text):
+    if unwrapped and not re.search(r'(?<!\S)(?:with|from|to|subject|filename|after|before|in|state|category|has|is):', text):
         return original
     for index, value in enumerate(protected):
         # A placeholder inserted into a field can acquire shell quoting; strip
@@ -390,7 +412,7 @@ def interpret_query(query):
     from .productivity import normalize_search_criteria
     query = str(query or '')[:1000].strip()
     expanded = expand_natural_query(query)
-    explicit = re.search(r'(?<!\S)(?:from|to|subject|filename|after|before|in|state|category|has|is):', query, re.I)
+    explicit = re.search(r'(?<!\S)(?:with|from|to|subject|filename|after|before|in|state|category|has|is):', query, re.I)
     # Ordinary prose, apostrophes and punctuation keep their keyword meaning.
     if expanded == query and not explicit and not re.search(r'(?:^|\s)["\']', query):
         criteria = {'query':query,'text':query,'terms':query.split()[:12]}
@@ -402,7 +424,7 @@ def interpret_query(query):
 def describe_criteria(criteria):
     """Format validated fields for the search box and its removable chips."""
     tokens = []
-    names = {'sender':'from','recipient':'to','subject':'subject','filename':'filename',
+    names = {'correspondent':'with','sender':'from','recipient':'to','subject':'subject','filename':'filename',
              'after':'after','before':'before','mailbox':'in','state':'state','category':'category'}
     for field, operator in names.items():
         if criteria.get(field):
@@ -413,7 +435,7 @@ def describe_criteria(criteria):
     structured = bool(tokens)
     if criteria.get('terms'):
         tokens.append({'field':'text','value':criteria['text'],'canonical':' '.join(shlex.quote(term) for term in criteria['terms'])})
-    display_fields = {'sender':'发件人是','recipient':'收件人是','subject':'主题包含','filename':'附件名包含',
+    display_fields = {'correspondent':'往来联系人是','sender':'发件人是','recipient':'收件人是','subject':'主题包含','filename':'附件名包含',
                       'after':'开始日期是','before':'结束日期是','mailbox':'邮件范围是','state':'处理状态是','category':'分类是'}
     for token in tokens:
         field, value = token['field'], token['value']

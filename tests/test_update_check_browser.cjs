@@ -133,6 +133,7 @@ const {chromium,webkit}=require('playwright');
   await install.click();await page.waitForFunction(()=>document.getElementById('btn-install-update').textContent==='Reopen Installer');
   assert.equal(installs,2,'A canceled system installer can be reopened without downloading again');
   await page.keyboard.press('Escape');
+  await page.locator('#update-dialog').waitFor({state:'hidden',timeout:1500});
   macApp=true;task={status:'idle',phase:'idle',running:false};
   await page.evaluate(()=>localStorage.removeItem('mailai-update-deferred'));
   await page.evaluate(()=>checkForAppUpdate(false));

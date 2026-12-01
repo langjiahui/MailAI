@@ -110,7 +110,7 @@ def should_project_answer(payload, context, run, sources, answer, fallback):
     if reference_list or re.search(r'(?:邮件|邮箱)列表(?:里|中)?(?:显示|展示|列出|查看)|'
                                    r'(?:显示|展示|列出)在(?:邮件|邮箱)列表', text):
         return True
-    if not search_prefix(question) and re.search(r'(?:来信|邮件|信件)(?:了)?[吗嘛]$', text):
+    if not search_prefix(question) and re.search(r'(?:来信|邮件|信件|往来|来往)(?:了)?[吗嘛]$', text):
         return False
     if payload.search_action == 'clear_attachment':
         return True
@@ -136,8 +136,8 @@ def should_project_answer(payload, context, run, sources, answer, fallback):
         r'e-?mails?|messages?|inbox|attachments?', text):
         return True
     return bool(re.search(r'哪些(?:邮件|是)|哪(?:几|一)?封|列出来|筛出来|找出来', text) or exact and re.search(
-        r'(?:都?有哪些|邮件|信件|来信|未读|附件|发的|发来的|收件箱)(?:呢|吧|吗)?$|'
-        r'^(?:from|to|subject|is|has|after|before|发件人|主题)[:：]', question.strip().rstrip('。！？?!'), re.I))
+        r'(?:都?有哪些|邮件|信件|来信|未读|附件|发的|发来的|收件箱|邮件往来|邮件来往)(?:呢|吧|吗)?$|'
+        r'^(?:with|from|to|subject|is|has|after|before|往来联系人|发件人|主题)[:：]', question.strip().rstrip('。！？?!'), re.I))
 
 
 def _recent_ids(conversation_id):
@@ -258,7 +258,7 @@ def resolve(payload):
             scope = interpret_mailbox_query(named_summary[1])['criteria']
         except ValueError:
             scope = {}
-        if ((scope.get('sender') or scope.get('recipient')) and not scope.get('terms')
+        if ((scope.get('correspondent') or scope.get('sender') or scope.get('recipient')) and not scope.get('terms')
                 and not needs_person_clarification(named_summary[1]) and scope.get('mailbox') not in {'sent','drafts'}):
             return payload.model_copy(update={**update, 'email_ids':None, 'history':[]}), {
                 'intent':'search','email_ids':None, 'summary_scope':{'criteria':scope,'exclude_ids':[], 'root_question':payload.question}}

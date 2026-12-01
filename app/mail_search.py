@@ -58,7 +58,15 @@ def sender_alias_addresses(connection, terms, *, allow_raw=True):
     return matches
 
 
+def _recipient_addresses(to_addr, cc_addr):
+    import json
+    from email.utils import getaddresses
+    return json.dumps([addr.strip().casefold() for _, addr in
+                       getaddresses([(to_addr or '').replace(';', ','), (cc_addr or '').replace(';', ',')]) if addr])
+
+
 def register(connection):
+    connection.create_function('mailai_recipient_addresses', 2, _recipient_addresses)
     from .pinyin_search import aliases, body_aliases
     try:
         connection.create_function('mailai_pinyin', 1, aliases, deterministic=True)

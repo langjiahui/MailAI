@@ -199,6 +199,40 @@ def main():
                 assert 'total_matches' not in run_meta
                 following = ask('只看有附件的',run_meta['id'])['search']
                 assert following['handoff']['all_accounts']==everyone and following['handoff']['criteria']=={**expected,'has_attachment':True}
+        # A correspondent spans received and sent mail, even when the sent header
+        # only has an address. Compare the actual mailbox rows with the chat result.
+        from app.mail_list import page
+        with db.conn() as c:
+            received = {row[0] for row in c.execute("SELECT id FROM emails WHERE from_addr='fang@example.test'")}
+        def add(uid, sender, to, cc='', status='inbox', **extra):
+            return db.upsert_email(dict(uid=uid, from_addr=sender, to_addr=to, cc_addr=cc,
+                status=status, subject='往来查询验证', date='2026-11-01', **extra))
+        def ask_correspondence(question, previous=''):
+            nonlocal stream
+            stream = assistant.api_assistant_ask_stream(AssistantRequest(question=question, conversation_id=conv,
+                search_mode=bool(previous), search_run_id=previous))
+            events = asyncio.run(collect())
+            assert events[-1]['type']=='done', events[-1]
+            return (next(e['search'] for e in reversed(events) if e['type']=='search'), events[-1]['auto_filter'])
+        owner, fang = 'loop@example.test', 'fang@example.test'
+        sent_to = add(8001, owner, fang, status='sent')
+        sent_cc = add(8002, owner, 'li@example.test', cc=fang, status='sent', attachments=[{'name':'合同.pdf'}])
+        add(8003, 'li@example.test', owner, cc=fang, body_text='方君')
+        add(8004, owner, 'notfang@example.test', status='sent')
+        add(8005, owner, fang, status='draft')
+        for wording in ('查找方君来往的邮件', '我和方君的往来邮件', '把方君与我之间的邮件往来列出来',
+                        '和方君有过哪些邮件往来', '查找我和fang@example.test的往来邮件'):
+            run, deliver = ask_correspondence(wording)
+            assert deliver and run['conditions'][0]['field']=='correspondent', wording
+            listing = page({'assistant_query':run['list_query']})
+            assert listing['total']==run['total_matches']==47, wording
+            assert {row['id'] for row in listing['items']} == received | {sent_to, sent_cc}, wording
+        count, deliver = ask_correspondence('我和方君一共有多少封往来邮件')
+        assert count['total_matches']==47 and not deliver
+        filtered, deliver = ask_correspondence('只看有附件的',count['id'])
+        assert deliver and filtered['total_matches']==1
+        assert [row['id'] for row in page({'assistant_query':filtered['list_query']})['items']]==[sent_cc]
+        assert ask('我和方君或李明的往来邮件')['search']['clarification']
         rows = exact['sources']
         tail = rows[-1]
         middle, more = assistant_search.more_results(exact_run['id'], tail['date'], tail['id'])

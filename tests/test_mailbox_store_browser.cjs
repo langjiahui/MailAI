@@ -32,7 +32,16 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   const selected=await page.evaluate(()=>selectedEmailId);
   await page.locator('#email-list').evaluate(node=>node.scrollTop=1200);
   const scroll=await page.locator('#email-list').evaluate(node=>node.scrollTop);
-  await page.evaluate(id=>openAccountMailbox(id,'local_archive'),work.id);
+  // Reapply filters while the archive is loading, as a concurrent tag refresh does.
+  let releaseArchive;
+  const archiveHeld=new Promise(resolve=>{releaseArchive=resolve;});
+  const archiveRequest=url=>url.pathname==='/api/mailbox/list' && JSON.parse(url.searchParams.get('filters')).status==='local_archive';
+  await page.route(archiveRequest,async route=>{await archiveHeld;await route.continue();},{times:1});
+  const requested=page.waitForRequest(request=>archiveRequest(new URL(request.url())));
+  const archive=page.evaluate(id=>openAccountMailbox(id,'local_archive'),work.id);
+  await requested;
+  try {await page.evaluate(()=>applyFilters());} finally {releaseArchive();}
+  await archive;
   await overlay.waitFor({state:'hidden'});assert.equal(await page.locator('#email-list .email-item').count(),1);
   const before=requests;
   await page.evaluate(id=>openAccountMailbox(id,'inbox'),work.id);

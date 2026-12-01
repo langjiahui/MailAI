@@ -1,5 +1,6 @@
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
+  "searchLoop.correspondent": ["往来联系人", "Correspondent"],
   "searchLoop.invalidDates": ["开始日期不能晚于结束日期。", "The start date must be on or before the end date."],
   "searchLoop.invalidDays": ["请输入 1 至 3660 天以内的时间范围。", "Enter a time range from 1 to 3,660 days."],
   "searchLoop.invalidMonth": ["月份无效，请核对年月。", "Invalid month. Check the year and month."],

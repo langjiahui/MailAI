@@ -10,6 +10,9 @@
   html.integrated-workspace:not(.desktop-native-window):has(.layout:is(.sidebar-compact,.sidebar-resize-preview)) {
     --mac-brand-width:calc(max(180px,var(--mac-sidebar-width)) + var(--workspace-list-inset) - 28px);
   }
+  html.macos-native-window[data-theme]:has(.layout:is(.sidebar-compact,.sidebar-resize-preview)) body .topbar .brand {
+    min-width:max-content;
+  }
   .layout:is(.sidebar-compact,.sidebar-resize-preview) { position:relative; }
   .layout.sidebar-compact:not(.sidebar-resize-preview) > .sidebar { display:none; }
   .layout:is(.sidebar-compact,.sidebar-resize-preview) > #mailbox-rail {

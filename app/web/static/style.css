@@ -3172,6 +3172,17 @@ body:has(#app-preloader:not(.handoff-active):not(.leaving)) #assistant-orb { opa
 .preloader-frame[data-startup-pane="sidebar"] .preloader-skeleton-row i { width:15px; height:15px; }
 .preloader-frame[data-startup-pane="sidebar"] .preloader-skeleton-row b { left:26px; width:43%; }
 .preloader-frame[data-startup-pane="sidebar"] .preloader-skeleton-row em { display:none; }
+.preloader-rail-mark,
+.preloader-frame[data-startup-compact] .preloader-skeleton-row,
+.preloader-frame[data-startup-compact]::before { display:none; }
+.preloader-frame[data-startup-compact]::after {
+  content:''; position:absolute; inset:14px 0 14px auto; width:1px;
+  background:linear-gradient(transparent,currentColor 20%,currentColor 80%,transparent);
+}
+.preloader-frame[data-startup-compact] .preloader-rail-mark:not([hidden]) {
+  display:block; position:absolute; left:50%; transform:translate(-50%,-50%);
+  width:21px; height:21px; border-radius:6px; background:currentColor; opacity:.65;
+}
 .preloader-frame[data-startup-pane="reading-pane"] .preloader-skeleton-row { height:37px; opacity:.28; }
 .preloader-frame[data-startup-pane="reading-pane"] .preloader-skeleton-row i { display:none; }
 .preloader-frame[data-startup-pane="reading-pane"] .preloader-skeleton-row b { left:0; width:72%; height:5px; }
