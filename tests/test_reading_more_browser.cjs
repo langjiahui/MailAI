@@ -10,9 +10,28 @@ const {chromium, webkit} = require('playwright');
     await page.goto(process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18795/?shell=macos');
     await page.locator('#app-preloader').waitFor({state:'detached'});
     await page.evaluate(async () => { await initialLoad; setI18nLanguage('zh-CN'); });
-    await page.locator('.email-item').first().click();
+    await page.locator('.email-item[data-id="3"]').first().click();
     const trigger = page.locator('.reading-more-actions>summary'), panel = page.locator('.reading-more-panel');
     await trigger.waitFor();
+    await page.setViewportSize({width:390,height:700});
+    const summary = panel.locator('[data-summary-toggle]');
+    await summary.waitFor({state:'attached'});
+    const compact = await page.locator('.reading-header').evaluate(node => {
+      const controls = node.querySelectorAll('[data-mail-action="reply"],[data-reading-action="ask"],.reading-more-actions>summary');
+      const center = [...controls].map(control => {
+        const rect = control.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      });
+      return {center, bodyTop:document.querySelector('.email-body').getBoundingClientRect().top};
+    });
+    assert(Math.max(...compact.center) - Math.min(...compact.center) < 5, JSON.stringify(compact));
+    assert(compact.bodyTop < 490, 'Ordinary mail shows several lines of body text in a 390 × 700 window');
+    await trigger.click();
+    await summary.click();
+    assert.equal(await summary.getAttribute('aria-expanded'),'true');
+    assert(await trigger.evaluate(n=>document.activeElement===n));
+    await trigger.click();
+    await summary.click();
     for (const language of ['zh-CN','en']) {
       await page.evaluate(language => setI18nLanguage(language), language);
       for (const mode of ['light','dark']) for (const theme of ['', 'theme_monochrome','theme_baowu']) for (const width of [390,900,1920]) {
@@ -87,6 +106,18 @@ const {chromium, webkit} = require('playwright');
     await first.evaluate(n=>n.disabled=true);await trigger.focus();await page.keyboard.press('Home');
     assert(!(await first.evaluate(n=>document.activeElement===n)),'Keyboard navigation skips disabled actions');
     await first.evaluate(n=>n.disabled=false);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width:390,height:700});
+    await page.route(/\/api\/emails\/3$/, async route => {
+      const received = await route.fetch();
+      await route.fulfill({json:{...await received.json(), verdict:'phishing',score:91,processing_complete:1,reviewed:false,feedback:''}});
+    });
+    await page.evaluate(()=>selectEmail(3));
+    const warning = page.locator('.phishing-alert-banner');
+    await warning.waitFor({state:'visible'});
+    assert(await warning.locator('.phishing-alert-copy small').isVisible(),'Narrow reading retains the high-risk warning and guidance');
+    await warning.click();
+    await page.locator('#security-analysis-panel').waitFor({state:'visible'});
     assert.deepEqual(errors,[]);
     console.log('PASS reading More: 36 theme/language/width combinations, compact rows and faded dividers, desktop fit, zoom/resize, keyboard navigation and dismissal');
   } finally { await browser.close(); }

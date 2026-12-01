@@ -1473,12 +1473,24 @@
       }
     };
     const toolbar = document.querySelector(".compose-toolbar-actions");
+    const formatToggle = document.getElementById("btn-compose-format");
+    const formatTools = document.getElementById("compose-format-tools");
+    function setFormatOpen(open) {
+      formatToggle.setAttribute("aria-expanded", String(open));
+      formatTools.hidden = !open;
+    }
+    formatToggle.onpointerdown = rememberComposeSelection;
+    formatToggle.onclick = event => {
+      const open = formatTools.hidden;
+      setFormatOpen(open);
+      if (open && event.detail === 0) document.getElementById("compose-block-format").focus();
+    };
     const tpl = document.createElement("button");
     tpl.type = "button";
     tpl.className = "compose-tool-labeled";
     mailaiBindUI(tpl, "textContent", () => (mailaiText("模板")));
     tpl.onclick = templates;
-    toolbar.prepend(tpl);
+    toolbar.querySelector("#btn-compose-guard").after(tpl);
     const phrase = document.createElement("button");
     phrase.type = "button";
     phrase.className = "compose-tool-labeled";
@@ -1570,6 +1582,7 @@
     };
     window.mailaiProductivityComposeReset = (seed = {}) => {
       restore();
+      setFormatOpen(false);
       document.getElementById('productivity-undo-polish')?.setAttribute('hidden','');
       const expand=tools.querySelector('[data-productivity-action=expand]'); mailaiBindUI(expand, "textContent", () => (mailaiText('展开'))); expand.setAttribute('aria-pressed','false');
       followDays.value = String(seed.followup_days || 0);
@@ -2061,7 +2074,7 @@
         item('scheduled',mailaiText('定时发送'),scheduled,'','scheduled send'),
         item('contacts',mailaiText('联系人'),()=>openContactCenter(),'btn-contacts','contact tongxunlu'),
         item('contact-import',mailaiText('通讯录互导'),contacts,'','import export contacts'),
-        item('sync',mailaiText('同步邮件'),()=>document.getElementById('btn-poll').click(),'btn-poll','sync tongbu'),
+        item('sync',mailaiText('同步邮件'),()=>syncActiveMailbox(),'btn-poll','sync tongbu'),
         item('settings',mailaiText('设置'),()=>{showSystemView('preferences');document.querySelector('[data-system-tab=preferences]')?.focus();},'btn-preferences','settings preferences shezhi',false),
       ];
       if(ctx){

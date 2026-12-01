@@ -6,7 +6,8 @@ const {chromium,webkit} = require('playwright');
 (async()=>{
   const browser = await (process.env.MAILAI_BROWSER==='webkit'?webkit:chromium).launch({headless:true});
   try {
-    const page=await browser.newPage({viewport:{width:1440,height:960}}), errors=[];
+    const context = await browser.newContext({viewport:{width:1440,height:960}});
+    const page = await context.newPage(), errors = [];
     page.on('pageerror',error=>errors.push(error.message));
     await page.goto(process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18795/');
     await page.locator('#app-preloader').waitFor({state:'detached'});
@@ -153,7 +154,22 @@ const {chromium,webkit} = require('playwright');
         }
       }
     }
-    await page.evaluate(()=>applyTheme('light'));
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const switchingContrast = await page.evaluate(async () => {
+      const compose = document.getElementById('btn-compose');
+      const results = [];
+      for (const mode of ['dark','light']) {
+        applyTheme(mode);
+        for (let frame = 0; frame < 10; frame++) {
+          const style = getComputedStyle(compose);
+          results.push(rewardThemeContrast(style.color,style.backgroundColor));
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+      }
+      return Math.min(...results);
+    });
+    assert(switchingContrast >= 4.5, `Compose remains readable while changing brightness (${switchingContrast})`);
+    await page.emulateMedia({reducedMotion:'reduce'});
     await dialog.locator('.pet-journal-body').evaluate(node=>node.scrollTop=0);
     await page.screenshot({path:'/tmp/mailai-theme-baowu-shop.png'});
     await page.keyboard.press('Escape');
@@ -202,6 +218,156 @@ const {chromium,webkit} = require('playwright');
       await page.evaluate(mode=>applyTheme(mode),mode);
       assert.deepEqual(await snapshot(),defaults[mode],`Default ${mode} theme must fully restore its materials`);
     }
+    await page.evaluate(() => mailaiPet.openThemes());
+    const look = [['frame','stamp_edge',80],['typeface','letterpress',120],['pointer','ink_ripple',100]];
+    const wallet = async () => (await page.evaluate(() => api('/api/companion/growth'))).stamps;
+    const initialStamps = await wallet();
+    let spent = 0;
+    for (const [slot,id,price] of look) {
+      await dialog.locator(`[data-pet-decor="${id}"]`).click();
+      if (slot !== 'pointer') assert.equal(await dialog.locator('.pet-decor-letter').getAttribute('data-'+slot), id);
+      assert.equal(await page.locator('html').getAttribute('data-'+slot), null, 'Preview is local to the sample');
+      if (slot === 'pointer') {
+        const pressSample = dialog.locator('[data-pet-press-sample]');
+        await pressSample.focus();
+        await page.keyboard.press('Enter');
+        await dialog.locator('[data-paper-press="shade"]').waitFor();
+        assert.equal(await pressSample.evaluate(node => node.getAnimations().length), 0);
+        await page.locator('dialog .workspace-paper-shade').waitFor({state:'detached'});
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        await page.waitForFunction(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+        await pressSample.focus();
+        await page.keyboard.press('Enter');
+        await dialog.locator('[data-paper-press="button"]').waitFor();
+        await dialog.locator('[data-paper-press]').waitFor({state:'detached'});
+      }
+      assert.equal(await wallet(), initialStamps-spent);
+      await dialog.locator(`[data-pet-buy="${id}"]`).click();
+      await page.waitForFunction(([slot,id]) => document.documentElement.dataset[slot] === id, [slot,id]);
+      spent += price;
+      assert.equal(await wallet(), initialStamps-spent);
+    }
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.pointer === 'ink_ripple');
+    assert.match(await page.locator('#list-title').evaluate(n => getComputedStyle(n).fontFamily), /Songti/);
+    async function checkPress(control, mode) {
+      await control.hover();
+      await page.mouse.down();
+      try {
+        assert.equal(await control.getAttribute('data-paper-press'), mode);
+        const reified = await control.evaluate((node, mode) => {
+          const target = mode === 'icon' ? node.querySelector('svg') : node;
+          const animations = target.getAnimations().filter(animation =>
+            animation.effect.getTiming().duration === 60 &&
+            animation.effect.getKeyframes().some(keyframe => keyframe.translate)
+          );
+          return {motion:animations.length, buttonTranslate:getComputedStyle(node).translate};
+        }, mode);
+        assert.equal(reified.motion, mode === 'shade' ? 0 : 1);
+        if (mode !== 'button') assert.equal(reified.buttonTranslate, 'none');
+        if (mode === 'shade') assert.equal(await page.locator('.workspace-paper-shade').count(), 1);
+      } finally { await page.mouse.up(); }
+      await page.locator('[data-paper-press]').waitFor({state:'detached'});
+    }
+    await checkPress(page.locator('#btn-poll'), 'icon');
+    const mail = page.locator('.email-item').first();
+    await checkPress(mail, 'shade');
+    const subject = page.locator('#reading-content .reading-subject');
+    await subject.waitFor();
+    assert.match(await subject.evaluate(n => getComputedStyle(n).fontFamily), /Songti/);
+    await checkPress(page.locator('#btn-compose'), 'button');
+    await page.locator('#compose-subject').waitFor();
+    assert.match(await page.locator('#compose-subject').evaluate(n => getComputedStyle(n).fontFamily), /Songti/);
+    await page.locator('#compose-subject').click();
+    assert.equal(await page.locator('[data-paper-press]').count(), 0, 'Typing fields stay quiet');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#reading-pane').evaluate(n => getComputedStyle(n).borderImageSource), 'none');
+    const hasLetterhead = () => subject.evaluate(n => getComputedStyle(n,'::after').maskImage.includes('letterhead-hills.svg'));
+    assert(await hasLetterhead());
+    const readSun = locator => locator.evaluate(node => {
+      const style = getComputedStyle(node,'::after');
+      return ['x','y','opacity'].map(part => parseFloat(style.getPropertyValue('--letterhead-sun-'+part)));
+    });
+    const showSunAt = async hour => {
+      await page.clock.setFixedTime(new Date(2026,5,15,hour));
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      return readSun(subject);
+    };
+    const actualTime = new Date();
+    const morningSun = await showSunAt(7);
+    const noonSun = await showSunAt(12);
+    const eveningSun = await showSunAt(17);
+    const nightSun = await showSunAt(21);
+    assert(morningSun[0] < noonSun[0] && noonSun[0] < eveningSun[0], 'The sun travels east to west');
+    assert(noonSun[1] < morningSun[1] && noonSun[1] < eveningSun[1], 'It is highest at noon');
+    assert(morningSun[2] > 0 && noonSun[2] > 0 && eveningSun[2] > 0);
+    assert.equal(nightSun[2], 0);
+    assert(await hasLetterhead(), 'The mountain and water remain visible at night');
+    assert.equal(await subject.evaluate(n => getComputedStyle(n).fontWeight), '500');
+    await page.setViewportSize({width:390,height:844});
+    assert(await hasLetterhead(), 'The compact reader uses the same letterhead');
+    if (browser.browserType().name() === 'chromium') {
+      for (const colorScheme of ['light','dark']) {
+        await page.emulateMedia({forcedColors:'active',colorScheme});
+        assert(await hasLetterhead());
+        assert(await subject.evaluate(node => {
+          const canvas = document.createElement('span');
+          canvas.style.backgroundColor = 'Canvas';
+          document.body.append(canvas);
+          const distinct = getComputedStyle(node,'::after').backgroundColor !== getComputedStyle(canvas).backgroundColor;
+          canvas.remove();
+          return distinct;
+        }), `The letterhead stays visible in forced colors (${colorScheme})`);
+      }
+      await page.emulateMedia({forcedColors:'none',colorScheme:null});
+    }
+    await page.evaluate(() => mailaiPet.openThemes());
+    await dialog.locator('[data-pet-decor="stamp_edge"]').click();
+    const mountainSample = dialog.locator('.pet-decor-letter h4');
+    assert.deepEqual(await readSun(mountainSample), nightSun, 'The sample shares the reader clock');
+    const updatedSun = await showSunAt(12);
+    assert.deepEqual(await readSun(mountainSample), updatedSun);
+    await page.clock.setFixedTime(actualTime);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await other.waitForFunction(() => document.documentElement.dataset.pointer === 'ink_ripple');
+    await other.evaluate(() => mailaiPet.openThemes());
+    for (const [slot,id] of look) {
+      await dialog.locator(`[data-pet-decor="${id}"]`).click();
+      const sample = dialog.locator('.pet-decor-letter');
+      assert.equal(await sample.getAttribute('data-frame'), slot === 'frame' ? id : '');
+      assert.equal(await sample.getAttribute('data-typeface'), slot === 'typeface' ? id : '');
+      assert.equal(await sample.locator('[data-pet-press-sample]').count(), slot === 'pointer' ? 1 : 0);
+      await other.locator(`[data-pet-decor="${id}"]`).click();
+      let finishSave;
+      const saveGate = new Promise(resolve => { finishSave = resolve; });
+      await page.route('**/api/companion/equip', async route => { await saveGate; await route.continue(); }, {times:1});
+      await dialog.locator(`[data-pet-slot="${slot}"][data-pet-equip=""]`).click();
+      try {
+        assert.equal(await page.locator('html').getAttribute('data-'+slot), null, 'Remove before the save response');
+        assert.equal(await sample.getAttribute('data-frame'), '');
+        assert.equal(await sample.getAttribute('data-typeface'), '');
+        assert.equal(await sample.locator('[data-pet-press-sample]').count(), 0);
+      } finally { finishSave(); }
+      await other.waitForFunction(slot => !document.documentElement.dataset[slot], slot, {timeout:5000});
+      await dialog.locator(`[data-pet-equip="${id}"]:enabled`).waitFor();
+      await dialog.locator(`[data-pet-decor="${id}"]`).click();
+      assert.equal(await sample.getAttribute('data-frame'), '');
+      assert.equal(await sample.getAttribute('data-typeface'), '');
+      assert.equal(await sample.locator('[data-pet-press-sample]').count(), 0);
+      assert.equal(await wallet(), initialStamps-spent);
+      await dialog.locator(`[data-pet-equip="${id}"]`).click();
+      await page.waitForFunction(([slot,id]) => document.documentElement.dataset[slot] === id, [slot,id]);
+      await other.waitForFunction(([slot,id]) => document.documentElement.dataset[slot] === id, [slot,id], {timeout:5000});
+      assert.equal(await wallet(), initialStamps-spent);
+    }
+    await page.route('**/api/companion/equip', route => route.fulfill({status:400,json:{detail:'test save failed'}}), {times:1});
+    await dialog.locator('[data-pet-slot="pointer"][data-pet-equip=""]').click();
+    await dialog.locator('[data-pet-slot="pointer"][data-pet-equip=""]:enabled').waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-pointer'), 'ink_ripple');
+    assert.equal(await dialog.locator('[data-pet-press-sample]').count(), 1);
+    await other.close();
     assert.deepEqual(errors,[]);
     console.log('Reward themes: purchases/retry, persistence, light/dark, both pet routes, palette priority, contrast, reset, mobile, i18n and client-wide sharing passed');
   } finally { await browser.close(); }

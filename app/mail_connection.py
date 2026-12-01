@@ -1,4 +1,5 @@
 """Classify persisted IMAP failures without treating all errors as bad passwords."""
+import socket
 import ssl
 
 
@@ -21,6 +22,12 @@ def identify(client):
 
 def issue_kind(error):
     text = str(error or '').casefold()
+    # Sync history stores the exception text, so recognize resolver errors after restart too.
+    if isinstance(error, socket.gaierror) or any(word in text for word in
+            ('nodename nor servname provided', 'name or service not known',
+             'temporary failure in name resolution', 'getaddrinfo failed',
+             'no address associated with hostname', 'non-recoverable failure in name resolution')):
+        return 'dns'
     if isinstance(error, ssl.SSLCertVerificationError) or any(word in text for word in
             ('certificate_verify_failed', 'certificate verify failed', '证书验证')):
         return 'certificate'

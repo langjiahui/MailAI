@@ -79,6 +79,28 @@ html[data-theme] body :is(.start-model-panel,.start-card) :focus-visible { outli
 /* Search recovery remains directly clickable while a passive invitation waits. */
 html[data-theme] body:has(#global-search:not(:placeholder-shown)) .start-card { display:none!important; }
 
+#reading-assistant-tip {
+  display:none; position:absolute; inset-inline-end:0; bottom:calc(100% + 8px);
+  width:max-content; max-width:min(235px, calc(65vw / var(--fz,1))); align-items:center; gap:2px; padding:3px;
+  border:1px solid var(--desk-line,var(--border)); border-radius:10px;
+  color:var(--desk-ink,var(--text)); background:var(--desk-surface,var(--surface));
+  box-shadow:0 4px 16px color-mix(in srgb,currentColor 12%,transparent);
+}
+body:not(.assistant-visible,.compose-open,.companion-dragging,.mobile-nav-open):has(
+  .layout:not(.hidden) > .reading-pane.show .reading-header
+):not(:has(#reading-content[aria-busy],#assistant-nudge:not(.hidden))) #reading-assistant-tip:not([hidden]) { display:flex; }
+.mail-assistant[data-pet-edge-x="left"] #reading-assistant-tip { left:0; right:auto; }
+.mail-assistant[data-pet-edge-y="top"] #reading-assistant-tip { top:calc(100% + 8px); bottom:auto; }
+#reading-assistant-tip button {
+  min-height:28px; padding:4px 7px; border:0; border-radius:7px;
+  background:transparent; color:inherit; font:inherit; font-size:12px; cursor:pointer;
+}
+#reading-assistant-try { color:var(--desk-accent,var(--primary-deep))!important; }
+#reading-assistant-tip button:hover { background:var(--desk-hover,var(--surface-soft)); }
+#reading-assistant-tip button:focus-visible { outline:2px solid var(--desk-accent,var(--primary)); outline-offset:-1px; }
+#reading-assistant-dismiss { min-width:28px; }
+@media(pointer:coarse) { #reading-assistant-tip button { min-height:44px; } #reading-assistant-dismiss { min-width:44px; } }
+
 /* Use the available desktop width; the form's existing container query
    stacks connection and capabilities when the dialog becomes narrow. */
 .start-model-panel { box-sizing:border-box; }

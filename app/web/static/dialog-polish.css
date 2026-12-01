@@ -128,11 +128,29 @@ html[data-theme] body .compose-card .compose-fields :is(input,select):focus { ou
 html[data-theme] body .compose-card .compose-toolbar { border:0!important; border-bottom:1px solid var(--desk-line)!important; }
 html[data-theme] body .compose-card :is(.compose-toolbar-actions,.compose-format-tools,.compose-attachment-hint) { border:0!important; }
 html[data-theme] body .compose-card .compose-format-group { border:0!important; padding-inline:4px 12px; }
-html[data-theme] body .compose-card .compose-attachment-hint { background:var(--desk-surface)!important; padding-block:8px 0; }
+html[data-theme] body .compose-card .compose-attachment-hint {
+  display:none; background:var(--desk-surface)!important; padding-block:8px 0;
+}
+.compose-attachment-hint .compose-drop-copy { display:none; }
+html[data-theme] body .compose-card:is(.attachment-drag-over,:has(.compose-attachments:not(.hidden),.compose-shared-files:not(.hidden))) .compose-attachment-hint {
+  display:flex; flex:none; flex-wrap:wrap; gap:4px 10px; line-height:1.5;
+}
+.compose-card.attachment-drag-over .compose-drop-copy { display:inline; color:var(--desk-accent); font-weight:600; }
 html[data-theme] body .compose-card #compose-message:focus-visible { outline:none!important; }
-/* Keep formatting controls visible as the writing area narrows. */
+#btn-compose-format::after {
+  content:""; display:inline-block; width:6px; height:6px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+#btn-compose-format[aria-expanded="true"]::after { transform:translateY(1px) rotate(225deg); }
+.compose-toolbar-actions :is(#btn-add-attachment,#btn-compose-format)>span { display:inline; }
+html[data-theme] body .compose-card #btn-compose-format[aria-expanded="true"] {
+  background:var(--desk-selected)!important; color:var(--desk-accent)!important;
+}
+/* Format tools scroll in short windows so the editor and send row stay in view. */
 html[data-theme] body .compose-card .compose-format-tools {
-  flex-wrap:wrap; overflow:visible; gap:4px;
+  flex-wrap:wrap; overflow-y:auto; gap:4px; align-content:start;
+  max-height:clamp(76px,calc(24dvh / var(--fz,1)),160px); overscroll-behavior:contain;
   padding:8px 24px; scrollbar-width:thin; scrollbar-color:var(--desk-line) transparent;
 }
 html[data-theme] body .compose-card .compose-format-group {

@@ -111,22 +111,41 @@ html[data-theme] body .compose-card>footer { flex-shrink:0; }
    window. Settings uses its own compact header and return action. */
 @media(max-width:760px) {
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar {
-    display:grid!important; grid-template-columns:calc(32px / var(--fz,1)) minmax(0,1fr); grid-template-rows:calc(32px / var(--fz,1)) calc(32px / var(--fz,1));
+    --narrow-action-gap:clamp(2px,calc((100vw - 320px) / 35),4px);
+    /* Ten slots share the available width, including the import action. */
+    --narrow-action-width:calc(min(44px,(100vw - 24px - var(--narrow-action-gap) * 9) / 10) / var(--fz,1));
+    --narrow-action-height:calc(44px / var(--fz,1));
+    display:grid!important; grid-template-columns:var(--narrow-action-width) minmax(0,1fr);
+    grid-template-rows:calc(32px / var(--fz,1)) var(--narrow-action-height);
     height:calc(96px / var(--fz,1))!important; min-height:calc(96px / var(--fz,1))!important;
-    padding:calc(8px / var(--fz,1)) calc(12px / var(--fz,1)); gap:calc(8px / var(--fz,1)); align-content:center;
+    padding:calc(8px / var(--fz,1)) calc(12px / var(--fz,1)); align-content:center;
+    gap:calc(4px / var(--fz,1)) calc(var(--narrow-action-gap) / var(--fz,1));
   }
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .brand { display:none!important; }
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-search {
     grid-column:1/-1; grid-row:1; width:100%; min-width:0; max-width:none; margin:0; height:calc(32px / var(--fz,1));
   }
   html.macos-native-window:not(.macos-native-fullscreen)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-search { margin-left:calc(104px / var(--fz,1)); width:calc(100% - 104px / var(--fz,1)); }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar #btn-mobile-nav { grid-column:1; grid-row:2; margin:0; width:calc(32px / var(--fz,1)); height:calc(32px / var(--fz,1)); min-width:0; padding:0; }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-actions {
-    grid-column:2; grid-row:2; width:100%; min-width:0; justify-content:space-between; gap:0; margin:0;
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar #btn-mobile-nav {
+    grid-column:1; grid-row:2; margin:0;
+    color:var(--desk-ink)!important; background:var(--desk-muted-surface)!important; border-color:var(--desk-line)!important;
   }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .nav-cluster { margin:0; padding:0; gap:0; }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .nav-action,
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar #btn-compose { width:max(26px,calc(32px / var(--fz,1)))!important; min-width:max(26px,calc(32px / var(--fz,1)))!important; height:calc(32px / var(--fz,1))!important; min-height:calc(32px / var(--fz,1))!important; padding:0!important; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar #btn-mobile-nav:is(:hover,[aria-expanded="true"]) { background:var(--desk-selected)!important; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-actions {
+    grid-column:2; grid-row:2; width:100%; min-width:0; justify-content:space-between; margin:0;
+  }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(.global-actions,.nav-cluster) { gap:calc(var(--narrow-action-gap) / var(--fz,1)); }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .nav-cluster { margin:0; padding:0; flex:none; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(#btn-mobile-nav,#btn-compose,.nav-action) {
+    flex:none; box-sizing:border-box; place-content:center; padding:0!important; gap:0;
+    transition-property:border-color,box-shadow!important;
+    width:var(--narrow-action-width)!important; min-width:var(--narrow-action-width)!important;
+    height:var(--narrow-action-height)!important; min-height:var(--narrow-action-height)!important;
+    border-radius:calc(9px / var(--fz,1));
+  }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(#btn-mobile-nav>svg,.nav-action>.nav-icon) {
+    width:calc(18px / var(--fz,1)); height:calc(18px / var(--fz,1)); flex:none;
+  }
   html[data-theme][data-theme][data-theme] body:not(:has(#system-view:not(.hidden))) #app .nav-security-menu .top-menu-popover {
     position:fixed; top:calc(100px / var(--fz,1)); right:calc(12px / var(--fz,1));
     max-height:calc((100dvh - 116px) / var(--fz,1)); overflow:auto;

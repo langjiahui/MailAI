@@ -317,14 +317,22 @@ const {auditMailCardEdges}=require('./helpers/mail-card-edges.cjs');
             const h=[...header.children].map(n=>n.getBoundingClientRect().left),r=[...row.children].slice(0,4).map(n=>n.getBoundingClientRect().left);
             const list=document.querySelector('.list-pane').getBoundingClientRect(),read=document.querySelector('.reading-pane').getBoundingClientRect();
             const clippedHeadings=[...header.querySelectorAll('.mail-table-heading > span,.mail-table-heading button > span:first-child')].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.textContent);
-            return {overflowing:[...document.querySelectorAll(".topbar,.global-actions,.nav-action,.reading-pane,.assistant-panel")].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().right>innerWidth+1).map(n=>({id:n.id,cls:n.className,right:n.getBoundingClientRect().right})),clippedHeadings,aligned:h.every((x,i)=>Math.abs(x-r[i])<2),overflow:document.documentElement.scrollWidth>innerWidth+1,listRight:list.right,readingLeft:read.left,listOverflow:document.querySelector('#email-list').scrollWidth>document.querySelector('#email-list').clientWidth+1};
+            return {overflowing:[...document.querySelectorAll(".topbar,.global-actions,.nav-action,.reading-pane,.assistant-panel")].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().right>innerWidth+1).map(n=>({id:n.id,cls:n.className,right:n.getBoundingClientRect().right})),clippedHeadings,aligned:h.every((x,i)=>Math.abs(x-r[i])<2),overflow:document.documentElement.scrollWidth>innerWidth+1,listRight:list.right,readingLeft:read.left,readingWidth:read.width,listOverflow:document.querySelector('#email-list').scrollWidth>document.querySelector('#email-list').clientWidth+1};
           });
           assert(geometry.aligned&&!geometry.overflow&&!geometry.listOverflow&&!geometry.clippedHeadings.length,JSON.stringify({width,mode,language,theme,scale,geometry}));
-          if(width>820)assert(geometry.readingLeft>=geometry.listRight-1,JSON.stringify(geometry));
+          if(width>1024)assert(geometry.readingLeft>=geometry.listRight-1,JSON.stringify(geometry));
+          else assert.equal(geometry.readingWidth,0,'The idle reader does not take list space');
           if(!theme&&scale===1&&[1440,900].includes(width)&&language==='zh-CN')await page.screenshot({path:`output/mail-list-view/${mode}-${width}-${process.env.MAILAI_BROWSER||'chromium'}.png`});
         }
       }
     }
+    await page.setViewportSize({width:390,height:1000});
+    await page.evaluate(()=>setI18nLanguage('zh-CN'));
+    const compact=page.locator('.mail-table-item').first();
+    assert.match(await compact.locator('.mail-table-date-short').innerText(),/^\d{2}:\d{2}$/);
+    assert.match(await compact.locator('.mail-table-date').getAttribute('title'),/^\d{4}-\d{2}-\d{2} /);
+    assert.equal((await compact.locator('.mail-table-recipient-short').innerText()).includes('@'),false);
+    assert.match(await compact.locator('.mail-table-recipient').getAttribute('title'),/@example\.test/);
     await page.setViewportSize({width:1440,height:1000});
     await page.evaluate(()=>{setI18nLanguage('zh-CN');applyTheme('light');delete document.documentElement.dataset.rewardTheme;document.body.style.zoom=1;document.documentElement.style.setProperty('--fz',1);showSystemView('preferences');});
     await page.locator('.mail-list-view-settings').screenshot({path:`output/mail-list-view/settings-${process.env.MAILAI_BROWSER||'chromium'}.png`});

@@ -957,7 +957,6 @@ html[data-theme="dark"] .reading-selection-sheet-head{border-color:#456951}html[
 .reading-header .reading-actions .reading-work-actions button[aria-pressed="true"]{border-color:#b7d9c3;background:#e8f5ed;color:#286b4a}
 @media(max-width:900px){.reading-header .reading-actions{align-items:flex-start}.reading-header .reading-work-actions,.reading-header .reading-decision-actions{padding-left:0;border-left:0}}
 @media(max-width:620px){.reading-header .reading-actions{flex-direction:row;align-items:center}.reading-header .reading-reply-actions{width:auto}.reading-header .reading-actions :is(.reading-icon-action,.reading-work-actions button,.reading-decision-actions button){min-height:36px}}
-@media(max-width:760px){.reading-header .reading-actions .mobile-back{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;height:36px;margin:0;border:1px solid #d9e5dc;border-radius:9px;background:#fff;color:#3b5b49;font-size:12px;font-weight:600}.reading-header .reading-actions .mobile-back svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}}
 
 /* One quiet strip: semantic groups are separated by a hairline, not cards. */
 .reading-header .reading-actions{container-type:inline-size;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:7px;margin-top:12px;padding:7px 0;background:transparent;border-radius:0}

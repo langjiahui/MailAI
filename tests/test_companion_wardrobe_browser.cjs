@@ -89,7 +89,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    assert.equal(await dialog.locator('[data-pet-category]').inputValue(),'all');
    assert.equal(await dialog.locator('.pet-shop-item').count(),17);
    await dialog.locator('[data-pet-shop-filter="available"]').click();
-   const available=before.items.filter(item=>item.slot!=='theme'&&!item.owned&&item.stage<=before.stage&&item.cost<=before.stamps&&!(item.id==='berry'&&before.berry_today>=3));
+   const available=before.items.filter(item=>['accessory','palette','effect','consumable'].includes(item.slot)&&!item.owned&&item.stage<=before.stage&&item.cost<=before.stamps&&!(item.id==='berry'&&before.berry_today>=3));
    assert.equal(await dialog.locator('.pet-shop-item').count(),available.length);
    if(!available.length){assert(await dialog.locator('.pet-shop-empty').isVisible());await dialog.locator('[data-pet-browse-all]').click();}
    else await dialog.locator('[data-pet-shop-filter="all"]').click();
@@ -144,7 +144,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
      });assert(joints.every(n=>n<.05),'Action keeps both shoulders attached');
     }
    }
-   const ids=before.items.filter(i=>i.slot!=='theme').map(i=>i.id);
+   const ids=before.items.filter(i=>['accessory','palette','effect','consumable'].includes(i.slot)).map(i=>i.id);
    for(const id of ids){await choice.selectOption(id);await preview.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.pet-live-art svg').dataset.rewardVisible==='true');
     assert(await art.locator('.pet-reward-motion').evaluateAll(nodes=>nodes.some(n=>n.getClientRects().length&&getComputedStyle(n).animationName!=='none')),`${id} has a live reward detail`);
    }

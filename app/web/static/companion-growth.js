@@ -26,6 +26,11 @@
   let lastRefresh = 0, refreshAccount = '', purchaseIntent = null, feedback = null, renderKey = '';
   let previewItem = 'sparkles', previewPlaying = true, previewOpen = false, previewStage = null, shopFilter = 'all', shopCategory = 'all', previewMode = 'combined', previewAdvanced = false;
   let collectionId = 'post', shopPage = 0, journeyStage = null, shelfSize = 6, previewOrigin = null;
+  const decorSlots = ['frame','typeface','pointer'];
+  const isWorkspaceItem = item => item.slot === 'theme' || decorSlots.includes(item.slot);
+  let selectedDecor = 'stamp_edge';
+  const decorChangeKey = 'mailai-workspace-decor-changed';
+  let decorDirty = false;
   const outfitSlots = ['head','neck','body','back'];
   const itemSlot = item => item.equip_slot || state?.items.find(entry=>entry.id===item.id)?.equip_slot || item.slot;
   const outfits = look => outfitSlots.map(slot=>look[slot]).filter(Boolean).join(' ') || look.accessory || '';
@@ -54,6 +59,101 @@
   }
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
   const motionAllowed = () => !motionPreference.matches && !document.body.classList.contains('companion-still');
+  // Keep the original decoration ID so equipped and purchased copies remain valid.
+  const paperPressId = 'ink_ripple';
+  const paperPresses = new Map();
+  let heldPress;
+  const shadeControls = [
+    '.email-item', '.nav-item', '.sidebar-account-head', '.saved-account', 'summary',
+    '[role="tab"]', '[role="option"]', '[role^="menuitem"]', '[aria-haspopup="menu"]',
+    '#system-tabs button', '.secretary-tabs button', '.pet-decor-options button',
+    '.pet-primary-nav button', '.pet-secondary-nav button', '.pet-backpack-item'
+  ].join(',');
+  function clearPaperPresses() {
+    for (const press of paperPresses.values()) removePaperPress(press);
+  }
+  function removePaperPress(press) {
+    if (paperPresses.get(press.button) !== press) return;
+    press.animation?.cancel();
+    press.shade?.remove();
+    delete press.button.dataset.paperPress;
+    paperPresses.delete(press.button);
+    if (heldPress === press) heldPress = undefined;
+  }
+  function paperShade(button, bounds, style) {
+    const shade = document.createElement('span');
+    shade.className = 'workspace-paper-shade';
+    shade.setAttribute('aria-hidden', 'true');
+    (button.closest('dialog[open]') || document.body).append(shade);
+    const origin = shade.getBoundingClientRect();
+    const scale = origin.width || 1;
+    Object.assign(shade.style, {
+      left:(bounds.left - origin.left) / scale + 'px', top:(bounds.top - origin.top) / scale + 'px',
+      width:bounds.width / scale + 'px', height:bounds.height / scale + 'px',
+      borderRadius:style.borderRadius, color:style.color
+    });
+    return shade;
+  }
+  function startPaperPress(button, pointerId) {
+    if (!button || document.hidden) return;
+    if (pointerId !== undefined && heldPress) removePaperPress(heldPress);
+    const previous = paperPresses.get(button);
+    if (previous) removePaperPress(previous);
+    const bounds = button.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const style = getComputedStyle(button);
+    const compact = button.offsetWidth <= 48;
+    const icon = compact && button.querySelector('svg');
+    const hasLabel = button.textContent.trim();
+    const useShade = motionPreference.matches || button.matches(shadeControls) || (compact && !icon && !hasLabel);
+    const mode = useShade ? 'shade' : icon ? 'icon' : 'button';
+    const shade = mode === 'shade' ? paperShade(button, bounds, style) : null;
+    const target = shade || icon || button;
+    const rest = shade ? {opacity:0} : icon ? {translate:'0 0'} :
+      {translate:'0 0',scale:1,filter:'brightness(1)'};
+    const down = shade ? {opacity:.13} : icon ? {translate:'0 1px'} :
+      {translate:'0 1px',scale:.982,filter:'brightness(.94)'};
+    const press = {button, target, shade, rest, down, pointerId};
+    button.dataset.paperPress = mode;
+    paperPresses.set(button, press);
+    if (pointerId !== undefined) {
+      heldPress = press;
+      press.animation = target.animate([rest, down], {duration:60, easing:'ease-out', fill:'forwards'});
+      return;
+    }
+    press.animation = target.animate([rest, {...down,offset:.27}, rest], {duration:205, easing:'ease-out'});
+    press.animation.finished.then(() => removePaperPress(press), () => {});
+  }
+  function releasePaperPress(event) {
+    const press = heldPress;
+    if (!press || press.pointerId !== event.pointerId) return;
+    heldPress = undefined;
+    const current = getComputedStyle(press.target);
+    const from = Object.fromEntries(Object.keys(press.down).map(key => [key,current[key]]));
+    press.animation.cancel();
+    press.animation = press.target.animate([from,press.rest], {duration:150, easing:'ease-out'});
+    press.animation.finished.then(() => removePaperPress(press), () => {});
+  }
+  function paperPressFeedback(event) {
+    const pointer = event.type === 'pointerdown';
+    if (pointer ? !event.isPrimary || event.button !== 0 : event.detail !== 0 || !event.isTrusted) return;
+    const sample = event.target.closest?.('[data-pet-press-sample]');
+    if (!sample && document.documentElement.dataset.pointer !== paperPressId) return;
+    if (event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[draggable="true"]')) return;
+    const button = event.target.closest?.('button,[role="button"],summary,.email-item');
+    if (!button || button.matches(':disabled,[aria-disabled="true"],[aria-busy="true"],[role="switch"],[role="checkbox"],[role="radio"],[role="menuitemcheckbox"],[role="menuitemradio"],.compose-perch,[data-pet-equip=""][data-pet-slot="pointer"]')) return;
+    startPaperPress(button, pointer ? event.pointerId : undefined);
+  }
+  document.addEventListener('pointerdown', paperPressFeedback, {capture:true,passive:true});
+  document.addEventListener('pointerup', releasePaperPress, true);
+  document.addEventListener('pointercancel', releasePaperPress, true);
+  document.addEventListener('click', paperPressFeedback, true);
+  window.addEventListener('blur', clearPaperPresses);
+  document.addEventListener('scroll', () => {
+    for (const press of paperPresses.values()) {
+      if (press.shade) removePaperPress(press);
+    }
+  }, {capture:true,passive:true});
   const previewNote = () => previewMode === 'current' ? 'fittingCurrentHint' : motionAllowed() ? tab === 'gifts' ? 'giftPreviewSafe' : 'previewSafe' : 'previewStatic';
   const motionHosts = new Set();
   const motionVisibility = new IntersectionObserver(entries => {
@@ -122,7 +222,23 @@
     else delete root.dataset.rewardTheme;
     if (previous!==theme) document.dispatchEvent(new CustomEvent('mailai:reward-themechange'));
   }
+  function effectiveDecor(slot) {
+    if (outfitPending?.path === 'equip' && outfitPending.slot === slot && outfitPending.account === account) return outfitPending.item;
+    return state?.equipped[slot];
+  }
+  function applyDecorations(items = []) {
+    for (const slot of decorSlots) {
+      const id = effectiveDecor(slot);
+      if (id && items.some(item => item.id === id && item.slot === slot && item.owned)) {
+        document.documentElement.dataset[slot] = id;
+      } else {
+        if (slot === 'pointer' && document.documentElement.dataset.pointer) clearPaperPresses();
+        delete document.documentElement.dataset[slot];
+      }
+    }
+  }
   function resetAppearance() {
+    applyDecorations();
     for (const key of ['petStage','petPalette','petAccessory','petEffect','petStyle','petOutfits','petCollection','petSeal','petHead','petNeck','petBody','petBack']) delete document.body.dataset[key];
     applyRewardTheme();
     const themeSummary = document.getElementById('companion-theme-summary');
@@ -141,6 +257,7 @@
     body.petCollection = collectionFor(state.equipped);
     body.petSeal = state.collections?.find(set=>set.id===body.petCollection)?.complete ? body.petCollection : '';
     body.petEffect = state.equipped.effect || 'none';
+    applyDecorations(state.items);
     const theme = state.equipped.theme;
     applyRewardTheme(theme && state.items.some(item=>item.id === theme && item.slot === 'theme' && item.owned) ? theme : undefined);
     const themeSummary = document.getElementById('companion-theme-summary');
@@ -184,12 +301,21 @@
   async function refresh() {
     const id = owner();
     if (!id || busy || refreshAccount === id) return;
+    decorDirty = false;
     refreshAccount = id; lastRefresh = performance.now();
     const rev = ++revision;
     try { accept(await request('growth', {accountId:id}), id, rev); }
     catch (error) { if (id === owner() && rev === revision && dialog?.open) message(mailaiSystemMessage(error.message), true); }
-    finally { if (refreshAccount === id) refreshAccount = ''; }
+    finally {
+      if (refreshAccount === id) refreshAccount = '';
+      if (decorDirty) void refresh();
+    }
   }
+  window.addEventListener('storage', event => {
+    if (event.key !== decorChangeKey) return;
+    decorDirty = true;
+    void refresh();
+  });
   function checkAccount() {
     const id = owner();
     if (id === account) return;
@@ -224,6 +350,11 @@
       }
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.dataset.petDecor) {
+        selectedDecor = button.dataset.petDecor;
+        render();
+        return;
+      }
       if (button.hasAttribute('data-pet-close')) return dialog.close();
       if (button.dataset.petSection) {
         const section=button.dataset.petSection;
@@ -349,13 +480,17 @@
       const receiptItem = state.items.find(item=>item.id === (path === 'purchase' ? payload.item : path === 'equip' ? payload.item || state.equipped[payload.slot] : ''));
       busy = true; button.disabled = true; button.setAttribute('aria-busy', 'true');
       if ((path === 'equip' && payload.slot !== 'theme') || path === 'purchase') {
-        outfitPending = {id:receiptItem?.id || '', item:payload.item, path};
+        outfitPending = {id:receiptItem?.id || '', item:payload.item, slot:payload.slot, account, path};
       }
+      if (path === 'equip' && decorSlots.includes(payload.slot)) applyDecorations(state.items);
       renderKey = ''; render();
       const id = account, rev = ++revision, actionItem = button.dataset.petItemAction || (path==='purchase' ? payload.item : '');
       try {
         const result = await request(path, {...post(payload), accountId:id});
         if (path === 'purchase') saveIntent(id,null);
+        if (receiptItem && decorSlots.includes(receiptItem.slot)) {
+          try { localStorage.setItem(decorChangeKey, crypto.randomUUID()); } catch (_) {}
+        }
         const accepted = accept(result, id, rev);
         if(accepted) {
           if(path==='collection')collectionActual=true;
@@ -370,7 +505,9 @@
           previewMode = 'current'; previewStage = null;
         }
         if (id === account && id === owner()) {
-          if (receiptItem && receiptItem.slot!=='theme') {
+          if (receiptItem && decorSlots.includes(receiptItem.slot)) {
+            notice = t(result.equipped[receiptItem.slot] === receiptItem.id ? 'decorApplied' : 'decorRemoved', t('item.' + receiptItem.id));
+          } else if (receiptItem && receiptItem.slot!=='theme') {
             shopReceipt={item:receiptItem.id,kind:path==='purchase' ? receiptItem.slot==='consumable'?'fed':'bought' : payload.item?'worn':'removed',cost:path==='purchase'?receiptItem.cost:0,balance:result.stamps};
             notice=receiptCopy();
           }
@@ -380,11 +517,13 @@
         // Only business/validation rejection resolves this intent. A permission
         // or rate-limit error on a retry says nothing about the original commit.
         if (path === 'purchase' && [400,422].includes(error.status)) saveIntent(id,null);
+        if (path === 'equip' && decorSlots.includes(payload.slot)) decorDirty = true;
         if(path==='outfit/restore'&&error.status===400)outfitUndo=null;
         if (id === account && id === owner() && dialog.open) message(path === 'purchase' && purchaseIntent ? t('purchaseUncertain') : mailaiSystemMessage(error.message), true);
       } finally {
         busy = false;
         outfitPending = null;
+        if (decorSlots.includes(payload.slot) && state) applyDecorations(state.items);
         renderKey = '';
         if (dialog.open && id === account && id === owner()) {
           render();
@@ -397,7 +536,7 @@
           }
         }
         if (button.isConnected) { button.disabled = false; button.removeAttribute('aria-busy'); }
-        if (id !== account || path==='outfit/restore') void refresh();
+        if (decorDirty || id !== account || path==='outfit/restore') void refresh();
       }
     });
     dialog.addEventListener('input', event => {
@@ -441,8 +580,10 @@
   }
   function visitOutfits(items) {
     giftOutfitItems=[...items];
-    const first=items.find(id=>state.items.some(item=>item.id===id&&item.slot!=='theme'));
-    shopFilter = 'all'; shopCategory='all';previewOpen=false;shopPage=Math.max(0,Math.floor(state.items.filter(item=>item.slot!=='theme').findIndex(item=>item.id===first)/shelfSize));renderKey = ''; tab = first?'wardrobe':'themes'; render();
+    const decor = items.find(id => state.items.some(item => item.id === id && decorSlots.includes(item.slot)));
+    if (decor) selectedDecor = decor;
+    const first=items.find(id=>state.items.some(item=>item.id===id&&!isWorkspaceItem(item)));
+    shopFilter = 'all'; shopCategory='all';previewOpen=false;shopPage=Math.max(0,Math.floor(state.items.filter(item=>!isWorkspaceItem(item)).findIndex(item=>item.id===first)/shelfSize));renderKey = ''; tab = first?'wardrobe':'themes'; render();
     const cards = items.map(item=>dialog.querySelector(`[data-pet-item="${CSS.escape(item)}"]`)).filter(Boolean);
     for (const card of cards) { card.setAttribute('data-gift-focus','true'); card.tabIndex = -1; }
     const card = cards[0];
@@ -482,14 +623,14 @@
     } finally {
       busy = false; giftBusy = false; giftOperation = ''; renderKey = '';
       if (dialog.open) render();
-      if (id !== account) void refresh();
+      if (decorDirty || id !== account) void refresh();
       else focusGift(giftError || giftErrorKey ? '[data-pet-gift-code]' : giftPreview?.claimed ? '[data-pet-gift-wear]' : '[data-pet-gift-claim]', true);
     }
   }
   function giftsView() {
     const card = item => {
       const owned = state.items.some(entry=>entry.id === item.id && entry.owned), wearing = state.equipped[itemSlot(item)] === item.id;
-      return `<article tabindex="0">${item.slot === 'theme' ? `<div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div>` : `<button type="button" class="pet-preview-icon" data-pet-preview="${item.id}" title="${label('previewIcon',t(`item.${item.id}`))}" aria-label="${label('previewIcon',t(`item.${item.id}`))}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button><div class="pet-item-art" data-item-preview="${item.id}" aria-hidden="true">${avatar()}</div>`}<b>${label(`item.${item.id}`)}</b><small>${label(giftPreview.claimed ? 'giftOwned' : owned ? 'giftAlreadyOwned' : 'giftPermanent')}</small>${giftPreview.claimed ? `<button type="button" data-pet-slot="${item.slot}" data-pet-equip="${item.id}" ${busy || !owned || wearing ? 'disabled' : ''}>${label(wearing ? item.slot === 'theme' ? 'themeActive' : 'wearing' : item.slot === 'theme' ? 'themeUse' : 'wear')}</button>` : ''}</article>`;
+      return `<article tabindex="0">${decorSlots.includes(item.slot) ? decorSample(item) : item.slot === 'theme' ? `<div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div>` : `<button type="button" class="pet-preview-icon" data-pet-preview="${item.id}" title="${label('previewIcon',t(`item.${item.id}`))}" aria-label="${label('previewIcon',t(`item.${item.id}`))}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button><div class="pet-item-art" data-item-preview="${item.id}" aria-hidden="true">${avatar()}</div>`}<b>${label(`item.${item.id}`)}</b><small>${label(giftPreview.claimed ? 'giftOwned' : owned ? 'giftAlreadyOwned' : 'giftPermanent')}</small>${giftPreview.claimed ? `<button type="button" data-pet-slot="${item.slot}" data-pet-equip="${item.id}" ${busy || !owned || wearing ? 'disabled' : ''}>${label(wearing ? isWorkspaceItem(item) ? 'themeActive' : 'wearing' : decorSlots.includes(item.slot) ? 'decorOn' : item.slot === 'theme' ? 'themeUse' : 'wear')}</button>` : ''}</article>`;
     };
     const error = giftErrorKey ? t(giftErrorKey) : mailaiSystemMessage(giftError);
     const step = giftPreview?.claimed ? 3 : giftPreview ? 2 : 1;
@@ -519,7 +660,7 @@
     return `<div class="pet-live-art pet-item-art" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="${look.accessory || ''}" data-fitting-palette="${look.palette || ''}" data-fitting-effect="${look.effect || ''}" data-collection-look="${collectionFor(look)}" data-fitting-seal="${previewMode === 'current' ? document.body.dataset.petSeal || '' : ''}" data-item-preview="${previewMode === 'current' ? '' : item.id}" data-preview-playing="${previewPlaying && motionAllowed()}">${avatar('',stage)}<span class="pet-fitting-stage">${esc(stageName(stage))}</span></div>`;
   }
   function previewView() {
-    const items = state.items.filter(item => item.slot !== 'theme' && (tab !== 'gifts' || giftPreview?.items.some(gift=>gift.id===item.id)));
+    const items = state.items.filter(item => !isWorkspaceItem(item) && (tab !== 'gifts' || giftPreview?.items.some(gift=>gift.id===item.id)));
     if (!items.length) return '';
     const item = items.find(item => item.id === previewItem) || items[0];
     previewItem = item.id;
@@ -552,7 +693,7 @@
     (target || dialog.querySelector(tab==='wardrobe'?`[data-pet-shop-filter="${shopFilter}"]`:`[data-pet-tab="${tab}"]`))?.focus({preventScroll:true});
   }
   function selectPreview(item, scroll = false, source = null, mode = previewMode === 'current' ? 'combined' : previewMode) {
-    if (!state?.items.some(entry => entry.id === item && entry.slot !== 'theme')) return;
+    if (!state?.items.some(entry => entry.id === item && !isWorkspaceItem(entry))) return;
     if(tab!=='gifts'&&previewOrigin?.tab!=='journey')return chooseWardrobe(item,source);
     previewMode = mode;
     if (mode === 'current') previewStage = null;
@@ -637,7 +778,7 @@
   }
   function giftOutfitContext(themes=false) {
     if(!giftOutfitItems.length)return '';
-    const linked=state.items.some(item=>giftOutfitItems.includes(item.id)&&(themes?item.slot!=='theme':item.slot==='theme'));
+    const linked=state.items.some(item=>giftOutfitItems.includes(item.id)&&(themes?!isWorkspaceItem(item):isWorkspaceItem(item)));
     return `<div class="pet-gift-wardrobe-context"><span>${label('giftOutfitContext')}</span>${linked?`<button type="button" data-pet-go="${themes?'wardrobe':'themes'}" ${themes?'data-pet-gift-wardrobe':'data-pet-gift-themes'}>${label(themes?'giftViewOutfits':'giftViewThemes')} ↗</button>`:''}<button type="button" data-pet-gift-context-close aria-label="${label('close')}">×</button></div>`;
   }
   function stageFittingView() {
@@ -651,13 +792,13 @@
   };
   const sameLook = (a,b) => wardrobeSlots.every(slot=>a[slot]===b[slot]);
   function chooseWardrobe(item, source = null) {
-    if(busy || !state.items.some(i=>i.id===item&&i.slot!=='theme'))return;
+    if(busy || !state.items.some(i=>i.id===item&&!isWorkspaceItem(i)))return;
     const browsing=tab==='wardrobe'&&!previewOpen;
     if(tab==='shop')wardrobeOrigin='shop';
     else if(tab!=='wardrobe')wardrobeOrigin=null;
     wardrobeSelected=item;wardrobeTrial=state.items.find(i=>i.id===item).owned?'':item;
     wardrobeConfirm='';previewOpen=false;previewStage=null;tab='wardrobe';
-    if(!browsing){shopFilter='all';shopCategory='all';const all=state.items.filter(i=>i.slot!=='theme');shopPage=Math.floor(all.findIndex(i=>i.id===item)/shelfCapacity());}
+    if(!browsing){shopFilter='all';shopCategory='all';const all=state.items.filter(i=>!isWorkspaceItem(i));shopPage=Math.floor(all.findIndex(i=>i.id===item)/shelfCapacity());}
     renderKey='';render();
     dialog.querySelector(`[data-pet-preview="${item}"],[data-pet-item-action="${item}"]`)?.focus({preventScroll:true});
   }
@@ -687,7 +828,7 @@
     return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}"><div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${label(item.owned?(view.equipped?'state.equipped':'state.owned'):trial?'backpackTrial':'state.'+view.status)}</small></div>${item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))} ↗</button>`:''}</section>`;
   }
   function backpackView() {
-    const all=state.items.filter(item=>item.slot!=='theme');
+    const all=state.items.filter(item=>!isWorkspaceItem(item));
     const available=item=>!item.owned&&state.stage>=item.stage&&state.stamps>=item.cost&&!(item.id==='berry'&&state.berry_today>=3);
     const matches=(item,filter)=>(shopCategory==='all'||item.slot===shopCategory||itemSlot(item)===shopCategory)&&(filter==='all'||filter==='owned'&&item.owned||filter==='available'&&available(item));
     const items=all.filter(item=>matches(item,shopFilter)),pages=Math.max(1,Math.ceil(items.length/shelfSize));shopPage=Math.min(shopPage,pages-1);
@@ -698,9 +839,38 @@
   }
 
   function shopView() {return previewOpen&&previewOrigin?.tab==='journey'?stageFittingView():backpackView();}
+  function decorSample(item, show = true) {
+    const look = show ? {[item.slot]: item.id} : {};
+    const hasPaperPress = look.pointer === paperPressId;
+    return `<div class="pet-decor-stage"><article class="pet-decor-letter" data-frame="${esc(look.frame || '')}" data-typeface="${esc(look.typeface || '')}" aria-label="${label('decorSample')}">
+      <div class="pet-decor-byline"><span class="pet-decor-envelope" aria-hidden="true"></span><small>${label('decorFrom')}</small></div><h4>${label('decorSubject')}</h4>
+      <p>${label('decorBody')}</p>
+      ${hasPaperPress ? `<button type="button" data-pet-press-sample="${item.id}">${label('decorTryClick')}</button>` : ''}
+    </article></div>`;
+  }
+  function decorShopView() {
+    const items = state.items.filter(item => decorSlots.includes(item.slot));
+    if (!items.length) return '';
+    const item = items.find(entry => entry.id === selectedDecor) || items[0];
+    const active = effectiveDecor(item.slot) === item.id;
+    const shortage = !item.owned && state.stamps < item.cost;
+    const action = item.owned ? `data-pet-slot="${item.slot}" data-pet-equip="${active ? '' : item.id}"` : `data-pet-buy="${item.id}"`;
+    const caption = item.owned ? label(active ? 'decorOff' : 'decorOn') : label('decorBuy', item.cost);
+    return `<section class="pet-decor-shop" aria-labelledby="pet-decor-title">
+      <div class="pet-section-title"><h3 id="pet-decor-title">${label('decorTitle')}</h3></div>
+      <p class="pet-note">${label('decorHint')}</p>
+      <div class="pet-decor-options" role="group" aria-label="${label('decorTitle')}">${items.map(entry => `<button type="button" data-pet-decor="${entry.id}" aria-pressed="${entry.id === item.id}">${label('slot.'+entry.slot)}</button>`).join('')}</div>
+      <div class="pet-decor-detail" data-pet-item="${item.id}">${decorSample(item, !item.owned || active)}
+        <div class="pet-decor-order"><h4>${label('item.'+item.id)}</h4><p>${label('itemHint.'+item.id)}</p>
+          <button type="button" data-pet-item-action="${item.id}" ${action} ${busy || shortage || (!item.owned && purchaseIntent) ? 'disabled' : ''}>${caption}</button>
+          ${shortage ? `<small>${label('stampShortage', item.cost-state.stamps)}</small>` : ''}
+        </div>
+      </div>
+    </section>`;
+  }
   function themeShopView() {
     const s = state;
-    return `${giftOutfitContext(true)}<section class="pet-theme-shop"><div class="pet-section-title pet-themes-title"><h3>${label('themeRoomTitle')}</h3><button type="button" data-pet-slot="theme" ${!s.equipped.theme || busy ? 'disabled' : ''}>${label('themeReset')}</button></div><p class="pet-note pet-theme-note">${label('themeRoomHint')}</p><div class="pet-theme-grid">${s.items.filter(item=>item.slot === 'theme').map(item=>{
+    return `${giftOutfitContext(true)}${decorShopView()}<section class="pet-theme-shop"><div class="pet-section-title pet-themes-title"><h3>${label('themeRoomTitle')}</h3><button type="button" data-pet-slot="theme" ${!s.equipped.theme || busy ? 'disabled' : ''}>${label('themeReset')}</button></div><p class="pet-note pet-theme-note">${label('themeRoomHint')}</p><div class="pet-theme-grid">${s.items.filter(item=>item.slot === 'theme').map(item=>{
       const active = s.equipped.theme === item.id;
       const disabled = busy || active || (!item.owned && (s.stamps < item.cost || !!purchaseIntent || s.stage < item.stage));
       return `<article data-pet-item="${item.id}" class="pet-theme-card ${active ? 'is-current' : ''}"><div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div><div class="pet-theme-copy"><b>${label(`item.${item.id}`)}</b><p>${label(`itemHint.${item.id}`)}</p><small>${label('themePermanent')}</small></div><button type="button" ${item.owned ? `data-pet-slot="theme" data-pet-equip="${item.id}"` : `data-pet-buy="${item.id}"`} ${disabled ? 'disabled' : ''}>${active ? label('themeActive') : item.owned ? label('themeUse') : label('buyPrice',item.cost)}</button></article>`;
@@ -775,7 +945,7 @@
       host.innerHTML = `<p class="pet-empty">${label(account ? 'loading' : 'login')}</p><button type="button" data-pet-retry>${label('retry')}</button>`;
       return;
     }
-    const key = JSON.stringify([wardrobeSelected,wardrobeTrial,wardrobeConfirm,wardrobeOrigin,outfitUndo,collectionActual,state.items.map(item=>[item.id,item.owned]),state.collections,state.gifts,giftOutfitItems,shelfSize,collectionId,journeyStage,shopPage,shopFilter,shopCategory,previewOpen,previewItem,previewMode,previewStage,tab === 'gifts' ? [giftDraft,giftPreview,giftError,giftErrorKey,giftBusy,giftPending,giftFileName] : null,tab,state.style,state.xp,state.stamps,state.earned,state.streak,state.enabled,state.equipped,state.berry_today,state.day,purchaseIntent,busy,outfitPending,shopReceipt,earnReturn,feedback && Date.now()<feedback.until ? feedback.copy : '',['home','today'].includes(tab) ? [state.today,state.quests] : tab === 'history' ? [state.history,state.purchases] : null]);
+    const key = JSON.stringify([selectedDecor,wardrobeSelected,wardrobeTrial,wardrobeConfirm,wardrobeOrigin,outfitUndo,collectionActual,state.items.map(item=>[item.id,item.owned]),state.collections,state.gifts,giftOutfitItems,shelfSize,collectionId,journeyStage,shopPage,shopFilter,shopCategory,previewOpen,previewItem,previewMode,previewStage,tab === 'gifts' ? [giftDraft,giftPreview,giftError,giftErrorKey,giftBusy,giftPending,giftFileName] : null,tab,state.style,state.xp,state.stamps,state.earned,state.streak,state.enabled,state.equipped,state.berry_today,state.day,purchaseIntent,busy,outfitPending,shopReceipt,earnReturn,feedback && Date.now()<feedback.until ? feedback.copy : '',['home','today'].includes(tab) ? [state.today,state.quests] : tab === 'history' ? [state.history,state.purchases] : null]);
     if (key === renderKey) return;
     renderKey = key;
     const focus = document.activeElement;
@@ -784,7 +954,7 @@
     const equippedOpen=host.querySelector('.pet-equipped-details')?.open;
     const collectionsOpen = host.querySelector('.pet-collection-discovery')?.open;
     previewAdvanced=host.querySelector('.pet-fitting-extras')?.open ?? previewAdvanced;
-    const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petWearCollection','petSetAction','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
+    const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petDecor','petPressSample','petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petWearCollection','petSetAction','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
     const scroll = host.querySelector('.pet-tab-content')?.scrollTop || 0;
     // Progress, receipts and tab updates must not replace the live animation rig or ephemeral life status on the same tab.
     const prevLifeStatus = host.dataset.petRenderedTab === tab ? (host.querySelector('[data-pet-life-status]')?.textContent || '') : '';
@@ -845,11 +1015,34 @@
   const isForeground = () => window.mailaiEnergy?.active() ?? (!document.hidden && document.hasFocus());
   const resetClock = () => { lastSample = 0; learning.clear(); clicks = 0; };
   window.addEventListener('blur',resetClock);
-  window.addEventListener('focus',() => { resetClock(); activity(); });
-  document.addEventListener('visibilitychange',resetClock);
-  document.addEventListener('mailai:foreground-changed',resetClock);
+  window.addEventListener('focus',() => { resetClock(); activity(); updateLetterheadSun(); });
+  document.addEventListener('visibilitychange', () => {
+    resetClock();
+    if (!document.hidden) updateLetterheadSun();
+  });
+  document.addEventListener('mailai:foreground-changed', event => {
+    resetClock();
+    if (event.detail.visible) updateLetterheadSun();
+  });
+
+  let lastSunMinute = -1;
+  function updateLetterheadSun() {
+    const local = new Date();
+    const minute = local.getHours() * 60 + local.getMinutes();
+    if (minute === lastSunMinute) return;
+    lastSunMinute = minute;
+    // A decorative arc from 06:00 to 18:00 in the device's time zone.
+    const progress = Math.max(0, Math.min(1, (minute - 360) / 720));
+    const height = Math.sin(progress * Math.PI);
+    const daylight = Math.min(1, progress * 24, (1 - progress) * 24);
+    const style = document.documentElement.style;
+    style.setProperty('--letterhead-sun-x', `${(13 + progress * 80).toFixed(2)}%`);
+    style.setProperty('--letterhead-sun-y', `${(14 - height * 9.5).toFixed(2)}px`);
+    style.setProperty('--letterhead-sun-opacity', (daylight * .72).toFixed(3));
+  }
 
   async function tick() {
+    updateLetterheadSun();
     checkAccount();
     const now = performance.now(), elapsed = lastSample ? Math.min(10,Math.max(0,Math.floor((now-lastSample)/1000))) : 0;
     lastSample = now;
@@ -857,7 +1050,7 @@
     // check for server-side rewards once a minute; input restores the cadence.
     window.mailaiEnergy.reschedule('companion-growth',
       !state || (state.enabled && now-lastInput < 90000) || pending ? 10000 : 60000);
-    if (!account || tickBusy || busy) return;
+    if (!account || tickBusy || busy || refreshAccount) return;
     if (!state || !state.enabled) {
       if (now-lastRefresh >= (state ? 30000 : 10000)) void refresh();
       return;
@@ -895,7 +1088,7 @@
   }
   async function openThemes() {
     tab = 'themes';previewOpen=false;previewOrigin=null;previewStage=null;await open();
-    dialog?.querySelector('.pet-themes-title')?.scrollIntoView({block:'start'});
+    dialog?.querySelector('.pet-decor-shop, .pet-themes-title')?.scrollIntoView({block:'start'});
   }
   window.mailaiPet = {open, openThemes, refresh, openedEmail(id,accountId) { checkAccount(); reading = {id,account:accountId,since:performance.now()}; }};
   launched.addEventListener('click',open);
@@ -904,9 +1097,13 @@
   document.addEventListener('mailai:language-changed',() => { feedback = null; renderKey = ''; message(''); paint(); if (!state) level.textContent = t('level',1); });
   new MutationObserver(checkAccount).observe(document.getElementById('account-mailbox-nav'),{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   window.mailaiEnergy.register('companion-growth',tick,10000);
-  motionPreference.addEventListener('change', updatePreviewMotion);
+  motionPreference.addEventListener('change', () => {
+    clearPaperPresses();
+    updatePreviewMotion();
+  });
   document.addEventListener('mailai:assistant-portrait',watchRewardMotion);
   new MutationObserver(updatePreviewMotion).observe(document.body,{attributes:true,attributeFilter:['class']});
   watchRewardMotion();
+  updateLetterheadSun();
   checkAccount();
 })();

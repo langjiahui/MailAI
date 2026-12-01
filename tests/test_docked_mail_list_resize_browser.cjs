@@ -13,6 +13,31 @@ const {chromium,webkit}=require('playwright');
       assert(await page.evaluate(()=>_systemConfig.accounts.every(a=>a.user.endsWith('@example.test'))));
       const handle=page.locator('[data-resizer="list"]');
       const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const sidebar=page.locator('#mailbox-sidebar');
+      await page.setViewportSize({width:900,height:875});
+      await page.locator('#btn-mobile-nav').click();
+      await page.waitForFunction(()=>document.getElementById('mailbox-sidebar').classList.contains('glass-selection-ready'));
+      const drawerFrame=()=>sidebar.evaluate(node=>{
+        const {x,y,width,height}=node.getBoundingClientRect();
+        return {position:getComputedStyle(node).position,x,y,width,height};
+      });
+      const drawer=await drawerFrame();
+      assert.equal(drawer.position,'fixed');
+      await sidebar.evaluate(node=>{
+        const filler=document.createElement('div');
+        filler.id='drawer-scroll-fixture';
+        filler.style.height='1800px';
+        node.append(filler);
+        node.scrollTop=node.scrollHeight;
+      });
+      await page.waitForFunction(()=>!document.getElementById('mailbox-sidebar').classList.contains('glass-selection-ready'));
+      assert.deepEqual(await drawerFrame(),drawer,'Scrolling the selection out of view must not resize the drawer');
+      await sidebar.evaluate(node=>{node.querySelector('#drawer-scroll-fixture').remove();node.scrollTop=0;});
+      await page.waitForFunction(()=>document.getElementById('mailbox-sidebar').classList.contains('glass-selection-ready'));
+      assert.deepEqual(await drawerFrame(),drawer,'Scrolling back to the selected folder preserves the drawer geometry');
+      await page.locator('#sidebar-backdrop').click({position:{x:800,y:120}});
+      await page.setViewportSize({width:2048,height:1000});
+      await settle();
       const width=()=>page.locator('.list-pane').evaluate(n=>n.getBoundingClientRect().width/(parseFloat(getComputedStyle(document.body).zoom)||1));
       async function open(){
         await page.locator('#email-list .email-item').first().click();

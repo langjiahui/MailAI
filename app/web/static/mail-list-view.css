@@ -52,10 +52,12 @@ body.mail-column-resizing { cursor:col-resize; user-select:none; }
 html[data-theme] body #system-view .mail-list-view-settings small { display:block; margin-top:4px; color:var(--settings-muted)!important; }
 
 .mail-table-heading:last-child { border-right:0; }
-.mail-table-date-short { display:none; }
+.mail-table-date-short,.mail-table-recipient-short { display:none; }
 @container mail-list-pane (max-width:560px) {
-  .mail-table-date-full { display:none; }
-  .mail-table-date-short { display:inline; }
+  .mail-table-date-full,.mail-table-recipient-full {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  .mail-table-date-short,.mail-table-recipient-short { display:inline; }
 }
 
 html[data-theme] body[data-mail-list-view="table"] #email-list .group-title { color:var(--desk-muted,var(--muted)); font-size:10px; font-weight:600; }

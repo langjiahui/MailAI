@@ -216,9 +216,10 @@ const I18N_MESSAGES = {
     'compose.subject': 'Subject',
     'compose.subjectPh': 'Subject',
     'compose.aiLabel': 'AI Compose',
-    'compose.aiHint': 'Tap to write together',
     'compose.aiAria': 'AI compose: expand or collapse the writing panel',
     'compose.format': 'Body format',
+    'compose.formatToggle': 'Format',
+    'compose.toolbar': 'Writing tools',
     'compose.preview': 'Preview',
     'compose.previewTitle': 'Preview what recipients see',
     'compose.attach': 'Attachments',
@@ -245,7 +246,9 @@ const I18N_MESSAGES = {
     'compose.manageTitle': 'Manage signatures',
     'compose.autosave': 'Draft autosaved',
     'compose.autosaveTitle': 'Drafts are stored locally only and never synced to the mail server',
-    'compose.attachHint': 'Drag files in or paste attachments · 20MB each / 25MB total · click to preview',
+    'compose.attachTitle': 'Drop, paste or choose files',
+    'compose.dropHint': 'Drop to attach files',
+    'compose.attachmentLimits': 'Direct attachments · 20 MB per file / 25 MB total',
     'compose.bodyPh': 'Write your message…',
     'compose.signatureAria': 'Mail signature',
     'compose.quoteAria': 'Quoted original mail',
@@ -1770,8 +1773,8 @@ const MAILAI_UI_COPY = {
   "learn.modelStep": ["AI 服务中填写服务地址、模型名称与 API Key，可分别保存企业内网与第三方服务商配置；切换后核对当前模型并验证保存。PDF 读取方式随服务商保存；原文件直传会用合成 PDF 验证接口能力。", "Enter the service URL, model name and API key in AI Services. Save separate internal and third-party provider configurations; after switching, check the active model and verify and save. PDF reading mode is saved per provider; a synthetic PDF tests native input support."],
   "learn.assistantStep": ["从邮件的“问小邮”直接讨论正文与附件；材料会随这封邮件保留，可在输入框上方查看或排除文件。AI 摘要可独立展开阅读，继续讨论时使用“问小邮”。附件中心可分析单个文件。", "Ask Xiaoyou from a message to discuss its body and attachments. The materials stay with the message and can be reviewed or excluded above the input. Expand the AI summary for reading and use Ask Xiaoyou for discussion. The attachment center supports individual file analysis."],
   "learn.composeStep": ["从草稿箱继续编辑未发送的邮件；已发送邮件可再次编辑为新邮件；已删除中可恢复或永久删除。先确认账号和文件夹，最终发送或永久删除前核对内容。", "Continue unsent mail from Drafts; edit a sent message as a new message; restore or permanently delete messages from Trash. Check the account and folder, and review the content before sending or permanently deleting."],
-  "learn.aiInvite": ["打开一封邮件，让小邮总结重点和待办。正文与附件会一起纳入讨论，可查看材料清单、排除文件并继续追问。", "Open a message and ask Xiaoyou for key points and tasks. Its body and attachments share the discussion; inspect the materials list, exclude files and ask follow-up questions."],
-  "learn.noMailAI": ["还没有可阅读的邮件？可以先打开小邮，之后再选择参考邮件或附件。", "No messages to read yet? Open Xiaoyou now and choose message or file references later."],
+  "learn.summarizeOpenMail": ["让小邮总结这封信", "Summarize this email"],
+  "learn.dismissReadingTip": ["稍后体验小邮", "Try Xiaoyou later"],
   "learn.welcome": ["先连接邮箱并阅读邮件，再按需要连接 AI。邮箱授权码与模型 API Key 分别配置；可以随时跳过，并从使用帮助继续。", "Connect your mailbox and read mail first, then connect AI when needed. Mail authorization codes and model API keys are configured separately. Skip any time and continue from Help."],
 
   "about.viewChanges": ["查看更新内容", "View changes"],
@@ -2097,6 +2100,27 @@ const MAILAI_UI_COPY = {
   "mailList.syncFailed": ["同步失败，仍可查看本地邮件", "Sync failed. Local messages are still available"],
   "pet.tryPieceNamed": ["试穿{0}", "Try {0}"],
   "pet.recordPrivacy": ["关于成长记录", "About growth records"],
+  "pet.decorTitle": ["工作台装饰", "Workspace decorations"],
+  "pet.decorHint": ["选一项预览效果。启用后会应用到工作台。", "Select an effect to preview it. Apply it to use it in your workspace."],
+  "pet.item.stamp_edge": ["远山信笺", "Mountain letterhead"],
+  "pet.item.letterpress": ["书卷宋体", "Book serif"],
+  "pet.item.ink_ripple": ["纸面按压", "Paper press"],
+  "pet.itemHint.stamp_edge": ["标题下的远山与水纹随主题配色，太阳随本地时间升落。", "The hills and water below the subject follow your theme, and the sun rises and sets with your local time."],
+  "pet.itemHint.letterpress": ["标题采用轻字重宋体，稍稍拉开字距，像书页上的篇名。", "Book-weight serif titles with open spacing, like a chapter heading."],
+  "pet.itemHint.ink_ripple": ["按下按钮轻轻下沉，松手平稳回位。邮件行和页签以底色回应。", "Buttons dip gently and settle back on release. Mail rows and tabs respond with a subtle tint."],
+  "pet.slot.frame": ["信头图案", "Letterhead"],
+  "pet.slot.typeface": ["标题字体", "Title font"],
+  "pet.slot.pointer": ["点击效果", "Click effect"],
+  "pet.decorSample": ["示例邮件", "Sample email"],
+  "pet.decorSubject": ["周五见", "See you on Friday"],
+  "pet.decorFrom": ["小邮寄来", "From XiaoYou"],
+  "pet.decorBody": ["窗边的位置留给你了。", "I saved you a seat by the window."],
+  "pet.decorTryClick": ["点这里试试", "Try a click"],
+  "pet.decorBuy": ["{0} 邮票 · 兑换并启用", "{0} stamps · Redeem and apply"],
+  "pet.decorOn": ["启用装饰", "Apply decoration"],
+  "pet.decorOff": ["停用装饰", "Turn off decoration"],
+  "pet.decorApplied": ["已启用「{0}」", "Applied {0}"],
+  "pet.decorRemoved": ["已停用「{0}」", "Turned off {0}"],
   "pet.themeRoomTitle": ["工作区主题", "Workspace themes"],
   "pet.themeRoomHint": ["为工作区换一种配色，也会调整小邮的默认色彩。已穿戴的小邮配色优先，支持软件的浅色、暗色与跟随系统设置。", "Give your workspace and XiaoYou’s default look a new palette. Equipped companion colors take priority. Light, dark and system appearance are supported."],
   "pet.settingsTitle": ["陪伴设置", "Companion settings"],
@@ -2224,6 +2248,10 @@ const MAILAI_UI_COPY = {
   "mailRecovery.historyFailure": ["历史大邮件下载失败：{0}", "Large historical message download failed: {0}"],
   "mailRecovery.autoLimits": ["大邮件会自动分段下载，单封最多 256 MB。失败会保留问题记录并重试；下载仅保存本机副本，不修改服务器邮件。", "Large messages are downloaded automatically in chunks, up to 256 MB each. Failed downloads remain queued for retry. Only local copies are saved; server messages are unchanged."],
   "mailRecovery.signIn": ["邮箱登录已失效，请重新登录或更新授权码。", "Mailbox sign-in has expired. Sign in again or update the app password."],
+  "mailRecovery.viewIssues": ["查看同步问题", "View sync issues"],
+  "mailRecovery.dnsStatus": ["域名解析失败", "DNS lookup failed"],
+  "mailRecovery.dnsFailure": ["无法解析邮箱服务器域名（DNS）。请检查网络连接和邮箱服务器地址，再重试同步。", "The mail server name could not be resolved (DNS). Check your network and mail server address, then retry syncing."],
+  "mailRecovery.certificateFailure": ["邮箱服务器的安全证书验证失败。请核对服务器地址和系统时间。", "The mail server’s security certificate could not be verified. Check the server address and system time."],
   "mailRecovery.tooLarge": ["邮件超过 256 MB，请在原邮箱下载原件", "This message exceeds 256 MB. Download the original from your mailbox."],
   "mailRecovery.tooLargeCount": ["{0} 封邮件超过 256 MB，请在原邮箱下载原件", "{0} messages exceed 256 MB. Download the originals from your mailbox."],
   "mailRecovery.progress": ["正在分段下载大邮件：{0} / {1} MB", "Downloading a large message in chunks: {0} / {1} MB"],
@@ -2900,6 +2928,9 @@ const MAILAI_UI_COPY = {
   "search.aiScope": ["小邮会在 {0} 的已同步邮件中查找线索，并解释匹配原因。", "Xiaoyou will look for clues in mail synced for {0} and explain the matches."],
   "search.aiBusy": ["小邮正在处理其他问题，完成后可再次点击帮你查找", "Xiaoyou is working on another question. Try again when it finishes."],
   "search.failed": ["搜索未完成", "Search did not complete"],
+  "search.matchCount": ["{0} 封匹配", "{0} matching messages"],
+  "search.searchingLocal": ["正在搜索…", "Searching…"],
+  "search.syncedOnly": ["仅已同步邮件", "Synced mail only"],
   "search.failedHelp": ["请重试；本次结果尚不能判断是否有匹配的邮件。", "Please retry. This incomplete search cannot tell whether matching mail exists."],
   "search.retry": ["重试搜索", "Retry search"],
   "search.scopeConflict": ["搜索范围与当前文件夹冲突，请切换文件夹或调整条件", "The search scope conflicts with the current folder. Switch folders or adjust the conditions."],
@@ -12414,8 +12445,8 @@ const MAILAI_UI_COPY = {
     "{0} emails exceed 50 MB and were not downloaded. View or download them in another email client"
   ],
   "ui.0695e67f6f64": [
-    "{0} 封邮件待重试{1}；{2}点击顶部「同步」可立即重试",
-    "{0} emails awaiting retry{1}; {2}click Sync in the toolbar to retry now"
+    "{0} 封邮件待重试{1}；{2}点击查看详情或重试",
+    "{0} emails awaiting retry{1}; {2}click to view details or retry"
   ],
   "ui.d2d45913a46b": [
     "（邮件编号 {0}：{1}）",
@@ -17082,7 +17113,7 @@ const MAILAI_UI_COPY = {
     "Character style"
   ],
   "pet.themeSettings": ["小邮积分主题", "XiaoYou reward themes"],
-  "pet.themeSettingsHint": ["用日常成长获得的邮票，兑换工作台与小邮的配套主题。", "Use stamps from everyday growth to unlock matching workspace and XiaoYou themes."],
+  "pet.themeSettingsHint": ["用邮票兑换工作台主题、信头图案、标题字体和点击效果。", "Use stamps to unlock workspace themes, letterheads, title fonts and click effects."],
   "pet.themeDefault": ["当前使用默认主题", "Default theme is active"],
   "pet.themeCurrent": ["当前主题：{0}", "Active theme: {0}"],
   "pet.themeShop": ["主题兑换", "Theme rewards"],
@@ -18330,8 +18361,9 @@ const MAILAI_I18N_CHINESE = {
   "compose.subjectPh": "邮件主题",
   "compose.aiAria": "小邮帮写，展开或收起帮写窗口",
   "compose.aiLabel": "小邮帮写",
-  "compose.aiHint": "点点我，一起写",
   "compose.format": "正文格式",
+  "compose.formatToggle": "格式",
+  "compose.toolbar": "写信工具",
   "compose.previewTitle": "预览收件人看到的邮件",
   "compose.preview": "预览",
   "compose.attach": "附件",
@@ -18375,7 +18407,9 @@ const MAILAI_I18N_CHINESE = {
   "fmt.imageText": "图片",
   "fmt.clear": "清除格式",
   "fmt.clearText": "清除",
-  "compose.attachHint": "可拖入文件或粘贴剪贴板附件 · 单个 20MB / 合计 25MB · 点击附件预览",
+  "compose.attachTitle": "拖入、粘贴或选择文件",
+  "compose.dropHint": "松开鼠标添加附件",
+  "compose.attachmentLimits": "直接附加 · 单个 20 MB / 合计 25 MB",
   "compose.bodyPh": "输入邮件正文…",
   "compose.quoteAria": "引用的原邮件",
   "compose.quoteLabel": "引用的原邮件",
@@ -22149,6 +22183,7 @@ async function composeFromEmail(mode) {
 
 function hideCompose() {
   window.mailaiProductivityComposeClosed?.();
+  composeDropHost.classList.remove('attachment-drag-over');
   draftSession.attachmentsClosed = true;
   ++composeAiRevision;
   composeAiController?.abort(); composeAiController = null;
@@ -22163,7 +22198,8 @@ function hideCompose() {
   clearComposePreflight();
   const returnFocus = composeReturnFocus;
   composeReturnFocus = null;
-  (returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : document.getElementById('btn-compose'))?.focus({preventScroll:true});
+  (returnFocus !== document.body && returnFocus?.isConnected && returnFocus.getClientRects().length
+    ? returnFocus : document.getElementById('btn-compose'))?.focus({preventScroll:true});
 }
 
 async function closeCompose() {
@@ -22397,7 +22433,7 @@ function setDraftStatus(session, state) {
   if (session !== draftSession) return;
   const status = document.getElementById('draft-state');
   const labels = {get idle() { return mailaiText('草稿自动保存'); }, get pending() { return mailaiText('有修改 · 等待保存'); }, get saving() { return mailaiText('正在保存…'); }, get saved() { return mailaiText('已存至本地草稿'); }, get error() { return mailaiText('保存失败 · 点击重试'); }};
-  status.textContent = labels[state];
+  mailaiBindUI(status, "textContent", () => labels[state]);
   status.dataset.state = state;
   status.disabled = state !== 'error';
   mailaiBindUI(status, "title", () => (state === 'error' ? mailaiText('内容仍在当前窗口，请重试保存') : mailaiText('草稿仅保存在本机，不会同步到邮箱服务器')));
@@ -23097,7 +23133,11 @@ function startFetchMonitor() {
         showInboxReadyNotice();
       }
       if (!st.running) {
+        const manualPollFailed = st.operation === 'poll' && st.error &&
+          document.getElementById('btn-poll')?.classList.contains('loading');
         stopFetchMonitor();
+        renderSidebarAccounts();
+        if (manualPollFailed) toast(mailaiText('同步失败：') + syncFailureReason(st.error, st.issue_kind), 'error');
         if (!st.resumable) firstInboxSync.delete(accountId);
         document.getElementById('inbox-ready-notice')?.classList.add('hidden');
         // Refresh both sources before repainting the local/server count pair.
@@ -23776,7 +23816,8 @@ async function onNavClick(e) {
   if (emptyAction) {
     e.preventDefault();
     e.stopPropagation();
-    document.getElementById(emptyAction.dataset.categoryEmptyAction === 'sync' ? 'btn-poll' : 'btn-reset-filter')?.click();
+    if (emptyAction.dataset.categoryEmptyAction === 'sync') void syncActiveMailbox();
+    else document.getElementById('btn-reset-filter')?.click();
     return;
   }
   const btn = e.target.closest('.nav-item');
@@ -24127,6 +24168,7 @@ function updateListTitle(count) {
   const countNode = document.getElementById('list-count');
   const countUnit = mailaiT('list.countMail') || ' 封';
   countNode.textContent = count + countUnit;
+  if (currentFilter.search) renderMailSearchStatus(count);
   mailaiBindUI(countNode, "title", () => (serverTotal > count && hasFacet
     ? (mailaiT('list.countScopedTitle') || '当前筛选结果 {count} 封；邮箱范围共 {total} 封').replace('{count}', count).replace('{total}', serverTotal)
     : ''));
@@ -24166,6 +24208,7 @@ function renderSpecialMailbox({silent = false} = {}) {
   renderEmailList(rows, {silent});
   mailaiBindUI(document.getElementById('list-title'), "textContent", () => (specialMailbox === 'drafts' ? (mailaiT('side.drafts') || '草稿箱') : (mailaiT('side.sent') || '已发送')));
   mailaiBindUI(document.getElementById('list-count'), "textContent", () => (rows.length + (specialMailbox === 'drafts' ? (mailaiT('list.countDraft') || ' 封草稿') : (mailaiT('list.countMail') || ' 封'))));
+  if (query) renderMailSearchStatus(rows.length);
 }
 
 // ===== 渲染邮件列表 =====
@@ -24496,7 +24539,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
   selectedEmailDetail = null;
   syncSelectedEmailVisual(id);
   const readingPane = document.querySelector('.reading-pane');
-  readingPane.classList.add('show');
+  showReadingPane(readingPane);
   readingPane.scrollTop = 0;
   document.getElementById('reading-empty').classList.add('hidden');
   const pane = document.getElementById('reading-content');
@@ -25090,9 +25133,7 @@ async function purgeTrash(empty) {
     if (typeof refreshTaskCenter === 'function') refreshTaskCenter({lightweight:true});
     if (activeMailAccount()?.id === accountId) {
       selectedMailIds.clear(); mailSelectionExplicit = false; selectionAnchorId = null;
-      selectedEmailId = null; selectedEmailDetail = null;
-      document.getElementById('reading-content').classList.add('hidden');
-      document.getElementById('reading-empty').classList.remove('hidden');
+      resetReadingPane();
       await loadData();
     }
   } catch (error) { toast(mailaiText('彻底删除未完成：') + mailaiSystemMessage(error.message), 'error'); }
@@ -25312,7 +25353,7 @@ async function selectEmail(id, options = {}) {
   updateUnreadReadingSelection(clickedRow, requestAccountId, animateArrival);
   if (clickedRow && !clickedRow.is_read) queueEmailReadSync(id, requestAccountId);
   const readingPane = document.querySelector('.reading-pane');
-  readingPane.classList.add('show');
+  showReadingPane(readingPane);
   const transition = beginReadingTransition(requestRevision, animateArrival);
 
   try {
@@ -25692,7 +25733,6 @@ function renderComposeAccountPicker(preferredId = '') {
 function accountSyncLabel(account) {
   if (account.credential_authorization_required) return mailaiText('点击邮箱解锁凭据');
   if (!account.credential_available) return mailaiText('需要重新登录');
-  if (account.auto_sync_paused && account.sync_status !== 'running') return mailaiText('自动收信已暂停');
   if (account.sync_status === 'running') {
     if (Number(account.sync_quiet_seconds) >= 90) return mailaiText('等待服务器响应…');
     if (account.sync_total > 0) {
@@ -25701,6 +25741,8 @@ function accountSyncLabel(account) {
     }
     return {get poll() { return mailaiText('正在检查新邮件'); }, get fetch_all() { return mailaiText('正在扫描历史邮件'); }, get fetch_more() { return mailaiText('正在加载更多邮件'); }, get sync_folders() { return mailaiText('正在同步文件夹'); }, get sync_folder() { return mailaiText('正在同步文件夹'); }}[account.sync_operation] || mailaiText('正在连接邮箱');
   }
+  if (account.sync_error && account.sync_issue_kind === 'dns') return mailaiText('域名解析失败');
+  if (account.auto_sync_paused) return mailaiText('自动收信已暂停');
   if (account.sync_status === 'interrupted') return mailaiText('上次同步中断');
   if (Number(account.sync_deferred_count) > 0) return mailaiTemplate`${account.sync_deferred_count} 封待重试`;
   if (account.sync_error) {
@@ -25715,11 +25757,17 @@ function accountSyncLabel(account) {
   return '';
 }
 
+function accountNeedsSyncAttention(account) {
+  return Boolean(account.sync_error || Number(account.sync_deferred_count) > 0 ||
+    Number(account.sync_oversized_count) > 0 || Number(account.oversized_mail_count) > 0 ||
+    !account.credential_available || account.sync_status === 'interrupted');
+}
+
 function mergeAccountSyncState(accountId, state) {
   const account = (_systemConfig?.accounts || []).find(item => item.id === accountId);
   if (!account || !state) return;
   account.sync_status = state.running ? 'running' : state.canceled ? 'canceled' : state.error ? 'failed' : 'completed';
-  ['message','error','operation','phase','processed','total','elapsed_seconds','quiet_seconds','current_folder','folder_progress','folder_omitted'].forEach(key => {
+  ['message','error','issue_kind','operation','phase','processed','total','elapsed_seconds','quiet_seconds','current_folder','folder_progress','folder_omitted'].forEach(key => {
     account['sync_' + key] = state[key] ?? (key === 'folder_progress' ? [] : '');
   });
 }
@@ -25731,23 +25779,22 @@ function renderSidebarAccounts() {
   const accounts = _systemConfig?.accounts || [];
   const pausedControl = document.getElementById('auto-sync-paused');
   const currentPaused = !!accounts.find(account => account.id === activeMailAccount()?.id)?.auto_sync_paused;
-  const oversizedCount = accounts.reduce((total, account) => total + Math.max(Number(account.oversized_mail_count || 0), Number(account.sync_oversized_count || 0)), 0);
-  const deferredCount = accounts.reduce((total, account) => total + Number(account.sync_deferred_count || 0), 0);
   if (pausedControl) pausedControl.checked = currentPaused;
   const syncButton = document.getElementById('btn-poll');
   if (syncButton) {
-    const syncHint = currentPaused ? mailaiText('自动收信已暂停；点击可手动同步') : mailaiText('立即从服务器拉取邮件');
-    const oversizedHint = oversizedCount ? mailaiTemplate`${oversizedCount} 封邮件超过 256 MB，请在原邮箱下载原件` : '';
-    const deferredHint = deferredCount ? mailaiTemplate`${deferredCount} 封邮件待重试；点击同步立即重试` : '';
-    syncButton.title = [syncHint, deferredHint, oversizedHint].filter(Boolean).join('；');
-    mailaiBindUI(syncButton, "@aria-label", () => ([currentPaused ? mailaiText('手动同步（自动收信已暂停）') : mailaiText('同步邮件'), deferredHint, oversizedHint].filter(Boolean).join('；')));
+    const attention = accounts.some(accountNeedsSyncAttention);
+    syncButton.classList.toggle('attention', attention);
+    mailaiBindUI(syncButton, 'title', () => attention ? mailaiText('查看同步问题')
+      : currentPaused ? mailaiText('自动收信已暂停；点击可手动同步') : mailaiText('立即从服务器拉取邮件'));
+    mailaiBindUI(syncButton, '@aria-label', () => attention ? mailaiText('查看同步问题')
+      : currentPaused ? mailaiText('手动同步（自动收信已暂停）') : mailaiText('同步邮件'));
+    if (attention) syncButton.setAttribute('aria-haspopup', 'dialog');
+    else syncButton.removeAttribute('aria-haspopup');
   }
   const group = document.getElementById('account-mailbox-group');
   const primary = document.getElementById('primary-folder-group');
   const host = document.getElementById('account-mailbox-nav');
   const multiple = accounts.length > 1;
-  // 同步图标兼作状态灯：任一账号同步异常时在顶栏同步按钮上点红点
-  document.getElementById('btn-poll')?.classList.toggle('attention', accounts.some(account => account.sync_error || Number(account.sync_deferred_count) > 0 || Number(account.sync_oversized_count) > 0 || Number(account.oversized_mail_count) > 0 || !account.credential_available || account.sync_status === 'interrupted'));
   group?.classList.toggle('hidden', !multiple);
   primary?.classList.toggle('hidden', multiple);
   if (!host || !multiple) return;
@@ -25758,19 +25805,19 @@ function renderSidebarAccounts() {
       const collapsed = localStorage.getItem('collapsed:' + account.id) === '1';
       const syncing = account.credential_available && account.sync_status === 'running';
       const status = accountSyncLabel(account);
-      const statusVisible = Boolean(status) && (!syncing && (account.auto_sync_paused || mailaiSystemMessage(account.sync_error) || Number(account.sync_deferred_count) > 0 || Number(account.sync_oversized_count) > 0 || Number(account.oversized_mail_count) > 0 || !account.credential_available || account.sync_status === 'interrupted'));
+      const statusVisible = Boolean(status) && !syncing && (account.auto_sync_paused || accountNeedsSyncAttention(account));
       const accountOversizedCount = Math.max(Number(account.oversized_mail_count || 0), Number(account.sync_oversized_count || 0));
       const oversizedDetail = accountOversizedCount > 0 ? mailaiTemplate`${accountOversizedCount} 封邮件超过 256 MB，请在原邮箱下载原件` : '';
       const retryAt = account.sync_next_retry_at ? new Date(Number(account.sync_next_retry_at) * 1000).toLocaleTimeString(currentI18nLanguage(), {hour:'2-digit',minute:'2-digit'}) : '';
-      const deferredDetail = Number(account.sync_deferred_count) > 0 ? mailaiTemplate`${account.sync_deferred_count} 封邮件待重试${account.sync_deferred_detail?.uid ? mailaiTemplate`（邮件编号 ${account.sync_deferred_detail.uid}：${mailaiSystemMessage(account.sync_deferred_detail.error) || mailaiText('下载失败')}）` : ''}；${retryAt ? mailaiTemplate`预计 ${retryAt} 自动重试，` : ''}点击顶部「同步」可立即重试` : '';
-      const syncDetail = [mailaiSystemMessage(account.sync_error) || oversizedDetail || mailaiSystemMessage(account.sync_message) || account.user, deferredDetail, syncing ? mailaiTemplate`已用时 ${account.sync_elapsed_seconds || 0} 秒；距上次进度更新 ${account.sync_quiet_seconds || 0} 秒` : '', account.sync_status === 'interrupted' ? mailaiText('当前没有同步任务，点击顶部「同步」重新检查') : ''].filter(Boolean).join(' · ');
+      const deferredDetail = Number(account.sync_deferred_count) > 0 ? mailaiTemplate`${account.sync_deferred_count} 封邮件待重试${account.sync_deferred_detail?.uid ? mailaiTemplate`（邮件编号 ${account.sync_deferred_detail.uid}：${mailaiSystemMessage(account.sync_deferred_detail.error) || mailaiText('下载失败')}）` : ''}；${retryAt ? mailaiTemplate`预计 ${retryAt} 自动重试，` : ''}点击查看详情或重试` : '';
+      const syncDetail = [syncFailureReason(account.sync_error, account.sync_issue_kind) || oversizedDetail || mailaiSystemMessage(account.sync_message) || account.user, deferredDetail].filter(Boolean).join(' · ');
       return `<section class="sidebar-account ${selectedAccount ? 'active' : ''} ${collapsed ? 'collapsed' : ''}" data-sidebar-account="${esc(account.id)}">
         <div class="sidebar-account-heading">
         <button type="button" class="account-collapse" data-account-collapse="${esc(account.id)}" aria-label="${collapsed ? mailaiText('展开') : mailaiText('收起')} ${esc(account.user)}" aria-expanded="${!collapsed}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
         <button type="button" class="sidebar-account-head" data-account-action="inbox" data-account-id="${esc(account.id)}" title="查看 ${esc(account.user)} 的收件箱" data-i18n-title="ui.81208a9b139f">
           <span class="sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}">${esc(accountMark(account))}</span><span class="sidebar-account-identity"><b>${esc(localStorage.getItem('alias:' + account.id) || account.user.split('@')[0])}</b><small>${esc(account.user.split('@')[1] || (mailaiT('acct.stateReady') || '已连接'))}</small></span>
         </button>
-        ${statusVisible ? `<button type="button" data-account-recovery="${esc(account.id)}" class="account-sync-state ${syncing ? 'running' : 'warning'}" title="${esc(syncDetail)}">${syncing ? '<i class="account-sync-spinner" aria-hidden="true"></i>' : ''}${esc(status)}</button>` : ''}
+        ${statusVisible ? `<button type="button" data-account-recovery="${esc(account.id)}" class="account-sync-state warning" aria-haspopup="dialog" title="${esc(syncDetail)}">${esc(status)}</button>` : ''}
         <details class="account-menu"><summary aria-label="管理 ${esc(account.user)}" title="${mailaiT('side.accountOptions') || '邮箱选项'}" data-i18n-aria="ui.01040917d2fe">⋯</summary><div>
           ${index > 0 ? `<button type="button" data-account-move="up">${mailaiT('side.moveAccountUp') || '上移邮箱'}</button>` : ''}
           ${index < accounts.length - 1 ? `<button type="button" data-account-move="down">${mailaiT('side.moveAccountDown') || '下移邮箱'}</button>` : ''}
@@ -26751,16 +26798,6 @@ function toggleRecipients(button) {
   field.classList.toggle('expanded', !expanded);
 }
 
-function closeReadingPane() {
-  if (unreadReadingRow) {
-    resetReadingPane();
-    applyFilters({silent:true});
-    return;
-  }
-  removeSecurityFlyout();
-  document.querySelector('.reading-pane').classList.remove('show');
-}
-
 function externalLinkUrl(value, base = location.href) {
   try {
     const url = new URL(String(value || '').trim(), base);
@@ -27463,8 +27500,7 @@ function renderReadingPane(e) {
   ` : '';
 
   // 操作按钮
-  let replyActions = "<button type=\"button\" class=\"btn-ghost mobile-back\" onclick=\"closeReadingPane()\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m10 5-7 7 7 7M3 12h18\"/></svg><span><span data-i18n=\"ui.e9d5ca6c1406\">返回列表</span></span></button>";
-  replyActions += `<div class="reading-reply-group" role="toolbar" aria-label="邮件回复操作" data-i18n-aria="ui.28acc057be3f">
+  const replyActions = `<div class="reading-reply-group" role="toolbar" aria-label="邮件回复操作" data-i18n-aria="ui.28acc057be3f">
     <button type="button" class="btn-ghost reading-icon-action reading-primary-action reading-reply-left" aria-label="回复" data-tooltip="回复" data-mail-action="reply" onclick="composeFromEmail('reply')" data-i18n-aria="ui.cf945e21ddef" data-i18n-tooltip="ui.cf945e21ddef"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h9c4 0 6.5 2 7 6"/></svg><span class="reading-action-label"><span data-i18n="ui.cf945e21ddef">回复</span></span></button>
     <button type="button" class="btn-ghost reading-icon-action reading-reply-left" aria-label="回复全部" data-tooltip="回复全部" onclick="composeFromEmail('reply_all')" data-i18n-aria="ui.6053deabe328" data-i18n-tooltip="ui.6053deabe328"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6-6 6 6 6m5-12-6 6 6 6M9 12h5c3.5 0 6 2 6.5 6"/></svg><span class="reading-action-label"><span data-i18n="ui.6053deabe328">回复全部</span></span></button>
     <button type="button" class="btn-ghost reading-icon-action reading-forward" aria-label="转发" data-tooltip="转发" onclick="composeFromEmail('forward')" data-i18n-aria="ui.02107ba378e2" data-i18n-tooltip="ui.02107ba378e2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 6 6-6 6m6-6h-9c-4 0-6.5 2-7 6"/></svg><span class="reading-action-label"><span data-i18n="ui.02107ba378e2">转发</span></span></button>
@@ -28435,19 +28471,6 @@ if (typeof MutationObserver !== 'undefined') {
     .forEach(id => { const el = document.getElementById(id); if (el) topbarObserver.observe(el, {attributes: true, attributeFilter: ['class']}); });
   syncTopbarActive();
 }
-
-document.getElementById('btn-poll').addEventListener('click', async () => {
-  const btn = document.getElementById('btn-poll');
-  setLoading(btn, true, mailaiText('拉取中…'));
-  try {
-    const result = await api('/api/poll', { method: 'POST' });
-    if (result.queued) toast(result.msg);
-    startFetchMonitor();
-  } catch (e) {
-    toast(mailaiText('拉取失败：') + mailaiSystemMessage(e.message), 'error');
-    setLoading(btn, false);
-  }
-});
 
 document.getElementById('auto-sync-paused').addEventListener('change', async event => {
   const accountId = activeMailAccount()?.id;
@@ -29476,7 +29499,11 @@ document.getElementById('todo-list').addEventListener('click', async event => {
     closeTodoCenter();
     if (accountId !== activeMailAccount()?.id) await openAccountMailbox(accountId, 'inbox');
     await revealEmailFromSource(context.emailId);
-    if(accountId === activeMailAccount()?.id && selectedEmailId === context.emailId) {todoSourceReturn=context;document.getElementById('todo-source-return').classList.remove('hidden');}
+    if (accountId === activeMailAccount()?.id && selectedEmailId === context.emailId) {
+      todoSourceReturn = context;
+      document.getElementById('todo-source-return').classList.remove('hidden');
+      document.getElementById('todo-source-back').focus({preventScroll:true});
+    }
   }
 });
 document.getElementById('todo-source-back').addEventListener('click',()=>{
@@ -30013,19 +30040,6 @@ document.getElementById('correspondence-body').addEventListener('change', event 
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !document.getElementById('correspondence-drawer').classList.contains('hidden')) closeCorrespondence();
 });
-
-function renderMailSearchStatus() {
-  const current = mailSearchState.revision === searchRevision && Boolean(currentFilter.search);
-  const host = document.getElementById('search-progress');
-  host.classList.toggle('hidden', !current);
-  const busy = current && mailSearchState.phase === 'loading';
-  document.getElementById('global-search').setAttribute('aria-busy', String(busy));
-  document.getElementById('email-list').setAttribute('aria-busy', String(busy));
-  if (current) mailaiBindUI(host, "textContent", () => (busy ? mailaiTemplate`正在搜索${currentMailboxScopeLabel()}…` : mailSearchState.phase === 'error' ? mailaiText('搜索未完成，以下不能作为完整结果') : mailaiTemplate`搜索完成 · ${currentMailboxScopeLabel()} · 仅已同步邮件`));
-  let helper=document.getElementById('search-ai-assist');
-  if(!helper){helper=document.createElement('button');helper.type='button';helper.id='search-ai-assist';helper.className='search-ai-assist';helper.onclick=startSearchInAssistant;host.after(helper);mailaiBindUI(helper,'textContent',()=>mailaiText(MAILAI_UI_COPY['searchLoop.entryResults'][0]));}
-  helper.hidden=!(current && mailSearchState.phase==='done' && searchResults?.length);
-}
 
 function advanceMailSearchRevision() {
   mailSearchController?.abort();
@@ -31044,6 +31058,10 @@ document.addEventListener('keydown', event => {
   else if (visible('share-link-dialog')) { close = closeShareLinkDialog; focus = document.getElementById('btn-share-link'); }
   else if (visible('signature-manager')) { close = closeSignatureManager; focus = document.getElementById('btn-manage-signatures'); }
   else if (visible('compose-ai-panel')) { close = () => toggleComposeAiPanel(false); }
+  else if (!document.getElementById('compose-format-tools').hidden) {
+    focus = document.getElementById('btn-compose-format');
+    close = () => focus.click();
+  }
   if (!close) return;
   event.preventDefault(); event.stopImmediatePropagation();
   close();
@@ -33131,7 +33149,10 @@ function addReadingActions() {
   });
   host.onclick = async event => {
     const more = event.target.closest('.reading-more-actions');
-    if (more && event.target.closest('button:not(:disabled)')) more.open = false;
+    if (more && event.target.closest('button:not(:disabled)')) {
+      more.open = false;
+      if (event.target.closest('[data-summary-toggle]')) more.querySelector('summary').focus({preventScroll:true});
+    }
     const actionButton = event.target.closest('button[data-reading-action]');
     const action = actionButton?.dataset.readingAction;
     if (!action || !selectedEmailDetail) return;
@@ -33886,6 +33907,65 @@ function mailListSignature(emails) {
   });
 }
 
+function showReadingPane(pane) {
+  const listHadFocus = document.activeElement?.closest('#email-list');
+  pane.classList.add('show');
+  const back = document.getElementById('reading-back');
+  if (listHadFocus && back.getClientRects().length) back.focus({preventScroll:true});
+}
+
+async function closeReadingPane() {
+  if (document.body.classList.contains('assistant-split')) {
+    const revision = readingLoadRevision;
+    if (!await closeAssistant() || revision !== readingLoadRevision) return;
+  }
+  const list = document.getElementById('email-list');
+  const rows = [...list.querySelectorAll('.email-item')];
+  const index = rows.findIndex(row => row.classList.contains('selected'));
+  const anchors = [rows[index], rows[index + 1], rows[index - 1]].filter(Boolean);
+  if (unreadReadingRow) {
+    resetReadingPane();
+    applyFilters({silent:true});
+  } else {
+    removeSecurityFlyout();
+    document.getElementById('reading-pane').classList.remove('show');
+  }
+  const visibleRows = [...list.querySelectorAll('.email-item')];
+  const target = anchors.map(anchor => visibleRows.find(row => row.dataset.id === anchor.dataset.id &&
+    row.dataset.accountId === anchor.dataset.accountId)).find(Boolean);
+  (target || list).focus({preventScroll:true});
+}
+
+function renderMailSearchStatus(count) {
+  const current = mailSearchState.revision === searchRevision && Boolean(currentFilter.search);
+  if (current && mailSearchState.phase === 'done' && Number.isInteger(count)) mailSearchState.matchCount = count;
+  const host = document.getElementById('search-progress');
+  host.classList.toggle('hidden', !current);
+  const busy = current && mailSearchState.phase === 'loading';
+  document.getElementById('global-search').setAttribute('aria-busy', String(busy));
+  document.getElementById('email-list').setAttribute('aria-busy', String(busy));
+  if (current) {
+    const {phase, matchCount} = mailSearchState;
+    mailaiBindUI(document.getElementById('search-result-heading'), 'textContent', () =>
+      phase === 'error' ? mailaiText('搜索未完成') : phase === 'done' && Number.isInteger(matchCount)
+        ? mailaiTemplate`${matchCount} 封匹配` : mailaiText('正在搜索…'));
+    mailaiBindUI(document.getElementById('search-result-scope'), 'textContent', () =>
+      [!unifiedMailbox && activeMailAccount()?.user, currentMailboxScopeLabel(), mailaiText('仅已同步邮件')]
+        .filter(Boolean).join(' · '));
+  }
+  let helper=document.getElementById('search-ai-assist');
+  if (!helper) {
+    helper = document.createElement('button');
+    helper.type = 'button';
+    helper.id = 'search-ai-assist';
+    helper.className = 'search-ai-assist';
+    helper.onclick = startSearchInAssistant;
+    document.getElementById('search-error').before(helper);
+    mailaiBindUI(helper, 'textContent', () => mailaiText(MAILAI_UI_COPY['searchLoop.entryResults'][0]));
+  }
+  helper.hidden = !(current && mailSearchState.phase === 'done' && mailSearchState.matchCount > 0);
+}
+
 function syncBulkSelectionVisuals() {
   if (selectedMailIds.size) mailSelectionExplicit = true;
   const revision = ++bulkVisualRevision;
@@ -33999,9 +34079,22 @@ function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, o
   const senderAddress = e._kind ? (e._account_user || activeMailAccount()?.user || '') : e.from_addr || '';
   const sender = e._kind ? senderAddress : e.from_name || senderAddress || mailaiText('未知联系人');
   const recipients = e.to_addr || e.cc_addr || e.bcc_addr || '';
+  const addresses = recipientEmails(recipients);
+  const recipientShort = addresses.length
+    ? addresses[0].split('@')[0] + (addresses.length > 1 ? ` +${addresses.length - 1}` : '')
+    : recipients || '—';
   const date = new Date(e.date || e.created_at || '');
   const dateText = Number.isFinite(date.getTime())
     ? `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}` : '—';
+  let dateShort = dateText;
+  if (dateText !== '—') {
+    const today = new Date();
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    if (date.toDateString() === today.toDateString()) dateShort = dateText.slice(-5);
+    else if (date.toDateString() === yesterday.toDateString()) dateShort = mailaiT('list.dateYesterday') || '昨天';
+    else if (date.getFullYear() === today.getFullYear()) dateShort = dateText.slice(5, 10);
+    else dateShort = dateText.slice(0, 10);
+  }
   const pending = e.pending_action ? (e.pending_error ? mailaiText('后台重试中') : mailaiText('正在同步删除'))
     : e._kind === 'sent' && e.status === 'queued' ? (e.scheduled ? mailaiText('定时发送') : mailaiText('等待发送'))
     : e._kind === 'sent' && e.status === 'sending' ? mailaiText('发送中')
@@ -34012,9 +34105,9 @@ function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, o
   return `<div class="email-item mail-table-item ${selected} ${bulkSelected} ${unread ? 'unread' : ''} ${outgoing ? 'outgoing-mail' : ''} risk-${risk.class}"
     data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''}>
     <span class="mail-table-sender" title="${esc(senderAddress && sender !== senderAddress ? `${sender} <${senderAddress}>` : sender)}">${esc(sender)}</span>
-    <span class="mail-table-recipient" title="${esc(recipients)}">${esc(recipients || '—')}</span>
+    <span class="mail-table-recipient" title="${esc(recipients)}"><span class="mail-table-recipient-full">${esc(recipients || '—')}</span><span class="mail-table-recipient-short" aria-hidden="true">${esc(recipientShort)}</span></span>
     <span class="mail-table-subject" title="${esc([subject, chips, e.summary || e.snippet].filter(Boolean).join('\n'))}"><span>${esc(subject)}</span>${e._conversationCount > 1 ? `<small> ${Number(e._conversationCount)}</small>` : ''}${inlineUndo}</span>
-    <time class="mail-table-date" title="${esc(dateText)}"><span class="mail-table-date-full">${dateText}</span><span class="mail-table-date-short">${dateText.length>5?dateText.slice(5):dateText}</span></time>
+    <time class="mail-table-date" title="${esc(dateText)}"><span class="mail-table-date-full">${dateText}</span><span class="mail-table-date-short" aria-hidden="true">${esc(dateShort)}</span></time>
     ${currentFilter.search && e.search_match ? `<div class="mail-table-match">${renderSearchPreview(e)}</div>` : ''}
   </div>`;
 }
@@ -34045,6 +34138,7 @@ function mailCardDate(value, now = new Date()) {
 (() => {
   document.body.dataset.mailListView = localStorage.getItem('mailai-mail-list-view') === 'table' ? 'table' : 'cards';
   window.dispatchEvent(new Event('mailai:list-view-changed'));
+  document.getElementById('reading-back').addEventListener('click', closeReadingPane);
   const list = document.getElementById('email-list');
   const columnKey = 'mailai-mail-table-columns';
   let savedColumns = null, columnFrame;
@@ -34077,8 +34171,9 @@ function mailCardDate(value, now = new Date()) {
       desired=savedColumns.map((width,index)=>Math.max(0,width/total*available-minimum[index]));
     } else {
       // Reserve a readable date and give the subject most of the remaining room.
-      desired=[.2,.2,.6,0];
-      const dateExtra=Math.min(available*.19,132)-minimum[3];
+      const compact = list.closest('.list-pane').clientWidth <= 560;
+      desired=compact ? [.22,.13,.65,0] : [.2,.2,.6,0];
+      const dateExtra=Math.min(available*.19,compact ? 77 : 132)-minimum[3];
       minimum[3]+=Math.max(0,Math.min(dateExtra,available-totalMin));
     }
     const free=available-minimum.reduce((a,b)=>a+b,0), total=desired.reduce((a,b)=>a+b,0);
@@ -35820,6 +35915,7 @@ function mailCardDate(value, now = new Date()) {
 
   // Move the actual buttons, keeping their handlers and accessible names.
   let observedHost, resize, readingLayoutFrame=0, moving=[];
+  const narrowReader = matchMedia('(max-width:760px)');
   let sentHost, sentActionsWidth=0;
   const sentResize = new ResizeObserver(() => requestAnimationFrame(layoutSentActions));
   function layoutSentActions() {
@@ -35865,17 +35961,21 @@ function mailCardDate(value, now = new Date()) {
   function layoutReading() {
     const host=observedHost;if(!host?.isConnected)return;
     const width=host.getBoundingClientRect().width;
+    const compact = narrowReader.matches && host.clientWidth <= 440;
+    const more = host.querySelector('.reading-more-actions');
     for (const {node, home, before, threshold} of moving) {
-      if (width < threshold) {
-        if (node.parentNode !== before.parentNode) before.before(node);
-      } else if (node.parentNode !== home) {
-        home.append(node);
+      const overflow = threshold === null ? compact : width < threshold;
+      const anchor = overflow ? before : home;
+      if (node.parentNode !== anchor.parentNode) {
+        const focused = document.activeElement === node;
+        if (overflow) anchor.before(node);
+        else anchor.after(node);
+        if (focused) (overflow && !more.open ? more.querySelector('summary') : node).focus({preventScroll:true});
       }
     }
     host.classList.add('prioritized-actions');
     host.querySelectorAll('.reading-action-group').forEach(group=>group.classList.toggle('empty-actions',!group.querySelector('button')));
-    const more=host.querySelector('.reading-more-actions[open]');
-    if(more)positionReadingMorePanel(more);
+    if (more?.open) positionReadingMorePanel(more);
   }
   const observer=new MutationObserver(()=>{
     const nextSentHost = document.querySelector('.special-mail-actions:has(> .special-mail-direct-actions)');
@@ -35896,16 +35996,24 @@ function mailCardDate(value, now = new Date()) {
       ['[data-reading-action="favorite"]', 850, remind],
       ['[data-reading-action="todo"]', 740, remind],
       ['[onclick*="reply_all"]', 660, remind],
+      ['.reading-forward', null, remind],
+      ['[data-edit-mail-tags]', null, remind],
+      ['[data-summary-toggle]', null, image],
       ['[data-reading-action="summary"]', 980, image],
     ]) {
       const node = host.querySelector(selector);
-      if (node && before) moving.push({node, home:node.parentNode, before, threshold});
+      if (node && before) {
+        const home = document.createComment('toolbar position');
+        node.before(home);
+        moving.push({node, home, before, threshold});
+      }
     }
     // Apply pending responsive moves before keyboard navigation selects a row.
     host.addEventListener('keydown',layoutReading);
     resize=new ResizeObserver(scheduleReadingLayout);resize.observe(host);layoutReading();
   });
   observer.observe(document.getElementById('reading-content'),{childList:true,subtree:true});
+  narrowReader.addEventListener('change', scheduleReadingLayout);
 
   const output=document.getElementById('compose-ai-output');
   output.addEventListener('click',e=>{
@@ -38070,6 +38178,11 @@ function mailCardDate(value, now = new Date()) {
   let lastRefresh = 0, refreshAccount = '', purchaseIntent = null, feedback = null, renderKey = '';
   let previewItem = 'sparkles', previewPlaying = true, previewOpen = false, previewStage = null, shopFilter = 'all', shopCategory = 'all', previewMode = 'combined', previewAdvanced = false;
   let collectionId = 'post', shopPage = 0, journeyStage = null, shelfSize = 6, previewOrigin = null;
+  const decorSlots = ['frame','typeface','pointer'];
+  const isWorkspaceItem = item => item.slot === 'theme' || decorSlots.includes(item.slot);
+  let selectedDecor = 'stamp_edge';
+  const decorChangeKey = 'mailai-workspace-decor-changed';
+  let decorDirty = false;
   const outfitSlots = ['head','neck','body','back'];
   const itemSlot = item => item.equip_slot || state?.items.find(entry=>entry.id===item.id)?.equip_slot || item.slot;
   const outfits = look => outfitSlots.map(slot=>look[slot]).filter(Boolean).join(' ') || look.accessory || '';
@@ -38098,6 +38211,101 @@ function mailCardDate(value, now = new Date()) {
   }
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
   const motionAllowed = () => !motionPreference.matches && !document.body.classList.contains('companion-still');
+  // Keep the original decoration ID so equipped and purchased copies remain valid.
+  const paperPressId = 'ink_ripple';
+  const paperPresses = new Map();
+  let heldPress;
+  const shadeControls = [
+    '.email-item', '.nav-item', '.sidebar-account-head', '.saved-account', 'summary',
+    '[role="tab"]', '[role="option"]', '[role^="menuitem"]', '[aria-haspopup="menu"]',
+    '#system-tabs button', '.secretary-tabs button', '.pet-decor-options button',
+    '.pet-primary-nav button', '.pet-secondary-nav button', '.pet-backpack-item'
+  ].join(',');
+  function clearPaperPresses() {
+    for (const press of paperPresses.values()) removePaperPress(press);
+  }
+  function removePaperPress(press) {
+    if (paperPresses.get(press.button) !== press) return;
+    press.animation?.cancel();
+    press.shade?.remove();
+    delete press.button.dataset.paperPress;
+    paperPresses.delete(press.button);
+    if (heldPress === press) heldPress = undefined;
+  }
+  function paperShade(button, bounds, style) {
+    const shade = document.createElement('span');
+    shade.className = 'workspace-paper-shade';
+    shade.setAttribute('aria-hidden', 'true');
+    (button.closest('dialog[open]') || document.body).append(shade);
+    const origin = shade.getBoundingClientRect();
+    const scale = origin.width || 1;
+    Object.assign(shade.style, {
+      left:(bounds.left - origin.left) / scale + 'px', top:(bounds.top - origin.top) / scale + 'px',
+      width:bounds.width / scale + 'px', height:bounds.height / scale + 'px',
+      borderRadius:style.borderRadius, color:style.color
+    });
+    return shade;
+  }
+  function startPaperPress(button, pointerId) {
+    if (!button || document.hidden) return;
+    if (pointerId !== undefined && heldPress) removePaperPress(heldPress);
+    const previous = paperPresses.get(button);
+    if (previous) removePaperPress(previous);
+    const bounds = button.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const style = getComputedStyle(button);
+    const compact = button.offsetWidth <= 48;
+    const icon = compact && button.querySelector('svg');
+    const hasLabel = button.textContent.trim();
+    const useShade = motionPreference.matches || button.matches(shadeControls) || (compact && !icon && !hasLabel);
+    const mode = useShade ? 'shade' : icon ? 'icon' : 'button';
+    const shade = mode === 'shade' ? paperShade(button, bounds, style) : null;
+    const target = shade || icon || button;
+    const rest = shade ? {opacity:0} : icon ? {translate:'0 0'} :
+      {translate:'0 0',scale:1,filter:'brightness(1)'};
+    const down = shade ? {opacity:.13} : icon ? {translate:'0 1px'} :
+      {translate:'0 1px',scale:.982,filter:'brightness(.94)'};
+    const press = {button, target, shade, rest, down, pointerId};
+    button.dataset.paperPress = mode;
+    paperPresses.set(button, press);
+    if (pointerId !== undefined) {
+      heldPress = press;
+      press.animation = target.animate([rest, down], {duration:60, easing:'ease-out', fill:'forwards'});
+      return;
+    }
+    press.animation = target.animate([rest, {...down,offset:.27}, rest], {duration:205, easing:'ease-out'});
+    press.animation.finished.then(() => removePaperPress(press), () => {});
+  }
+  function releasePaperPress(event) {
+    const press = heldPress;
+    if (!press || press.pointerId !== event.pointerId) return;
+    heldPress = undefined;
+    const current = getComputedStyle(press.target);
+    const from = Object.fromEntries(Object.keys(press.down).map(key => [key,current[key]]));
+    press.animation.cancel();
+    press.animation = press.target.animate([from,press.rest], {duration:150, easing:'ease-out'});
+    press.animation.finished.then(() => removePaperPress(press), () => {});
+  }
+  function paperPressFeedback(event) {
+    const pointer = event.type === 'pointerdown';
+    if (pointer ? !event.isPrimary || event.button !== 0 : event.detail !== 0 || !event.isTrusted) return;
+    const sample = event.target.closest?.('[data-pet-press-sample]');
+    if (!sample && document.documentElement.dataset.pointer !== paperPressId) return;
+    if (event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[draggable="true"]')) return;
+    const button = event.target.closest?.('button,[role="button"],summary,.email-item');
+    if (!button || button.matches(':disabled,[aria-disabled="true"],[aria-busy="true"],[role="switch"],[role="checkbox"],[role="radio"],[role="menuitemcheckbox"],[role="menuitemradio"],.compose-perch,[data-pet-equip=""][data-pet-slot="pointer"]')) return;
+    startPaperPress(button, pointer ? event.pointerId : undefined);
+  }
+  document.addEventListener('pointerdown', paperPressFeedback, {capture:true,passive:true});
+  document.addEventListener('pointerup', releasePaperPress, true);
+  document.addEventListener('pointercancel', releasePaperPress, true);
+  document.addEventListener('click', paperPressFeedback, true);
+  window.addEventListener('blur', clearPaperPresses);
+  document.addEventListener('scroll', () => {
+    for (const press of paperPresses.values()) {
+      if (press.shade) removePaperPress(press);
+    }
+  }, {capture:true,passive:true});
   const previewNote = () => previewMode === 'current' ? 'fittingCurrentHint' : motionAllowed() ? tab === 'gifts' ? 'giftPreviewSafe' : 'previewSafe' : 'previewStatic';
   const motionHosts = new Set();
   const motionVisibility = new IntersectionObserver(entries => {
@@ -38166,7 +38374,23 @@ function mailCardDate(value, now = new Date()) {
     else delete root.dataset.rewardTheme;
     if (previous!==theme) document.dispatchEvent(new CustomEvent('mailai:reward-themechange'));
   }
+  function effectiveDecor(slot) {
+    if (outfitPending?.path === 'equip' && outfitPending.slot === slot && outfitPending.account === account) return outfitPending.item;
+    return state?.equipped[slot];
+  }
+  function applyDecorations(items = []) {
+    for (const slot of decorSlots) {
+      const id = effectiveDecor(slot);
+      if (id && items.some(item => item.id === id && item.slot === slot && item.owned)) {
+        document.documentElement.dataset[slot] = id;
+      } else {
+        if (slot === 'pointer' && document.documentElement.dataset.pointer) clearPaperPresses();
+        delete document.documentElement.dataset[slot];
+      }
+    }
+  }
   function resetAppearance() {
+    applyDecorations();
     for (const key of ['petStage','petPalette','petAccessory','petEffect','petStyle','petOutfits','petCollection','petSeal','petHead','petNeck','petBody','petBack']) delete document.body.dataset[key];
     applyRewardTheme();
     const themeSummary = document.getElementById('companion-theme-summary');
@@ -38185,6 +38409,7 @@ function mailCardDate(value, now = new Date()) {
     body.petCollection = collectionFor(state.equipped);
     body.petSeal = state.collections?.find(set=>set.id===body.petCollection)?.complete ? body.petCollection : '';
     body.petEffect = state.equipped.effect || 'none';
+    applyDecorations(state.items);
     const theme = state.equipped.theme;
     applyRewardTheme(theme && state.items.some(item=>item.id === theme && item.slot === 'theme' && item.owned) ? theme : undefined);
     const themeSummary = document.getElementById('companion-theme-summary');
@@ -38228,12 +38453,21 @@ function mailCardDate(value, now = new Date()) {
   async function refresh() {
     const id = owner();
     if (!id || busy || refreshAccount === id) return;
+    decorDirty = false;
     refreshAccount = id; lastRefresh = performance.now();
     const rev = ++revision;
     try { accept(await request('growth', {accountId:id}), id, rev); }
     catch (error) { if (id === owner() && rev === revision && dialog?.open) message(mailaiSystemMessage(error.message), true); }
-    finally { if (refreshAccount === id) refreshAccount = ''; }
+    finally {
+      if (refreshAccount === id) refreshAccount = '';
+      if (decorDirty) void refresh();
+    }
   }
+  window.addEventListener('storage', event => {
+    if (event.key !== decorChangeKey) return;
+    decorDirty = true;
+    void refresh();
+  });
   function checkAccount() {
     const id = owner();
     if (id === account) return;
@@ -38268,6 +38502,11 @@ function mailCardDate(value, now = new Date()) {
       }
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.dataset.petDecor) {
+        selectedDecor = button.dataset.petDecor;
+        render();
+        return;
+      }
       if (button.hasAttribute('data-pet-close')) return dialog.close();
       if (button.dataset.petSection) {
         const section=button.dataset.petSection;
@@ -38393,13 +38632,17 @@ function mailCardDate(value, now = new Date()) {
       const receiptItem = state.items.find(item=>item.id === (path === 'purchase' ? payload.item : path === 'equip' ? payload.item || state.equipped[payload.slot] : ''));
       busy = true; button.disabled = true; button.setAttribute('aria-busy', 'true');
       if ((path === 'equip' && payload.slot !== 'theme') || path === 'purchase') {
-        outfitPending = {id:receiptItem?.id || '', item:payload.item, path};
+        outfitPending = {id:receiptItem?.id || '', item:payload.item, slot:payload.slot, account, path};
       }
+      if (path === 'equip' && decorSlots.includes(payload.slot)) applyDecorations(state.items);
       renderKey = ''; render();
       const id = account, rev = ++revision, actionItem = button.dataset.petItemAction || (path==='purchase' ? payload.item : '');
       try {
         const result = await request(path, {...post(payload), accountId:id});
         if (path === 'purchase') saveIntent(id,null);
+        if (receiptItem && decorSlots.includes(receiptItem.slot)) {
+          try { localStorage.setItem(decorChangeKey, crypto.randomUUID()); } catch (_) {}
+        }
         const accepted = accept(result, id, rev);
         if(accepted) {
           if(path==='collection')collectionActual=true;
@@ -38414,7 +38657,9 @@ function mailCardDate(value, now = new Date()) {
           previewMode = 'current'; previewStage = null;
         }
         if (id === account && id === owner()) {
-          if (receiptItem && receiptItem.slot!=='theme') {
+          if (receiptItem && decorSlots.includes(receiptItem.slot)) {
+            notice = t(result.equipped[receiptItem.slot] === receiptItem.id ? 'decorApplied' : 'decorRemoved', t('item.' + receiptItem.id));
+          } else if (receiptItem && receiptItem.slot!=='theme') {
             shopReceipt={item:receiptItem.id,kind:path==='purchase' ? receiptItem.slot==='consumable'?'fed':'bought' : payload.item?'worn':'removed',cost:path==='purchase'?receiptItem.cost:0,balance:result.stamps};
             notice=receiptCopy();
           }
@@ -38424,11 +38669,13 @@ function mailCardDate(value, now = new Date()) {
         // Only business/validation rejection resolves this intent. A permission
         // or rate-limit error on a retry says nothing about the original commit.
         if (path === 'purchase' && [400,422].includes(error.status)) saveIntent(id,null);
+        if (path === 'equip' && decorSlots.includes(payload.slot)) decorDirty = true;
         if(path==='outfit/restore'&&error.status===400)outfitUndo=null;
         if (id === account && id === owner() && dialog.open) message(path === 'purchase' && purchaseIntent ? t('purchaseUncertain') : mailaiSystemMessage(error.message), true);
       } finally {
         busy = false;
         outfitPending = null;
+        if (decorSlots.includes(payload.slot) && state) applyDecorations(state.items);
         renderKey = '';
         if (dialog.open && id === account && id === owner()) {
           render();
@@ -38441,7 +38688,7 @@ function mailCardDate(value, now = new Date()) {
           }
         }
         if (button.isConnected) { button.disabled = false; button.removeAttribute('aria-busy'); }
-        if (id !== account || path==='outfit/restore') void refresh();
+        if (decorDirty || id !== account || path==='outfit/restore') void refresh();
       }
     });
     dialog.addEventListener('input', event => {
@@ -38485,8 +38732,10 @@ function mailCardDate(value, now = new Date()) {
   }
   function visitOutfits(items) {
     giftOutfitItems=[...items];
-    const first=items.find(id=>state.items.some(item=>item.id===id&&item.slot!=='theme'));
-    shopFilter = 'all'; shopCategory='all';previewOpen=false;shopPage=Math.max(0,Math.floor(state.items.filter(item=>item.slot!=='theme').findIndex(item=>item.id===first)/shelfSize));renderKey = ''; tab = first?'wardrobe':'themes'; render();
+    const decor = items.find(id => state.items.some(item => item.id === id && decorSlots.includes(item.slot)));
+    if (decor) selectedDecor = decor;
+    const first=items.find(id=>state.items.some(item=>item.id===id&&!isWorkspaceItem(item)));
+    shopFilter = 'all'; shopCategory='all';previewOpen=false;shopPage=Math.max(0,Math.floor(state.items.filter(item=>!isWorkspaceItem(item)).findIndex(item=>item.id===first)/shelfSize));renderKey = ''; tab = first?'wardrobe':'themes'; render();
     const cards = items.map(item=>dialog.querySelector(`[data-pet-item="${CSS.escape(item)}"]`)).filter(Boolean);
     for (const card of cards) { card.setAttribute('data-gift-focus','true'); card.tabIndex = -1; }
     const card = cards[0];
@@ -38526,14 +38775,14 @@ function mailCardDate(value, now = new Date()) {
     } finally {
       busy = false; giftBusy = false; giftOperation = ''; renderKey = '';
       if (dialog.open) render();
-      if (id !== account) void refresh();
+      if (decorDirty || id !== account) void refresh();
       else focusGift(giftError || giftErrorKey ? '[data-pet-gift-code]' : giftPreview?.claimed ? '[data-pet-gift-wear]' : '[data-pet-gift-claim]', true);
     }
   }
   function giftsView() {
     const card = item => {
       const owned = state.items.some(entry=>entry.id === item.id && entry.owned), wearing = state.equipped[itemSlot(item)] === item.id;
-      return `<article tabindex="0">${item.slot === 'theme' ? `<div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div>` : `<button type="button" class="pet-preview-icon" data-pet-preview="${item.id}" title="${label('previewIcon',t(`item.${item.id}`))}" aria-label="${label('previewIcon',t(`item.${item.id}`))}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button><div class="pet-item-art" data-item-preview="${item.id}" aria-hidden="true">${avatar()}</div>`}<b>${label(`item.${item.id}`)}</b><small>${label(giftPreview.claimed ? 'giftOwned' : owned ? 'giftAlreadyOwned' : 'giftPermanent')}</small>${giftPreview.claimed ? `<button type="button" data-pet-slot="${item.slot}" data-pet-equip="${item.id}" ${busy || !owned || wearing ? 'disabled' : ''}>${label(wearing ? item.slot === 'theme' ? 'themeActive' : 'wearing' : item.slot === 'theme' ? 'themeUse' : 'wear')}</button>` : ''}</article>`;
+      return `<article tabindex="0">${decorSlots.includes(item.slot) ? decorSample(item) : item.slot === 'theme' ? `<div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div>` : `<button type="button" class="pet-preview-icon" data-pet-preview="${item.id}" title="${label('previewIcon',t(`item.${item.id}`))}" aria-label="${label('previewIcon',t(`item.${item.id}`))}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button><div class="pet-item-art" data-item-preview="${item.id}" aria-hidden="true">${avatar()}</div>`}<b>${label(`item.${item.id}`)}</b><small>${label(giftPreview.claimed ? 'giftOwned' : owned ? 'giftAlreadyOwned' : 'giftPermanent')}</small>${giftPreview.claimed ? `<button type="button" data-pet-slot="${item.slot}" data-pet-equip="${item.id}" ${busy || !owned || wearing ? 'disabled' : ''}>${label(wearing ? isWorkspaceItem(item) ? 'themeActive' : 'wearing' : decorSlots.includes(item.slot) ? 'decorOn' : item.slot === 'theme' ? 'themeUse' : 'wear')}</button>` : ''}</article>`;
     };
     const error = giftErrorKey ? t(giftErrorKey) : mailaiSystemMessage(giftError);
     const step = giftPreview?.claimed ? 3 : giftPreview ? 2 : 1;
@@ -38563,7 +38812,7 @@ function mailCardDate(value, now = new Date()) {
     return `<div class="pet-live-art pet-item-art" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="${look.accessory || ''}" data-fitting-palette="${look.palette || ''}" data-fitting-effect="${look.effect || ''}" data-collection-look="${collectionFor(look)}" data-fitting-seal="${previewMode === 'current' ? document.body.dataset.petSeal || '' : ''}" data-item-preview="${previewMode === 'current' ? '' : item.id}" data-preview-playing="${previewPlaying && motionAllowed()}">${avatar('',stage)}<span class="pet-fitting-stage">${esc(stageName(stage))}</span></div>`;
   }
   function previewView() {
-    const items = state.items.filter(item => item.slot !== 'theme' && (tab !== 'gifts' || giftPreview?.items.some(gift=>gift.id===item.id)));
+    const items = state.items.filter(item => !isWorkspaceItem(item) && (tab !== 'gifts' || giftPreview?.items.some(gift=>gift.id===item.id)));
     if (!items.length) return '';
     const item = items.find(item => item.id === previewItem) || items[0];
     previewItem = item.id;
@@ -38596,7 +38845,7 @@ function mailCardDate(value, now = new Date()) {
     (target || dialog.querySelector(tab==='wardrobe'?`[data-pet-shop-filter="${shopFilter}"]`:`[data-pet-tab="${tab}"]`))?.focus({preventScroll:true});
   }
   function selectPreview(item, scroll = false, source = null, mode = previewMode === 'current' ? 'combined' : previewMode) {
-    if (!state?.items.some(entry => entry.id === item && entry.slot !== 'theme')) return;
+    if (!state?.items.some(entry => entry.id === item && !isWorkspaceItem(entry))) return;
     if(tab!=='gifts'&&previewOrigin?.tab!=='journey')return chooseWardrobe(item,source);
     previewMode = mode;
     if (mode === 'current') previewStage = null;
@@ -38681,7 +38930,7 @@ function mailCardDate(value, now = new Date()) {
   }
   function giftOutfitContext(themes=false) {
     if(!giftOutfitItems.length)return '';
-    const linked=state.items.some(item=>giftOutfitItems.includes(item.id)&&(themes?item.slot!=='theme':item.slot==='theme'));
+    const linked=state.items.some(item=>giftOutfitItems.includes(item.id)&&(themes?!isWorkspaceItem(item):isWorkspaceItem(item)));
     return `<div class="pet-gift-wardrobe-context"><span>${label('giftOutfitContext')}</span>${linked?`<button type="button" data-pet-go="${themes?'wardrobe':'themes'}" ${themes?'data-pet-gift-wardrobe':'data-pet-gift-themes'}>${label(themes?'giftViewOutfits':'giftViewThemes')} ↗</button>`:''}<button type="button" data-pet-gift-context-close aria-label="${label('close')}">×</button></div>`;
   }
   function stageFittingView() {
@@ -38695,13 +38944,13 @@ function mailCardDate(value, now = new Date()) {
   };
   const sameLook = (a,b) => wardrobeSlots.every(slot=>a[slot]===b[slot]);
   function chooseWardrobe(item, source = null) {
-    if(busy || !state.items.some(i=>i.id===item&&i.slot!=='theme'))return;
+    if(busy || !state.items.some(i=>i.id===item&&!isWorkspaceItem(i)))return;
     const browsing=tab==='wardrobe'&&!previewOpen;
     if(tab==='shop')wardrobeOrigin='shop';
     else if(tab!=='wardrobe')wardrobeOrigin=null;
     wardrobeSelected=item;wardrobeTrial=state.items.find(i=>i.id===item).owned?'':item;
     wardrobeConfirm='';previewOpen=false;previewStage=null;tab='wardrobe';
-    if(!browsing){shopFilter='all';shopCategory='all';const all=state.items.filter(i=>i.slot!=='theme');shopPage=Math.floor(all.findIndex(i=>i.id===item)/shelfCapacity());}
+    if(!browsing){shopFilter='all';shopCategory='all';const all=state.items.filter(i=>!isWorkspaceItem(i));shopPage=Math.floor(all.findIndex(i=>i.id===item)/shelfCapacity());}
     renderKey='';render();
     dialog.querySelector(`[data-pet-preview="${item}"],[data-pet-item-action="${item}"]`)?.focus({preventScroll:true});
   }
@@ -38731,7 +38980,7 @@ function mailCardDate(value, now = new Date()) {
     return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}"><div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${label(item.owned?(view.equipped?'state.equipped':'state.owned'):trial?'backpackTrial':'state.'+view.status)}</small></div>${item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))} ↗</button>`:''}</section>`;
   }
   function backpackView() {
-    const all=state.items.filter(item=>item.slot!=='theme');
+    const all=state.items.filter(item=>!isWorkspaceItem(item));
     const available=item=>!item.owned&&state.stage>=item.stage&&state.stamps>=item.cost&&!(item.id==='berry'&&state.berry_today>=3);
     const matches=(item,filter)=>(shopCategory==='all'||item.slot===shopCategory||itemSlot(item)===shopCategory)&&(filter==='all'||filter==='owned'&&item.owned||filter==='available'&&available(item));
     const items=all.filter(item=>matches(item,shopFilter)),pages=Math.max(1,Math.ceil(items.length/shelfSize));shopPage=Math.min(shopPage,pages-1);
@@ -38742,9 +38991,38 @@ function mailCardDate(value, now = new Date()) {
   }
 
   function shopView() {return previewOpen&&previewOrigin?.tab==='journey'?stageFittingView():backpackView();}
+  function decorSample(item, show = true) {
+    const look = show ? {[item.slot]: item.id} : {};
+    const hasPaperPress = look.pointer === paperPressId;
+    return `<div class="pet-decor-stage"><article class="pet-decor-letter" data-frame="${esc(look.frame || '')}" data-typeface="${esc(look.typeface || '')}" aria-label="${label('decorSample')}">
+      <div class="pet-decor-byline"><span class="pet-decor-envelope" aria-hidden="true"></span><small>${label('decorFrom')}</small></div><h4>${label('decorSubject')}</h4>
+      <p>${label('decorBody')}</p>
+      ${hasPaperPress ? `<button type="button" data-pet-press-sample="${item.id}">${label('decorTryClick')}</button>` : ''}
+    </article></div>`;
+  }
+  function decorShopView() {
+    const items = state.items.filter(item => decorSlots.includes(item.slot));
+    if (!items.length) return '';
+    const item = items.find(entry => entry.id === selectedDecor) || items[0];
+    const active = effectiveDecor(item.slot) === item.id;
+    const shortage = !item.owned && state.stamps < item.cost;
+    const action = item.owned ? `data-pet-slot="${item.slot}" data-pet-equip="${active ? '' : item.id}"` : `data-pet-buy="${item.id}"`;
+    const caption = item.owned ? label(active ? 'decorOff' : 'decorOn') : label('decorBuy', item.cost);
+    return `<section class="pet-decor-shop" aria-labelledby="pet-decor-title">
+      <div class="pet-section-title"><h3 id="pet-decor-title">${label('decorTitle')}</h3></div>
+      <p class="pet-note">${label('decorHint')}</p>
+      <div class="pet-decor-options" role="group" aria-label="${label('decorTitle')}">${items.map(entry => `<button type="button" data-pet-decor="${entry.id}" aria-pressed="${entry.id === item.id}">${label('slot.'+entry.slot)}</button>`).join('')}</div>
+      <div class="pet-decor-detail" data-pet-item="${item.id}">${decorSample(item, !item.owned || active)}
+        <div class="pet-decor-order"><h4>${label('item.'+item.id)}</h4><p>${label('itemHint.'+item.id)}</p>
+          <button type="button" data-pet-item-action="${item.id}" ${action} ${busy || shortage || (!item.owned && purchaseIntent) ? 'disabled' : ''}>${caption}</button>
+          ${shortage ? `<small>${label('stampShortage', item.cost-state.stamps)}</small>` : ''}
+        </div>
+      </div>
+    </section>`;
+  }
   function themeShopView() {
     const s = state;
-    return `${giftOutfitContext(true)}<section class="pet-theme-shop"><div class="pet-section-title pet-themes-title"><h3>${label('themeRoomTitle')}</h3><button type="button" data-pet-slot="theme" ${!s.equipped.theme || busy ? 'disabled' : ''}>${label('themeReset')}</button></div><p class="pet-note pet-theme-note">${label('themeRoomHint')}</p><div class="pet-theme-grid">${s.items.filter(item=>item.slot === 'theme').map(item=>{
+    return `${giftOutfitContext(true)}${decorShopView()}<section class="pet-theme-shop"><div class="pet-section-title pet-themes-title"><h3>${label('themeRoomTitle')}</h3><button type="button" data-pet-slot="theme" ${!s.equipped.theme || busy ? 'disabled' : ''}>${label('themeReset')}</button></div><p class="pet-note pet-theme-note">${label('themeRoomHint')}</p><div class="pet-theme-grid">${s.items.filter(item=>item.slot === 'theme').map(item=>{
       const active = s.equipped.theme === item.id;
       const disabled = busy || active || (!item.owned && (s.stamps < item.cost || !!purchaseIntent || s.stage < item.stage));
       return `<article data-pet-item="${item.id}" class="pet-theme-card ${active ? 'is-current' : ''}"><div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div><div class="pet-theme-copy"><b>${label(`item.${item.id}`)}</b><p>${label(`itemHint.${item.id}`)}</p><small>${label('themePermanent')}</small></div><button type="button" ${item.owned ? `data-pet-slot="theme" data-pet-equip="${item.id}"` : `data-pet-buy="${item.id}"`} ${disabled ? 'disabled' : ''}>${active ? label('themeActive') : item.owned ? label('themeUse') : label('buyPrice',item.cost)}</button></article>`;
@@ -38819,7 +39097,7 @@ function mailCardDate(value, now = new Date()) {
       host.innerHTML = `<p class="pet-empty">${label(account ? 'loading' : 'login')}</p><button type="button" data-pet-retry>${label('retry')}</button>`;
       return;
     }
-    const key = JSON.stringify([wardrobeSelected,wardrobeTrial,wardrobeConfirm,wardrobeOrigin,outfitUndo,collectionActual,state.items.map(item=>[item.id,item.owned]),state.collections,state.gifts,giftOutfitItems,shelfSize,collectionId,journeyStage,shopPage,shopFilter,shopCategory,previewOpen,previewItem,previewMode,previewStage,tab === 'gifts' ? [giftDraft,giftPreview,giftError,giftErrorKey,giftBusy,giftPending,giftFileName] : null,tab,state.style,state.xp,state.stamps,state.earned,state.streak,state.enabled,state.equipped,state.berry_today,state.day,purchaseIntent,busy,outfitPending,shopReceipt,earnReturn,feedback && Date.now()<feedback.until ? feedback.copy : '',['home','today'].includes(tab) ? [state.today,state.quests] : tab === 'history' ? [state.history,state.purchases] : null]);
+    const key = JSON.stringify([selectedDecor,wardrobeSelected,wardrobeTrial,wardrobeConfirm,wardrobeOrigin,outfitUndo,collectionActual,state.items.map(item=>[item.id,item.owned]),state.collections,state.gifts,giftOutfitItems,shelfSize,collectionId,journeyStage,shopPage,shopFilter,shopCategory,previewOpen,previewItem,previewMode,previewStage,tab === 'gifts' ? [giftDraft,giftPreview,giftError,giftErrorKey,giftBusy,giftPending,giftFileName] : null,tab,state.style,state.xp,state.stamps,state.earned,state.streak,state.enabled,state.equipped,state.berry_today,state.day,purchaseIntent,busy,outfitPending,shopReceipt,earnReturn,feedback && Date.now()<feedback.until ? feedback.copy : '',['home','today'].includes(tab) ? [state.today,state.quests] : tab === 'history' ? [state.history,state.purchases] : null]);
     if (key === renderKey) return;
     renderKey = key;
     const focus = document.activeElement;
@@ -38828,7 +39106,7 @@ function mailCardDate(value, now = new Date()) {
     const equippedOpen=host.querySelector('.pet-equipped-details')?.open;
     const collectionsOpen = host.querySelector('.pet-collection-discovery')?.open;
     previewAdvanced=host.querySelector('.pet-fitting-extras')?.open ?? previewAdvanced;
-    const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petWearCollection','petSetAction','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
+    const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petDecor','petPressSample','petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petWearCollection','petSetAction','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
     const scroll = host.querySelector('.pet-tab-content')?.scrollTop || 0;
     // Progress, receipts and tab updates must not replace the live animation rig or ephemeral life status on the same tab.
     const prevLifeStatus = host.dataset.petRenderedTab === tab ? (host.querySelector('[data-pet-life-status]')?.textContent || '') : '';
@@ -38889,11 +39167,34 @@ function mailCardDate(value, now = new Date()) {
   const isForeground = () => window.mailaiEnergy?.active() ?? (!document.hidden && document.hasFocus());
   const resetClock = () => { lastSample = 0; learning.clear(); clicks = 0; };
   window.addEventListener('blur',resetClock);
-  window.addEventListener('focus',() => { resetClock(); activity(); });
-  document.addEventListener('visibilitychange',resetClock);
-  document.addEventListener('mailai:foreground-changed',resetClock);
+  window.addEventListener('focus',() => { resetClock(); activity(); updateLetterheadSun(); });
+  document.addEventListener('visibilitychange', () => {
+    resetClock();
+    if (!document.hidden) updateLetterheadSun();
+  });
+  document.addEventListener('mailai:foreground-changed', event => {
+    resetClock();
+    if (event.detail.visible) updateLetterheadSun();
+  });
+
+  let lastSunMinute = -1;
+  function updateLetterheadSun() {
+    const local = new Date();
+    const minute = local.getHours() * 60 + local.getMinutes();
+    if (minute === lastSunMinute) return;
+    lastSunMinute = minute;
+    // A decorative arc from 06:00 to 18:00 in the device's time zone.
+    const progress = Math.max(0, Math.min(1, (minute - 360) / 720));
+    const height = Math.sin(progress * Math.PI);
+    const daylight = Math.min(1, progress * 24, (1 - progress) * 24);
+    const style = document.documentElement.style;
+    style.setProperty('--letterhead-sun-x', `${(13 + progress * 80).toFixed(2)}%`);
+    style.setProperty('--letterhead-sun-y', `${(14 - height * 9.5).toFixed(2)}px`);
+    style.setProperty('--letterhead-sun-opacity', (daylight * .72).toFixed(3));
+  }
 
   async function tick() {
+    updateLetterheadSun();
     checkAccount();
     const now = performance.now(), elapsed = lastSample ? Math.min(10,Math.max(0,Math.floor((now-lastSample)/1000))) : 0;
     lastSample = now;
@@ -38901,7 +39202,7 @@ function mailCardDate(value, now = new Date()) {
     // check for server-side rewards once a minute; input restores the cadence.
     window.mailaiEnergy.reschedule('companion-growth',
       !state || (state.enabled && now-lastInput < 90000) || pending ? 10000 : 60000);
-    if (!account || tickBusy || busy) return;
+    if (!account || tickBusy || busy || refreshAccount) return;
     if (!state || !state.enabled) {
       if (now-lastRefresh >= (state ? 30000 : 10000)) void refresh();
       return;
@@ -38939,7 +39240,7 @@ function mailCardDate(value, now = new Date()) {
   }
   async function openThemes() {
     tab = 'themes';previewOpen=false;previewOrigin=null;previewStage=null;await open();
-    dialog?.querySelector('.pet-themes-title')?.scrollIntoView({block:'start'});
+    dialog?.querySelector('.pet-decor-shop, .pet-themes-title')?.scrollIntoView({block:'start'});
   }
   window.mailaiPet = {open, openThemes, refresh, openedEmail(id,accountId) { checkAccount(); reading = {id,account:accountId,since:performance.now()}; }};
   launched.addEventListener('click',open);
@@ -38948,10 +39249,14 @@ function mailCardDate(value, now = new Date()) {
   document.addEventListener('mailai:language-changed',() => { feedback = null; renderKey = ''; message(''); paint(); if (!state) level.textContent = t('level',1); });
   new MutationObserver(checkAccount).observe(document.getElementById('account-mailbox-nav'),{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   window.mailaiEnergy.register('companion-growth',tick,10000);
-  motionPreference.addEventListener('change', updatePreviewMotion);
+  motionPreference.addEventListener('change', () => {
+    clearPaperPresses();
+    updatePreviewMotion();
+  });
   document.addEventListener('mailai:assistant-portrait',watchRewardMotion);
   new MutationObserver(updatePreviewMotion).observe(document.body,{attributes:true,attributeFilter:['class']});
   watchRewardMotion();
+  updateLetterheadSun();
   checkAccount();
 })();
 
@@ -38970,7 +39275,8 @@ function mailCardDate(value, now = new Date()) {
   const save = () => { try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) {} notify(); };
   const el = id => document.getElementById(id);
   const ready = () => !!(_systemConfig?.model?.available && _systemConfig?.model?.verified);
-  let mailboxRunning = false, aiRunning = false, busy = false, modelHome, priorFocus;
+  let mailboxRunning = false, aiRunning = false, assistantHistoryChecked = false, busy = false, modelHome, priorFocus;
+  const readingTip = el('reading-assistant-tip');
 
   const card = document.createElement('aside');
   card.className = 'start-card hidden'; mailaiBindUI(card, "@aria-label", () => (mailaiText('快速上手')));
@@ -39066,22 +39372,24 @@ function mailCardDate(value, now = new Date()) {
     }
   }
   function inviteAi() {
-    if (!state.mailboxDone || state.aiDone || state.deferred || !ready()) return;
-    el('assistant-orb')?.classList.add('start-highlight');
-    show(mailaiText('体验小邮'), copy('learn.aiInvite'), selectedEmailDetail ? mailaiText('总结当前邮件') : copy('learn.openAssistant'), button => {
-      if (!selectedEmailDetail) { openAssistant(); toast(copy('learn.noMailAI'), 'info'); return; }
-      if (aiRunning || el('assistant-send')?.disabled) return toast(mailaiText('小邮正在处理当前请求，请稍候'), 'warn');
-      aiRunning = true; button.disabled = true; mailaiBindUI(button, "textContent", () => (mailaiText('正在总结…')));
-      openAssistant();
-      Promise.resolve(askAssistant(mailaiText('请总结当前邮件的重点和待办。'), [selectedEmailId])).finally(() => {
-        if (state.aiDone) return;
-        aiRunning = false;
-        if (button.isConnected && !card.classList.contains('hidden')) {
-          button.disabled = false; mailaiBindUI(button, "textContent", () => (mailaiText('重新总结')));
-        }
-      });
-    });
+    readingTip.hidden = !(assistantHistoryChecked && state.mailboxDone && !state.aiDone &&
+      !state.deferred && _systemConfig?.mail?.logged_in && ready() && selectedEmailDetail);
   }
+  el('reading-assistant-try').onclick = async ({currentTarget:button}) => {
+    if (readingTip.hidden || !selectedEmailDetail) return;
+    if (aiRunning || el('assistant-send')?.disabled) return;
+    aiRunning = true;
+    button.disabled = true;
+    openAssistant();
+    try { await askAssistant(mailaiText('请总结当前邮件的重点和待办。'), [selectedEmailId]); }
+    finally { aiRunning = false; button.disabled = false; }
+  };
+  el('reading-assistant-dismiss').onclick = () => {
+    state.deferred = true;
+    save();
+    inviteAi();
+    el('assistant-orb').focus({preventScroll:true});
+  };
 
   async function hasAssistantHistory() {
     try {
@@ -39142,6 +39450,7 @@ function mailCardDate(value, now = new Date()) {
     mailaiBindUI(el('assistant-orb'), "title", () => (enabled ? mailaiText('打开小邮') : mailaiText('小邮 · 待验证模型')));
   }
   function disconnected(cfg) {
+    readingTip.hidden = true;
     const returning = state.connected || cfg.accounts?.length;
     mailaiBindUI(el('onboarding-title'), "textContent", () => (returning ? mailaiText('重新连接邮箱') : mailaiText('欢迎使用 MailAI')));
     if (state.browsed) el('onboarding-later').click();
@@ -39155,6 +39464,7 @@ function mailCardDate(value, now = new Date()) {
     if (!state.aiDone && ready() && await hasAssistantHistory()) {
       state.aiDone = state.assistantUsed = true; aiRunning = false; save(); hideCard();
     }
+    assistantHistoryChecked = true;
     inviteMailbox();
   }
   el('onboarding-later').onclick = () => {
@@ -39168,9 +39478,11 @@ function mailCardDate(value, now = new Date()) {
   applyI18n(replay);
   window.mailOnboarding = {openModel, refreshAssistant, disconnected, connected, progress, opened: () => {
     if (!state.readDone) { state.readDone = true; save(); }
-  }, configChanged: () => setTimeout(() => { refreshAssistant(); notify(); }, 0), answered: () => {
+    inviteAi();
+  }, configChanged: () => setTimeout(() => { refreshAssistant(); inviteAi(); notify(); }, 0), answered: () => {
     const guided = aiRunning; state.aiDone = true; state.assistantUsed = true; aiRunning = false; save();
     if (state.mailboxDone) hideCard();
+    inviteAi();
     if (guided) toast(mailaiText('准备好了，开始处理邮件吧'), 'success');
     notify();
   }};
@@ -41520,12 +41832,24 @@ function mailCardDate(value, now = new Date()) {
       }
     };
     const toolbar = document.querySelector(".compose-toolbar-actions");
+    const formatToggle = document.getElementById("btn-compose-format");
+    const formatTools = document.getElementById("compose-format-tools");
+    function setFormatOpen(open) {
+      formatToggle.setAttribute("aria-expanded", String(open));
+      formatTools.hidden = !open;
+    }
+    formatToggle.onpointerdown = rememberComposeSelection;
+    formatToggle.onclick = event => {
+      const open = formatTools.hidden;
+      setFormatOpen(open);
+      if (open && event.detail === 0) document.getElementById("compose-block-format").focus();
+    };
     const tpl = document.createElement("button");
     tpl.type = "button";
     tpl.className = "compose-tool-labeled";
     mailaiBindUI(tpl, "textContent", () => (mailaiText("模板")));
     tpl.onclick = templates;
-    toolbar.prepend(tpl);
+    toolbar.querySelector("#btn-compose-guard").after(tpl);
     const phrase = document.createElement("button");
     phrase.type = "button";
     phrase.className = "compose-tool-labeled";
@@ -41617,6 +41941,7 @@ function mailCardDate(value, now = new Date()) {
     };
     window.mailaiProductivityComposeReset = (seed = {}) => {
       restore();
+      setFormatOpen(false);
       document.getElementById('productivity-undo-polish')?.setAttribute('hidden','');
       const expand=tools.querySelector('[data-productivity-action=expand]'); mailaiBindUI(expand, "textContent", () => (mailaiText('展开'))); expand.setAttribute('aria-pressed','false');
       followDays.value = String(seed.followup_days || 0);
@@ -42108,7 +42433,7 @@ function mailCardDate(value, now = new Date()) {
         item('scheduled',mailaiText('定时发送'),scheduled,'','scheduled send'),
         item('contacts',mailaiText('联系人'),()=>openContactCenter(),'btn-contacts','contact tongxunlu'),
         item('contact-import',mailaiText('通讯录互导'),contacts,'','import export contacts'),
-        item('sync',mailaiText('同步邮件'),()=>document.getElementById('btn-poll').click(),'btn-poll','sync tongbu'),
+        item('sync',mailaiText('同步邮件'),()=>syncActiveMailbox(),'btn-poll','sync tongbu'),
         item('settings',mailaiText('设置'),()=>{showSystemView('preferences');document.querySelector('[data-system-tab=preferences]')?.focus();},'btn-preferences','settings preferences shezhi',false),
       ];
       if(ctx){
@@ -47172,6 +47497,28 @@ window.mailaiPrepareReadingMarkup = doc => {
 ;
 /* ---- mail-recovery.js ---- */
 /* Account-pinned sync repair. Closing the dialog keeps a requested download alive. */
+function syncFailureReason(error, issueKind) {
+  if (!error) return '';
+  if (issueKind === 'dns') return mailaiText('无法解析邮箱服务器域名（DNS）。请检查网络连接和邮箱服务器地址，再重试同步。');
+  if (issueKind === 'credentials') return mailaiText('邮箱登录已失效，请重新登录或更新授权码。');
+  if (issueKind === 'certificate') return mailaiText('邮箱服务器的安全证书验证失败。请核对服务器地址和系统时间。');
+  return mailaiSystemMessage(error);
+}
+
+async function syncActiveMailbox() {
+  const btn = document.getElementById('btn-poll');
+  if (!btn || btn.disabled) return;
+  setLoading(btn, true, mailaiText('拉取中…'));
+  try {
+    const result = await api('/api/poll', {method:'POST'});
+    if (result.queued) toast(result.msg);
+    startFetchMonitor();
+  } catch (error) {
+    toast(mailaiText('拉取失败：') + mailaiSystemMessage(error.message), 'error');
+    setLoading(btn, false);
+  }
+}
+
 (() => {
   const dialog = document.createElement('dialog');
   dialog.id = 'mail-recovery-dialog'; dialog.className = 'mail-import-dialog';
@@ -47195,9 +47542,16 @@ window.mailaiPrepareReadingMarkup = doc => {
     const syncError = Object.prototype.hasOwnProperty.call(sync, 'error') ? sync.error : account?.sync_error;
     const issue = sync.issue_kind || account?.sync_issue_kind;
     $('[data-recovery-manage]').textContent = issue === 'credentials' ? mailaiText('重新连接邮箱') : mailaiText('管理此邮箱');
-    $('[data-recovery-sync]').textContent = sync.running ? mailaiSystemMessage(sync.message) || mailaiText('正在同步，请稍候…') : syncError ? mailaiText('同步失败：') + mailaiSystemMessage(syncError) : mailaiSystemMessage(sync.message) || mailaiText('当前没有正在运行的同步任务。');
-    if (!sync.running && syncError && issue === 'connection') $('[data-recovery-sync]').textContent = mailaiText('正在重新连接，状态会自动更新。');
-    if (!sync.running && syncError && issue === 'credentials') $('[data-recovery-sync]').textContent = mailaiText('邮箱登录已失效，请重新登录或更新授权码。');
+    if (sync.running) {
+      $('[data-recovery-sync]').textContent = mailaiSystemMessage(sync.message) || mailaiText('正在同步，请稍候…');
+    } else if (syncError) {
+      const detail = mailaiText('同步失败：') + syncFailureReason(syncError, issue);
+      const retry = issue === 'connection' && !account?.auto_sync_paused
+        ? mailaiText('正在重新连接，状态会自动更新。') : '';
+      $('[data-recovery-sync]').textContent = [detail, retry].filter(Boolean).join(' ');
+    } else {
+      $('[data-recovery-sync]').textContent = mailaiSystemMessage(sync.message) || mailaiText('当前没有正在运行的同步任务。');
+    }
     for (const selector of ['[data-recovery-poll]','[data-recovery-full]']) $(selector).disabled = working || Boolean(task.running) || Boolean(sync.running);
     $('[data-recovery-refresh]').disabled = working;
     $('[data-recovery-task]').replaceChildren();
@@ -47286,6 +47640,13 @@ window.mailaiPrepareReadingMarkup = doc => {
     const id=accountId, emailId=Number(node.dataset.recoveryOpen);close();hideSystemView(true);
     await openAccountMailbox(id,'inbox');await selectEmail(emailId,{accountId:id});
   };
+  document.getElementById('btn-poll').addEventListener('click', () => {
+    const active = activeMailAccount();
+    const affected = active && accountNeedsSyncAttention(active) ? active
+      : _systemConfig?.accounts?.find(accountNeedsSyncAttention);
+    if (affected) void open(affected.id);
+    else void syncActiveMailbox();
+  });
   document.addEventListener('click',event=>{
     const node=event.target.closest('[data-account-recovery]');
     if(node){event.preventDefault();node.closest('details')?.removeAttribute('open');void open(node.dataset.accountRecovery || activeMailAccount()?.id);}

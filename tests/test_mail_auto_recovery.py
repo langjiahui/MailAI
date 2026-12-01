@@ -1,4 +1,5 @@
 """Automatic large-mail recovery and bounded IMAP reconnect; no external services."""
+import socket
 import ssl
 import sys
 from pathlib import Path
@@ -36,6 +37,16 @@ def connections():
         except ConnectionError: pass
         else: raise AssertionError('Persistent failure must remain visible after bounded retries')
         assert connect.call_count == 3
+    dns_error = socket.gaierror(socket.EAI_NONAME, 'nodename nor servname provided, or not known')
+    with patch('app.imap_client.IMAPClient', side_effect=dns_error) as connect, patch('app.imap_client.time.sleep'):
+        try: MailClient().__enter__()
+        except socket.gaierror as exc:
+            assert issue_kind(exc) == 'dns'
+            assert issue_kind(str(exc)) == 'dns', 'Persisted errors must retain the DNS classification'
+        else: raise AssertionError('DNS errors must remain visible after bounded retries')
+        assert connect.call_count == 3
+    assert issue_kind('[Errno -3] Temporary failure in name resolution') == 'dns'
+    assert issue_kind('[Errno 11001] getaddrinfo failed') == 'dns'
     for error, kind in [(LoginError('bad account'), 'credentials'), (ssl.SSLCertVerificationError('certificate verify failed'), 'certificate')]:
         with patch('app.imap_client.IMAPClient', return_value=client) as connect, patch('app.oauth_mail.imap_login', side_effect=error), patch('app.imap_client.time.sleep') as sleep:
             try: MailClient().__enter__()
