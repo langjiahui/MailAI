@@ -32,7 +32,16 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   const selected=await page.evaluate(()=>selectedEmailId);
   await page.locator('#email-list').evaluate(node=>node.scrollTop=1200);
   const scroll=await page.locator('#email-list').evaluate(node=>node.scrollTop);
-  await page.evaluate(id=>openAccountMailbox(id,'local_archive'),work.id);
+  // Reapply filters while the archive is loading, as a concurrent tag refresh does.
+  let releaseArchive;
+  const archiveHeld=new Promise(resolve=>{releaseArchive=resolve;});
+  const archiveRequest=url=>url.pathname==='/api/mailbox/list' && JSON.parse(url.searchParams.get('filters')).status==='local_archive';
+  await page.route(archiveRequest,async route=>{await archiveHeld;await route.continue();},{times:1});
+  const requested=page.waitForRequest(request=>archiveRequest(new URL(request.url())));
+  const archive=page.evaluate(id=>openAccountMailbox(id,'local_archive'),work.id);
+  await requested;
+  try {await page.evaluate(()=>applyFilters());} finally {releaseArchive();}
+  await archive;
   await overlay.waitFor({state:'hidden'});assert.equal(await page.locator('#email-list .email-item').count(),1);
   const before=requests;
   await page.evaluate(id=>openAccountMailbox(id,'inbox'),work.id);
@@ -145,6 +154,22 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   assert(await list.evaluate(node=>node.scrollTop)>0);
   await compactInbox.click();
   await page.waitForFunction(()=>document.getElementById('email-list').scrollTop===0);
+  await page.evaluate(()=>{
+   const canonical='from:bulk@example.test in:all';
+   document.getElementById('global-search').value=canonical;
+   runGlobalSearch({projection:{query:canonical,canonical,account:activeMailAccount().id},type:'assistant'});
+  });
+  await page.waitForFunction(()=>mailSearchState.phase==='done' && mailSearchState.matchCount===5000);
+  const firstIds=await page.evaluate(()=>searchResults.map(row=>row.id));
+  assert.equal(firstIds.length,200);
+  await page.locator('[data-mail-page=next]').click();
+  await page.waitForFunction(id=>searchResults[0]?.id!==id,firstIds[0]);
+  assert.equal(await page.locator('#email-list .email-item').count(),200);
+  assert.equal(await page.evaluate(()=>mailSearchState.matchCount),5000);
+  assert((await page.evaluate(()=>searchResults.map(row=>row.id))).every(id=>!firstIds.includes(id)));
+  await page.locator('[data-mail-page=previous]').click();
+  await page.waitForFunction(id=>searchResults[0]?.id===id,firstIds[0]);
+  assert.deepEqual(await page.evaluate(()=>searchResults.map(row=>row.id)),firstIds);
   assert.deepEqual(errors,[]);
   console.log('PASS first-page independence, 5k history facets, cached reading position, new mail anchoring, Inbox returns to top, bounded paging and failure recovery');
  }finally{await browser.close();}

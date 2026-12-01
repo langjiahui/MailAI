@@ -13,8 +13,13 @@
   }
   const owner = () => activeMailAccount()?.id || '';
   const workflow = () => window.mailaiProductivityQuery?.() || {workflow:'all'};
-  const supports = () => !currentFilter.search;
-  const query = () => ({status:currentFilter.status || '',folder:currentServerFolder || '',days:currentFilter.days || 9999,
+  function projectedQuery(){
+    const {projection,parsed,revision,phase}=mailSearchState;
+    if(!currentFilter.search || revision!==searchRevision || !projection || projection.ids || !parsed || phase==='error')return null;
+    return {assistant_query:projection.canonical || currentFilter.search,excluded_ids:projection.excluded || []};
+  }
+  const supports = () => !currentFilter.search || Boolean(projectedQuery());
+  const query = () => ({...projectedQuery(),status:currentFilter.status || '',folder:currentServerFolder || '',days:currentFilter.days || 9999,
     verdict:currentFilter.verdict || '',category:currentFilter.category || '',priority:currentFilter.priority || '',
     domain:currentFilter.domain || '',unread:Boolean(currentFilter.unread),attachments:Boolean(currentFilter.attachments),
     tags:[...(currentFilter.mailTags || [])].sort(),tag_mode:currentFilter.mailTagMode || 'any',sort:currentFilter.sort || 'date-desc',
@@ -24,10 +29,10 @@
   const rowsOf = entry => [...entry.pages].sort((a,b)=>a[0]-b[0]).flatMap(([,page])=>page.items);
   const live = (key,nav) => supports() && keyOf(query())===key && mailboxNavigationRevision===nav;
   function derive(q,key){
-    if(q.special || q.conversations || !['','all'].includes(q.workflow))return null;
+    if(q.assistant_query || q.special || q.conversations || !['','all'].includes(q.workflow))return null;
     const source=[...entries.values()].reverse().find(entry=>{
       const base=entry.query;
-      return entry.owner===owner() && entry.data && !entry.invalid && !entry.anchor && entry.pages.has(0) && !entry.data.next &&
+      return !base.assistant_query && entry.owner===owner() && entry.data && !entry.invalid && !entry.anchor && entry.pages.has(0) && !entry.data.next &&
         rowsOf(entry).length===entry.data.total && !base.special && !base.conversations &&
         base.status===q.status && base.folder===q.folder && base.unified===q.unified &&
         (base.days===9999 || base.days===365000 || base.days===q.days) &&
@@ -75,10 +80,14 @@
     painting=true;
     try {
       current=entry;const rows=rowsOf(entry);mailboxLocalCounts=entry.data.counts;
-      if(entry.query.special==='sent')sentMessages=rows;
+      if(entry.query.assistant_query){
+        searchResults=rows;
+        mailSearchState.phase='done';
+      }else if(entry.query.special==='sent')sentMessages=rows;
       else if(entry.query.special==='drafts')savedDrafts=rows;
       else allEmails=rows;
-      if(restore)mailRenderLimit=entry.renderLimit || 240;
+      if(entry.query.assistant_query)mailRenderLimit=200;
+      else if(restore)mailRenderLimit=entry.renderLimit || 240;
       updateSidebar();
       const domain=document.getElementById('filter-domain');
       if(domain){
@@ -98,6 +107,7 @@
       }else{
         const unit=entry.query.special==='drafts'?(mailaiT('list.countDraft') || ' 封草稿'):(mailaiT('list.countMail') || ' 封');
         document.getElementById('list-count').textContent=entry.data.total+unit;
+        if(entry.query.assistant_query)renderMailSearchStatus(entry.data.total);
       }
       const list=document.getElementById('email-list');
       const priorScroll=!restore && silent ? (list?.scrollTop || 0) : 0;
@@ -108,8 +118,8 @@
         const source=mailaiCopySource(text);mailaiBindUI(node,'textContent',()=>mailaiText(source));node.onclick=()=>navigate(entry,action);
         atStart?list.prepend(node):list.append(node);
       }
-      if(first>0 || entry.anchor){button(mailaiText('返回列表开头'),'first',true);if(first>0 && entry.cursors.has(first-1))button(mailaiText('显示上一批'),'previous',true);}
-      if(entry.pages.get(last)?.next && rows.length<=mailRenderLimit)button(mailaiText('显示更多'),'next');
+      if(first>0 || entry.anchor){button(mailaiText('返回列表开头'),'first',true);if(first>0 && entry.cursors.has(first-1))button(entry.query.assistant_query?mailaiText('上一页'):mailaiText('显示上一批'),'previous',true);}
+      if(entry.pages.get(last)?.next && rows.length<=mailRenderLimit)button(entry.query.assistant_query?mailaiText('下一页'):mailaiText('显示更多'),'next');
       if(entry.error)button(mailaiText('继续加载失败，点击重试'),'next');
       if(fromStart){
         list.scrollTop=0;
@@ -159,18 +169,29 @@
     if(!entry){entry={key,query:q,owner:owner(),pages:new Map(),cursors:new Map([[0,'']]),scroll:0};entries.set(key,entry);}
     const old=current?.key===key && entry.data;
     if(old && entry.invalid && !force && !fromStart){await refreshWindow(entry,key,nav);finishMailboxTransition(nav);return requireFresh ? !entry.invalid : true;}
-    if(!old && !silent)document.getElementById('email-list').innerHTML=skeletonRows();
+    if(!old && !silent){
+      // A background filter refresh may run while the placeholder is visible.
+      // Its scroll position no longer belongs to the cached view we just left.
+      current=null;
+      document.getElementById('email-list').innerHTML=skeletonRows();
+    }
     try {
-      if(!entry.pending){
-        entry.controller=new AbortController();activeRequest=entry;
+      if(!entry.pending || entry.controller.signal.aborted){
+        const controller=new AbortController();
+        entry.controller=controller;activeRequest=entry;
         entry.pending=(async()=>{
           const readSeq=window.mailaiReadMutationSeq?.() || 0;
-          const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q)),{accountId:entry.owner,signal:entry.controller.signal});
+          const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q)),{accountId:entry.owner,signal:controller.signal});
+          if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
           window.mailaiPreserveLocalReadState?.(response.items,entry.owner,readSeq);
           entry.anchor=0;
           entry.pages=new Map([[0,response]]);entry.cursors=new Map([[0,''],[1,response.next]]);
           entry.data=response;entry.invalid=false;entry.error=false;entry.checked=Date.now();trim(entry);
-        })().finally(()=>{entry.pending=null;if(activeRequest===entry)activeRequest=null;});
+        })().finally(()=>{
+          if(entry.controller!==controller)return;
+          entry.pending=null;
+          if(activeRequest===entry)activeRequest=null;
+        });
       }
       await entry.pending;
       if(!live(key,nav))return null;
@@ -246,8 +267,14 @@
       if(action==='first'){await load({silent:true,force:true,fromStart:true});return;}
       await fetchPage(entry,index,entry.cursors.get(index),nav);
       if(!live(key,nav))return;
-      while(entry.pages.size>WINDOW_PAGES){const keys=[...entry.pages.keys()].sort((a,b)=>a-b);entry.pages.delete(action==='previous'?keys.at(-1):keys[0]);}
+      const windowPages=entry.query.assistant_query?1:WINDOW_PAGES;
+      while(entry.pages.size>windowPages){const keys=[...entry.pages.keys()].sort((a,b)=>a-b);entry.pages.delete(action==='previous'?keys.at(-1):keys[0]);}
       if(entry.cursors.size>512)entry.cursors.delete([...entry.cursors.keys()].sort((a,b)=>a-b)[1]);
+      if(entry.query.assistant_query){
+        paint(entry,{silent:false,fromStart:true});
+        list.focus({preventScroll:true});
+        return;
+      }
       mailRenderLimit=rowsOf(entry).length;paint(entry);
       const retained=[...list.querySelectorAll('.email-item')].find(node=>`${node.dataset.accountId || ''}:${node.dataset.id}`===anchorKey);
       if(retained && top!==undefined)list.scrollTop+=retained.getBoundingClientRect().top-top;
@@ -277,6 +304,7 @@
   }
   const folderSync=new Map();
   window.mailaiMailboxStore={supports,load,filterChanged,remember,invalidate,
+    cancelAssistantQuery(){if(activeRequest?.query.assistant_query)activeRequest.controller?.abort();},
     report,
     async reveal(id){
       if(!supports() || !current || current.query.unified || current.query.special)return;

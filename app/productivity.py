@@ -136,6 +136,7 @@ def criteria_from_query(query, criteria=None):
         raise ValueError("搜索引号未闭合")
     plain = []
     names = {
+        "with": "correspondent",
         "from": "sender",
         "to": "recipient",
         "subject": "subject",
@@ -200,17 +201,19 @@ def _search_excerpt(value, terms):
     return ('…' if start else '') + text[start:end] + ('…' if end < len(text) else '')
 
 
-def search_conditions(criteria, *, kind='email', date_expr="COALESCE(NULLIF(date,''),created_at)", body_col='body_text', att_col='attachments', connection=None):
+def search_conditions(criteria, *, kind='email', date_expr="COALESCE(NULLIF(date,''),created_at)", body_col='body_text', att_col='attachments', connection=None, allow_raw=True):
     """Shared SQL conditions for form search and interpreted mailbox search."""
     condition, args = '1=1', []
     after, before = criteria.get('after') or '', criteria.get('before') or ''
     state = criteria.get('state') or ''
+    person = str(criteria.get('correspondent') or '')[:250].strip()
+    exact_address = bool(re.fullmatch(r'[^@\s<>]+@[^@\s<>]+', person))
     alias_matches = {}
     if connection is not None and kind in {'email', 'sent'}:
         from .mail_search import sender_alias_addresses
-        values = list(dict.fromkeys([value for value in [criteria.get('sender'), *criteria.get('terms', [])] if value]))
+        values = list(dict.fromkeys([value for value in [criteria.get('sender'), person if not exact_address else '', *criteria.get('terms', [])] if value]))
         if values:
-            alias_matches = dict(zip(values, sender_alias_addresses(connection, values)))
+            alias_matches = dict(zip(values, sender_alias_addresses(connection, values, allow_raw=allow_raw)))
 
     def alias_clause(value):
         addresses = alias_matches.get(value)
@@ -236,6 +239,35 @@ def search_conditions(criteria, *, kind='email', date_expr="COALESCE(NULLIF(date
     recipient = "coalesce(to_addr,'')||' '||coalesce(cc_addr,'')"
     if kind in {'email', 'sent'}:
         recipient += f"||' '||coalesce((SELECT group_concat(value,' ') FROM json_each(CASE WHEN json_valid({recipient_names}) THEN {recipient_names} ELSE '{{}}' END)),'')"
+    if person and kind == 'draft':
+        condition += " AND 0"
+    elif person:
+        # Incoming correspondence is identified by the sender. Only outgoing
+        # mail can match the contact through a To/Cc address.
+        addresses = {person.casefold()} if exact_address else alias_matches.get(person, set())
+        incoming, outgoing = [], []
+        incoming_args, outgoing_args = [], []
+        if not exact_address:
+            pattern = "%" + _like(person.lower()) + "%"
+            incoming.append(f"lower({sender}) LIKE ? ESCAPE '\\'")
+            outgoing.append("lower(coalesce(to_addr,'')||' '||coalesce(cc_addr,'')) LIKE ? ESCAPE '\\'")
+            incoming_args.append(pattern)
+            outgoing_args.append(pattern)
+        if addresses:
+            encoded = json.dumps(sorted(addresses))
+            incoming.append("lower(trim(from_addr)) IN (SELECT value FROM json_each(?))")
+            outgoing.append("EXISTS(SELECT 1 FROM json_each(mailai_recipient_addresses(to_addr,cc_addr)) "
+                            "WHERE value IN (SELECT value FROM json_each(?)))")
+            incoming_args.append(encoded)
+            outgoing_args.append(encoded)
+        if kind == 'email':
+            condition += (" AND status NOT IN ('draft','drafts') AND (CASE WHEN status='sent' OR "
+                          "(trim(from_addr)<>'' AND lower(trim(from_addr))=?) THEN "
+                          + ' OR '.join(outgoing) + " ELSE " + ' OR '.join(incoming) + " END)")
+            args.extend([(config.IMAP_USER or '').strip().lower(), *outgoing_args, *incoming_args])
+        else:
+            condition += " AND (" + ' OR '.join(outgoing) + ")"
+            args.extend(outgoing_args)
     expressions = {
         "sender": sender,
         "recipient": recipient,
@@ -284,62 +316,65 @@ def search_conditions(criteria, *, kind='email', date_expr="COALESCE(NULLIF(date
     return condition, args, sender_name, visible_body
 
 
+def _search_sources(c, criteria, *, allow_raw=True):
+    mailbox = criteria.get("mailbox") or "all"
+    # SQL only uses these fixed expressions; user values are always parameters.
+    specs = [
+        (
+            "emails",
+            "email",
+            "COALESCE(NULLIF(date,''),created_at)",
+            "body_text",
+            "attachments",
+            "remote_missing=0",
+        ),
+        (
+            "sent_messages",
+            "sent",
+            "COALESCE(NULLIF(sent_at,''),created_at)",
+            "body_html",
+            "attachments_json",
+            "status='sent' AND local_deleted_at IS NULL",
+        ),
+        ("drafts", "draft", "updated_at", "body_html", "attachments_json", "1=1"),
+    ]
+    if mailbox != "all":
+        specs = [
+            spec
+            for spec in specs
+            if spec[1] == 'email' or spec[1] == ('draft' if mailbox == 'drafts' else 'sent' if mailbox == 'sent' else '')
+        ]
+    for table, kind, date_expr, body_col, att_col, condition in specs:
+        args = []
+        if kind == "email":
+            condition += " AND NOT (status='sent' AND message_id<>'' AND EXISTS(SELECT 1 FROM sent_messages s WHERE s.status='sent' AND lower(trim(s.message_id))=lower(trim(emails.message_id))))"
+            if mailbox == "all":
+                condition += " AND status NOT IN ('trash','spam','quarantine')"
+            else:
+                condition += " AND status=?"
+                args.append('draft' if mailbox == 'drafts' else mailbox)
+        if kind == 'sent':
+            condition += " AND NOT EXISTS(SELECT 1 FROM emails e WHERE e.message_id<>'' AND lower(trim(e.message_id))=lower(trim(sent_messages.message_id)) AND (e.status='trash' OR e.pending_action='trash'))"
+        if kind != "email" and (
+            criteria.get("unread") or criteria.get("state") or criteria.get("category")
+        ):
+            continue
+        extra, values, sender_name, visible_body = search_conditions(criteria, kind=kind, date_expr=date_expr, body_col=body_col, att_col=att_col, connection=c, allow_raw=allow_raw)
+        condition += ' AND ' + extra
+        args.extend(values)
+        yield table, kind, date_expr, att_col, condition, args, sender_name, visible_body
+
+
 def search(criteria, *, offset=0, limit=50, mailbox_rows=False):
     criteria = normalize_search_criteria(criteria)
     limit, offset = max(1, min(int(limit), 200)), max(0, int(offset))
-    mailbox = criteria.get('mailbox') or 'all'
-    after, before = criteria.get('after') or '', criteria.get('before') or ''
-    state = criteria.get('state') or ''
     refresh_workflow()
     result = []
     with db.conn() as c:
         from .parser import strip_html
         c.create_function('mailai_visible_text', 1, lambda value: strip_html(value or ''))
         c.create_function('mailai_search_excerpt', 1, lambda value: _search_excerpt(value, criteria['terms']))
-        # SQL only uses these fixed expressions; user values are always parameters.
-        specs = [
-            (
-                "emails",
-                "email",
-                "COALESCE(NULLIF(date,''),created_at)",
-                "body_text",
-                "attachments",
-                "remote_missing=0",
-            ),
-            (
-                "sent_messages",
-                "sent",
-                "COALESCE(NULLIF(sent_at,''),created_at)",
-                "body_html",
-                "attachments_json",
-                "status='sent' AND local_deleted_at IS NULL",
-            ),
-            ("drafts", "draft", "updated_at", "body_html", "attachments_json", "1=1"),
-        ]
-        if mailbox != "all":
-            specs = [
-                spec
-                for spec in specs
-                if spec[1] == 'email' or spec[1] == ('draft' if mailbox == 'drafts' else 'sent' if mailbox == 'sent' else '')
-            ]
-        for table, kind, date_expr, body_col, att_col, condition in specs:
-            args = []
-            if kind == "email":
-                condition += " AND NOT (status='sent' AND message_id<>'' AND EXISTS(SELECT 1 FROM sent_messages s WHERE s.status='sent' AND lower(trim(s.message_id))=lower(trim(emails.message_id))))"
-                if mailbox == "all":
-                    condition += " AND status NOT IN ('trash','spam','quarantine')"
-                else:
-                    condition += " AND status=?"
-                    args.append('draft' if mailbox == 'drafts' else mailbox)
-            if kind == 'sent':
-                condition += " AND NOT EXISTS(SELECT 1 FROM emails e WHERE e.message_id<>'' AND lower(trim(e.message_id))=lower(trim(sent_messages.message_id)) AND (e.status='trash' OR e.pending_action='trash'))"
-            if kind != "email" and (
-                criteria.get("unread") or state or criteria.get("category")
-            ):
-                continue
-            extra, values, sender_name, visible_body = search_conditions(criteria, kind=kind, date_expr=date_expr, body_col=body_col, att_col=att_col, connection=c)
-            condition += ' AND ' + extra
-            args.extend(values)
+        for table, kind, date_expr, att_col, condition, args, sender_name, visible_body in _search_sources(c, criteria):
             fields = (
                 "id,subject,to_addr,"
                 + ("from_addr," if kind != "draft" else "'' AS from_addr,")

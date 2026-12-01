@@ -66,7 +66,7 @@ const fs = require('node:fs');
     await page.locator('#btn-fetch-all').click();
     assert.equal(await page.locator('#fetch-all-confirm').isVisible(), true);
     assert.match(await page.locator('#fetch-all-confirm').innerText(), /最早的邮件/);
-    await page.locator('[data-close-history-sync]').click();
+    await page.locator('[data-close-history-sync][data-dialog-close]').click();
     assert.equal(await page.locator('#fetch-all-confirm').isVisible(), false);
     pass('历史载入状态与轻量操作同排，主次清晰且具备可访问名称');
     await shot('home');
@@ -176,6 +176,8 @@ const fs = require('node:fs');
     await page.locator('#compose-message').fill('你好，这是一封测试邮件。');
     await page.locator('#btn-send-mail').click();
     await page.getByRole('button',{name:'撤销发送',exact:true}).waitFor();
+    // The notice intentionally pauses dismissal while hovered.
+    await page.mouse.move(1, 1);
     await page.waitForFunction(() => document.getElementById('workspace-notice').classList.contains('hidden'), null, {timeout:8000});
     assert.equal(await page.locator('#toast').evaluate(el => el.classList.contains('hidden')),true,'Queued send should not show a duplicate success toast');
     pass('可撤销发送提示自动收起且没有重复提示');

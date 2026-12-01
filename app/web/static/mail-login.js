@@ -45,8 +45,8 @@
   function header(title, subtitle, back = false) {
     dialog.dataset.step = back ? 'connect' : 'provider';
     dialog.dataset.busy = 'false';
-    dialog.innerHTML = `<header class="mail-login-head"><div><small>MailAI · ${back ? t('连接邮箱', 'Connect mailbox') : t('选择邮箱', 'Choose mailbox')}</small><h2 id="mail-login-title">${title}</h2><p>${subtitle}</p></div><button type="button" class="mail-login-close" aria-label="${t('关闭', 'Close')}">×</button></header><div class="mail-login-body"></div><footer class="mail-login-foot"><span>${t('邮箱数据保存在本机，账号之间独立存储。', 'Mailbox data is stored locally, separately for each account.')}</span>${back && !context.account ? `<button type="button" data-login-back>${t('更换服务商', 'Change provider')}</button>` : ''}</footer>`;
-    dialog.querySelector('.mail-login-close').onclick = () => dialog.close();
+    dialog.innerHTML = `<header class="mail-login-head"><div><small>MailAI · ${back ? t('连接邮箱', 'Connect mailbox') : t('选择邮箱', 'Choose mailbox')}</small><h2 id="mail-login-title">${title}</h2><p>${subtitle}</p></div><button type="button" class="mail-login-close" aria-label="${t('关闭', 'Close')}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="mail-login-body"></div><footer class="mail-login-foot"><span>${t('邮箱数据保存在本机，账号之间独立存储。', 'Mailbox data is stored locally, separately for each account.')}</span>${back && !context.account ? `<button type="button" data-login-back>${t('更换服务商', 'Change provider')}</button>` : ''}</footer>`;
+    dialog.querySelector('.mail-login-close').onclick = () => mailaiDismissDialog(dialog);
     dialog.querySelector('[data-login-back]')?.addEventListener('click', () => { context.user = el('mail-login-email')?.value.trim() || context.user; picker(); });
   }
   function providerForEmail(address) {
@@ -113,7 +113,8 @@
     if (account?.auth_type === 'oauth2' && host.includes('outlook.office365.com')) return 'microsoft';
     return Object.keys(providers).find(key => providers[key].domains?.includes(domain)) || 'other';
   }
-  function open(options = {}) {
+  async function open(options = {}) {
+    if (dialog.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
     if (session?.connecting) return;
     dispose(); context = {source:options.source || 'mail', account:options.account || null, user:options.user || (options.source === 'onboarding' ? el('onboarding-user').value.trim() : '')};
     returnFocus = document.activeElement;

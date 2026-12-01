@@ -179,6 +179,39 @@ function initPaneResizers() {
     const top = (trigger.getBoundingClientRect().top - railBounds.top) / scale;
     panel.style.top = `${Math.max(8, Math.min(top, rail.clientHeight - panel.offsetHeight - 8))}px`;
   };
+  // Paint the label beside the rail, outside both the shortcut scroller and its stacking context.
+  const tooltip = document.getElementById('mailbox-rail-tooltip');
+  const shortcuts = rail.querySelector('.rail-shortcuts');
+  const updateRailTooltip = () => {
+    const hovered = matchMedia('(hover:hover)').matches && rail.querySelector('button[data-tooltip]:hover');
+    const trigger = hovered || rail.querySelector('button[data-tooltip]:focus-visible');
+    if (!trigger || rail.inert || !accountPicker.hidden || !facetPanel.hidden || !rail.offsetHeight) {
+      tooltip.textContent = '';
+      return;
+    }
+    const bounds = trigger.getBoundingClientRect();
+    const center = (bounds.top + bounds.bottom) / 2;
+    const viewport = trigger.parentElement.getBoundingClientRect();
+    if (center < viewport.top || center > viewport.bottom) {
+      tooltip.textContent = '';
+      return;
+    }
+    const origin = layout.getBoundingClientRect();
+    const scale = origin.height / layout.offsetHeight;
+    tooltip.style.left = `${(bounds.right - origin.left) / scale + 8}px`;
+    tooltip.style.top = `${(center - origin.top) / scale}px`;
+    tooltip.textContent = trigger.dataset.tooltip;
+  };
+  let tooltipFrame;
+  const scheduleRailTooltip = () => {
+    cancelAnimationFrame(tooltipFrame);
+    tooltipFrame = requestAnimationFrame(updateRailTooltip);
+  };
+  for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout'])
+    rail.addEventListener(event, scheduleRailTooltip);
+  new MutationObserver(scheduleRailTooltip).observe(rail, {
+    subtree:true, attributes:true, attributeFilter:['data-tooltip', 'inert', 'hidden'],
+  });
   const positionOpenRailPopup = () => {
     if (facet) positionRailPopup(facetPanel, facet.trigger);
     else if (accountAction) positionRailPopup(accountPicker, accountAction.trigger);
@@ -387,8 +420,12 @@ function initPaneResizers() {
   facetPanel.addEventListener('click', event => {
     if (event.target.closest('[data-server-folder], [data-filter="category"]')) queueMicrotask(() => closeFacet(true));
   }, true);
-  rail.querySelector('.rail-shortcuts').addEventListener('scroll', positionOpenRailPopup);
-  const popupResize = new ResizeObserver(positionOpenRailPopup);
+  const updateRailOverlays = () => {
+    positionOpenRailPopup();
+    updateRailTooltip();
+  };
+  shortcuts.addEventListener('scroll', updateRailOverlays);
+  const popupResize = new ResizeObserver(updateRailOverlays);
   for (const element of [rail, facetPanel, accountPicker]) popupResize.observe(element);
   const closeOutside = event => {
     if (!accountPicker.hidden && !accountPicker.contains(event.target) && !accountToggle.contains(event.target) && !accountAction?.trigger.contains(event.target))

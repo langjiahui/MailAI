@@ -123,10 +123,11 @@
             event.clientY < rect.top ||
             event.clientY > rect.bottom
           )
-            dialog.close();
+            mailaiDismissDialog(dialog);
         }
       });
     }
+    mailaiKeepDialogOpen(dialog);
     ++modalRevision;
     document
       .querySelector(".search-filter-button")
@@ -135,11 +136,11 @@
     if (!dialog.open) returnFocus = document.activeElement;
     dialog.classList.remove("productivity-search-results-ready", "advanced-search-collapsed");
     dialog.dataset.panel = "";
-    dialog.innerHTML = `<header><h2 id="productivity-title">${mailaiLabelHTML(title)}</h2><button type="button" data-close-productivity aria-label="关闭${esc(title)}" data-i18n-aria="ui.3f92dbe70cb4">✕</button></header><div class="productivity-body"><p class="productivity-hint" data-account-label></p>${body}<p data-message role="status" aria-live="polite"></p></div>`;
+    dialog.innerHTML = `<header><h2 id="productivity-title">${mailaiLabelHTML(title)}</h2><button type="button" data-close-productivity aria-label="关闭${esc(title)}" data-i18n-aria="ui.3f92dbe70cb4" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="productivity-body"><p class="productivity-hint" data-account-label></p>${body}<p data-message role="status" aria-live="polite"></p></div>`;
     const accountRow = _systemConfig?.accounts?.find((a) => a.id === account);
     mailaiBindUI(dialog.querySelector("[data-account-label]"), "textContent", () => (mailaiTemplate`${accountRow?.user || mailaiText("当前邮箱")} · 数据保存在本机`));
     dialog.querySelector("[data-close-productivity]").onclick = () =>
-      dialog.close();
+      mailaiDismissDialog(dialog);
     if (!dialog.open) {
       dialogClosed = new Promise(resolve => {
         const settled = () => { if (dialog.open) return;dialog.removeEventListener('close',settled);resolve(); };
@@ -315,7 +316,8 @@
     const select = workflow.querySelector('select');
     select.onchange = () => { state.navigation = mailboxNavigationRevision; state.view = select.value; clearMailSelection(); refresh(); window.mailaiWorkflowChanged?.(); };
     window.mailaiWorkflowFilterLabel = () => !specialMailbox && state.view !== 'all' ? state.view === 'focus' ? mailaiText('重点邮件') : labels[state.view] : '';
-    window.mailaiClearWorkflowFilter = () => { state.view = 'all'; select.value = 'all'; };
+    window.mailaiSetWorkflowFilter = value => { state.navigation = mailboxNavigationRevision; state.view = value; select.value = value; };
+    window.mailaiClearWorkflowFilter = () => window.mailaiSetWorkflowFilter('all');
     document.getElementById('btn-reset-filter').addEventListener('click', window.mailaiClearWorkflowFilter);
     const searchBtn = document.createElement("button");
     searchBtn.type = "button";
@@ -329,6 +331,7 @@
     mailaiBindUI(searchBtn, "@aria-label", () => (mailaiText("高级搜索与保存搜索")));
     searchBtn.onclick = () => {
       const parsed = window.mailaiGetSearchInterpretation?.();
+      if (mailSearchState.revision===searchRevision && mailSearchState.projection?.ids) return openSearch();
       if (!parsed?.structured) return openSearch(currentFilter.search ? {query:currentFilter.search} : {});
       const mailbox = parsed.criteria.mailbox || specialMailbox || (['inbox','trash','spam','quarantine'].includes(currentFilter.status) ? currentFilter.status : 'all');
       openSearch({...parsed.criteria,query:parsed.tokens.find(token=>token.field==='text')?.canonical || '',mailbox}, unifiedMailbox);
@@ -396,6 +399,7 @@
           </div>
           <div class="advanced-search-checks"><label><input type="checkbox" id="productivity-all-accounts"><span data-i18n="ui.8d1630336cbf">搜索所有可见账号</span></label><label><input type="checkbox" data-criterion="has_attachment"><span data-i18n="ui.184ea93ac496">有附件</span></label><label><input type="checkbox" data-criterion="unread"><span data-i18n="ui.975b35e1ec59">仅未读</span></label></div>
           <details class="advanced-search-more"><summary data-i18n="search.more">更多筛选</summary><div class="productivity-grid">
+            <label><span data-i18n="searchLoop.correspondent">往来联系人</span><input data-criterion="correspondent" maxlength="250"></label>
             <label><span data-i18n="ui.04229dd66789">AI 分类</span><input data-criterion="category" placeholder="例如 订阅推送、项目工作" data-i18n-placeholder="ui.6b2603525721"></label>
             <label><span data-i18n="ui.d5e74de3449e">处理状态</span><select data-criterion="state"><option value="" data-i18n="ui.f203d577d142">不限</option>${Object.entries(labels).map(([k,v])=>`<option value="${k}" data-i18n="${mailaiUICopyKeys.get(mailaiCopySource(v))}">${v}</option>`).join('')}<option value="due" data-i18n="ui.dcaf2b13ca8f">等待反馈已到期</option><option value="focus" data-i18n="ui.17cf368141bb">重点邮件</option></select></label>
           </div><p class="productivity-hint" data-i18n="search.receivedFilters">分类和处理状态用于已同步邮件；本地发件记录和草稿不会匹配这些条件。</p></details>
@@ -425,7 +429,7 @@
       else if (value !== undefined) node.value = value;
     });
     allControl.checked = allAccounts ?? Boolean(seed.all_accounts);
-    form.querySelector('.advanced-search-more').open = Boolean(seed.state || seed.category);
+    form.querySelector('.advanced-search-more').open = Boolean(seed.correspondent || seed.state || seed.category);
     const working = value => {
       submit.disabled = value;
       host.setAttribute('aria-busy', String(value));
@@ -439,7 +443,7 @@
       const chips = dialog.querySelector('[data-search-applied]'); chips.replaceChildren();
       const mailboxLabel = form.querySelector(`[data-criterion="mailbox"] option[value="${effective.mailbox || 'all'}"]`)?.textContent || '';
       const entries = [[mailaiText('邮件范围'),mailboxLabel], [mailaiText('邮箱'),all ? mailaiText('所有可见账号') : (_systemConfig?.accounts?.find(a=>a.id===account)?.user || mailaiText('当前邮箱'))]];
-      for (const [key,label] of [['text',mailaiText('关键词')],['sender',mailaiText('发件人')],['recipient',mailaiText('收件人 / 抄送')],['subject',mailaiText('主题')],['filename',mailaiText('附件名称或类型')],['after',mailaiText('开始日期')],['before',mailaiText('结束日期')],['category',mailaiText('AI 分类')],['state',mailaiText('处理状态')]]) {
+      for (const [key,label] of [['text',mailaiText('关键词')],['correspondent',mailaiText('往来联系人')],['sender',mailaiText('发件人')],['recipient',mailaiText('收件人 / 抄送')],['subject',mailaiText('主题')],['filename',mailaiText('附件名称或类型')],['after',mailaiText('开始日期')],['before',mailaiText('结束日期')],['category',mailaiText('AI 分类')],['state',mailaiText('处理状态')]]) {
         if (effective[key]) entries.push([label,key==='state' ? form.querySelector(`[data-criterion="state"] option[value="${effective[key]}"]`)?.textContent || effective[key] : effective[key]]);
       }
       if (effective.has_attachment) entries.push(['',mailaiText('有附件')]);
@@ -1995,6 +1999,7 @@
     };
   }
   async function palette() {
+    if(dialog?.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
     if(paletteBlocked())return;
     // A native close event can arrive after the next keyboard shortcut. Let
     // the old panel finish restoring focus and invalidating its requests first.
@@ -2161,7 +2166,7 @@
         const enabled=choices.map((command,index)=>command.disabled?-1:index).filter(index=>index>=0);
         const at=enabled.indexOf(active);event.preventDefault();select(enabled[(at+(event.key==='ArrowDown'?1:-1)+enabled.length)%enabled.length]??-1,true);
       }else if(event.key==='Enter'&&event.target===input){event.preventDefault();execute(active);}
-      else if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();dialog.close();}
+      else if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();mailaiDismissDialog(dialog);}
     };
     const languageChanged=()=>{if(live(rev))draw(input.value,true);};
     dialog.addEventListener('keydown',onKey);

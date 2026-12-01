@@ -38,6 +38,50 @@ def main():
         '来自方君的邮件': {'sender':'方君'},
         '方君发来的邮件': {'sender':'方君'},
         '请帮我找一下方君发来的邮件': {'sender':'方君'},
+        '帮我查找下方君发的邮件': {'sender':'方君'},
+        '麻烦你帮我查一下，方君发过的邮件，谢谢。': {'sender':'方君'},
+        '能不能帮我搜下方君发来的所有邮件？': {'sender':'方君'},
+        '帮忙找找方君发了哪些邮件': {'sender':'方君'},
+        '我想知道方君给我发了多少封邮件': {'sender':'方君','mailbox':'inbox'},
+        '哪些是方君发的': {'sender':'方君'},
+        '列出待回复的邮件': {'state':'reply'},
+        '主题里有预算的邮件': {'subject':'预算'},
+        '哪些邮件的标题里有预算': {'subject':'预算'},
+        '附件名称中包含“会议纪要”': {'filename':'会议纪要'},
+        '有哪些邮件是方君给李明寄的': {'sender':'方君', 'recipient':'李明'},
+        '方君给我寄了几封邮件': {'sender':'方君','mailbox':'inbox'},
+        '方君发来的邮件一共有多少封': {'sender':'方君'},
+        '方君有没有给我发过邮件': {'sender':'方君','mailbox':'inbox'},
+        '统计一下方君给我发过的邮件': {'sender':'方君','mailbox':'inbox'},
+        '我给方君寄过哪些信件': {'recipient':'方君','mailbox':'sent'},
+        '方君都收到了哪些邮件': {'recipient':'方君'},
+        '我收到了多少封未读邮件': {'mailbox':'inbox','unread':True},
+        '方君发给李明的带附件的邮件': {'sender':'方君','recipient':'李明','has_attachment':True},
+        '请把方君发来的邮件都列出来吧': {'sender':'方君'},
+        '方君的来信都有哪些': {'sender':'方君'},
+        '哪些邮件来自方君': {'sender':'方君'},
+        '有哪些邮件带附件': {'has_attachment':True},
+        '还有几封没看过的邮件': {'unread':True},
+        '方君发的邮件有多少封未读': {'sender':'方君','unread':True},
+        '附件名包含“报价”的邮件': {'filename':'报价'},
+        '方君发了哪几封邮件': {'sender':'方君'},
+        '方君给我发过哪几封邮件？': {'sender':'方君','mailbox':'inbox'},
+        '方君都寄了哪一封信件': {'sender':'方君'},
+        '我想看方君给我发过哪些邮件': {'sender':'方君','mailbox':'inbox'},
+        '方君发给李明的未读邮件': {'sender':'方君','recipient':'李明','unread':True},
+        '我发给方君的所有邮件': {'recipient':'方君','mailbox':'sent'},
+        '给方君寄的信件': {'recipient':'方君'},
+        '列出垃圾箱里方君发来的带附件的邮件': {'mailbox':'trash','sender':'方君','has_attachment':True},
+        '看看草稿箱': {'mailbox':'drafts'},
+        '查看来自 fang.jun@example.test 的邮件': {'sender':'fang.jun@example.test'},
+        'Show me emails from John Smith': {'sender':'John Smith'},
+        '有附件的呢？': {'has_attachment':True},
+        '查找王和平发的邮件': {'sender':'王和平'},
+        '方君发的所有未读邮件': {'sender':'方君','unread':True},
+        '发件人是方君的未读邮件': {'sender':'方君','unread':True},
+        '帮我查下方君发的所有邮件': {'sender':'方君'},
+        '帮我查找 下方君发的邮件': {'sender':'下方君'},
+        '帮我查找下“下方君”发的邮件': {'sender':'下方君'},
         '帮我搜索 发件人是方君': {'sender':'方君'},
         '发给李明的邮件': {'recipient':'李明'},
         '收件人：李明': {'recipient':'李明'},
@@ -60,6 +104,23 @@ def main():
         'show unread emails with attachments': {'unread':True,'has_attachment':True},
         'list unread mail and with attachments': {'unread':True,'has_attachment':True},
     }
+    # The same sender, recipient and restrictions must survive alternate word
+    # orders, regardless of whether the caller wants to count or browse.
+    for sender in ('方君', '项目同事'):
+        for verb in ('发过', '寄了', '发送过'):
+            for quantity in ('哪几封', '哪些', '几封', '多少封'):
+                for period in ('', '上周'):
+                    for restriction, flag in (('', None), ('带附件的', 'has_attachment'), ('未读的', 'unread')):
+                        question = f'{sender}{period}给李明{verb}{quantity}{restriction}邮件'
+                        parsed = interpret_query(question)['criteria']
+                        expected = {'sender':sender,'recipient':'李明'}
+                        if flag:
+                            expected[flag] = True
+                        if period:
+                            dates = interpret_query(period)['criteria']
+                            expected.update(after=dates['after'], before=dates['before'])
+                        fields = {k:v for k,v in parsed.items() if k not in {'text','query','terms'}}
+                        assert fields == expected and not parsed['terms'], (question, parsed)
     for query, expected in cases.items():
         parsed = interpret_query(query)
         assert parsed['structured'], query
@@ -75,6 +136,30 @@ def main():
                                ('今年','2026-01-01','2026-10-15'),('去年','2025-01-01','2025-12-31')]:
         expanded = expand_natural_query(phrase,today=date(2026,10,15))
         assert expanded == f'after:{start} before:{end}', expanded
+    for wording in ('本周发的','只看本周寄来的','看看这周收到的','本星期发送过的','这礼拜发过来的呢'):
+        assert expand_natural_query(wording,today=date(2026,12,1))=='after:2026-11-30 before:2026-12-01',wording
+    for wording, expected in [
+        ('从11月23号到30号之间发来的','after:2026-11-23 before:2026-11-30'),
+        ('2026-11-23 至 2026-11-30 发的','after:2026-11-23 before:2026-11-30'),
+        ('截至11月29日收到的','before:2026-11-29'),('11月23日以来发的','after:2026-11-23'),
+        ('上星期一到周五的','after:2026-11-23 before:2026-11-27'),
+        ('过去两周发的有附件的','after:2026-11-18 before:2026-12-01 has:attachment'),
+        ('上季度发来的','after:2026-07-01 before:2026-09-30'),
+        ('2024年2月发的','after:2024-02-01 before:2024-02-29'),
+    ]:
+        assert expand_natural_query(wording,today=date(2026,12,1))==expected,wording
+    assert expand_natural_query('12月30日到1月2日发的',today=date(2026,1,3))=='after:2025-12-30 before:2026-01-02'
+    for invalid in ['2025年2月29日发的','11月30日到11月23日发的']:
+        try:
+            interpret_query(invalid)
+        except ValueError as exc:
+            assert '日期' in str(exc)
+        else:
+            raise AssertionError(invalid)
+    assert interpret_query('方君11月23号到30号发的')['criteria']['sender']=='方君'
+    assert interpret_query('主题包含“本周发的”')['canonical']=="subject:'本周发的'"
+    assert not interpret_query('本周发的合同是什么意思')['structured']
+    assert expand_natural_query('最近三天有哪些未读邮件',today=date(2026,1,1)) == 'after:2025-12-30 before:2026-01-01 is:unread'
     assert expand_natural_query('上个月',today=date(2026,1,5)) == 'after:2025-12-01 before:2025-12-31'
     assert expand_natural_query('上个月',today=date(2024,3,5)) == 'after:2024-02-01 before:2024-02-29'
     assert expand_natural_query('查看本周未读且带附件的邮件',today=date(2026,10,15)) == 'after:2026-10-12 before:2026-10-15 is:unread has:attachment'

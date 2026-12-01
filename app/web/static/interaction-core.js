@@ -1,14 +1,87 @@
 /* Shared interaction primitives. Loaded before app.js so modal keys are contained. */
+const pendingDialogDismissals = new WeakMap();
+function mailaiKeepDialogOpen(dialog) {
+  pendingDialogDismissals.get(dialog)?.();
+}
+
+// Keep native dialogs in the top layer while they fade, including on WebKit.
+function mailaiDismissDialog(dialog, ...result) {
+  if (!dialog?.open || dialog.hasAttribute('data-dialog-exit')) return Promise.resolve(false);
+  const finish = () => { dialog.close(...result); return true; };
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.hasAttribute('data-ui-motion-paused')) return Promise.resolve(finish());
+
+  dialog.setAttribute('data-dialog-exit', '');
+  const animation = dialog.getAnimations().find(item => item.animationName === 'mailaiDialogExit');
+  if (!animation) {
+    dialog.removeAttribute('data-dialog-exit');
+    return Promise.resolve(finish());
+  }
+  const wasInert = dialog.inert;
+  dialog.inert = true;
+  const reset = () => {
+    dialog.removeAttribute('data-dialog-exit');
+    dialog.inert = wasInert;
+  };
+  return new Promise(resolve => {
+    // A hidden or suspended WebView can freeze an animation's timeline.
+    const timeout = setTimeout(complete, animation.effect.getComputedTiming().endTime + 100);
+    function cleanup() {
+      clearTimeout(timeout);
+      pendingDialogDismissals.delete(dialog);
+      dialog.removeEventListener('close', closed);
+      reset();
+    }
+    function complete() {
+      if (pendingDialogDismissals.get(dialog) !== closed) return;
+      cleanup();
+      resolve(dialog.open && finish());
+    }
+    function closed() {
+      cleanup();
+      resolve(false);
+    }
+    pendingDialogDismissals.set(dialog, closed);
+    dialog.addEventListener('close', closed, {once:true});
+    animation.finished.then(complete, complete);
+  });
+}
+
+function mailaiWaitForDialogClose(dialog) {
+  return new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
+}
+
+document.addEventListener('cancel', event => {
+  const dialog = event.target;
+  if (dialog.localName !== 'dialog' || !dialog.open) return;
+  // Let each dialog's own cancel handler run first, including busy and dirty guards.
+  dialog.addEventListener('cancel', cancel => {
+    if (cancel.defaultPrevented) return;
+    cancel.preventDefault();
+    mailaiDismissDialog(dialog);
+  }, {once:true});
+}, true);
+
+document.addEventListener('submit', event => {
+  if (event.defaultPrevented) return;
+  const form = event.target;
+  const dialog = form.closest('dialog[open]');
+  const method = event.submitter?.getAttribute('formmethod') ?? form.method;
+  if (!dialog || method?.toLowerCase() !== 'dialog') return;
+  event.preventDefault();
+  mailaiDismissDialog(dialog, event.submitter?.value ?? '');
+});
+
 (() => {
   let activeDialog = null;
   window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, value, label = title, maxLength = 200}) => {
     // A repeated click must not open another confirmation for the same action.
-    if (activeDialog) return Promise.resolve(value === undefined ? false : null);
+    if (activeDialog?.open) return Promise.resolve(value === undefined ? false : null);
     const previous = document.activeElement;
     const dialog = document.createElement('dialog');
     dialog.className = 'mailai-question';
     dialog.setAttribute('aria-labelledby', 'mailai-question-title');
-    dialog.innerHTML = "<form><h2 id=\"mailai-question-title\"></h2><p class=\"question-message\" id=\"mailai-question-message\"></p><label class=\"question-field\"><span></span><input autocomplete=\"off\"></label><footer><button type=\"button\" data-cancel><span data-i18n=\"ui.2cd0f3be8738\">取消</span></button><button type=\"submit\" data-confirm></button></footer></form>";
+    dialog.innerHTML = "<form><header class=\"dialog-dismiss-heading\"><h2 id=\"mailai-question-title\"></h2><button type=\"button\" data-question-close aria-label=\"关闭\" data-i18n-aria=\"dlg.close\" data-dialog-close><svg viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"m5.5 5.5 9 9m0-9-9 9\"/></svg></button></header><p class=\"question-message\" id=\"mailai-question-message\"></p><label class=\"question-field\"><span></span><input autocomplete=\"off\"></label><footer><button type=\"button\" data-cancel><span data-i18n=\"ui.2cd0f3be8738\">取消</span></button><button type=\"submit\" data-confirm></button></footer></form>";
     dialog.querySelector('h2').textContent = title;
     const messageNode = dialog.querySelector('.question-message');
     messageNode.textContent = message; messageNode.hidden = !message;
@@ -24,11 +97,12 @@
     if (value !== undefined) input.select();
     return new Promise(resolve => {
       let result = value === undefined ? false : null;
-      dialog.querySelector('form').onsubmit = e => { e.preventDefault(); result = value === undefined ? true : input.value; dialog.close(); };
-      dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+      dialog.querySelector('form').onsubmit = e => { e.preventDefault(); result = value === undefined ? true : input.value; mailaiDismissDialog(dialog); };
+      dialog.querySelector('[data-cancel]').onclick = dialog.querySelector('[data-question-close]').onclick = () => mailaiDismissDialog(dialog);
       dialog.addEventListener('close', () => {
-        activeDialog = null; dialog.remove();
-        if (previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
+        if (activeDialog === dialog) activeDialog = null;
+        dialog.remove();
+        if (!activeDialog && previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
         resolve(result);
       }, {once:true});
     });
@@ -36,7 +110,7 @@
   document.addEventListener('keydown', e => {
     if (!activeDialog || e.isComposing || e.keyCode === 229) return;
     // Keep editor/global shortcuts from acting behind a confirmation.
-    if (e.key === 'Escape') { e.preventDefault(); activeDialog.close(); }
+    if (e.key === 'Escape') { e.preventDefault(); mailaiDismissDialog(activeDialog); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') e.preventDefault();
     e.stopImmediatePropagation();
   }, true);

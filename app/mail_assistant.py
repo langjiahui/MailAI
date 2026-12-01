@@ -66,7 +66,7 @@ def _question_instruction(question: str) -> str:
             "负责人或截止时间没有写明就写未明确，不能猜测或依据其他邮件补齐。"
             "列出的只是待办建议，不能声称已经创建待办、设置提醒或发送邮件；每项保留原邮件来源。"
         )
-    if re.search(r'简单|简短|简洁|说人话|总结|概括|提炼|归纳', question):
+    if re.search(r'简单|简短|简洁|说人话|总结|概括|提炼|归纳|主要(?:讲|说)(?:了)?什么', question):
         return (
             "先用一句话说清邮件目的，再按需给出不超过3条重点；已在上文交代的背景不重复。"
             "用户要求简短时优先保留结论、下一步和截止时间，不要为了凑栏目重复正文，保留来源引用。"
@@ -731,6 +731,18 @@ def _fallback_answer(question: str, sources: list[dict], model_configured: bool 
     tasks = assistant_context.is_task_analysis(question)
     if tasks:
         opening = '我先列出原邮件中已有的工作线索，以下尚未创建为待办：'
+    elif (assistant_context.references_group(question) or re.search(r'(?:邮件|来信|信件)(?:主要|大概|大致|都)?(?:讲|说|写)(?:了)?(?:什么|啥)', normalized)) and re.search(
+            r'总结|概括|主要(?:内容|讲|说)|(?:讲|说|写)(?:了)?(?:什么|啥)|要点|重点', normalized):
+        lines = [f'本次参考了其中 {len(sources)} 封邮件。模型未能生成综合摘要，以下摘自本地邮件记录。']
+        excerpts = set()
+        for source in _source_citations(sources, with_preview=True):
+            excerpt = source.get('preview') or source['subject']
+            if excerpt not in excerpts:
+                excerpts.add(excerpt)
+                lines.append(f"- {excerpt} [email_id:{source['id']}]")
+                if len(excerpts) == 3:
+                    break
+        return '\n'.join(lines)
     elif any(phrase in normalized for phrase in ("高优先级", "优先级高", "最高优先级", "重要邮件", "紧急邮件")):
         opening = f"我先筛出 {len(sources)} 封需要优先看的邮件："
     else:
@@ -845,21 +857,60 @@ def _ai_search_plan(question, history=None):
 
 def _search_result(question, history=None, search_context=None):
     """Explicit AI search: soft recall inside validated, hard mail filters."""
-    from . import productivity, semantic
+    from . import assistant_search, semantic
     from .mail_search import predicate
-    from .search_query import interpret_query
+    from .search_query import interpret_query, needs_person_clarification, search_prefix, split_all_accounts, without_topic_prefix
+    query, all_accounts = split_all_accounts(without_topic_prefix(question))
+    refinement = bool(search_context and search_context.get('action'))
+    previous = search_context if refinement else {}
+    snapshot = {'criteria':{}, 'exclude_ids':[], 'source_ids':[],
+                'root_question':previous.get('root_question') or question,
+                'previous_run_id':previous.get('previous_run_id'),
+                'adjustment':previous.get('action') or ''}
     try:
-        parsed = interpret_query(question)
-    except ValueError:
-        parsed = {'criteria':{'text':question}, 'structured':False}
+        parsed = interpret_query(query) if all_accounts else assistant_search.interpret_mailbox_query(query)
+        if all_accounts and not parsed['structured']:
+            command = search_prefix(query)
+            if command:
+                parsed = interpret_query(query[command.end():])
+    except ValueError as exc:
+        if not refinement:
+            snapshot['clarification'] = True
+            return {'sources':[], 'snapshot':snapshot, 'answer':str(exc)}
+        parsed = {'criteria':{}}
+    if not refinement and needs_person_clarification(query):
+        snapshot['clarification'] = True
+        return {'sources':[], 'snapshot':snapshot,
+                'answer':'请先明确要查的那位发件人或收件人，例如“查找方君发的邮件”。'}
     local = parsed['criteria']
     # The shared parser only emits explicit, deterministic restrictions. Keep
     # the same sender/date/etc. when handing a quick search to the assistant,
     # including prefixed commands and natural sender clauses.
-    fields = ('sender', 'recipient', 'subject', 'filename', 'after', 'before',
-              'mailbox', 'state', 'category', 'has_attachment', 'unread')
-    hard = {key: local[key] for key in fields if local.get(key)}
-    if search_context and search_context.get('action'):
+    hard = {key: local[key] for key in assistant_search.FIELDS if local.get(key)}
+    if refinement:
+        all_accounts = bool(search_context.get('all_accounts'))
+    effective = search_context['criteria'] if refinement else local
+    if 'source_ids' in previous:
+        rows = _sources(question, previous['source_ids'])
+        snapshot.update(criteria=effective, source_ids=[row['id'] for row in rows], exclude_ids=previous.get('exclude_ids') or [])
+        return {'sources':rows, 'snapshot':snapshot, 'answer':f'这次检索有 {len(rows)} 封可查看的参考邮件。'}
+    if all_accounts or effective.get('mailbox') in {'sent','drafts'}:
+        seed = {key:effective[key] for key in assistant_search.FIELDS if effective.get(key)}
+        seed.setdefault('mailbox', 'all')
+        # Keep quoted keyword phrases intact in the advanced search form.
+        import shlex
+        words = effective.get('terms') or []
+        if words:
+            seed['query'] = shlex.join(words)
+        snapshot.update(criteria=effective, handoff={'all_accounts':all_accounts, 'criteria':seed})
+        if all_accounts:
+            answer = '已整理好搜索条件。打开高级搜索即可查看所有可见账号的匹配邮件。'
+        elif effective['mailbox']=='drafts':
+            answer = '已按草稿箱整理搜索条件，范围包含本地草稿和已同步的草稿。'
+        else:
+            answer = '已按已发送邮件整理搜索条件，范围包含本地发件记录和已同步的已发送邮件。'
+        return {'sources':[], 'snapshot':snapshot, 'answer':answer}
+    if refinement:
         plan = search_context['criteria']
         criteria = dict(plan)
     else:
@@ -867,14 +918,29 @@ def _search_result(question, history=None, search_context=None):
         # queries interpret the remaining prose; conversational refinements keep
         # the history needed to preserve earlier conditions.
         prose = local.get('text') or ''
-        planner_question = prose if hard and not history else question
+        planner_question = prose if hard and not history else query
         plan = _ai_search_plan(planner_question,history) if prose or not hard or history else None
         criteria = {**(plan or {}),**hard}
         if plan is None:
-            criteria['text'] = local.get('text') if hard else question
+            criteria['text'] = local.get('text') if hard else query
     text = criteria.get('text') or ''
     logical = {**criteria,'terms':list(criteria.get('terms') or ([text] if text else []))}
     excluded = list(dict.fromkeys((search_context or {}).get('exclude_ids') or []))[:200]
+    snapshot.update(criteria=logical, exclude_ids=excluded)
+    exact = (refinement or plan is None) and not logical['terms'] and not text and any(
+        criteria.get(key) for key in assistant_search.FIELDS)
+    if exact:
+        with db.conn() as connection:
+            connection.execute('BEGIN')
+            condition, args = assistant_search.mailbox_condition(criteria, excluded, connection)
+            total = connection.execute(f'SELECT COUNT(*) FROM emails WHERE {condition}', args).fetchone()[0]
+            sources, _ = assistant_search.field_results(connection, condition, args)
+        from .assistant_context import asks_for_count, requests_result_list
+        if asks_for_count(question) and not requests_result_list(question):
+            snapshot['presentation'] = 'count'
+        snapshot.update(total_matches=total, source_ids=[row['id'] for row in sources])
+        return {'sources':sources,'snapshot':snapshot}
+
     terms = _terms(text)
     noise = STOP | {'查找','找到','相关','那封','哪封','上次','来的','发来','发的','给我','请查','请找'}
     pairs = [segment[i:i+2] for segment in re.findall(r'[\u4e00-\u9fff]{2,}',text)
@@ -882,17 +948,7 @@ def _search_result(question, history=None, search_context=None):
     terms = list(dict.fromkeys([*terms[:4],*pairs,*terms[4:]]))[:12]
     criteria.update(terms=[],text='',query='')
     with db.conn() as c:
-        condition, args, _, _ = productivity.search_conditions(criteria, connection=c)
-        condition = 'remote_missing=0 AND ' + condition
-        if excluded:
-            condition += ' AND id NOT IN (' + ','.join('?' for _ in excluded) + ')'
-            args.extend(excluded)
-        mailbox = criteria.get('mailbox') or 'all'
-        if mailbox == 'all':
-            condition += " AND status NOT IN ('trash','spam','quarantine')"
-        else:
-            condition += ' AND status=?'
-            args.append('draft' if mailbox == 'drafts' else mailbox)
+        condition, args = assistant_search.mailbox_condition(criteria, excluded, c)
         candidates = {}
         att_hits = {}
         thread_hits = {}
@@ -940,9 +996,12 @@ def _search_result(question, history=None, search_context=None):
             elif eid in semantic_meta:
                 _attach_match_meta(row, semantic_meta[eid])
         sources = [by_id[i] for i in ids if i in by_id]
-        return {'sources':sources,'snapshot':{'criteria':logical,'source_ids':[row['id'] for row in sources],
-                'exclude_ids':excluded,'root_question':(search_context or {}).get('root_question') or question,
-                'previous_run_id':(search_context or {}).get('previous_run_id'),'adjustment':(search_context or {}).get('action') or ''}}
+        snapshot['source_ids'] = [row['id'] for row in sources]
+        return {'sources':sources,'snapshot':snapshot}
+
+
+def _field_search_answer(total):
+    return f'找到 {total} 封符合条件的已同步邮件。' if total else '当前检索范围内没有符合条件的已同步邮件。'
 
 
 def _search_sources(question, history=None):
@@ -1016,9 +1075,24 @@ def _ask_impl(question: str, history: list[dict] | None = None, email_ids=None, 
     return {"answer": _fallback_answer(question, sources, model_configured=client.available()), "sources": citations}
 
 
+def _reference_list_reply(question, email_ids):
+    from .assistant_context import requests_result_list
+    if email_ids is None or not requests_result_list(question):
+        return None
+    sources = _source_citations(_sources(question, email_ids))
+    return {'sources':sources, 'answer':f'已整理出 {len(sources)} 封参考邮件。' if sources else '这段对话里还没有可列出的参考邮件。'}
+
+
 def ask(question: str, history: list[dict] | None = None, email_ids=None, images=None, materials=None, search_mode=False, search_context=None) -> dict:
     """同步问答。识别到可操作意图时附带建议操作卡片（action 字段）。"""
+    if (search_context or {}).get('action') == 'summarize_results':
+        from .search_summary import summarize
+        events = dict(summarize(question, search_context))
+        return {'answer':events['delta'], 'sources':events['sources'], 'search':events['search']}
     from .work_assistant import memory_reply
+    listed = _reference_list_reply(question,email_ids) if not (images or materials or search_mode) else None
+    if listed:
+        return listed
     memory = memory_reply(question, email_ids) if not (images or search_mode or (materials and not any(m.get('_auto_mail') for m in materials))) else None
     if memory:
         return memory
@@ -1027,6 +1101,11 @@ def ask(question: str, history: list[dict] | None = None, email_ids=None, images
         return {"answer": direct, "sources": []}
     if search_mode:
         result = _search_result(question,history,search_context)
+        total = result['snapshot'].get('total_matches')
+        if total is not None or 'answer' in result:
+            return {'answer':result.get('answer') or _field_search_answer(total),
+                    'sources':_source_citations(result['sources'], with_preview=True),
+                    'search':result['snapshot']}
         task = result['snapshot']['root_question'] + '\n本次要求：' + question if search_context else question
         return {**_ask_impl(task,history,search_mode=True,source_rows=result['sources']),'search':result['snapshot']}
     proposal = assistant_actions.detect_proposal((question or "").strip(), email_ids)
@@ -1043,7 +1122,16 @@ def ask(question: str, history: list[dict] | None = None, email_ids=None, images
 
 def ask_stream(question: str, history: list[dict] | None = None, email_ids=None, images=None, materials=None, search_mode=False, search_context=None):
     """产出 (event, payload)，优先使用模型原生流式响应。"""
+    if (search_context or {}).get('action') == 'summarize_results':
+        from .search_summary import summarize
+        yield from summarize(question, search_context)
+        return
     from .work_assistant import memory_reply
+    listed = _reference_list_reply(question,email_ids) if not (images or materials or search_mode) else None
+    if listed:
+        yield 'sources', listed['sources']
+        yield 'delta', listed['answer']
+        return
     memory = memory_reply(question, email_ids) if not (images or search_mode or (materials and not any(m.get('_auto_mail') for m in materials))) else None
     if memory:
         if memory.get('action'):
@@ -1112,6 +1200,10 @@ def ask_stream(question: str, history: list[dict] | None = None, email_ids=None,
     task_question = search_result['snapshot']['root_question'] + '\n本次要求：' + question if search_context else question
     citations = _source_citations(sources, with_preview=search_mode)
     yield "sources", citations
+    total = search_result['snapshot'].get('total_matches') if search_result else None
+    if search_result and (total is not None or 'answer' in search_result):
+        yield "delta", search_result.get('answer') or _field_search_answer(total)
+        return
     if not sources:
         yield "status", {"state": "composing", "message": "没有找到直接相关的邮件",
                          "detail": "正在整理检索结果和下一步建议",

@@ -12,13 +12,13 @@
   if (typeof document !== 'undefined') {
     document.addEventListener('mailai:language-changed', () => refreshLanguage?.());
     document.getElementById('btn-view-diagnostics')?.addEventListener('click',window.mailaiOpenDiagnostics);
-    document.getElementById('btn-close-diagnostics')?.addEventListener('click',()=>document.getElementById('diagnostics-drawer').close());
+    document.getElementById('btn-close-diagnostics')?.addEventListener('click',()=>mailaiDismissDialog(document.getElementById('diagnostics-drawer')));
     document.getElementById('btn-rerun-diagnostics')?.addEventListener('click',()=>window.mailaiRunDiagnostics());
     const drawer=document.getElementById('diagnostics-drawer');
     drawer?.addEventListener('click',event=>{
       if (event.target!==drawer) return;
       const rect=drawer.getBoundingClientRect();
-      if (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) drawer.close();
+      if (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) mailaiDismissDialog(drawer);
     });
     drawer?.addEventListener('keydown',event=>{if(event.key==='Escape')event.stopPropagation();});
     drawer?.addEventListener('close',()=>{

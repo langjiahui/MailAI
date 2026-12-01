@@ -54,18 +54,52 @@ const key='mailai-companion-position-v1';
    const isOpen=()=>page.evaluate(()=>document.body.classList.contains('assistant-visible'));
    const settled=async()=>{await page.waitForFunction(()=>!document.querySelector('.companion-snapping'));await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));};
    const begin=async(dx,dy)=>{const b=await box();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+dx,b.y+b.height/2+dy,{steps:8});return b;};
+   const bubble=page.locator('.companion-life-bubble');
+   const toast=page.locator('#toast');
+   const workspaceNotice=page.locator('#workspace-notice');
+   const noticeBounds=async()=>{
+    const bounds=await Promise.all([bubble,toast,workspaceNotice].map(notice=>notice.boundingBox()));
+    assert(bounds.every(Boolean),'The bubble, system toast and workspace notice are visible');
+    return bounds;
+   };
+   await page.evaluate(()=>{
+    document.dispatchEvent(new CustomEvent('mailai:companion-idle',{
+     detail:{svg:document.querySelector('#assistant-orb .mail-companion')},
+    }));
+    window.toast('操作未完成，请稍后重试。','error');
+    taskNotice('邮件已移至垃圾箱','撤销',()=>{window.noticeUndid=true;});
+   });
+   await page.waitForFunction(()=>[...document.querySelectorAll('.companion-life-bubble,#toast,#workspace-notice')]
+    .every(node=>node.hasAttribute('data-companion-anchored')&&!node.getAnimations().length));
+   const beforeNotices=await noticeBounds();
    let writes=0;page.on('request',r=>{if(r.url().endsWith('/api/ui-preferences')&&r.method()==='POST'&&r.postDataJSON()?.key===key)writes++;});
    const initial=await begin(-380,-230);
    assert.equal(writes,0,'No per-move persistence');
    assert(await page.evaluate(()=>document.body.classList.contains('companion-dragging')));
+   await settled();
+   const duringDrag=await noticeBounds();
+   for(const [i,notice] of duringDrag.entries()) {
+    assert(Math.abs(notice.y-beforeNotices[i].y+230)<2,'A visible notice moves with the pet before release');
+    assert(notice.x<beforeNotices[i].x-240,'A visible notice moves toward the new horizontal position');
+    if(i>0) assert(notice.y+notice.height<=duringDrag[i-1].y,'Simultaneous messages are stacked without overlap');
+   }
    await page.mouse.up();await settled();
    const moved=await box();assert(Math.abs(moved.x-initial.x+380)<2&&Math.abs(moved.y-initial.y+230)<2,JSON.stringify({initial,moved}));
    assert.equal(writes,1);assert.equal(await isOpen(),false,'Dragging must not open chat');
+   await workspaceNotice.getByRole('button',{name:'撤销'}).click();
+   assert(await page.evaluate(()=>window.noticeUndid),'The anchored Undo action is clickable');
+   await workspaceNotice.locator('button').last().click();
+   await toast.getByRole('button').click();
+   await workspaceNotice.waitFor({state:'hidden'});
    const preference=await saved();assert.equal(JSON.parse(preference).version,1);
    await page.reload();await page.locator('#app-preloader').waitFor({state:'detached'});await settled();
    const restored=await box();assert(Math.abs(restored.x-moved.x)<2&&Math.abs(restored.y-moved.y)<2,'Restores exact position at the same viewport');
    // Small mouse jitter is a click, not a drag.
    await begin(2,1);await page.mouse.up();assert(await isOpen());
+   await page.evaluate(()=>window.toast('小邮面板打开时仍可显示系统提示。','error'));
+   await toast.getByRole('button').waitFor();
+   assert.equal(await toast.getAttribute('data-companion-anchored'),null,'A hidden pet uses the normal system notice position');
+   await toast.getByRole('button').click();
    await page.evaluate(()=>closeAssistant());await page.waitForTimeout(350);
    assert.equal(await saved(),preference);
    await begin(140,60);await page.keyboard.press('Escape');await page.mouse.up();await settled();
@@ -77,12 +111,25 @@ const key='mailai-companion-position-v1';
    await begin(-2000,-2000);await page.mouse.up();await settled();
    let b=await box();assert(b.x<16&&b.x+b.width>20&&b.y>=0,JSON.stringify(b));
    assert.equal(await root.getAttribute('data-pet-edge-x'),'left');assert.equal(await root.getAttribute('data-pet-edge-y'),'top');
+   await page.evaluate(()=>window.toast('窗口边缘的系统错误提示，内容换行后也应完整显示。'.repeat(3),'error'));
+   const assertToastInside=async()=>{
+    await page.waitForFunction(()=>document.getElementById('toast').hasAttribute('data-companion-anchored'));
+    const viewport=page.viewportSize();
+    const notice=await toast.boundingBox();
+    assert(notice.x>=10 && notice.y>=8 && notice.x+notice.width<=viewport.width-10 &&
+     notice.y+notice.height<=viewport.height,JSON.stringify({notice,viewport}));
+    return notice;
+   };
+   const edgeToast=await assertToastInside();
+   assert(edgeToast.y>=b.y+b.height,'Top-edge notices open below the pet');
    const edgePreference=await saved();
    for(const [width,height,zoom] of [[390,650,1],[1280,900,1.25],[900,600,.85]]) {
     await page.setViewportSize({width,height});await page.evaluate(z=>{document.body.style.zoom=z;document.documentElement.style.setProperty('--fz',z);},zoom);await settled();
     b=await box();assert(b.x+b.width>20&&b.y+b.height>20&&b.x<width-20&&b.y<height-20,JSON.stringify({b,width,height,zoom}));
     assert.equal(await saved(),edgePreference,'Layout changes do not overwrite preferred position');
+    await assertToastInside();
    }
+   await toast.getByRole('button').click();
    const zoomStart=await begin(160,100);await page.mouse.up();await settled();b=await box();
    assert(Math.abs(b.x-zoomStart.x-160)<2&&Math.abs(b.y-zoomStart.y-100)<2,'Drag follows screen coordinates under CSS zoom');
    // Release near each edge (not exactly on it), then verify the snap, saved
@@ -171,10 +218,16 @@ const key='mailai-companion-position-v1';
    // all temporary animations. Reduced motion used above must stay immediate.
    await page.emulateMedia({reducedMotion:'no-preference'});
    const departure=await box();await begin(-180,-200);await page.mouse.up();await settled();
+   await page.evaluate(()=>window.toast('贴边时也跟随小邮。','error'));
+   await page.waitForFunction(()=>document.getElementById('toast').hasAttribute('data-companion-anchored'));
    let current=await box();await begin(38-current.x,330-current.y);await page.mouse.up();
    assert(await root.evaluate(n=>n.classList.contains('companion-snapping')));
    const midway=await root.evaluate(n=>n.getAnimations().some(a=>a.playState==='running'));assert(midway,'A real finite approach runs');
    await settled();assert.equal(await root.evaluate(n=>n.getAnimations().length),0,'Snap animations are released');
+   const snapped=await box();
+   const snappedToast=await assertToastInside();
+   assert(Math.abs(snapped.y-snappedToast.y-snappedToast.height-12)<2,'The notice settles beside the snapped pet');
+   await toast.getByRole('button').click();
    current=await box();await begin(500-current.x,38-current.y);await page.mouse.up();
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('mailai:foreground-changed',{detail:{visible:false}})));
    assert.equal(await root.evaluate(n=>n.getAnimations().length),0,'Native hide releases a pending snap');
@@ -213,7 +266,7 @@ const key='mailai-companion-position-v1';
    await page.evaluate(k=>localStorage.setItem(k,'{"version":1,"x":null,"y":-400}'),key);await page.reload();await page.locator('#app-preloader').waitFor({state:'detached'});await settled();
    b=await box();assert(b.x>=0&&b.y>=0&&b.x+b.width<=1280&&b.y+b.height<=900,'Invalid stored position uses the default');
    assert.deepEqual(errors,[]);
-   console.log(`PASS ${engine.name()}: free placement, native titlebar exclusion, top-strip arbitration, one release save, reload, click/keyboard, cancel, boundary, zoom, four attached dock poses, resize and save failure`);
+   console.log(`PASS ${engine.name()}: following notices, free placement, native titlebar exclusion, top-strip arbitration, one release save, reload, click/keyboard, cancel, boundary, zoom, four attached dock poses, resize and save failure`);
    await browser.close();browser=null;
   }
  } finally {fs.rmSync(faultFile,{force:true});if(browser)await browser.close();const done=once(fixture,'exit');fixture.kill('SIGTERM');await done;}

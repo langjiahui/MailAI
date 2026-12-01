@@ -281,7 +281,9 @@ def search_emails(terms: list[str], limit: int = 200, offset: int = 0,
         if criteria:
             from ..productivity import search_conditions
             condition, args, _, _ = search_conditions(criteria, connection=c)
-            if mailbox and mailbox != 'all':
+            if mailbox == 'all':
+                condition += " AND status NOT IN ('trash','spam','quarantine')"
+            elif mailbox:
                 condition += ' AND status=?'
                 args.append('draft' if mailbox == 'drafts' else mailbox)
         else:

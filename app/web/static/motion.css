@@ -162,26 +162,33 @@
 .compose-modal:not(.hidden) .compose-backdrop,
 .attachment-center:not(.hidden) .attachment-center-backdrop,
 .compose-subdialog:not(.hidden) .compose-subdialog-backdrop,
-.task-center-backdrop:not(.hidden) { animation:none; }
+.task-center-backdrop:not(.hidden),
+.history-sync-confirm,
+.security-flyout { animation:none; }
 dialog[open] { animation:menuReveal 180ms ease-out; }
 
 @supports (transition-behavior:allow-discrete) {
-  :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,
-      .task-center,.task-center-backdrop,#compose-ai-panel) {
+  :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
+      #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight,.security-flyout,.security-flyout-backdrop) {
     opacity:1;
-    transition:opacity 180ms ease-out, display 180ms allow-discrete;
+    transition:opacity 160ms ease-out, display 160ms allow-discrete;
   }
-  :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,
-      .task-center,.task-center-backdrop,#compose-ai-panel).hidden {
+  :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
+      #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight,.security-flyout,.security-flyout-backdrop).hidden {
     opacity:0;
     pointer-events:none;
-    transition-duration:120ms;
   }
   @starting-style {
-    :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,
-        .task-center,.task-center-backdrop,#compose-ai-panel):not(.hidden) { opacity:0; }
+    :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
+        #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight,.security-flyout,.security-flyout-backdrop):not(.hidden) { opacity:0; }
   }
 }
+
+dialog[open][data-dialog-exit], dialog[open][data-dialog-exit]::backdrop {
+  animation:mailaiDialogExit 160ms ease-out both !important;
+  pointer-events:none;
+}
+@keyframes mailaiDialogExit { from { opacity:1; } to { opacity:0; } }
 
 /* Disclosure height is measured in motion.js for desktop WebKit as well. */
 @supports (interpolate-size:allow-keywords) {
@@ -243,8 +250,6 @@ dialog[open] { animation:menuReveal 180ms ease-out; }
     scroll-behavior:auto!important;
   }
 }
-html.windows-performance :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,
-  .task-center,.task-center-backdrop,#compose-ai-panel) { transition:none; }
 
 /* A single quiet transition for message selection; internal refreshes stay still. */
 #reading-content.reading-pending { opacity:.45; transition:opacity 120ms ease-out; }
@@ -311,4 +316,9 @@ button.motion-working::after {
 }
 @media(prefers-reduced-motion:reduce) {
   button.motion-working::after { transform:none; opacity:.8; }
+}
+
+:root[data-ui-motion-paused] :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,
+  .task-center-backdrop,#compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight,.security-flyout,.security-flyout-backdrop) {
+  transition:none;
 }

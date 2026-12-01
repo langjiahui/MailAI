@@ -1,11 +1,15 @@
 """邮件读取：列表、搜索、详情、内嵌资源与附件。"""
+import asyncio
 import os
+import sqlite3
+from threading import Event
 import re
 import bleach
 
 from typing import Literal
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ... import db, pipeline, profiles, system_settings, threads
@@ -32,11 +36,29 @@ def api_mailbox_diagnostic(payload: MailboxDiagnostic):
 
 
 @router.get('/api/mailbox/list')
-def api_mailbox_list(filters: str = Query(default='{}', max_length=6000), cursor: str = Query(default='', max_length=16000), limit: int = Query(default=200, ge=1, le=200), refresh: bool = False, around_id: int = 0):
+async def api_mailbox_list(request: Request, filters: str = Query(default='{}', max_length=6000), cursor: str = Query(default='', max_length=16000), limit: int = Query(default=200, ge=1, le=200), refresh: bool = False, around_id: int = 0):
     import json
     from ...mail_list import page, StalePage
     try:
-        return page(json.loads(filters), cursor=cursor, limit=limit, refresh=refresh, around_id=around_id)
+        query = json.loads(filters)
+        options = dict(cursor=cursor, limit=limit, refresh=refresh, around_id=around_id)
+        if not isinstance(query, dict) or not query.get('assistant_query'):
+            return await run_in_threadpool(page, query, **options)
+        cancelled = Event()
+        job = asyncio.create_task(run_in_threadpool(page, query, **options, cancelled=cancelled))
+        try:
+            while not job.done():
+                await asyncio.wait((job,), timeout=.08)
+                if not job.done() and await request.is_disconnected():
+                    cancelled.set()
+                    break
+            return await job
+        except sqlite3.OperationalError:
+            if cancelled.is_set():
+                return Response(status_code=499)
+            raise
+        finally:
+            cancelled.set()
     except StalePage as exc:
         raise HTTPException(409, str(exc), headers={'X-MailAI-List-Reset': '1'}) from exc
     except (ValueError, TypeError, OverflowError) as exc:
@@ -114,6 +136,17 @@ def api_search_emails(q: str = "", limit: int = 1000, offset: int = 0, folder: s
     for item in emails:
         item.pop("body_text", None)
     return emails
+
+
+@router.get('/api/mailbox/references')
+def api_mailbox_references(ids: list[int] = Query(min_length=1, max_length=100)):
+    with db.conn() as connection:
+        rows = connection.execute(
+            f"SELECT {db.EMAIL_LIST_COLUMNS} FROM emails WHERE remote_missing=0 "
+            f"AND id IN ({','.join('?' for _ in ids)}) ORDER BY date DESC,id DESC", ids)
+        items = db._decode_rows(rows.fetchall(), connection)
+    annotate_list_identities(items)
+    return items
 
 
 @router.get("/api/attachments")

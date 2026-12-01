@@ -24,6 +24,6 @@ const {chromium}=require('playwright'); const assert=require('node:assert/strict
  await p.locator('.notice-state[data-state="done"]').waitFor();
  // Completion clears the reminder, but the record remains inspectable.
  const reminder=await p.evaluate(async()=>{const tasks=await api('/api/todos?include_done=true');return tasks[0]});assert.equal(reminder.status,'done');assert(!reminder.remind_at);
- await p.keyboard.press('Escape');assert(!await p.locator('#task-notices').isVisible());
+ await p.keyboard.press('Escape');await p.locator('#task-notices').waitFor({state:'hidden',timeout:1500});
  console.log('Reminder UI passed: save, shortcuts, record, native entry, complete, dark/narrow, dismissal; system test mocked');
 }finally{await browser.close()}})();

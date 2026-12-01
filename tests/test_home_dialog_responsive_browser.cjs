@@ -57,6 +57,41 @@ async function verifyNarrowReadHeader(browser, url) {
  console.log('PASS narrow touch toolbar and sender alignment: 48 language/background/width combinations');
 }
 
+async function verifyDismissal(page) {
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ try {
+  const contacts = page.locator('#contact-center');
+  const share = page.locator('#share-app-dialog');
+  for (const [panel, open, dismiss, animation] of [
+   [contacts, () => openContactCenter(), () => contacts.locator('#btn-close-contacts').click(), 'opacity'],
+   [share, () => openAppShare(), () => share.locator('[data-dialog-close]').click(), 'mailaiDialogExit'],
+   [share, () => openAppShare(), () => page.keyboard.press('Escape'), 'mailaiDialogExit'],
+  ]) {
+   await page.evaluate(open);
+   const close = panel.locator('[data-dialog-close]:visible').first();
+   await close.hover();
+   await page.waitForFunction(button => getComputedStyle(button.querySelector('svg')).transform !== 'none', await close.elementHandle());
+   await panel.evaluate((node, animation) => {
+    node.dataset.exitObserved = '';
+    const observe = event => {
+     const phase = event.type === 'transitionrun' ? event.propertyName : event.animationName;
+     if (event.target === node && phase === animation && !event.pseudoElement) {
+      if (node.localName === 'dialog' ? node.open : node.classList.contains('hidden')) {
+       node.removeEventListener(event.type, observe);
+       node.dataset.exitObserved = String(node.getClientRects().length > 0);
+      }
+     }
+    };
+    node.addEventListener(animation === 'opacity' ? 'transitionrun' : 'animationstart', observe);
+   }, animation);
+   await dismiss();
+   await panel.waitFor({state:'hidden'});
+   assert.equal(await panel.getAttribute('data-exit-observed'), 'true', 'The surface remains visible on the first frame of dismissal');
+  }
+  assert.equal(await share.evaluate(dialog => dialog.returnValue), 'cancel', 'The native cancel result is retained');
+ } finally { await page.emulateMedia({reducedMotion:'reduce'}); }
+}
+
 (async()=>{
  const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
  const browser=await engine.launch({headless:true});const errors=[];let checked=0;
@@ -68,12 +103,19 @@ async function verifyNarrowReadHeader(browser, url) {
  await p.addInitScript(()=>localStorage.setItem('mailai.onboarding.v2',JSON.stringify({deferred:true,mailboxDone:true,aiDone:true})));
  await p.goto((process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18795/')+'?shell=macos');await p.locator('#app-preloader').waitFor({state:'detached'});await p.evaluate(()=>initialLoad);
  assert(await p.evaluate(()=>_systemConfig.accounts.every(a=>a.user.endsWith('@example.test'))));
+ if (cases.some(([name]) => name === 'contacts')) await verifyDismissal(p);
  await p.evaluate(async()=>{for(const item of ['theme_monochrome','theme_baowu'])await api('/api/companion/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item,token:crypto.randomUUID()})});await mailaiPet.refresh()});
  const widths=[[390,844,1],[720,844,1.25],[900,640,1.25],[1512,1000,1],[2560,1080,1]];
  for(const[name,selector,open,close]of cases) for(const language of ['zh-CN','en']) {
   await p.setViewportSize({width:1512,height:1000});
   await p.evaluate(language=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');setI18nLanguage(language)},language);
   await p.evaluate('('+open.toString()+')()');await p.locator(selector).waitFor({state:'visible'});
+  const closeButton = p.locator(selector).locator('[data-dialog-close]:visible').first();
+  const closeState = await closeButton.evaluate(button => [
+   button.offsetWidth, button.offsetHeight, Boolean(button.querySelector('svg[aria-hidden="true"]')),
+   Boolean(button.getAttribute('aria-label')),
+  ]);
+  assert.deepEqual(closeState,[40,40,true,true],name+' uses the shared, labelled close button');
   for(const[width,height,scale]of widths) {
    await p.setViewportSize({width,height});await p.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale)},scale);
    // WebKit delivers resize events on the next frame; measure the settled layout.

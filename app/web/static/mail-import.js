@@ -3,7 +3,7 @@
   const dialog = document.createElement('dialog');
   dialog.id = 'mail-import-dialog'; dialog.className = 'mail-import-dialog';
   dialog.setAttribute('aria-labelledby', 'mail-import-title');
-  dialog.innerHTML = `<header><div><h2 id="mail-import-title"><span data-i18n="ui.ab20177968ee">导入 Foxmail 邮件</span></h2><p><span data-i18n="ui.42b74f6b3e4b">把旧邮件补到 MailAI 本地，原邮件和邮箱服务器保持不变。</span></p></div><button type="button" data-import-close aria-label="关闭导入窗口" data-i18n-aria="ui.d20b0bd83630">×</button></header>
+  dialog.innerHTML = `<header><div><h2 id="mail-import-title"><span data-i18n="ui.ab20177968ee">导入 Foxmail 邮件</span></h2><p><span data-i18n="ui.42b74f6b3e4b">把旧邮件补到 MailAI 本地，原邮件和邮箱服务器保持不变。</span></p></div><button type="button" data-import-close aria-label="关闭导入窗口" data-i18n-aria="ui.d20b0bd83630" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header>
     <ol class="mail-import-steps" aria-label="导入步骤" data-i18n-aria="ui.4936fcb3bd29"><li data-step="select"><span>1</span><span data-i18n="ui.822fb37dba29">选择文件</span></li><li data-step="apply"><span>2</span><span data-i18n="mailImport.autoStep">自动整理并导入</span></li><li data-step="done"><span>3</span><span data-i18n="mailImport.doneStep">查看结果</span></li></ol>
     <div class="mail-import-body">
       <div class="mail-import-account"><label for="mail-import-account" data-i18n="ui.3bd43bd793d1">导入到哪个邮箱？</label><select id="mail-import-account"></select></div>
@@ -303,7 +303,7 @@
   async function close() {
     if (inFlight && !uploading) { mailaiBindUI($('[data-import-error]'), "textContent", () => (mailaiText('正在提交操作，请稍候再关闭窗口。'))); return; }
     if (uploading) { mailaiBindUI($('[data-import-error]'), "textContent", () => (mailaiText('正在添加文件。请先点击「停止添加」，再关闭窗口。'))); return; }
-    clearTimeout(timer); generation++; setPending(false); dialog.close();
+    clearTimeout(timer); generation++; setPending(false); mailaiDismissDialog(dialog);
     void refreshImported();
     returnFocus?.focus({preventScroll:true});
   }
