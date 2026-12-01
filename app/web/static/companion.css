@@ -118,6 +118,15 @@ body.companion-paused .companion-life-bubble { display:none; }
 }
 #mail-assistant .companion-caption { --companion-notice-width:220px; }
 #mail-assistant .companion-life-bubble { --companion-notice-width:240px; }
+#mail-assistant :is(.companion-caption,.companion-life-bubble)[data-companion-anchored] { border-radius:12px; }
+#mail-assistant :is(.companion-caption,.companion-life-bubble)[data-companion-anchored]::after {
+  content:""; position:absolute; left:var(--companion-tip-x); width:7px; height:7px;
+  background:inherit; border:inherit; border-width:0 1px 1px 0;
+  bottom:-4.5px; transform:translateX(-50%) rotate(45deg); pointer-events:none;
+}
+#mail-assistant :is(.companion-caption,.companion-life-bubble)[data-bubble-side="below"]::after {
+  top:-4.5px; bottom:auto; transform:translateX(-50%) rotate(225deg);
+}
 #mail-assistant .companion-update { --companion-notice-width:236px; }
 #mail-assistant #reading-assistant-tip { --companion-notice-width:235px; }
 #workspace-notice[data-companion-anchored] { width:max-content; translate:none; }

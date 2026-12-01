@@ -6,7 +6,7 @@
   const soundKey = 'mailai-companion-sound', chatterKey = 'mailai-companion-chatter';
   let sound = stored(soundKey,'off') === 'on', chatter = stored(chatterKey,'on') !== 'off';
   let bubbleTimer = 0, lastSpoken = -Infinity, lastSound = -Infinity, audio = null, audioTimer = 0;
-  let line = '', idleLine = 0, lastInteraction = -Infinity;
+  let line = '', idleLine = 0, lastInteraction = -Infinity, lastAction = '';
   let reactionEpoch = 0;
   const orb = document.getElementById('assistant-orb');
   const root = document.getElementById('mail-assistant');
@@ -92,7 +92,8 @@
       else silence();
       return;
     }
-    if(performance.now()-lastInteraction<1800) return;
+    if(action===lastAction && performance.now()-lastInteraction<1800) return;
+    lastAction=action;
     lastInteraction=performance.now();
     const stage=Math.max(1,Math.min(7,Number(document.body.dataset.petStage)||1));
     if(!motionAllowed()) {say('still',true);return;}
@@ -104,7 +105,10 @@
     void chime('hello',true);
     afterLayout(()=>{
       if(!portrait?.isConnected || !portrait.closest('dialog[open]')) return;
-      window.mailaiCompanionMotion?.react(action==='signature'?'signature':'greet',portrait);
+      if(!window.mailaiCompanionMotion?.react(action==='signature'?'signature':'greet',portrait)) {
+        say(motionAllowed()?'busy':'still',true);
+        return;
+      }
       say(action==='signature'?`${ranger()?'rangerStage':'stage'}${stage}`:ranger()?'rangerHelloReply':'helloReply',true);
     });
   });

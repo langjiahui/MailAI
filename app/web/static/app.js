@@ -656,7 +656,9 @@ function renderAssistantWelcome() {
   wrap.replaceChildren(document.getElementById('assistant-welcome-template').content.cloneNode(true));
   wrap.classList.add('is-welcome');
   window.mailaiWorkGuide?.refresh();
-  window.mailaiAssistantScroll?.follow();
+  // The welcome portrait is the start of this view, even in a short floating window.
+  wrap.scrollTop = 0;
+  window.mailaiAssistantScroll?.restore(0);
 }
 function appendAssistantMessage(role, content, sources = []) {
   if (role === 'user') content = String(content || '').replace(/\n?（本次附图 \d+ 张；原图不存入历史，后续核对图片细节请重新上传。）/g, '');
@@ -688,6 +690,8 @@ function assistantStreamStatusCopy(event, emailIds) {
     english ? (event.detail_en || event.detail) : event.detail];
 }
 let assistantCloseAnimation = null;
+let assistantCloseResult = null;
+let assistantOpener = null;
 let assistantOpenTimer = null;
 let assistantPollTimer = null;
 const ASSISTANT_LAYOUT_KEY = 'mailai-assistant-layout-v1';
@@ -743,53 +747,21 @@ function applyAssistantLayout(layout, persist = false) {
   return value;
 }
 
-function initAssistantLayout() {
+function openAssistant(event) {
   const panel = document.getElementById('assistant-panel');
-  const header = panel.querySelector('.assistant-head');
-  const resizeHandle = document.getElementById('assistant-resize-handle');
-  let layout = readAssistantLayout();
-  applyAssistantLayout(layout);
-
-  const startInteraction = (event, mode) => {
-    if (!assistantDesktopLayout() || !document.body.classList.contains('assistant-floating') || event.button !== 0) return;
-    if (mode === 'move' && event.target.closest('button, details')) return;
-    event.preventDefault();
-    const start = {...readAssistantLayout(), pointerX: event.clientX, pointerY: event.clientY};
-    const target = mode === 'move' ? header : resizeHandle;
-    target.setPointerCapture(event.pointerId);
-    panel.classList.add('layout-stable', mode === 'move' ? 'is-moving' : 'is-resizing');
-    document.body.classList.add('assistant-adjusting');
-    const move = moveEvent => {
-      const scale = assistantLayoutViewport().scale;
-      const dx = (moveEvent.clientX - start.pointerX) / scale, dy = (moveEvent.clientY - start.pointerY) / scale;
-      layout = mode === 'move'
-        ? applyAssistantLayout({...start, x: start.x + dx, y: start.y + dy})
-        : applyAssistantLayout({...start, width: start.width + dx, height: start.height + dy});
-    };
-    const finish = () => {
-      target.removeEventListener('pointermove', move); target.removeEventListener('pointerup', finish); target.removeEventListener('pointercancel', finish);
-      panel.classList.remove('is-moving', 'is-resizing'); document.body.classList.remove('assistant-adjusting');
-      layout = applyAssistantLayout(layout, true);
-    };
-    const finishOnce = () => {
-      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', finishOnce); document.removeEventListener('pointercancel', finishOnce);
-      finish();
-    };
-    document.addEventListener('pointermove', move); document.addEventListener('pointerup', finishOnce); document.addEventListener('pointercancel', finishOnce);
-  };
-  header.addEventListener('pointerdown', event => startInteraction(event, 'move'));
-  resizeHandle.addEventListener('pointerdown', event => startInteraction(event, 'resize'));
-  header.addEventListener('dblclick', event => {
-    if (event.target.closest('button') || !assistantDesktopLayout()) return;
-    localStorage.removeItem(ASSISTANT_LAYOUT_KEY); layout = applyAssistantLayout(defaultAssistantLayout());
-  });
-  window.addEventListener('resize', () => { layout = applyAssistantLayout(readAssistantLayout()); });
-}
-
-function openAssistant() {
-  const panel = document.getElementById('assistant-panel');
+  const orb = document.getElementById('assistant-orb');
+  if (document.body.classList.contains('assistant-visible') && !panel.classList.contains('hidden')) {
+    document.getElementById('assistant-input').focus({preventScroll:true});
+    return;
+  }
+  if (panel.classList.contains('hidden')) {
+    const current = event?.currentTarget instanceof HTMLElement ? event.currentTarget : document.activeElement;
+    assistantOpener = current instanceof HTMLElement && current !== document.body && !panel.contains(current) ? current : orb;
+  }
   assistantCloseAnimation?.cancel();
   assistantCloseAnimation = null;
+  assistantCloseResult = null;
+  orb?.setAttribute('aria-expanded', 'true');
   clearTimeout(assistantOpenTimer);
   applyAssistantLayout(readAssistantLayout());
   panel.inert = false;
@@ -816,9 +788,10 @@ function closeAssistant() {
   document.body.classList.remove('assistant-visible');
   document.getElementById('assistant-orb')?.setAttribute('aria-expanded', 'false');
   const panel = document.getElementById('assistant-panel');
-  if (panel.classList.contains('hidden') || panel.classList.contains('closing')) return;
+  if (panel.classList.contains('hidden')) return true;
+  if (panel.classList.contains('closing')) return assistantCloseResult;
   clearTimeout(assistantOpenTimer);
-  const opacity = getComputedStyle(panel).opacity;
+  const {opacity, transform} = getComputedStyle(panel);
   panel.classList.remove('layout-stable');
   panel.classList.add('closing');
   panel.inert = true;
@@ -827,13 +800,17 @@ function closeAssistant() {
     panel.classList.remove('closing');
     assistantCloseAnimation?.cancel();
     assistantCloseAnimation = null;
+    assistantCloseResult = null;
     updateAssistantPlacement();
     return true;
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-ui-motion-paused') || !panel.animate) return finish();
-  const animation = panel.animate([{opacity}, {opacity:0}], {duration:160, easing:'ease-out', fill:'both'});
+  const exit = document.body.classList.contains('assistant-floating') || !assistantDesktopLayout()
+    ? 'translateY(8px)' : 'translateX(10px)';
+  const animation = panel.animate([{opacity, transform}, {opacity:0, transform:exit}], {duration:160, easing:'ease-out', fill:'both'});
   assistantCloseAnimation = animation;
-  return animation.finished.then(() => assistantCloseAnimation === animation && finish(), () => false);
+  assistantCloseResult = animation.finished.then(() => assistantCloseAnimation === animation && finish(), () => false);
+  return assistantCloseResult;
 }
 function resetAssistantConversation({focus = true} = {}) {
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
@@ -9705,8 +9682,12 @@ document.getElementById('btn-reset-filter').addEventListener('click', async () =
 // ===== 初始化 =====
 bindNavItems();
 document.getElementById('assistant-orb').addEventListener('click', openAssistant);
-initAssistantLayout();
-document.getElementById('assistant-close').addEventListener('click', closeAssistant);
+document.getElementById('assistant-close').addEventListener('click', async () => {
+  if (!(await closeAssistant()) || document.body.classList.contains('assistant-visible')) return;
+  if (document.activeElement !== document.body && !document.getElementById('assistant-panel').contains(document.activeElement)) return;
+  const target = assistantOpener?.isConnected && assistantOpener.getClientRects().length ? assistantOpener : document.getElementById('assistant-orb');
+  target?.focus({preventScroll:true});
+});
 document.getElementById('assistant-history').addEventListener('click', showAssistantHistory);
 document.getElementById('assistant-new').addEventListener('click', resetAssistantConversation);
 document.getElementById('assistant-history-back').addEventListener('click', () => document.getElementById('assistant-history-panel').classList.add('hidden'));

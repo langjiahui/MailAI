@@ -521,17 +521,17 @@ body,.mail-companion[data-evolution-stage] {
   --evo-first:none; --evo-second:none; --evo-third:none; --evo-tuft-scale:1;
   --evo-tail-bud:none; --evo-tail-long:none; --evo-tail-curl:none;
   --evo-wing-young:block; --evo-wing-grown:none; --evo-gold:none; --evo-wing-size:.88;
-  --evo-fish-fin:none; --evo-fish-young:block; --evo-fish-mature:none;
+  --evo-fish-fin:none; --evo-sail:none; --evo-fish-young:block; --evo-fish-mature:none;
   --evo-peng:none; --evo-peng-scale:.65; --evo-star:none; --evo-fish-width:1;
   --fin-baby:block; --fin-growing:none; --fin-flowing:none; --fin-feather:none;
   --fin-bud:block; --fin-fan:none; --fin-tip:none; --fin-dorsal-scale:.65;
 }
 body[data-pet-stage="2"],.mail-companion[data-evolution-stage="2"] { --evo-first:block; --evo-tuft-scale:.65; --evo-fish-fin:block; }
-body[data-pet-stage="3"],.mail-companion[data-evolution-stage="3"] { --evo-first:block; --evo-fish-fin:block; --evo-tail-bud:block; --evo-fish-width:1.04; }
-body[data-pet-stage="4"],.mail-companion[data-evolution-stage="4"] { --evo-wing-grown:block; --evo-wing-size:.66; --evo-first:block; --evo-second:block; --evo-tail-bud:block; --evo-fish-fin:block; --evo-peng:block; --evo-fish-width:1.04; }
-body[data-pet-stage="5"],.mail-companion[data-evolution-stage="5"] { --evo-first:block; --evo-second:block; --evo-tail-long:block; --evo-wing-young:none; --evo-wing-grown:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:.85; --evo-fish-width:1.04; }
-body[data-pet-stage="6"],.mail-companion[data-evolution-stage="6"] { --evo-first:block; --evo-second:block; --evo-third:block; --evo-tail-long:block; --evo-wing-young:none; --evo-wing-grown:block; --evo-gold:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:1; --evo-fish-width:1.04; }
-body[data-pet-stage="7"],.mail-companion[data-evolution-stage="7"] { --evo-first:block; --evo-second:block; --evo-third:block; --evo-tail-long:block; --evo-tail-curl:block; --evo-wing-size:1; --evo-wing-young:none; --evo-wing-grown:block; --evo-gold:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:1; --evo-star:block; --evo-fish-width:1.07; }
+body[data-pet-stage="3"],.mail-companion[data-evolution-stage="3"] { --evo-sail:block; --evo-first:block; --evo-fish-fin:block; --evo-tail-bud:block; --evo-fish-width:1.04; }
+body[data-pet-stage="4"],.mail-companion[data-evolution-stage="4"] { --evo-sail:block; --evo-wing-grown:block; --evo-wing-size:.66; --evo-first:block; --evo-second:block; --evo-tail-bud:block; --evo-fish-fin:block; --evo-peng:block; --evo-fish-width:1.04; }
+body[data-pet-stage="5"],.mail-companion[data-evolution-stage="5"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-tail-long:block; --evo-wing-young:none; --evo-wing-grown:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:.85; --evo-fish-width:1.04; }
+body[data-pet-stage="6"],.mail-companion[data-evolution-stage="6"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-third:block; --evo-tail-long:block; --evo-wing-young:none; --evo-wing-grown:block; --evo-gold:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:1; --evo-fish-width:1.04; }
+body[data-pet-stage="7"],.mail-companion[data-evolution-stage="7"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-third:block; --evo-tail-long:block; --evo-tail-curl:block; --evo-wing-size:1; --evo-wing-young:none; --evo-wing-grown:block; --evo-gold:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:1; --evo-star:block; --evo-fish-width:1.07; }
 body[data-pet-stage="2"],.mail-companion[data-evolution-stage="2"] { --fin-baby:none; --fin-growing:block; }
 body[data-pet-stage="3"],.mail-companion[data-evolution-stage="3"] { --fin-baby:none; --fin-flowing:block; --fin-dorsal-scale:.85; }
 body[data-pet-stage="4"],.mail-companion[data-evolution-stage="4"] { --fin-baby:none; --fin-flowing:block; --fin-dorsal-scale:1; --evo-peng-scale:.86; }
@@ -546,6 +546,8 @@ body[data-pet-stage="7"],.mail-companion[data-evolution-stage="7"] { --fin-baby:
 .evolution-peng-fan { display:var(--fin-fan); }
 .evolution-peng-tip { display:var(--fin-tip); }
 .evolution-fish-fin { transform:scale(var(--fin-dorsal-scale)); transform-origin:69px 32px; }
+.evolution-sail { display:var(--evo-sail); }
+.evolution-sky-fin,.evolution-crown-plumes { display:var(--evo-star); }
 .evolution-crest-one { display:var(--evo-first); transform:scale(var(--evo-tuft-scale)); transform-origin:59px 25px; }
 .evolution-crest-two { display:var(--evo-second); }
 .evolution-crest-three { display:var(--evo-third); }

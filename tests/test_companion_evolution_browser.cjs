@@ -42,6 +42,10 @@ const port=Number(process.env.MAILAI_EVOLUTION_FIXTURE_PORT||18857);
    assert.equal(await has('.evolution-wing-grown'),style==='nature'&&stage>=4);
    assert.equal(await has('.evolution-peng-wing'),style==='ranger'&&stage>=4);
    assert.equal(await has('.evolution-fish-mature'),style==='ranger'&&stage>=5);
+   assert.equal(await has('.evolution-fish-fin'),style==='ranger'&&stage>=2);
+   assert.equal(await has('.evolution-sail'),style==='ranger'&&stage>=3);
+   assert.equal(await has('.evolution-sky-fin'),style==='ranger'&&stage===7);
+   assert.equal(await has('.evolution-crown-plumes'),style==='nature'&&stage===7);
    assert.equal(await has('.evolution-star-mark'),style==='ranger'&&stage===7);
    const finPhase=['baby','growing','flowing','flowing','feather','feather','feather'][stage-1];
    for(const phase of ['baby','growing','flowing','feather'])
@@ -70,6 +74,7 @@ const port=Number(process.env.MAILAI_EVOLUTION_FIXTURE_PORT||18857);
   assert.equal(await page.locator('.pet-evolution-preview').count(),7);
   for(const stage of [1,7]){
    await page.locator(`[data-pet-journey-stage="${stage}"]`).click();
+   assert.deepEqual(await page.locator('.pet-stage-study svg').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.evolutionStage))),stage===1?[1]:[stage-1,stage]);
    const thumbnail=page.locator(`.pet-evolution-preview [data-evolution-stage="${stage}"]`);
    assert.equal(await thumbnail.locator('.evolution-crest-three').evaluate(n=>n.getBoundingClientRect().width>0),stage===7);
    assert.equal(await thumbnail.locator('.evolution-flipper-baby').evaluate(n=>getComputedStyle(n).display==='none'),stage===7,'Fin previews use their own growth stage');

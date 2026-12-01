@@ -180,7 +180,7 @@ async function checkRestEffect(page, host, part, context) {
 
     assert.equal(await page.locator('.pet-hero .growth-collection-seal').evaluate(n=>getComputedStyle(n).display),'block');
     await dialog.locator('[data-pet-set-action="star"]').click();
-    assert.equal(await dialog.locator('.pet-set-portrait svg').getAttribute('data-motion-clip'),'collectionPost');
+    assert.equal(await dialog.locator('.pet-set-portrait svg').getAttribute('data-motion-clip'),'starPostLeft');
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForFunction(()=>!document.querySelector('.pet-set-portrait svg').dataset.motionClip);
     assert.equal(await dialog.locator('.pet-set-portrait svg').getAttribute('data-motion-clip'),null);
@@ -194,12 +194,40 @@ async function checkRestEffect(page, host, part, context) {
     assert.equal(await dialog.locator('.pet-hero>.pet-set-portrait').count(),1,'Returning through the dress section preserves the current-look action host');
     await page.waitForFunction(()=>document.querySelector('.pet-set-portrait svg')?.dataset.rewardVisible==='true');
     await dialog.locator('[data-pet-set-action="star"]').click();
-    assert.equal(await dialog.locator('.pet-set-portrait svg').getAttribute('data-motion-clip'),'collectionPost','The saved set action still works after returning from home');
+    assert.equal(await dialog.locator('.pet-set-portrait svg').getAttribute('data-motion-clip'),'starPostLeft','The saved set action still works after returning from home');
     await selectTab(dialog,'home');
     await dialog.locator('[data-pet-home-collection="star"]').click();
     assert.equal(await dialog.getAttribute('data-pet-view'),'shop');
     assert.equal(await dialog.locator('[data-pet-series="star"]').getAttribute('aria-pressed'),'true','The home returns to its specific collection');
     assert.equal((await page.evaluate(()=>api('/api/companion/growth'))).stamps,complete.stamps,'Returning to a collection never spends stamps');
+    await selectTab(dialog,'wardrobe');
+    // Use the same equipped-set action as a user. The corner owns both the
+    // articulated pose and the single letter, independently of the journal.
+    for (const style of ['ranger','nature']) {
+      await selectTab(dialog,'settings');
+      await dialog.locator(`[data-pet-style="${style}"]`).click();
+      for (const set of ['post','cloud','star']) {
+        await selectTab(dialog,'shop');
+        await dialog.locator(`[data-pet-series="${set}"]`).click();
+        await dialog.locator(`[data-pet-wear-collection="${set}"]`).click();
+        await settled(dialog);
+        await dialog.locator('[data-pet-corner-post]').click();
+        const actor=page.locator('#assistant-orb .mail-companion');
+        const held=actor.locator('.companion-post-letter');
+        await held.waitFor({state:'attached'});
+        const expected=(set==='post'?'courier':set)+(style==='ranger'?'Fish':'')+'PostLeft';
+        assert.equal(await actor.getAttribute('data-motion-clip'),expected);
+        if(set==='cloud') {
+          const movingWings=await actor.locator('.pet-wing-left,.pet-wing-right').evaluateAll(wings=>wings.filter(wing=>
+            wing.getClientRects().length && wing.getAnimations().some(anim=>anim.effect.getKeyframes().length>20)
+          ).length);
+          assert.equal(movingWings,2,'The cloud choreography drives both visible costume wings');
+        }
+        await held.waitFor({state:'detached'});
+        assert.equal(await actor.getAttribute('data-motion-clip'),expected,'The wing releases the letter before the character lands');
+        await page.evaluate(()=>mailaiPet.open());
+      }
+    }
     await selectTab(dialog,'wardrobe');
     // Whole-set wear cleared the ambient effect, so restore it for the
     // existing keyboard and failure-recovery exercise below.

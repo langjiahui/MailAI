@@ -328,6 +328,9 @@ body .pet-item-art.pet-item-art[data-fitting-outfits~="cap"] .companion-leaves {
 body .pet-item-art.pet-item-art[data-fitting-outfits]:is([data-fitting-outfits~="wings"],[data-fitting-outfits~="mech_wings"]) :is(.evolution-peng-wing,.evolution-wing-grown) { visibility:hidden!important; }
 body[data-pet-style="ranger"] .growth-mech-wings .pet-mech-panel { visibility:hidden; }
 .pet-evolution-preview :is(.growth-star-crest,.growth-star-tail,.growth-postbag,.growth-collection-seal) { display:none!important; }
+.pet-star-mantle {display:none;}
+body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg) .pet-star-mantle,
+.pet-item-art[data-collection-look="star"] .pet-star-mantle {display:block;}
 body[data-pet-collection="star"] .growth-star-tail { display:block; }
 body .pet-item-art[data-collection-look="star"] .growth-star-tail { display:block!important; }
 body[data-pet-collection="star"] :is(.evolution-tail-long,.evolution-tail-curl,.evolution-tail-bud,.evolution-fish-tail),
@@ -337,7 +340,7 @@ body .pet-item-art:not([data-collection-look="star"]) .growth-star-tail { displa
 body .pet-item-art:not([data-collection-look="star"]) :is(.evolution-tail-long,.evolution-tail-curl,.evolution-tail-bud,.evolution-fish-tail) { visibility:visible; }
 body[data-pet-seal]:not([data-pet-seal=""]) .growth-collection-seal { display:block; }
 body .pet-item-art[data-fitting-seal]:not([data-fitting-seal=""]) .growth-collection-seal { display:block!important; }
-body[data-pet-collection="post"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="post"] .mail-companion { --pet-cloth:#496780; --pet-cloth-edge:#334D65; --pet-seal-color:#334D65; }
+body[data-pet-collection="post"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="post"] .mail-companion { --pet-cloth:#496780; --pet-cloth-edge:#293e54; --pet-scarf-color:#c36b49; --pet-scarf-shadow:#994b38; --pet-seal-color:#334D65; }
 body[data-pet-collection="cloud"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="cloud"] .mail-companion { --pet-cloth:#7CAAA3; --pet-cloth-edge:#507F79; --pet-seal-color:#507F79; }
 body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="star"] .mail-companion { --pet-cloth:#788EB5; --pet-cloth-edge:#4E628A; --pet-seal-color:#4E628A; }
 body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg) .growth-armor>path:first-child,body .pet-item-art[data-collection-look="star"] .mail-companion .growth-armor>path:first-child { fill:#40537D; stroke:#D1B178; stroke-width:.7; }
@@ -546,6 +549,8 @@ body.companion-still .pet-item-art.pet-item-art[data-fitting-outfits] .pet-rewar
 .pet-settings-style[data-style-preview="nature"] .companion-nature-only {display:inline!important;}
 .pet-settings-style[data-style-preview="nature"] .companion-ranger-only {display:none!important;}
 .pet-settings-style[data-style-preview="ranger"] .companion-ranger-only {display:block!important;}
+.pet-settings-style[data-style-preview="ranger"] .evolution-fish-fin {display:var(--evo-fish-fin)!important;}
+.pet-settings-style[data-style-preview="ranger"] .evolution-star-mark {display:var(--evo-star)!important;}
 .pet-settings-style[data-style-preview="ranger"] .companion-nature-only {display:none!important;}
 .pet-settings-style[data-style-preview="nature"] .mail-companion {--pet-body:var(--pet-auto-body);--pet-outline:var(--pet-edge);}
 .pet-settings-style[data-style-preview="ranger"] .mail-companion {--pet-body:var(--pet-auto-fish);--pet-outline:var(--pet-edge);}
@@ -882,4 +887,61 @@ html body :is(.compose-send-button,.assistant-send-button,.todo-status-action,.t
     background:CanvasText;
   }
   .workspace-paper-shade { forced-color-adjust:none; background:Highlight; }
+}
+
+/* A paper landscape anchors the fitting-room rig at its existing foot position. */
+.pet-journal[data-pet-space] .pet-backpack-companion .pet-hero>.pet-live-art {
+ --ridge-far:#bfd9cd; --ridge-near:#9fc6b8; --stage-ground:#c9dbbb;
+ --route-ink:#648f81; --stage-paper:#fff0ce;
+ isolation:isolate; border-radius:12px;
+ background:linear-gradient(165deg,#c8e5df,#eaf0d9 62%,#fae4bd);
+}
+:is(body[data-pet-style="ranger"],html[data-theme="dark"] body) .pet-journal[data-pet-space] .pet-backpack-companion .pet-hero>.pet-live-art {
+ --ridge-far:#485a81; --ridge-near:#49697d; --stage-ground:#456975;
+ --route-ink:#c1d8d0; --stage-paper:#f9dcaa;
+ background:linear-gradient(155deg,#253655,#526582 65%,#ad9aaa);
+}
+.pet-postal-landscape {position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:-1;}
+.pet-stage-sun {fill:var(--stage-paper);opacity:.85;}
+.pet-stage-stars {fill:var(--stage-paper);}
+.pet-backpack-companion .pet-hero-copy {margin-top:6px;}
+.pet-studio-controls {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px;margin-top:9px;}
+.pet-studio-controls button {border:1px solid var(--pet-line);border-radius:20px;padding:5px 10px;color:var(--pet-ink);background:var(--pet-paper);font:inherit;font-size:11px;min-height:30px;}
+.pet-studio-controls button[aria-pressed="true"] {background:var(--pet-accent);color:var(--pet-on-accent);}
+.pet-journal[data-pet-space] .pet-backpack-grid .pet-backpack-item[data-selected="true"] {box-shadow:inset 0 0 0 1.5px var(--pet-accent);}
+
+.pet-backpack-companion .pet-live-art .mail-companion[data-motion-active="true"][data-reward-visible="true"] .pet-reward-motion {animation-play-state:running;}
+
+.pet-backpack-slots button:has(.pet-slot-trial) {border-inline-start:3px solid var(--pet-accent);}
+.pet-backpack-slots .pet-slot-trial {font-size:10px;color:var(--pet-accent);}
+
+body[data-pet-collection="cloud"] .mail-companion:not(.pet-preview-svg),
+.pet-item-art[data-collection-look="cloud"] .mail-companion { --pet-goggle-rim:#ad8047; }
+
+/* Equal-scale field studies keep the changing silhouette easy to compare. */
+.pet-journal[data-pet-space] .pet-journey .pet-stage-study {
+  display:flex;align-items:flex-end;justify-content:center;gap:8px;
+  width:100%;height:auto;min-width:0;padding:18px 8px 12px;box-sizing:border-box;
+  border-radius:12px;background:linear-gradient(180deg,var(--pet-paper),var(--pet-tint));
+}
+.pet-stage-study figure {flex:1 1 0;min-width:0;max-width:140px;margin:0;text-align:center;}
+.pet-stage-study figure .pet-portrait {width:84%;height:auto;aspect-ratio:1;margin:auto;}
+.pet-stage-study .pet-portrait svg {width:100%;height:100%;overflow:visible;}
+.pet-stage-study figcaption {color:var(--pet-muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere;}
+.pet-stage-study figure:last-child figcaption {color:var(--pet-accent);font-weight:650;}
+.pet-journal[data-pet-space] .pet-chapter-copy>small {margin:0 0 4px;}
+.pet-stage-rewards {margin-top:14px;border-top:1px solid var(--pet-line);padding-top:12px;}
+.pet-stage-rewards h4 {margin:0;color:var(--pet-muted);font-size:11px;}
+.pet-journal[data-pet-space] .pet-stage-rewards .pet-unlock-list {margin:6px 0 0;}
+.pet-journal[data-pet-space] .pet-stage-rewards button {display:grid;gap:2px;text-align:start;padding:6px 10px;line-height:1.35;}
+.pet-stage-rewards button b {font-size:12px;}
+.pet-stage-rewards button span {color:var(--pet-muted);font-size:10px;}
+.pet-stage-rewards button:is(:hover,:focus-visible) {outline:1px solid var(--pet-accent);}
+
+body:is([data-pet-outfits~="cap"],[data-pet-outfits~="star_crest"]) .mail-companion:not(.pet-preview-svg) :is(.evolution-fish-fin,.evolution-crown-plumes),
+.pet-item-art:is([data-fitting-outfits~="cap"],[data-fitting-outfits~="star_crest"],[data-item-preview="cap"],[data-item-preview="star_crest"]) :is(.evolution-fish-fin,.evolution-crown-plumes) { visibility:hidden; }
+
+.pet-next-chapter {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;width:100%;padding:10px 0;color:var(--pet-accent);background:none;border:0;font-size:12px;text-align:start;}
+@media(min-width:850px) {
+ .pet-journal[data-pet-space] .pet-journey article {grid-template-columns:minmax(240px,40%) minmax(0,1fr);}
 }

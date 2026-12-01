@@ -26,6 +26,8 @@ const port=18865;
    for(const [width,height]of [[1440,1000],[900,640],[390,800]])for(const theme of ['light','dark']){
     await p.setViewportSize({width,height});await p.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
     assert(await p.locator('#assistant-panel').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    await p.evaluate(()=>renderAssistantWelcome());await hero.locator('svg').waitFor();
+    assert.equal(await p.locator('#assistant-messages').evaluate(n=>n.scrollTop),0,'A new greeting starts at the portrait at every window size');
     await hero.scrollIntoViewIfNeeded();
     assert(await hero.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.closest('#assistant-panel').getBoundingClientRect();return r.left>=p.left&&r.right<=p.right;}));
    }
@@ -39,6 +41,18 @@ const port=18865;
    await p.emulateMedia({reducedMotion:'reduce'});await p.waitForFunction(()=>document.querySelector('.assistant-welcome-portrait svg').dataset.motionActive==='false');
    await p.evaluate(()=>closeAssistant());await p.locator('#assistant-panel').waitFor({state:'hidden'});assert(!await hero.isVisible());
    await p.emulateMedia({reducedMotion:'no-preference'});
+   // A second close shares the outcome. Reopening supersedes both waiters and
+   // leaves the current conversation and its keyboard controls available.
+   await p.locator('#assistant-orb').focus();
+   await p.locator('#assistant-orb').press('Enter');
+   assert.equal(await p.locator('#assistant-orb').getAttribute('aria-expanded'),'true');
+   const interrupted=await p.evaluate(async()=>{
+    const first=closeAssistant(),second=closeAssistant();
+    openAssistant();return Promise.all([first,second]);
+   });
+   assert.deepEqual(interrupted,[false,false]);
+   await p.locator('#assistant-close').press('Enter');
+   await p.waitForFunction(()=>document.activeElement.id==='assistant-orb' && document.getElementById('assistant-panel').classList.contains('hidden'));
    // Only explicit opening/entry events animate this portrait. Shared wake,
    // lingering hover, rapid re-entry and foreground resume must not loop it.
    await p.evaluate(()=>{
