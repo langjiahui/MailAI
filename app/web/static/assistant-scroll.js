@@ -8,7 +8,7 @@
     jump.hidden=!host.querySelector('.assistant-message') || atEnd();
   }
   function changed(){
-    if(following)host.scrollTop=host.scrollHeight;
+    if(following && !host.classList.contains('is-welcome'))host.scrollTop=host.scrollHeight;
     update();
   }
   function follow(){following=true;changed();}

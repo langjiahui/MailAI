@@ -656,7 +656,9 @@ function renderAssistantWelcome() {
   wrap.replaceChildren(document.getElementById('assistant-welcome-template').content.cloneNode(true));
   wrap.classList.add('is-welcome');
   window.mailaiWorkGuide?.refresh();
-  window.mailaiAssistantScroll?.follow();
+  // The welcome portrait is the start of this view, even in a short floating window.
+  wrap.scrollTop = 0;
+  window.mailaiAssistantScroll?.restore(0);
 }
 function appendAssistantMessage(role, content, sources = []) {
   if (role === 'user') content = String(content || '').replace(/\n?（本次附图 \d+ 张；原图不存入历史，后续核对图片细节请重新上传。）/g, '');

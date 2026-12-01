@@ -26,6 +26,8 @@ const port=18865;
    for(const [width,height]of [[1440,1000],[900,640],[390,800]])for(const theme of ['light','dark']){
     await p.setViewportSize({width,height});await p.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
     assert(await p.locator('#assistant-panel').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    await p.evaluate(()=>renderAssistantWelcome());await hero.locator('svg').waitFor();
+    assert.equal(await p.locator('#assistant-messages').evaluate(n=>n.scrollTop),0,'A new greeting starts at the portrait at every window size');
     await hero.scrollIntoViewIfNeeded();
     assert(await hero.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.closest('#assistant-panel').getBoundingClientRect();return r.left>=p.left&&r.right<=p.right;}));
    }
