@@ -20224,6 +20224,10 @@ function mailaiDismissDialog(dialog, ...result) {
   });
 }
 
+function mailaiWaitForDialogClose(dialog) {
+  return new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
+}
+
 document.addEventListener('cancel', event => {
   const dialog = event.target;
   if (dialog.localName !== 'dialog' || !dialog.open) return;
@@ -37603,8 +37607,8 @@ function startSearchInAssistant() {
       resize.observe(notice);
       visibility.observe(notice, {attributes:true, attributeFilter:['class','hidden']});
     }
-    for (const node of [root, document.body])
-      visibility.observe(node, {attributes:true, attributeFilter:['class']});
+    visibility.observe(root, {attributes:true, attributeFilter:['class','style','data-pet-edge-x','data-pet-edge-y']});
+    visibility.observe(document.body, {attributes:true, attributeFilter:['class']});
     for (const event of ['pointerenter','pointerleave','focus','blur'])
       orb.addEventListener(event, scheduleNotices);
     scheduleNotices();
@@ -39469,7 +39473,9 @@ function startSearchInAssistant() {
     return `<section class="pet-gift-panel"><div class="pet-section-title"><h3>${label('giftTitle')}</h3><span class="pet-gift-free">${label('giftFree')}</span></div><p class="pet-note">${label('giftIntro')}</p><ol class="pet-gift-steps" aria-label="${label('giftSteps')}">${['giftStepCode','giftStepPreview','giftStepWear'].map((name,index)=>`<li ${step===index+1 ? 'aria-current="step"' : ''} class="${index+1<step ? 'is-done' : ''}"><span>${index+1<step ? '✓' : index+1}</span>${label(name)}</li>`).join('')}</ol>${giftPending ? `<div class="pet-gift-pending" role="status"><p>${label(cleanGiftCode(giftPending) !== cleanGiftCode(giftDraft) ? 'giftResolveFirst' : 'giftPending')}</p><button type="button" data-pet-gift-reconcile ${busy ? 'disabled' : ''}>${label('giftReconcile')}</button></div>` : ''}<details class="pet-gift-source" ${!giftPreview || error ? 'open' : ''}><summary>${label(giftPreview ? 'giftChange' : 'giftCode')}<small>${giftFileName ? esc(giftFileName) : label('giftInputHint')}</small></summary><label class="pet-visually-hidden" for="pet-gift-code">${label('giftCode')}</label><textarea id="pet-gift-code" data-pet-gift-code maxlength="8192" spellcheck="false" autocomplete="off" aria-describedby="pet-gift-error" aria-invalid="${!!error}" placeholder="${label('giftCodePlaceholder')}" ${busy ? 'disabled' : ''}>${esc(giftDraft)}</textarea><div class="pet-gift-actions"><input type="file" data-pet-gift-file accept=".mailaigift,.txt" hidden><button type="button" data-pet-gift-import ${busy ? 'disabled' : ''}>${label('giftImport')}</button><button type="button" data-pet-gift-clear ${busy || !giftDraft ? 'disabled' : ''}>${label('giftClear')}</button><button type="button" class="pet-gift-primary" data-pet-gift-preview ${busy || !giftDraft.trim() ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'preview' ? 'giftChecking' : 'giftVerify')}</button></div></details><p id="pet-gift-error" class="pet-gift-error" data-pet-gift-error role="alert">${esc(error)}</p>${preview}<details class="pet-gift-identity"><summary>${label('giftIdentitySummary')}<small>${label('giftIdentityRequest')}</small></summary><label for="pet-claim-code">${label('giftIdentity')}</label><div><input id="pet-claim-code" data-pet-claim-code readonly value="${esc(state.claim_code)}" aria-label="${label('giftIdentity')}"><button type="button" data-pet-gift-copy>${label('giftCopy')}</button></div><small>${label('giftIdentityHint')}</small></details></section><div class="pet-section-title pet-purchase-title"><h3>${label('giftHistory')}</h3><span>${label('giftHistoryLimit')}</span></div>${state.gifts.length ? `<div class="pet-history">${state.gifts.map(gift=>`<article><div><b>${esc(gift.title)}</b><small>${gift.items.map(item=>label(`item.${item}`)).join(' · ')}</small><time>${esc(dateLabel(gift.claimed_at))}</time></div><button type="button" data-pet-gift-outfits="${esc(gift.id)}" aria-label="${label('giftViewOutfitsNamed',gift.title)}">${label('giftViewOutfits')}</button></article>`).join('')}</div>` : `<p class="pet-empty">${label('giftHistoryEmpty')}</p>`}`;
   }
   async function open() {
-    checkAccount(); ensureDialog(); returnFocus = document.activeElement;
+    checkAccount(); ensureDialog();
+    if (dialog.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
+    returnFocus = document.activeElement;
     if (!dialog.open) dialog.showModal();
     render();
     document.dispatchEvent(new Event('mailai:companion-journal'));
@@ -43553,7 +43559,8 @@ function startSearchInAssistant() {
     if (account?.auth_type === 'oauth2' && host.includes('outlook.office365.com')) return 'microsoft';
     return Object.keys(providers).find(key => providers[key].domains?.includes(domain)) || 'other';
   }
-  function open(options = {}) {
+  async function open(options = {}) {
+    if (dialog.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
     if (session?.connecting) return;
     dispose(); context = {source:options.source || 'mail', account:options.account || null, user:options.user || (options.source === 'onboarding' ? el('onboarding-user').value.trim() : '')};
     returnFocus = document.activeElement;

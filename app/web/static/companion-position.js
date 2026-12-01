@@ -61,8 +61,8 @@
       resize.observe(notice);
       visibility.observe(notice, {attributes:true, attributeFilter:['class','hidden']});
     }
-    for (const node of [root, document.body])
-      visibility.observe(node, {attributes:true, attributeFilter:['class']});
+    visibility.observe(root, {attributes:true, attributeFilter:['class','style','data-pet-edge-x','data-pet-edge-y']});
+    visibility.observe(document.body, {attributes:true, attributeFilter:['class']});
     for (const event of ['pointerenter','pointerleave','focus','blur'])
       orb.addEventListener(event, scheduleNotices);
     scheduleNotices();

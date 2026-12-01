@@ -44,6 +44,8 @@ const {chromium,webkit}=require('playwright');
    assert.deepEqual(await p.evaluate(()=>assistantPinnedScope),found);
   }
   const second=await ask('第二封要我做什么？');assert.deepEqual(ids(second),[found[1]]);
+  // Clear the delivered search so an unrelated inbox message can be opened.
+  await p.locator('#global-search').fill('');
   // The reading pane wins over an older automatically pinned mail.
   await p.locator('#email-list .email-item').filter({hasText:'部门培训通知'}).first().click();
   await p.waitForFunction(()=>selectedEmailDetail?.subject==='部门培训通知');

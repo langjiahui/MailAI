@@ -113,7 +113,8 @@
     if (account?.auth_type === 'oauth2' && host.includes('outlook.office365.com')) return 'microsoft';
     return Object.keys(providers).find(key => providers[key].domains?.includes(domain)) || 'other';
   }
-  function open(options = {}) {
+  async function open(options = {}) {
+    if (dialog.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
     if (session?.connecting) return;
     dispose(); context = {source:options.source || 'mail', account:options.account || null, user:options.user || (options.source === 'onboarding' ? el('onboarding-user').value.trim() : '')};
     returnFocus = document.activeElement;

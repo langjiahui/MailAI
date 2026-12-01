@@ -97,6 +97,7 @@ const {chromium,webkit}=require('playwright');
     await page.evaluate(({theme,palette})=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.rewardTheme=palette;document.body.style.zoom='1.2';document.documentElement.style.setProperty('--fz','1.2');},{theme,palette});
     for(const edge of ['top','left','right','bottom']) {
      await page.evaluate(edge=>{const pet=document.getElementById('mail-assistant');pet.dataset.petEdgeX=edge==='left'?'left':'right';pet.dataset.petEdgeY=edge==='top'?'top':'bottom';Object.assign(pet.style,{left:edge==='left'?'0':'auto',right:edge==='left'?'auto':'0',top:edge==='top'?'0':'auto',bottom:edge==='top'?'auto':'12px'});},edge);
+     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      const box=await chip.boundingBox();assert(box && box.x>=-1 && box.x+box.width<=width+1 && box.y>=-1 && box.y+box.height<=951,JSON.stringify({width,theme,edge,box}));
     }
    }

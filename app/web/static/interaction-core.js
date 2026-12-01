@@ -40,6 +40,10 @@ function mailaiDismissDialog(dialog, ...result) {
   });
 }
 
+function mailaiWaitForDialogClose(dialog) {
+  return new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
+}
+
 document.addEventListener('cancel', event => {
   const dialog = event.target;
   if (dialog.localName !== 'dialog' || !dialog.open) return;

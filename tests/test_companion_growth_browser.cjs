@@ -120,7 +120,7 @@ const {chromium} = require('playwright');
     await page.waitForFunction(()=>!document.querySelector('.pet-paused'));
     // Keyboard close, foreground reading and server-validated heartbeat.
     await page.keyboard.press('Escape');
-    assert.equal(await dialog.isVisible(),false);
+    await dialog.waitFor({state:'hidden',timeout:1500});
     const readingOwner = await page.evaluate(()=>activeMailAccount().id);
     await page.locator(`.email-item[data-account-id="${readingOwner}"]`).first().click();
     await page.waitForFunction(()=>!!selectedEmailDetail);
