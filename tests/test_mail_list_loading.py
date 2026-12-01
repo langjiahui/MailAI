@@ -48,6 +48,16 @@ def test_large_mailbox():
                 again=mail_list.page({'status':'inbox'})
                 assert len(contacts._recipient_header_name_cache)==before
                 assert again['total']==size
+            query = {'assistant_query':'from:"Known Sender" in:all', 'excluded_ids':[1]}
+            started = time.monotonic()
+            first = mail_list.page(query)
+            next_page = mail_list.page(query, cursor=first['next'])
+            assert first['total'] == next_page['total'] == 99999 and first['facets']['categories'] == {'Bulk':99999}
+            ids = [row['id'] for page in (first, next_page) for row in page['items']]
+            assert len(set(ids)) == len(ids) == 400 and 1 not in ids
+            assert all('body_text' not in row for row in first['items'])
+            assert mail_list.page({**query, 'category':'Old project'})['total'] == 0
+            timings.append({'assistant_matches':first['total'], 'first_two_pages_and_refinement_seconds':round(time.monotonic()-started, 3)})
             with db.conn() as c:
                 c.execute("INSERT INTO mail_tags(name) VALUES('Old label')")
                 c.execute("INSERT INTO email_tags(email_id,tag_id) SELECT id,1 FROM emails WHERE uid=1")
@@ -138,6 +148,9 @@ def test_special_and_unified():
         with patch('app.web.routes.compose.extract_rich_body',side_effect=AssertionError('List reconstructed body')):
             result=mail_list.page({'special':'sent'})
             assert result['total']==2 and len(result['items'])==2
+            assert [r['id'] for r in mail_list.page({'special':'sent','assistant_query':'in:sent to:recipient@example.test'})['items']] == [sent]
+            assert [r['id'] for r in mail_list.page({'special':'sent','assistant_query':'in:sent subject:"Server only"'})['items']] == [-server_only]
+            assert mail_list.page({'special':'drafts','assistant_query':'in:drafts subject:Draft'})['total'] == 1
             assert result['counts']['totals']['sent']==2
             assert 'data_base64' not in json.dumps(result) and 'HUGE BODY' not in json.dumps(result)
             assert mail_list.page({'special':'drafts'})['total']==1

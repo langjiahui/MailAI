@@ -152,6 +152,9 @@ function setSegmentedFilter(id, value) {
 }
 
 function updateFilterSummary() {
+  const criteria = window.mailaiGetSearchInterpretation?.()?.criteria;
+  document.getElementById('filter-attachments').checked = Boolean(currentFilter.attachments || criteria?.has_attachment);
+  document.getElementById('filter-unread').checked = Boolean(currentFilter.unread || criteria?.unread);
   const active = [
     currentFilter.days !== 9999, Boolean(currentFilter.priority), Boolean(currentFilter.domain),
     currentFilter.attachments, currentFilter.unread, Boolean(currentFilter.search), Boolean(currentFilter.status),
@@ -497,7 +500,7 @@ function assistantSourcesHtml(sources = [], accountId = '') {
       const title = source.subject || mailaiText('（无主题）');
       const meta = [source.match_reason, source.from_addr, source.date ? String(source.date).slice(0, 10) : ''].filter(Boolean).join(' · ');
       return `<div role="listitem"><button type="button" data-email-id="${Number(source.id)}" data-source-account="${esc(accountId)}" aria-label="查看参考邮件 ${index + 1}：${esc(title)}" data-i18n-aria="ui.5084aca82354"><span class="source-index">${index + 1}</span><span class="source-copy"><span class="source-subject">${esc(title)}</span>${meta ? `<small>${esc(meta)}</small>` : ''}</span><span class="source-open" aria-hidden="true">↗</span></button></div>`;
-    }).join('')}</div></details>`;
+    }).join('')}</div><button type="button" class="assistant-list-link" data-list-references data-source-account="${esc(accountId)}" data-i18n="searchLoop.showReferences">${esc(mailaiText('在列表中查看这些邮件'))}</button></details>`;
 }
 
 /* 助手受控操作确认卡片：助手只提议，用户确认后才提交执行。
@@ -827,7 +830,7 @@ function closeAssistant() {
     updateAssistantPlacement();
     return true;
   };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !panel.animate) return finish();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-ui-motion-paused') || !panel.animate) return finish();
   const animation = panel.animate([{opacity}, {opacity:0}], {duration:160, easing:'ease-out', fill:'both'});
   assistantCloseAnimation = animation;
   return animation.finished.then(() => assistantCloseAnimation === animation && finish(), () => false);
@@ -1079,7 +1082,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   document.getElementById('assistant-retry').classList.add('hidden');
   setAssistantState('thinking'); document.getElementById('assistant-send').disabled = true;
   document.getElementById('mail-assistant').dataset.answerComplete = 'false';
-  let answer = '', sources = [], completed = false, pendingAction = null, searchMeta = null;
+  let answer = '', sources = [], completed = false, pendingAction = null, searchMeta = null, showSourceList = false;
   let paintTimer = null;
   const streamDeadline = setTimeout(() => controller.abort(), 360000);
   const finishCompanionWork = globalThis.mailaiCompanionWork?.begin(controller.signal);
@@ -1119,6 +1122,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
         }, 120);
       }
       else if (event.type === 'status') {
+        if(event.show_source_list)showSourceList=true;
         if (['context','mailbox','search'].includes(event.intent)) {
           const ids = Array.isArray(event.email_ids) ? event.email_ids : null;
           assistantSearchMode = event.intent === 'search';
@@ -1164,6 +1168,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     paint();
     bubble.insertAdjacentHTML('beforeend', assistantSourcesHtml(sources, account?.id || ''));
     if (searchMeta) window.mailaiAssistantSearch?.complete(thinking,searchMeta,sources);
+    else if(showSourceList && sources.length) window.mailaiAssistantSearch?.completeReferences(thinking,sources);
     if (pendingAction) renderAssistantActionCard(bubble, pendingAction, account);
     assistantHistory.push({role:'assistant', content:validAnswer()});
     document.dispatchEvent(new CustomEvent('mailai:assistant-finished',{detail:{account:account?.id}}));
@@ -2563,7 +2568,7 @@ async function runMailPreflight(payload) {
   const host = document.getElementById('compose-preflight');
   host.classList.toggle('hidden', !blockingIssues.length);
   host.innerHTML = blockingIssues.length ? `<button type="button" class="preflight-backdrop" data-preflight-edit aria-label="返回修改邮件" data-i18n-aria="ui.1ef1f8681805"></button><section class="preflight-dialog" role="dialog" aria-modal="true" aria-labelledby="preflight-dialog-title">
-  <header class="preflight-summary"><span class="preflight-heading"><small><span data-i18n="ui.50350a2e5829">发送前提醒</span></small><strong id="preflight-dialog-title"><span data-i18n="ui.7da5b6514066">请核对这 ${blockingIssues.length} 项</span></strong><em><span data-i18n="ui.0a2b5b9ee428">发现可能影响发送安全或完整性的问题</span></em></span><button type="button" data-preflight-edit aria-label="关闭发送提醒" data-i18n-aria="ui.7f7099756572">×</button></header>
+  <header class="preflight-summary"><span class="preflight-heading"><small><span data-i18n="ui.50350a2e5829">发送前提醒</span></small><strong id="preflight-dialog-title"><span data-i18n="ui.7da5b6514066">请核对这 ${blockingIssues.length} 项</span></strong><em><span data-i18n="ui.0a2b5b9ee428">发现可能影响发送安全或完整性的问题</span></em></span><button type="button" data-preflight-edit aria-label="关闭发送提醒" data-i18n-aria="ui.7f7099756572" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header>
   <div class="preflight-list">` + displayIssues.map(item => `<div class="preflight-item ${item.level}">
     <span class="preflight-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 3.2l7 12.3H3z"/><path d="M10 7.2v4.2M10 14.1h.01"/></svg></span>
     <span><b>${esc(mailaiSystemMessage(item.message))}</b>${item.reason ? `<small>${esc(item.reason)}</small>` : ''}</span><em>${esc(item.source || mailaiText('发送检查'))}</em>
@@ -2588,13 +2593,17 @@ function composePreflightFingerprint(payload = draftPayload()) {
   });
 }
 
-function clearComposePreflight() {
+function clearComposePreflight(keepForTransition = false) {
   composePreflightPending = null;
   if (typeof window.clearComposeGuardBanner === 'function') window.clearComposeGuardBanner();
   const host = document.getElementById('compose-preflight');
   if (!host) return;
-  host.innerHTML = '';
   host.classList.add('hidden');
+  if (!keepForTransition) { host.replaceChildren(); return; }
+  const first = host.firstChild;
+  Promise.allSettled(host.getAnimations().map(animation => animation.finished)).then(() => {
+    if (host.classList.contains('hidden') && host.firstChild === first) host.replaceChildren();
+  });
 }
 
 // ===== 手动同步与首次接入的列表刷新 =====
@@ -2762,14 +2771,9 @@ async function openDigestEmailDrawer(emailId) {
 
 function closeDigestEmailDrawer() {
   const drawer = document.getElementById('digest-email-drawer');
-  if (drawer.classList.contains('closing')) return;
-  drawer.classList.add('closing');
-  setTimeout(() => {
-    drawer.classList.add('hidden');
-    drawer.classList.remove('closing');
-    document.body.style.overflow = '';
-    _digestSelectedEmailId = null;
-  }, 200);
+  drawer.classList.add('hidden');
+  document.body.style.overflow = '';
+  _digestSelectedEmailId = null;
 }
 
 document.addEventListener('click', event => {
@@ -3744,6 +3748,10 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
   }
   if (!emails.length && currentFilter.search && mailSearchState.revision === searchRevision && mailSearchState.phase === 'error') {
     container.innerHTML = '<div class="email-empty"><div class="empty-text"><strong data-i18n="search.failed">搜索未完成</strong><small data-i18n="search.failedHelp">请重试；本次结果尚不能判断是否有匹配的邮件。</small></div><div class="search-empty-actions"><button type="button" data-search-recover="retry" data-i18n="search.retry">重试搜索</button></div></div>';
+    updateBulkToolbar(); return;
+  }
+  if (!emails.length && currentFilter.search && mailSearchState.revision === searchRevision && mailSearchState.projection) {
+    container.innerHTML = '<div class="email-empty"><div class="empty-text"><strong data-i18n="search.noResults">没有符合这些条件的邮件</strong><small data-i18n="searchLoop.emptyListHelp">可以移除筛选条件，或在小邮里继续调整。</small></div></div>';
     updateBulkToolbar(); return;
   }
   if (!emails.length) {
@@ -6951,7 +6959,7 @@ function renderSecurityAnalysis(e) {
   return `
       <div class="security-flyout-head">
         <div><span class="eyebrow">${mailaiT('read.verdictEyebrow') || '智能研判'}</span><h3>${mailaiT('read.verdictTitle') || '安全结果与证据'}</h3></div>
-        <button type="button" aria-label="关闭智能研判明细" onclick="toggleSecurityAnalysis(false)" data-i18n-aria="ui.b98557168a2a">✕</button>
+        <button type="button" aria-label="关闭智能研判明细" onclick="toggleSecurityAnalysis(false)" data-i18n-aria="ui.b98557168a2a" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
       </div>
       <div class="security-flyout-result security-${risk.class}">
         ${gauge}
@@ -9455,7 +9463,7 @@ fetchAllButton.addEventListener('click', event => {
   document.getElementById('btn-confirm-fetch-all').focus();
 });
 fetchAllConfirm.addEventListener('click', event => event.stopPropagation());
-fetchAllConfirm.querySelector('[data-close-history-sync]').addEventListener('click', () => closeFetchAllConfirm(true));
+fetchAllConfirm.querySelectorAll('[data-close-history-sync]').forEach(button => button.addEventListener('click', () => closeFetchAllConfirm(true)));
 document.addEventListener('click', () => closeFetchAllConfirm(false));
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !fetchAllConfirm.classList.contains('hidden')) closeFetchAllConfirm(true);
@@ -9554,12 +9562,6 @@ function advanceMailSearchRevision() {
 }
 
 window.mailaiGetSearchInterpretation = () => mailSearchState.revision === searchRevision && currentFilter.search ? mailSearchState.parsed : null;
-window.mailaiRemoveSearchToken = field => {
-  const parsed = window.mailaiGetSearchInterpretation();
-  if (!parsed) return;
-  document.getElementById('global-search').value = parsed.tokens.filter(token => token.field !== field).map(token => token.display).join(' ');
-  runGlobalSearch();
-};
 
 function startSearchInAssistant() {
   const query = String(currentFilter.search || '').trim();
@@ -9586,14 +9588,17 @@ function startSearchInAssistant() {
   if (assistantController) { input.value=''; resizeAssistantInput(); }
 }
 
-function runGlobalSearch() {
+function runGlobalSearch(options = {}) {
   const query = document.getElementById('global-search').value.trim();
+  const previous = mailSearchState.projection;
+  const projection = options.projection || (!options.type && previous?.query === query &&
+    previous.account === activeMailAccount()?.id && mailSearchState.revision === searchRevision ? previous : null);
   const revision = advanceMailSearchRevision();
   // Search keeps the selected folder, including local drafts and sent mail.
   currentFilter.search = query;
   resetReadingPane();
   document.getElementById('search-error').classList.add('hidden');
-  mailSearchState = {revision, phase:query ? 'loading' : 'idle'};
+  mailSearchState = {revision, phase:query ? 'loading' : 'idle', projection};
   renderMailSearchStatus();
   searchResults = null;
   if (query) searchResults = [];
@@ -9605,15 +9610,25 @@ function runGlobalSearch() {
     try {
       const controller = new AbortController();
       mailSearchController = controller;
-      const parsed = await api(`/api/productivity/search/interpret?q=${encodeURIComponent(query)}`, {signal:controller.signal});
+      const parsed = projection?.ids ? {structured:false} :
+        await api(`/api/productivity/search/interpret?q=${encodeURIComponent(projection?.canonical || query)}`, {signal:controller.signal});
       if (revision !== searchRevision) return;
       mailSearchState.parsed = parsed;
       window.updateFilterChips?.();
+      if (projection && !projection.ids && window.mailaiMailboxStore?.supports()) {
+        const ok = await window.mailaiMailboxStore.load({fromStart:true});
+        if (ok === false && revision === searchRevision) throw new Error(mailaiText('搜索未完成'));
+        return;
+      }
       if (specialMailbox && !parsed.structured) {
         searchResults = null; mailSearchState.phase = 'done'; applyFilters(); return;
       }
       let results;
-      if (specialMailbox) {
+      if (projection?.ids) {
+        const params = new URLSearchParams();
+        for (const id of projection.ids) params.append('ids', id);
+        results = projection.ids.length ? await api('/api/mailbox/references?' + params, {accountId:projection.account,signal:controller.signal}) : [];
+      } else if (specialMailbox) {
         const scope = specialMailbox;
         if (parsed.criteria.mailbox && !['all',scope].includes(parsed.criteria.mailbox)) throw new Error(mailaiText('搜索范围与当前文件夹冲突，请切换文件夹或调整条件'));
         const criteria = {...parsed.criteria, query:parsed.tokens.find(token=>token.field==='text')?.canonical || '', mailbox:scope};
@@ -9629,7 +9644,7 @@ function runGlobalSearch() {
         results = await loadMailPages(`${path}&q=${encodeURIComponent(searchQuery)}&limit=1000${currentServerFolder ? '&folder=' + encodeURIComponent(currentServerFolder) : ''}${!unifiedMailbox && currentFilter.status ? '&status=' + encodeURIComponent(currentFilter.status) : ''}`, () => revision === searchRevision, Number.POSITIVE_INFINITY, controller.signal);
       }
       if (revision !== searchRevision) return;
-      searchResults = results;
+      searchResults = projection?.excluded?.length ? results.filter(row=>!projection.excluded.includes(row.id)) : results;
       mailSearchState.phase = 'done';
       selectedMailIds.clear(); mailSelectionExplicit = false; updateBulkToolbar(); applyFilters();
     } catch (err) {
@@ -9640,7 +9655,7 @@ function runGlobalSearch() {
       error.classList.remove('hidden');
       applyFilters();
     }
-  }, 260);
+  }, projection ? 0 : 260);
 }
 document.getElementById('global-search').addEventListener('input', runGlobalSearch);
 
@@ -9674,11 +9689,13 @@ document.getElementById('list-sort').addEventListener('change', event => {
 
 document.getElementById('filter-unread').addEventListener('change', e => {
   currentFilter.unread = e.target.checked;
+  if (!e.target.checked && window.mailaiGetSearchInterpretation()?.criteria?.unread) return window.mailaiRemoveSearchToken('unread');
   applySidebarFilter();
 });
 
 document.getElementById('filter-attachments').addEventListener('change', (e) => {
   currentFilter.attachments = e.target.checked;
+  if (!e.target.checked && window.mailaiGetSearchInterpretation()?.criteria?.has_attachment) return window.mailaiRemoveSearchToken('has_attachment');
   applySidebarFilter();
 });
 
@@ -10046,7 +10063,7 @@ document.getElementById('btn-send-mail').addEventListener('click', async () => {
 
 document.getElementById('compose-preflight').addEventListener('click', async event => {
   if (event.target.closest('[data-preflight-edit]')) {
-    clearComposePreflight();
+    clearComposePreflight(true);
     composeMessageElement().focus();
     return;
   }
@@ -10522,7 +10539,7 @@ setInterval(() => checkForAppUpdate(false), 24 * 60 * 60 * 1000);
 // Recovery actions stay in the view that owns the operation.
 document.getElementById('compose-ai-undo').addEventListener('click', undoComposeAiEdit);
 document.getElementById('compose-ai-retry').addEventListener('click', () => draftSession.aiRetry?.());
-document.getElementById('search-retry').addEventListener('click', runGlobalSearch);
+document.getElementById('search-retry').addEventListener('click', () => runGlobalSearch());
 document.getElementById('email-list').addEventListener('click', async event => {
   if (event.target.closest('[data-mailbox-retry]')) {
     const revision = ++mailboxNavigationRevision;
@@ -10559,6 +10576,7 @@ document.addEventListener('keydown', event => {
   let close = null;
   let focus = null;
   if (visible('contact-suggestions')) { close = hideContactSuggestions; focus = contactInput; }
+  else if (visible('compose-preflight')) { close = () => clearComposePreflight(true); focus = composeMessageElement(); }
   else if (visible('compose-preview-modal')) { close = closeComposePreview; focus = document.getElementById('btn-compose-preview'); }
   else if (visible('share-link-dialog')) { close = closeShareLinkDialog; focus = document.getElementById('btn-share-link'); }
   else if (visible('signature-manager')) { close = closeSignatureManager; focus = document.getElementById('btn-manage-signatures'); }

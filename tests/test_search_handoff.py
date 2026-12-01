@@ -76,7 +76,12 @@ def main():
             assert any(c['type']=='sources' and c['sources'] for c in chunks)
         with patch.object(semantic,'enabled',return_value=False),patch.object(mail_assistant.client,'available',return_value=True), \
              patch.object(mail_assistant.client,'chat_completion',return_value={'choices':[{'message':{'content':f'找到合同。[email_id:{first}]'}}]}) as model:
-            answer=mail_assistant.ask('发件人是方君',search_mode=True)
+            exact=mail_assistant.ask('发件人是方君',search_mode=True)
+            assert [source['id'] for source in exact['sources']]==[first]
+            assert exact['search']['total_matches']==1
+            model.assert_not_called()
+            with patch.object(mail_assistant,'_ai_search_plan',return_value=None):
+                answer=mail_assistant.ask('发件人是方君 合同',search_mode=True)
             assert answer['sources'][0]['id']==first
             assert mail_assistant.SEARCH_INSTRUCTION in model.call_args.args[0][0]['content']
             assert '发件人姓名:方君' in model.call_args.args[0][-1]['content']

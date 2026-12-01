@@ -6,8 +6,8 @@
   const stage=document.getElementById('assistant-image-stage'), previews=document.getElementById('assistant-image-previews'), picker=document.getElementById('assistant-image-file');
   let items=[], generation=0, busy=false;
   const zoom=document.createElement('dialog');zoom.id='assistant-image-zoom';
-  zoom.innerHTML="<button type=\"button\" aria-label=\"关闭图片预览\" data-i18n-aria=\"ui.b097f500ba2b\"><span data-i18n=\"ui.3fd47edce45b\">关闭</span></button><button type=\"button\" id=\"assistant-image-size\"><span data-i18n=\"ui.61f9618db877\">查看原尺寸</span></button><p role=\"status\" hidden><span data-i18n=\"ui.3afb7f2c7c1e\">图片无法加载，可能已被清理，请重新添加。</span></p><div class=\"assistant-image-viewport\"><img alt=\"图片预览\" data-i18n-alt=\"ui.ba8b49f3fd10\"></div>";document.body.append(zoom);
-  zoom.querySelector('button').onclick=()=>zoom.close();
+  zoom.innerHTML="<button type=\"button\" aria-label=\"关闭图片预览\" data-i18n-aria=\"ui.b097f500ba2b\" data-dialog-close><svg viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"m5.5 5.5 9 9m0-9-9 9\"/></svg></button><button type=\"button\" id=\"assistant-image-size\"><span data-i18n=\"ui.61f9618db877\">查看原尺寸</span></button><p role=\"status\" hidden><span data-i18n=\"ui.3afb7f2c7c1e\">图片无法加载，可能已被清理，请重新添加。</span></p><div class=\"assistant-image-viewport\"><img alt=\"图片预览\" data-i18n-alt=\"ui.ba8b49f3fd10\"></div>";document.body.append(zoom);
+  zoom.querySelector('[data-dialog-close]').onclick=()=>mailaiDismissDialog(zoom);
   zoom.addEventListener('close',()=>{zoom.querySelector('img').removeAttribute('src');zoom.classList.remove('original-size');});
   zoom.querySelector('img').onerror=()=>{if(zoom.open)zoom.querySelector('p').hidden=false;};
   document.getElementById('assistant-image-size').onclick=()=>{const original=zoom.classList.toggle('original-size');mailaiBindUI(document.getElementById('assistant-image-size'), "textContent", () => (original?mailaiText('适应窗口'):mailaiText('查看原尺寸')));};

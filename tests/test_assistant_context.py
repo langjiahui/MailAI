@@ -36,6 +36,8 @@ def main():
             assert db.list_todos()==[]
             second=assistant.api_assistant_ask(AssistantRequest(question='总结第二封',conversation_id=conv))
             assert [s['id'] for s in second['sources']]==[b]
+            listed=assistant.api_assistant_ask(AssistantRequest(question='把这些邮件列出来',conversation_id=conv))
+            assert [s['id'] for s in listed['sources']]==[b] and '1 封参考邮件' in listed['answer']
             opened=assistant.api_assistant_ask(AssistantRequest(question='总结这封邮件',conversation_id=conv,email_ids=[b],open_email_id=a,search_mode=True))
             assert [s['id'] for s in opened['sources']]==[a]
             assert not db.get_email(a)['is_read'],'Analyzing mail must not mark it read'
@@ -43,6 +45,11 @@ def main():
         assert resolved.email_ids is None and resolved.search_mode and not resolved.search_run_id
         resolved,_=assistant_context.resolve(AssistantRequest(question='总结ERP项目的邮件',conversation_id=conv,email_ids=[a],search_mode=True))
         assert resolved.email_ids is None and not resolved.search_mode
+        for question in ['帮我总结一下方君发的邮件','请分析一下方君发来的邮件','我想回复方君发的邮件']:
+            resolved,_=assistant_context.resolve(AssistantRequest(question=question))
+            assert not resolved.search_mode,question
+        resolved,_=assistant_context.resolve(AssistantRequest(question='查找主题包含这封邮件',open_email_id=a))
+        assert resolved.search_mode and resolved.email_ids is None
         for question in ['"这些邮件"','"总结一下"','主题包含“这封邮件”']:
             request=AssistantRequest(question=question,conversation_id=conv,search_mode=True)
             unchanged,_=assistant_context.resolve(request)

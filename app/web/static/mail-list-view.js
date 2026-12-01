@@ -70,7 +70,10 @@ function showReadingPane(pane) {
 }
 
 async function closeReadingPane() {
-  if (document.body.classList.contains('assistant-split')) {
+  const split = document.body.classList.contains('assistant-split');
+  const returnToResults = split &&
+    Boolean(currentFilter.search && mailSearchState.projection && mailSearchState.revision === searchRevision);
+  if (split && !returnToResults) {
     const revision = readingLoadRevision;
     if (!await closeAssistant() || revision !== readingLoadRevision) return;
   }
@@ -78,9 +81,10 @@ async function closeReadingPane() {
   const rows = [...list.querySelectorAll('.email-item')];
   const index = rows.findIndex(row => row.classList.contains('selected'));
   const anchors = [rows[index], rows[index + 1], rows[index - 1]].filter(Boolean);
-  if (unreadReadingRow) {
+  if (unreadReadingRow || returnToResults) {
     resetReadingPane();
     applyFilters({silent:true});
+    if (returnToResults) updateAssistantPlacement();
   } else {
     removeSecurityFlyout();
     document.getElementById('reading-pane').classList.remove('show');
@@ -89,6 +93,19 @@ async function closeReadingPane() {
   const target = anchors.map(anchor => visibleRows.find(row => row.dataset.id === anchor.dataset.id &&
     row.dataset.accountId === anchor.dataset.accountId)).find(Boolean);
   (target || list).focus({preventScroll:true});
+}
+
+function removeMailSearchToken(field) {
+  const parsed = window.mailaiGetSearchInterpretation();
+  if (!parsed) return;
+  const tokens = parsed.tokens.filter(token => token.field !== field);
+  const query = tokens.map(token => token.display).join(' ');
+  const applied = mailSearchState.projection;
+  if (applied && field === 'mailbox' && !unifiedMailbox) {
+    currentFilter.status = '';specialMailbox = '';updateActiveNav();renderSidebarAccounts();
+  }
+  document.getElementById('global-search').value = query;
+  runGlobalSearch({projection:query && applied ? {...applied,query,canonical:tokens.map(token=>token.canonical).join(' ')} : null});
 }
 
 function renderMailSearchStatus(count) {
@@ -101,13 +118,24 @@ function renderMailSearchStatus(count) {
   document.getElementById('email-list').setAttribute('aria-busy', String(busy));
   if (current) {
     const {phase, matchCount} = mailSearchState;
+    const projection = mailSearchState.projection;
     mailaiBindUI(document.getElementById('search-result-heading'), 'textContent', () =>
       phase === 'error' ? mailaiText('搜索未完成') : phase === 'done' && Number.isInteger(matchCount)
         ? mailaiTemplate`${matchCount} 封匹配` : mailaiText('正在搜索…'));
     mailaiBindUI(document.getElementById('search-result-scope'), 'textContent', () =>
-      [!unifiedMailbox && activeMailAccount()?.user, currentMailboxScopeLabel(), mailaiText('仅已同步邮件')]
+      [projection && mailaiText(MAILAI_UI_COPY['searchLoop.filteredByAssistant'][0]), !unifiedMailbox && activeMailAccount()?.user, currentMailboxScopeLabel(), mailaiText('仅已同步邮件'),
+       projection?.excluded?.length ? mailaiText(MAILAI_UI_COPY['searchLoop.skipped'][0]).replace('{0}',projection.excluded.length) : '']
         .filter(Boolean).join(' · '));
   }
+  let restore = document.getElementById('assistant-restore-mail-list');
+  if (!restore && current && mailSearchState.projection) {
+    restore = document.createElement('button');
+    restore.type='button';restore.id='assistant-restore-mail-list';restore.className='search-ai-assist';
+    restore.onclick=()=>window.mailaiAssistantSearch?.restoreList();
+    document.getElementById('search-error').before(restore);
+    mailaiBindUI(restore,'textContent',()=>mailaiText(MAILAI_UI_COPY['searchLoop.restoreList'][0]));
+  }
+  if (restore) restore.hidden=!(current && mailSearchState.projection);
   let helper=document.getElementById('search-ai-assist');
   if (!helper) {
     helper = document.createElement('button');
@@ -118,7 +146,7 @@ function renderMailSearchStatus(count) {
     document.getElementById('search-error').before(helper);
     mailaiBindUI(helper, 'textContent', () => mailaiText(MAILAI_UI_COPY['searchLoop.entryResults'][0]));
   }
-  helper.hidden = !(current && mailSearchState.phase === 'done' && mailSearchState.matchCount > 0);
+  helper.hidden = !(current && !mailSearchState.projection && mailSearchState.phase === 'done' && mailSearchState.matchCount > 0);
 }
 
 function syncBulkSelectionVisuals() {
@@ -291,6 +319,7 @@ function mailCardDate(value, now = new Date()) {
 }
 
 (() => {
+  window.mailaiRemoveSearchToken = removeMailSearchToken;
   document.body.dataset.mailListView = localStorage.getItem('mailai-mail-list-view') === 'table' ? 'table' : 'cards';
   window.dispatchEvent(new Event('mailai:list-view-changed'));
   document.getElementById('reading-back').addEventListener('click', closeReadingPane);

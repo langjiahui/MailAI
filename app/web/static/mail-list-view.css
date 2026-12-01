@@ -23,7 +23,6 @@ html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item 
   background: transparent!important; font-size: 12px; line-height: 1.5; transition: background-color .12s;
 }
 html[data-theme] body[data-mail-list-view="table"][data-density="compact"] #email-list .mail-table-item { min-height: 32px; padding-top: 1px!important; padding-bottom: 1px!important; }
-html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item:hover { background: var(--desk-hover,var(--surface-soft))!important; }
 html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item:is(.selected,.bulk-selected) { background:var(--desk-selected,var(--primary-soft))!important; box-shadow:none!important; }
 html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item:focus-visible { outline:2px solid var(--desk-accent,var(--primary)); outline-offset:-2px; }
 .mail-table-item > :is(span,time) { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:0 6px; }
@@ -110,7 +109,18 @@ html[data-theme] body:not([data-mail-list-view="table"])[data-mail-list-avatars=
 @media(prefers-reduced-motion:reduce) { html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-item { transition:none; } }
 @media(forced-colors:active) { .mail-sender-avatar { border:1px solid CanvasText; color:CanvasText; background:Canvas; } }
 /* One continuous list surface, from the heading down to the paging controls. */
-html[data-theme] body .list-pane { --mail-list-surface:var(--mac-list,var(--desk-canvas,var(--surface))); }
+html[data-theme] body .list-pane {
+  --mail-list-surface:var(--mac-list,var(--desk-canvas,var(--surface)));
+  --mail-list-hover:var(--desk-hover);
+}
+/* Light palettes need a distinct row fill against the actual list surface. */
+html[data-theme="light"] body .list-pane {
+  --mail-list-hover-ink:7.5%;
+  --mail-list-hover:color-mix(in srgb,var(--mail-list-surface),var(--desk-ink) var(--mail-list-hover-ink));
+}
+html[data-theme="light"][data-reward-theme="theme_monochrome"] body .list-pane {
+  --mail-list-hover-ink:11.5%;
+}
 html[data-theme] body .list-pane :is(#email-list,.list-header,.list-workspace-tools,.list-footer),
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .group-header { background:var(--mail-list-surface)!important; }
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-meta { flex-wrap:wrap; justify-content:flex-end; }
@@ -155,8 +165,10 @@ html[data-theme] body #email-list .risk-badge.danger {
 html[data-theme] body #email-list .risk-alert-dot {
   background:var(--mail-danger-ink)!important; color:var(--mail-danger-on-ink)!important; box-shadow:none!important;
 }
-html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-item:hover:not(.selected):not(.bulk-selected) {
-  background:var(--desk-hover)!important;
+@media (hover:hover) {
+  html[data-theme] body .list-pane #email-list :is(.email-item,.mail-table-item):hover:not(.selected):not(.bulk-selected) {
+    background-color:var(--mail-list-hover)!important;
+  }
 }
 html[data-theme] body #email-list .email-item:focus-visible {
   outline:2px solid var(--desk-accent); outline-offset:-3px;

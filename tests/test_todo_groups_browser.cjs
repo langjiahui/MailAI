@@ -18,6 +18,24 @@ const engine = process.env.MAILAI_BROWSER === 'webkit' ? webkit : chromium;
   assert.equal(await page.locator('#todo-group-toggle').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#todo-individual-toggle').getAttribute('aria-pressed'),'false');
   assert.match(await page.locator('#todo-center-summary').innerText(),/6 项待办/);
+  await page.evaluate(()=>document.fonts.ready);
+  const card=page.locator('.todo-center-card');
+  const tabs=page.locator('#todo-center .todo-view-tabs');
+  const cardBounds=await card.boundingBox();
+  const tabsBounds=await tabs.boundingBox();
+  const assertStableLayout=async()=>{
+   assert.deepEqual(await card.boundingBox(),cardBounds,'Todo views share the same dialog bounds');
+   assert.deepEqual(await tabs.boundingBox(),tabsBounds,'The todo tab bar stays in place');
+  };
+  await tabs.locator('[data-todo-view="overdue"]').click();
+  await page.locator('#todo-list .todo-empty-state').waitFor();
+  await assertStableLayout();
+  await tabs.locator('#btn-task-notices').click();
+  await page.locator('#task-notices[open]').waitFor();
+  await assertStableLayout();
+  await tabs.locator('[data-todo-view="all"]').click();
+  await group.waitFor();
+  await assertStableLayout();
   // Options disclose infrequent actions; Escape returns to the same control.
   await page.locator('#todo-options>summary').click();
   assert(await page.locator('#todo-show-done').isVisible());

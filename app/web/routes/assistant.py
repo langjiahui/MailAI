@@ -2,7 +2,7 @@
 import json
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from ... import assistant_actions, config, db, mail_assistant
@@ -20,7 +20,8 @@ def _search_context(payload):
         raise HTTPException(400,'这次检索已不可用，请重新检索')
     from ... import assistant_search
     try:
-        return assistant_search.prepare(payload.search_run_id,payload.conversation_id,payload.search_action,payload.search_value)
+        value = payload.question if payload.search_action == 'refine_filters' else payload.search_value
+        return assistant_search.prepare(payload.search_run_id,payload.conversation_id,payload.search_action,value)
     except ValueError as exc:
         raise HTTPException(400,str(exc)) from exc
 
@@ -288,6 +289,18 @@ def api_assistant_conversation(conversation_id: int):
             context = {**context, 'unavailable':True, 'subject':'', 'items':[]}
     return {"id": conversation_id, "messages": messages, 'attachments':attachments, 'mail_context':context,
             **db.assistant_alert_context(conversation_id, messages)}
+
+
+@router.get('/api/assistant/search-runs/{run_id}/results')
+def api_more_search_results(run_id: str, cursor_date: str = Query(default='', max_length=64),
+                            cursor_id: int = Query(gt=0)):
+    from ... import assistant_search
+    try:
+        rows, more = assistant_search.more_results(run_id, cursor_date, cursor_id)
+        return JSONResponse({'sources':mail_assistant._source_citations(rows, with_preview=True),
+                             'has_more':more}, headers={'Cache-Control':'no-store'})
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.post('/api/assistant/search-runs/{run_id}/found')

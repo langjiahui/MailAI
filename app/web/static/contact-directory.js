@@ -62,9 +62,9 @@
     const rev=++revision;
     const owner=_systemConfig?.accounts?.find(row=>row.id===account)?.user || mailaiText('当前邮箱');
     modal.removeAttribute('aria-busy');
-    modal.innerHTML=`<header><div><h2 id="directory-dialog-title">${mailaiLabelHTML(title)}</h2><p>${esc(owner)}</p></div><button type="button" data-directory-close aria-label="关闭${esc(title)}" data-i18n-aria="ui.e79b0795daff">×</button></header><div class="directory-dialog-body">${body}<p data-directory-message role="status" aria-live="polite"></p></div>`;
+    modal.innerHTML=`<header><div><h2 id="directory-dialog-title">${mailaiLabelHTML(title)}</h2><p>${esc(owner)}</p></div><button type="button" data-directory-close aria-label="关闭${esc(title)}" data-i18n-aria="ui.e79b0795daff" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="directory-dialog-body">${body}<p data-directory-message role="status" aria-live="polite"></p></div>`;
     const footer=modal.querySelector('.directory-dialog-body>footer');if(footer)modal.append(footer);
-    modal.querySelector('[data-directory-close]').onclick=()=>modal.close();
+    modal.querySelector('[data-directory-close]').onclick=()=>mailaiDismissDialog(modal);
     if (!modal.open) modal.showModal();
     const first=modal.querySelector('input:not([type=checkbox]),textarea') || modal.querySelector('select') || modal.querySelector('.primary-action') || modal.querySelector('[data-directory-close]');
     first?.focus({preventScroll:true});

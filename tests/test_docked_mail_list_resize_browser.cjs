@@ -196,7 +196,44 @@ const {chromium,webkit}=require('playwright');
       const avatarBox=await avatar.boundingBox();
       const railBox=await rail.boundingBox();
       assert(railBox.y+railBox.height-avatarBox.y-avatarBox.height<=20,'The avatar is anchored to the bottom of the rail');
-      await hoverTooltip(avatar);
+      const assertRailTooltip = async button => {
+        const tip = page.locator('#mailbox-rail-tooltip');
+        await page.waitForFunction(node => {
+          const tip = document.getElementById('mailbox-rail-tooltip');
+          return tip.textContent === node.dataset.tooltip && getComputedStyle(tip).visibility === 'visible';
+        }, await button.elementHandle());
+        const box = await button.boundingBox();
+        const label = await tip.boundingBox();
+        assert(label.x >= box.x + box.width && Math.abs(label.y + label.height/2 - box.y - box.height/2) < 2,
+          'The full label stays beside its shortcut');
+        assert(await tip.evaluate(node => {
+          const rect = node.getBoundingClientRect();
+          const y = rect.top + rect.height/2;
+          node.style.pointerEvents = 'auto';
+          try {
+            return [rect.left + 3, rect.right - 3].every(x => document.elementFromPoint(x,y) === node);
+          } finally { node.style.removeProperty('pointer-events'); }
+        }), 'Both ends of the tooltip are above the mail list and outside the scroll clip');
+      };
+      await avatar.hover();
+      await assertRailTooltip(avatar);
+      await favorites.hover();
+      await assertRailTooltip(favorites);
+      await page.setViewportSize({width:1280,height:450});
+      const scrolled = await rail.locator('.rail-shortcuts').evaluate(node => {
+        node.scrollTop = 80;
+        return node.scrollTop;
+      });
+      assert(scrolled > 0);
+      await favorites.hover();
+      await assertRailTooltip(favorites);
+      await page.mouse.move(600,200);
+      // macOS WebKit uses Option-Tab to include buttons in keyboard navigation.
+      await drafts.press(engine === webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
+      assert(await favorites.evaluate(node => node.matches(':focus-visible')));
+      await assertRailTooltip(favorites);
+      await page.setViewportSize({width:1280,height:900});
+      await settle();
       assert.equal(await inbox.getAttribute('data-tooltip'),'所有收件箱');
       assert.equal(await sent.getAttribute('data-tooltip'),'已发送 · 请选择邮箱');
       assert.equal(await favorites.getAttribute('aria-label'),'我的收藏 · 请选择邮箱');

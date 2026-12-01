@@ -45,10 +45,22 @@ const {chromium, webkit} = require('playwright');
             if(tab==='preferences'){
               const layout=await page.locator('.preference-grid').evaluate(grid=>{
                 const rect=selector=>{const r=grid.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};};
-                return {display:rect('.device-preferences'),sync:rect('.sync-preferences'),semantic:rect('.semantic-preferences'),notifications:rect('.notification-preferences')};
+                return {
+                  display:rect('.device-preferences'),sync:rect('.sync-preferences'),semantic:rect('.semantic-preferences'),notifications:rect('.notification-preferences'),
+                  theme:rect('.theme-settings'),font:rect('.font-size-settings'),language:rect('.language-settings'),
+                  view:rect('.mail-list-view-settings'),density:rect('.density-settings:not(.mail-list-view-settings)'),
+                  avatars:rect('label[for="show-mail-list-avatars"]'),
+                };
               });
               assert(Math.abs(layout.semantic.left-layout.sync.left)<2&&layout.semantic.top>=layout.sync.bottom-2,'Search follows sync without leaving an empty left column');
               assert(layout.display.width>=layout.notifications.width-2,'Display settings retain the main content width');
+              const groups = [[layout.theme,layout.font,layout.language],[layout.view,layout.density,layout.avatars]];
+              for (const group of groups) {
+                assert(group.every((item,i)=>i===0 || Math.abs(item.left-group[0].left)<2 && item.top>=group[i-1].bottom-2),
+                  JSON.stringify({context,message:'Related preferences share a column in reading order',group}));
+              }
+              if (width===390) assert(layout.view.top>=layout.language.bottom,'On narrow screens the groups stack in reading order');
+              if (width>=1512) assert(layout.view.left>=layout.theme.right && Math.abs(layout.view.top-layout.theme.top)<2,'On wide screens the two groups sit side by side');
             }
             assert(geometry.close.top>=0 && geometry.close.bottom<=1000 && geometry.close.right<=width+1,JSON.stringify({context,geometry}));
             assert.equal(await page.locator('#system-tabs [aria-current="page"]').getAttribute('data-system-tab'),tab);
@@ -96,6 +108,13 @@ const {chromium, webkit} = require('playwright');
     // Real preference interactions still work after the controls are regrouped.
     await page.setViewportSize({width:1512,height:1000});
     await page.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');setI18nLanguage('en');showSystemView('preferences');});
+    await page.locator('input[name="mail-list-view-choice"][value="table"]').check();
+    assert.equal(await page.locator('#mail-list-view').inputValue(),'table');
+    await page.locator('input[name="mail-list-view-choice"][value="cards"]').check();
+    const avatars=page.locator('#show-mail-list-avatars');const originalAvatars=await avatars.isChecked();
+    await page.locator('label[for="show-mail-list-avatars"]').click();
+    assert.equal(await avatars.isChecked(),!originalAvatars);
+    await page.locator('label[for="show-mail-list-avatars"]').click();
     await page.locator('input[name="workspace-density-choice"][value="compact"]').check();
     assert.equal(await page.locator('#workspace-density').inputValue(),'compact');
     await page.locator('input[name="interface-language-choice"][value="zh-CN"]').check();

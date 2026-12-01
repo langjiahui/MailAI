@@ -8,7 +8,7 @@ let cleanupPreview = null;
 let cleanupOffset = 0;
 let cleanupBusy = false;
 let cleanupRevision = 0;
-document.body.insertAdjacentHTML('beforeend', `<dialog id="server-cleanup-dialog" class="library-dialog cleanup-dialog" aria-labelledby="cleanup-title"><h2 id="cleanup-title" data-i18n="cleanup.title">清理服务器邮件</h2><p id="cleanup-account"></p><p data-i18n="cleanup.intro">仅清理本机已同步且原文完整的邮件。未同步邮件不会被清理；每批最多 50 封、100 MB。邮件日期早于截止日期才会入选，不含截止当天。</p><fieldset id="cleanup-options"><label><span data-i18n="cleanup.folderLabel">服务器文件夹</span><select id="cleanup-folder"></select></label><label><span data-i18n="cleanup.ageLabel">清理范围</span><select id="cleanup-age"><option value="30" data-i18n="cleanup.age30">30 天以前</option><option value="60" data-i18n="cleanup.age60">60 天以前</option><option value="90" data-i18n="cleanup.age90">90 天以前</option><option value="180" data-i18n="cleanup.age180">180 天以前</option><option value="custom" data-i18n="cleanup.ageCustom">自定义截止日期</option></select></label><label><span data-i18n="cleanup.dateLabel">截止日期</span><input id="cleanup-date" type="date" required></label><label class="cleanup-check"><input id="cleanup-include-favorites" type="checkbox"><span data-i18n="cleanup.includeFavorites">也包含收藏和星标邮件（默认不清理）</span></label><button id="cleanup-preview" type="button" data-i18n="cleanup.previewBtn">预览待清理邮件</button></fieldset><div id="cleanup-preview-results" aria-live="polite"></div><div id="cleanup-confirmation" class="hidden"><p class="cleanup-warning" data-i18n="cleanup.warning">执行后会永久删除所列邮件的服务器副本，网页版及其他设备可能无法再查看，无法通过本地备份恢复到服务器。执行前自动创建备份，本地邮件及附件保留在原来的收件箱等文件夹中。</p><label class="cleanup-check"><input id="cleanup-ack" type="checkbox"><span data-i18n="cleanup.ack">我已核对列表，理解这是服务器删除，本地邮件保持原位不变。</span></label><label><span data-i18n="cleanup.confirmLabel">输入当前邮箱地址以确认</span><input id="cleanup-confirm-email" autocomplete="off" placeholder="输入邮箱地址" data-i18n-placeholder="cleanup.confirmPh"></label></div><p id="cleanup-error" role="alert"></p><div id="cleanup-result" aria-live="polite"></div><footer><button id="cleanup-close" type="button" data-i18n="dlg.close">关闭</button><button id="cleanup-execute" type="button" disabled data-i18n="cleanup.execute">备份并清理服务器</button></footer></dialog>`);
+document.body.insertAdjacentHTML('beforeend', `<dialog id="server-cleanup-dialog" class="library-dialog cleanup-dialog" aria-labelledby="cleanup-title"><header class="dialog-dismiss-heading"><h2 id="cleanup-title" data-i18n="cleanup.title">清理服务器邮件</h2><button type="button" data-cleanup-dismiss="cleanup-title" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p id="cleanup-account"></p><p data-i18n="cleanup.intro">仅清理本机已同步且原文完整的邮件。未同步邮件不会被清理；每批最多 50 封、100 MB。邮件日期早于截止日期才会入选，不含截止当天。</p><fieldset id="cleanup-options"><label><span data-i18n="cleanup.folderLabel">服务器文件夹</span><select id="cleanup-folder"></select></label><label><span data-i18n="cleanup.ageLabel">清理范围</span><select id="cleanup-age"><option value="30" data-i18n="cleanup.age30">30 天以前</option><option value="60" data-i18n="cleanup.age60">60 天以前</option><option value="90" data-i18n="cleanup.age90">90 天以前</option><option value="180" data-i18n="cleanup.age180">180 天以前</option><option value="custom" data-i18n="cleanup.ageCustom">自定义截止日期</option></select></label><label><span data-i18n="cleanup.dateLabel">截止日期</span><input id="cleanup-date" type="date" required></label><label class="cleanup-check"><input id="cleanup-include-favorites" type="checkbox"><span data-i18n="cleanup.includeFavorites">也包含收藏和星标邮件（默认不清理）</span></label><button id="cleanup-preview" type="button" data-i18n="cleanup.previewBtn">预览待清理邮件</button></fieldset><div id="cleanup-preview-results" aria-live="polite"></div><div id="cleanup-confirmation" class="hidden"><p class="cleanup-warning" data-i18n="cleanup.warning">执行后会永久删除所列邮件的服务器副本，网页版及其他设备可能无法再查看，无法通过本地备份恢复到服务器。执行前自动创建备份，本地邮件及附件保留在原来的收件箱等文件夹中。</p><label class="cleanup-check"><input id="cleanup-ack" type="checkbox"><span data-i18n="cleanup.ack">我已核对列表，理解这是服务器删除，本地邮件保持原位不变。</span></label><label><span data-i18n="cleanup.confirmLabel">输入当前邮箱地址以确认</span><input id="cleanup-confirm-email" autocomplete="off" placeholder="输入邮箱地址" data-i18n-placeholder="cleanup.confirmPh"></label></div><p id="cleanup-error" role="alert"></p><div id="cleanup-result" aria-live="polite"></div><footer><button id="cleanup-close" type="button" data-i18n="dlg.close">关闭</button><button id="cleanup-execute" type="button" disabled data-i18n="cleanup.execute">备份并清理服务器</button></footer></dialog>`);
 function cleanupDate(days) {
   const value = new Date(); value.setDate(value.getDate() - days);
   return `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
@@ -28,7 +28,7 @@ function syncCleanupConfirmation() {
 function setCleanupBusy(busy) {
   cleanupBusy = busy;
   document.getElementById('cleanup-options').disabled = busy;
-  document.getElementById('cleanup-close').disabled = busy;
+  for (const button of document.querySelectorAll('#cleanup-close,[data-cleanup-dismiss="cleanup-title"]')) button.disabled = busy;
   document.getElementById('cleanup-ack').disabled = busy;
   document.getElementById('cleanup-confirm-email').disabled = busy;
   syncCleanupConfirmation();
@@ -73,7 +73,8 @@ document.getElementById('btn-server-cleanup').onclick = async () => {
 document.getElementById('cleanup-age').onchange = event => { if (event.target.value !== 'custom') document.getElementById('cleanup-date').value = cleanupDate(Number(event.target.value)); invalidateCleanupPreview(); };
 for (const id of ['cleanup-folder','cleanup-date','cleanup-include-favorites']) document.getElementById(id).onchange = () => { if (id === 'cleanup-date') document.getElementById('cleanup-age').value = 'custom'; invalidateCleanupPreview(); };
 for (const id of ['cleanup-ack','cleanup-confirm-email']) document.getElementById(id).oninput = syncCleanupConfirmation;
-document.getElementById('cleanup-close').onclick = () => document.getElementById('server-cleanup-dialog').close();
+for (const button of document.querySelectorAll('#cleanup-close,[data-cleanup-dismiss="cleanup-title"]'))
+  button.onclick = () => { if (!cleanupBusy) mailaiDismissDialog(button.closest('dialog')); };
 document.getElementById('server-cleanup-dialog').oncancel = event => { if (cleanupBusy) event.preventDefault(); };
 document.getElementById('cleanup-preview').onclick = async event => {
   invalidateCleanupPreview(false);
@@ -110,7 +111,7 @@ document.getElementById('cleanup-preview-results').addEventListener('click', eve
 });
 
 document.body.insertAdjacentHTML('beforeend', `<dialog id="cleanup-auto-dialog" class="library-dialog cleanup-dialog" aria-labelledby="cleanup-auto-title">
-  <h2 id="cleanup-auto-title" data-i18n="cleanupAuto.settings">自动清理设置</h2>
+  <header class="dialog-dismiss-heading"><h2 id="cleanup-auto-title" data-i18n="cleanupAuto.settings">自动清理设置</h2><button type="button" data-cleanup-dismiss="cleanup-auto-title" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header>
   <p id="cleanup-auto-account"></p>
   <p data-i18n="cleanupAuto.intro">按规则清理服务器副本，邮件和附件完整保留在本机。每次先校验原文并备份，最多清理 50 封、100 MB，始终保留收藏和星标邮件。</p>
   <label class="cleanup-check"><input id="cleanup-auto-enabled" type="checkbox"><span data-i18n="cleanupAuto.enable">启用此邮箱的自动清理</span></label>
@@ -172,7 +173,7 @@ function syncCleanupAutomation() {
   document.getElementById('cleanup-auto-authorization').classList.toggle('hidden', !enabled);
   document.getElementById('cleanup-auto-ack').disabled = cleanupAutoBusy;
   document.getElementById('cleanup-auto-email').disabled = cleanupAutoBusy;
-  document.getElementById('cleanup-auto-close').disabled = cleanupAutoBusy;
+  for (const button of document.querySelectorAll('#cleanup-auto-close,[data-cleanup-dismiss="cleanup-auto-title"]')) button.disabled = cleanupAutoBusy;
   document.getElementById('cleanup-auto-save').disabled = cleanupAutoBusy || !cleanupAutoLoaded || (enabled && (!document.getElementById('cleanup-auto-folder').value || !document.getElementById('cleanup-auto-ack').checked || document.getElementById('cleanup-auto-email').value.trim().toLowerCase() !== cleanupAutoUser.toLowerCase()));
 }
 
@@ -210,7 +211,8 @@ for (const id of ['cleanup-auto-enabled','cleanup-auto-folder','cleanup-auto-day
   syncCleanupAutomation();
 };
 for (const id of ['cleanup-auto-ack','cleanup-auto-email']) document.getElementById(id).oninput = syncCleanupAutomation;
-document.getElementById('cleanup-auto-close').onclick = () => document.getElementById('cleanup-auto-dialog').close();
+for (const button of document.querySelectorAll('#cleanup-auto-close,[data-cleanup-dismiss="cleanup-auto-title"]'))
+  button.onclick = () => { if (!cleanupAutoBusy) mailaiDismissDialog(button.closest('dialog')); };
 document.getElementById('cleanup-auto-dialog').oncancel = event => { if (cleanupAutoBusy) event.preventDefault(); };
 document.getElementById('cleanup-auto-save').onclick = async event => {
   if (event.currentTarget.disabled) return;

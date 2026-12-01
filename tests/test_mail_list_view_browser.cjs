@@ -72,7 +72,8 @@ const {auditMailCardEdges}=require('./helpers/mail-card-edges.cjs');
     const themeSnapshot=await page.evaluate(()=>api('/api/companion/growth'));
     themeSnapshot.items=themeSnapshot.items.map(item=>({...item,owned:item.slot==='theme'||item.owned}));
     let simulatedReward='';
-    await page.route('**/api/companion/growth',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({...themeSnapshot,equipped:{...themeSnapshot.equipped,theme:simulatedReward}})}));
+    const mockTheme=route=>route.fulfill({contentType:'application/json',body:JSON.stringify({...themeSnapshot,equipped:{...themeSnapshot.equipped,theme:simulatedReward}})});
+    await page.route('**/api/companion/growth',mockTheme);
     for(const reward of ['', 'theme_monochrome','theme_baowu'])for(const language of ['zh-CN','en'])for(const mode of ['light','dark'])for(const width of [1440,900,390]) {
       simulatedReward=reward;await page.evaluate(()=>mailaiPet.refresh());
       await page.setViewportSize({width,height:1000});await page.evaluate(({mode,language,reward})=>{applyTheme(mode);setI18nLanguage(language);reward?document.documentElement.dataset.rewardTheme=reward:delete document.documentElement.dataset.rewardTheme;},{mode,language,reward});
@@ -340,7 +341,49 @@ const {auditMailCardEdges}=require('./helpers/mail-card-edges.cjs');
     await setView('cards');
     assert.equal(await page.locator('.mail-table-header').count(),0);
     assert(await page.locator('.email-subject').count()>0);
+    await page.route('**/api/companion/growth',mockTheme);
+    // Sample actual hover paint in both views while a different message stays selected.
+    for (const view of ['cards','table']) {
+      await setView(view);
+      const rows=page.locator('#email-list .email-item');
+      await rows.first().click();
+      await page.locator('#email-list .email-item.selected').waitFor();
+      const hover=rows.nth(1);
+      for (const reward of ['', 'theme_monochrome','theme_baowu']) for (const mode of ['light','dark']) {
+        simulatedReward=reward;
+        await page.evaluate(async mode=>{applyTheme(mode);await mailaiPet.refresh();},mode);
+        await hover.hover();
+        const paint=await hover.evaluate(async row=>{
+          await Promise.allSettled(row.getAnimations().map(animation=>animation.finished));
+          const list=row.closest('#email-list');
+          const ctx=document.createElement('canvas').getContext('2d');
+          const luminance=color=>{
+            ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
+            return [...ctx.getImageData(0,0,1,1).data].slice(0,3).reduce((total,channel,index)=>{
+              const value=channel/255;
+              return total+[.2126,.7152,.0722][index]*(value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
+            },.05);
+          };
+          const ratio=(a,b)=>Math.max(a,b)/Math.min(a,b);
+          const paper=luminance(getComputedStyle(list).backgroundColor);
+          const hoverFill=luminance(getComputedStyle(row).backgroundColor);
+          const selected=list.querySelector('.email-item.selected');
+          const plate=list.querySelector('.selection-glass-plate');
+          const selectionFill=luminance(getComputedStyle(plate?.getClientRects().length?plate:selected).backgroundColor);
+          const detail=row.querySelector('.email-date,.mail-table-date');
+          const detailInk=luminance(getComputedStyle(detail).color);
+          return {
+            surface:ratio(hoverFill,paper), selection:ratio(hoverFill,selectionFill), text:ratio(hoverFill,detailInk),
+            fill:getComputedStyle(row).backgroundColor, row:row.className,
+          };
+        });
+        assert(paint.surface>=1.12 && paint.selection>=1.035 && paint.text>=4.5,
+          JSON.stringify({view,reward,mode,paint}));
+      }
+    }
+    await page.mouse.move(2,2);
+    await setView('cards');
     assert.deepEqual(errors,[]);
-    console.log('PASS mail views: sender identity, safe avatars, concise dates, compact attachments, 72 card layouts with theme contrast, settings, shared selection/reading, sorting, keyboard, reload and 120 table layouts');
+    console.log('PASS mail views: sender identity, safe avatars, concise dates, compact attachments, 72 card layouts with theme contrast, settings, shared selection/reading, sorting, keyboard, reload and 120 table layouts, and hover in all six palettes');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

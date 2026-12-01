@@ -86,7 +86,7 @@ html[data-theme] body:has(#global-search:not(:placeholder-shown)) .start-card { 
   color:var(--desk-ink,var(--text)); background:var(--desk-surface,var(--surface));
   box-shadow:0 4px 16px color-mix(in srgb,currentColor 12%,transparent);
 }
-body:not(.assistant-visible,.compose-open,.companion-dragging,.mobile-nav-open):has(
+body:not(.assistant-visible,.compose-open,.mobile-nav-open):has(
   .layout:not(.hidden) > .reading-pane.show .reading-header
 ):not(:has(#reading-content[aria-busy],#assistant-nudge:not(.hidden))) #reading-assistant-tip:not([hidden]) { display:flex; }
 .mail-assistant[data-pet-edge-x="left"] #reading-assistant-tip { left:0; right:auto; }

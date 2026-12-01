@@ -57,7 +57,7 @@ function askMigrationPassword(mode) {
     const toggle = () => { password.disabled = noPassword.checked; confirmation.disabled = noPassword.checked; error.textContent = ''; };
     const submit = event => {
       event.preventDefault();
-      if (event.submitter?.value === 'cancel') { dialog.close('cancel'); return; }
+      if (event.submitter?.value === 'cancel') { mailaiDismissDialog(dialog, 'cancel'); return; }
       if (!importing && noPassword.checked) { dialog.close('migration-ok'); finish(''); return; }
       if (password.value.length < 12 && !importing) { mailaiBindUI(error, "textContent", () => (mailaiText('迁移密码至少需要 12 位'))); password.focus(); return; }
       if (!password.value && importing) { mailaiBindUI(error, "textContent", () => (mailaiText('请输入迁移密码'))); password.focus(); return; }

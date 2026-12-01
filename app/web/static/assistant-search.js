@@ -8,7 +8,63 @@
   function current(run){return run && run.account===owner() && run.conversation_id===assistantConversationId;}
   function clearReader(){reader=null;document.querySelector('.assistant-search-return')?.remove();}
   function reset(){runs.clear();messages.clear();latest='';failedNode=null;opening=null;clearReader();}
-  function base(){const run=runs.get(latest);return current(run)&&run.status==='complete'?{search_run_id:run.id}:null;}
+  function base(){const run=runs.get(latest);return current(run)&&run.status==='complete'&&!run.clarification?{search_run_id:run.id}:null;}
+  function listView(){
+    return {account:owner(),unified:unifiedMailbox,selectedAccount:selectedMailboxAccountId,
+      folder:currentServerFolder,special:specialMailbox,filter:{...currentFilter,mailTags:[...(currentFilter.mailTags||[])]},
+      workflow:window.mailaiProductivityQuery?.().workflow || 'all'};
+  }
+  function viewKey(){
+    return JSON.stringify([listView(),mailboxNavigationRevision,searchRevision,selectedEmailId]);
+  }
+  function showListView(view, projection){
+    if(view.account!==owner()||bulkOperationActive)return;
+    clearMailSelection();
+    ++mailboxNavigationRevision;
+    unifiedMailbox=view.unified;selectedMailboxAccountId=view.selectedAccount;
+    specialMailbox=view.special;currentServerFolder=view.folder;currentFilter={...view.filter};
+    window.mailaiSetWorkflowFilter?.(view.workflow);
+    setSegmentedFilter('filter-days', String(currentFilter.days));
+    setSegmentedFilter('filter-priority',currentFilter.priority);
+    document.getElementById('filter-domain').value=currentFilter.domain;
+    document.getElementById('filter-attachments').checked=currentFilter.attachments;
+    document.getElementById('filter-unread').checked=currentFilter.unread;
+    document.getElementById('list-sort').value=currentFilter.sort;
+    document.getElementById('global-search').value=currentFilter.search;
+    updateActiveNav();renderSidebarAccounts();
+    runGlobalSearch({projection,type:'assistant'});
+  }
+  function showInList(run, ids){
+    if(bulkOperationActive || (run && !current(run)))return;
+    const handoff=run?.handoff;
+    if(handoff?.all_accounts && handoff.criteria.mailbox!=='inbox')return;
+    const view=listView();
+    const old=mailSearchState.revision===searchRevision && mailSearchState.projection;
+    const previous=old?.account===owner()?old.previous:view;
+    const query=ids?t('referenceFilter').replace('{0}',ids.length):run.list_query;
+    if(!query)return;
+    const mailbox=handoff?.criteria.mailbox || run?.conditions?.find(item=>item.field==='mailbox')?.value;
+    const status=!ids && !handoff?.all_accounts && ['inbox','trash','spam','quarantine'].includes(mailbox)?mailbox:'';
+    showListView({...view,unified:Boolean(handoff?.all_accounts),selectedAccount:handoff?.all_accounts?'':owner(),
+      folder:'',special:['sent','drafts'].includes(mailbox)?mailbox:'',workflow:'all',
+      filter:{...view.filter,status,verdict:'',category:'',mailTags:[],days:9999,priority:'',domain:'',
+        attachments:false,unread:false,search:query}},
+      {query,canonical:ids?null:run?.list_canonical,ids,excluded:run?.excluded_ids,account:owner(),previous});
+  }
+  function restoreList(){
+    const projection=mailSearchState.projection;
+    if(mailSearchState.revision===searchRevision && projection?.account===owner())showListView(projection.previous,null);
+  }
+  function canProject(run){
+    return run.list_query && (!run.handoff?.all_accounts || run.handoff.criteria.mailbox==='inbox');
+  }
+  function canAutoApply(node){
+    return node._listViewKey===viewKey() && !selectedMailIds.size &&
+      !document.getElementById('assistant-panel').classList.contains('hidden');
+  }
+  function completeReferences(node,sources){
+    if(canAutoApply(node))showInList(null,sources.map(source=>source.id));
+  }
   function idle(){
     if(!assistantController)document.querySelectorAll('[data-search-pending]').forEach(node=>delete node.dataset.searchPending);
     document.querySelectorAll('[data-search-loop-action],[data-search-edit],[data-search-loop-clue],[data-search-loop-more],[data-search-loop-source],[data-search-loop-retry],.assistant-search-clue :is(input,select,button)').forEach(button=>{button.disabled=Boolean(assistantController||opening);});
@@ -65,13 +121,40 @@
     const date=new Date(value);
     return Number.isNaN(date.getTime())?String(value).slice(0,16):date.toLocaleString(currentI18nLanguage(),{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
   }
+  function disclosureLabel(run, expanded, hiddenCount) {
+    const exact=Number.isInteger(run.total_matches);
+    if (expanded) return t(exact?'collapseMatches':'collapseSources');
+    return t(exact&&run.hasMore?'expandLoaded':'more').replace('{0}',hiddenCount);
+  }
   function render(id){
     const run=runs.get(id),node=messages.get(id);if(!run||!node?.isConnected)return;
     node.dataset.searchRunId=id;
     node.querySelector('.assistant-sources')?.remove();
     node.querySelector('.assistant-search-result')?.remove();
+    if(run.clarification)return;
+    if(run.handoff){
+      const section=document.createElement('section');
+      section.className='assistant-search-result';
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=t('openAdvanced');
+      button.disabled=!current(run)||run.status!=='complete';
+      button.onclick=()=>{if(current(run))window.mailaiProductivity.openSearch(run.handoff.criteria,run.handoff.all_accounts);};
+      section.append(button);
+      if(canProject(run)){
+        const listButton=document.createElement('button');
+        listButton.type='button';listButton.dataset.searchList='';listButton.textContent=t('showList');
+        section.append(listButton);
+      }
+      node.querySelector('.assistant-bubble').append(section);
+      return;
+    }
     const sources=run.sources || [];
     const found=sources.find(source=>Number(source.id)===Number(run.found_id));
+    const exact=Number.isInteger(run.total_matches);
+    if(exact && run.status==='complete')node.querySelector('.assistant-answer')?.remove();
+    const heading=found?t('found'):exact?t('matchCount').replace('{0}',run.total_matches):sources.length?t('candidates'):t('empty');
+    const scope=exact?t(run.conditions?.some(condition=>condition.field==='mailbox' && condition.value!=='all')?'syncedScope':'normalScope'):t('localScope');
     const shown=found?[found]:sources;
     const expanded=Boolean(run.expanded)&&!found;
     const active=id===latest && run.status==='complete';
@@ -94,14 +177,16 @@
       </div>`;
     }).join('');
     const html=`<section class="assistant-search-result${found?' is-found':''}" aria-label="${esc(t('results'))}">
-      <header><b>${esc(found?t('found'):sources.length?t('candidates'):t('empty'))}</b><small>${sources.length&&!found?String(sources.length):''}</small></header>
+      <header><b>${esc(heading)}</b>${sources.length&&!found&&!exact?`<small>${sources.length}</small>`:''}</header>
       <div class="assistant-search-conditions">${summary(run,active&&!found)}</div>
-      <small class="assistant-search-scope">${esc(run.account_user)} · ${esc(t('localScope'))}</small>
+      <small class="assistant-search-scope">${esc(run.account_user)} · ${esc(scope)}</small>
+      ${run.status==='complete'&&(canProject(run)||sources.length)?`<button type="button" class="assistant-list-link" data-search-list>${esc(t(canProject(run)?'showList':'showReferences'))}</button>`:''}
       ${adjustment?`<small class="assistant-search-change" role="status">${esc(t(adjustment))}</small>`:''}
       ${run.excluded_count?`<small class="assistant-search-skipped">${esc(t('skipped').replace('{0}',run.excluded_count))}</small>`:''}
       <p class="assistant-search-open-status" role="status" hidden>${esc(t('opening'))}</p>
       <div class="assistant-search-source-list">${sourceRows}</div>
-      ${shown.length>3?`<button type="button" class="assistant-search-more" data-search-loop-more data-expanded="${expanded}" aria-expanded="${expanded}">${esc(expanded?t('collapseSources'):t('more').replace('{0}',shown.length-3))}</button>`:''}
+      ${shown.length>3?`<button type="button" class="assistant-search-more" data-search-loop-more data-expanded="${expanded}" aria-expanded="${expanded}">${esc(disclosureLabel(run,expanded,shown.length-3))}</button>`:''}
+      ${run.hasMore&&!found?`<button type="button" data-search-next-page ${run.loadingPage?'disabled aria-busy="true"':''}>${esc(t(run.loadingPage?'loadingMatches':'moreMatches'))}</button>`:''}
       ${active?`<div class="assistant-search-controls">${found?`<button type="button" data-search-loop-action="resume">${esc(t('continue'))}</button>`:
       `<div class="assistant-search-actions">${actions.map(action=>`<button type="button" data-search-loop-action="${action}" title="${esc(action==='exclude_results'?t('wrongHint'):t(actionNames[action]))}">${esc(t(actionNames[action]))}</button>`).join('')}<button type="button" data-search-loop-clue aria-expanded="false" aria-controls="search-clue-${esc(run.id)}">${esc(t('clue'))}</button></div>
       <form id="search-clue-${esc(run.id)}" class="assistant-search-clue" hidden><label><span>${esc(t('clueType'))}</span><select aria-label="${esc(t('clueType'))}"><option value="set_sender" ${clueIsSender?'selected':''}>${esc(t('sender'))}</option><option value="set_keywords" ${clueIsSender?'':'selected'}>${esc(t('topicWord'))}</option></select></label><label><span class="assistant-search-clue-label">${esc(t(clueIsSender?'sender':'topicWord'))}</span><input maxlength="250" placeholder="${esc(t(clueIsSender?'senderPlaceholder':'keywordPlaceholder'))}" required></label><div><button type="submit">${esc(t('searchAgain'))}</button><button type="button" data-search-loop-cancel>${esc(t('cancel'))}</button></div></form>`}
@@ -114,14 +199,25 @@
   }
   function remember(node,meta,sources){
     const previous=runs.get(meta.id);
-    const run={...meta,account:owner(),sources,details:previous?.details,expanded:previous?.expanded};runs.set(run.id,run);messages.set(run.id,node);
+    const run={...meta,account:owner(),sources,details:previous?.details,expanded:previous?.expanded,
+      hasMore:Number.isInteger(meta.total_matches) && meta.total_matches>sources.length};runs.set(run.id,run);messages.set(run.id,node);
     if(run.status==='complete')latest=run.id;
     render(run.id);
   }
   function focusLatest(){const node=messages.get(latest);if(!node?.isConnected)return;window.mailaiAssistantScroll?.pause();const host=document.getElementById('assistant-messages');const box=host.getBoundingClientRect();host.scrollTop+=(node.getBoundingClientRect().top-box.top)/(box.height/host.clientHeight || 1);}
-  function complete(node,meta,sources){const follow=window.mailaiAssistantScroll?.isFollowing()??true;remember(node,meta,sources);for(const id of runs.keys())if(id!==meta.id)render(id);if(follow)queueMicrotask(focusLatest);}
+  function complete(node,meta,sources){
+    const follow=window.mailaiAssistantScroll?.isFollowing()??true;
+    remember(node,meta,sources);
+    const run=runs.get(meta.id);
+    if(run.status==='complete' && canAutoApply(node)){
+      if(canProject(run))showInList(run);
+      else if(!run.handoff && !run.clarification)showInList(run,run.sources.map(source=>source.id));
+    }
+    for(const id of runs.keys())if(id!==meta.id)render(id);
+    if(follow)queueMicrotask(focusLatest);
+  }
   function restore(node,meta,sources){const previous=latest;remember(node,meta,sources);if(previous&&previous!==latest)render(previous);}
-  function begin(node,mode){failedNode=null;document.querySelectorAll('[data-search-loop-retry]').forEach(button=>button.remove());if(mode)node.dataset.searchPending='true';idle();}
+  function begin(node,mode){node._listViewKey=viewKey();failedNode=null;document.querySelectorAll('[data-search-loop-retry]').forEach(button=>button.remove());if(mode)node.dataset.searchPending='true';idle();}
   function failed(node){failedNode=node;node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',`<button type="button" class="assistant-search-inline-retry" data-search-loop-retry>${esc(t('retry'))}</button>`);}
   function refine(run,action,value=''){
     if(!current(run)||assistantController||opening)return;
@@ -175,25 +271,69 @@
       run.reviewedId=emailId;
       reader=ticket;
       const bar=document.createElement('div');bar.className='assistant-search-return';
-      bar.innerHTML=`<span>${esc(t('reviewing'))}</span><div><button type="button" data-search-return>${esc(t('back'))}</button><button type="button" data-search-found>${esc(t('thisOne'))}</button></div>`;
+      const canConfirm=run.source_ids?.includes(emailId);
+      bar.innerHTML=`<span>${esc(t('reviewing'))}</span><div><button type="button" data-search-return>${esc(t('back'))}</button>${canConfirm?`<button type="button" data-search-found>${esc(t('thisOne'))}</button>`:''}</div>`;
       document.getElementById('reading-content').before(bar);
       bar.querySelector('[data-search-return]').onclick=returnToResults;
-      bar.querySelector('[data-search-found]').onclick=async()=>{
+      bar.querySelector('[data-search-found]')?.addEventListener('click',async()=>{
         const context=reader;if(!context)return;
         bar.querySelectorAll('button').forEach(button=>button.disabled=true);
         try{if(await mark(run,emailId) && reader===context){await returnToResults();clearReader();}}
         catch(error){if(account===owner())toast(mailaiSystemMessage(error.message),'error');}
         finally{bar.querySelectorAll('button').forEach(button=>button.disabled=false);}
-      };
+      });
     }catch(error){if(account===owner()&&conversation===assistantConversationId){openAssistant();await restorePosition(ticket);toast(mailaiSystemMessage(error.message),'error');}}
     finally{if(opening===ticket)opening=null;idle();}
   }
+  async function loadMore(run, button) {
+    if (!current(run) || assistantController || opening || run.loadingPage || !run.hasMore) return;
+    const tail=run.sources.at(-1);
+    if (!tail) return;
+    run.loadingPage=true;
+    button.disabled=true;
+    button.setAttribute('aria-busy','true');
+    button.textContent=t('loadingMatches');
+    try {
+      const query=new URLSearchParams({cursor_date:tail.date||'',cursor_id:tail.id});
+      const page=await api(`/api/assistant/search-runs/${run.id}/results?${query}`,{accountId:run.account});
+      if(!current(run) || runs.get(run.id)!==run) return;
+      const shown=new Set(run.sources.map(source=>source.id));
+      const added=page.sources.filter(source=>!shown.has(source.id));
+      run.sources.push(...added);
+      run.hasMore=page.has_more && added.length>0;
+      run.expanded=true;
+      run.loadingPage=false;
+      render(run.id);
+      const node=messages.get(run.id);
+      window.mailaiAssistantScroll?.pause();
+      (added.length ? node?.querySelector(`[data-search-source-details="${Number(added[0].id)}"]`) :
+        node?.querySelector('[data-search-loop-more]'))?.focus();
+    } catch(error) {
+      if(current(run))toast(mailaiSystemMessage(error.message),'error');
+    } finally {
+      run.loadingPage=false;
+      if(runs.get(run.id)===run){
+        const control=messages.get(run.id)?.querySelector('[data-search-next-page]');
+        if(control){control.disabled=false;control.removeAttribute('aria-busy');control.textContent=t('moreMatches');}
+      }
+    }
+  }
   const host=document.getElementById('assistant-messages');
   host.addEventListener('click',async event=>{
+    const references=event.target.closest('[data-list-references]');
+    if(references){
+      if(references.dataset.sourceAccount===owner())showInList(null,[...references.closest('.assistant-sources').querySelectorAll('[data-email-id]')].map(button=>Number(button.dataset.emailId)));
+      return;
+    }
     const node=event.target.closest('[data-search-run-id]'),run=runs.get(node?.dataset.searchRunId);
     if(node&&!run&&assistantController&&event.target.closest('[data-email-id]')){event.preventDefault();event.stopImmediatePropagation();return;}
     if(event.target.closest('[data-search-loop-retry]')){event.stopImmediatePropagation();if(failedNode===event.target.closest('.assistant-message')&&!assistantController)document.getElementById('assistant-retry').click();return;}
     if(!run)return;
+    if(event.target.closest('[data-search-list]')){
+      showInList(run,canProject(run)?null:run.sources.map(source=>source.id));return;
+    }
+    const nextPage=event.target.closest('[data-search-next-page]');
+    if(nextPage){void loadMore(run,nextPage);return;}
     const detail=event.target.closest('[data-search-source-details]');
     if(detail){
       event.preventDefault();event.stopImmediatePropagation();
@@ -215,7 +355,7 @@
       const sources=[...node.querySelectorAll('.assistant-search-source')];
       sources.forEach((source,index)=>{if(index>=3){source.hidden=expanded;source.closest('.assistant-search-candidate').hidden=expanded;}});
       run.expanded=!expanded;
-      button.dataset.expanded=String(!expanded);button.setAttribute('aria-expanded',String(!expanded));button.textContent=expanded?t('more').replace('{0}',sources.length-3):t('collapseSources');
+      button.dataset.expanded=String(!expanded);button.setAttribute('aria-expanded',String(!expanded));button.textContent=disclosureLabel(run,!expanded,sources.length-3);
       if(expanded)button.scrollIntoView({block:'nearest'});return;
     }
     const button=event.target.closest('[data-search-loop-action]');
@@ -292,10 +432,10 @@
     dialog.setAttribute('aria-labelledby','assistant-search-scope-title');
     const accounts=()=>_systemConfig?.accounts || [];
     const options=accounts().map(account=>`<option value="${esc(account.id)}">${esc(account.user)}${Number.isFinite(account.inbox)?' · '+esc(t('scopeInbox').replace('{0}',account.inbox)):''}</option>`).join('');
-    dialog.innerHTML=`<form><h2 id="assistant-search-scope-title" data-i18n="searchLoop.scopeTitle">${esc(t('scopeTitle'))}</h2><p class="question-message" data-i18n="searchLoop.scopeHelp">${esc(t('scopeHelp'))}</p><label class="question-field"><span data-i18n="searchLoop.scopeAccount">${esc(t('scopeAccount'))}</span><select required aria-label="${esc(t('scopeAccount'))}"><option value="">${esc(t('scopePlaceholder'))}</option>${options}</select></label><p class="assistant-search-open-error" role="alert" hidden></p><footer><button type="button" data-search-scope-all data-confirm>${esc(t('scopeAll'))}</button><button type="submit" data-search-scope-submit>${esc(t('scopeContinue'))}</button><button type="button" data-search-scope-cancel>${esc(t('cancel'))}</button></footer></form>`;
+    dialog.innerHTML=`<form><header class="dialog-dismiss-heading"><h2 id="assistant-search-scope-title" data-i18n="searchLoop.scopeTitle">${esc(t('scopeTitle'))}</h2><button type="button" data-search-scope-cancel aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p class="question-message" data-i18n="searchLoop.scopeHelp">${esc(t('scopeHelp'))}</p><label class="question-field"><span data-i18n="searchLoop.scopeAccount">${esc(t('scopeAccount'))}</span><select required aria-label="${esc(t('scopeAccount'))}"><option value="">${esc(t('scopePlaceholder'))}</option>${options}</select></label><p class="assistant-search-open-error" role="alert" hidden></p><footer><button type="button" data-search-scope-all data-confirm>${esc(t('scopeAll'))}</button><button type="submit" data-search-scope-submit>${esc(t('scopeContinue'))}</button><button type="button" data-search-scope-cancel>${esc(t('cancel'))}</button></footer></form>`;
     document.body.append(dialog);dialog.showModal();dialog.querySelector('[data-search-scope-all]').focus();
     dialog.addEventListener('close',()=>{if(scopeDialog===dialog)scopeDialog=null;dialog.remove();if(previous?.isConnected&&!document.querySelector('dialog[open]'))previous.focus({preventScroll:true});},{once:true});
-    dialog.querySelector('[data-search-scope-cancel]').onclick=()=>dialog.close();
+    dialog.querySelectorAll('[data-search-scope-cancel]').forEach(button=>button.onclick=()=>mailaiDismissDialog(dialog));
     dialog.querySelector('[data-search-scope-all]').onclick=()=>{
       dialog.close();
       window.mailaiProductivity.openSearch({query,mailbox:'inbox'},true);
@@ -323,5 +463,5 @@
     };
   }
 
-  window.mailaiAssistantSearch={chooseScope,reset,base,begin,idle,complete,restore,failed,clearReader,focusLatest};
+  window.mailaiAssistantSearch={chooseScope,reset,base,begin,idle,complete,restore,failed,clearReader,focusLatest,restoreList,completeReferences};
 })();

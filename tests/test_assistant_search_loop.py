@@ -75,9 +75,65 @@ def main():
         failed=assistant_search.create(conv,result['snapshot']);assistant_search.finish(failed['id'],db.add_assistant_message(conv,'assistant','失败',[]),'error')
         retry=assistant_search.prepare(failed['id'],conv,'retry')
         assert retry['criteria']==assistant_search.get(failed['id'])['criteria']
+        question = '帮我查找下方君发的邮件'
+        with patch.object(mail_assistant,'_ai_search_plan',side_effect=AssertionError('Field-only search must stay local')), \
+             patch.object(mail_assistant.client,'available',side_effect=AssertionError('Field-only results need no generated answer')):
+            exact = mail_assistant.ask(question, search_mode=True)
+            assert exact['search']['criteria']['sender'] == '方君'
+            assert exact['answer'] == '找到 45 封符合条件的已同步邮件。'
+            assert exact['search']['total_matches'] == 45 and len(exact['sources']) == 20
+            final = list(mail_assistant.ask_stream(question, search_mode=True))
+            assert ('delta', exact['answer']) in final
+        exact_run = assistant_search.create(conv, exact['search'])
+        exact_run = assistant_search.finish(exact_run['id'], db.add_assistant_message(conv, 'assistant', exact['answer'], exact['sources']))
+        assert assistant_search.public(exact_run)['total_matches'] == 45
+        assert 'exclude_results' not in assistant_search.public(exact_run)['actions']
+        with patch.object(mail_assistant,'_ai_search_plan',side_effect=AssertionError('Explicit filters must stay deterministic')):
+            def ask(question, previous=''):
+                return assistant.api_assistant_ask(AssistantRequest(question=question,conversation_id=conv,
+                    search_mode=bool(previous), search_run_id=previous))
+            for question in ['方君发了哪些邮件','能帮我找找方君发的邮件吗','另外，查一查方君发的邮件','from:方君']:
+                assert ask(question, exact_run['id'])['search']['total_matches']==45, question
+            narrowed = ask('只看有附件的呢？', exact_run['id'])['search']
+            assert narrowed['total_matches']==0 and narrowed['adjustment']=='refine_filters'
+            assert {item['field']:item['value'] for item in narrowed['conditions']}=={'sender':'方君','has_attachment':True}
+            assert assistant_search.prepare(narrowed['id'],conv,'undo')['criteria']==exact_run['criteria']
+            assert ask('这些邮件里只看有附件的',exact_run['id'])['search']['conditions']==narrowed['conditions']
+            week = ask('只看上周的', exact_run['id'])['search']
+            assert ask('把刚才找到的邮件列出来',exact_run['id'])['search']['total_matches']==45
+            shown = ask('把刚才找到的几封列出来',run['id'])
+            assert [row['id'] for row in shown['sources']]==run['source_ids'] and 'total_matches' not in shown['search']
+            assert {item['field'] for item in week['conditions']}=={'sender','after','before'}
+            assert ask('不限时间', week['id'])['search']['total_matches']==45
+            assert ask('帮我查一下李明发的所有邮件', narrowed['id'])['search']['total_matches']==1
+            assert ask('找一下主题包含风险的邮件')['search']['conditions']==[{'field':'subject','value':'风险'}]
+            for question in ['查找方君或李明发的邮件','查找不是方君发的邮件','发件人是方君或者李明']:
+                answer = ask(question)
+                assert answer['search']['clarification'] and 'total_matches' not in answer['search'],question
+            for question, everyone, expected in [
+                ('帮我在所有邮箱里找方君发的邮件',True,{'sender':'方君','mailbox':'all'}),
+                ('帮我在所有邮箱里找检索同事发来的邮件',True,{'sender':'检索同事','mailbox':'all'}),
+                ('找所有邮箱里的检索同事发来的邮件',True,{'sender':'检索同事','mailbox':'all'}),
+                ('找所有收件箱里的方君发来的邮件',True,{'sender':'方君','mailbox':'inbox'}),
+                ('我发给方君的所有邮件',False,{'recipient':'方君','mailbox':'sent'}),
+                ('看看草稿箱',False,{'mailbox':'drafts'}),
+            ]:
+                run_meta = ask(question)['search']
+                assert run_meta['handoff']=={'all_accounts':everyone,'criteria':expected},question
+                assert 'total_matches' not in run_meta
+                following = ask('只看有附件的',run_meta['id'])['search']
+                assert following['handoff']['all_accounts']==everyone and following['handoff']['criteria']=={**expected,'has_attachment':True}
+        rows = exact['sources']
+        tail = rows[-1]
+        middle, more = assistant_search.more_results(exact_run['id'], tail['date'], tail['id'])
+        assert more and len(middle) == 20
+        tail = middle[-1]
+        last, more = assistant_search.more_results(exact_run['id'], tail['date'], tail['id'])
+        ids = [row['id'] for row in [*rows, *middle, *last]]
+        assert not more and len(last) == 5 and len(set(ids)) == 45 and other not in ids
         with use({'ACCOUNT_ID':'another','DB_PATH':str(Path(folder)/'other.db')}):
             db.init_db()
-            try:assistant_search.get(run['id'])
+            try:assistant_search.more_results(exact_run['id'], tail['date'], tail['id'])
             except ValueError:pass
             else:raise AssertionError('Search state crossed accounts')
     print('PASS deterministic result rejection, date/keyword/sender changes, undo, safe confirmation, history/stream state, exact retry and account isolation')

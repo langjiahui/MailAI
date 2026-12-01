@@ -1,7 +1,7 @@
 /* Evidence-only progress, scoped to the current reading view and mailbox. */
 function renderConversationProgress(email) {
   if (['trash','spam','quarantine','draft'].includes(email.status)) return '';
-  return `<dialog id="conversation-progress-dialog" aria-label="会话进展" data-i18n-aria="ui.59cfae57ba5f"><header class="progress-dialog-header"><h2><span data-i18n="ui.59cfae57ba5f">会话进展</span></h2><button type="button" onclick="document.getElementById('conversation-progress-dialog').close()" aria-label="关闭会话进展" data-i18n-aria="ui.2a614de54490">✕</button></header><section id="conversation-progress" class="conversation-progress" tabindex="-1" aria-label="会话进展" data-email-id="${Number(email.id)}" data-account-id="${esc(activeMailAccount()?.id || '')}" data-i18n-aria="ui.59cfae57ba5f"><div class="progress-loading" role="status"><span data-i18n="ui.b4ae07e3e070">正在整理会话进展…</span></div></section></dialog>`;
+  return `<dialog id="conversation-progress-dialog" aria-label="会话进展" data-i18n-aria="ui.59cfae57ba5f"><header class="progress-dialog-header"><h2><span data-i18n="ui.59cfae57ba5f">会话进展</span></h2><button type="button" onclick="mailaiDismissDialog(this.closest('dialog'))" aria-label="关闭会话进展" data-i18n-aria="ui.2a614de54490" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><section id="conversation-progress" class="conversation-progress" tabindex="-1" aria-label="会话进展" data-email-id="${Number(email.id)}" data-account-id="${esc(activeMailAccount()?.id || '')}" data-i18n-aria="ui.59cfae57ba5f"><div class="progress-loading" role="status"><span data-i18n="ui.b4ae07e3e070">正在整理会话进展…</span></div></section></dialog>`;
 
 }
 

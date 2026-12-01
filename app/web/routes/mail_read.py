@@ -116,6 +116,17 @@ def api_search_emails(q: str = "", limit: int = 1000, offset: int = 0, folder: s
     return emails
 
 
+@router.get('/api/mailbox/references')
+def api_mailbox_references(ids: list[int] = Query(min_length=1, max_length=100)):
+    with db.conn() as connection:
+        rows = connection.execute(
+            f"SELECT {db.EMAIL_LIST_COLUMNS} FROM emails WHERE remote_missing=0 "
+            f"AND id IN ({','.join('?' for _ in ids)}) ORDER BY date DESC,id DESC", ids)
+        items = db._decode_rows(rows.fetchall(), connection)
+    annotate_list_identities(items)
+    return items
+
+
 @router.get("/api/attachments")
 def api_attachments(limit: int = 500, offset: int = 0, q: str = "", kind: str = "all"):
     if kind not in ('all', 'pdf', 'sheet', 'document', 'image', 'archive', 'other'):

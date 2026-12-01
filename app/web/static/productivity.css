@@ -285,13 +285,6 @@
   font: inherit;
   cursor: pointer;
 }
-.compose-card.productivity-expanded {
-  position: fixed !important;
-  inset: 16px !important;
-  max-width: none !important;
-  width: auto !important;
-  height: calc(100dvh - 32px) !important;
-}
 .productivity-compose-button {
   font-size: 12px;
   padding: 5px 9px;
@@ -598,17 +591,95 @@ html[data-theme] body .productivity-tabs button[aria-selected=true] { color:var(
 .attachment-compare-action:hover { color:var(--desk-accent); background:var(--desk-selected); }
 .productivity-compose-window-actions { margin-left:auto; display:flex; gap:5px; align-items:center; }
 html[data-theme] body .productivity-compose-window-actions .productivity-compose-button { font-size:12px; margin:0; min-height:30px; padding:5px 10px; }
-html[data-theme] body .compose-modal>.compose-card.productivity-expanded { inset:12px!important; width:auto!important; height:calc(calc(100dvh / var(--fz,1)) - 24px)!important; max-height:none; translate:none!important; border-radius:12px; }
-html[data-theme] body .compose-card.productivity-expanded>.compose-editor { min-height:0; flex:1; padding:24px 32px; }
-html[data-theme] body .compose-card.productivity-expanded>header { padding:14px 24px; }
-/* Expanded writing has a deliberate right column instead of a floating overlay. */
-@media(min-width:1100px) {
- html[data-theme] body .compose-modal:has(>.productivity-expanded)>.compose-ai-panel { inset:80px 24px 84px auto!important; width:360px!important; height:auto!important; border-radius:10px; box-shadow:none; border:1px solid var(--desk-line); animation:none; }
- html[data-theme] body .compose-modal:has(>.productivity-expanded):has(>.compose-ai-panel:not(.hidden))>.compose-card>:is(.compose-fields,.compose-toolbar,.compose-attachments,.compose-preflight,.compose-attachment-hint,.compose-editor,#contact-suggestions) { margin-right:384px!important; }
- html[data-theme] body .compose-modal:has(>.productivity-expanded):has(>.compose-ai-panel:not(.hidden)) .compose-edge-tools { right:400px; }
+/* The editor and assistant share a row measured in the actual, zoomed workspace. */
+html[data-theme] body .compose-modal:not(.hidden):has(>.compose-card.productivity-expanded) {
+  --compose-expanded-gutter:clamp(8px,1vw,16px);
+  container:expanded-compose / inline-size;
+  grid-template:minmax(0,1fr) / minmax(0,1fr) auto;
+  place-items:stretch;
+  align-content:stretch;
+  justify-content:stretch;
+  gap:0;
+  padding:var(--compose-expanded-gutter);
 }
-@media(max-width:1099px) {
- html[data-theme] body .compose-modal:has(>.productivity-expanded)>.compose-ai-panel { inset:80px 24px 84px!important; width:auto!important; height:auto!important; box-shadow:0 14px 40px #0002; border:1px solid var(--desk-line); border-radius:12px; }
+html.macos-native-window:not(.macos-native-fullscreen)[data-theme] body .compose-modal:not(.hidden):has(>.compose-card.productivity-expanded) {
+  padding-top:max(var(--compose-expanded-gutter),calc(48px / var(--fz,1)));
+}
+html[data-theme] body .compose-modal:has(>.compose-card.productivity-expanded)>.compose-card {
+  grid-area:1 / 1;
+  width:auto;
+  height:auto;
+  min-width:0;
+  min-height:0;
+  max-width:none;
+  max-height:none;
+  border-radius:14px;
+  translate:none!important;
+}
+html[data-theme] body .compose-card.productivity-expanded>:is(header,footer) { padding-block:10px; }
+html[data-theme] body .compose-card.productivity-expanded .compose-fields :is(input,summary) { padding-block:8px; }
+html[data-theme] body .compose-card.productivity-expanded .compose-from-picker { padding-block:5px; }
+html[data-theme] body .compose-card.productivity-expanded #compose-from { min-width:0; }
+html[data-theme] body .compose-card.productivity-expanded>.compose-editor { padding:20px clamp(16px,2vw,32px); }
+html[data-theme] body .compose-modal:has(>.compose-card.productivity-expanded)>#compose-ai-panel {
+  grid-area:1 / 1;
+  position:relative;
+  inset:auto;
+  width:auto;
+  height:auto;
+  min-width:0;
+  min-height:0;
+  max-height:none;
+  margin:8px;
+  border:1px solid var(--desk-line);
+  border-radius:14px;
+  box-shadow:0 12px 32px #0002;
+  animation:none;
+  transition:opacity 180ms ease-out;
+}
+@container expanded-compose (min-width:940px) {
+  html[data-theme] body .compose-modal:has(>#compose-ai-panel:not(.hidden))>.compose-card.productivity-expanded {
+    border-inline-end:0!important;
+    border-radius:14px 0 0 14px;
+    box-shadow:none!important;
+  }
+  html[data-theme] body .compose-modal:has(>.compose-card.productivity-expanded)>#compose-ai-panel {
+    grid-column:2;
+    width:clamp(320px,28cqw,392px);
+    margin:0;
+    border-radius:0 14px 14px 0;
+    box-shadow:none;
+  }
+}
+.compose-ai-panel-head .compose-ai-expanded-title { display:none; }
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel :is(.compose-ai-kicker,#compose-ai-scene-title) { display:none; }
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-expanded-title {
+  display:block;
+  color:var(--draft-ink);
+  font-size:15px;
+  margin:0;
+}
+html[data-theme] body .compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-panel-head {
+  padding:12px 16px;
+}
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-avatar { width:36px; height:36px; flex-basis:36px; }
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-scroll {
+  padding:16px;
+  scrollbar-width:thin;
+}
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-scroll::-webkit-scrollbar { display:initial; width:6px; }
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-scroll>* { flex-shrink:0; }
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-quick-actions { flex-wrap:wrap; }
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-generate { min-height:36px; }
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .work-compose { margin-top:3px; padding:12px 0 0; }
+.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-privacy {
+  order:1;
+  margin:0;
+  color:var(--draft-muted);
+  font-size:10px;
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme] body .compose-modal:has(>.compose-card.productivity-expanded)>#compose-ai-panel { transition:none; }
 }
 @media(max-width:600px) {
  :is(.productivity-body,.usage-dialog-body) { padding:16px; }
@@ -616,11 +687,7 @@ html[data-theme] body .compose-card.productivity-expanded>header { padding:14px 
  .productivity-dialog .productivity-grid { grid-template-columns:1fr; }
  .productivity-search-line { flex-wrap:wrap; }
  .productivity-search-line input { flex-basis:100%; }
- html[data-theme] body .compose-modal:has(>.productivity-expanded)>.compose-ai-panel { inset:68px 12px 72px!important; }
 }
-html[data-theme] body .compose-modal:has(>.compose-card.productivity-expanded) { grid-template-columns:none!important; }
-html[data-theme] body .compose-modal:has(>.compose-card.productivity-expanded)>#compose-ai-panel:not(.hidden) { position:fixed!important; max-height:none!important; }
-@media(min-width:1100px) { html[data-theme] body .compose-modal:has(>.productivity-expanded):has(>.compose-ai-panel:not(.hidden)) .compose-edge-tools { right:24px; } }
 .compose-toolbar [hidden] { display:none!important; }
 
 .productivity-diff { margin-top:14px; border:1px solid var(--desk-line); border-radius:10px; overflow:hidden; }

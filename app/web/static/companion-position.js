@@ -7,9 +7,71 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const contact=document.createElement('span');contact.className='companion-edge-contact';contact.setAttribute('aria-hidden','true');root.append(contact);
   const poseNodes=[...orb.querySelectorAll('.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail')];
+  let noticeFrame = 0;
+  const localNotices = new Set();
+  const systemNotices = new Set();
+
+  function positionNotices() {
+    noticeFrame = 0;
+    const anchorVisible = !document.body.classList.contains('security-flyout-open') &&
+      getComputedStyle(orb).visibility === 'visible' && orb.getClientRects().length;
+    const notices = [...localNotices, ...systemNotices].filter(notice => {
+      const visible = anchorVisible && notice.offsetHeight && getComputedStyle(notice).visibility === 'visible';
+      notice.toggleAttribute('data-companion-anchored', Boolean(visible));
+      if (!visible) notice.style.removeProperty('inset');
+      return visible;
+    });
+    if (!notices.length) return;
+
+    const {scale, box} = geometry();
+    const margin = 12;
+    const gap = 12 * scale;
+    const topLimit = Math.max(margin, (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + 8);
+    const bottomLimit = innerHeight - margin;
+    let above = box.top - gap;
+    let below = box.bottom + gap;
+    const placements = notices.map(notice => {
+      const width = notice.offsetWidth * scale;
+      const height = notice.offsetHeight * scale;
+      const useAbove = above - height >= topLimit ||
+        (below + height > bottomLimit && above - topLimit > bottomLimit - below);
+      const x = Math.max(margin, Math.min(innerWidth - margin - width, (box.left + box.right - width) / 2));
+      const y = Math.max(topLimit, Math.min(bottomLimit - height, useAbove ? above - height : below));
+      if (useAbove) above = y - gap;
+      else below = y + height + gap;
+      const origin = localNotices.has(notice) ? notice.offsetParent.getBoundingClientRect() : {left:0, top:0};
+      return {notice, inset:`${(y - origin.top) / scale}px auto auto ${(x - origin.left) / scale}px`};
+    });
+    for (const {notice, inset} of placements) notice.style.inset = inset;
+    if (snapAnimations.length) scheduleNotices();
+  }
+
+  function scheduleNotices() {
+    if (!noticeFrame) noticeFrame = requestAnimationFrame(positionNotices);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const resize = new ResizeObserver(scheduleNotices);
+    const visibility = new MutationObserver(scheduleNotices);
+    for (const selector of ['#assistant-nudge', '#companion-update', '#reading-assistant-tip',
+      '.companion-life-bubble', '#companion-caption', '#toast', '#workspace-notice']) {
+      const notice = document.querySelector(selector);
+      if (!notice) continue;
+      (root.contains(notice) ? localNotices : systemNotices).add(notice);
+      resize.observe(notice);
+      visibility.observe(notice, {attributes:true, attributeFilter:['class','hidden']});
+    }
+    for (const node of [root, document.body])
+      visibility.observe(node, {attributes:true, attributeFilter:['class']});
+    for (const event of ['pointerenter','pointerleave','focus','blur'])
+      orb.addEventListener(event, scheduleNotices);
+    scheduleNotices();
+  }, {once:true});
+
   const stopSnap=()=>{
     clearTimeout(settleTimer);snapAnimations.forEach(a=>a.cancel());snapAnimations=[];
     root.classList.remove('companion-snapping');
+    scheduleNotices();
   };
   const stopRelease=()=>{
     clearTimeout(releaseTimer);releaseAnimations.forEach(a=>a.cancel());releaseAnimations=[];
@@ -175,6 +237,7 @@
       drag.moved=true;undock();
     }
     drag.position=place(drag.left+dx,drag.top+dy);
+    scheduleNotices();
   });
   orb.addEventListener('pointerup',event=>{if(event.pointerId===drag?.id)finish(true);});
   orb.addEventListener('pointercancel',event=>{if(event.pointerId===drag?.id)finish(false);});

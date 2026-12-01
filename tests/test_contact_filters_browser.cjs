@@ -20,7 +20,7 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
         ['filter-a@example.test','陈晓','示例科技','研发部','项目组'],
         ['filter-b@example.test','李明','示例科技','产品部','项目组、负责人'],
         ['filter-c@example.test','王静','示例服务','运营部','负责人']]) {
-        await api('/api/mail/contacts',post({email,name,company,group_name:email==='filter-b@example.test'?'原分组':'',profile:{department,directory_tags:labels}}));
+        await api('/api/mail/contacts',post({email,name,company,favorite:email==='filter-a@example.test',group_name:email==='filter-b@example.test'?'原分组':'',profile:{department,directory_tags:labels}}));
       }
       await api('/api/mail/contact-tags',post({name:'项目A'}));
       await api('/api/mail/contact-tags',post({name:'客户'}));
@@ -39,6 +39,25 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     const rows=page.locator('#contact-center-list .contact-center-item');
     const initialCount=await rows.count();
     assert.equal(await rows.first().locator('.contact-row-actions button').count(),3,'rows keep only compose/edit/remove');
+    await page.evaluate(()=>document.fonts.ready);
+    const dialog=page.locator('.contact-center-card');
+    const filters=page.locator('#contact-center-filters');
+    const initialBounds=await dialog.boundingBox();
+    const initialFilterBounds=await filters.boundingBox();
+    const assertStableDialog=async()=>{
+      assert.deepEqual(await dialog.boundingBox(),initialBounds,'Filtering keeps the contact dialog in place');
+      const bounds=await filters.boundingBox();
+      for(const key of ['x','y','width','height']) {
+        assert(Math.abs(bounds[key]-initialFilterBounds[key])<1,'Filtering keeps the tabs under the pointer');
+      }
+    };
+    await filters.locator('[data-contact-filter="favorite"]').click();
+    await page.waitForFunction(()=>document.querySelectorAll('#contact-center-list .contact-center-item').length===2);
+    assert.equal(await rows.locator('[data-favorite="1"]').count(),2);
+    await assertStableDialog();
+    await filters.locator('[data-contact-filter="all"]').click();
+    await page.waitForFunction(count=>document.querySelectorAll('#contact-center-list .contact-center-item').length===count,initialCount);
+    await assertStableDialog();
     const tagMenu=page.locator('[data-tag-menu]');
     await tagMenu.locator('summary').click();
     await tagMenu.locator('input[value="personal:项目A"]').check();
@@ -53,6 +72,7 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     await page.locator('[data-more-menu]>summary').click();
     await page.locator('#directory-department-filter').selectOption('产品部');
     await page.getByText('没有符合筛选条件的联系人',{exact:true}).waitFor();
+    await assertStableDialog();
     await page.locator('[data-more-menu] [data-filter-done]').click();
     await page.locator('[data-clear-kind="department"]').click();
     await page.waitForFunction(()=>document.querySelectorAll('#contact-center-list .contact-center-item').length===1);

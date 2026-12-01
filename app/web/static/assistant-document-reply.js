@@ -2,7 +2,7 @@
 (() => {
   const dialog = document.createElement('dialog');
   dialog.id = 'assistant-document-reply';
-  dialog.innerHTML = `<div class="document-reply-head"><div><small><span data-i18n="ui.7165ec51a3ce">小邮 · 填写附件并回复</span></small><h2><span data-i18n="ui.969c4b6fcc3b">准备回复</span></h2></div><button type="button" data-document-close aria-label="关闭" data-i18n-aria="ui.3fd47edce45b">×</button></div>
+  dialog.innerHTML = `<div class="document-reply-head"><div><small><span data-i18n="ui.7165ec51a3ce">小邮 · 填写附件并回复</span></small><h2><span data-i18n="ui.969c4b6fcc3b">准备回复</span></h2></div><button type="button" data-document-close aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></div>
     <p class="document-reply-source"></p><div class="document-reply-content"></div><p class="document-reply-status" role="status"></p>
     <div class="document-reply-foot"><button type="button" data-document-back class="hidden"><span data-i18n="ui.5c3c58817d5b">返回选附件</span></button><button type="button" data-document-next><span data-i18n="ui.3f6f2c133c9f">识别待填字段</span></button></div>`;
   document.body.append(dialog);
@@ -12,7 +12,7 @@
   const back = dialog.querySelector('[data-document-back]');
   let context = null;
 
-  function close() { dialog.close(); }
+  function close() { mailaiDismissDialog(dialog); }
   dialog.querySelector('[data-document-close]').onclick = close;
   dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;

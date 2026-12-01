@@ -52,7 +52,6 @@ html[data-theme="dark"] .compose-ai-tools .compose-perch:hover { background:#305
 .mail-assistant .assistant-orb { touch-action:none; user-select:none; -webkit-user-select:none; }
 body.companion-dragging,body.companion-dragging .mail-assistant .assistant-orb { cursor:grabbing; user-select:none; -webkit-user-select:none; }
 body.companion-dragging #assistant-orb .mail-companion * { animation-play-state:paused!important; }
-body.companion-dragging #assistant-orb :is(.companion-caption,.companion-life-bubble) { visibility:hidden; }
 .mail-assistant[data-pet-edge-x="left"] :is(.companion-caption,.companion-life-bubble,.assistant-nudge) { left:0; right:auto; }
 .mail-assistant[data-pet-edge-y="top"] :is(.companion-caption,.companion-life-bubble,.assistant-nudge) { top:calc(100% + 8px); bottom:auto; }
 .companion-art { display:block; width:80px; height:80px; pointer-events:none; }
@@ -113,6 +112,15 @@ body.companion-working .compose-perch .mail-companion { animation:none; transfor
 .assistant-orb:has(.companion-life-bubble:not([hidden])) .companion-caption { visibility:hidden; }
 html[data-theme="dark"] .companion-life-bubble { background:#243a32; border-color:#456253; color:#e3f2e9; }
 body.companion-paused .companion-life-bubble { display:none; }
+#mail-assistant [data-companion-anchored] {
+  max-width:min(var(--companion-notice-width,260px),calc((100vw - 24px) / var(--fz,1)));
+  overflow-wrap:anywhere;
+}
+#mail-assistant .companion-caption { --companion-notice-width:220px; }
+#mail-assistant .companion-life-bubble { --companion-notice-width:240px; }
+#mail-assistant .companion-update { --companion-notice-width:236px; }
+#mail-assistant #reading-assistant-tip { --companion-notice-width:235px; }
+#workspace-notice[data-companion-anchored] { width:max-content; translate:none; }
 
 /* The resting rig uses real toe/wing/body/tail contact points at the viewport
    edge. The letter and hand share their shoulder even in hanging poses. */

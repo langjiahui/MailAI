@@ -652,7 +652,7 @@ function renderSemanticProgress(stats) {
     // 首个批次返回前都在下载/加载模型，无法预估进度，用滚动条示意
     wrap.classList.remove('determinate');
     fill.style.width = '';
-    mailaiBindUI(status, "textContent", () => (mailaiT('semantic.downloading') || '正在下载模型（约 100MB，仅首次）…'));
+    mailaiBindUI(status, "textContent", () => (mailaiT('semantic.downloading') || '正在准备本地模型，首次使用需下载…'));
   }
   return true;
 }
@@ -718,7 +718,8 @@ async function loadSemanticStatus() {
     toggle.checked = !!prefs.semantic_enabled;
     const formatSemanticStatus = () => {
       if (!stats.indexed) return mailaiT('semantic.notIndexed') || '尚未建立索引';
-      let text = (mailaiT('semantic.indexed') || '已索引 {n} 封邮件').replace('{n}', stats.indexed);
+      if (!prefs.semantic_enabled) return mailaiT('ui.f95ea7f4c063') || '未启用';
+      let text = (mailaiT('semantic.indexed') || '可按大意查找 {n} 封邮件').replace('{n}', stats.indexed);
       const files = Number(stats.attachment_files || 0);
       const threads = Number(stats.thread_chunks || 0);
       if (files && threads) {
@@ -728,7 +729,7 @@ async function loadSemanticStatus() {
       } else if (threads) {
         text += (mailaiT('semantic.withThreads') || '（含 {t} 段会话）').replace('{t}', threads);
       }
-      if (stats.last_indexed_at) text += ` · ${String(stats.last_indexed_at).slice(0, 16)}`;
+      if (stats.last_indexed_at) text += ` · ${String(stats.last_indexed_at).slice(0, 16).replace('T', ' ')}`;
       return text;
     };
     mailaiBindUI(status, "textContent", formatSemanticStatus);
@@ -1085,8 +1086,8 @@ function initializeWorkspace() {
   });
   document.body.insertAdjacentHTML('beforeend', `<div id="workspace-notice" class="workspace-notice hidden" role="status" aria-live="polite"></div>
     <div id="task-center-backdrop" class="task-center-backdrop hidden"></div>
-    <section id="task-center" class="task-center hidden" role="dialog" aria-modal="true" aria-labelledby="task-center-title"><header><div class="task-center-heading"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><div><h2 id="task-center-title" data-i18n="task.title">任务与发件箱</h2><p data-i18n="task.subtitle">只展示进行中或需要你处理的事项</p></div></div><button type="button" id="close-task-center" aria-label="关闭任务与发件箱" data-i18n-aria="task.close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header><label class="task-account-picker"><span data-i18n="ui.c0b982db77ae">查看邮箱</span><select id="task-center-account" aria-label="任务与发件箱所属邮箱" data-i18n-aria="ui.4dbe539ef7cc"></select></label><div id="task-center-list"><div class="task-loading"><i></i><span data-i18n="task.loading">正在读取任务状态…</span></div></div></section>
-    <dialog id="reminder-dialog"><form method="dialog"><h3 data-i18n="task.remindTitle">稍后提醒</h3><label><span data-i18n="task.remindTime">提醒时间</span> <input type="datetime-local" id="reminder-time" required></label><p><button value="cancel" data-i18n="common.cancel">取消</button><button type="button" id="save-reminder" data-i18n="task.remindSave">保存提醒</button></p></form></dialog>`);
+    <section id="task-center" class="task-center hidden" role="dialog" aria-modal="true" aria-labelledby="task-center-title"><header><div class="task-center-heading"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><div><h2 id="task-center-title" data-i18n="task.title">任务与发件箱</h2><p data-i18n="task.subtitle">只展示进行中或需要你处理的事项</p></div></div><button type="button" id="close-task-center" aria-label="关闭任务与发件箱" data-i18n-aria="task.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><label class="task-account-picker"><span data-i18n="ui.c0b982db77ae">查看邮箱</span><select id="task-center-account" aria-label="任务与发件箱所属邮箱" data-i18n-aria="ui.4dbe539ef7cc"></select></label><div id="task-center-list"><div class="task-loading"><i></i><span data-i18n="task.loading">正在读取任务状态…</span></div></div></section>
+    <dialog id="reminder-dialog"><form method="dialog"><header class="dialog-dismiss-heading"><h3 data-i18n="task.remindTitle">稍后提醒</h3><button value="cancel" formnovalidate aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><label><span data-i18n="task.remindTime">提醒时间</span> <input type="datetime-local" autofocus id="reminder-time" required></label><p><button value="cancel" data-i18n="common.cancel">取消</button><button type="button" id="save-reminder" data-i18n="task.remindSave">保存提醒</button></p></form></dialog>`);
   const listHeader = document.querySelector('.list-header');
   listHeader.insertAdjacentHTML('afterend', `<div class="list-workspace-tools"><button id="btn-filter-panel" aria-expanded="false" aria-controls="workspace-filters" data-i18n="filter.toggle">筛选</button><div id="filter-chips"></div><button id="btn-task-center" aria-expanded="false" aria-controls="task-center" data-i18n="task.title">任务与发件箱</button></div>`);
   const filters = document.querySelector('.mail-filter-group');
@@ -1207,8 +1208,9 @@ function initializeWorkspace() {
     document.getElementById('filter-unread').checked = Boolean(currentFilter.unread);
     document.getElementById('filter-domain').value = currentFilter.domain; document.getElementById('filter-attachments').checked = currentFilter.attachments;
     document.getElementById('global-search').value = currentFilter.search;
+    const projection = mailSearchState.revision === searchRevision ? mailSearchState.projection : null;
     searchResults = null; advanceMailSearchRevision();
-    if (currentFilter.search) runGlobalSearch();
+    if (currentFilter.search) runGlobalSearch({projection});
     else applySidebarFilter(key === 'days');
     updateFilterChips();
   };
@@ -1270,7 +1272,7 @@ function initializeWorkspace() {
     try {
       const prefs = await api('/api/preferences', {accountId});
       await api('/api/preferences', {accountId, method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...prefs, semantic_enabled:enabledValue})});
-      toast(enabledValue ? (mailaiT('semantic.enabledToast') || '已启用语义检索') : (mailaiT('semantic.disabledToast') || '已关闭语义检索'), 'success');
+      toast(enabledValue ? (mailaiT('semantic.enabledToast') || '已开启。小邮可以按大意查找已建立索引的邮件。') : (mailaiT('semantic.disabledToast') || '已关闭语义检索'), 'success');
       loadSemanticStatus();
     } catch (error) {
       event.target.checked = !enabledValue;
@@ -1415,7 +1417,7 @@ function initializeWorkspace() {
     if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !document.getElementById('task-center').classList.contains('hidden')) closeTaskCenter();
     if (event.key === 'Tab') {
       if (document.querySelector('dialog[open]')) return; // Native modal dialogs own their focus trap.
-      const dialog = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].reverse().find(node => node.getClientRects().length);
+      const dialog = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].reverse().find(node => !node.closest('.hidden,[inert]') && node.getClientRects().length);
       if (!dialog) return;
       const focus = [...dialog.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(node => !node.disabled && node.getClientRects().length);
       const first = focus[0], last = focus.at(-1);
