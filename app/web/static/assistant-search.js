@@ -1,4 +1,29 @@
 /* Search follow-through: reliable refinements, visible conditions and reader return. */
+function startSearchInAssistant() {
+  const query = String(currentFilter.search || '').trim();
+  if (!query) return;
+  if (assistantController) {
+    openAssistant();
+    toast(mailaiText('小邮正在处理其他问题，完成后可再次点击帮你查找'), 'info');
+    return;
+  }
+  if (unifiedMailbox) {
+    window.mailaiAssistantSearch?.chooseScope(query);
+    return;
+  }
+  // A fresh, read-only mailbox search must not inherit a selected-message pin,
+  // a filtered empty list, old attachments, or a previous action conversation.
+  resetAssistantConversation({focus:false});
+  assistantPinnedScope = null; assistantScopeKey = ''; assistantSearchMode = true;
+  document.getElementById('assistant-scope').value = 'account';
+  updateAssistantScopeControl();
+  const input = document.getElementById('assistant-input');
+  input.value = query; resizeAssistantInput();
+  openAssistant();
+  askAssistant(query, null, [], [], false, {searchMode:true});
+  if (assistantController) { input.value=''; resizeAssistantInput(); }
+}
+
 (() => {
   const runs=new Map(), messages=new Map();
   let latest='', reader=null, failedNode=null, opening=null;

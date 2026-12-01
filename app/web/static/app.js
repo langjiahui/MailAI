@@ -1108,7 +1108,8 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       else if (event.type === 'search') { searchMeta=event.search; thinking.dataset.searchRunId=searchMeta.id; }
       else if (event.type === 'sources') {
         sources = event.sources || [];
-        if (sources.length && !searchMeta?.presentation) mailaiBindUI(document.getElementById('assistant-scope-note'), "textContent", () => ((mailaiT('asst.runScope') || '{scope} · 本次分析 {count} 封（每次最多 20 封）').replace('{scope}', scope).replace('{count}', sources.length)));
+        if (searchMeta?.presentation) return;
+        if (sources.length) mailaiBindUI(document.getElementById('assistant-scope-note'), "textContent", () => ((mailaiT('asst.runScope') || '{scope} · 本次分析 {count} 封（每次最多 20 封）').replace('{scope}', scope).replace('{count}', sources.length)));
       } else if (event.type === 'delta') {
         const firstDelta = !answer.trim();
         answer += event.content || '';
@@ -9559,7 +9560,7 @@ document.addEventListener('keydown', event => {
 });
 
 function advanceMailSearchRevision(delivery) {
-  window.mailaiMailboxStore?.cancelAssistantQuery?.();
+  globalThis.mailaiMailboxStore?.cancelAssistantQuery?.();
   globalThis.mailaiAssistantSearch?.clearFilterFeedback(delivery);
   mailSearchController?.abort();
   mailSearchController = null;
@@ -9568,31 +9569,6 @@ function advanceMailSearchRevision(delivery) {
 }
 
 window.mailaiGetSearchInterpretation = () => mailSearchState.revision === searchRevision && currentFilter.search ? mailSearchState.parsed : null;
-
-function startSearchInAssistant() {
-  const query = String(currentFilter.search || '').trim();
-  if (!query) return;
-  if (assistantController) {
-    openAssistant();
-    toast(mailaiText('小邮正在处理其他问题，完成后可再次点击帮你查找'), 'info');
-    return;
-  }
-  if (unifiedMailbox) {
-    window.mailaiAssistantSearch?.chooseScope(query);
-    return;
-  }
-  // A fresh, read-only mailbox search must not inherit a selected-message pin,
-  // a filtered empty list, old attachments, or a previous action conversation.
-  resetAssistantConversation({focus:false});
-  assistantPinnedScope = null; assistantScopeKey = ''; assistantSearchMode = true;
-  document.getElementById('assistant-scope').value = 'account';
-  updateAssistantScopeControl();
-  const input = document.getElementById('assistant-input');
-  input.value = query; resizeAssistantInput();
-  openAssistant();
-  askAssistant(query, null, [], [], false, {searchMode:true});
-  if (assistantController) { input.value=''; resizeAssistantInput(); }
-}
 
 function runGlobalSearch(options = {}) {
   const query = document.getElementById('global-search').value.trim();

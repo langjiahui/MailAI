@@ -66,7 +66,7 @@ const fs = require('node:fs');
     await page.locator('#btn-fetch-all').click();
     assert.equal(await page.locator('#fetch-all-confirm').isVisible(), true);
     assert.match(await page.locator('#fetch-all-confirm').innerText(), /最早的邮件/);
-    await page.locator('[data-close-history-sync]').click();
+    await page.locator('[data-close-history-sync][data-dialog-close]').click();
     assert.equal(await page.locator('#fetch-all-confirm').isVisible(), false);
     pass('历史载入状态与轻量操作同排，主次清晰且具备可访问名称');
     await shot('home');

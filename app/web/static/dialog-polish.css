@@ -412,6 +412,7 @@ html[data-theme] body #compose-preview-modal>section>footer>button:hover { backg
     outline:2px solid var(--desk-accent,var(--primary)) !important;
     outline-offset:2px;
   }
+  button[data-dialog-close]:active:enabled { opacity:.78 !important; }
   button[data-dialog-close]:disabled { cursor:default; }
   @media (hover:hover) {
     button[data-dialog-close]:hover:enabled {

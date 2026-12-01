@@ -1,5 +1,12 @@
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
+  "searchLoop.invalidDates": ["开始日期不能晚于结束日期。", "The start date must be on or before the end date."],
+  "searchLoop.invalidDays": ["请输入 1 至 3660 天以内的时间范围。", "Enter a time range from 1 to 3,660 days."],
+  "searchLoop.invalidMonth": ["月份无效，请核对年月。", "Invalid month. Check the year and month."],
+  "searchLoop.invalidDate": ["日期不存在，请核对年月日。", "Invalid date. Check the year, month and day."],
+  "searchLoop.rangeUnit": ["请用天数或周数指定时间范围。", "Enter a time range in days or weeks."],
+  "searchLoop.selectSet": ["请先选择一组已筛选的邮件", "Select a filtered set of messages first."],
+  "searchLoop.summaryProgress": ["正在汇总邮件（{1}/{3}）", "Summarizing messages ({1}/{3})"],
   "rail.navigation": ["邮箱快捷导航", "Mailbox shortcuts"],
   "rail.customCategories": ["自定义分类", "Custom categories"],
   "rail.labelsUnavailable": ["请在收件箱或其他邮件文件夹中使用自定义分类。", "Use custom categories from the inbox or another mail folder."],

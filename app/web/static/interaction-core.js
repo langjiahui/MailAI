@@ -65,7 +65,7 @@ document.addEventListener('submit', event => {
   let activeDialog = null;
   window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, value, label = title, maxLength = 200}) => {
     // A repeated click must not open another confirmation for the same action.
-    if (activeDialog) return Promise.resolve(value === undefined ? false : null);
+    if (activeDialog?.open) return Promise.resolve(value === undefined ? false : null);
     const previous = document.activeElement;
     const dialog = document.createElement('dialog');
     dialog.className = 'mailai-question';
@@ -89,8 +89,9 @@ document.addEventListener('submit', event => {
       dialog.querySelector('form').onsubmit = e => { e.preventDefault(); result = value === undefined ? true : input.value; mailaiDismissDialog(dialog); };
       dialog.querySelector('[data-cancel]').onclick = dialog.querySelector('[data-question-close]').onclick = () => mailaiDismissDialog(dialog);
       dialog.addEventListener('close', () => {
-        activeDialog = null; dialog.remove();
-        if (previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
+        if (activeDialog === dialog) activeDialog = null;
+        dialog.remove();
+        if (!activeDialog && previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
         resolve(result);
       }, {once:true});
     });

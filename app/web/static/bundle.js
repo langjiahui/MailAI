@@ -1605,6 +1605,13 @@ if (typeof document !== 'undefined') {
 /* ---- i18n-catalog.js ---- */
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
+  "searchLoop.invalidDates": ["开始日期不能晚于结束日期。", "The start date must be on or before the end date."],
+  "searchLoop.invalidDays": ["请输入 1 至 3660 天以内的时间范围。", "Enter a time range from 1 to 3,660 days."],
+  "searchLoop.invalidMonth": ["月份无效，请核对年月。", "Invalid month. Check the year and month."],
+  "searchLoop.invalidDate": ["日期不存在，请核对年月日。", "Invalid date. Check the year, month and day."],
+  "searchLoop.rangeUnit": ["请用天数或周数指定时间范围。", "Enter a time range in days or weeks."],
+  "searchLoop.selectSet": ["请先选择一组已筛选的邮件", "Select a filtered set of messages first."],
+  "searchLoop.summaryProgress": ["正在汇总邮件（{1}/{3}）", "Summarizing messages ({1}/{3})"],
   "rail.navigation": ["邮箱快捷导航", "Mailbox shortcuts"],
   "rail.customCategories": ["自定义分类", "Custom categories"],
   "rail.labelsUnavailable": ["请在收件箱或其他邮件文件夹中使用自定义分类。", "Use custom categories from the inbox or another mail folder."],
@@ -20242,7 +20249,7 @@ document.addEventListener('submit', event => {
   let activeDialog = null;
   window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, value, label = title, maxLength = 200}) => {
     // A repeated click must not open another confirmation for the same action.
-    if (activeDialog) return Promise.resolve(value === undefined ? false : null);
+    if (activeDialog?.open) return Promise.resolve(value === undefined ? false : null);
     const previous = document.activeElement;
     const dialog = document.createElement('dialog');
     dialog.className = 'mailai-question';
@@ -20266,8 +20273,9 @@ document.addEventListener('submit', event => {
       dialog.querySelector('form').onsubmit = e => { e.preventDefault(); result = value === undefined ? true : input.value; mailaiDismissDialog(dialog); };
       dialog.querySelector('[data-cancel]').onclick = dialog.querySelector('[data-question-close]').onclick = () => mailaiDismissDialog(dialog);
       dialog.addEventListener('close', () => {
-        activeDialog = null; dialog.remove();
-        if (previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
+        if (activeDialog === dialog) activeDialog = null;
+        dialog.remove();
+        if (!activeDialog && previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
         resolve(result);
       }, {once:true});
     });
@@ -21689,7 +21697,8 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       else if (event.type === 'search') { searchMeta=event.search; thinking.dataset.searchRunId=searchMeta.id; }
       else if (event.type === 'sources') {
         sources = event.sources || [];
-        if (sources.length && !searchMeta?.presentation) mailaiBindUI(document.getElementById('assistant-scope-note'), "textContent", () => ((mailaiT('asst.runScope') || '{scope} · 本次分析 {count} 封（每次最多 20 封）').replace('{scope}', scope).replace('{count}', sources.length)));
+        if (searchMeta?.presentation) return;
+        if (sources.length) mailaiBindUI(document.getElementById('assistant-scope-note'), "textContent", () => ((mailaiT('asst.runScope') || '{scope} · 本次分析 {count} 封（每次最多 20 封）').replace('{scope}', scope).replace('{count}', sources.length)));
       } else if (event.type === 'delta') {
         const firstDelta = !answer.trim();
         answer += event.content || '';
@@ -30140,7 +30149,7 @@ document.addEventListener('keydown', event => {
 });
 
 function advanceMailSearchRevision(delivery) {
-  window.mailaiMailboxStore?.cancelAssistantQuery?.();
+  globalThis.mailaiMailboxStore?.cancelAssistantQuery?.();
   globalThis.mailaiAssistantSearch?.clearFilterFeedback(delivery);
   mailSearchController?.abort();
   mailSearchController = null;
@@ -30149,31 +30158,6 @@ function advanceMailSearchRevision(delivery) {
 }
 
 window.mailaiGetSearchInterpretation = () => mailSearchState.revision === searchRevision && currentFilter.search ? mailSearchState.parsed : null;
-
-function startSearchInAssistant() {
-  const query = String(currentFilter.search || '').trim();
-  if (!query) return;
-  if (assistantController) {
-    openAssistant();
-    toast(mailaiText('小邮正在处理其他问题，完成后可再次点击帮你查找'), 'info');
-    return;
-  }
-  if (unifiedMailbox) {
-    window.mailaiAssistantSearch?.chooseScope(query);
-    return;
-  }
-  // A fresh, read-only mailbox search must not inherit a selected-message pin,
-  // a filtered empty list, old attachments, or a previous action conversation.
-  resetAssistantConversation({focus:false});
-  assistantPinnedScope = null; assistantScopeKey = ''; assistantSearchMode = true;
-  document.getElementById('assistant-scope').value = 'account';
-  updateAssistantScopeControl();
-  const input = document.getElementById('assistant-input');
-  input.value = query; resizeAssistantInput();
-  openAssistant();
-  askAssistant(query, null, [], [], false, {searchMode:true});
-  if (assistantController) { input.value=''; resizeAssistantInput(); }
-}
 
 function runGlobalSearch(options = {}) {
   const query = document.getElementById('global-search').value.trim();
@@ -34592,6 +34576,31 @@ function mailCardDate(value, now = new Date()) {
 ;
 /* ---- assistant-search.js ---- */
 /* Search follow-through: reliable refinements, visible conditions and reader return. */
+function startSearchInAssistant() {
+  const query = String(currentFilter.search || '').trim();
+  if (!query) return;
+  if (assistantController) {
+    openAssistant();
+    toast(mailaiText('小邮正在处理其他问题，完成后可再次点击帮你查找'), 'info');
+    return;
+  }
+  if (unifiedMailbox) {
+    window.mailaiAssistantSearch?.chooseScope(query);
+    return;
+  }
+  // A fresh, read-only mailbox search must not inherit a selected-message pin,
+  // a filtered empty list, old attachments, or a previous action conversation.
+  resetAssistantConversation({focus:false});
+  assistantPinnedScope = null; assistantScopeKey = ''; assistantSearchMode = true;
+  document.getElementById('assistant-scope').value = 'account';
+  updateAssistantScopeControl();
+  const input = document.getElementById('assistant-input');
+  input.value = query; resizeAssistantInput();
+  openAssistant();
+  askAssistant(query, null, [], [], false, {searchMode:true});
+  if (assistantController) { input.value=''; resizeAssistantInput(); }
+}
+
 (() => {
   const runs=new Map(), messages=new Map();
   let latest='', reader=null, failedNode=null, opening=null;
