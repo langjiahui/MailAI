@@ -39202,7 +39202,7 @@ function mailCardDate(value, now = new Date()) {
     // check for server-side rewards once a minute; input restores the cadence.
     window.mailaiEnergy.reschedule('companion-growth',
       !state || (state.enabled && now-lastInput < 90000) || pending ? 10000 : 60000);
-    if (!account || tickBusy || busy || refreshAccount) return;
+    if (!account || tickBusy || busy) return;
     if (!state || !state.enabled) {
       if (now-lastRefresh >= (state ? 30000 : 10000)) void refresh();
       return;
