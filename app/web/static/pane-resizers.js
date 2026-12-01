@@ -565,6 +565,56 @@ function initPaneResizers() {
   syncMailboxRail();
 }
 
+function initAssistantLayout() {
+  const panel = document.getElementById('assistant-panel');
+  const header = panel.querySelector('.assistant-head');
+  const resizeHandle = document.getElementById('assistant-resize-handle');
+  let layout = readAssistantLayout();
+  applyAssistantLayout(layout);
+
+  const startInteraction = (event, mode) => {
+    if (!assistantDesktopLayout() || !document.body.classList.contains('assistant-floating') || event.button !== 0 ||
+        !event.isPrimary || document.body.classList.contains('assistant-adjusting')) return;
+    if (mode === 'move' && event.target.closest('button, details')) return;
+    event.preventDefault();
+    const start = {...readAssistantLayout(), pointerX: event.clientX, pointerY: event.clientY};
+    const target = mode === 'move' ? header : resizeHandle;
+    target.setPointerCapture(event.pointerId);
+    panel.classList.add('layout-stable', mode === 'move' ? 'is-moving' : 'is-resizing');
+    document.body.classList.add('assistant-adjusting');
+    const move = moveEvent => {
+      if (moveEvent.pointerId !== event.pointerId) return;
+      const scale = assistantLayoutViewport().scale;
+      const dx = (moveEvent.clientX - start.pointerX) / scale, dy = (moveEvent.clientY - start.pointerY) / scale;
+      layout = mode === 'move'
+        ? applyAssistantLayout({...start, x: start.x + dx, y: start.y + dy})
+        : applyAssistantLayout({...start, width: start.width + dx, height: start.height + dy});
+    };
+    const finish = endEvent => {
+      if (endEvent.pointerId != null && endEvent.pointerId !== event.pointerId) return;
+      target.removeEventListener('pointermove', move);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.removeEventListener(type, finish);
+      window.removeEventListener('blur', finish);
+      if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+      panel.classList.remove('is-moving', 'is-resizing');
+      document.body.classList.remove('assistant-adjusting');
+      const commit = endEvent.type === 'pointerup';
+      layout = applyAssistantLayout(commit ? layout : start, commit);
+    };
+    target.addEventListener('pointermove', move);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.addEventListener(type, finish);
+    window.addEventListener('blur', finish);
+  };
+  header.addEventListener('pointerdown', event => startInteraction(event, 'move'));
+  resizeHandle.addEventListener('pointerdown', event => startInteraction(event, 'resize'));
+  header.addEventListener('dblclick', event => {
+    if (event.target.closest('button') || !assistantDesktopLayout()) return;
+    localStorage.removeItem(ASSISTANT_LAYOUT_KEY); layout = applyAssistantLayout(defaultAssistantLayout());
+  });
+  window.addEventListener('resize', () => { layout = applyAssistantLayout(readAssistantLayout()); });
+}
+
+initAssistantLayout();
 initPaneResizers();
 
 globalThis.MailAIModules?.register('paneResizers', {
