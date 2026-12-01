@@ -13,6 +13,20 @@ from app.web.schemas import AssistantRequest
 
 
 def main():
+    def projects(question, answer='请查看原邮件 [email_id:1]', *, run=None, sources=(), routed=None, fallback=False):
+        return assistant_context.should_project_answer(AssistantRequest(question=question), routed, run, sources, answer, fallback)
+    exact = {'total_matches': 0}
+    assert projects('查找方君发的邮件', '找到 0 封', run=exact)
+    assert projects('把这些邮件列出来', '已整理出 1 封参考邮件。', routed={'show_source_list':True}, sources=[{'id':1}])
+    for question in ['方君一共发了多少封邮件', '查一下邮件里说的预算是多少', '查一下项目负责人', '看看邮件里的交期', '这些邮件是谁发的', '总结这些邮件',
+                     '不要列出邮件，直接告诉我结论', 'how many emails from Fang']:
+        assert not projects(question, run=exact, sources=[{'id':1}]), question
+    for answer in ['', '无法确定 [email_id:1]', '只找到不相关的内容', '候选邮件 [email_id:9]']:
+        assert not projects('找合同邮件', answer, run={'source_ids':[1]}, sources=[{'id':1}])
+    assert not projects('找合同邮件', run={'clarification':True}, sources=[{'id':1}])
+    assert not projects('找合同邮件', run={'source_ids':[1]}, sources=[{'id':1}], fallback=True)
+    assert projects('找合同邮件', run={'source_ids':[1]}, sources=[{'id':1}])
+
     with tempfile.TemporaryDirectory() as folder, use({'ACCOUNT_ID':'context','DB_PATH':str(Path(folder)/'mail.db')}), patch.object(companion_growth,'safe_record'):
         db.init_db()
         a=db.upsert_email({'uid':1,'subject':'合同交期','body_text':'请李明在周五前确认交期。','summary':'请李明在周五前确认交期。','from_name':'项目组','from_addr':'team@example.test'})
@@ -31,11 +45,14 @@ def main():
             events=asyncio.run(collect())
             scope=next(e for e in events if e.get('intent')=='context')
             assert scope['email_ids']==[a,b]
+            assert events[-1]=={'type':'done','auto_filter':False}
             assert not any(e['type'] in {'action','search'} for e in events)
             assert '尚未创建为待办' in ''.join(e['content'] for e in events if e['type']=='delta')
             assert db.list_todos()==[]
             second=assistant.api_assistant_ask(AssistantRequest(question='总结第二封',conversation_id=conv))
             assert [s['id'] for s in second['sources']]==[b]
+            listed=assistant.api_assistant_ask(AssistantRequest(question='把这些邮件列出来',conversation_id=conv))
+            assert [s['id'] for s in listed['sources']]==[b] and '1 封参考邮件' in listed['answer']
             opened=assistant.api_assistant_ask(AssistantRequest(question='总结这封邮件',conversation_id=conv,email_ids=[b],open_email_id=a,search_mode=True))
             assert [s['id'] for s in opened['sources']]==[a]
             assert not db.get_email(a)['is_read'],'Analyzing mail must not mark it read'
@@ -43,6 +60,11 @@ def main():
         assert resolved.email_ids is None and resolved.search_mode and not resolved.search_run_id
         resolved,_=assistant_context.resolve(AssistantRequest(question='总结ERP项目的邮件',conversation_id=conv,email_ids=[a],search_mode=True))
         assert resolved.email_ids is None and not resolved.search_mode
+        for question in ['帮我总结一下方君发的邮件','请分析一下方君发来的邮件','我想回复方君发的邮件']:
+            resolved,_=assistant_context.resolve(AssistantRequest(question=question))
+            assert not resolved.search_mode,question
+        resolved,_=assistant_context.resolve(AssistantRequest(question='查找主题包含这封邮件',open_email_id=a))
+        assert resolved.search_mode and resolved.email_ids is None
         for question in ['"这些邮件"','"总结一下"','主题包含“这封邮件”']:
             request=AssistantRequest(question=question,conversation_id=conv,search_mode=True)
             unchanged,_=assistant_context.resolve(request)

@@ -13,7 +13,24 @@
       reactions:{peek:'survey',greet:'finWave',work:'rangerWork',happy:'bubbleJoy'}},
   };
   const style = () => Object.hasOwn(profiles,document.body.dataset.petStyle) ? document.body.dataset.petStyle : 'nature';
+  // The free wing grips the outgoing letter. The other wing keeps the equipped bag.
+  // Hold the result for a beat, draw the letter in, push off, release, then land.
+  const releaseBeat = .64;
+  const postLetter = (side,duration=1500) => ({duration,frames:[
+    [0,{}], [.22,{}],
+    [.32,{head:pose(1,1.5,4),torso:pose(1,1,-side*3), 'arm-left':pose(0,0,-14)}],
+    [.48,{figure:pose(-side*4,2,-side*7),torso:pose(0,2,-side*3),head:pose(0,1,-side*3), 'arm-left':pose(0,0,-26),bag:pose(0,0,9)}],
+    [releaseBeat,{figure:pose(side*5,-6,side*9),head:pose(side,-1,side*4), 'arm-left':pose(0,0,38),
+      'foot-left':pose(0,-1,-8),'foot-right':pose(0,-2,10), 'flight-left':pose(0,0,9),'flight-right':pose(0,0,-8),
+      bag:pose(0,0,-11),shadow:pose(0,0,0,.88,.95)}],
+    [.75,{figure:pose(side*5,-2,side*6), head:pose(side,-1,side*3), 'arm-left':pose(0,0,28),
+      'foot-right':pose(0,-1,6),bag:pose(0,0,-6)}],
+    [.85,{figure:pose(side,1,side*2),torso:pose(0,1), 'arm-left':pose(0,0,8)}],
+    [.94,{head:pose(side,0,side*2)}], [1,{}],
+  ]});
   const clips = {
+    postLeft:postLetter(-1), postRight:postLetter(1),
+    quickPostLeft:postLetter(-1,800), quickPostRight:postLetter(1,800),
     collectionPost: {duration:2800,frames:[
       [0,{}], [.18,{head:pose(0,2,5),carry:pose(0,-1,-5)}],
       [.38,{torso:pose(0,-2),carry:pose(0,-3,-10),'arm-left':pose(0,0,12)}],
@@ -498,6 +515,7 @@
       }
       let mode='off';
       if(!enabled() || !visible(rig)) mode='off';
+      else if(rig.mode==='posting' && !changed) mode='posting';
       else if(rig.welcome) mode=rig.mode==='manual' && !changed ? 'manual' : 'off';
       else if(document.body.classList.contains('companion-working') || rig.svg.closest('.state-thinking,.compose-ai-panel.is-thinking')) mode='work';
       else if(rig.svg.closest('.companion-finished')) mode='happy';
@@ -533,7 +551,7 @@
     if(!enabled()) return false;
     const rig=rigs.find(item=>visible(item) && (!target || target.contains(item.svg)) && item.svg.closest('.pet-hero-portrait')) ||
       rigs.find(item=>visible(item) && (!target || target.contains(item.svg)));
-    if(!rig || rig.mode==='work' || document.body.classList.contains('companion-working')) return false;
+    if(!rig || rig.mode==='work' || rig.mode==='posting' || document.body.classList.contains('companion-working')) return false;
     const clip=name==='signature' ? signature() : name;
     if(!clips[clip]) return false;
     awakeUntil=0;clearTimeout(awakeTimer);clearTimeout(ambientTimer);ambientTimer=0;
@@ -559,7 +577,61 @@
     setTimeout(()=>{if(previewRig===current && current.animations.length===0)stopPreview();},clips[profiles[style()].reactions[clip] || clip].duration+40);
     return true;
   };
-  window.mailaiCompanionMotion = {wake,react,signature,preview,stopPreview,scan:()=>scan()};
+  function post(target, destination, quick=false) {
+    const rig=rigs.find(item=>target.contains(item.svg) && visible(item));
+    if(!rig || !enabled())return null;
+    const arm=rig.parts['arm-left'];
+    const bounds=target.getBoundingClientRect();
+    const side=destination.x < bounds.left+bounds.width/2 ? -1 : 1;
+    const name=quick ? (side<0?'quickPostLeft':'quickPostRight') : (side<0?'postLeft':'postRight');
+    rig.mode='posting';
+    play(rig,name);
+    const ns='http://www.w3.org/2000/svg';
+    const grip=document.createElementNS(ns,'g');
+    grip.setAttribute('transform','translate(-2 72)');
+    grip.innerHTML='<g class="companion-post-letter"><rect x=".6" y=".6" width="26.8" height="17.8" rx="2.4" fill="#fff4ce" stroke="#658d80" stroke-width="1.2"/><path d="m1.5 2 12.5 9L26.5 2" fill="#fff9e7" stroke="#789b88" stroke-width="1.2" stroke-linejoin="round"/><circle cx="14" cy="10.5" r="1.8" fill="#cc9061"/></g>';
+    arm.prepend(grip);
+    const paper=grip.firstElementChild;
+    const letter=rig.svg.querySelector('.companion-bag');
+    const seal=rig.svg.querySelector('.growth-collection-seal');
+    // The satchel is its own outfit slot. Take only the letter and its seal.
+    const from=new DOMPoint(68,80).matrixTransform(letter.getScreenCTM()).matrixTransform(grip.getScreenCTM().inverse());
+    const pickup=`translate(${from.x-14}px,${from.y-9.5}px) rotate(8deg)`;
+    if(seal.getClientRects().length && getComputedStyle(seal).display!=='none'){
+      const badge=seal.cloneNode(true);
+      badge.removeAttribute('class');
+      badge.setAttribute('transform','translate(-55 -71)');
+      badge.style.setProperty('--pet-seal-color',getComputedStyle(seal).getPropertyValue('--pet-seal-color'));
+      paper.lastElementChild.replaceWith(badge);
+    }
+    const duration=clips[name].duration;
+    for(const node of [letter,seal]){
+      rig.animations.push(node.animate([
+        {opacity:1,offset:0},{opacity:1,offset:.25},{opacity:0,offset:.33},
+        {opacity:0,offset:.86},{opacity:1,offset:1},
+      ],{duration}));
+    }
+    const draw=paper.animate([
+      {opacity:0,transform:pickup,offset:0},
+      {opacity:0,transform:pickup,offset:.25/releaseBeat},
+      {opacity:1,transform:pickup,offset:.33/releaseBeat,easing:'cubic-bezier(.3,0,.2,1)'},
+      {opacity:1,transform:'rotate(-8deg)',offset:.51/releaseBeat},
+      {opacity:1,transform:'none',offset:1},
+    ],{duration:duration*releaseBeat,fill:'both'});
+    rig.animations.push(draw);
+    const released=draw.finished.then(()=>{
+      const matrix=paper.getScreenCTM();
+      if(!matrix || !paper.isConnected || rig.mode!=='posting')return null;
+      const {x,y}=new DOMPoint(14,9.5).matrixTransform(matrix);
+      return {x,y,width:28*Math.hypot(matrix.a,matrix.b),angle:Math.atan2(matrix.b,matrix.a)*180/Math.PI,art:paper.innerHTML};
+    },()=>null).finally(()=>grip.remove());
+    return {released,cancel(){
+      if(rig.mode==='posting' && rig.animations.includes(draw)){
+        stop(rig,true);rig.mode='off';refresh();
+      }
+    }};
+  }
+  window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,scan:()=>scan()};
   let greetingAt=-Infinity;
   const greet=event=>{
     const rig=rigs.find(item=>item.svg.closest('#assistant-orb,.assistant-mini,.compose-perch,.assistant-welcome-portrait')?.contains(event.target));
@@ -568,7 +640,7 @@
       rig.welcomePending=0;rig.reactedAt=performance.now();
       rig.mode='manual';play(rig,style()==='ranger'?'nod':'tilt');return;
     }
-    if(!rig || !enabled() || !visible(rig) || rig.mode==='work' || rig.mode==='happy' ||
+    if(!rig || !enabled() || !visible(rig) || rig.mode==='posting' || rig.mode==='work' || rig.mode==='happy' ||
       (rig.mode==='manual' && rig.finite && rig.svg.dataset.motionActive==='true') || performance.now()-greetingAt<2200) return;
     greetingAt=performance.now();wake();play(rig,'greet');
   };

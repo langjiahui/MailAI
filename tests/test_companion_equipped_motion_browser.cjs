@@ -326,6 +326,18 @@ async function checkRestEffect(page, host, part, context) {
         await mutate('equip',{slot,item});
         await checkMotion(page,['#assistant-panel .assistant-mini'],part,`chat ${style}/${item}`);
         if(slot==='effect')await checkRestEffect(page,'#assistant-panel .assistant-mini',part,`chat ${style}/${item}`);
+        const handoff=await page.evaluate(async selector=>{
+          const host=document.querySelector('#assistant-panel .assistant-mini');
+          const rig=host.querySelector('svg'), equipped=rig.querySelector(selector);
+          const gesture=mailaiCompanionMotion.post(host,{x:0});
+          const letter=await gesture?.released;
+          const visible=equipped.getClientRects().length && getComputedStyle(equipped).visibility==='visible';
+          const result={width:letter?.width,visible:!!visible,held:!!rig.querySelector('.companion-post-letter')};
+          gesture?.cancel();
+          return result;
+        },part);
+        assert(handoff.width>0 && handoff.visible && !handoff.held,`Mail handoff with ${style}/${item}`);
+
       }
       assert.equal(await page.locator('#assistant-orb .pet-palette-shine').evaluate(n=>getComputedStyle(n).animationPlayState),'paused','Collapsed orb must pause while the chat is shown');
       await page.locator('#assistant-close').click();

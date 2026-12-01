@@ -81,13 +81,13 @@
   }
   function requestClose() {
     if(busy)return;
-    if(!dirty){dialog.close();return;}
+    if(!dirty){mailaiDismissDialog(dialog);return;}
     if(dialog.querySelector('.mail-tags-unsaved'))return;
     const box=document.createElement('div');box.className='mail-tags-unsaved mail-tags-confirm';
     box.innerHTML=`<p><span data-i18n="mailTags.84a95d1b38c6">${mailaiText('有尚未保存的修改')}</span></p><button type="button" data-keep-editing><span data-i18n="ui.fd4b9e3b6c68">${mailaiText('继续编辑')}</span></button><button type="button" data-discard><span data-i18n="mailTags.9b7824cefa1e">${mailaiText('放弃修改')}</span></button>`;
     dialog.querySelector('header').after(box);
     box.querySelector('[data-keep-editing]').onclick=()=>box.remove();
-    box.querySelector('[data-discard]').onclick=()=>{dirty=false;dialog.close();};
+    box.querySelector('[data-discard]').onclick=()=>{dirty=false;mailaiDismissDialog(dialog);};
     box.querySelector('[data-keep-editing]').focus();
   }
   function requestDiscard(action) {
@@ -116,7 +116,7 @@
   }
   function shell(title, subtitle) {
     ++session;dirty=false;
-    dialog.innerHTML = `<header><div><h2 id="mail-tags-title">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button type="button" class="mail-tags-close" aria-label="${mailaiText("关闭")}" data-i18n-aria="ui.3fd47edce45b">×</button></header><div class="mail-tags-message" role="status" aria-live="polite"></div><div class="mail-tags-body"></div>`;
+    dialog.innerHTML = `<header><div><h2 id="mail-tags-title">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button type="button" class="mail-tags-close" aria-label="${mailaiText("关闭")}" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="mail-tags-message" role="status" aria-live="polite"></div><div class="mail-tags-body"></div>`;
     const titleSource=mailaiCopySource(title),subtitleSource=mailaiCopySource(subtitle);
     mailaiBindUI(dialog.querySelector('#mail-tags-title'),'textContent',()=>mailaiSystemMessage(titleSource));
     mailaiBindUI(dialog.querySelector('header p'),'textContent',()=>mailaiSystemMessage(subtitleSource));

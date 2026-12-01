@@ -47,7 +47,7 @@ def initialize(c):
 def validate(value):
     if not isinstance(value, dict):
         raise ValueError('无效的列表筛选条件')
-    allowed = {'status','folder','days','verdict','category','priority','domain','unread','attachments','tags','tag_mode','sort','workflow','unified','special','conversations'}
+    allowed = {'status','folder','days','verdict','category','priority','domain','unread','attachments','tags','tag_mode','sort','workflow','unified','special','conversations','assistant_query','excluded_ids'}
     if set(value) - allowed:
         raise ValueError('无效的列表筛选条件')
     result = {key: value.get(key, '') for key in ('status','folder','verdict','category','priority','domain','workflow')}
@@ -70,6 +70,14 @@ def validate(value):
         raise ValueError('无效的排序或标签筛选')
     if result['workflow'] not in ('','all','focus','unhandled','reply','waiting','later','done'):
         raise ValueError('无效的处理状态')
+    if 'assistant_query' in value:
+        text = value['assistant_query']
+        excluded = value.get('excluded_ids', [])
+        if not isinstance(text, str) or not 0 < len(text) <= 1000:
+            raise ValueError('无效的列表筛选条件')
+        if not isinstance(excluded, list) or len(excluded) > 200 or any(type(i) is not int or not 0 < i < 2**63 for i in excluded):
+            raise ValueError('无效的列表筛选条件')
+        result.update(assistant_query=text, excluded_ids=sorted(set(excluded)))
     return result
 
 
@@ -77,6 +85,8 @@ def condition(q, *, omit=(), user=None):
     status = 'inbox' if q['unified'] else q['status']
     clauses = [db.mailbox_visibility(status, q['folder'])]
     args=[]
+    if q.get('assistant_query'):
+        clauses.append('emails.id IN (SELECT id FROM temp.assistant_matches)')
     if status=='favorites':clauses.append('is_favorite=1')
     elif status and status!='trash':clauses.append('status=?');args.append(status)
     if q['folder']:clauses.append('folder=?');args.append(q['folder'])
@@ -163,6 +173,26 @@ def _special_source(kind):
     return f"WITH emails AS (SELECT {projection(local)} FROM {table}{local_where} UNION ALL SELECT {projection(remote)} FROM main.emails WHERE remote_missing=0 AND status='{status}'{exclude}{outbox_union}) "
 
 
+def _prepare_search(c, q):
+    """Evaluate search once per snapshot. Page rows and all facet counts share its IDs."""
+    from .assistant_search import mailbox_condition
+    from .productivity import _search_sources
+    from .search_query import interpret_query
+    criteria = interpret_query(q['assistant_query'])['criteria']
+    c.execute('CREATE TEMP TABLE assistant_matches(id INTEGER PRIMARY KEY)')
+    if q['special']:
+        from .parser import strip_html
+        c.create_function('mailai_visible_text', 1, lambda value: strip_html(value or ''))
+        criteria = {**criteria, 'mailbox': q['special']}
+        for table, kind, _, _, where, args, _, _ in _search_sources(c, criteria, allow_raw=False):
+            # Remote copies use negative IDs in the Sent and Drafts list adapters.
+            key = '-id' if kind == 'email' else 'id'
+            c.execute(f'INSERT INTO assistant_matches SELECT {key} FROM {table} WHERE {where}', args)
+    else:
+        where, args = mailbox_condition(criteria, q['excluded_ids'], c)
+        c.execute(f'INSERT INTO assistant_matches SELECT id FROM emails WHERE {where}', args)
+
+
 def _stamp(c):
     return ':'.join(str(v) for v in c.execute('SELECT (SELECT coalesce(max(seq),0) FROM mail_list_changes),(SELECT value FROM mailbox_sequence WHERE id=1),(SELECT value FROM mail_identity_revision WHERE id=1)').fetchone())
 
@@ -170,7 +200,7 @@ def _stamp(c):
 def _connections(stack,q):
     if not q['unified']:
         owner = hashlib.sha256(str(config.DB_PATH).encode()).hexdigest()[:24]
-        return [(owner,str(config.IMAP_USER or ''),stack.enter_context(db.conn()))]
+        return [(owner,str(config.IMAP_USER or ''),stack.enter_context(db.conn(notify=False)))]
     from . import system_settings
     result=[]
     for account_id,item in sorted(system_settings._load_registry().get('accounts',{}).items()):
@@ -187,7 +217,7 @@ def _connections(stack,q):
     return result
 
 
-def page(filters, *, cursor='', limit=200, refresh=False, around_id=0):
+def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled=None):
     q=validate(filters);limit=max(1,min(int(limit),200));started=time.monotonic()
     fingerprint=hashlib.sha256(json.dumps(q,sort_keys=True,ensure_ascii=True).encode()).hexdigest()
     position=None
@@ -206,9 +236,13 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0):
     with ExitStack() as stack:
         connections=_connections(stack,q)
         for account,user,c in connections:
+            if cancelled is not None:
+                c.set_progress_handler(cancelled.is_set, 2000)
             c.execute('BEGIN')
             stamps[account]=_stamp(c)
             if position and not refresh and position['stamps'].get(account)!=stamps[account]:raise StalePage()
+            if q.get('assistant_query'):
+                _prepare_search(c, q)
             prefix=_special_source(q['special']) if q['special'] else ''
             where,args=condition(q,user=user)
             total+=c.execute(prefix+f'SELECT count(*) FROM emails WHERE {where}',args).fetchone()[0]

@@ -1,7 +1,7 @@
 /* A durable, cross-platform entry point for reminders, independent of toasts. */
 (() => {
   document.querySelector('.todo-batch-actions').insertAdjacentHTML('afterbegin',"<button type=\"button\" id=\"btn-task-notices\"><span data-i18n=\"ui.8a96f3933000\">提醒记录</span></button>");
-  document.querySelector('#todo-center .todo-center-card').insertAdjacentHTML('beforeend', `<dialog id="task-notices" aria-labelledby="task-notices-title"><header><div><small><span data-i18n="ui.8163e5cb3929">所有邮箱 · 每项任务最近一次提醒</span></small><h2 id="task-notices-title"><span data-i18n="ui.8a96f3933000">提醒记录</span></h2></div><button type="button" data-notice-close aria-label="返回待办" data-i18n-aria="ui.d3860ff78b74"><span data-i18n="ui.d3860ff78b74">返回待办</span></button></header><div class="notice-toolbar"><label><input id="notice-show-done" type="checkbox"> <span data-i18n="ui.7ce9e722f013">显示已处理</span></label><button type="button" id="notice-refresh"><span data-i18n="ui.aee887434131">刷新</span></button><button type="button" id="notice-test"><span data-i18n="ui.de045d1639a4">测试系统通知</span></button></div><p id="notice-capability" role="status"></p><div id="notice-records"></div><footer><span data-i18n="ui.ff1d171cb158">系统通知已提交不代表已显示或已读。关闭窗口后可后台提醒；完全退出后，下次启动补提醒。</span></footer></dialog>`);
+  document.querySelector('#todo-center .todo-center-card').insertAdjacentHTML('beforeend', `<dialog id="task-notices" aria-labelledby="task-notices-title"><header><div><small><span data-i18n="ui.8163e5cb3929">所有邮箱 · 每项任务最近一次提醒</span></small><h2 id="task-notices-title"><span data-i18n="ui.8a96f3933000">提醒记录</span></h2></div><button type="button" data-notice-close aria-label="返回待办" data-i18n-aria="ui.d3860ff78b74" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="notice-toolbar"><label><input id="notice-show-done" type="checkbox"> <span data-i18n="ui.7ce9e722f013">显示已处理</span></label><button type="button" id="notice-refresh"><span data-i18n="ui.aee887434131">刷新</span></button><button type="button" id="notice-test"><span data-i18n="ui.de045d1639a4">测试系统通知</span></button></div><p id="notice-capability" role="status"></p><div id="notice-records"></div><footer><span data-i18n="ui.ff1d171cb158">系统通知已提交不代表已显示或已读。关闭窗口后可后台提醒；完全退出后，下次启动补提醒。</span></footer></dialog>`);
   const dialog=document.getElementById('task-notices'), host=document.getElementById('notice-records');
   let rows=[], revision=0, timer, lastFocus, busy=false;
   const labels={get scheduled() { return mailaiText('等待提醒'); },get due() { return mailaiText('已到期'); },get submitted() { return mailaiText('已提交系统'); },get retry() { return mailaiText('通知待重试'); },get done() { return mailaiText('已完成'); },get canceled() { return mailaiText('已取消提醒'); }};
@@ -32,8 +32,8 @@
     clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)refresh()},15000);
   };
   dialog.addEventListener('close',()=>{++revision;clearInterval(timer);if(document.getElementById('todo-center').dataset.todoView==='reminders'){window.mailaiTodoTab?.('all');lastFocus?.isConnected&&lastFocus.focus();}});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape' && dialog.open && !document.querySelector('#task-planner[open],.mailai-question[open]')){e.preventDefault();e.stopImmediatePropagation();dialog.close();}},true);
-  dialog.querySelector('[data-notice-close]').onclick=()=>dialog.close();
+  document.addEventListener('keydown',e=>{if(e.key==='Escape' && dialog.open && !document.querySelector('#task-planner[open],.mailai-question[open]')){e.preventDefault();e.stopImmediatePropagation();mailaiDismissDialog(dialog);}},true);
+  dialog.querySelector('[data-notice-close]').onclick=()=>mailaiDismissDialog(dialog);
   document.getElementById('btn-task-notices').onclick=()=>window.mailaiOpenTaskReminder();
   document.getElementById('notice-refresh').onclick=refresh;
   document.getElementById('notice-show-done').onchange=paint;

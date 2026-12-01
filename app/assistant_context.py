@@ -21,8 +21,21 @@ def references_open(question):
     return bool(re.search(r'(?:这|此|本|当前|正在看|刚打开)(?:的)?(?:一封|封)?邮件|这封|这封信|thisemail|currentemail|^它(?:说|讲|写|提到|要求|主要|内容|重点|风险)', text))
 
 
+_RESULT_GROUP = r'(?:这些|这几封|那几封|这批|刚才那批|上述|刚才(?:找到|查到|提到|引用|说|筛出)的|上面(?:提到|引用)?的)(?:那几封|几封)?(?:邮件)?'
+
+
 def references_group(question):
-    return bool(re.search(r'这些(?:邮件)?|这几封|刚才(?:找到|查到|那几封|那些|的邮件)|它们|thoseemails|theseemails|thesemessages', normalized(question)))
+    return bool(re.search(_RESULT_GROUP + r'|刚才(?:那几封|那些|的邮件)|它们|thoseemails|theseemails|thesemessages', normalized(question)))
+
+
+def requests_result_list(question):
+    group = _RESULT_GROUP
+    target = r'(?:在|到)?(?:邮箱|邮件)?列表(?:里|中)?'
+    return bool(re.fullmatch(
+        rf'(?:把|将)?{group}(?:整理|放|列|显示|展示)(?:出来|一下|到)?(?:{target})?(?:去)?'
+        rf'|(?:把|将)?{group}{target}(?:列出|列出来|显示|展示)'
+        rf'|(?:{target})?(?:列出|看看|显示|查看|展示){group}'
+        rf'|(?:都)?(?:列出来|列给我看|在左侧列表显示)(?:吧|看看)?', normalized(question)))
 
 
 def is_task_analysis(question):
@@ -39,8 +52,12 @@ def is_global_tasks(question):
         r'|(?:我)?(?:今天|今日)(?:我)?(?:有什么|有哪些|有啥|需要|要|该)(?:要处理|处理|做|完成|忙|干)(?:的事|什么|些什么|事项|啥|什么事|的)?', text))
 
 
+def asks_for_count(question):
+    return bool(re.search(r'多少(?:封|份|条)|(?<![哪这那])几封|数量|总数|数一数|数一下|howmany', normalized(question)))
+
+
 def is_content_request(question):
-    return bool(re.search(r'总结|概括|提炼|归纳|梳理|解释|分析|重点|要点|负责人|截止|下一步|要我做|需要我|我需要|待办|行动项|summari[sz]e', normalized(question)))
+    return bool(re.search(r'(?:说|讲|写)(?:了|的)?(?:什么|啥)|大意|总结|概括|提炼|归纳|梳理|解释|分析|重点|要点|负责人|截止|下一步|要我做|需要我|我需要|待办|行动项|summari[sz]e', normalized(question)))
 
 
 def is_bare_followup(question):
@@ -60,9 +77,67 @@ def is_bare_followup(question):
         r'|用[一两三四五\d]+(?:句|句话|点)(?:总结|概括|说清楚)'
         r'|(?:它的|这个的)?(?:负责人|截止时间|截止日期)(?:呢|是谁|是什么|有写吗)?'
         r'|(?:具体)?(?:怎么做|怎么推进)|(?:还有)?什么(?:要|需要)注意(?:的)?'
+        r'|(?:主要|大概|大致|都)?(?:讲|说|写)(?:了|的)?(?:什么|啥)(?:内容)?|大意是什么'
         r'|(?:继续|展开说说|详细说说|还有呢|接下来呢)(?:吧|吗)?'
         r'|(?:列成|列个|整理成)(?:清单|列表)(?:吧)?'
         r'|summari[sz]e(?:that|them)?|whatshouldido(?:next)?', text))
+
+
+def should_project_answer(payload, context, run, sources, answer, fallback):
+    """Only a completed request to browse actual matches may change the mailbox view."""
+    from .search_query import search_prefix, without_topic_prefix
+
+    exact = run is not None and isinstance(run.get('total_matches'), int)
+    if not answer.strip() or fallback or (run and (run.get('clarification') or run.get('presentation') == 'summary')):
+        return False
+    reference_list = requests_result_list(payload.question)
+    if not run and not (context or {}).get('show_source_list'):
+        return False
+    if not exact:
+        if not sources or re.search(
+            r'无法(?:回答|确定|确认|判断)|(?:信息|证据|线索|材料)不足|未能完成回答|'
+            r'(?:没(?:有)?|未)(?:找到|查到)(?:相关|匹配|符合)|cannot (?:answer|determine)', answer, re.I
+        ):
+            return False
+        cited = {int(value) for value in re.findall(r'\[email_id:(\d+)\]', answer)}
+        if not (reference_list or payload.search_action == 'show_results') and not any(source['id'] in cited for source in sources):
+            return False
+    question = without_topic_prefix(payload.question)
+    text = normalized(question)
+    if re.search(r'(?:不要|不用|别|无需)(?:再)?(?:展示|显示|列出|打开|切换|筛选|看|动列表)|'
+                 r"只(?:需|要)?(?:告诉我|回答)(?:数量|结论|数字)|don[’']?t(?:show|list|filter)", text):
+        return False
+    if reference_list or re.search(r'(?:邮件|邮箱)列表(?:里|中)?(?:显示|展示|列出|查看)|'
+                                   r'(?:显示|展示|列出)在(?:邮件|邮箱)列表', text):
+        return True
+    if not search_prefix(question) and re.search(r'(?:来信|邮件|信件)(?:了)?[吗嘛]$', text):
+        return False
+    if payload.search_action == 'clear_attachment':
+        return True
+    if is_bare_followup(question) or re.search(
+        r'多少|(?<![哪这那])几封|数量|统计|数一数|数一下|有没有|是否|总结|概括|要点|主要(?:讲|说|内容)|'
+        r'怎么|如何|为什么|是什么|什么时候|截止(?:日期|时间)|谁负责|负责人是谁|能不能签|建议|翻译|解释|分析|'
+        r'(?:说|讲|写)(?:了|的)?什么|(?:回复|收到|同意|完成)了吗|(?:邮件|原文)(?:里|中)(?:说|提|写)的|'
+        r'(?:邮件|原文)(?:里|中)的(?:交期|报价|金额|预算|日期|账号)|谁(?:发|寄|写)的|是谁|能否签|'
+        r'howmany|howmuch|summari[sz]e|what(?:is|are|does)|explain|why', text):
+        return False
+    if payload.search_action or (context or {}).get('show_source_list'):
+        return True
+    if not run:
+        return False
+    if exact and ((run.get('criteria') or {}).get('after') or (run.get('criteria') or {}).get('before')):
+        return True
+    # A search can supply evidence for a factual answer. A search verb alone
+    # does not mean the user requested a list of those sources.
+    if exact and re.match(r'^(?:只保留|只看|仅看|只要)', text):
+        return True
+    if search_prefix(question) and re.search(
+        r'邮件|来信|收件箱|发件箱|信件|附件|(?:合同|通知|报告|周报|清单|报价单|账单)(?:吗|吧|呢)?$|'
+        r'e-?mails?|messages?|inbox|attachments?', text):
+        return True
+    return bool(re.search(r'哪些(?:邮件|是)|哪(?:几|一)?封|列出来|筛出来|找出来', text) or exact and re.search(
+        r'(?:都?有哪些|邮件|信件|来信|未读|附件|发的|发来的|收件箱)(?:呢|吧|吗)?$|'
+        r'^(?:from|to|subject|is|has|after|before|发件人|主题)[:：]', question.strip().rstrip('。！？?!'), re.I))
 
 
 def _recent_ids(conversation_id):
@@ -144,18 +219,23 @@ def _scoped_history(conversation_id, ids):
 def resolve(payload):
     """Return a request with an explicit scope and optional UI routing metadata."""
     from .mail_assistant import _direct_answer
+    from .search_query import InvalidMailPeriod, followup_query, interpret_query, needs_person_clarification, search_prefix, split_all_accounts, without_topic_prefix
     if payload.images or payload.attachments or payload.alert_context or payload.search_action:
         return payload, None
     if _direct_answer(payload.question):
         return payload.model_copy(update={'search_mode':False, 'search_run_id':'', 'history':[]}), None
     text = normalized(payload.question)
+    list_request = requests_result_list(payload.question)
+    group_count = re.fullmatch(rf'(?:{_RESULT_GROUP})?(?:一共|总共|总计|共计|还有|共)?有?(?:多少|几)封(?:邮件)?(?:呢|啊)?', text)
+    if (list_request or group_count) and payload.search_run_id:
+        return payload.model_copy(update={'search_mode':True,'search_action':'show_results','email_ids':None,'history':[]}), {'intent':'search','email_ids':None}
     fresh_topic = bool(re.match(r'^(?:换个话题|换一个话题|另一个问题|不说这个了|先不说这个|说点别的|另外|重新)', text))
     if fresh_topic:
         text = re.sub(r'^(?:换个话题|换一个话题|另一个问题|不说这个了|先不说这个|说点别的|另外|重新)', '', text)
         text = normalized(text)
         payload = payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':False,
                                               'search_run_id':'', 'search_action':'', 'search_value':''})
-    opened, group = references_open(text), references_group(text)
+    opened, group = references_open(text), list_request or references_group(text)
     ordinal = re.search(r'第([一二三四五六七八九十]|1[0-9]|20|[1-9])封', text)
     bare = is_bare_followup(text if fresh_topic else payload.question)
     content = is_content_request(text)
@@ -167,9 +247,51 @@ def resolve(payload):
     if payload.search_mode and not (content or bare) and re.search(
             r'(?:帮我|替我|请)(?:回复|转发|发送|删除|移动|标记|创建|填写)|(?:回复|转发|删除|标记)这封', text):
         return payload, None
+    query, all_accounts = split_all_accounts(without_topic_prefix(payload.question))
+    refining = bool(payload.search_run_id and not fresh_topic and not all_accounts)
+    named_summary = re.fullmatch(r'(.+?(?:邮件|来信|信件))[，,\s]*(?:主要|大概|大致|都)?(?:讲|说|写)(?:了|的)?(?:什么|啥)(?:内容)?[呢？?。]*', query)
+    if not named_summary:
+        named_summary = re.fullmatch(r'(?:请)?(?:帮我)?(?:总结|概括|归纳)(?:一下|下)?(.+(?:邮件|来信|信件))[。？?]*', query)
+    if named_summary and not (group or opened or all_accounts):
+        from .assistant_search import interpret_mailbox_query
+        try:
+            scope = interpret_mailbox_query(named_summary[1])['criteria']
+        except ValueError:
+            scope = {}
+        if ((scope.get('sender') or scope.get('recipient')) and not scope.get('terms')
+                and not needs_person_clarification(named_summary[1]) and scope.get('mailbox') not in {'sent','drafts'}):
+            return payload.model_copy(update={**update, 'email_ids':None, 'history':[]}), {
+                'intent':'search','email_ids':None, 'summary_scope':{'criteria':scope,'exclude_ids':[], 'root_question':payload.question}}
+    summary_words = re.search(r'总结|概括|归纳|主要内容|要点|重点|大意|(?:说|写|讲)(?:了|的)?(?:什么|啥)|summari[sz]e', text)
+    decision_followup = re.fullmatch(r'(?:这些邮件|这批邮件|这件事)?(?:最后|最终)(?:是)?怎么定的(?:还有什么(?:要|需要)?跟进(?:的)?|接下来(?:怎么|需要怎么)跟进)?', text)
+    if ((decision_followup or summary_words and (group or bare) and not is_task_analysis(text))
+            and refining and not (opened or ordinal or list_request)
+            and payload.email_ids is None and not (bare and _open_changed(payload))):
+        from . import assistant_search
+        try:
+            run = assistant_search.get(payload.search_run_id, payload.conversation_id)
+        except ValueError:
+            run = {}
+        if run.get('status') == 'complete' and run.get('total_matches') is not None:
+            return payload.model_copy(update={'search_mode':True,'search_action':'summarize_results','history':[]}), {'intent':'search','email_ids':None}
+    filter_query = followup_query(query) if refining else query
+    try:
+        parsed = interpret_query(filter_query)
+    except InvalidMailPeriod:
+        return payload.model_copy(update={**update,'search_mode':True,'email_ids':None,'history':[]}), {'intent':'search','email_ids':None}
+    except ValueError:
+        parsed = {'structured':False, 'criteria':{}}
+    explicit = parsed['structured'] and not parsed['criteria'].get('terms')
+    if refining and re.fullmatch(
+        r'(?:不限(?:制)?(?:已读(?:和|或)?未读|未读(?:和|或)?已读|阅读状态)|'
+        r'(?:已读(?:和|或)?未读|未读(?:和|或)?已读)(?:都(?:看|要|算)|不限)|取消(?:仅|只)?(?:看)?未读(?:筛选|限制)?)',
+        normalized(filter_query),
+    ):
+        return payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':True,
+                                          'search_action':'clear_unread'}), {'intent':'search', 'email_ids':None}
     if global_tasks and not (opened or group):
         return payload.model_copy(update={**update, 'email_ids': None, 'history':[]}), {'intent': 'mailbox', 'email_ids': None}
-    if opened or group or ordinal or bare:
+    if (opened or group or ordinal or bare) and not explicit:
         previous = _recent_ids(payload.conversation_id)
         if ordinal:
             number = ordinal[1]
@@ -187,16 +309,38 @@ def resolve(payload):
             else:
                 ids = previous or ([payload.open_email_id] if payload.open_email_id else [])
         ids = _valid_ids(ids)
+        metadata = {'intent':'context', 'email_ids':ids}
+        if list_request:
+            metadata['show_source_list'] = True
         return payload.model_copy(update={**update, 'email_ids': ids,
-                                          'history':[] if fresh_topic else _scoped_history(payload.conversation_id, ids)}), {'intent': 'context', 'email_ids': ids}
+                                          'history':[] if fresh_topic else _scoped_history(payload.conversation_id, ids)}), metadata
+    if refining and re.fullmatch(r'(?:不限(?:制)?附件|附件不限|取消(?:有)?附件(?:筛选|限制)|有无附件都(?:看|要)|不管有没有附件)', text):
+        return payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':True,
+                                          'search_action':'clear_attachment'}), {'intent':'search', 'email_ids':None}
+    if refining and re.fullmatch(r'不限时间|时间不限|不限制时间|放宽时间|取消时间(?:筛选|限制)', text):
+        return payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':True,
+                                          'search_action':'relax_dates'}), {'intent':'search', 'email_ids':None}
+    fields = {token['field'] for token in parsed.get('tokens', [])}
+    date_adjustment = bool(fields & {'after','before'}) and fields <= {'after','before','unread','has_attachment','mailbox'}
+    if explicit and refining and (date_adjustment or filter_query != query or re.match(r'^(?:再筛|只看|仅看|只保留|只要)', text) or
+                                  re.search(r'(?:的呢|呢)$', text) or
+                                  (not search_prefix(query) and all(token['field'] in
+                                   {'after','before','has_attachment','unread'} for token in parsed['tokens']))):
+        return payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':True,
+                                          'search_action':'refine_filters'}), {'intent':'search', 'email_ids':None}
+    if explicit or all_accounts or needs_person_clarification(query):
+        return payload.model_copy(update={**update, 'search_mode':True, 'email_ids':None, 'history':[]}), {'intent':'search', 'email_ids':None}
     # A named summary starts a new analysis, never a refinement of an old search.
     if content:
         return payload.model_copy(update={**update, 'email_ids': None, 'history':[]}), {'intent': 'mailbox', 'email_ids': None}
     # Keep the existing risk/priority logic instead of searching for those words
     # inside message bodies. A risk question is not a literal keyword query.
     if re.search(r'重要邮件|紧急邮件|高优先级|优先级高|最高优先级|风险|钓鱼|可疑|危险', text):
-        return payload.model_copy(update={**update, 'email_ids': None, 'history':[]}), {'intent': 'mailbox', 'email_ids': None}
-    if re.match(r'^(?:再)?(?:查找|搜索|查询|查一下|查下|找一下|找出|找到|找|筛选|筛出|查看|看看|只看|仅看)', text):
+        metadata = {'intent':'mailbox', 'email_ids':None}
+        if re.search(r'哪些|哪几封|列出|列一下|找出|筛出|查找|搜索|查看|显示', text) and '邮件' in text:
+            metadata['show_source_list'] = True
+        return payload.model_copy(update={**update, 'email_ids': None, 'history':[]}), metadata
+    if search_prefix(query) and not re.match(r'^(?:有没有|看起来|看上去)', text):
         update = {'search_mode': True, 'email_ids': None}
         if fresh_topic or not re.match(r'^(?:再|只看|仅看)', text):
             update.update(search_run_id='', search_action='', search_value='', history=[])

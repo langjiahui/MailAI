@@ -335,7 +335,7 @@
     dialog.id = 'companion-growth-dialog';
     dialog.className = 'pet-journal';
     dialog.setAttribute('aria-labelledby', 'pet-journal-title');
-    dialog.innerHTML = `<header class="pet-journal-head"><div><h2 id="pet-journal-title"></h2><span class="pet-space-subtitle"></span></div><div class="pet-header-wallet pet-shop-wallet"></div><button type="button" class="modern-close" data-pet-close><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m6 6 8 8M14 6l-8 8"/></svg></button></header><div class="pet-journal-body"></div><footer class="pet-journal-footer"><span data-pet-message role="status" aria-live="polite"></span><button type="button" class="pet-outfit-undo" data-pet-undo-outfit hidden></button><nav class="pet-secondary-nav"><button type="button" data-pet-tab="gifts"></button><button type="button" data-pet-tab="themes"></button><button type="button" data-pet-tab="settings"></button></nav></footer>`;
+    dialog.innerHTML = `<header class="pet-journal-head"><div><h2 id="pet-journal-title"></h2><span class="pet-space-subtitle"></span></div><div class="pet-header-wallet pet-shop-wallet"></div><button type="button" class="modern-close" data-pet-close data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="pet-journal-body"></div><footer class="pet-journal-footer"><span data-pet-message role="status" aria-live="polite"></span><button type="button" class="pet-outfit-undo" data-pet-undo-outfit hidden></button><nav class="pet-secondary-nav"><button type="button" data-pet-tab="gifts"></button><button type="button" data-pet-tab="themes"></button><button type="button" data-pet-tab="settings"></button></nav></footer>`;
     document.body.append(dialog);
     new ResizeObserver(()=>{
       if(!dialog.open)return;
@@ -345,7 +345,7 @@
     dialog.addEventListener('click', async event => {
       if (event.target === dialog) {
         const bounds = dialog.getBoundingClientRect();
-        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) mailaiDismissDialog(dialog);
         return;
       }
       const button = event.target.closest('button');
@@ -355,7 +355,7 @@
         render();
         return;
       }
-      if (button.hasAttribute('data-pet-close')) return dialog.close();
+      if (button.hasAttribute('data-pet-close')) return mailaiDismissDialog(dialog);
       if (button.dataset.petSection) {
         const section=button.dataset.petSection;
         tab=section==='dress'?dressTab:section==='growth'?growthTab:'home';

@@ -163,10 +163,10 @@
           <h2 id="role-presets-title">${esc(mailaiText('分角色写作与签名预设'))}</h2>
           <p>${esc(mailaiText('为不同沟通对象配置默认语气、称呼风格、写作要点与匹配签名；仅保存在当前邮箱。'))}</p>
         </div>
-        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}">✕</button>
+        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
       </header>
       <div class="persona-dialog-body"><p class="persona-dialog-status">${esc(mailaiText('正在加载…'))}</p></div>`;
-    rolePresetsDialog.querySelector('[data-persona-close]').onclick = () => rolePresetsDialog.close();
+    rolePresetsDialog.querySelector('[data-persona-close]').onclick = () => mailaiDismissDialog(rolePresetsDialog);
     if (!rolePresetsDialog.open) rolePresetsDialog.showModal();
     try {
       const data = await api('/api/mail/contacts/role-presets', { accountId: targetAccount });
@@ -180,7 +180,7 @@
             <h2 id="role-presets-title">${esc(mailaiText('分角色写作与签名预设'))}</h2>
             <p>${esc(mailaiText('为不同沟通对象配置默认语气、称呼风格、写作要点与匹配签名；仅保存在当前邮箱。'))}</p>
           </div>
-          <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}">✕</button>
+          <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
         </header>
         <form>
           <div class="persona-dialog-body">
@@ -224,7 +224,7 @@
           </footer>
         </form>`;
       for (const close of rolePresetsDialog.querySelectorAll('[data-persona-close]')) {
-        close.onclick = () => rolePresetsDialog.close();
+        close.onclick = () => mailaiDismissDialog(rolePresetsDialog);
       }
       rolePresetsDialog.querySelector('form').onsubmit = async event => {
         event.preventDefault();
@@ -398,7 +398,7 @@
           <h2 id="quick-persona-title">${esc(mailaiText('调整收件人沟通画像'))}</h2>
           <p>${esc(primaryRecipient.display_name ? `${primaryRecipient.display_name} <${primaryRecipient.email}>` : primaryRecipient.email)} · ${esc(mailaiText('修改后仅保存在当前邮箱通讯录，并在下次写信、催办或回复时自动匹配。'))}</p>
         </div>
-        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}">✕</button>
+        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
       </header>
       <form>
         <div class="persona-dialog-body">
@@ -441,7 +441,7 @@
         </footer>
       </form>`;
     for (const close of quickDialog.querySelectorAll('[data-persona-close]')) {
-      close.onclick = () => quickDialog.close();
+      close.onclick = () => mailaiDismissDialog(quickDialog);
     }
     quickDialog.querySelector('form').onsubmit = async event => {
       event.preventDefault();

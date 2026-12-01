@@ -157,8 +157,8 @@
 .reading-more-copy{display:grid;gap:2px;min-width:0}.reading-more-copy b{color:#294b39;font-size:13px;font-weight:700}.reading-more-copy small{color:#718579;font-size:11px;line-height:1.35}
 .reading-more-actions>summary:focus-visible,.reading-more-menu button:focus-visible{outline:2px solid #34775c;outline-offset:2px}
 .sidebar-account.collapsed .sidebar-account-folders { display:none; }
-.workspace-notice { position:fixed; z-index:13000; bottom:18px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; max-width:min(780px,calc(90vw / var(--fz,1))); padding:13px 17px; background:#203d2e; color:#fff; border-radius:12px; box-shadow:0 6px 24px #243d3326; font-size:13px; opacity:1; transition:opacity .34s ease,transform .34s ease; }
-.workspace-notice.is-fading { opacity:0; transform:translate(-50%,8px); pointer-events:none; }
+.workspace-notice { position:fixed; z-index:13000; bottom:18px; left:50%; translate:-50% 0; display:flex; align-items:center; gap:12px; max-width:min(780px,calc(90vw / var(--fz,1))); padding:13px 17px; background:#203d2e; color:#fff; border-radius:12px; box-shadow:0 6px 24px #243d3326; font-size:13px; opacity:1; transition:opacity .34s ease,transform .34s ease; }
+.workspace-notice.is-fading { opacity:0; transform:translateY(8px); pointer-events:none; }
 .workspace-notice span { flex:1; }
 .workspace-notice button { flex-shrink:0; }
 .task-center-backdrop{position:fixed;inset:0;z-index:10990;background:rgba(24,39,32,.18);backdrop-filter:blur(2px)}

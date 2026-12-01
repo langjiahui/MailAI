@@ -2,7 +2,7 @@
 import json
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from ... import assistant_actions, config, db, mail_assistant
@@ -13,14 +13,17 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _search_context(payload):
+def _search_context(payload, context=None):
+    if context and 'summary_scope' in context:
+        return {**context.pop('summary_scope'), 'action':'summarize_results'}
     if not (payload.search_run_id or payload.search_action):
         return None
     if not payload.search_mode or not payload.search_run_id or not payload.conversation_id:
         raise HTTPException(400,'这次检索已不可用，请重新检索')
     from ... import assistant_search
     try:
-        return assistant_search.prepare(payload.search_run_id,payload.conversation_id,payload.search_action,payload.search_value)
+        value = payload.question if payload.search_action == 'refine_filters' else payload.search_value
+        return assistant_search.prepare(payload.search_run_id,payload.conversation_id,payload.search_action,value)
     except ValueError as exc:
         raise HTTPException(400,str(exc)) from exc
 
@@ -114,7 +117,7 @@ def api_assistant_ask(payload: AssistantRequest):
     payload, context = assistant_context.resolve(payload)
     images = prepare_assistant_images(payload)
     materials, mail_context = _materials(payload, images)
-    search_context = _search_context(payload)
+    search_context = _search_context(payload, context)
     try:
         conversation_id = payload.conversation_id
         if not conversation_id or not db.assistant_conversation_exists(conversation_id):
@@ -147,7 +150,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
     payload, context = assistant_context.resolve(payload)
     images = prepare_assistant_images(payload)
     materials, mail_context = _materials(payload, images, defer=True)
-    search_context = _search_context(payload)
+    search_context = _search_context(payload, context)
     conversation_id = payload.conversation_id
     if not conversation_id or not db.assistant_conversation_exists(conversation_id):
         conversation_id = db.create_assistant_conversation(payload.question.strip()[:36] or "新对话")
@@ -160,6 +163,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
     def generate():
         answer_parts, sources = [], []
         search_run = None
+        fallback = False
         try:
             yield json.dumps({"type": "meta", "conversation_id": conversation_id}, ensure_ascii=False) + "\n"
             yield json.dumps({'type': 'scope', 'label': payload.scope_label or config.IMAP_USER}, ensure_ascii=False) + '\n'
@@ -185,6 +189,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 elif event == "action":
                     yield json.dumps({"type": "action", "action": value}, ensure_ascii=False) + "\n"
                 elif event == "status":
+                    fallback = fallback or value.get("state") == "fallback"
                     yield json.dumps({"type": "status", **value}, ensure_ascii=False) + "\n"
                 else:
                     answer_parts.append(value)
@@ -192,6 +197,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
             answer = "".join(answer_parts).strip()
             answer = mail_assistant.validated_citations(answer, sources)
             if not answer:
+                fallback = True
                 answer = mail_assistant._empty_answer(payload.question)
                 yield json.dumps({"type": "delta", "content": answer}, ensure_ascii=False) + "\n"
             message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources)
@@ -199,7 +205,8 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 yield json.dumps({'type':'search','search':assistant_search.public(assistant_search.finish(search_run['id'],message_id))},ensure_ascii=False)+'\n'
             from ...companion_growth import safe_record
             safe_record('tool', key=f'assistant:{message_id}')
-            yield json.dumps({"type": "done"}, ensure_ascii=False) + "\n"
+            auto_filter = assistant_context.should_project_answer(payload, context, search_run, sources, answer, fallback)
+            yield json.dumps({"type": "done", "auto_filter": auto_filter}, ensure_ascii=False) + "\n"
         except Exception as exc:
             log.exception("助手流式回答失败")
             message = str(exc) if isinstance(exc, assistant_vision.ImageAnalysisError) else '分析中断，已生成的内容保留，可重试。'
@@ -288,6 +295,18 @@ def api_assistant_conversation(conversation_id: int):
             context = {**context, 'unavailable':True, 'subject':'', 'items':[]}
     return {"id": conversation_id, "messages": messages, 'attachments':attachments, 'mail_context':context,
             **db.assistant_alert_context(conversation_id, messages)}
+
+
+@router.get('/api/assistant/search-runs/{run_id}/results')
+def api_more_search_results(run_id: str, cursor_date: str = Query(default='', max_length=64),
+                            cursor_id: int = Query(gt=0)):
+    from ... import assistant_search
+    try:
+        rows, more = assistant_search.more_results(run_id, cursor_date, cursor_id)
+        return JSONResponse({'sources':mail_assistant._source_citations(rows, with_preview=True),
+                             'has_more':more}, headers={'Cache-Control':'no-store'})
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.post('/api/assistant/search-runs/{run_id}/found')

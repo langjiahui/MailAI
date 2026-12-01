@@ -9,7 +9,7 @@
   dialog.id = 'mail-output-dialog';
   dialog.className = 'library-dialog mail-output-dialog';
   dialog.setAttribute('aria-labelledby', 'mail-output-title');
-  dialog.innerHTML = `<header class="mail-output-header"><div><h2 id="mail-output-title"></h2><p id="mail-output-subject"></p></div><button type="button" data-output-close></button></header>
+  dialog.innerHTML = `<header class="mail-output-header"><div><h2 id="mail-output-title"></h2><p id="mail-output-subject"></p></div><button type="button" data-output-close aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header>
     <div class="mail-output-content">
       <div class="mail-output-options">
         <fieldset id="mail-output-format" aria-describedby="mail-output-description">
@@ -113,7 +113,7 @@
     const scope = run;
     if (!scope) return;
     find('h2').textContent = t(scope.mode === 'print' ? 'print' : 'share');
-    find('[data-output-close]').textContent = t('close');
+    find('[data-output-close]').setAttribute('aria-label', t('close'));
     if(preview) preview.title = t('preview');
     for (const el of dialog.querySelectorAll('[data-output-label]')) el.textContent = t(el.dataset.outputLabel);
     find('[data-output-print]').textContent = t('printAction');
@@ -202,7 +202,12 @@
       target.focus({preventScroll:true});
     }
   }
-  function close() { dialog.close(); clearClosedRun(); }
+  let closing = null;
+  function close() {
+    if (closing) return;
+    closing = mailaiDismissDialog(dialog).finally(() => { closing = null; });
+    clearClosedRun();
+  }
   dialog.addEventListener('close', clearClosedRun);
   find('[data-output-close]').onclick = close;
 
@@ -271,6 +276,7 @@
     const accountId = reference.accountId || selectedEmailAccountId || email?._account_id || activeMailAccount()?.id || '';
     const source = reference.source === 'sent' ? 'sent' : 'email';
     if (!id || id<=0 || !accountId) return;
+    if (closing) await closing;
     if (dialog.open) return;
     clearClosedRun();
     const scope = {id,accountId,source,mode,busy:true,data:null,file:null,controller:new AbortController(),scrollCleanups:[],previewReady:false,trigger:reference.trigger};

@@ -42,7 +42,7 @@ const {chromium,webkit}=require('playwright');
    await helper.click();await page.setViewportSize({width:390,height:844});
    await page.evaluate(()=>{document.body.style.zoom=1.3;document.documentElement.style.setProperty('--fz','1.3');applyTheme('dark');});
    assert(await dialog.evaluate(n=>{const r=n.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&n.scrollWidth<=n.clientWidth+1;}));
-   await dialog.locator('[data-search-scope-cancel]').click();
+   await dialog.locator('header [data-dialog-close]').click();
    await page.setViewportSize({width:1440,height:960});await page.evaluate(()=>{document.body.style.zoom=1;document.documentElement.style.setProperty('--fz','1');});
   }
   await page.evaluate(()=>setI18nLanguage('zh-CN'));
@@ -52,14 +52,14 @@ const {chromium,webkit}=require('playwright');
   await page.evaluate(id=>{window.scopeOriginalAccounts=_systemConfig.accounts;_systemConfig.accounts=_systemConfig.accounts.filter(a=>a.id!==id);},accounts[1].id);
   await dialog.locator('[data-search-scope-submit]').click();await dialog.locator('[role=alert]').waitFor({state:'visible'});
   assert.equal(sent.length,0);await page.evaluate(()=>{_systemConfig.accounts=scopeOriginalAccounts;delete window.scopeOriginalAccounts;});
-  await dialog.locator('[data-search-scope-cancel]').click();
+  await dialog.locator('footer [data-search-scope-cancel]').click();
   const other=await page.evaluate(()=>_systemConfig.accounts.find(a=>a.id!==activeMailAccount().id).id);
   await helper.click();await dialog.locator('select').selectOption(other);
   await page.route('**/api/system/mail/preferred',route=>route.fulfill({status:503,json:{detail:'fixture account temporarily unavailable'}}));
   await dialog.locator('[data-search-scope-submit]').click();await dialog.locator('[role=alert]').waitFor({state:'visible'});
   assert.equal(sent.length,0);assert.equal(await page.evaluate(()=>unifiedMailbox),true);
   assert(await dialog.locator('[data-search-scope-submit]').isEnabled());
-  await page.unroute('**/api/system/mail/preferred');await dialog.locator('[data-search-scope-cancel]').click();
+  await page.unroute('**/api/system/mail/preferred');await dialog.locator('footer [data-search-scope-cancel]').click();
   // Choosing another account visibly changes folder before sending the AI request.
   await helper.click();await dialog.locator('select').selectOption(accounts[0].id);
   await dialog.locator('[data-search-scope-submit]').click();

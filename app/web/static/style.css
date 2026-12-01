@@ -2594,7 +2594,7 @@ body { font-size: 13px; background: var(--bg); }
   transform:rotate(45deg);
 }
 .history-sync-confirm-copy { display:flex; align-items:flex-start; gap:9px; }
-.history-sync-confirm-copy>span:last-child { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.history-sync-confirm-copy>span:last-of-type { display:flex; min-width:0; flex-direction:column; gap:4px; }
 .history-sync-confirm-copy strong { color:#2e443b; font-size:12px; font-weight:760; letter-spacing:-.01em; }
 .history-sync-confirm-copy small { color:#77877f; font-size:10.5px; line-height:1.55; }
 .history-sync-confirm-icon {
@@ -5458,7 +5458,7 @@ input, select, textarea, [contenteditable] {
 .mail-assistant:has(.companion-update:not([hidden])) :is(.companion-caption,.companion-life-bubble) { visibility:hidden; }
 /* Mail risk nudges retain their priority and the update entry remains in About. */
 .mail-assistant:has(.assistant-nudge:not(.hidden)) .companion-update,
-body.assistant-visible .companion-update,body.companion-dragging .companion-update { visibility:hidden; pointer-events:none; }
+body.assistant-visible .companion-update { visibility:hidden; pointer-events:none; }
 body.companion-paused .companion-update-arrow,body.companion-still .companion-update-arrow { animation:none!important; }
 @media(prefers-reduced-motion:reduce) { .companion-update-arrow { animation:none!important; } .companion-update > i > b { transition:none; } }
 #btn-preferences { position:relative; }

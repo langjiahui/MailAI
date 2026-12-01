@@ -5,6 +5,10 @@
   const startup = document.getElementById('app-preloader');
   if (startup) {
     const frames = [...startup.querySelectorAll('[data-startup-pane]')];
+    const sidebar = document.querySelector('.layout > .sidebar');
+    const rail = document.querySelector('.layout > #mailbox-rail');
+    const sidebarFrame = startup.querySelector('[data-startup-pane="sidebar"]');
+    const shortcuts = rail?.querySelector('.rail-shortcuts');
     frames.forEach(frame => {
       const count = frame.dataset.startupPane === 'reading-pane' ? 3 : 5;
       for (let index = 0; index < count; index++) {
@@ -14,14 +18,32 @@
         frame.appendChild(row);
       }
     });
+    const railMarks = Array.from(shortcuts?.querySelectorAll('button') || [], button => {
+      const mark = document.createElement('span');
+      mark.className = 'preloader-rail-mark';
+      sidebarFrame.append(mark);
+      return {button, mark};
+    });
     const alignFrames = () => {
       const zoom = Number(getComputedStyle(document.body).zoom) || 1;
       const origin = startup.getBoundingClientRect();
+      const railRect = rail?.getBoundingClientRect();
+      const compact = !!railRect?.width && getComputedStyle(rail).position !== 'absolute';
+      const navigation = compact ? rail : sidebar;
+      const navigationRect = compact ? railRect : sidebar?.getBoundingClientRect();
+      sidebarFrame.toggleAttribute('data-startup-compact', compact);
+      if (compact) {
+        const clip = shortcuts.getBoundingClientRect();
+        for (const {button, mark} of railMarks) {
+          const rect = button.getBoundingClientRect();
+          const center = rect.top + rect.height / 2;
+          mark.hidden = !rect.height || center < clip.top || center >= clip.bottom;
+          mark.style.top = `${(center - railRect.top) / zoom}px`;
+        }
+      }
       if (document.documentElement.matches('.desktop-native-window,.integrated-workspace')) {
-        const sidebar = document.querySelector('.layout > .sidebar');
-        const sidebarRect = sidebar?.getBoundingClientRect();
-        const railRight = sidebarRect?.width && getComputedStyle(sidebar).position !== 'fixed'
-          ? Math.max(0, (sidebarRect.right-origin.left)/zoom) : 0;
+        const railRight = navigationRect?.width && getComputedStyle(navigation).position !== 'fixed'
+          ? Math.max(0, (navigationRect.right-origin.left)/zoom) : 0;
         startup.style.setProperty('--startup-rail-right', `${railRight}px`);
         const header = document.querySelector('.topbar')?.getBoundingClientRect();
         if (header?.height) startup.style.setProperty('--startup-header-height', `${header.height/zoom}px`);
@@ -47,8 +69,9 @@
         }
       }
       frames.forEach(frame => {
-        const pane = document.querySelector(`.layout > .${frame.dataset.startupPane}`);
-        const rect = pane?.getBoundingClientRect();
+        const isNavigation = frame === sidebarFrame;
+        const pane = isNavigation ? navigation : document.querySelector(`.layout > .${frame.dataset.startupPane}`);
+        const rect = isNavigation ? navigationRect : pane?.getBoundingClientRect();
         frame.hidden = !rect || !rect.width || !rect.height || rect.right <= 0 || rect.left >= innerWidth;
         if (frame.hidden) return;
         Object.assign(frame.style, {
@@ -70,7 +93,8 @@
       if (!frameRequest) frameRequest = requestAnimationFrame(followLayout);
     };
     const geometry = new ResizeObserver(scheduleAlignment);
-    document.querySelectorAll('.layout,.layout > .sidebar,.layout > .list-pane,.layout > .reading-pane,.topbar').forEach(el => geometry.observe(el));
+    document.querySelectorAll('.layout,.layout > :is(.sidebar,#mailbox-rail,.list-pane,.reading-pane),.topbar').forEach(el => geometry.observe(el));
+    if (shortcuts) geometry.observe(shortcuts);
     window.addEventListener('resize', scheduleAlignment);
     const cleanup = new MutationObserver(() => {
       if (startup.isConnected) return;

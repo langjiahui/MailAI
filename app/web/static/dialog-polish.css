@@ -376,3 +376,63 @@ html[data-theme] body #compose-preview-modal>section>footer>button:hover { backg
   #compose-preview-modal>section>footer span { display:none; }
   #compose-preview-modal>section>footer { justify-content:flex-end; }
 }
+
+/* Keep close controls consistent across the older modal-specific button rules. */
+@layer dialog-close-controls {
+  button[data-dialog-close] {
+    box-sizing:border-box;
+    place-items:center;
+    flex:0 0 40px !important;
+    width:40px !important;
+    height:40px !important;
+    min-width:40px !important;
+    min-height:40px !important;
+    padding:0 !important;
+    border:1px solid transparent !important;
+    border-radius:8px !important;
+    background:var(--desk-muted-surface,var(--surface-soft)) !important;
+    color:var(--desk-ink,var(--text)) !important;
+    box-shadow:none !important;
+    transform:none !important;
+    cursor:pointer;
+  }
+  button[data-dialog-close]:not([hidden],.hidden) { display:inline-grid !important; }
+  button[data-dialog-close] > svg {
+    width:18px !important;
+    height:18px !important;
+    fill:none !important;
+    stroke:currentColor !important;
+    stroke-width:1.75 !important;
+    stroke-linecap:round;
+    transform:none;
+    transform-origin:center;
+    pointer-events:none;
+  }
+  button[data-dialog-close]:focus-visible {
+    outline:2px solid var(--desk-accent,var(--primary)) !important;
+    outline-offset:2px;
+  }
+  button[data-dialog-close]:disabled { cursor:default; }
+  @media (hover:hover) {
+    button[data-dialog-close]:hover:enabled {
+      background:var(--desk-selected,var(--surface-soft)) !important;
+      color:var(--desk-accent,var(--primary-deep)) !important;
+    }
+  }
+  @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+    :root:not([data-ui-motion-paused]) button[data-dialog-close] {
+      transition:background-color 150ms ease-out,color 150ms ease-out !important;
+    }
+    :root:not([data-ui-motion-paused]) button[data-dialog-close] > svg {
+      transition:transform 150ms ease-out !important;
+    }
+    :root:not([data-ui-motion-paused]) button[data-dialog-close]:hover:enabled > svg {
+      transform:rotate(12deg) scale(1.12) !important;
+    }
+    :root:not([data-ui-motion-paused]) button[data-dialog-close]:active:enabled > svg {
+      transform:scale(.88) !important;
+    }
+  }
+}
+.dialog-dismiss-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+:is(dialog,.start-model-panel) .dialog-dismiss-heading > :is(h2,h3) { margin:0; min-width:0; }

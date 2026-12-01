@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from . import db, config, productivity
 
-ACTIONS = {'exclude_results','relax_dates','relax_keywords','set_sender','set_keywords','undo','retry'}
+ACTIONS = {'exclude_results','relax_dates','relax_keywords','set_sender','set_keywords','refine_filters','clear_unread','clear_attachment','show_results','summarize_results','undo','retry'}
 FIELDS = ('sender','recipient','subject','filename','after','before','mailbox','state','category','has_attachment','unread')
 
 
@@ -12,6 +12,45 @@ def checked_criteria(value):
     clean = productivity.normalize_search_criteria({key:value[key] for key in FIELDS if key in value})
     clean.update(terms=[str(word)[:80] for word in value.get('terms',[])[:12] if str(word).strip()],text=str(value.get('text') or '')[:1000],query='')
     return clean
+
+
+RESULT_PAGE_SIZE = 20
+
+
+def mailbox_condition(criteria, excluded, connection):
+    condition, args, _, _ = productivity.search_conditions(criteria, connection=connection, allow_raw=False)
+    condition = 'remote_missing=0 AND ' + condition
+    if excluded:
+        condition += ' AND id NOT IN (' + ','.join('?' for _ in excluded) + ')'
+        args.extend(excluded)
+    mailbox = criteria.get('mailbox') or 'all'
+    if mailbox == 'all':
+        condition += " AND status NOT IN ('trash','spam','quarantine')"
+    else:
+        condition += ' AND status=?'
+        args.append('draft' if mailbox == 'drafts' else mailbox)
+    return condition, args
+
+
+def field_results(connection, condition, args, cursor=None):
+    if cursor is not None:
+        condition += " AND (COALESCE(date,''), id) < (?, ?)"
+        args = [*args, *cursor]
+    rows = connection.execute(
+        f"SELECT {db.EMAIL_LIST_COLUMNS},substr(body_text,1,1000) AS body_text "
+        f"FROM emails WHERE {condition} ORDER BY COALESCE(date,'') DESC,id DESC LIMIT ?",
+        [*args, RESULT_PAGE_SIZE + 1],
+    ).fetchall()
+    return db._decode_rows(rows[:RESULT_PAGE_SIZE], connection=connection), len(rows) > RESULT_PAGE_SIZE
+
+
+def more_results(run_id, cursor_date, cursor_id):
+    run = get(run_id)
+    if run['status'] != 'complete' or run.get('total_matches') is None:
+        raise ValueError('这次检索没有可继续浏览的列表')
+    with db.conn() as connection:
+        condition, args = mailbox_condition(run['criteria'], run['exclude_ids'], connection)
+        return field_results(connection, condition, args, (cursor_date, cursor_id))
 
 
 def get(run_id, conversation_id=None):
@@ -22,6 +61,24 @@ def get(run_id, conversation_id=None):
     return {**dict(row),**json.loads(row['payload'])}
 
 
+def interpret_mailbox_query(query):
+    """Resolve a leading verb that is also part of a known sender's name."""
+    from .search_query import interpret_query, search_prefix
+    parsed = interpret_query(query)
+    sender = parsed['criteria'].get('sender')
+    prefix = search_prefix(query)
+    if sender and prefix and len(prefix[0]) <= 2:
+        full_name = prefix[0] + sender
+        if query.startswith(full_name):
+            with db.conn() as con:
+                known = con.execute("SELECT 1 FROM contacts WHERE hidden=0 AND name=? "
+                                    "UNION ALL SELECT 1 FROM emails WHERE remote_missing=0 AND from_name=? LIMIT 1",
+                                    (full_name, full_name)).fetchone()
+            if known:
+                parsed = interpret_query('查找 ' + query)
+    return parsed
+
+
 def prepare(run_id, conversation_id, action='', value=''):
     run = get(run_id,conversation_id)
     if run['status'] != 'complete' and not (run['status']=='error' and action=='retry'):
@@ -30,6 +87,9 @@ def prepare(run_id, conversation_id, action='', value=''):
         raise ValueError('无效检索操作')
     context = {key:run.get(key) for key in ('criteria','exclude_ids','root_question')}
     context.update(previous_run_id=run['id'],action=action)
+    context['all_accounts'] = bool(run.get('handoff', {}).get('all_accounts'))
+    if action=='show_results' and run.get('total_matches') is None and not run.get('handoff'):
+        context['source_ids'] = run.get('source_ids', [])
     criteria = dict(context['criteria'])
     if action == 'undo':
         if not run.get('previous_run_id'):
@@ -41,8 +101,21 @@ def prepare(run_id, conversation_id, action='', value=''):
         if not run.get('source_ids') or len(context['exclude_ids']) >= 200:
             raise ValueError('请补充一个发件人或主题关键词继续查找')
         context['exclude_ids'] = list(dict.fromkeys([*context['exclude_ids'],*run['source_ids']]))[:200]
-    elif action == 'relax_dates':
-        criteria.pop('after',None); criteria.pop('before',None)
+    elif action in {'relax_dates','clear_unread','clear_attachment'}:
+        removed = {'relax_dates':('after','before'), 'clear_unread':('unread',), 'clear_attachment':('has_attachment',)}
+        for key in removed[action]:
+            criteria.pop(key, None)
+        if not any(criteria.get(key) for key in (*FIELDS, 'terms', 'text')):
+            criteria['mailbox'] = 'all'
+    elif action == 'refine_filters':
+        from .search_query import followup_query
+        parsed = interpret_mailbox_query(followup_query(value))
+        if not parsed['structured'] or parsed['criteria'].get('terms'):
+            raise ValueError('搜索条件无效')
+        if parsed['criteria'].get('after') or parsed['criteria'].get('before'):
+            criteria.pop('after',None)
+            criteria.pop('before',None)
+        criteria.update({key:parsed['criteria'][key] for key in FIELDS if parsed['criteria'].get(key)})
     elif action == 'relax_keywords':
         if criteria.get('subject'):
             words = list(dict.fromkeys([criteria.pop('subject'),*criteria.get('terms',[])]))
@@ -58,6 +131,10 @@ def prepare(run_id, conversation_id, action='', value=''):
         else:
             criteria.pop('subject',None)
             criteria.update(terms=[value],text=value)
+    if action == 'summarize_results' and run.get('summary_question'):
+        context['summary_question'] = run['summary_question']
+    if action == 'summarize_results' and run.get('total_matches') is None:
+        raise ValueError('请先选择一组已筛选的邮件')
     context['criteria'] = checked_criteria(criteria)
     return context
 
@@ -81,14 +158,34 @@ def public(run):
     criteria = run['criteria']
     actions = []
     if run['status']=='complete' and not run.get('found_id'):
-        if run.get('source_ids') and len(run.get('exclude_ids',[]))<200: actions.append('exclude_results')
+        if run.get('total_matches') is None and run.get('source_ids') and len(run.get('exclude_ids',[]))<200: actions.append('exclude_results')
         if criteria.get('after') or criteria.get('before'): actions.append('relax_dates')
         if len(criteria.get('terms',[]))>1 or criteria.get('subject'): actions.append('relax_keywords')
         if run.get('previous_run_id'): actions.append('undo')
-    return {'id':run['id'],'conversation_id':run['conversation_id'],'status':run['status'],
+    result = {'id':run['id'],'conversation_id':run['conversation_id'],'status':run['status'],
             'account_user':config.IMAP_USER,'conditions':[{'field':key,'value':criteria[key]} for key in FIELDS if criteria.get(key)],
             'keywords':criteria.get('terms',[]),'source_ids':run.get('source_ids',[]),'excluded_count':len(run.get('exclude_ids',[])),
             'actions':actions,'found_id':run.get('found_id'),'question':run['root_question'],'adjustment':run.get('adjustment','')}
+    if run.get('total_matches') is not None:
+        result['total_matches'] = run['total_matches']
+    if run.get('presentation'):
+        result['presentation'] = run['presentation']
+    if run.get('summary_retry'):
+        result['summary_retry'] = True
+    if run.get('previous_run_id'):
+        result['previous_run_id'] = run['previous_run_id']
+    if run.get('handoff'):
+        result['handoff'] = run['handoff']
+    if run.get('total_matches') is not None or run.get('handoff'):
+        from .search_query import describe_criteria
+        description = describe_criteria({**criteria,'mailbox':criteria.get('mailbox') or 'all'})
+        result['list_query'] = description['display_query']
+        result['list_canonical'] = description['canonical']
+        if run.get('exclude_ids'):
+            result['excluded_ids'] = run['exclude_ids']
+    if run.get('clarification'):
+        result['clarification'] = True
+    return result
 
 
 def confirm(run_id,email_id):

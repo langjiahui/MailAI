@@ -53,10 +53,12 @@ def scroll_child():
       const richEmailBasePalette=()=>({ink:'#222',muted:'#666',link:'#333',line:'#ddd'});
       async function api(){return ''' + json.dumps(data) + ''';}'''
     css = (ROOT / 'app/web/static/mail-output.css').read_text()
+    motion = (ROOT / 'app/web/static/motion.css').read_text()
+    interactions = (ROOT / 'app/web/static/interaction-core.js').read_text()
     script = (ROOT / 'app/web/static/mail-output.js').read_text()
     html = '''<!doctype html><html data-theme="light"><style>
       :root{--desk-surface:white;--desk-ink:#222;--desk-muted:#666}*{box-sizing:border-box}body{margin:0}
-      </style><style>''' + css + '</style><body><script>' + stubs + script + '</script>'
+      </style><style>''' + css + motion + '</style><body><script>' + stubs + interactions + script + '</script>'
     try:
         view.loadHTMLString_baseURL_(html, Foundation.NSURL.URLWithString_('http://mail-output.test/'))
         wait(lambda: not view.isLoading())
@@ -93,7 +95,8 @@ def scroll_child():
             idle = state()
             assert idle['nativeHidden'] and abs(idle['width'] - before['width']) <= 1, idle
             evaluate("document.querySelector('[data-output-close]').click()")
-            assert evaluate("document.querySelectorAll('.mail-output-scrollbar').length") == 0
+            wait(lambda: not evaluate("document.getElementById('mail-output-dialog').open"))
+            wait(lambda: evaluate("document.querySelectorAll('.mail-output-scrollbar').length") == 0)
         print('PASS native WKWebView: real wheel in print/share, idle hiding, stable width/footer, sandbox and cleanup', flush=True)
     finally:
         window.close()

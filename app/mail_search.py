@@ -3,7 +3,7 @@ FIELDS = ('subject', 'from_addr', 'from_name', 'summary', 'snippet', 'body_text'
 PINYIN_FIELDS = ('subject', 'from_name')
 
 
-def sender_alias_addresses(connection, terms):
+def sender_alias_addresses(connection, terms, *, allow_raw=True):
     """Match the names users see, including names learned from other headers.
 
     Resolve once per query using this account's connection. Do not rewrite mail
@@ -33,7 +33,7 @@ def sender_alias_addresses(connection, terms):
         return matches
     saved = list(connection.execute('SELECT email,name,hidden FROM contacts'))
     hidden = {str(row['email'] or '').strip().casefold() for row in saved if row['hidden']}
-    pairs = [(address, name) for address, name in _recipient_header_display_names(connection).items()
+    pairs = [(address, name) for address, name in _recipient_header_display_names(connection, allow_raw=allow_raw).items()
              if address not in hidden]
     pairs.extend((row['email'], row['name']) for row in saved if not row['hidden'])
     senders = list(connection.execute(
@@ -42,7 +42,7 @@ def sender_alias_addresses(connection, terms):
     damaged = {row['from_addr'] for row in senders if damaged_display_name(row['from_name'])}
     if damaged:
         # Reuse the same bounded header recovery used by mailbox display.
-        recovered = contact_display_names(damaged, connection=connection)
+        recovered = contact_display_names(damaged, connection=connection, allow_raw=allow_raw)
         pairs.extend((address, value['name']) for address, value in recovered.items())
     latin = any(needle and needle.isascii() for needle in needles)
     for address, name in pairs:
