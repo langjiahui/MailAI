@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.12.4**
+当前版本：**v2026.12.5**
 
-本次更新：小邮空间新增套装穿搭试演舞台（支持切换「小邮雀／小邮鱼」试穿形态、按邮箱角落真实尺寸试看与试看递信动画）；系统设置「界面主题」直连精简版「主题与外观」独立弹窗、「陪伴与外观」新增「小邮的礼物」入口，并在小邮对话入口展示当前穿搭形象与名称。[发布说明](docs/发布-v2026.12.4-小邮套装试演舞台与外观设置独立入口.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：修复小邮衣橱滚动时穿戴预览遮挡形象按钮的问题，将形象选择移到物品列表下方，统一暖橙围巾缩略图与穿戴预览的配色。[发布说明](docs/发布-v2026.12.5-小邮衣橱滚动与围巾配色修复.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

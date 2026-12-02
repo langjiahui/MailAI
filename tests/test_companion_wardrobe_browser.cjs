@@ -31,6 +31,24 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    // The wardrobe owns the saved character choice.
    await selectTab(dialog,'wardrobe');
    assert.equal(await dialog.locator('.pet-settings-style').count(),2);
+   for(const width of [1280,390]) {
+    await page.setViewportSize({width,height:580});
+    const chooser=dialog.locator('.pet-settings-style').last();
+    await chooser.scrollIntoViewIfNeeded();
+    const layout=await chooser.evaluate(button=>{
+     const shelf=button.closest('.pet-backpack-layout');
+     const rect=selector=>shelf.querySelector(selector).getBoundingClientRect();
+     const preview=rect('.pet-backpack-companion'),choices=rect('.pet-wardrobe-companions'),guide=rect('.pet-backpack-guide');
+     const box=button.getBoundingClientRect();
+     return {reachable:button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)),
+      sideBySide:preview.right<=choices.left,stacked:preview.bottom<=choices.top,
+      gap:choices.top-guide.bottom,scroll:button.closest('.pet-tab-content').scrollTop};
+    });
+    assert(layout.scroll>0 && layout.reachable,JSON.stringify({width,layout}));
+    assert(width===1280?layout.sideBySide:layout.stacked,JSON.stringify({width,layout}));
+    assert(layout.gap>=0 && layout.gap<=32,'Character choices follow the shelf without a blank row');
+   }
+   await page.setViewportSize({width:1280,height:1000});
    for(const style of ['nature','ranger']){
     const shape=await dialog.locator(`.pet-settings-style[data-style-preview="${style}"]`).evaluate(n=>({nature:getComputedStyle(n.querySelector('.companion-nature-only')).display,ranger:getComputedStyle(n.querySelector('.companion-ranger-only')).display}));
     assert.equal(shape.nature==='none',style==='ranger');assert.equal(shape.ranger==='none',style==='nature');
@@ -292,6 +310,14 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    assert(!/[\u3400-\u9fff]/.test(await dialog.locator('.pet-tab-content').textContent()));
    assert(await dialog.locator('.pet-journal-body').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    assert.deepEqual(mutations,[],'Mode switching and composed try-ons never purchase or equip');
+   await selectTab(dialog,'wardrobe');
+   for(const equipped of [{neck:'scarf'},{head:'cap',neck:'scarf',body:'satchel'}]) {
+    fitted.equipped=equipped;
+    await page.evaluate(()=>mailaiPet.refresh());
+    await revealItem(dialog,'scarf');
+    const scarfFill=selector=>dialog.locator(selector+' .growth-scarf>path').first().evaluate(path=>getComputedStyle(path).fill);
+    assert.equal(await scarfFill('[data-pet-item="scarf"]'),await scarfFill('.pet-backpack-companion'),'Scarf thumbnail matches the worn fabric');
+   }
    await page.unroute('**/api/companion/growth');
    assert.deepEqual(await page.evaluate(()=>api('/api/companion/growth')),before);
    assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: wardrobe filters, 17 rewards, 14 stage actions, joints, no spending, pause/hide, localization, mobile and journey preview`);
