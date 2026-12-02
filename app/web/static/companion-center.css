@@ -340,7 +340,9 @@ body .pet-item-art:not([data-collection-look="star"]) .growth-star-tail { displa
 body .pet-item-art:not([data-collection-look="star"]) :is(.evolution-tail-long,.evolution-tail-curl,.evolution-tail-bud,.evolution-fish-tail) { visibility:visible; }
 body[data-pet-seal]:not([data-pet-seal=""]) .growth-collection-seal { display:block; }
 body .pet-item-art[data-fitting-seal]:not([data-fitting-seal=""]) .growth-collection-seal { display:block!important; }
-body[data-pet-collection="post"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="post"] .mail-companion { --pet-cloth:#496780; --pet-cloth-edge:#293e54; --pet-scarf-color:#c36b49; --pet-scarf-shadow:#994b38; --pet-seal-color:#334D65; }
+body[data-pet-collection="post"] .mail-companion:not(.pet-preview-svg),
+body .pet-item-art[data-collection-look="post"] .mail-companion,
+.pet-backpack-layout:has(.pet-live-art[data-collection-look="post"]) .pet-equipment-art[data-item-preview="scarf"] { --pet-cloth:#496780; --pet-cloth-edge:#293e54; --pet-scarf-color:#c36b49; --pet-scarf-shadow:#994b38; --pet-seal-color:#334D65; }
 body[data-pet-collection="cloud"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="cloud"] .mail-companion { --pet-cloth:#7CAAA3; --pet-cloth-edge:#507F79; --pet-seal-color:#507F79; }
 body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="star"] .mail-companion { --pet-cloth:#788EB5; --pet-cloth-edge:#4E628A; --pet-seal-color:#4E628A; }
 body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg) .growth-armor>path:first-child,body .pet-item-art[data-collection-look="star"] .mail-companion .growth-armor>path:first-child { fill:#40537D; stroke:#D1B178; stroke-width:.7; }
@@ -804,10 +806,6 @@ dialog.pet-journal[data-pet-space] {--dialog-room:min(760px,calc(100dvh / var(--
 }
 .pet-equipment-art .growth-orbit {fill:none;opacity:1;}
 .pet-equipment-art .growth-orbit ellipse {clip-path:none;}
-.pet-journal[data-pet-space] .pet-backpack-companion {position:sticky;top:0;}
-@container xiaoyou (max-width:680px) {
- .pet-journal[data-pet-space] .pet-backpack-companion {position:relative;top:auto;}
-}
 .pet-journal[data-pet-space] .pet-backpack-grid .pet-backpack-item[data-selected="true"] {background:color-mix(in srgb,var(--pet-accent) 12%,var(--pet-paper));}
 .pet-backpack-item[data-selected="true"] b {color:var(--pet-accent);}
 
@@ -1045,7 +1043,6 @@ body:is([data-pet-outfits~="cap"],[data-pet-outfits~="star_crest"]) .mail-compan
 .pet-wardrobe-companions,.pet-home-preferences,.pet-growth-preference {grid-column:1/-1;margin-top:12px;padding-top:16px;border-top:1px solid var(--pet-line)}
 .pet-home-preferences .pet-life-settings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .pet-journal .pet-home-preferences .pet-setting-row {margin:0;padding:8px 0}
-.pet-wardrobe-companions .pet-settings-styles {max-width:430px}
 .pet-journal[data-pet-space] .pet-wardrobe-companions .pet-settings-style {display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;justify-items:start;text-align:start;gap:2px 9px;padding:8px}
 .pet-wardrobe-companions .pet-route-portrait {grid-row:1/3;width:48px;max-width:100%}
 @container xiaoyou (min-width:681px) {
