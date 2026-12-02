@@ -83,7 +83,7 @@ const port=Number(process.env.MAILAI_WORKING_FIXTURE_PORT||18807);
     // Two real streams overlap. Canceling chat leaves the digest work active.
     await page.evaluate(async()=>{await openDigestModal();void generateDigest();closeDigestModal();openAssistant();});
     await page.locator('#assistant-input').fill('帮我总结邮件');await page.locator('#assistant-send').click();await busy();
-    await progressing('#assistant-panel .companion-head');
+    await progressing('#assistant-panel .assistant-mini .companion-head');
     await page.locator('#assistant-stop').click();
     await page.waitForFunction(()=>!document.getElementById('mail-assistant').classList.contains('state-thinking'));
     assert(await page.evaluate(()=>document.body.classList.contains('companion-working')),'Canceling one request must preserve another');

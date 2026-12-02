@@ -59,16 +59,16 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await idle();
     assert(await page.evaluate(()=>document.body.classList.contains('companion-paused')));
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await idle();
-    await page.evaluate(()=>mailaiCompanionMotion.wake());await awake('#assistant-panel .mail-companion');
+    await page.evaluate(()=>mailaiCompanionMotion.wake());await awake('#assistant-panel .assistant-mini .mail-companion');
     await page.evaluate(()=>mailaiEnergy.nativeVisibility(1,false));await idle();
     await page.evaluate(()=>mailaiEnergy.nativeVisibility(2,true));await idle();
     // Pending model work resumes when foregrounded and stops when completed.
     await page.evaluate(()=>window.finishEnergyWork=mailaiCompanionWork.begin());
-    await awake('#assistant-panel .mail-companion');
+    await awake('#assistant-panel .assistant-mini .mail-companion');
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await idle();
-    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await awake('#assistant-panel .mail-companion');
-    await page.locator('#assistant-panel .mail-companion').evaluate(svg=>svg.style.transform='translateX(-5000px)');await idle();
-    await page.locator('#assistant-panel .mail-companion').evaluate(svg=>svg.style.removeProperty('transform'));await awake('#assistant-panel .mail-companion');
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await awake('#assistant-panel .assistant-mini .mail-companion');
+    await page.locator('#assistant-panel .assistant-mini .mail-companion').evaluate(svg=>svg.style.transform='translateX(-5000px)');await idle();
+    await page.locator('#assistant-panel .assistant-mini .mail-companion').evaluate(svg=>svg.style.removeProperty('transform'));await awake('#assistant-panel .assistant-mini .mail-companion');
     await page.evaluate(()=>finishEnergyWork());await idle();
     // The ledge portrait has a CSS animation on the SVG itself, as well as parts.
     await page.evaluate(()=>{closeAssistant();openCompose();});await idle();

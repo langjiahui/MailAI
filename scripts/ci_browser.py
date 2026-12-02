@@ -13,9 +13,12 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ROOT / '.github/ci/browser-suites.json'
 ALIASES = ROOT / '.github/ci/browser-aliases.json'
-# Both engines now cover 864 localized companion views in this one process.
-# Preserve every case and assertion within the job's existing 20-minute cap.
-TEST_TIMEOUTS = {'test_companion_wardrobe_browser.cjs': 900}
+# Both engines cover large localized/equipped companion matrices in one process.
+# Preserve every case and assertion within each job's existing 20-minute cap.
+TEST_TIMEOUTS = {
+    'test_companion_wardrobe_browser.cjs': 900,
+    'test_companion_equipped_motion_browser.cjs': 900,
+}
 
 
 def stop(process):
