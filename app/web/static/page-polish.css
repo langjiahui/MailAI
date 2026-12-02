@@ -61,7 +61,11 @@ body:has(#system-view:not(.hidden)) .start-card { display:none!important; }
  html[data-theme] body #system-view>.system-panel { grid-row:3; grid-column:1; }
 }
 /* Contacts: search first, group actions only when a group can be managed. */
-html[data-theme] body #contact-center .contact-center-card { width:min(940px,calc(96vw / var(--fz,1))); height:auto; min-height:min(440px,calc(70dvh / var(--fz,1))); max-height:calc(86dvh / var(--fz,1)); border-radius:20px; }
+html[data-theme] body #contact-center .contact-center-card {
+ width:min(940px,calc(96vw / var(--fz,1)));
+ height:calc(86dvh / var(--fz,1));
+ border-radius:20px;
+}
 html[data-theme] body #contact-center .contact-center-card>header { padding:22px 24px 14px; border-bottom:0; }
 #contact-center #contact-center-eyebrow { display:none; }
 #contact-center #contact-center-description { margin:8px 0 0; }
@@ -114,7 +118,7 @@ html[data-theme] body #contact-center .contact-group-toolbar { padding:0 24px 14
 #contact-center .contact-group-toolbar:has(#group-add-members:disabled)::after { content:var(--mailai-copy-group-members,'选择分组后可管理成员'); font-size:12px; color:var(--desk-muted); margin-left:4px; }
 html[data-theme] body #contact-center .contact-group-toolbar button { min-height:34px; padding:6px 12px; border:1px solid transparent; background:var(--desk-muted-surface); color:var(--desk-muted); font-size:12px; }
 html[data-theme] body #contact-center #group-delete { color:#b4594d; }
-#contact-center .contact-center-list { flex:0 1 auto; min-height:100px; grid-auto-rows:max-content; padding:0 24px 22px; gap:0; }
+#contact-center .contact-center-list { flex:1; min-height:0; grid-auto-rows:max-content; padding:0 24px 22px; gap:0; scrollbar-gutter:stable; }
 html[data-theme] body #contact-center .contact-center-item { padding:14px 8px; min-height:76px; border:0; border-bottom:1px solid var(--desk-line); border-radius:0; background:transparent!important; box-shadow:none!important; }
 html[data-theme] body #contact-center .contact-center-item:last-child { border-bottom-color:transparent; }
 html[data-theme] body #contact-center .contact-center-item:hover { background:var(--desk-muted-surface)!important; border-radius:10px; }

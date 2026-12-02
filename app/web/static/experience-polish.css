@@ -95,7 +95,6 @@ html[data-theme] body .attachment-view-switch button[aria-pressed=true] { backgr
 }
 @media(max-width:520px) {
  #attachment-center[data-file-view=list] .attachment-list-columns { display:none; }
- html[data-theme] body #todo-center .todo-center-card { max-height:calc(94dvh / var(--fz,1)); min-height:0; width:calc((100vw - 16px) / var(--fz,1)); }
 }
 
 #todo-center .todo-empty-state { padding:48px 20px; min-height:180px; display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; color:var(--desk-muted); }

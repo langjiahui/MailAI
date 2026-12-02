@@ -1,9 +1,10 @@
 // Run against tests/workspace_preview.py, never a live mailbox.
-const {chromium} = require('playwright');
+const {chromium, webkit} = require('playwright');
 const assert = require('node:assert/strict');
 
 (async () => {
-  const browser = await chromium.launch({headless:true, ...(process.env.CI ? {} : {channel:'chrome'})});
+  const engine = process.env.MAILAI_BROWSER === 'webkit' ? webkit : chromium;
+  const browser = await engine.launch({headless:true, ...(engine === chromium && !process.env.CI ? {channel:'chrome'} : {})});
   try {
     const page = await browser.newPage({reducedMotion:'reduce'});
     await page.goto(process.env.MAILAI_PREVIEW_URL || 'http://127.0.0.1:18795');
@@ -13,7 +14,54 @@ const assert = require('node:assert/strict');
     // different language from another UI test.
     await page.evaluate(() => setI18nLanguage('zh-CN'));
     await page.evaluate(() => openCompose());
-    await page.evaluate(() => toggleComposeAiPanel(true));
+    const expand = page.locator('[data-productivity-action="expand"]');
+    const sidecar = page.locator('#compose-ai-panel');
+    await expand.click();
+    await page.locator('#btn-compose-ai').click();
+    assert(await sidecar.locator('.compose-ai-expanded-title').isVisible());
+    assert(!await sidecar.locator('#compose-ai-scene-title').isVisible());
+    for (const {width,height,zoom,docked} of [
+      {width:1920,height:1050,zoom:1,docked:true},
+      {width:1280,height:540,zoom:1,docked:true},
+      {width:1280,height:650,zoom:1.4,docked:false},
+      {width:390,height:740,zoom:1,docked:false},
+    ]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(scale => {
+        document.body.style.zoom = scale;
+        document.documentElement.style.setProperty('--fz',scale);
+      }, zoom);
+      const {card,panel,editor,footer,sendHit} = await page.evaluate(() => {
+        const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+        const send = bounds('#btn-send-mail');
+        const hit = document.elementFromPoint(send.x + send.width/2,send.y + send.height/2);
+        return {
+          card:bounds('.compose-card').toJSON(),
+          panel:bounds('#compose-ai-panel').toJSON(),
+          editor:bounds('#compose-body').toJSON(),
+          footer:bounds('.compose-card>footer').toJSON(),
+          sendHit:Boolean(hit?.closest('#btn-send-mail')),
+        };
+      });
+      assert(panel.width > 0 && panel.height > 0 && panel.left >= 0 && panel.right <= width + 1 && panel.bottom <= height + 1);
+      assert(Math.abs(card.bottom - footer.bottom) <= 2 && editor.height > 0 && editor.bottom <= footer.top + 1);
+      if (docked) {
+        assert(Math.abs(card.right - panel.left) <= 1 && Math.abs(card.top - panel.top) <= 1 &&
+          Math.abs(card.bottom - panel.bottom) <= 1, 'The editor and assistant share their top and bottom edges');
+        assert(sendHit, 'The docked assistant leaves the send button reachable');
+      } else {
+        assert(panel.left > card.left && panel.right < card.right && panel.top > card.top && panel.bottom < card.bottom,
+          'The focused assistant fits inside the narrow writing window');
+      }
+    }
+    await page.locator('#btn-close-compose-ai').press('Enter');
+    await sidecar.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-compose-ai');
+    await page.setViewportSize({width:1280,height:720});
+    await expand.click();
+    await page.locator('#btn-compose-ai').click();
+    assert(!await sidecar.locator('.compose-ai-expanded-title').isVisible());
+    assert(await sidecar.locator('#compose-ai-scene-title').isVisible());
     const emptyContext = await page.locator('.compose-ai-context-options label.unavailable').evaluateAll(labels =>
       labels.map(label => ({native: getComputedStyle(label.querySelector('input')).display,
         marker: getComputedStyle(label.querySelector('span'), '::before').content})));
@@ -127,6 +175,8 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.compose-ai-preview-actions').isVisible(), true);
     await page.evaluate(() => window.__finishRegenerate());
     await page.waitForFunction(() => !document.getElementById('btn-ai-replace').disabled);
+    await page.setViewportSize({width:1280,height:540});
+    await expand.click();
     const footerInPanel = await page.evaluate(() => {
       const panel = document.getElementById('compose-ai-panel').getBoundingClientRect();
       const footer = document.querySelector('.compose-ai-panel > .compose-ai-preview-actions').getBoundingClientRect();

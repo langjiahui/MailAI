@@ -346,14 +346,6 @@ html[data-theme="dark"] .contact-role-pill[data-role-key="partner"] {
   color: var(--ui-danger, #c96156);
 }
 
-html[data-theme] body .compose-modal:has(>.productivity-expanded):has(>.compose-ai-panel:not(.hidden)) > .compose-card > .compose-persona-strip {
-  margin-right: 384px !important;
-}
-@media (max-width: 1120px) {
-  html[data-theme] body .compose-modal:has(>.productivity-expanded):has(>.compose-ai-panel:not(.hidden)) > .compose-card > .compose-persona-strip {
-    margin-right: 0 !important;
-  }
-}
 @media (max-width: 760px) {
   .compose-persona-strip {
     padding: 8px 14px;
