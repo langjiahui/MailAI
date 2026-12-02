@@ -44,10 +44,10 @@
   <link rel="stylesheet" href="/static/interaction-recovery.css?v=ce788b51e2d9">
   <link rel="stylesheet" href="/static/dashboard-polish.css?v=4">
   <link rel="stylesheet" href="/static/digest-polish.css?v=f2991bb94f03">
-  <link rel="stylesheet" href="/static/experience-polish.css?v=f0733fb1d700">
+  <link rel="stylesheet" href="/static/experience-polish.css?v=01663bc22ed9">
   <link rel="stylesheet" href="/static/assistant-documents.css?v=5043802da432">
   <link rel="stylesheet" href="/static/attachment-icons.css?v=e353fbd31a3a">
-  <link rel="stylesheet" href="/static/page-polish.css?v=i18n-20261010">
+  <link rel="stylesheet" href="/static/page-polish.css?v=c4f134fa59a7">
   <link rel="stylesheet" href="/static/macos-window.css?v=758439776e9b">
   <link rel="stylesheet" href="/static/windows-window.css?v=3">
   <link rel="stylesheet" href="/static/assistant-polish.css?v=a7074eb8dcdd">
@@ -59,7 +59,7 @@
   <link rel="stylesheet" href="/static/selection-glass.css?v=c25b1df71aa4">
   <link rel="stylesheet" href="/static/contact-directory.css?v=filter-motion-20261013">
   <link rel="stylesheet" href="/static/contact-filters.css?v=2">
-  <link rel="stylesheet" href="/static/productivity.css?v=7b88afab2689">
+  <link rel="stylesheet" href="/static/productivity.css?v=b2f939411254">
   <link rel="stylesheet" href="/static/mail-login.css?v=credential-layout-20261021">
   <link rel="stylesheet" href="/static/task-activity.css?v=83d413452544">
   <link rel="stylesheet" href="/static/correspondence-polish.css?v=0086c880c7ac">
@@ -74,17 +74,17 @@
   <link rel="stylesheet" href="/static/companion-colors.css?v=theme-materials-20261021">
   <link rel="stylesheet" href="/static/companion-center.css?v=8427edc4a16b">
   <link rel="stylesheet" href="/static/brand.css?v=glass-green-baowu-1">
-  <link rel="stylesheet" href="/static/settings-polish.css?v=6b8cabf513b0">
+  <link rel="stylesheet" href="/static/settings-polish.css?v=de2e145f0a17">
   <link rel="stylesheet" href="/static/home-dialog-polish.css?v=f82addd10180">
   <link rel="stylesheet" href="/static/command-palette.css?v=45ec4fd720de">
   <link rel="stylesheet" href="/static/assistant-divider.css?v=07c17321d320">
   <link rel="stylesheet" href="/static/mailbox-rail.css?v=cab30154e326">
   <link rel="stylesheet" href="/static/mail-filter-panel.css?v=e0fc6a0bf579">
-  <link rel="stylesheet" href="/static/mail-list-view.css?v=f6bdf56082c8">
-  <link rel="stylesheet" href="/static/todo-center.css?v=994c8a7c59c4">
+  <link rel="stylesheet" href="/static/mail-list-view.css?v=37e828a90e4b">
+  <link rel="stylesheet" href="/static/todo-center.css?v=a3998f7c20d2">
   <link rel="stylesheet" href="/static/todo-quick-actions.css?v=1">
   <link rel="stylesheet" href="/static/work-assistant.css?v=9304fc6dd554">
-  <link rel="stylesheet" href="/static/contact-persona.css?v=1">
+  <link rel="stylesheet" href="/static/contact-persona.css?v=81dd245928ba">
   <link rel="stylesheet" href="/static/periodic-briefing.css?v=1">
   <link rel="stylesheet" href="/static/calendar-timeline.css?v=1">
   <link rel="stylesheet" href="/static/triage-rules.css?v=1">
@@ -295,22 +295,25 @@
               <span class="connection-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="11" rx="2"/><path d="M7 17h6M10 14v3M7 3v11"/></svg></span>
               <div><h3 data-i18n="prefs.display">显示与阅读</h3><p data-i18n="prefs.displayHint">只影响这台设备</p></div>
             </div>
-            <fieldset class="theme-settings"><legend data-i18n="prefs.theme">界面主题</legend><p data-i18n="prefs.themeHint">可固定选择配色，或跟随系统的浅色与暗色设置。</p><div class="theme-options"><label><input type="radio" name="theme-mode-choice" value="light"><span class="theme-preview light" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="theme.light">浅色</b><small data-i18n="theme.lightHint">保持当前清新配色</small></label><label><input type="radio" name="theme-mode-choice" value="dark"><span class="theme-preview dark" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="theme.dark">暗色</b><small data-i18n="theme.darkHint">降低夜间阅读亮度</small></label><label><input type="radio" name="theme-mode-choice" value="system"><span class="theme-preview system" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="theme.system">跟随系统</b><small data-i18n="theme.systemHint">随设备主题自动切换</small></label></div><select id="theme-mode" class="hidden" aria-label="界面主题" data-i18n-aria="ui.8f29293906e7"><option value="light" data-i18n="theme.light">浅色</option><option value="dark" data-i18n="theme.dark">暗色</option><option value="system" data-i18n="theme.system">跟随系统</option></select></fieldset>
-
-            <fieldset class="density-settings mail-list-view-settings"><legend data-i18n="mailView.title">邮件列表显示方式</legend><p data-i18n="mailView.hint">选择日常阅读或按列快速浏览，设置会保存在这台设备。</p>
-              <div class="density-options">
-                <label><input type="radio" name="mail-list-view-choice" value="cards"><span class="mail-view-preview" aria-hidden="true"><i></i><i></i></span><b data-i18n="mailView.cards">摘要列表（现有）</b><small data-i18n="mailView.cardsHint">保留现有布局，显示摘要与标签</small></label>
-                <label><input type="radio" name="mail-list-view-choice" value="table"><span class="mail-view-preview table" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b data-i18n="mailView.table">经典表格</b><small data-i18n="mailView.tableHint">字段按列对齐，右侧阅读，可拖动调整列宽</small></label>
-              </div>
-              <select id="mail-list-view" class="hidden" aria-label="邮件列表显示方式" data-i18n-aria="mailView.title"><option value="cards" data-i18n="mailView.cards">摘要列表（现有）</option><option value="table" data-i18n="mailView.table">经典表格</option></select>
+            <div class="device-preference-group">
+              <fieldset class="theme-settings"><legend data-i18n="prefs.theme">界面主题</legend><p data-i18n="prefs.themeHint">可固定选择配色，或跟随系统的浅色与暗色设置。</p><div class="theme-options"><label><input type="radio" name="theme-mode-choice" value="light"><span class="theme-preview light" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="theme.light">浅色</b><small data-i18n="theme.lightHint">保持当前清新配色</small></label><label><input type="radio" name="theme-mode-choice" value="dark"><span class="theme-preview dark" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="theme.dark">暗色</b><small data-i18n="theme.darkHint">降低夜间阅读亮度</small></label><label><input type="radio" name="theme-mode-choice" value="system"><span class="theme-preview system" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="theme.system">跟随系统</b><small data-i18n="theme.systemHint">随设备主题自动切换</small></label></div><select id="theme-mode" class="hidden" aria-label="界面主题" data-i18n-aria="ui.8f29293906e7"><option value="light" data-i18n="theme.light">浅色</option><option value="dark" data-i18n="theme.dark">暗色</option><option value="system" data-i18n="theme.system">跟随系统</option></select></fieldset>
+              <fieldset class="font-size-settings"><legend data-i18n="prefs.fontSize">界面字号</legend><p data-i18n="prefs.fontSizeHint">整体放大或缩小文字与控件，适配不同视力与观看距离。</p><div class="font-size-options"><label><input type="radio" name="font-size-choice" value="0.92"><span class="font-size-preview" data-size="xs" aria-hidden="true">A</span><b data-i18n="font.small">偏小</b><small data-i18n="font.smallHint">一屏容纳更多内容</small></label><label><input type="radio" name="font-size-choice" value="1"><span class="font-size-preview" data-size="m" aria-hidden="true">A</span><b data-i18n="font.standard">标准</b><small data-i18n="font.standardHint">默认大小</small></label><label><input type="radio" name="font-size-choice" value="1.12"><span class="font-size-preview" data-size="l" aria-hidden="true">A</span><b data-i18n="font.large">大</b><small data-i18n="font.largeHint">文字与控件更大</small></label><label><input type="radio" name="font-size-choice" value="1.25"><span class="font-size-preview" data-size="xl" aria-hidden="true">A</span><b data-i18n="font.xlarge">特大</b><small data-i18n="font.xlargeHint">远距离或视力较弱时更易读</small></label></div><select id="font-size" class="hidden" aria-label="界面字号" data-i18n-aria="ui.6089721beb10"><option value="0.92" data-i18n="font.small">偏小</option><option value="1" data-i18n="font.standard">标准</option><option value="1.12" data-i18n="font.large">大</option><option value="1.25" data-i18n="font.xlarge">特大</option></select></fieldset>
+              <fieldset class="language-settings"><legend data-i18n="prefs.language">界面语言</legend><div class="language-options"><label><input type="radio" name="interface-language-choice" value="zh-CN"><b><span data-i18n="ui.72726d8818f6">中文</span></b><small data-i18n="lang.zhHint">简体中文界面</small></label><label><input type="radio" name="interface-language-choice" value="en"><b>English</b><small data-i18n="lang.enHint">英文界面</small></label></div><select id="interface-language" class="hidden" aria-label="界面语言" data-i18n-aria="ui.3d13868593ae"><option value="zh-CN" data-i18n="ui.72726d8818f6">中文</option><option value="en">English</option></select></fieldset>
+            </div>
+            <div class="device-preference-group">
+              <fieldset class="density-settings mail-list-view-settings"><legend data-i18n="mailView.title">邮件列表显示方式</legend><p data-i18n="mailView.hint">选择日常阅读或按列快速浏览，设置会保存在这台设备。</p>
+                <div class="density-options">
+                  <label><input type="radio" name="mail-list-view-choice" value="cards"><span class="mail-view-preview" aria-hidden="true"><i></i><i></i></span><b data-i18n="mailView.cards">摘要列表（现有）</b><small data-i18n="mailView.cardsHint">保留现有布局，显示摘要与标签</small></label>
+                  <label><input type="radio" name="mail-list-view-choice" value="table"><span class="mail-view-preview table" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b data-i18n="mailView.table">经典表格</b><small data-i18n="mailView.tableHint">字段按列对齐，右侧阅读，可拖动调整列宽</small></label>
+                </div>
+                <select id="mail-list-view" class="hidden" aria-label="邮件列表显示方式" data-i18n-aria="mailView.title"><option value="cards" data-i18n="mailView.cards">摘要列表（现有）</option><option value="table" data-i18n="mailView.table">经典表格</option></select>
+              </fieldset>
+              <fieldset class="density-settings"><legend data-i18n="prefs.density">邮件列表密度</legend><p data-i18n="prefs.densityHint">选择更宽松的阅读空间，或在一屏查看更多邮件。</p><div class="density-options"><label><input type="radio" name="workspace-density-choice" value="comfortable"><span class="density-preview comfortable" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="density.comfortable">舒适</b><small data-i18n="density.comfortableHint">显示摘要，阅读更轻松</small></label><label><input type="radio" name="workspace-density-choice" value="compact"><span class="density-preview compact" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b data-i18n="density.compact">紧凑</b><small data-i18n="density.compactHint">精简摘要，浏览更多邮件</small></label></div><select id="workspace-density" class="hidden" aria-label="列表密度" data-i18n-aria="ui.ed2b2d2f6842"><option value="comfortable" data-i18n="density.comfortable">舒适</option><option value="compact" data-i18n="density.compact">紧凑</option></select></fieldset>
               <label class="preference-row" for="show-mail-list-avatars">
                 <span><b data-i18n="mailView.showAvatars">显示邮件列表头像</b><small id="mail-list-avatars-note" data-i18n="mailView.avatarsHint">在摘要列表中显示联系人头像，关闭后可留出更多文字空间。</small></span>
                 <span class="switch"><input id="show-mail-list-avatars" type="checkbox" role="switch" aria-describedby="mail-list-avatars-note" checked><i></i></span>
               </label>
-            </fieldset>
-            <fieldset class="density-settings"><legend data-i18n="prefs.density">邮件列表密度</legend><p data-i18n="prefs.densityHint">选择更宽松的阅读空间，或在一屏查看更多邮件。</p><div class="density-options"><label><input type="radio" name="workspace-density-choice" value="comfortable"><span class="density-preview comfortable" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="density.comfortable">舒适</b><small data-i18n="density.comfortableHint">显示摘要，阅读更轻松</small></label><label><input type="radio" name="workspace-density-choice" value="compact"><span class="density-preview compact" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b data-i18n="density.compact">紧凑</b><small data-i18n="density.compactHint">精简摘要，浏览更多邮件</small></label></div><select id="workspace-density" class="hidden" aria-label="列表密度" data-i18n-aria="ui.ed2b2d2f6842"><option value="comfortable" data-i18n="density.comfortable">舒适</option><option value="compact" data-i18n="density.compact">紧凑</option></select></fieldset>
-            <fieldset class="font-size-settings"><legend data-i18n="prefs.fontSize">界面字号</legend><p data-i18n="prefs.fontSizeHint">整体放大或缩小文字与控件，适配不同视力与观看距离。</p><div class="font-size-options"><label><input type="radio" name="font-size-choice" value="0.92"><span class="font-size-preview" data-size="xs" aria-hidden="true">A</span><b data-i18n="font.small">偏小</b><small data-i18n="font.smallHint">一屏容纳更多内容</small></label><label><input type="radio" name="font-size-choice" value="1"><span class="font-size-preview" data-size="m" aria-hidden="true">A</span><b data-i18n="font.standard">标准</b><small data-i18n="font.standardHint">默认大小</small></label><label><input type="radio" name="font-size-choice" value="1.12"><span class="font-size-preview" data-size="l" aria-hidden="true">A</span><b data-i18n="font.large">大</b><small data-i18n="font.largeHint">文字与控件更大</small></label><label><input type="radio" name="font-size-choice" value="1.25"><span class="font-size-preview" data-size="xl" aria-hidden="true">A</span><b data-i18n="font.xlarge">特大</b><small data-i18n="font.xlargeHint">远距离或视力较弱时更易读</small></label></div><select id="font-size" class="hidden" aria-label="界面字号" data-i18n-aria="ui.6089721beb10"><option value="0.92" data-i18n="font.small">偏小</option><option value="1" data-i18n="font.standard">标准</option><option value="1.12" data-i18n="font.large">大</option><option value="1.25" data-i18n="font.xlarge">特大</option></select></fieldset>
-            <fieldset class="language-settings"><legend data-i18n="prefs.language">界面语言</legend><p data-i18n="prefs.languageHint">切换界面语言，仅影响这台设备。</p><div class="language-options"><label><input type="radio" name="interface-language-choice" value="zh-CN"><b><span data-i18n="ui.72726d8818f6">中文</span></b><small data-i18n="lang.zhHint">简体中文界面</small></label><label><input type="radio" name="interface-language-choice" value="en"><b>English</b><small data-i18n="lang.enHint">英文界面</small></label></div><select id="interface-language" class="hidden" aria-label="界面语言" data-i18n-aria="ui.3d13868593ae"><option value="zh-CN" data-i18n="ui.72726d8818f6">中文</option><option value="en">English</option></select></fieldset>
+            </div>
           </article>
           <div class="preference-col">
           <article class="preference-card sync-preferences">
@@ -1039,7 +1042,7 @@
       </section>
         <section id="compose-ai-panel" class="compose-ai-panel hidden" aria-label="AI 写作助手" data-i18n-aria="copilot.panelAria">
           <div class="compose-ai-panel-head">
-            <div class="compose-ai-identity"><div class="assistant-mini compose-ai-avatar" aria-hidden="true"><span></span><i></i><i></i></div><div><span class="compose-ai-kicker" data-i18n="copilot.kicker">MailAI Copilot · 写作模式</span><b id="compose-ai-scene-title" data-i18n="copilot.scene">告诉我这封邮件想达到什么目的</b><small id="compose-ai-status" data-i18n="copilot.status">与邮箱守护助手是同一个 AI；草稿只进入预览，不会直接覆盖正文。</small></div></div>
+            <div class="compose-ai-identity"><div class="assistant-mini compose-ai-avatar" aria-hidden="true"><span></span><i></i><i></i></div><div><b class="compose-ai-expanded-title" data-i18n="compose.aiLabel">小邮帮写</b><span class="compose-ai-kicker" data-i18n="copilot.kicker">MailAI Copilot · 写作模式</span><b id="compose-ai-scene-title" data-i18n="copilot.scene">告诉我这封邮件想达到什么目的</b><small id="compose-ai-status" data-i18n="copilot.status">与邮箱守护助手是同一个 AI；草稿只进入预览，不会直接覆盖正文。</small></div></div>
             <button id="btn-close-compose-ai" type="button" aria-label="收起 AI 写作助手" data-i18n-aria="copilot.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
           </div>
           <div class="compose-ai-scroll">

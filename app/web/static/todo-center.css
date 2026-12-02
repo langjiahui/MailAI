@@ -1,7 +1,7 @@
 /* A quiet, borderless-first checklist aligned with MailAI's calm surface hierarchy. */
 html[data-theme] body #todo-center .todo-center-card {
-  width:min(960px,calc((100vw - 32px) / var(--fz,1))); height:auto;
-  min-height:min(480px,calc(78dvh / var(--fz,1))); max-height:calc(88dvh / var(--fz,1));
+  width:min(960px,calc((100vw - 32px) / var(--fz,1)));
+  height:calc(88dvh / var(--fz,1));
   border:1px solid color-mix(in srgb,var(--desk-line) 72%,transparent)!important;
   border-radius:20px; overflow:hidden;
   background:var(--desk-surface)!important;
@@ -113,7 +113,7 @@ html[data-theme] body #todo-extra-actions :is(label,button):hover { background:v
 
 /* Task list grid: explicit minmax(0,1fr) track prevents any long item from overflowing right edge */
 #todo-center .todo-center-list {
-  flex:0 1 auto; min-width:0; min-height:120px; padding:14px 24px 24px; gap:8px;
+  flex:1; min-width:0; min-height:0; padding:14px 24px 24px; gap:8px;
   grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content;
   overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable;
   background:color-mix(in srgb,var(--desk-muted-surface) 44%,var(--desk-surface));
@@ -559,8 +559,11 @@ html[data-theme] body #todo-center .todo-followup-custom-time button {
   #todo-center .todo-followup-actions { width:100%; justify-content:flex-start; align-self:stretch; }
   #todo-center .todo-followup-reschedule>div { left:0; right:auto; }
 }
-@media(max-width:480px) {
-  html[data-theme] body #todo-center .todo-center-card { width:calc((100vw - 16px) / var(--fz,1)); max-height:calc(94dvh / var(--fz,1)); min-height:0; }
+@media(max-width:520px) {
+  html[data-theme] body #todo-center .todo-center-card {
+    width:calc((100vw - 16px) / var(--fz,1));
+    height:calc(94dvh / var(--fz,1));
+  }
 }
 
 @media(max-width:760px) {
