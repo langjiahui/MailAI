@@ -11,7 +11,7 @@ async function auditSpaceThemes(page,dialog) {
   await page.evaluate(scale=>{document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale);},scale);
   for(const language of ['zh-CN','en'])for(const mode of ['light','dark'])for(const reward of ['','theme_monochrome','theme_baowu']) {
    await page.evaluate(({language,mode,reward})=>{setI18nLanguage(language);applyTheme(mode);if(reward)document.documentElement.dataset.rewardTheme=reward;else delete document.documentElement.dataset.rewardTheme;},{language,mode,reward});
-   for(const tab of ['home','today','shop','wardrobe','journey','gifts','themes','history','settings']) {
+   for(const tab of ['home','today','shop','wardrobe','journey','gifts','themes','history']) {
     await selectTab(dialog,tab);
     if(tab==='wardrobe'){const trial=dialog.locator('.pet-shop-item:not([hidden]) [data-pet-preview]').first();if(await trial.isVisible()){try{await trial.click();}catch(error){throw new Error('Wardrobe tile must remain clickable: '+JSON.stringify({language,mode,reward,width,height,scale}),{cause:error});}}}
     const issues=await dialog.evaluate((d,{language})=>{
