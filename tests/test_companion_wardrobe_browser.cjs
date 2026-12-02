@@ -21,18 +21,18 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    page.on('request',r=>{if(/\/api\/companion\/(purchase|equip|style)$/.test(r.url()))mutations.push(r.url());});
    const dialog=page.locator('#companion-growth-dialog'),preview=dialog.locator('.pet-live-preview'),art=dialog.locator('.pet-center-companion .pet-live-art');
    assert.equal(await dialog.locator('.pet-primary-nav button').count(),3);
-   assert.equal(await dialog.locator('.pet-secondary-nav button').count(),3);
+   assert.equal(await dialog.locator('.pet-secondary-nav button').count(),0);
    assert.equal(await dialog.locator('.pet-tabs button').count(),3);
    assert.equal(await dialog.locator('.pet-tabs details').count(),0,'Three space sections stay directly visible');
    assert.equal(await dialog.getAttribute('data-pet-view'),'home');
    assert.equal(await dialog.locator('.pet-home-hero .pet-hero-portrait').count(),1);
    for(const name of ['home','dress','growth'])assert(await dialog.locator(`[data-pet-section="${name}"]`).isVisible());
-   for(const name of ['gifts','themes','settings'])assert(await dialog.locator(`[data-pet-tab="${name}"]`).isVisible());
-   // Settings show both real routes and keep preference controls compact.
-   await selectTab(dialog,'settings');
+   assert.equal(await dialog.locator('[data-pet-appearance], [data-pet-tab="gifts"], [data-pet-tab="settings"]').count(),0);
+   // The wardrobe owns the saved character choice.
+   await selectTab(dialog,'wardrobe');
    assert.equal(await dialog.locator('.pet-settings-style').count(),2);
    for(const style of ['nature','ranger']){
-    const shape=await dialog.locator(`[data-style-preview="${style}"]`).evaluate(n=>({nature:getComputedStyle(n.querySelector('.companion-nature-only')).display,ranger:getComputedStyle(n.querySelector('.companion-ranger-only')).display}));
+    const shape=await dialog.locator(`.pet-settings-style[data-style-preview="${style}"]`).evaluate(n=>({nature:getComputedStyle(n.querySelector('.companion-nature-only')).display,ranger:getComputedStyle(n.querySelector('.companion-ranger-only')).display}));
     assert.equal(shape.nature==='none',style==='ranger');assert.equal(shape.ranger==='none',style==='nature');
    }
    const selectedStyle=dialog.locator('.pet-settings-style[aria-pressed="true"]');
@@ -52,7 +52,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
     assert(await dialog.isVisible(),'A press preview never activates the button');
     await page.evaluate(()=>getSelection()?.removeAllRanges());
    }
-   for(const target of [selectedStyle,dialog.locator('.pet-settings-style[aria-pressed="false"]'),dialog.locator('[data-pet-life-action="sound"]'),dialog.locator('[data-pet-enabled]'),dialog.locator('[data-pet-close]'),dialog.locator('[data-pet-tab="gifts"]')])await hoverFeedback(target);
+   for(const target of [selectedStyle,dialog.locator('.pet-settings-style[aria-pressed="false"]'),dialog.locator('[data-pet-close]'),dialog.locator('[data-pet-section="growth"]')])await hoverFeedback(target);
    // WebKit on macOS uses Option-Tab to include buttons in focus navigation.
    await selectedStyle.focus();await page.keyboard.press(engine.name()==='webkit'?'Alt+Tab':'Tab');
    const focusState=await dialog.evaluate(d=>{const target=document.activeElement,visual=target.matches('[data-pet-life-chatter]')?target.nextElementSibling:target;return {inside:d.contains(target),tag:target.tagName,control:target.outerHTML.slice(0,160),outline:getComputedStyle(visual).outlineStyle};});
@@ -60,6 +60,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    await page.mouse.move(1,1);await page.evaluate(()=>document.activeElement.blur());await page.waitForTimeout(180);
    await page.screenshot({path:`output/xiaoyou-evolution/settings-${engine.name()}.png`});
    await selectTab(dialog,'home');
+   await hoverFeedback(dialog.locator('[data-pet-life-action="sound"]'));
    await hoverFeedback(dialog.locator('.pet-life-actions .pet-primary'));
    await hoverFeedback(dialog.locator('.pet-home-dress'));
    const fixedTop=(await dialog.boundingBox()).y;
@@ -71,6 +72,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
     await emptyAction.click();assert.equal(await dialog.getAttribute('data-pet-view'),'shop','The empty purchase history leads to collections');
    }
    await selectTab(dialog,'today');
+   await hoverFeedback(dialog.locator('[data-pet-enabled]'));
    assert.equal(await dialog.locator('.pet-quest progress').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length>0).length),before.quests.length,'Every daily goal shows its own progress');
    await selectTab(dialog,'wardrobe');
 
@@ -208,6 +210,17 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    await page.evaluate(()=>mailaiPet.open());
    await selectTab(dialog,'shop');
    await dialog.locator('[data-pet-series="star"]').click();
+   const stage=dialog.locator('.pet-showcase');
+   for(const route of ['ranger','nature']) {
+    await stage.locator(`[data-pet-preview-style="${route}"]`).click();
+    assert.equal(await stage.locator('.companion-ranger-only').first().evaluate(node=>getComputedStyle(node).display!=='none'),route==='ranger');
+   }
+   await stage.locator('[data-pet-studio-scale]').click();
+   assert.equal(Math.round((await stage.locator('.mail-companion').boundingBox()).width),80);
+   await stage.locator('[data-pet-studio-scale]').click();
+   await stage.locator('[data-pet-set-compare]').click();
+   assert.equal(await stage.locator('[data-pet-set-compare]').getAttribute('aria-pressed'),'true');
+   await stage.locator('[data-pet-set-compare]').click();
    for(const language of ['zh-CN','en'])for(const theme of ['light','dark'])for(const reward of ['','theme_monochrome','theme_baowu']) {
     await page.evaluate(({language,theme,reward})=>{setI18nLanguage(language);document.documentElement.dataset.theme=theme;if(reward)document.documentElement.dataset.rewardTheme=reward;else delete document.documentElement.dataset.rewardTheme;},{language,theme,reward});
     for(const [width,height,scale]of [[1440,1000,1],[1280,900,1.5],[800,650,1],[390,844,1],[390,844,1.35],[360,740,2]]) {

@@ -111,8 +111,9 @@ const {chromium,webkit}=require('playwright');
      await page.evaluate(scale=>{document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale)},scale);
      await dialog.locator('.pet-journal-body').evaluate(n=>n.scrollTop=n.scrollHeight);
      assert(await dialog.locator('.pet-journal-body').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'No hidden horizontal overflow with translated/scaled UI');
-     const nav=await dialog.locator('.pet-tabs').boundingBox(),body=await dialog.locator('.pet-journal-body').boundingBox();
-     assert(nav.y>=body.y-1 && nav.y+nav.height<=body.y+body.height+1,'Tab navigation stays available while reading gifts');
+     const close=await dialog.locator('[data-pet-close]').boundingBox();
+     assert(close.y>=0 && close.y+close.height<=height+1,'The return to Settings stays available while reading gifts');
+     assert(!await dialog.locator('.pet-tabs').isVisible());
      assert(await dialog.locator('.pet-history [data-pet-gift-outfits]').first().isVisible());
     }
    }
@@ -121,6 +122,6 @@ const {chromium,webkit}=require('playwright');
   await selectTab(dialog,'gifts');
   await page.screenshot({path:'/tmp/mailai-gift-ux-en-dark.png'});
   assert.deepEqual(errors,[]);
-  console.log('Gift UI: recipient, wrong/forged vouchers, free preview/claim, level-free wear, file import, themes, lost-response/reload recovery, mailbox sharing, history outfit navigation, scoped previews, localized dates, sticky tabs and 48 language/theme/size/scale layouts passed');
+  console.log('Gift UI: recipient, wrong/forged vouchers, free preview/claim, level-free wear, file import, themes, lost-response/reload recovery, mailbox sharing, history outfit navigation, scoped previews, localized dates, accessible close and 48 language/theme/size/scale layouts passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

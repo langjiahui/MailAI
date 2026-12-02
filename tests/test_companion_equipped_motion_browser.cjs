@@ -90,6 +90,7 @@ async function checkRestEffect(page, host, part, context) {
   assert(reduced.visible&&reduced.opacity>.1,`${context}: reduced motion keeps the equipped appearance`);
   assert.equal(reduced.name,'none');
   await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
 }
 (async()=>{
@@ -204,13 +205,15 @@ async function checkRestEffect(page, host, part, context) {
     // Use the same equipped-set action as a user. The corner owns both the
     // articulated pose and the single letter, independently of the journal.
     for (const style of ['ranger','nature']) {
-      await selectTab(dialog,'settings');
+      await selectTab(dialog,'wardrobe');
       await dialog.locator(`[data-pet-style="${style}"]`).click();
       for (const set of ['post','cloud','star']) {
         await selectTab(dialog,'shop');
         await dialog.locator(`[data-pet-series="${set}"]`).click();
         await dialog.locator(`[data-pet-wear-collection="${set}"]`).click();
         await settled(dialog);
+        await page.waitForFunction(clip=>document.querySelector('.pet-showcase .mail-companion')?.dataset.motionClip===clip,
+          ({post:'fitCap',cloud:'foldWings',star:'openMantle'})[set]);
         await dialog.locator('[data-pet-corner-post]').click();
         const actor=page.locator('#assistant-orb .mail-companion');
         const held=actor.locator('.companion-post-letter');

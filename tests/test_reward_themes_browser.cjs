@@ -25,10 +25,12 @@ const {chromium,webkit} = require('playwright');
     await page.evaluate(async()=>{
       setI18nLanguage('zh-CN');applyTheme('light');
       await api('/api/companion/preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:false})});
-      await window.mailaiPet.refresh();showSystemView('xiaoyou');
+      await window.mailaiPet.refresh();showSystemView('preferences');
     });
-    await page.locator('#companion-theme-settings').click();
+    await page.locator('.device-preferences #companion-theme-settings').click();
     const dialog=page.locator('#companion-growth-dialog');
+    assert.equal(await dialog.locator('#pet-journal-title').innerText(),'主题与外观');
+    assert.equal(await dialog.locator('.pet-tabs').isVisible(),false);
     await dialog.locator('[data-pet-buy="theme_monochrome"]').waitFor({state:'visible'});
     assert.match(await dialog.locator('[data-pet-buy="theme_monochrome"]').textContent(),/300/);
     assert.match(await dialog.locator('[data-pet-buy="theme_baowu"]').textContent(),/480/);
@@ -79,7 +81,7 @@ const {chromium,webkit} = require('playwright');
       if(await dialog.locator(`[data-pet-equip="${theme}"]`).isEnabled())await dialog.locator(`[data-pet-equip="${theme}"]`).click();
       await page.waitForFunction(expected=>document.documentElement.dataset.rewardTheme===expected,theme);
       for(const style of ['nature','ranger']) {
-        await selectTab(dialog,'settings');
+        await selectTab(dialog,'wardrobe');
         if(await dialog.locator(`[data-pet-style="${style}"]`).isEnabled())await dialog.locator(`[data-pet-style="${style}"]`).click();
         await page.waitForFunction(expected=>document.body.dataset.petStyle===expected,style);
         for(const mode of ['light','dark']) {

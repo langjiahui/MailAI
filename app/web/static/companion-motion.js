@@ -12,7 +12,10 @@
     ranger: {micro:['nod','alert'],gestures:['survey','ready','swim'],
       reactions:{peek:'survey',greet:'finWave',work:'rangerWork',happy:'bubbleJoy'}},
   };
-  const style = () => Object.hasOwn(profiles,document.body.dataset.petStyle) ? document.body.dataset.petStyle : 'nature';
+  const style = svg => {
+    const route=svg?.closest('[data-style-preview]')?.dataset.stylePreview || document.body.dataset.petStyle;
+    return Object.hasOwn(profiles,route)?route:'nature';
+  };
   // The free wing grips the outgoing letter. The other wing keeps the equipped bag.
   // Hold the result for a beat, draw the letter in, push off, release, then land.
   const releaseBeat = .64;
@@ -100,6 +103,16 @@
       [.47,{torso:pose(0,-1,-4),head:pose(-1,1,-4),'arm-left':pose(0,0,36)}],
       [.69,{torso:pose(0,-1,-2),head:pose(0,1,3),'arm-left':pose(0,0,30)}],
       [.87,{torso:pose(0,0,1),'arm-left':pose(0,0,8)}], [1,{}],
+    ]},
+    openMantle: {collection:'star',duration:1260,frames:[
+      [0,{}],[.2,{head:pose(0,2,4),torso:pose(0,2)}],
+      [.5,{head:pose(0,-1,-3),torso:pose(0,-2,-3),'arm-left':pose(0,-1,32)}],
+      [.76,{head:pose(1,0,-3),'arm-left':pose(0,0,20)}],[1,{}],
+    ]},
+    foldWings: {collection:'cloud',duration:1250,frames:[
+      [0,{}],[.18,{head:pose(1,0,-3),sail:pose(0,-1,8,1,.98)}],
+      [.45,{torso:pose(0,1,3),sail:pose(0,-1,14,1.08,1)}],
+      [.75,{head:pose(0,1,4),sail:pose(0,1,-13,.64,.72)}],[1,{}],
     ]},
     collectionPost: {duration:2800,frames:[
       [0,{}], [.18,{head:pose(0,2,5),carry:pose(0,-1,-5)}],
@@ -430,13 +443,13 @@
   };
   const play = (rig,name) => {
     // A direct reaction may share a task with a style change; observe its new route now.
-    rig.style=style();
+    rig.style=style(rig.svg);
     const start=Object.fromEntries(names.map(part=>[part,getComputedStyle(rig.parts[part]).transform]));
     stop(rig);
     if(!enabled() || !visible(rig)) return;
     delete rig.svg.dataset.outfitRest;
     rig.svg.dataset.motionKind = rig.mode === 'ambient' ? 'ambient' : 'reaction';
-    const clipName=profiles[style()].reactions[name] || name;
+    const clipName=profiles[rig.style].reactions[name] || name;
     rig.svg.dataset.motionClip = clipName;
     rig.svg.dataset.motionActive = 'true';
     const clip=clips[clipName];
@@ -603,7 +616,7 @@
       const now=performance.now();
       // Keep the writing portrait subtle, and avoid large gestures during input.
       const large=now>=gestureAt && now-activityAt>=15000 && !rig.svg.closest('.compose-perch');
-      const profile=profiles[style()];
+      const profile=profiles[style(rig.svg)];
       const name=large ? choose(profile.gestures,rig.lastGesture) : choose(profile.micro,rig.lastMicro);
       if(large) {rig.lastGesture=name;gestureAt=now+randomDelay(22000,34000);}
       else rig.lastMicro=name;
@@ -613,7 +626,7 @@
   };
   const refresh = () => {
     rigs.forEach(rig=>{
-      const nextStyle=style(), changed=rig.style!==nextStyle;
+      const nextStyle=style(rig.svg), changed=rig.style!==nextStyle;
       rig.style=nextStyle;
       // The welcome portrait is event-driven: one greeting per opening, then
       // no ambient timer, background work loop or shared wake reaction.
@@ -654,8 +667,8 @@
     awakeTimer = setTimeout(() => { awakeUntil = 0; refresh(); }, 3500);
     refresh();
   };
-  const signature = (stage=Number(document.body.dataset.petStage)||1) =>
-    (style()==='ranger' ? ['finWave','swim','dispatch','bubbleJoy','dive','soar','kunpeng'] : ['greet','step','deliver','happy','glide','bow','phoenix'])[Math.max(0,Math.min(6,stage-1))];
+  const signature = (stage=Number(document.body.dataset.petStage)||1,route=style()) =>
+    (route==='ranger' ? ['finWave','swim','dispatch','bubbleJoy','dive','soar','kunpeng'] : ['greet','step','deliver','happy','glide','bow','phoenix'])[Math.max(0,Math.min(6,stage-1))];
   const react = (name='greet', target) => {
     if(!enabled()) return false;
     const rig=rigs.find(item=>visible(item) && (!target || target.contains(item.svg)) && item.svg.closest('.pet-hero-portrait')) ||
@@ -679,17 +692,18 @@
     stopPreview();
     if(!enabled() || !svg?.isConnected || svg.dataset.rewardVisible!=='true')return false;
     const collection = svg.closest('[data-collection-look]')?.dataset.collectionLook ?? document.body.dataset.petCollection;
+    const route=style(svg);
     const dressDelivery = ['deliver','collectionPost'].includes(name) && Object.hasOwn(deliveries,collection);
-    const clip = dressDelivery ? deliveryClip(collection,style(),-1) :
-      name==='signature'?signature(stage):name==='travel'?(style()==='ranger'?'swim':'march'):name;
-    if(!clips[profiles[style()].reactions[clip] || clip])return false;
+    const clip = dressDelivery ? deliveryClip(collection,route,-1) :
+      name==='signature'?signature(stage,route):name==='travel'?(route==='ranger'?'swim':'march'):name;
+    if(!clips[profiles[route].reactions[clip] || clip])return false;
     previewRig={svg,stage,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,mode:'preview',intersecting:true};
     play(previewRig,clip);
     const current=previewRig;
     if (dressDelivery) void holdLetter(current,clip).released.then(letter=>{
       if (letter && previewRig===current && enabled()) flyFromWing(current,letter,-1);
     });
-    setTimeout(()=>{if(previewRig===current && current.animations.length===0)stopPreview();},clips[profiles[style()].reactions[clip] || clip].duration+40);
+    setTimeout(()=>{if(previewRig===current && current.animations.length===0)stopPreview();},clips[profiles[route].reactions[clip] || clip].duration+40);
     return true;
   };
   function post(target, destination, quick=false) {
