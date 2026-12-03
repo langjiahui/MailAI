@@ -134,6 +134,14 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   assert.equal(await page.evaluate(()=>activeMailAccount().id),personal.id);
   assert.equal(await page.evaluate(()=>selectedMailboxAccountId),personal.id);
   assert.equal(await page.evaluate(()=>currentFilter.category),'');
+  await page.evaluate(()=>mailaiMailboxUpdated());
+  const inactiveAccountRefresh=page.waitForRequest(request=>{
+   const url=new URL(request.url());
+   return url.pathname==='/api/mailbox/list' && request.headers()['x-mailai-account']===work.id;
+  });
+  await page.evaluate(id=>openAccountMailbox(id,'inbox'),work.id);
+  await inactiveAccountRefresh;
+  await page.evaluate(id=>openAccountMailbox(id,'inbox'),personal.id);
   // An explicit load error ends the transition and offers a concrete retry.
   await page.unroute('**/api/mailbox/list?*');
   await page.route('**/api/mailbox/list?*',route=>route.fulfill({status:503,json:{detail:'synthetic metadata failure'}}));
@@ -170,6 +178,17 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   await page.locator('[data-mail-page=previous]').click();
   await page.waitForFunction(id=>searchResults[0]?.id===id,firstIds[0]);
   assert.deepEqual(await page.evaluate(()=>searchResults.map(row=>row.id)),firstIds);
+  let queued=true;
+  await page.route('**/api/poll',route=>route.fulfill({json:{ok:true}}));
+  await page.route('**/api/fetch_status',route=>route.fulfill({json:{running:false,queued,operation:'poll'}}));
+  const isSyncStatus=response=>new URL(response.url()).pathname==='/api/fetch_status';
+  const firstStatus=page.waitForResponse(isSyncStatus);
+  await page.evaluate(()=>syncActiveMailbox());
+  await firstStatus;
+  await page.waitForResponse(isSyncStatus,{timeout:5000});
+  assert(await page.locator('#btn-poll.loading').count(),'Manual sync must stay active while waiting for a worker');
+  queued=false;
+  await page.locator('#btn-poll.loading').waitFor({state:'detached',timeout:5000});
   assert.deepEqual(errors,[]);
   console.log('PASS first-page independence, 5k history facets, cached reading position, new mail anchoring, Inbox returns to top, bounded paging and failure recovery');
  }finally{await browser.close();}

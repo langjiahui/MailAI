@@ -557,7 +557,7 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
 def poll_once() -> dict:
     """拉取并处理一批新邮件。已在运行时返回跳过。"""
     if not _poll_lock.acquire(blocking=False):
-        return {"ok": False, "msg": "上一次拉取仍在进行"}
+        return {"ok": False, "busy": True, "msg": "上一次拉取仍在进行"}
     try:
         _reset_cancel()
         _reset_action_guard()
@@ -565,8 +565,6 @@ def poll_once() -> dict:
         result = {"ok": True, "fetched": 0, "quarantined": 0, "errors": 0,
                   "oversized": 0, "notifications_delivered": True}
         with MailClient() as mail:
-            mail.ensure_quarantine_folder()
-            mail.ensure_spam_folder()
             messages = mail.fetch_new(limit=config.INITIAL_FETCH_LIMIT)
             _set_fetch_state(True, operation="poll", total=len(messages),
                              message=f"发现 {len(messages)} 封新邮件，正在处理...")

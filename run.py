@@ -29,9 +29,11 @@ from app.web.server import app as web_app
 log = logging.getLogger("run")
 
 
-def _poll_if_configured(force=True):
+def _poll_if_configured(force=True, *, catch_up=False):
     from app.mailbox_jobs import poll_all
-    result = poll_all(force=force)
+    result = poll_all(force=force, catch_up=catch_up)
+    if result.get("background") or not result.get("ok"):
+        return result
     if getattr(sys, "frozen", False) and sys.platform == "darwin":
         from app.desktop import notify_poll_result
         notify_poll_result(result)
@@ -39,6 +41,26 @@ def _poll_if_configured(force=True):
         from app.windows_desktop import notify_poll_result
         notify_poll_result(result)
     return result
+
+
+def _schedule_mail_poll(scheduler):
+    from datetime import datetime
+
+    last_wall, last_monotonic = time.time(), time.monotonic()
+
+    def check_due():
+        nonlocal last_wall, last_monotonic
+        wall, monotonic = time.time(), time.monotonic()
+        # Some monotonic clocks stop during system sleep. A missed interval of
+        # wall time still warrants one check as soon as the machine is awake.
+        slept = (wall - last_wall) - (monotonic - last_monotonic)
+        last_wall, last_monotonic = wall, monotonic
+        _poll_if_configured(force=False, catch_up=slept >= config.POLL_INTERVAL_SECONDS)
+
+    # The scheduler wakes the dispatcher. Only the per-account deadlines
+    # decide when to make an IMAP connection.
+    scheduler.add_job(check_due, "interval", seconds=5, next_run_time=datetime.now(),
+                      id="poll", max_instances=1, coalesce=True, misfire_grace_time=None)
 
 
 def _open_browser():
@@ -55,12 +77,7 @@ def _start_scheduler():
     from app.writing_memory import run_due as run_writing_memory
     start_outbox()
     scheduler = BackgroundScheduler()
-    scheduler.add_job(
-        _poll_if_configured, "interval", seconds=max(5, config.POLL_INTERVAL_SECONDS), kwargs={'force': False},
-        id="poll", max_instances=1, coalesce=True,
-    )
-    if config.IMAP_PASSWORD:
-        scheduler.add_job(_poll_if_configured, id="poll_now")
+    _schedule_mail_poll(scheduler)
     from app.task_notifications import start_reminders
     start_reminders()
     scheduler.add_job(run_automatic_backups, "interval", minutes=15,
