@@ -104,10 +104,10 @@
     scheduleNotices();
   }
   function startVisit() {
-    if(drag || document.hidden || document.body.matches('.assistant-visible,.companion-paused') ||
-       snapAnimations.length || (preferred && !preferred.dock))return;
+    if(drag || !root.dataset.petDock || document.hidden || document.body.matches('.assistant-visible,.companion-paused') ||
+       snapAnimations.length)return;
     if(!root.dataset.petVisit) {
-      const {box,scale}=geometry(),edge=preferred?.dock || 'right';
+      const {box,scale}=geometry(),edge=root.dataset.petDock;
       const side=edge==='left' || edge==='right';
       const x=side ? (edge==='left'?1:-1)*box.width*.55 : (box.left<innerWidth/2?1:-1)*8*scale;
       const y=side ? (box.top<innerHeight/2?1:-1)*8*scale : (edge==='top'?1:-1)*box.height*.55;

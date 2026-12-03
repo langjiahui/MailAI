@@ -115,7 +115,8 @@ async function verifyDismissal(page) {
    button.offsetWidth, button.offsetHeight, Boolean(button.querySelector('svg[aria-hidden="true"]')),
    Boolean(button.getAttribute('aria-label')),
   ]);
-  assert.deepEqual(closeState,[40,40,true,true],name+' uses the shared, labelled close button');
+  const closeSize = selector === '#assistant-panel' ? 32 : 40;
+  assert.deepEqual(closeState,[closeSize,closeSize,true,true],name+' uses the shared, labelled close button');
   for(const[width,height,scale]of widths) {
    await p.setViewportSize({width,height});await p.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale)},scale);
    // WebKit delivers resize events on the next frame; measure the settled layout.

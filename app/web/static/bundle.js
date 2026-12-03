@@ -37849,10 +37849,10 @@ function startSearchInAssistant() {
     scheduleNotices();
   }
   function startVisit() {
-    if(drag || document.hidden || document.body.matches('.assistant-visible,.companion-paused') ||
-       snapAnimations.length || (preferred && !preferred.dock))return;
+    if(drag || !root.dataset.petDock || document.hidden || document.body.matches('.assistant-visible,.companion-paused') ||
+       snapAnimations.length)return;
     if(!root.dataset.petVisit) {
-      const {box,scale}=geometry(),edge=preferred?.dock || 'right';
+      const {box,scale}=geometry(),edge=root.dataset.petDock;
       const side=edge==='left' || edge==='right';
       const x=side ? (edge==='left'?1:-1)*box.width*.55 : (box.left<innerWidth/2?1:-1)*8*scale;
       const y=side ? (box.top<innerHeight/2?1:-1)*8*scale : (edge==='top'?1:-1)*box.height*.55;
@@ -38823,6 +38823,7 @@ function startSearchInAssistant() {
       name==='signature'?signature(stage,route):name==='travel'?(route==='ranger'?'swim':'march'):name;
     if(!clips[profiles[route].reactions[clip] || clip])return false;
     previewRig=rigs.find(rig=>rig.svg===svg) || {svg,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,intersecting:true};
+    previewRig.intersecting=true;
     previewRig.stage=stage;
     previewRig.mode='preview';
     play(previewRig,clip);

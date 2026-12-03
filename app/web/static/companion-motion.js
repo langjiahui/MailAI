@@ -735,6 +735,7 @@
       name==='signature'?signature(stage,route):name==='travel'?(route==='ranger'?'swim':'march'):name;
     if(!clips[profiles[route].reactions[clip] || clip])return false;
     previewRig=rigs.find(rig=>rig.svg===svg) || {svg,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,intersecting:true};
+    previewRig.intersecting=true;
     previewRig.stage=stage;
     previewRig.mode='preview';
     play(previewRig,clip);
