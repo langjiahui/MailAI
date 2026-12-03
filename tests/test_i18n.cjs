@@ -35,8 +35,12 @@ const nodes = [
 ];
 const store = new Map();
 const events = [];
+const languageWrites = [];
 const documentFake = {
-  documentElement: { lang: '' },
+  documentElement: {
+    get lang() { return languageWrites.at(-1) || ''; },
+    set lang(value) { languageWrites.push(value); },
+  },
   title: '',
   querySelectorAll(selector) {
     const attr = selector.slice(1, -1);
@@ -79,6 +83,9 @@ assert.equal(nodes[4].attrs['data-placeholder'], 'Write your message…');
 assert.equal(documentFake.documentElement.lang, 'en');
 assert.equal(documentFake.title, I18N_MESSAGES.en['app.title']);
 assert.ok(events.some(e => e.type === 'mailai:language-changed' && e.detail.language === 'en'));
+const fragment = {querySelectorAll:()=>[]};
+for (let i = 0; i < 200; i++) applyI18n(fragment);
+assert.deepEqual(languageWrites, ['zh-CN','en'], 'Translating new mail rows must not invalidate the whole document');
 
 // 未知语言被拒绝；切回中文恢复原文，不残留英文
 setI18nLanguage('fr');

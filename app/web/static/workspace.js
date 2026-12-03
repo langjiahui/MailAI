@@ -8,18 +8,30 @@ async function selectUnifiedEmail(id, accountId) {
   const navigation = mailboxNavigationRevision;
   const revision = ++unifiedReaderRevision;
   const isCurrent = () => unifiedMailbox && navigation === mailboxNavigationRevision && revision === unifiedReaderRevision;
+  const intent = {id, accountId, navigation};
+  pendingUnifiedRead = intent;
+  syncSelectedEmailVisual(id, intent);
   const activation = mailboxActivationQueue.then(async () => {
-    if (isCurrent() && accountId !== activeMailAccount()?.id) {
+    if (isCurrent() && pendingUnifiedRead === intent && accountId !== activeMailAccount()?.id) {
       await activateMailAccount(accountId, {keepMailbox:true, quiet:true});
     }
   });
   mailboxActivationQueue = activation.catch(() => {});
   try { await activation; }
   catch (err) {
-    if (isCurrent()) toast(mailaiText('无法打开该账号的邮件：') + mailaiSystemMessage(err.message), 'error');
+    if (isCurrent() && pendingUnifiedRead === intent) {
+      pendingUnifiedRead = null;
+      syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
+      toast(mailaiText('无法打开该账号的邮件：') + mailaiSystemMessage(err.message), 'error');
+    }
     return;
   }
-  if (!isCurrent() || accountId !== activeMailAccount()?.id) return;
+  if (!isCurrent() || pendingUnifiedRead !== intent) return;
+  pendingUnifiedRead = null;
+  if (accountId !== activeMailAccount()?.id) {
+    syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
+    return;
+  }
   await selectEmail(id, {accountId});
   if (isCurrent() && selectedEmailDetail && selectedEmailId === id && selectedEmailAccountId === accountId) {
     selectedEmailDetail._account_id = accountId;
@@ -1539,4 +1551,72 @@ document.getElementById('task-center-list').addEventListener('click', async even
     await api(`/api/mail/action-sync/${id}/pause`,{accountId,method:'POST'});
     if (accountId === taskCenterScope()) { await refreshTaskCenter(); toast(mailaiText('已暂停，可在已暂停列表恢复'),'info'); }
   } catch(error) { toast(mailaiSystemMessage(error.message),'error'); } finally { taskCenterPendingActions.delete(key); updateTaskCenterPending(host, taskCenterScope()); }
+});
+
+let securityAnalysisEmail = null;
+
+function refreshSecurityAnalysisLanguage() {
+  const panel = document.getElementById('security-analysis-panel');
+  if (!panel || !securityAnalysisEmail) return;
+  const grid = panel.querySelector('.security-analysis-grid');
+  const scrollTop = grid?.scrollTop || 0;
+  const focusSelector = 'button,a,[tabindex]';
+  const focusIndex = [...panel.querySelectorAll(focusSelector)].indexOf(document.activeElement);
+  // Rebuild only application-owned analysis UI from the original mail data.
+  // Keep the panel itself, its open state, and the message body/iframe intact.
+  panel.innerHTML = renderSecurityAnalysis(securityAnalysisEmail);
+  applyI18n(panel);
+  if (focusIndex >= 0) panel.querySelectorAll(focusSelector)[focusIndex]?.focus({preventScroll:true});
+  panel.querySelector('.security-analysis-grid').scrollTop = scrollTop;
+}
+
+function removeSecurityFlyout() {
+  securityAnalysisEmail = null;
+  document.body.classList.remove('security-flyout-open');
+  document.querySelectorAll('body > .security-flyout, body > .security-flyout-backdrop').forEach(element => element.remove());
+}
+
+let securityFlyoutRevision = 0;
+function toggleSecurityAnalysis(forceOpen = null) {
+  const panel = document.getElementById('security-analysis-panel');
+  const backdrop = document.querySelector('.security-flyout-backdrop');
+  const trigger = document.querySelector('.security-result-trigger');
+  if (!panel || !backdrop || !trigger) return;
+  const opening = forceOpen === null ? panel.inert : Boolean(forceOpen);
+  if (opening === !panel.inert) return;
+  const revision = ++securityFlyoutRevision;
+  if (opening && panel.classList.contains('hidden')) {
+    panel.classList.remove('hidden');
+    backdrop.classList.remove('hidden');
+    // Establish both closed styles before starting the first visible frame.
+    getComputedStyle(panel).opacity;
+    getComputedStyle(backdrop).opacity;
+  }
+  trigger.setAttribute('aria-expanded', String(opening));
+  document.body.classList.toggle('security-flyout-open', opening);
+  panel.inert = backdrop.inert = !opening;
+  if (opening) {
+    panel.focus({preventScroll:true});
+    return;
+  }
+  trigger.focus({preventScroll:true});
+  const hide = () => {
+    if (revision !== securityFlyoutRevision) return;
+    panel.classList.add('hidden');
+    backdrop.classList.add('hidden');
+  };
+  const transitions = [...panel.getAnimations(), ...backdrop.getAnimations()];
+  if (transitions.length) Promise.allSettled(transitions.map(animation => animation.finished)).then(hide);
+  else hide();
+}
+
+async function openCampaignEmail(emailId) {
+  toggleSecurityAnalysis(false);
+  await revealEmailFromSource(Number(emailId));
+}
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const panel = document.getElementById('security-analysis-panel');
+  if (panel && !panel.inert) toggleSecurityAnalysis(false);
 });

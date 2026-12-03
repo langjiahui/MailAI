@@ -11,12 +11,14 @@ const {chromium,webkit}=require('playwright');
    await p.locator('#email-list .email-item').first().waitFor();
    assert(await p.evaluate(()=>_systemConfig.accounts.every(a=>a.user.endsWith('@example.test'))));
    const snapshot=await p.evaluate(()=>api('/api/companion/growth'));
-   snapshot.items=snapshot.items.map(i=>({...i,owned:i.slot==='theme'||i.owned}));let reward='';
-   await p.route('**/api/companion/growth',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({...snapshot,equipped:{...snapshot.equipped,theme:reward}})}));
+   snapshot.items=snapshot.items.map(i=>({...i,owned:i.slot==='theme'||i.id==='stamp_edge'||i.owned}));let reward='',frame='';
+   await p.route('**/api/companion/{growth,heartbeat}',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({...snapshot,equipped:{...snapshot.equipped,theme:reward,frame}})}));
    await p.evaluate(()=>mailaiPet.refresh());
    const empty=p.locator('#reading-empty'),first=p.locator('#reading-start-first');
    assert(await empty.isVisible());assert(await first.isEnabled());
-   for(reward of ['', 'theme_monochrome','theme_baowu']){
+   const landscape=empty.locator('.reading-start-illustration .letterhead-art');
+   assert.equal(await landscape.isVisible(),false);
+   for(frame of ['', 'stamp_edge'])for(reward of ['', 'theme_monochrome','theme_baowu']){
     await p.evaluate(()=>mailaiPet.refresh());
     for(const mode of ['light','dark'])for(const language of ['zh-CN','en']){
      await p.evaluate(({mode,language})=>{applyTheme(mode);setI18nLanguage(language);},{mode,language});
@@ -27,6 +29,28 @@ const {chromium,webkit}=require('playwright');
        const widths=await p.locator('.list-pane').evaluate(n=>[n.getBoundingClientRect().width,n.parentElement.getBoundingClientRect().width]);
        assert(Math.abs(widths[0]-widths[1])<=16,`List fills the compact workspace at ${width}: ${widths}`);
        continue;
+      }
+      await empty.waitFor({state:'visible'});
+      assert.equal(await landscape.isVisible(),Boolean(frame),JSON.stringify({reward,frame,mode,language,width}));
+      assert.equal(await empty.locator('.reading-art-stamp-letter').isVisible(),!frame);
+      assert.equal(await empty.locator('.reading-art-stamp-print').isVisible(),Boolean(frame));
+      if(!frame){
+       const centered=await empty.locator('.reading-start-art').evaluate(art=>{
+        const picture=art.getBoundingClientRect(),scene=art.parentElement.getBoundingClientRect();
+        return Math.abs((picture.left+picture.right)-(scene.left+scene.right))<2;
+       });
+       assert(centered,'Standalone letter is centered without a landscape gutter');
+      }
+      if(frame){
+       const composition=await landscape.evaluate(n=>{
+        const scene=n.parentElement, hills=n.getBoundingClientRect(), letter=scene.querySelector('svg').getBoundingClientRect();
+        const title=document.querySelector('.reading-start-copy h2');
+        return {layered:hills.left<letter.left && hills.right>letter.left && hills.bottom>letter.top,
+         clear:scene.getBoundingClientRect().bottom<=title.getBoundingClientRect().top,
+         mask:getComputedStyle(n,'::after').maskImage.includes('letterhead-score-hills.svg'),
+         titleRule:getComputedStyle(title,'::after').content};
+       });
+       assert.deepEqual(composition,{layered:true,clear:true,mask:true,titleRule:'none'});
       }
       const result=await empty.evaluate(n=>{
        const pane=n.closest('.reading-pane'),r=pane.getBoundingClientRect(),art=n.querySelector('svg').getBoundingClientRect(),buttons=[...n.querySelectorAll('button')];
@@ -40,6 +64,9 @@ const {chromium,webkit}=require('playwright');
     }
    }
    await p.setViewportSize({width:1440,height:960});await p.evaluate(()=>{applyTheme('light');setI18nLanguage('en');});
+   frame='';
+   await p.evaluate(()=>mailaiPet.refresh());
+   assert.equal(await landscape.isVisible(),false,'Unequipping restores the standalone letter illustration');
    assert.equal(await first.innerText(),'Read first message');
    const row=await p.locator('#email-list .email-item').first().evaluate(n=>({id:Number(n.dataset.id),account:n.dataset.accountId||''}));
    await first.focus();await p.keyboard.press('Enter');

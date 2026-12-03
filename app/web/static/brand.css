@@ -1,13 +1,13 @@
 /* Final brand layer; identity stays consistent across desktop shells. */
-:root { --brand-front:#0e5a54; --brand-back:#94c7b6; --brand-shade:#292929; --brand-reflection:#005eaa; --brand-back-shade:#6b9fc8; }
+:root { --brand-front:#16594e; --brand-back:#7aa88d; --brand-shade:#10483e; --brand-reflection:#397263; --brand-back-shade:#558570; }
 .brand-mark { display:block; width:100%; height:100%; overflow:visible; }
 .preloader-brand [data-brand-mark] { display:block; width:24px; height:24px; flex:0 0 24px; }
 .onboarding-brand [data-brand-mark] { display:block; width:32px; height:32px; }
-html[data-theme="dark"] { --brand-front:#d4eee4; --brand-back:#69ad96; --brand-shade:#b0d7c8; --brand-reflection:#a6d8f5; --brand-back-shade:#79a9c6; }
-html[data-reward-theme="theme_monochrome"] { --brand-front:#292929; --brand-back:#8a8a8a; --brand-shade:#141414; --brand-reflection:#4a4a4a; --brand-back-shade:#777; }
-html[data-theme="dark"][data-reward-theme="theme_monochrome"] { --brand-front:#ececec; --brand-back:#999; --brand-shade:#ccc; --brand-reflection:#fff; --brand-back-shade:#888; }
-html[data-reward-theme="theme_baowu"] { --brand-front:#005eaa; --brand-back:#8ab5d8; --brand-shade:#16394d; --brand-reflection:#0e5a54; --brand-back-shade:#69ad96; }
-html[data-theme="dark"][data-reward-theme="theme_baowu"] { --brand-front:#d1e7fb; --brand-back:#6b9fc8; --brand-shade:#a4cceb; --brand-reflection:#b3e4d0; --brand-back-shade:#69ad96; }
+html[data-theme="dark"] { --brand-front:#b5dbc7; --brand-back:#6ba68c; --brand-shade:#9ac9b3; --brand-reflection:#c8e5d5; --brand-back-shade:#52856e; }
+html[data-reward-theme="theme_monochrome"] { --brand-front:#303a42; --brand-back:#7590a5; --brand-shade:#273039; --brand-reflection:#414f59; --brand-back-shade:#516d82; }
+html[data-theme="dark"][data-reward-theme="theme_monochrome"] { --brand-front:#e3e7ea; --brand-back:#7998ad; --brand-shade:#c8d0d4; --brand-reflection:#f0f2f3; --brand-back-shade:#618097; }
+html[data-reward-theme="theme_baowu"] { --brand-front:#005eaa; --brand-back:#7494ad; --brand-shade:#094d82; --brand-reflection:#2476af; --brand-back-shade:#55778f; }
+html[data-theme="dark"][data-reward-theme="theme_baowu"] { --brand-front:#9bcdfa; --brand-back:#6085a2; --brand-shade:#83b9e9; --brand-reflection:#c1e2ff; --brand-back-shade:#50718d; }
 html[data-theme][data-theme] body .brand-mark { display:block; width:100%; height:100%; overflow:visible; }
 html[data-theme][data-theme] body .brand-mark path { stroke:none!important; }
 html[data-theme][data-theme] body .topbar .logo {

@@ -78,6 +78,13 @@ require('node:fs').mkdirSync('output/xiaoyou-upgrade',{recursive:true});
     // observable idle state rather than asserting during that new landing.
     await page.waitForFunction(()=>document.querySelector('.pet-hero-portrait .mail-companion').dataset.motionActive==='false',null,{timeout:3000});
     assert.equal(await hero.getAttribute('data-motion-active'),'false','Signature finishes and releases the rig');
+    const reply=page.locator('[data-pet-life-status]');
+    const originalReply=await reply.textContent();
+    assert.match(originalReply,/送信时刻/);
+    await page.evaluate(()=>setI18nLanguage('en'));
+    assert.match(await reply.textContent(),/Special delivery/);
+    await page.evaluate(()=>setI18nLanguage('zh-CN'));
+    assert.equal(await reply.textContent(),originalReply);
     assert.equal(await page.evaluate(()=>audioContexts.length),0,'No audio device is opened by default');
     const after=await page.evaluate(()=>api('/api/companion/growth'));
     assert.equal(after.xp,before.xp,'Playing is free and does not farm growth');assert.equal(after.stamps,before.stamps);

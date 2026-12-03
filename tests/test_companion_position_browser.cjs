@@ -187,6 +187,38 @@ const key='mailai-companion-position-v1';
      },{edge,style});
      assert(Math.abs(contact.distance-.75)<.2&&contact.faceInside,`${edge}/${style}: no visible air gap and face stays inside ${JSON.stringify(contact)}`);
     }
+    const art=orb.locator(':scope > .companion-art');
+    const dockPreference=await saved();
+    await page.mouse.move(400,240);
+    const rest=await art.boundingBox();
+    const anchor={x:b.x+b.width/2,y:b.y+b.height/2};
+    await page.mouse.move(anchor.x,anchor.y);
+    await page.waitForFunction(()=>document.getElementById('mail-assistant').dataset.petVisit==='out');
+    const out=await art.boundingBox();
+    const inset={left:out.x-rest.x,right:rest.x-out.x,top:out.y-rest.y,bottom:rest.y-out.y}[edge];
+    assert(inset>25,`${edge}: reduced motion reveals the character immediately`);
+    const tip={x:out.x+out.width*(edge==='right'?.18:edge==='left'?.82:.5),
+      y:out.y+out.height*(edge==='bottom'?.18:edge==='top'?.82:.5)};
+    for(const point of [anchor,tip]) {
+      await page.mouse.move(point.x,point.y,{steps:4});
+      assert(await orb.evaluate((n,p)=>n.contains(document.elementFromPoint(p.x,p.y)),point),
+        `${edge}: original and revealed positions share the click target`);
+    }
+    if(edge==='right') {
+      await page.mouse.down();
+      await page.mouse.move(tip.x-90,tip.y+15,{steps:5});
+      const carried=await art.boundingBox();
+      assert(Math.abs(carried.x-out.x+90)<2 && Math.abs(carried.y-out.y-15)<2,
+        'Dragging starts at the revealed pet without snapping back to the dock');
+      await page.keyboard.press('Escape');await page.mouse.up();
+      assert.equal(await isOpen(),false);
+      await page.mouse.move(anchor.x,anchor.y);
+      await page.waitForFunction(()=>document.getElementById('mail-assistant').dataset.petVisit==='out');
+    }
+    await page.mouse.move(400,240);
+    assert.equal(await root.getAttribute('data-pet-visit'),'out','A brief exit keeps the pet within reach');
+    await page.waitForFunction(()=>!document.getElementById('mail-assistant').dataset.petVisit);
+    assert.equal(await saved(),dockPreference,'Greeting never saves a different dock');
    }
    // Check the complete head and crest at all ages, not just the eyes.
    const beforeTop=await box();await begin(550-beforeTop.x,38-beforeTop.y);await page.mouse.up();await settled();
@@ -228,6 +260,13 @@ const key='mailai-companion-position-v1';
    const snappedToast=await assertToastInside();
    assert(Math.abs(snapped.y-snappedToast.y-snappedToast.height-12)<2,'The notice settles beside the snapped pet');
    await toast.getByRole('button').click();
+   await page.mouse.move(snapped.x+snapped.width/2,snapped.y+snapped.height/2);
+   await page.waitForFunction(()=>document.querySelector('#assistant-orb > .companion-art')
+     .getAnimations().some(a=>a.playState==='running'));
+   await page.mouse.down();await page.mouse.up();
+   assert(await isOpen(),'The original launcher opens chat during the outward swim');
+   await page.evaluate(()=>closeAssistant());await page.locator('#assistant-panel').waitFor({state:'hidden'});
+   await page.mouse.move(400,240);
    current=await box();await begin(500-current.x,38-current.y);await page.mouse.up();
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('mailai:foreground-changed',{detail:{visible:false}})));
    assert.equal(await root.evaluate(n=>n.getAnimations().length),0,'Native hide releases a pending snap');

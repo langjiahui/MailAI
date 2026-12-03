@@ -41,7 +41,8 @@
         // its native hit layer. Exclude its button even in the top 5px drag strip.
         const excluded = [], pet = document.getElementById('assistant-orb');
         if (pet) {
-          const box = pet.getBoundingClientRect(), style = getComputedStyle(pet);
+          const hitArea = pet.closest('[data-pet-visit]') && pet.querySelector('.companion-visit-area');
+          const box = (hitArea || pet).getBoundingClientRect(), style = getComputedStyle(pet);
           const topbar = header.getBoundingClientRect();
           if (box.width && box.height && style.visibility !== 'hidden' && style.pointerEvents !== 'none'
               && box.bottom > topbar.top && box.top < topbar.bottom) {
@@ -92,7 +93,7 @@
   const sidebar = document.querySelector('.layout > .sidebar');
   if (sidebar) new ResizeObserver(updateDragRegion).observe(sidebar);
   const petRoot = document.getElementById('mail-assistant'), pet = document.getElementById('assistant-orb');
-  if (petRoot) new MutationObserver(updateDragRegion).observe(petRoot, {attributes:true, attributeFilter:['style','class','data-pet-dock']});
+  if (petRoot) new MutationObserver(updateDragRegion).observe(petRoot, {attributes:true, attributeFilter:['style','class','data-pet-dock','data-pet-visit']});
   if (pet) new ResizeObserver(updateDragRegion).observe(pet);
   // Font zoom and opening/closing chat also change the pet's native hit target.
   new MutationObserver(updateDragRegion).observe(document.body, {attributes:true, attributeFilter:['class','style']});

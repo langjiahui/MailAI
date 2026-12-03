@@ -27,12 +27,12 @@
     const icon = document.querySelector('link[rel="icon"]');
     if (!icon) return;
     const style = getComputedStyle(document.documentElement);
-    const front = style.getPropertyValue('--brand-front').trim() || '#0e5a54';
-    const back = style.getPropertyValue('--brand-back').trim() || '#94c7b6';
+    const front = style.getPropertyValue('--brand-front').trim() || '#16594e';
+    const back = style.getPropertyValue('--brand-back').trim() || '#7aa88d';
     const palette = {
-      shade: style.getPropertyValue('--brand-shade').trim() || '#292929',
-      reflection: style.getPropertyValue('--brand-reflection').trim() || '#005eaa',
-      backShade: style.getPropertyValue('--brand-back-shade').trim() || '#6b9fc8',
+      shade: style.getPropertyValue('--brand-shade').trim() || '#10483e',
+      reflection: style.getPropertyValue('--brand-reflection').trim() || '#397263',
+      backShade: style.getPropertyValue('--brand-back-shade').trim() || '#558570',
     };
     icon.type = 'image/svg+xml';
     icon.href = `data:image/svg+xml,${encodeURIComponent(markup(front, back, palette, 'mailai-favicon'))}`;

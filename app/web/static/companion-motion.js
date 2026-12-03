@@ -202,6 +202,24 @@
     breathe: {duration:1900,frames:[
       [0,{}], [.45,{torso:pose(0,-1.4,0,1.025,1.035),head:pose(0,-1.6,-3),wave:pose(0,0,-9)}], [1,{}],
     ]},
+    perchShift: {duration:2500,frames:[
+      [0,{}], [.25,{torso:pose(-.6,0,-1.5),head:pose(0,.7,2)}],
+      [.42,{torso:pose(-1,-.3,-2),'foot-right':pose(0,-1.3,5)}],
+      [.63,{torso:pose(-.5,0,-1),'foot-right':pose(.4,-.3,1)}], [1,{}],
+    ]},
+    finDrift: {duration:2800,frames:[
+      [0,{}], [.17,{tail:pose(0,0,-7)}],
+      [.42,{tail:pose(0,0,6),figure:pose(-1.8,-.7,-1),'arm-left':pose(0,0,5)}],
+      [.68,{figure:pose(-2.5,-.9,-.5),tail:pose(0,0,-2),'arm-left':pose(0,0,-3)}], [1,{}],
+    ]},
+    perchHop: {duration:1700,frames:[
+      [0,{}], [.18,{torso:pose(0,1),head:pose(.8,0,2)}],
+      [.34,{figure:pose(2,-3,2),'foot-left':pose(0,-1,-4),'foot-right':pose(0,-1,4),shadow:pose(2,0,0,.8,.9)}],
+      [.46,{figure:pose(3,0,1),torso:pose(0,1),shadow:pose(3)}],
+      [.58,{figure:pose(3),shadow:pose(3)}],
+      [.74,{figure:pose(1.5,-2.5,-2),shadow:pose(1.5,0,0,.85,.92)}],
+      [.85,{torso:pose(0,.7)}], [1,{}],
+    ]},
     tilt: {duration:1800,frames:[
       [0,{}], [.35,{head:pose(1.5,-1,8),torso:pose(0,0,3),wave:pose(0,0,-12)}],
       [.65,{head:pose(1.5,-1,8)}], [1,{}],
@@ -602,30 +620,45 @@
     },clip.duration+25);
   };
   const idleRigs = () => enabled() ? rigs.filter(rig=>!rig.welcome && visible(rig) && rig.mode==='off') : [];
+  let scheduledHabitat = null;
   const scheduleAmbient = () => {
-    // One timer and one performing mascot. A foreground return starts a fresh wait.
-    if(!idleRigs().length || rigs.some(rig=>rig.mode!=='off')) {
+    const candidates = idleRigs();
+    const habitat = candidates.find(rig => rig.svg.closest('.pet-showcase .pet-hero'));
+    if (habitat !== scheduledHabitat) {
+      clearTimeout(ambientTimer); ambientTimer=0; scheduledHabitat=habitat;
+    }
+    if(!candidates.length || rigs.some(rig=>rig.mode!=='off') || previewRig) {
       clearTimeout(ambientTimer);ambientTimer=0;return;
     }
     if(ambientTimer) return;
+    const delay = habitat ? (habitat.lastMicro ? randomDelay(950,2200) : 260) : randomDelay(8000,15000);
     ambientTimer=setTimeout(()=>{
       ambientTimer=0;
       const candidates=idleRigs();
-      const rig=candidates.find(item=>item.svg.closest('.pet-hero-portrait,.compose-perch')) || candidates[0];
-      if(!rig) return;
-      const now=performance.now();
-      // Keep the writing portrait subtle, and avoid large gestures during input.
-      const large=now>=gestureAt && now-activityAt>=15000 && !rig.svg.closest('.compose-perch');
-      const profile=profiles[style(rig.svg)];
-      const name=large ? choose(profile.gestures,rig.lastGesture) : choose(profile.micro,rig.lastMicro);
+      const rig=habitat || candidates.find(item=>item.svg.closest('.pet-hero-portrait,.compose-perch')) || candidates[0];
+      if(!candidates.includes(rig) || previewRig) return;
+      const now=performance.now(), route=style(rig.svg);
+      const browsing=rig.svg.closest('[data-pet-view="shop"]');
+      const large=now>=gestureAt && now-activityAt>=15000 && !browsing && !rig.svg.closest('.compose-perch');
+      const profile=profiles[route];
+      let choices=large ? profile.gestures : profile.micro;
+      if (habitat) {
+        if (large) choices=route==='ranger' ? ['swim','survey'] : ['perchHop','peek'];
+        else choices=route==='ranger' ? ['finDrift','nod'] : ['breathe','tilt','perchShift'];
+      }
+      const name=habitat && !rig.lastMicro && !large ? choices[0] : choose(choices,large ? rig.lastGesture : rig.lastMicro);
       if(large) {rig.lastGesture=name;gestureAt=now+randomDelay(22000,34000);}
       else rig.lastMicro=name;
       rig.mode='ambient';play(rig,name);
       if(large) document.dispatchEvent(new CustomEvent('mailai:companion-idle',{detail:{svg:rig.svg}}));
-    },randomDelay(8000,15000));
+    },delay);
   };
   const refresh = () => {
     rigs.forEach(rig=>{
+      if (rig === previewRig) {
+        if (enabled() && visible(rig)) return;
+        stopPreview();
+      }
       const nextStyle=style(rig.svg), changed=rig.style!==nextStyle;
       rig.style=nextStyle;
       // The welcome portrait is event-driven: one greeting per opening, then
@@ -679,14 +712,18 @@
     awakeUntil=0;clearTimeout(awakeTimer);clearTimeout(ambientTimer);ambientTimer=0;
     rig.mode='manual';play(rig,clip);return true;
   };
-  // A single disposable fitting-room rig reuses the actual creature clips.
-  // It never joins ambient scheduling or changes the saved growth stage.
+  // On the habitat stage a try-on temporarily owns the existing rig, so its
+  // delivery can blend from the current pose without two clocks animating it.
   let previewRig=null;
   const stopPreview=svg=>{
     if(!previewRig || (svg && previewRig.svg!==svg))return;
-    stop(previewRig);
-    delete previewRig.svg.dataset.motionActive;
+    const current=previewRig;
     previewRig=null;
+    stop(current,true);
+    current.mode='off';
+    delete current.stage;
+    if (!rigs.includes(current)) delete current.svg.dataset.motionActive;
+    scheduleAmbient();
   };
   const preview=(svg,stage,name='signature')=>{
     stopPreview();
@@ -697,7 +734,9 @@
     const clip = dressDelivery ? deliveryClip(collection,route,-1) :
       name==='signature'?signature(stage,route):name==='travel'?(route==='ranger'?'swim':'march'):name;
     if(!clips[profiles[route].reactions[clip] || clip])return false;
-    previewRig={svg,stage,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,mode:'preview',intersecting:true};
+    previewRig=rigs.find(rig=>rig.svg===svg) || {svg,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,intersecting:true};
+    previewRig.stage=stage;
+    previewRig.mode='preview';
     play(previewRig,clip);
     const current=previewRig;
     if (dressDelivery) void holdLetter(current,clip).released.then(letter=>{

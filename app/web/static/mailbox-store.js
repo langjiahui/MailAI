@@ -162,7 +162,7 @@
     const usable=entry?.data && !entry.invalid;
     if(usable && !force && (!fromStart || !entry.anchor && entry.pages.has(0))){
       paint(entry,{silent:true,restore:!fromStart && current?.key!==key,fromStart});
-      finishMailboxTransition(nav,{immediate:true});trim(entry);
+      finishMailboxTransition(nav);trim(entry);
       if(fromStart || Date.now()-entry.checked>30000)void refresh(entry,key,nav).catch(()=>{});
       return true;
     }
@@ -200,7 +200,9 @@
       if(old && !fromStart)document.getElementById('email-list').scrollTop=scroll;
       finishMailboxTransition(nav);
       // These catalogues have their own failure and stale-response handling.
-      void window.mailaiRefreshTags?.(entry.owner).then(()=>{if(live(key,nav))paint(entry);}).catch(()=>{});
+      void window.mailaiRefreshTags?.(entry.owner).then(()=>{
+        if(current===entry && live(key,nav) && !entry.query.special)window.mailaiRenderMailTags?.(rowsOf(entry),entry.data.facets.tags);
+      }).catch(()=>{});
       return true;
     }catch(error){
       if(!live(key,nav) || error.name==='AbortError')return null;

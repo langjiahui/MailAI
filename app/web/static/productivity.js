@@ -209,7 +209,10 @@
       } else console.warn("处理状态未更新", result.reason.message);
     });
     updateWorkflowRows();
-    refresh();
+    // A background workflow response may arrive while another folder is loading
+    // or showing a retry. Only repaint the currently loaded page in that case.
+    if (window.mailaiMailboxStore?.supports()) window.mailaiMailboxStore.rendered();
+    else applyFilters({silent:true});
     if (selectedEmailDetail) {
       const row = allEmails.find(
         (item) =>

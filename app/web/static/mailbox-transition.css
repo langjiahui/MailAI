@@ -28,15 +28,11 @@ html[data-theme="dark"] .mailbox-transition-rows>div::before,
 html[data-theme="dark"] .mailbox-transition-rows>div::after {
   background:color-mix(in srgb,var(--desk-muted) 18%,var(--mac-list,var(--desk-surface)));
 }
-.list-pane .mailbox-transition.is-leaving { animation:mailbox-transition-out .16s ease-in both; pointer-events:none; }
-#email-list.mailbox-entering .email-group { animation:mailbox-list-enter .22s ease-out both; }
 @keyframes mailbox-transition-in { from { opacity:0; } to { opacity:1; } }
-@keyframes mailbox-transition-out { to { opacity:0; } }
-@keyframes mailbox-list-enter { from { opacity:.35; transform:translateY(5px); } to { opacity:1; transform:none; } }
 @keyframes mailbox-transition-spin { to { transform:rotate(360deg); } }
 @keyframes mailbox-transition-breathe { to { opacity:.45; } }
 @media (prefers-reduced-motion:reduce) {
-  .list-pane .mailbox-transition,.list-pane .mailbox-transition.is-leaving,
+  .list-pane .mailbox-transition,
   .mailbox-transition-spinner,.mailbox-transition-rows>div::before,
-  .mailbox-transition-rows>div::after,#email-list.mailbox-entering .email-group { animation:none; }
+  .mailbox-transition-rows>div::after { animation:none; }
 }

@@ -641,5 +641,17 @@
     "env": {
       "MAILAI_BROWSER": "webkit"
     }
+  },
+  {
+    "file": "tests/test_stationery_browser.cjs",
+    "env": {
+      "MAILAI_BROWSER": "chromium"
+    }
+  },
+  {
+    "file": "tests/test_stationery_browser.cjs",
+    "env": {
+      "MAILAI_BROWSER": "webkit"
+    }
   }
 ]

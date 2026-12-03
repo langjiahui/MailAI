@@ -51,6 +51,7 @@ const click = () => context.onNavClick({target:{closest:selector=>selector === '
   let activeId = 'first';
   let releaseActivation;
   let reads = 0;
+  const highlights = [];
   Object.assign(context, {
     unifiedMailbox:true, unifiedReaderRevision:0, mailboxActivationQueue:Promise.resolve(),
     allEmails:[{id:1,_account_id:'other'}],
@@ -59,10 +60,13 @@ const click = () => context.onNavClick({target:{closest:selector=>selector === '
       releaseActivation=()=>{activeId=accountId;resolve();};
     }),
     retainedUnreadReading:()=>null,
+    pendingUnifiedRead:null, selectedEmailId:2, selectedEmailAccountId:'first',
+    syncSelectedEmailVisual:(id, {accountId})=>highlights.push([id, accountId]),
     selectEmail:()=>{reads++;},
   });
   vm.runInContext(workspace.slice(workspace.indexOf('async function selectUnifiedEmail('),workspace.indexOf('let undoOperations')),context);
   const read = context.selectUnifiedEmail(1, 'other');
+  assert.deepEqual(highlights, [[1,'other']], 'The clicked row must highlight before account activation starts');
   while (!releaseActivation) await new Promise(resolve=>setImmediate(resolve));
   await click();
   const explicitSelection = context.mailboxActivationQueue.then(()=>{activeId='first';});
@@ -70,5 +74,10 @@ const click = () => context.onNavClick({target:{closest:selector=>selector === '
   await Promise.all([read,explicitSelection]);
   assert.equal(reads,0,'A delayed aggregate reader cannot reopen a message after leaving the aggregate inbox');
   assert.equal(activeId,'first','Explicit account selection runs after any pending reader activation');
+  context.unifiedMailbox = true;
+  context.mailaiSystemMessage = String;
+  context.activateMailAccount = async()=>{throw new Error('offline');};
+  await context.selectUnifiedEmail(1,'other');
+  assert.deepEqual(highlights.slice(-2), [[1,'other'],[2,'first']], 'A failed activation restores the open message');
   console.log('Inbox navigation reload, scope changes and reader race handling passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

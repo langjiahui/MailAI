@@ -28,8 +28,7 @@
     },
   ];
 
-  function boundsFor(host, rect) {
-    const frame = host.getBoundingClientRect();
+  function boundsFor(host, rect, frame) {
     const scale = frame.width / host.offsetWidth || 1;
     return {
       left:(rect.left - frame.left) / scale + host.scrollLeft - host.clientLeft,
@@ -60,7 +59,7 @@
       {transform:`translate(${vertical ? 0 : -direction * 2}px,${vertical ? -direction * 2 : 0}px) scale(${vertical ? .99 : 1.025},${vertical ? 1.025 : .99})`, offset:.82},
       {transform:'translate(0,0) scale(1,1)', offset:1},
     ], {
-      duration:kind === 'folders' ? 290 : 210,
+      duration:kind === 'folders' ? 290 : 140,
       easing:'cubic-bezier(.2,.75,.25,1)',
       fill:'none',
     });
@@ -108,17 +107,21 @@
         lastBounds = null;
       }
       const key = surface.key(target);
-      const bounds = boundsFor(host, rect);
+      const bounds = boundsFor(host, rect, frame);
       // ResizeObserver and list updates can run immediately after selection.
       // Do not cancel an in-flight slide when its destination did not move.
       if (key === lastKey && sameBounds(lastBounds, bounds) && !plate.hidden) return;
       const from = plate.hidden || !lastKey ? null : plate.getBoundingClientRect();
-      plate.getAnimations().forEach(animation => animation.cancel());
+      const animations = plate.getAnimations();
+      animations.forEach(animation => animation.cancel());
       plate.hidden = false;
       setBounds(plate, bounds);
       host.classList.add('glass-selection-ready');
-      const maxDistance = host.clientHeight * bounds.scale * .8;
-      if (from && key !== lastKey && Math.abs(from.top - rect.top) < maxDistance) {
+      const maxDistance = kind === 'mail' && from
+        ? Math.min(frame.height * .8, Math.max(from.height, rect.height) * 1.5)
+        : frame.height * .8;
+      // A second input during a mail slide takes priority over the unfinished motion.
+      if (from && key !== lastKey && !(kind === 'mail' && animations.length) && Math.abs(from.top - rect.top) < maxDistance) {
         animateMove(plate, from, rect, kind, bounds.scale);
       }
       lastKey = key;

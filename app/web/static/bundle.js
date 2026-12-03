@@ -367,6 +367,8 @@ const I18N_MESSAGES = {
     'sig.imageScale': 'Original size',
     'sig.imageWidth': 'Width',
     'sig.imageSizeHint': 'Height adjusts automatically to preserve the image ratio. Click the image to resize it again.',
+    'read.originalPaper': 'View original stationery',
+    'read.darkPaper': 'Dark reading',
     'read.copyImage': 'Copy image',
     'read.imageCopied': 'Image copied. Paste it into a signature or elsewhere.',
     'sig.makeDefault': 'Set as default signature',
@@ -1541,9 +1543,12 @@ function i18nApply(node, slot, key, dict, read, write) {
 function applyI18n(root) {
   const lang = currentI18nLanguage();
   const dict = I18N_MESSAGES[lang] || {};
-  document.documentElement.lang = lang;
+  // Reassigning lang, even to the same value, invalidates inherited language
+  // styles across the document every time a translated fragment is inserted.
+  if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
   if (applyI18n._originalTitle === undefined) applyI18n._originalTitle = document.title;
-  document.title = dict['app.title'] || applyI18n._originalTitle;
+  const title = dict['app.title'] || applyI18n._originalTitle;
+  if (document.title !== title) document.title = title;
   const scope = root && root.querySelectorAll ? root : document;
   const select = selector => [...(scope.matches?.(selector) ? [scope] : []), ...scope.querySelectorAll(selector)];
   select('[data-i18n]').forEach(node => {
@@ -2113,7 +2118,7 @@ const MAILAI_UI_COPY = {
   "pet.item.stamp_edge": ["远山信笺", "Mountain letterhead"],
   "pet.item.letterpress": ["书卷宋体", "Book serif"],
   "pet.item.ink_ripple": ["纸面按压", "Paper press"],
-  "pet.itemHint.stamp_edge": ["标题下的远山与水纹随主题配色，太阳随本地时间升落。", "The hills and water below the subject follow your theme, and the sun rises and sets with your local time."],
+  "pet.itemHint.stamp_edge": ["风险分旁铺开远山与水纹。白天金日沿山脊移动，夜里月亮随月相盈亏。", "Hills and water frame the risk score. A golden sun moves by day and the moon follows its phase at night."],
   "pet.itemHint.letterpress": ["标题采用轻字重宋体，稍稍拉开字距，像书页上的篇名。", "Book-weight serif titles with open spacing, like a chapter heading."],
   "pet.itemHint.ink_ripple": ["按下按钮轻轻下沉，松手平稳回位。邮件行和页签以底色回应。", "Buttons dip gently and settle back on release. Mail rows and tabs respond with a subtle tint."],
   "pet.slot.frame": ["信头图案", "Letterhead"],
@@ -18871,6 +18876,8 @@ const MAILAI_I18N_CHINESE = {
   "read.peopleCount": "共 {n} 人",
   "read.to": "收件人：",
   "read.cc": "抄送：",
+  "read.originalPaper": "查看原始信纸",
+  "read.darkPaper": "深色阅读",
   "read.copyImage": "复制这张邮件图片",
   "read.imageCopied": "图片已复制，可粘贴到签名或其他位置",
   "read.groupRisk": "风险封控",
@@ -20644,6 +20651,7 @@ let currentFilter = {
   sort: 'date-desc',
 };
 let selectedEmailId = null;
+let pendingUnifiedRead = null;
 let selectedEmailDetail = null;
 let _fetchPollTimer = null;
 let _fetchPollController = null;
@@ -20737,7 +20745,6 @@ let selectedMailboxAccountId = '';
 let selectedEmailAccountId = '';
 let mailboxNavigationRevision = 0;
 let mailboxActivationQueue = Promise.resolve();
-let mailboxTransitionTimer = 0;
 let mailboxTransitionStartedAt = 0;
 const SERVER_FOLDER_VISIBILITY_KEY = 'mailai.preferences.showServerFolders.v1';
 const MAILBOX_SCOPE_KEY = 'mailai.mailbox.scope';
@@ -21894,17 +21901,18 @@ async function goToAssistantEmail(emailId) {
 }
 
 function syncSelectedEmailVisual(id, {emphasize = false, scroll = false, accountId = ''} = {}) {
-  const items = document.querySelectorAll('.email-item');
-  items.forEach(item => {
-    const current = String(item.dataset.id) === String(id) && (!accountId || item.dataset.accountId === accountId);
-    item.classList.toggle('selected', current);
-    if (current) item.setAttribute('aria-current', 'true');
-    else item.removeAttribute('aria-current');
-  });
-  const target = accountId
-    ? document.querySelector(`.email-item[data-id="${id}"][data-account-id="${CSS.escape(accountId)}"]`)
-    : document.querySelector(`.email-item[data-id="${id}"]`);
+  const list = document.getElementById('email-list');
+  const target = id == null ? null : mailListItem(id, accountId);
+  for (const previous of list.querySelectorAll('.email-item.selected')) {
+    if (previous === target) continue;
+    previous.classList.remove('selected');
+    previous.removeAttribute('aria-current');
+  }
   if (!target) return null;
+  if (!target.classList.contains('selected')) {
+    target.classList.add('selected');
+    target.setAttribute('aria-current', 'true');
+  }
   if (scroll) target.scrollIntoView({behavior:'smooth', block:'center'});
   if (emphasize) {
     clearTimeout(sourceFocusTimer);
@@ -21917,6 +21925,7 @@ function syncSelectedEmailVisual(id, {emphasize = false, scroll = false, account
 }
 
 function resetReadingPane() {
+  pendingUnifiedRead = null;
   window.mailaiMailboxStore?.remember();
   window.mailaiAssistantSearch?.clearReader();
   readingTransition?.cancel();
@@ -21942,6 +21951,13 @@ function resetReadingPane() {
 }
 
 function reconcileReadingPane(emails) {
+  if (pendingUnifiedRead && unifiedMailbox && pendingUnifiedRead.navigation === mailboxNavigationRevision) {
+    if (emails.some(item => String(item.id) === String(pendingUnifiedRead.id) && item._account_id === pendingUnifiedRead.accountId)) {
+      syncSelectedEmailVisual(pendingUnifiedRead.id, pendingUnifiedRead);
+      return pendingUnifiedRead;
+    }
+    pendingUnifiedRead = null;
+  }
   if (selectedEmailId === null) return;
   const stillVisible = emails.some(item => String(item.id) === String(selectedEmailId) && (!selectedEmailAccountId || item._account_id === selectedEmailAccountId));
   if (stillVisible) syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
@@ -24330,11 +24346,12 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     : !item._kind).map(item => Number(item.id));
   const selectableIds = new Set(renderedEmailIds);
   const visibleEmails = emails.slice(0, mailRenderLimit);
-  reconcileReadingPane(emails);
+  const pendingSelection = reconcileReadingPane(emails);
   const visibleIds = new Set(renderedEmailIds);
   selectedMailIds.forEach(id => { if (!visibleIds.has(Number(id))) selectedMailIds.delete(id); });
   const signature = mailListSignature(emails);
   if (silent && signature === emailListRenderSignature) {
+    syncRenderedReadStates(container, visibleEmails);
     updateBulkToolbar();
     return;
   }
@@ -24376,6 +24393,7 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     groups.get(group.key).items.push(e);
   });
 
+  const selectionPlate = silent && container.querySelector('.selection-glass-plate');
   container.innerHTML = mailTableHeader() + [...groups.values()].map(group => {
     const items = group.items;
     return `
@@ -24391,6 +24409,9 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     <button type="button" class="email-render-more" data-render-more-mail>
       ${mailaiT('list.showMore') || '显示更多'} <small>${(mailaiT('list.showMoreCount') || '还有 {n} 封').replace('{n}', emails.length - visibleEmails.length)}</small>
     </button>` : '');
+
+  if (selectionPlate) container.appendChild(selectionPlate);
+  if (pendingSelection) syncSelectedEmailVisual(pendingSelection.id, pendingSelection);
 
   const parseRowId = raw => {
     const n = Number(raw);
@@ -25314,18 +25335,7 @@ function setLocalEmailReadState(id, accountId, isRead) {
     selectedEmailDetail.is_read = isRead ? 1 : 0;
   }
   if (!unifiedMailbox && !stillInAccount) return;
-  const listItem = unifiedMailbox
-    ? document.querySelector(`.email-item[data-id="${id}"][data-account-id="${CSS.escape(accountId)}"]`)
-    : document.querySelector(`.email-item[data-id="${id}"]`);
-  listItem?.classList.toggle('unread', !isRead);
-  if (listItem) listItem.dataset.readState = isRead ? 'read' : 'unread';
-  const marker = listItem?.querySelector('.unread-marker');
-  if (isRead) marker?.remove();
-  else if (listItem && !marker) {
-    listItem.querySelector('.email-sender')?.insertAdjacentHTML(
-      'afterbegin', "<span class=\"unread-marker\" title=\"未读邮件\" aria-label=\"未读\" data-i18n-title=\"ui.ef3356ba548c\" data-i18n-aria=\"ui.4d0680f9efae\"></span>"
-    );
-  }
+  paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead);
   // Account unread badges come from /api/system/config, which is intentionally
   // polled only once a minute. Keep them in sync with the optimistic local
   // state so opening a message updates every visible unread indicator now.
@@ -25394,7 +25404,7 @@ function requestWasAborted(error, controller) {
 }
 
 // Start fetching immediately; short local reads never flash a skeleton between messages.
-function beginReadingTransition(revision, animateArrival) {
+function beginReadingTransition(revision) {
   readingTransition?.cancel();
   removeSecurityFlyout();
   const content = document.getElementById('reading-content');
@@ -25402,12 +25412,10 @@ function beginReadingTransition(revision, animateArrival) {
   const pane = document.querySelector('.reading-pane');
   const preserve = !content.classList.contains('hidden') &&
     Boolean(content.querySelector('.reading-header,.special-mail-detail'));
-  let timer, animation;
+  let timer;
   const state = {
     cancel() {
       clearTimeout(timer);
-      animation?.cancel();
-      content.classList.remove('reading-pending');
       content.inert = false;
       content.removeAttribute('aria-busy');
       if (readingTransition === state) readingTransition = null;
@@ -25418,28 +25426,20 @@ function beginReadingTransition(revision, animateArrival) {
       render();
       content.inert = false;
       content.removeAttribute('aria-busy');
-      content.classList.remove('reading-pending','hidden');
+      content.classList.remove('hidden');
       empty.classList.add('hidden');
       pane.scrollTop = 0;
-      if (animateArrival && !matchMedia('(prefers-reduced-motion: reduce)').matches && content.animate) {
-        animation = content.animate([
-          {opacity:preserve ? .45 : .15, transform:'translateY(4px)'},
-          {opacity:1, transform:'translateY(0)'}
-        ], {duration:200, easing:'cubic-bezier(.2,.8,.2,1)'});
-      }
     }
   };
   readingTransition = state;
   content.setAttribute('aria-busy','true');
   content.inert = true;
-  if (preserve) {
-    if (animateArrival) content.classList.add('reading-pending');
-  } else { content.classList.add('hidden'); empty.classList.remove('hidden'); }
+  if (!preserve) { content.classList.add('hidden'); empty.classList.remove('hidden'); }
   timer = setTimeout(() => {
     if (revision !== readingLoadRevision) { state.cancel(); return; }
     if (readingTransition !== state) return;
     content.innerHTML = `<div class="reading-loading-skeleton" style="padding:22px">${skeletonRows(3)}</div>`;
-    content.classList.remove('hidden','reading-pending');
+    content.classList.remove('hidden');
     empty.classList.add('hidden');
     pane.scrollTop = 0;
   }, 160);
@@ -25468,7 +25468,7 @@ async function selectEmail(id, options = {}) {
   if (clickedRow && !clickedRow.is_read) queueEmailReadSync(id, requestAccountId);
   const readingPane = document.querySelector('.reading-pane');
   showReadingPane(readingPane);
-  const transition = beginReadingTransition(requestRevision, animateArrival);
+  const transition = beginReadingTransition(requestRevision);
 
   try {
     const e = await api('/api/emails/' + id, {accountId:requestAccountId, signal:controller.signal});
@@ -26007,7 +26007,6 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
 function beginMailboxTransition(revision, label) {
   const overlay = document.getElementById('mailbox-transition');
   if (!overlay) return;
-  clearTimeout(mailboxTransitionTimer);
   mailboxTransitionStartedAt = performance.now();
   overlay.dataset.revision = String(revision);
   clearTimeout(overlay._loadWatchdog);
@@ -26020,45 +26019,19 @@ function beginMailboxTransition(revision, label) {
   }, 22000);
   document.getElementById('mailbox-transition-account').textContent = label;
   overlay.hidden = false;
-  overlay.classList.remove('is-leaving');
-  document.getElementById('email-list')?.classList.remove('mailbox-entering');
-  // Restart the entrance when a second account is chosen before the first loads.
-  overlay.style.animation = 'none';
-  void overlay.offsetWidth;
-  overlay.style.animation = '';
   document.querySelector('.list-pane')?.setAttribute('aria-busy', 'true');
   const list = document.getElementById('email-list');
   overlay.style.top = `${list.offsetTop}px`;
   overlay.style.height = `${list.clientHeight}px`;
 }
 
-function finishMailboxTransition(revision, {immediate = false} = {}) {
+function finishMailboxTransition(revision) {
   const overlay = document.getElementById('mailbox-transition');
   if (!overlay || overlay.hidden || overlay.dataset.revision !== String(revision)) return;
-  renderFolderSyncHint();
   clearTimeout(overlay._loadWatchdog);
-  if (immediate) {
-    clearTimeout(mailboxTransitionTimer);
-    overlay.hidden = true;
-    overlay.classList.remove('is-leaving');
-    document.getElementById('email-list')?.classList.remove('mailbox-entering');
-    document.querySelector('.list-pane')?.removeAttribute('aria-busy');
-    return;
-  }
-  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const remaining = reducedMotion ? 0 : Math.max(0, 140 - (performance.now() - mailboxTransitionStartedAt));
-  mailboxTransitionTimer = setTimeout(() => {
-    if (overlay.dataset.revision !== String(revision)) return;
-    document.getElementById('email-list')?.classList.add('mailbox-entering');
-    overlay.classList.add('is-leaving');
-    mailboxTransitionTimer = setTimeout(() => {
-      if (overlay.dataset.revision !== String(revision)) return;
-      overlay.hidden = true;
-      overlay.classList.remove('is-leaving');
-      document.querySelector('.list-pane')?.removeAttribute('aria-busy');
-      setTimeout(() => document.getElementById('email-list')?.classList.remove('mailbox-entering'), 240);
-    }, reducedMotion ? 0 : 160);
-  }, remaining);
+  overlay.hidden = true;
+  document.querySelector('.list-pane')?.removeAttribute('aria-busy');
+  renderFolderSyncHint();
 }
 
 function applyInboxShortcutFilter(unread) {
@@ -27010,7 +26983,7 @@ function richEmailDocument(html, allowRemote = true, composePreview = false) {
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:${allowRemote ? ' http: https:' : ''}; style-src 'unsafe-inline'; font-src data:;">
     <style>
-      :root{color-scheme:light}*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;background:transparent;color:#252d29}
+      :root{color-scheme:light}*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;color:#252d29}
       body{padding:6px 4px 18px;font:15px/1.8 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;overflow-wrap:anywhere}
       img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}a{color:#28705a;text-decoration:none}
       [data-mailai-history-header]{margin:8px 0;padding:4px 0;font-size:13px}
@@ -27018,6 +26991,7 @@ function richEmailDocument(html, allowRemote = true, composePreview = false) {
       [data-mailai-history-header]>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
       [data-mailai-history-header]>div{padding:8px 0;overflow-wrap:anywhere}
       blockquote{margin:16px 0;padding-left:14px;border-left:3px solid #d9dfdb;color:#66736c}pre{white-space:pre-wrap}
+      html[data-mailai-original-paper]{background-color:white}
       html[data-mailai-theme="dark"]{color-scheme:dark;background:#1c2227}
       html[data-mailai-theme="dark"] body{color:#edf1f5;background:#1c2227!important}
       html[data-mailai-theme="dark"] body a{color:#8ddfb2}
@@ -27067,10 +27041,67 @@ function restoreRichEmailThemeOverrides(frame) {
   frame._mailThemeOverrides = [];
 }
 
+// Only treat artwork behind a substantial part of the letter as stationery.
+function richEmailStationery(frame, doc) {
+  if (frame._stationeryDocument === doc) return frame._stationerySurfaces;
+  const surfaces = [];
+  if (doc.body.querySelector) {
+    // Inspect sender styles before the dark reader covers a body background.
+    doc.documentElement.setAttribute('data-mailai-theme', 'light');
+    const wrappers = 'div,table,td,section,article,main,blockquote';
+    const selector = doc.body.querySelector('style') ? wrappers : '[background],[style*="background" i]';
+    let minimumText;
+    for (const node of [doc.body, ...doc.body.querySelectorAll(selector)]) {
+      if (node !== doc.body && !node.matches(wrappers)) continue;
+      const image = doc.defaultView.getComputedStyle(node).backgroundImage;
+      if (!image || image === 'none') continue;
+      minimumText ??= Math.max(1, doc.body.textContent.trim().length / 2);
+      if (node.textContent.trim().length >= minimumText) surfaces.push(node);
+    }
+  }
+  frame._stationeryDocument = doc;
+  frame._stationerySurfaces = surfaces;
+  return surfaces;
+}
+
+function updateStationeryControl(frame, visible) {
+  if (!visible && !frame._stationeryButton) return;
+  let button = frame._stationeryButton;
+  if (!button) {
+    const host = frame.parentElement;
+    const title = host?.previousElementSibling;
+    if (!host) return;
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'stationery-mode';
+    if (title?.matches('.section-title')) title.append(button);
+    else host.prepend(button);
+    button.addEventListener('click', () => {
+      frame._darkStationery = !frame._darkStationery;
+      applyRichEmailFrameTheme(frame);
+    });
+    frame._stationeryButton = button;
+  }
+  button.hidden = !visible;
+  mailaiBindUI(button, 'textContent', () => frame._darkStationery
+    ? (mailaiT('read.originalPaper') || '查看原始信纸')
+    : (mailaiT('read.darkPaper') || '深色阅读'));
+}
+
 function applyRichEmailFrameTheme(frame, theme = document.documentElement.dataset.theme) {
   const doc = frame.contentDocument;
   if (!doc?.body) return;
   restoreRichEmailThemeOverrides(frame);
+  const stationery = richEmailStationery(frame, doc);
+  updateStationeryControl(frame, theme === 'dark' && stationery.length > 0);
+  if (stationery.length && (theme !== 'dark' || !frame._darkStationery)) {
+    doc.documentElement.setAttribute('data-mailai-theme', 'light');
+    doc.documentElement.setAttribute('data-mailai-original-paper', '');
+    doc.getElementById('mailai-reader-theme')?.remove();
+    doc.getElementById('mailai-reward-theme')?.remove();
+    return;
+  }
+  doc.documentElement.removeAttribute?.('data-mailai-original-paper');
   doc.documentElement.setAttribute('data-mailai-theme', theme === 'dark' ? 'dark' : 'light');
   const basePalette = richEmailBasePalette(theme);
   // The frame shares the workspace paper, including when switched while mounted.
@@ -27102,6 +27133,7 @@ function applyRichEmailFrameTheme(frame, theme = document.documentElement.datase
     overrides.push({node, property, value:node.style.getPropertyValue(property), priority:node.style.getPropertyPriority(property)});
     node.style.setProperty(property, value, 'important');
   };
+  for (const surface of stationery) override(surface, 'background-image', 'none');
   const nodes = [doc.body, ...doc.body.querySelectorAll('*')].slice(0, 3000);
   // Convert light message surfaces together with their text. Inline important
   // backgrounds need inline overrides too; stylesheet rules alone lose to them.
@@ -27232,6 +27264,8 @@ function autoSizeRichEmailFrame(frame) {
     cancelAnimationFrame(queued);
     frame._contentResizeObserver?.disconnect();
     listeners.forEach(([node, event, callback]) => node.removeEventListener(event, callback));
+    frame._stationeryButton?.remove();
+    frame._stationeryButton = null;
     richEmailFrames.delete(frame);
     frame._disposeRichEmail = null;
   };
@@ -27391,10 +27425,14 @@ function updateMailAnalysisUI(id, accountId) {
   const result = document.querySelector('.security-result-trigger');
   if (result) {
     result.classList.toggle('is-analyzing', busy);
-    const risk = getRiskLabel(selectedEmailDetail.score, selectedEmailDetail.verdict, selectedEmailDetail);
-    mailaiBindUI(result.querySelector('b'), 'textContent', () => busy ? readingActionText(busyText) : risk.text);
+    const email = selectedEmailDetail;
+    const riskLabel = () => getRiskLabel(email.score, email.verdict, email);
+    mailaiBindUI(result.querySelector('b'), 'textContent', () => busy ? readingActionText(busyText) : riskLabel().text);
     const icon = result.querySelector('[data-mail-security-icon]');
-    if (icon) icon.textContent = busy ? '' : risk.class === 'muted' ? '…' : ['danger','warn'].includes(risk.class) ? '!' : '✓';
+    if (icon) {
+      const severity = riskLabel().class;
+      icon.textContent = busy ? '' : severity === 'muted' ? '…' : ['danger','warn'].includes(severity) ? '!' : '✓';
+    }
     const action = result.querySelector('[data-mail-analysis-action]');
     if (action) {
       action.hidden = busy;
@@ -27653,27 +27691,32 @@ function renderReadingPane(e) {
             <span class="phishing-alert-copy"><b>${mailaiT('read.alertTitle') || '高风险邮件，请先核实再操作'}</b><small>${mailaiT('read.alertHint') || '不要直接点击链接、回复敏感信息或打开可疑附件'}</small></span>
             <em>${mailaiT('read.alertAction') || '查看安全依据'} <span aria-hidden="true">→</span></em>
           </button>` : ''}
-        <div class="reading-heading-row">
-          <h2 class="reading-subject">${esc(String(e.subject ?? '').trim() || mailaiText('（无主题）'))}</h2>
-          <button type="button" class="security-result-trigger security-${risk.class} ${riskNeedsAttention ? 'needs-attention' : ''} ${risk.class === 'danger' && riskNeedsAttention ? 'risk-attention-intro' : ''}" title="${esc(e.verdict === 'unreviewed' ? readingActionText('read.analyze') : mailaiText('打开智能研判明细'))}" ${e.verdict === 'unreviewed' ? 'data-mail-analyze' : 'aria-expanded="false" onclick="toggleSecurityAnalysis()"'}>
-            <span aria-hidden="true" data-mail-security-icon>${risk.class === 'danger' || risk.class === 'warn' ? '!' : risk.class === 'muted' ? '…' : '✓'}</span>
-            <small data-i18n="read.securityResult">${mailaiT('read.securityResult') || '安全结果'}</small><b>${esc(risk.text)}</b>${e.verdict === 'unreviewed' ? `<i class="security-analysis-action" data-mail-analysis-action>${esc(readingActionText('read.analyze'))}</i>` : risk.class === 'muted' ? '' : `<em>${riskScore}</em>`}
-          </button>
-        </div>
-        <div class="reading-analysis-status" data-mail-analysis-status role="status" aria-live="polite" hidden><span data-mail-analysis-message></span><button type="button" class="btn-ghost" data-mail-analysis-refresh hidden>${esc(readingActionText('read.analysisRefresh'))}</button></div>
-        <div class="reading-meta">
-          <div class="meta-avatar" data-avatar-tone="${mailAvatarTone(e.from_name, e.from_addr)}">${esc((e.from_name || e.from_addr || '?').charAt(0).toUpperCase())}</div>
-          <div class="meta-fields">
-            <div class="meta-sender-row"><span class="meta-label" data-i18n="read.from">${mailaiT('read.from') || '发件人：'}</span>${renderSenderContact(e.from_name, e.from_addr)}</div>
-            ${renderMessageRecipients(e)}
+        <div class="reading-header-summary">
+          <div class="reading-heading-row">
+            <h2 class="reading-subject">${esc(String(e.subject ?? '').trim() || mailaiText('（无主题）'))}</h2>
+            <button type="button" class="security-result-trigger letterhead-score security-${risk.class} ${riskNeedsAttention ? 'needs-attention' : ''} ${risk.class === 'danger' && riskNeedsAttention ? 'risk-attention-intro' : ''}" title="${esc(e.verdict === 'unreviewed' ? readingActionText('read.analyze') : mailaiText('打开智能研判明细'))}" ${e.verdict === 'unreviewed' ? 'data-mail-analyze' : 'aria-expanded="false" onclick="toggleSecurityAnalysis()"'}>
+              <i class="letterhead-art" aria-hidden="true"></i>
+              <span aria-hidden="true" data-mail-security-icon>${risk.class === 'danger' || risk.class === 'warn' ? '!' : risk.class === 'muted' ? '…' : '✓'}</span>
+              <small class="security-caption" data-i18n="read.securityResult">${mailaiT('read.securityResult') || '安全结果'}</small>
+              ${risk.class === 'muted' ? '' : `<small class="score-caption" data-i18n="rules.riskScore">${mailaiT('rules.riskScore') || '风险分'}</small>`}
+              <b>${esc(risk.text)}</b>${e.verdict === 'unreviewed' ? `<i class="security-analysis-action" data-mail-analysis-action>${esc(readingActionText('read.analyze'))}</i>` : risk.class === 'muted' ? '' : `<em>${riskScore}</em>`}
+            </button>
           </div>
-          <div class="meta-badges">
-            <time class="reading-message-time" title="${esc(e.date || '')}"><span class="meta-label" data-i18n="read.time">${mailaiT('read.time') || '时间：'}</span><span class="reading-date-text">${fmtDate(e.date)}</span></time>
-            ${e.body_encoding_warning ? `<span class="tag" role="status">${esc(mailaiText('原始正文含无法还原的字符，请核对原件或联系发件人重新发送。'))}</span>` : ''}
-            ${e.is_local_archive ? `<span class="tag" title="此邮件仅保存在本机" data-i18n-title="ui.7bfc5091b329"><span>${e.status === 'inbox' ? mailaiText('仅本机 · 收件箱') : mailaiText('本地归档')}${e.folder?.startsWith('LOCAL_IMPORT/') ? ' · ' + esc(e.folder.slice('LOCAL_IMPORT/'.length)) : ''}</span></span>` : ''}
-            ${e.category ? `<span class="tag mail-category">${esc(mailCategoryLabel(e.category))}</span>` : ''}
-            ${e.priority ? `<span class="tag mail-priority tag-priority-${e.priority}">${esc(mailPriorityLabel(e.priority))}</span>` : ''}
-            <span data-reading-mail-tags>${window.mailaiMailTagChips?.(e, 2) || ''}</span>
+          <div class="reading-analysis-status" data-mail-analysis-status role="status" aria-live="polite" hidden><span data-mail-analysis-message></span><button type="button" class="btn-ghost" data-mail-analysis-refresh hidden>${esc(readingActionText('read.analysisRefresh'))}</button></div>
+          <div class="reading-meta">
+            <div class="meta-avatar" data-avatar-tone="${mailAvatarTone(e.from_name, e.from_addr)}">${esc((e.from_name || e.from_addr || '?').charAt(0).toUpperCase())}</div>
+            <div class="meta-fields">
+              <div class="meta-sender-row"><span class="meta-label" data-i18n="read.from">${mailaiT('read.from') || '发件人：'}</span>${renderSenderContact(e.from_name, e.from_addr)}</div>
+              ${renderMessageRecipients(e)}
+            </div>
+            <div class="meta-badges">
+              <time class="reading-message-time" title="${esc(e.date || '')}"><span class="meta-label" data-i18n="read.time">${mailaiT('read.time') || '时间：'}</span><span class="reading-date-text">${fmtDate(e.date)}</span></time>
+              ${e.body_encoding_warning ? `<span class="tag" role="status">${esc(mailaiText('原始正文含无法还原的字符，请核对原件或联系发件人重新发送。'))}</span>` : ''}
+              ${e.is_local_archive ? `<span class="tag" title="此邮件仅保存在本机" data-i18n-title="ui.7bfc5091b329"><span>${e.status === 'inbox' ? mailaiText('仅本机 · 收件箱') : mailaiText('本地归档')}${e.folder?.startsWith('LOCAL_IMPORT/') ? ' · ' + esc(e.folder.slice('LOCAL_IMPORT/'.length)) : ''}</span></span>` : ''}
+              ${e.category ? `<span class="tag mail-category">${esc(mailCategoryLabel(e.category))}</span>` : ''}
+              ${e.priority ? `<span class="tag mail-priority tag-priority-${e.priority}">${esc(mailPriorityLabel(e.priority))}</span>` : ''}
+              <span data-reading-mail-tags>${window.mailaiMailTagChips?.(e, 2) || ''}</span>
+            </div>
           </div>
         </div>
         <div class="reading-actions">
@@ -27685,8 +27728,8 @@ function renderReadingPane(e) {
       </div>
     </div>
 
-    <button type="button" class="security-flyout-backdrop hidden" aria-label="关闭智能研判明细" onclick="toggleSecurityAnalysis(false)" data-i18n-aria="ui.b98557168a2a"></button>
-    <aside id="security-analysis-panel" class="security-flyout hidden" aria-label="智能研判明细" tabindex="-1" data-i18n-aria="ui.221a2189fbae">
+    <button type="button" class="security-flyout-backdrop hidden" inert aria-label="关闭智能研判明细" onclick="toggleSecurityAnalysis(false)" data-i18n-aria="ui.b98557168a2a"></button>
+    <aside id="security-analysis-panel" class="security-flyout hidden" inert aria-label="智能研判明细" tabindex="-1" data-i18n-aria="ui.221a2189fbae">
       ${renderSecurityAnalysis(e)}
     </aside>
 
@@ -27733,49 +27776,6 @@ function renderReadingPane(e) {
   void resumeMailAnalysis(e.id, selectedEmailAccountId || activeMailAccount()?.id || '');
 }
 
-let securityAnalysisEmail = null;
-
-function refreshSecurityAnalysisLanguage() {
-  const panel = document.getElementById('security-analysis-panel');
-  if (!panel || !securityAnalysisEmail) return;
-  const grid = panel.querySelector('.security-analysis-grid');
-  const scrollTop = grid?.scrollTop || 0;
-  const focusSelector = 'button,a,[tabindex]';
-  const focusIndex = [...panel.querySelectorAll(focusSelector)].indexOf(document.activeElement);
-  // Rebuild only application-owned analysis UI from the original mail data.
-  // Keep the panel itself, its open state, and the message body/iframe intact.
-  panel.innerHTML = renderSecurityAnalysis(securityAnalysisEmail);
-  applyI18n(panel);
-  if (focusIndex >= 0) panel.querySelectorAll(focusSelector)[focusIndex]?.focus({preventScroll:true});
-  panel.querySelector('.security-analysis-grid').scrollTop = scrollTop;
-}
-
-function removeSecurityFlyout() {
-  securityAnalysisEmail = null;
-  document.body.classList.remove('security-flyout-open');
-  document.querySelectorAll('body > .security-flyout, body > .security-flyout-backdrop').forEach(element => element.remove());
-}
-
-function toggleSecurityAnalysis(forceOpen = null) {
-  const panel = document.getElementById('security-analysis-panel');
-  const backdrop = document.querySelector('.security-flyout-backdrop');
-  const trigger = document.querySelector('.security-result-trigger');
-  if (!panel || !backdrop || !trigger) return;
-  const opening = forceOpen === null ? panel.classList.contains('hidden') : Boolean(forceOpen);
-  panel.classList.toggle('hidden', !opening);
-  backdrop.classList.toggle('hidden', !opening);
-  trigger.setAttribute('aria-expanded', String(opening));
-  document.body.classList.toggle('security-flyout-open', opening);
-  if (opening) panel.focus();
-  else trigger.focus();
-}
-
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
-  const panel = document.getElementById('security-analysis-panel');
-  if (panel && !panel.classList.contains('hidden')) toggleSecurityAnalysis(false);
-});
-
 function renderSenderProfile(prof) {
   if (!prof || !prof.sender_key) return '';
   const parseArr = (v) => Array.isArray(v) ? v : (typeof v === 'string' ? JSON.parse(v) : []);
@@ -27806,11 +27806,6 @@ function renderCampaignInsight(campaign) {
     <div class="campaign-impact"><span><b>${campaign.phishing_count || 0}</b><small><span data-i18n="ui.b86adb183237">封高风险</span></small></span><span><b>${campaign.pending_count || 0}</b><small><span data-i18n="ui.bb677efb6f68">封待确认</span></small></span><span><b>${campaign.max_score || 0}</b><small><span data-i18n="ui.ac1996e787b9">最高风险分</span></small></span></div>
     <div class="campaign-samples">${samples.slice(0, 4).map(item => `<button type="button" onclick="openCampaignEmail(${Number(item.id)})"><span>${esc(item.subject || mailaiText('（无主题）'))}</span><small>${esc(item.from_addr || '')} · ${esc(fmtDate(item.date))}</small></button>`).join('')}</div>
   </div>`;
-}
-
-async function openCampaignEmail(emailId) {
-  toggleSecurityAnalysis(false);
-  await revealEmailFromSource(Number(emailId));
 }
 
 let correspondenceRevision = 0;
@@ -31734,7 +31729,7 @@ document.addEventListener('keydown', event => {
     const usable=entry?.data && !entry.invalid;
     if(usable && !force && (!fromStart || !entry.anchor && entry.pages.has(0))){
       paint(entry,{silent:true,restore:!fromStart && current?.key!==key,fromStart});
-      finishMailboxTransition(nav,{immediate:true});trim(entry);
+      finishMailboxTransition(nav);trim(entry);
       if(fromStart || Date.now()-entry.checked>30000)void refresh(entry,key,nav).catch(()=>{});
       return true;
     }
@@ -31772,7 +31767,9 @@ document.addEventListener('keydown', event => {
       if(old && !fromStart)document.getElementById('email-list').scrollTop=scroll;
       finishMailboxTransition(nav);
       // These catalogues have their own failure and stale-response handling.
-      void window.mailaiRefreshTags?.(entry.owner).then(()=>{if(live(key,nav))paint(entry);}).catch(()=>{});
+      void window.mailaiRefreshTags?.(entry.owner).then(()=>{
+        if(current===entry && live(key,nav) && !entry.query.special)window.mailaiRenderMailTags?.(rowsOf(entry),entry.data.facets.tags);
+      }).catch(()=>{});
       return true;
     }catch(error){
       if(!live(key,nav) || error.name==='AbortError')return null;
@@ -32461,18 +32458,30 @@ async function selectUnifiedEmail(id, accountId) {
   const navigation = mailboxNavigationRevision;
   const revision = ++unifiedReaderRevision;
   const isCurrent = () => unifiedMailbox && navigation === mailboxNavigationRevision && revision === unifiedReaderRevision;
+  const intent = {id, accountId, navigation};
+  pendingUnifiedRead = intent;
+  syncSelectedEmailVisual(id, intent);
   const activation = mailboxActivationQueue.then(async () => {
-    if (isCurrent() && accountId !== activeMailAccount()?.id) {
+    if (isCurrent() && pendingUnifiedRead === intent && accountId !== activeMailAccount()?.id) {
       await activateMailAccount(accountId, {keepMailbox:true, quiet:true});
     }
   });
   mailboxActivationQueue = activation.catch(() => {});
   try { await activation; }
   catch (err) {
-    if (isCurrent()) toast(mailaiText('无法打开该账号的邮件：') + mailaiSystemMessage(err.message), 'error');
+    if (isCurrent() && pendingUnifiedRead === intent) {
+      pendingUnifiedRead = null;
+      syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
+      toast(mailaiText('无法打开该账号的邮件：') + mailaiSystemMessage(err.message), 'error');
+    }
     return;
   }
-  if (!isCurrent() || accountId !== activeMailAccount()?.id) return;
+  if (!isCurrent() || pendingUnifiedRead !== intent) return;
+  pendingUnifiedRead = null;
+  if (accountId !== activeMailAccount()?.id) {
+    syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
+    return;
+  }
   await selectEmail(id, {accountId});
   if (isCurrent() && selectedEmailDetail && selectedEmailId === id && selectedEmailAccountId === accountId) {
     selectedEmailDetail._account_id = accountId;
@@ -33994,11 +34003,110 @@ document.getElementById('task-center-list').addEventListener('click', async even
   } catch(error) { toast(mailaiSystemMessage(error.message),'error'); } finally { taskCenterPendingActions.delete(key); updateTaskCenterPending(host, taskCenterScope()); }
 });
 
+let securityAnalysisEmail = null;
+
+function refreshSecurityAnalysisLanguage() {
+  const panel = document.getElementById('security-analysis-panel');
+  if (!panel || !securityAnalysisEmail) return;
+  const grid = panel.querySelector('.security-analysis-grid');
+  const scrollTop = grid?.scrollTop || 0;
+  const focusSelector = 'button,a,[tabindex]';
+  const focusIndex = [...panel.querySelectorAll(focusSelector)].indexOf(document.activeElement);
+  // Rebuild only application-owned analysis UI from the original mail data.
+  // Keep the panel itself, its open state, and the message body/iframe intact.
+  panel.innerHTML = renderSecurityAnalysis(securityAnalysisEmail);
+  applyI18n(panel);
+  if (focusIndex >= 0) panel.querySelectorAll(focusSelector)[focusIndex]?.focus({preventScroll:true});
+  panel.querySelector('.security-analysis-grid').scrollTop = scrollTop;
+}
+
+function removeSecurityFlyout() {
+  securityAnalysisEmail = null;
+  document.body.classList.remove('security-flyout-open');
+  document.querySelectorAll('body > .security-flyout, body > .security-flyout-backdrop').forEach(element => element.remove());
+}
+
+let securityFlyoutRevision = 0;
+function toggleSecurityAnalysis(forceOpen = null) {
+  const panel = document.getElementById('security-analysis-panel');
+  const backdrop = document.querySelector('.security-flyout-backdrop');
+  const trigger = document.querySelector('.security-result-trigger');
+  if (!panel || !backdrop || !trigger) return;
+  const opening = forceOpen === null ? panel.inert : Boolean(forceOpen);
+  if (opening === !panel.inert) return;
+  const revision = ++securityFlyoutRevision;
+  if (opening && panel.classList.contains('hidden')) {
+    panel.classList.remove('hidden');
+    backdrop.classList.remove('hidden');
+    // Establish both closed styles before starting the first visible frame.
+    getComputedStyle(panel).opacity;
+    getComputedStyle(backdrop).opacity;
+  }
+  trigger.setAttribute('aria-expanded', String(opening));
+  document.body.classList.toggle('security-flyout-open', opening);
+  panel.inert = backdrop.inert = !opening;
+  if (opening) {
+    panel.focus({preventScroll:true});
+    return;
+  }
+  trigger.focus({preventScroll:true});
+  const hide = () => {
+    if (revision !== securityFlyoutRevision) return;
+    panel.classList.add('hidden');
+    backdrop.classList.add('hidden');
+  };
+  const transitions = [...panel.getAnimations(), ...backdrop.getAnimations()];
+  if (transitions.length) Promise.allSettled(transitions.map(animation => animation.finished)).then(hide);
+  else hide();
+}
+
+async function openCampaignEmail(emailId) {
+  toggleSecurityAnalysis(false);
+  await revealEmailFromSource(Number(emailId));
+}
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const panel = document.getElementById('security-analysis-panel');
+  if (panel && !panel.inert) toggleSecurityAnalysis(false);
+});
+
 ;
 /* ---- mail-list-view.js ---- */
 // A presentation preference only: filtering, selection and reading share the existing list.
 // Keep one snapshot of the open row while the unread query stops returning it.
 let unreadReadingRow = null;
+
+function mailListItem(id, accountId = '') {
+  const owner = accountId ? `[data-account-id="${CSS.escape(accountId)}"]` : '';
+  return document.querySelector(`#email-list .email-item[data-id="${CSS.escape(String(id))}"]${owner}`);
+}
+
+function paintEmailReadState(listItem, isRead) {
+  if (!listItem || listItem.dataset.readState === 'not-applicable') return;
+  const state = isRead ? 'read' : 'unread';
+  if (listItem.dataset.readState === state) return;
+  listItem.dataset.readState = state;
+  listItem.classList.toggle('unread', !isRead);
+  const marker = listItem.querySelector('.unread-marker');
+  if (isRead) marker?.remove();
+  else if (!marker) {
+    listItem.querySelector('.email-sender')?.insertAdjacentHTML(
+      'afterbegin', "<span class=\"unread-marker\" title=\"未读邮件\" aria-label=\"未读\" data-i18n-title=\"ui.ef3356ba548c\" data-i18n-aria=\"ui.4d0680f9efae\"></span>"
+    );
+  }
+}
+
+function syncRenderedReadStates(container, emails) {
+  const states = new Map();
+  for (const row of emails) {
+    if (!row._kind && row.direction !== 'outgoing') states.set(`${row._account_id || ''}:${row.id}`, Boolean(row.is_read));
+  }
+  for (const item of container.querySelectorAll('.email-item')) {
+    const state = states.get(`${item.dataset.accountId || ''}:${item.dataset.id}`);
+    if (state !== undefined) paintEmailReadState(item, state);
+  }
+}
 
 function unreadReadingScope() {
   const {sort, ...filters} = currentFilter;
@@ -34046,9 +34154,9 @@ function groupMailListRows(emails, retainedRead) {
 
 function mailListSignature(emails) {
   return JSON.stringify({
-    context:[document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, selectedEmailId, selectedEmailAccountId, [...selectedMailIds].sort((a,b)=>a-b)],
+    context:[currentI18nLanguage(), document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, [...selectedMailIds].sort((a,b)=>a-b)],
     rows:emails.slice(0, mailRenderLimit).map(e => [
-      e.id, e._account_id, e._account_user, e._kind, e.status, e.direction, e.is_read,
+      e.id, e._account_id, e._account_user, e._kind, e.status, e.direction,
       e.is_favorite, e.is_starred, e.score, e.verdict, e.feedback, e.reviewed,
       e.pending_action, e.pending_error, e.recommended_status, e.counterpart_name,
       e.counterpart_addr, e.counterpart_count, e.from_name, e.from_addr, e.to_addr, e.cc_addr, e.bcc_addr, e.date,
@@ -37642,6 +37750,12 @@ function startSearchInAssistant() {
   const key='mailai-companion-position-v1';
   let preferred=null,drag=null,suppressClick=false,settleTimer=0,snapAnimations=[],releaseAnimations=[],releaseTimer=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const art=orb.querySelector('.companion-art');
+  const visitArea=document.createElement('span');
+  visitArea.className='companion-visit-area';
+  visitArea.setAttribute('aria-hidden','true');
+  orb.prepend(visitArea);
+  let visitTimer=0;
   const contact=document.createElement('span');contact.className='companion-edge-contact';contact.setAttribute('aria-hidden','true');root.append(contact);
   const poseNodes=[...orb.querySelectorAll('.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail')];
   let noticeFrame = 0;
@@ -37660,7 +37774,8 @@ function startSearchInAssistant() {
     });
     if (!notices.length) return;
 
-    const {scale, box} = geometry();
+    const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    const box = (root.dataset.petVisit ? visitArea : orb).getBoundingClientRect();
     const margin = 12;
     const gap = 12 * scale;
     const topLimit = Math.max(margin, (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + 8);
@@ -37696,7 +37811,10 @@ function startSearchInAssistant() {
 
   document.addEventListener('DOMContentLoaded', () => {
     const resize = new ResizeObserver(scheduleNotices);
-    const visibility = new MutationObserver(scheduleNotices);
+    const visibility = new MutationObserver(()=>{
+      if(document.body.classList.contains('assistant-visible'))resetVisit();
+      scheduleNotices();
+    });
     for (const selector of ['#assistant-nudge', '#companion-update', '#reading-assistant-tip',
       '.companion-life-bubble', '#companion-caption', '#toast', '#workspace-notice']) {
       const notice = document.querySelector(selector);
@@ -37722,9 +37840,63 @@ function startSearchInAssistant() {
     root.classList.remove('companion-releasing');
   };
   const canAnimate=()=>!reduced.matches && !document.body.classList.contains('companion-still');
+  function resetVisit() {
+    clearTimeout(visitTimer);
+    if(!root.dataset.petVisit)return;
+    delete root.dataset.petVisit;
+    orb.style.removeProperty('--visit-x');
+    orb.style.removeProperty('--visit-y');
+    scheduleNotices();
+  }
+  function startVisit() {
+    if(drag || document.hidden || document.body.matches('.assistant-visible,.companion-paused') ||
+       snapAnimations.length || (preferred && !preferred.dock))return;
+    if(!root.dataset.petVisit) {
+      const {box,scale}=geometry(),edge=preferred?.dock || 'right';
+      const side=edge==='left' || edge==='right';
+      const x=side ? (edge==='left'?1:-1)*box.width*.55 : (box.left<innerWidth/2?1:-1)*8*scale;
+      const y=side ? (box.top<innerHeight/2?1:-1)*8*scale : (edge==='top'?1:-1)*box.height*.55;
+      const bounds=art.getBoundingClientRect();
+      const inside=(delta,start,end,limit)=>Math.max(4-start,Math.min(delta,limit-end-4))/scale;
+      const dx=inside(x,bounds.left,bounds.right,innerWidth);
+      const dy=inside(y,bounds.top,bounds.bottom,innerHeight);
+      orb.style.setProperty('--visit-x',dx+'px');
+      orb.style.setProperty('--visit-y',dy+'px');
+      // Include the artwork's overhang as well as the stationary button.
+      const gap=value=>Math.min(0,value/scale)+'px';
+      visitArea.style.inset=[
+        gap(bounds.top+dy*scale-box.top),gap(box.right-bounds.right-dx*scale),
+        gap(box.bottom-bounds.bottom-dy*scale),gap(bounds.left+dx*scale-box.left)
+      ].join(' ');
+    }
+    root.dataset.petVisit='out';
+    scheduleNotices();
+  }
+  orb.addEventListener('pointerenter',event=>{
+    if(event.pointerType!=='mouse' || event.buttons)return;
+    clearTimeout(visitTimer);
+    if(root.dataset.petVisit)startVisit();
+    else visitTimer=setTimeout(startVisit,90);
+  });
+  orb.addEventListener('pointerleave',()=>{
+    clearTimeout(visitTimer);
+    if(!root.dataset.petVisit)return;
+    visitTimer=setTimeout(()=>{
+      root.dataset.petVisit='return';
+      if(canAnimate())visitTimer=setTimeout(resetVisit,450);
+      else resetVisit();
+    },500);
+  });
   const undock=()=>{
-    const edge=root.dataset.petDock;
+    const edge=root.dataset.petVisit==='out'?null:root.dataset.petDock;
     const from=poseNodes.map(n=>getComputedStyle(n).transform);
+    if(root.dataset.petVisit) {
+      const before=art.getBoundingClientRect();
+      resetVisit();
+      const after=art.getBoundingClientRect();
+      drag.left+=before.left-after.left;
+      drag.top+=before.top-after.top;
+    }
     stopSnap();stopRelease();root.classList.add('companion-dock-measuring');
     delete root.dataset.petDock;document.body.classList.add('companion-dragging');
     const to=poseNodes.map(n=>getComputedStyle(n).transform);
@@ -37783,6 +37955,7 @@ function startSearchInAssistant() {
     return {version:1,x:g.spanX?Math.max(0,Math.min(1,(x-g.minX)/g.spanX)):0,y:g.spanY?Math.max(0,Math.min(1,(y-g.minY)/g.spanY)):0};
   };
   const restore=(animate=false)=>{
+    resetVisit();
     const from=orb.getBoundingClientRect();
     const fromPoses=poseNodes.map(n=>getComputedStyle(n).transform);
     const wingNodes=[orb.querySelector('.companion-edge-grip'),orb.querySelector('.companion-rest-wing')];
@@ -37864,6 +38037,7 @@ function startSearchInAssistant() {
   orb.addEventListener('pointerdown',event=>{
     if(event.button!==0 || !event.isPrimary || drag || document.body.classList.contains('assistant-visible'))return;
     suppressClick=false;
+    clearTimeout(visitTimer);
     const box=orb.getBoundingClientRect();
     if(snapAnimations.length) {
       const scale=geometry().scale;stopSnap();
@@ -37890,14 +38064,16 @@ function startSearchInAssistant() {
   // Capture phase precedes the existing click-to-open handler. A drag never
   // opens the assistant, while mouse clicks and keyboard activation still do.
   orb.addEventListener('click',event=>{
+    resetVisit();
     if(suppressClick && event.detail!==0) {event.preventDefault();event.stopImmediatePropagation();suppressClick=false;}
   },true);
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && drag) {event.preventDefault();event.stopPropagation();finish(false);}
   },true);
-  window.addEventListener('blur',()=>{finish(false);if(snapAnimations.length || releaseAnimations.length)restore();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){finish(false);if(snapAnimations.length || releaseAnimations.length)restore();}});
-  document.addEventListener('mailai:foreground-changed',event=>{if(event.detail?.visible===false){finish(false);if(snapAnimations.length || releaseAnimations.length)restore();}});
+  const suspend=()=>{resetVisit();finish(false);if(snapAnimations.length || releaseAnimations.length)restore();};
+  window.addEventListener('blur',suspend);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
+  document.addEventListener('mailai:foreground-changed',event=>{if(event.detail?.visible===false)suspend();});
   window.addEventListener('resize',()=>{finish(false);restore();});
   // A font-scale change updates CSS zoom without a window resize. The button
   // observer adjusts placement only when its rendered size changes.
@@ -38113,6 +38289,24 @@ function startSearchInAssistant() {
     ]},
     breathe: {duration:1900,frames:[
       [0,{}], [.45,{torso:pose(0,-1.4,0,1.025,1.035),head:pose(0,-1.6,-3),wave:pose(0,0,-9)}], [1,{}],
+    ]},
+    perchShift: {duration:2500,frames:[
+      [0,{}], [.25,{torso:pose(-.6,0,-1.5),head:pose(0,.7,2)}],
+      [.42,{torso:pose(-1,-.3,-2),'foot-right':pose(0,-1.3,5)}],
+      [.63,{torso:pose(-.5,0,-1),'foot-right':pose(.4,-.3,1)}], [1,{}],
+    ]},
+    finDrift: {duration:2800,frames:[
+      [0,{}], [.17,{tail:pose(0,0,-7)}],
+      [.42,{tail:pose(0,0,6),figure:pose(-1.8,-.7,-1),'arm-left':pose(0,0,5)}],
+      [.68,{figure:pose(-2.5,-.9,-.5),tail:pose(0,0,-2),'arm-left':pose(0,0,-3)}], [1,{}],
+    ]},
+    perchHop: {duration:1700,frames:[
+      [0,{}], [.18,{torso:pose(0,1),head:pose(.8,0,2)}],
+      [.34,{figure:pose(2,-3,2),'foot-left':pose(0,-1,-4),'foot-right':pose(0,-1,4),shadow:pose(2,0,0,.8,.9)}],
+      [.46,{figure:pose(3,0,1),torso:pose(0,1),shadow:pose(3)}],
+      [.58,{figure:pose(3),shadow:pose(3)}],
+      [.74,{figure:pose(1.5,-2.5,-2),shadow:pose(1.5,0,0,.85,.92)}],
+      [.85,{torso:pose(0,.7)}], [1,{}],
     ]},
     tilt: {duration:1800,frames:[
       [0,{}], [.35,{head:pose(1.5,-1,8),torso:pose(0,0,3),wave:pose(0,0,-12)}],
@@ -38514,30 +38708,45 @@ function startSearchInAssistant() {
     },clip.duration+25);
   };
   const idleRigs = () => enabled() ? rigs.filter(rig=>!rig.welcome && visible(rig) && rig.mode==='off') : [];
+  let scheduledHabitat = null;
   const scheduleAmbient = () => {
-    // One timer and one performing mascot. A foreground return starts a fresh wait.
-    if(!idleRigs().length || rigs.some(rig=>rig.mode!=='off')) {
+    const candidates = idleRigs();
+    const habitat = candidates.find(rig => rig.svg.closest('.pet-showcase .pet-hero'));
+    if (habitat !== scheduledHabitat) {
+      clearTimeout(ambientTimer); ambientTimer=0; scheduledHabitat=habitat;
+    }
+    if(!candidates.length || rigs.some(rig=>rig.mode!=='off') || previewRig) {
       clearTimeout(ambientTimer);ambientTimer=0;return;
     }
     if(ambientTimer) return;
+    const delay = habitat ? (habitat.lastMicro ? randomDelay(950,2200) : 260) : randomDelay(8000,15000);
     ambientTimer=setTimeout(()=>{
       ambientTimer=0;
       const candidates=idleRigs();
-      const rig=candidates.find(item=>item.svg.closest('.pet-hero-portrait,.compose-perch')) || candidates[0];
-      if(!rig) return;
-      const now=performance.now();
-      // Keep the writing portrait subtle, and avoid large gestures during input.
-      const large=now>=gestureAt && now-activityAt>=15000 && !rig.svg.closest('.compose-perch');
-      const profile=profiles[style(rig.svg)];
-      const name=large ? choose(profile.gestures,rig.lastGesture) : choose(profile.micro,rig.lastMicro);
+      const rig=habitat || candidates.find(item=>item.svg.closest('.pet-hero-portrait,.compose-perch')) || candidates[0];
+      if(!candidates.includes(rig) || previewRig) return;
+      const now=performance.now(), route=style(rig.svg);
+      const browsing=rig.svg.closest('[data-pet-view="shop"]');
+      const large=now>=gestureAt && now-activityAt>=15000 && !browsing && !rig.svg.closest('.compose-perch');
+      const profile=profiles[route];
+      let choices=large ? profile.gestures : profile.micro;
+      if (habitat) {
+        if (large) choices=route==='ranger' ? ['swim','survey'] : ['perchHop','peek'];
+        else choices=route==='ranger' ? ['finDrift','nod'] : ['breathe','tilt','perchShift'];
+      }
+      const name=habitat && !rig.lastMicro && !large ? choices[0] : choose(choices,large ? rig.lastGesture : rig.lastMicro);
       if(large) {rig.lastGesture=name;gestureAt=now+randomDelay(22000,34000);}
       else rig.lastMicro=name;
       rig.mode='ambient';play(rig,name);
       if(large) document.dispatchEvent(new CustomEvent('mailai:companion-idle',{detail:{svg:rig.svg}}));
-    },randomDelay(8000,15000));
+    },delay);
   };
   const refresh = () => {
     rigs.forEach(rig=>{
+      if (rig === previewRig) {
+        if (enabled() && visible(rig)) return;
+        stopPreview();
+      }
       const nextStyle=style(rig.svg), changed=rig.style!==nextStyle;
       rig.style=nextStyle;
       // The welcome portrait is event-driven: one greeting per opening, then
@@ -38591,14 +38800,18 @@ function startSearchInAssistant() {
     awakeUntil=0;clearTimeout(awakeTimer);clearTimeout(ambientTimer);ambientTimer=0;
     rig.mode='manual';play(rig,clip);return true;
   };
-  // A single disposable fitting-room rig reuses the actual creature clips.
-  // It never joins ambient scheduling or changes the saved growth stage.
+  // On the habitat stage a try-on temporarily owns the existing rig, so its
+  // delivery can blend from the current pose without two clocks animating it.
   let previewRig=null;
   const stopPreview=svg=>{
     if(!previewRig || (svg && previewRig.svg!==svg))return;
-    stop(previewRig);
-    delete previewRig.svg.dataset.motionActive;
+    const current=previewRig;
     previewRig=null;
+    stop(current,true);
+    current.mode='off';
+    delete current.stage;
+    if (!rigs.includes(current)) delete current.svg.dataset.motionActive;
+    scheduleAmbient();
   };
   const preview=(svg,stage,name='signature')=>{
     stopPreview();
@@ -38609,7 +38822,9 @@ function startSearchInAssistant() {
     const clip = dressDelivery ? deliveryClip(collection,route,-1) :
       name==='signature'?signature(stage,route):name==='travel'?(route==='ranger'?'swim':'march'):name;
     if(!clips[profiles[route].reactions[clip] || clip])return false;
-    previewRig={svg,stage,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,mode:'preview',intersecting:true};
+    previewRig=rigs.find(rig=>rig.svg===svg) || {svg,parts:Object.fromEntries(names.map(part=>[part,svg.querySelector(`.companion-${part}`)])),animations:[],timer:0,intersecting:true};
+    previewRig.stage=stage;
+    previewRig.mode='preview';
     play(previewRig,clip);
     const current=previewRig;
     if (dressDelivery) void holdLetter(current,clip).released.then(letter=>{
@@ -38808,7 +39023,11 @@ function startSearchInAssistant() {
   function say(key, deliberate=false) {
     if(!foreground()) return;
     const status=document.querySelector('#companion-growth-dialog[open] [data-pet-life-status]');
-    if(deliberate && status) { status.textContent=t(key); return; }
+    if(deliberate && status) {
+      status.dataset.i18n = `pet.life.${key}`;
+      status.textContent = t(key);
+      return;
+    }
     if(!chatter || document.querySelector('dialog[open],.assistant-nudge:not(.hidden),#companion-update:not([hidden])') || document.body.classList.contains('assistant-visible') ||
        root.matches('.state-thinking,.state-warn,.state-danger') || document.body.classList.contains('companion-working') ||
        getComputedStyle(orb).visibility==='hidden' || !orb.getClientRects().length || performance.now()-lastSpoken<90000) return;
@@ -39081,12 +39300,12 @@ function startSearchInAssistant() {
     const icon = document.querySelector('link[rel="icon"]');
     if (!icon) return;
     const style = getComputedStyle(document.documentElement);
-    const front = style.getPropertyValue('--brand-front').trim() || '#0e5a54';
-    const back = style.getPropertyValue('--brand-back').trim() || '#94c7b6';
+    const front = style.getPropertyValue('--brand-front').trim() || '#16594e';
+    const back = style.getPropertyValue('--brand-back').trim() || '#7aa88d';
     const palette = {
-      shade: style.getPropertyValue('--brand-shade').trim() || '#292929',
-      reflection: style.getPropertyValue('--brand-reflection').trim() || '#005eaa',
-      backShade: style.getPropertyValue('--brand-back-shade').trim() || '#6b9fc8',
+      shade: style.getPropertyValue('--brand-shade').trim() || '#10483e',
+      reflection: style.getPropertyValue('--brand-reflection').trim() || '#397263',
+      backShade: style.getPropertyValue('--brand-back-shade').trim() || '#558570',
     };
     icon.type = 'image/svg+xml';
     icon.href = `data:image/svg+xml,${encodeURIComponent(markup(front, back, palette, 'mailai-favicon'))}`;
@@ -39325,7 +39544,6 @@ function startSearchInAssistant() {
   }
   const learning = new Map();
   const launched = document.getElementById('companion-growth-launch');
-  const summary = document.getElementById('companion-growth-summary');
   const level = document.getElementById('companion-level');
 
   function applyRewardTheme(theme) {
@@ -39355,8 +39573,7 @@ function startSearchInAssistant() {
     applyRewardTheme();
     const themeSummary = document.getElementById('companion-theme-summary');
     if (themeSummary) themeSummary.textContent = t('themeDefault');
-    launched.querySelector('.pet-launch-art')?.remove();
-    summary.textContent = ''; level.textContent = t('level',1);
+    level.textContent = t('level',1);
   }
   function paint() {
     if (!state || account !== owner()) return;
@@ -39379,15 +39596,6 @@ function startSearchInAssistant() {
       themeSummary.textContent = theme ? t('themeCurrent',t(`item.${theme}`)) : t('themeDefault');
     }
     level.textContent = t('level',state.stage);
-    let art=launched.querySelector('.pet-launch-art');
-    if(!art) {
-      art=document.createElement('i');art.className='pet-launch-art';art.setAttribute('aria-hidden','true');
-      art.innerHTML=window.mailaiCompanionArt||'';
-      launched.querySelector('span').prepend(art);
-    }
-    const signaturePiece=state.equipped.head || state.equipped.body || state.equipped.neck || state.equipped.back;
-    const outfitName=body.petCollection?t('collection.'+body.petCollection):signaturePiece?t('item.'+signaturePiece):stageName(state.stage);
-    summary.textContent = t('summary', outfitName, state.stamps);
     if (dialog?.open) render();
   }
   function accept(result, id, rev) {
@@ -39828,10 +40036,10 @@ function startSearchInAssistant() {
     const preview = giftPreview ? `<section class="pet-gift-result" aria-labelledby="pet-gift-result-title"><div class="pet-gift-success" ${giftPreview.claimed ? '' : 'hidden'} role="status"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg><div><b>${label('giftSuccessTitle')}</b><small>${label('giftSuccessHint')}</small></div></div><div class="pet-section-title"><h3 id="pet-gift-result-title">${esc(giftPreview.title)}</h3><span class="pet-gift-kind">${label(giftPreview.exclusive ? 'giftExclusive' : 'giftCampaign')}</span></div><p class="pet-note">${giftPreview.expires ? label('giftDeadline',new Date(giftPreview.expires*1000).toLocaleString(currentI18nLanguage())) : label('giftNoDeadline')}</p><div class="pet-gift-items">${giftPreview.items.map(card).join('')}</div><section class="pet-live-preview" aria-labelledby="pet-preview-title" ${previewOpen ? '' : 'hidden'}>${previewView()}</section><div class="pet-gift-confirm"><p>${label(giftPreview.claimed ? 'giftSlotHint' : 'giftSafe')}</p><button type="button" class="pet-gift-primary" ${giftPreview.claimed ? 'data-pet-gift-wear' : 'data-pet-gift-claim'} ${busy || (giftPending && cleanGiftCode(giftPending)!==cleanGiftCode(giftDraft)) ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'claim' ? 'giftClaiming' : giftPreview.claimed ? 'giftWearNow' : 'giftClaim')}</button></div></section>` : '';
     return `<section class="pet-gift-panel"><div class="pet-section-title"><span class="pet-gift-free">${label('giftFree')}</span></div><p class="pet-note">${label('giftIntro')}</p><ol class="pet-gift-steps" aria-label="${label('giftSteps')}">${['giftStepCode','giftStepPreview','giftStepWear'].map((name,index)=>`<li ${step===index+1 ? 'aria-current="step"' : ''} class="${index+1<step ? 'is-done' : ''}"><span>${index+1<step ? '✓' : index+1}</span>${label(name)}</li>`).join('')}</ol>${giftPending ? `<div class="pet-gift-pending" role="status"><p>${label(cleanGiftCode(giftPending) !== cleanGiftCode(giftDraft) ? 'giftResolveFirst' : 'giftPending')}</p><button type="button" data-pet-gift-reconcile ${busy ? 'disabled' : ''}>${label('giftReconcile')}</button></div>` : ''}<details class="pet-gift-source" ${!giftPreview || error ? 'open' : ''}><summary>${label(giftPreview ? 'giftChange' : 'giftCode')}<small>${giftFileName ? esc(giftFileName) : label('giftInputHint')}</small></summary><label class="pet-visually-hidden" for="pet-gift-code">${label('giftCode')}</label><textarea id="pet-gift-code" data-pet-gift-code maxlength="8192" spellcheck="false" autocomplete="off" aria-describedby="pet-gift-error" aria-invalid="${!!error}" placeholder="${label('giftCodePlaceholder')}" ${busy ? 'disabled' : ''}>${esc(giftDraft)}</textarea><div class="pet-gift-actions"><input type="file" data-pet-gift-file accept=".mailaigift,.txt" hidden><button type="button" data-pet-gift-import ${busy ? 'disabled' : ''}>${label('giftImport')}</button><button type="button" data-pet-gift-clear ${busy || !giftDraft ? 'disabled' : ''}>${label('giftClear')}</button><button type="button" class="pet-gift-primary" data-pet-gift-preview ${busy || !giftDraft.trim() ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'preview' ? 'giftChecking' : 'giftVerify')}</button></div></details><p id="pet-gift-error" class="pet-gift-error" data-pet-gift-error role="alert">${esc(error)}</p>${preview}<details class="pet-gift-identity"><summary>${label('giftIdentitySummary')}<small>${label('giftIdentityRequest')}</small></summary><label for="pet-claim-code">${label('giftIdentity')}</label><div><input id="pet-claim-code" data-pet-claim-code readonly value="${esc(state.claim_code)}" aria-label="${label('giftIdentity')}"><button type="button" data-pet-gift-copy>${label('giftCopy')}</button></div><small>${label('giftIdentityHint')}</small></details></section><div class="pet-section-title pet-purchase-title"><h3>${label('giftHistory')}</h3><span>${label('giftHistoryLimit')}</span></div>${state.gifts.length ? `<div class="pet-history">${state.gifts.map(gift=>`<article><div><b>${esc(gift.title)}</b><small>${gift.items.map(item=>label(`item.${item}`)).join(' · ')}</small><time>${esc(dateLabel(gift.claimed_at))}</time></div><button type="button" data-pet-gift-outfits="${esc(gift.id)}" aria-label="${label('giftViewOutfitsNamed',gift.title)}">${label('giftViewOutfits')}</button></article>`).join('')}</div>` : `<p class="pet-empty">${label('giftHistoryEmpty')}</p>`}`;
   }
-  async function open() {
+  async function open(opener = document.activeElement) {
     checkAccount(); ensureDialog();
     if (dialog.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
-    returnFocus = document.activeElement;
+    returnFocus = opener;
     if (!dialog.open) dialog.showModal();
     render();
     document.dispatchEvent(new Event('mailai:companion-journal'));
@@ -40099,6 +40307,7 @@ function startSearchInAssistant() {
     const hasPaperPress = look.pointer === paperPressId;
     return `<div class="pet-decor-stage"><article class="pet-decor-letter" data-frame="${esc(look.frame || '')}" data-typeface="${esc(look.typeface || '')}" aria-label="${label('decorSample')}">
       <div class="pet-decor-byline"><span class="pet-decor-envelope" aria-hidden="true"></span><small>${label('decorFrom')}</small></div><h4>${label('decorSubject')}</h4>
+      ${look.frame === 'stamp_edge' ? `<div class="letterhead-score security-success"><i class="letterhead-art" aria-hidden="true"></i><small class="score-caption">${esc(mailaiT('rules.riskScore') || '风险分')}</small><b>${esc(getRiskLabel(15, 'clean').text)}</b><em>15</em></div>` : ''}
       <p>${label('decorBody')}</p>
       ${hasPaperPress ? `<button type="button" data-pet-press-sample="${item.id}">${label('decorTryClick')}</button>` : ''}
     </article></div>`;
@@ -40166,6 +40375,29 @@ function startSearchInAssistant() {
     const next=state.next_stage_xp, progress=next?(state.xp-state.stage_floor)/(next-state.stage_floor)*100:100;
     return `<div class="pet-growth-summary">${avatar()}<div><h3>${esc(stageName(state.stage))} · ${label('level',state.stage)}</h3><progress max="100" value="${progress}" aria-label="${label('growth')}"></progress><p>${label('growth')} ${state.xp.toLocaleString()} · ${next?label('next',next-state.xp):label('maxStage')}</p></div></div>`;
   }
+  function bindHabitatDepth(stage) {
+    let frame = 0, x = 0, y = 0;
+    stage.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'mouse' || !motionAllowed()) return;
+      x = event.clientX;
+      y = event.clientY;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!stage.isConnected || !dialog.open) return;
+        const box = stage.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        stage.style.setProperty('--look-x', ((x - box.left) / box.width - 0.5).toFixed(3));
+        stage.style.setProperty('--look-y', ((y - box.top) / box.height - 0.5).toFixed(3));
+      });
+    });
+    stage.addEventListener('pointerleave', () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      stage.style.removeProperty('--look-x');
+      stage.style.removeProperty('--look-y');
+    });
+  }
   function companionStageView() {
     let portrait=avatar('pet-hero-portrait'), caption=stageName(state.stage)+' · '+t('level',state.stage);
     if(tab==='shop' && collection()) {
@@ -40178,9 +40410,9 @@ function startSearchInAssistant() {
     const scene=tab==='shop'&&!collectionActual?collection()?.id:collectionFor(state.equipped);
     if(tab==='shop' || tab==='home') {
       const fitting=tab==='shop';
-      const route=fitting?(studioStyle || state.style):state.style;
-      return `<aside class="pet-center-companion pet-showcase" data-scene="${scene||'home'}" data-corner-scale="${fitting&&cornerScale}" ${fitting&&studioStyle&&!collectionActual?`data-style-preview="${route}"`:''}>
-        <section class="pet-hero"><div class="pet-stage-path" aria-hidden="true"></div>${portrait}
+      const route=fitting && !collectionActual && studioStyle ? studioStyle : state.style;
+      return `<aside class="pet-center-companion pet-showcase" data-scene="${scene||'home'}" data-habitat="${route === 'ranger' ? 'pool' : 'bank'}" data-corner-scale="${fitting&&cornerScale}" ${fitting&&studioStyle&&!collectionActual?`data-style-preview="${route}"`:''}>
+        <section class="pet-hero"><div class="pet-habitat-back" aria-hidden="true"></div>${portrait}
           ${fitting?`<div class="pet-stage-routes" role="group" aria-label="${label('studioSpecies')}">${['nature','ranger'].map(id=>`<button type="button" data-pet-preview-style="${id}" aria-pressed="${route===id}">${label('studio.'+id)}</button>`).join('')}</div>
           <button type="button" class="pet-stage-scale" data-pet-studio-scale aria-pressed="${cornerScale}">${label('studioScale')}</button>`:''}
         </section>${fitting?`<div class="pet-stage-actions"><small>${label(collectionActual?'backpackCurrent':'fullSetPreview')}</small><button type="button" data-pet-set-compare aria-pressed="${collectionActual}">${label('compareLook')}</button><button type="button" data-pet-set-action="${collectionId}" ${!motionAllowed()?'disabled':''}>${label('studioDelivery')}</button></div>`
@@ -40224,7 +40456,7 @@ function startSearchInAssistant() {
     const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petDecor','petPressSample','petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petJourneyItem','petNextChapter','petWearCollection','petSetAction','petCornerPost','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petCompareLook','petSetCompare','petStudioScale','petPreviewStyle','petStudioAction','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
     const scroll = host.querySelector('.pet-tab-content')?.scrollTop || 0;
     // Progress, receipts and tab updates must not replace the live animation rig or ephemeral life status on the same tab.
-    const prevLifeStatus = host.dataset.petRenderedTab === tab ? (host.querySelector('[data-pet-life-status]')?.textContent || '') : '';
+    const prevLifeStatus = host.dataset.petRenderedTab === tab && host.querySelector('[data-pet-life-status][data-i18n]');
     const portrait = host.querySelector('.pet-hero>.pet-hero-portrait');
     window.mailaiCompanionMotion?.stopPreview();
     const navButton=name=>`<button type="button" data-pet-section="${name}" aria-pressed="${space===name}">${label('section.'+name)}</button>`;
@@ -40234,9 +40466,11 @@ function startSearchInAssistant() {
     const body=space==='dress'?`<div class="pet-dress-layout ${wardrobeShelf?'pet-backpack-layout':''}">${companionStageView()}<div class="pet-task-panel">${task}${wardrobeShelf?companionChoices():''}</div>${tab==='shop'?seriesShelf():''}</div>`:space==='growth'?`${tab==='journey'?'':growthSummary()}${task}`:task;
     host.innerHTML=`<div class="pet-tabs"><nav class="pet-primary-nav" aria-label="${label('tabs')}">${['home','dress','growth'].map(navButton).join('')}</nav>${taskNavigation()}</div><main class="pet-center-main"><div class="pet-center-notices">${purchaseIntent&&!busy?`<div class="pet-pending" role="status"><span>${label('purchasePending',t('item.'+purchaseIntent.item))}</span><button type="button" data-pet-reconcile>${label('reconcile')}</button></div>`:''}${feedback&&Date.now()<feedback.until?`<p class="pet-milestone" role="status">${esc(feedback.copy)}</p>`:''}${!state.enabled?`<p class="pet-paused">${label('paused')}</p>`:''}</div><section class="pet-tab-content" aria-label="${label('nav.'+tab)}"><div class="pet-view-body">${body}</div></section></main>`;
     host.dataset.petRenderedTab = tab;
-    if (prevLifeStatus) { const nextStatus = host.querySelector('[data-pet-life-status]'); if (nextStatus && !nextStatus.textContent) nextStatus.textContent = prevLifeStatus; }
+    if (prevLifeStatus) host.querySelector('[data-pet-life-status]')?.replaceWith(prevLifeStatus);
     const livePortrait=host.querySelector('.pet-hero>.pet-hero-portrait');
     if (portrait?.querySelector('.mail-companion')&&livePortrait) {portrait.className=livePortrait.className;livePortrait.replaceWith(portrait);}
+    const stage = host.querySelector('.pet-showcase .pet-hero');
+    if (stage) bindHabitatDepth(stage);
     for(const id of giftOutfitItems)host.querySelector(`[data-pet-item="${CSS.escape(id)}"]`)?.setAttribute('data-gift-focus','true');
     if(shopReceipt)message(receiptCopy());
     watchRewardMotion();
@@ -40283,34 +40517,60 @@ function startSearchInAssistant() {
   const isForeground = () => window.mailaiEnergy?.active() ?? (!document.hidden && document.hasFocus());
   const resetClock = () => { lastSample = 0; learning.clear(); clicks = 0; };
   window.addEventListener('blur',resetClock);
-  window.addEventListener('focus',() => { resetClock(); activity(); updateLetterheadSun(); });
+  window.addEventListener('focus',() => { resetClock(); activity(); updateLetterheadSky(); });
   document.addEventListener('visibilitychange', () => {
     resetClock();
-    if (!document.hidden) updateLetterheadSun();
+    if (!document.hidden) updateLetterheadSky();
   });
   document.addEventListener('mailai:foreground-changed', event => {
     resetClock();
-    if (event.detail.visible) updateLetterheadSun();
+    if (event.detail.visible) updateLetterheadSky();
   });
 
-  let lastSunMinute = -1;
-  function updateLetterheadSun() {
+  // Meeus, Astronomical Algorithms, ch. 48. The signed elongation gives
+  // both the illuminated fraction and which limb is bright (north up).
+  function letterheadMoonMask(now) {
+    const days = now / 86400000 - 10957.5; // Days since J2000.0 (UTC noon).
+    const rad = Math.PI / 180;
+    const elongation = (297.8501921 + 12.19074912 * days) * rad;
+    const solarAnomaly = (357.5291092 + .98560028 * days) * rad;
+    const lunarAnomaly = (134.9633964 + 13.06499295 * days) * rad;
+    const angle = elongation + rad * (
+      6.289 * Math.sin(lunarAnomaly) - 2.1 * Math.sin(solarAnomaly)
+      + 1.274 * Math.sin(2 * elongation - lunarAnomaly) + .658 * Math.sin(2 * elongation)
+      + .214 * Math.sin(2 * lunarAnomaly) + .11 * Math.sin(elongation)
+    );
+    const waxing = Math.sin(angle) >= 0;
+    const terminator = Math.cos(angle);
+    const outerArc = waxing ? 1 : 0;
+    const innerArc = terminator >= 0 ? 1 - outerArc : outerArc;
+    const radiusX = (5 * Math.abs(terminator)).toFixed(4);
+    const path = `M5 0A5 5 0 0 ${outerArc} 5 10A${radiusX} 5 0 0 ${innerArc} 5 0Z`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="${path}"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
+  let lastSkyMinute;
+  function updateLetterheadSky() {
     const local = new Date();
+    const instantMinute = Math.floor(local.getTime() / 60000);
+    if (instantMinute === lastSkyMinute) return;
+    lastSkyMinute = instantMinute;
     const minute = local.getHours() * 60 + local.getMinutes();
-    if (minute === lastSunMinute) return;
-    lastSunMinute = minute;
-    // A decorative arc from 06:00 to 18:00 in the device's time zone.
+    const night = minute < 360 || minute >= 1080;
     const progress = Math.max(0, Math.min(1, (minute - 360) / 720));
     const height = Math.sin(progress * Math.PI);
     const daylight = Math.min(1, progress * 24, (1 - progress) * 24);
-    const style = document.documentElement.style;
-    style.setProperty('--letterhead-sun-x', `${(13 + progress * 80).toFixed(2)}%`);
-    style.setProperty('--letterhead-sun-y', `${(14 - height * 9.5).toFixed(2)}px`);
-    style.setProperty('--letterhead-sun-opacity', (daylight * .72).toFixed(3));
+    const root = document.documentElement;
+    root.dataset.letterheadSky = night ? 'moon' : 'sun';
+    root.style.setProperty('--letterhead-sun-x', `${(13 + progress * 80).toFixed(2)}%`);
+    root.style.setProperty('--letterhead-sun-y', `${(14 - height * 9.5).toFixed(2)}px`);
+    root.style.setProperty('--letterhead-sun-opacity', daylight.toFixed(3));
+    if (night) root.style.setProperty('--letterhead-moon-mask', letterheadMoonMask(local.getTime()));
   }
 
   async function tick() {
-    updateLetterheadSun();
+    updateLetterheadSky();
     checkAccount();
     const now = performance.now(), elapsed = lastSample ? Math.min(10,Math.max(0,Math.floor((now-lastSample)/1000))) : 0;
     lastSample = now;
@@ -40374,8 +40634,8 @@ function startSearchInAssistant() {
     if(appearanceReturn?.fromPet)dialog.querySelector('[data-pet-close]').focus({preventScroll:true});
   }
   window.mailaiPet = {open, openThemes, refresh, openedEmail(id,accountId) { checkAccount(); reading = {id,account:accountId,since:performance.now()}; }};
-  launched.addEventListener('click',open);
-  document.getElementById('companion-growth-settings').addEventListener('click',open);
+  launched.addEventListener('click',event=>open(event.currentTarget));
+  document.getElementById('companion-growth-settings').addEventListener('click',event=>open(event.currentTarget));
   document.getElementById('companion-gift-settings').addEventListener('click',async event=>{
     event.currentTarget.focus({preventScroll:true});
     ensureDialog();
@@ -40398,7 +40658,7 @@ function startSearchInAssistant() {
   document.addEventListener('mailai:assistant-portrait',watchRewardMotion);
   new MutationObserver(updatePreviewMotion).observe(document.body,{attributes:true,attributeFilter:['class']});
   watchRewardMotion();
-  updateLetterheadSun();
+  updateLetterheadSky();
   checkAccount();
 })();
 
@@ -40963,7 +41223,8 @@ function startSearchInAssistant() {
         // its native hit layer. Exclude its button even in the top 5px drag strip.
         const excluded = [], pet = document.getElementById('assistant-orb');
         if (pet) {
-          const box = pet.getBoundingClientRect(), style = getComputedStyle(pet);
+          const hitArea = pet.closest('[data-pet-visit]') && pet.querySelector('.companion-visit-area');
+          const box = (hitArea || pet).getBoundingClientRect(), style = getComputedStyle(pet);
           const topbar = header.getBoundingClientRect();
           if (box.width && box.height && style.visibility !== 'hidden' && style.pointerEvents !== 'none'
               && box.bottom > topbar.top && box.top < topbar.bottom) {
@@ -41014,7 +41275,7 @@ function startSearchInAssistant() {
   const sidebar = document.querySelector('.layout > .sidebar');
   if (sidebar) new ResizeObserver(updateDragRegion).observe(sidebar);
   const petRoot = document.getElementById('mail-assistant'), pet = document.getElementById('assistant-orb');
-  if (petRoot) new MutationObserver(updateDragRegion).observe(petRoot, {attributes:true, attributeFilter:['style','class','data-pet-dock']});
+  if (petRoot) new MutationObserver(updateDragRegion).observe(petRoot, {attributes:true, attributeFilter:['style','class','data-pet-dock','data-pet-visit']});
   if (pet) new ResizeObserver(updateDragRegion).observe(pet);
   // Font zoom and opening/closing chat also change the pet's native hit target.
   new MutationObserver(updateDragRegion).observe(document.body, {attributes:true, attributeFilter:['class','style']});
@@ -41377,8 +41638,7 @@ function startSearchInAssistant() {
     },
   ];
 
-  function boundsFor(host, rect) {
-    const frame = host.getBoundingClientRect();
+  function boundsFor(host, rect, frame) {
     const scale = frame.width / host.offsetWidth || 1;
     return {
       left:(rect.left - frame.left) / scale + host.scrollLeft - host.clientLeft,
@@ -41409,7 +41669,7 @@ function startSearchInAssistant() {
       {transform:`translate(${vertical ? 0 : -direction * 2}px,${vertical ? -direction * 2 : 0}px) scale(${vertical ? .99 : 1.025},${vertical ? 1.025 : .99})`, offset:.82},
       {transform:'translate(0,0) scale(1,1)', offset:1},
     ], {
-      duration:kind === 'folders' ? 290 : 210,
+      duration:kind === 'folders' ? 290 : 140,
       easing:'cubic-bezier(.2,.75,.25,1)',
       fill:'none',
     });
@@ -41457,17 +41717,21 @@ function startSearchInAssistant() {
         lastBounds = null;
       }
       const key = surface.key(target);
-      const bounds = boundsFor(host, rect);
+      const bounds = boundsFor(host, rect, frame);
       // ResizeObserver and list updates can run immediately after selection.
       // Do not cancel an in-flight slide when its destination did not move.
       if (key === lastKey && sameBounds(lastBounds, bounds) && !plate.hidden) return;
       const from = plate.hidden || !lastKey ? null : plate.getBoundingClientRect();
-      plate.getAnimations().forEach(animation => animation.cancel());
+      const animations = plate.getAnimations();
+      animations.forEach(animation => animation.cancel());
       plate.hidden = false;
       setBounds(plate, bounds);
       host.classList.add('glass-selection-ready');
-      const maxDistance = host.clientHeight * bounds.scale * .8;
-      if (from && key !== lastKey && Math.abs(from.top - rect.top) < maxDistance) {
+      const maxDistance = kind === 'mail' && from
+        ? Math.min(frame.height * .8, Math.max(from.height, rect.height) * 1.5)
+        : frame.height * .8;
+      // A second input during a mail slide takes priority over the unfinished motion.
+      if (from && key !== lastKey && !(kind === 'mail' && animations.length) && Math.abs(from.top - rect.top) < maxDistance) {
         animateMove(plate, from, rect, kind, bounds.scale);
       }
       lastKey = key;
@@ -41710,7 +41974,10 @@ function startSearchInAssistant() {
       } else console.warn("处理状态未更新", result.reason.message);
     });
     updateWorkflowRows();
-    refresh();
+    // A background workflow response may arrive while another folder is loading
+    // or showing a retry. Only repaint the currently loaded page in that case.
+    if (window.mailaiMailboxStore?.supports()) window.mailaiMailboxStore.rendered();
+    else applyFilters({silent:true});
     if (selectedEmailDetail) {
       const row = allEmails.find(
         (item) =>
@@ -50571,8 +50838,8 @@ function syncMailboxRail() {
   const rail = document.getElementById('mailbox-rail');
   const accounts = _systemConfig?.accounts || [];
   const showAllInboxes = railShowsAllInboxes(accounts);
-  const account = activeMailAccount();
-  const accountId = selectedMailboxAccountId || account?.id;
+  const account = (selectedMailboxAccountId && accounts.find(item => item.id === selectedMailboxAccountId)) || activeMailAccount();
+  const accountId = account?.id;
   const avatar = document.getElementById('mailbox-rail-account');
   avatar.hidden = !account;
   if (account) {
@@ -50725,6 +50992,7 @@ function initPaneResizers() {
       }
       const accounts = orderedSidebarAccounts(_systemConfig?.accounts || []);
       const showAllInboxes = railShowsAllInboxes(accounts);
+      const currentAccount = (selectedMailboxAccountId && accounts.find(item => item.id === selectedMailboxAccountId)) || activeMailAccount();
       mailaiBindUI(accountTitle, 'textContent', () => action
         ? `${railFolderLabel(action.folder)} · ${chooseRailMailboxLabel()}`
         : mailboxRailText('tabs.account'));
@@ -50736,7 +51004,7 @@ function initPaneResizers() {
       </button>` : '';
       accountList.innerHTML = allInboxes + accounts.map(account => {
         const alias = localStorage.getItem('alias:' + account.id);
-        const isCurrent = account.active && !showAllInboxes;
+        const isCurrent = account.id === currentAccount?.id && !showAllInboxes;
         return `<button type="button" data-rail-account-id="${esc(account.id)}"${isCurrent ? ' aria-current="true"' : ''}>
           <span class="rail-account-avatar sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}" aria-hidden="true">${esc(accountMark(account))}</span>
           <span class="rail-account-identity">${alias ? `<strong>${esc(alias)}</strong>` : ''}<span>${esc(account.user)}</span></span>
@@ -51050,8 +51318,8 @@ function initAssistantLayout() {
     };
     const finish = endEvent => {
       if (endEvent.pointerId != null && endEvent.pointerId !== event.pointerId) return;
-      target.removeEventListener('pointermove', move);
-      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.removeEventListener(type, finish);
+      window.removeEventListener('pointermove', move);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) window.removeEventListener(type, finish);
       window.removeEventListener('blur', finish);
       if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
       panel.classList.remove('is-moving', 'is-resizing');
@@ -51059,8 +51327,8 @@ function initAssistantLayout() {
       const commit = endEvent.type === 'pointerup';
       layout = applyAssistantLayout(commit ? layout : start, commit);
     };
-    target.addEventListener('pointermove', move);
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.addEventListener(type, finish);
+    window.addEventListener('pointermove', move);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(type, finish);
     window.addEventListener('blur', finish);
   };
   header.addEventListener('pointerdown', event => startInteraction(event, 'move'));

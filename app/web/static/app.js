@@ -25,6 +25,7 @@ let currentFilter = {
   sort: 'date-desc',
 };
 let selectedEmailId = null;
+let pendingUnifiedRead = null;
 let selectedEmailDetail = null;
 let _fetchPollTimer = null;
 let _fetchPollController = null;
@@ -118,7 +119,6 @@ let selectedMailboxAccountId = '';
 let selectedEmailAccountId = '';
 let mailboxNavigationRevision = 0;
 let mailboxActivationQueue = Promise.resolve();
-let mailboxTransitionTimer = 0;
 let mailboxTransitionStartedAt = 0;
 const SERVER_FOLDER_VISIBILITY_KEY = 'mailai.preferences.showServerFolders.v1';
 const MAILBOX_SCOPE_KEY = 'mailai.mailbox.scope';
@@ -1275,17 +1275,18 @@ async function goToAssistantEmail(emailId) {
 }
 
 function syncSelectedEmailVisual(id, {emphasize = false, scroll = false, accountId = ''} = {}) {
-  const items = document.querySelectorAll('.email-item');
-  items.forEach(item => {
-    const current = String(item.dataset.id) === String(id) && (!accountId || item.dataset.accountId === accountId);
-    item.classList.toggle('selected', current);
-    if (current) item.setAttribute('aria-current', 'true');
-    else item.removeAttribute('aria-current');
-  });
-  const target = accountId
-    ? document.querySelector(`.email-item[data-id="${id}"][data-account-id="${CSS.escape(accountId)}"]`)
-    : document.querySelector(`.email-item[data-id="${id}"]`);
+  const list = document.getElementById('email-list');
+  const target = id == null ? null : mailListItem(id, accountId);
+  for (const previous of list.querySelectorAll('.email-item.selected')) {
+    if (previous === target) continue;
+    previous.classList.remove('selected');
+    previous.removeAttribute('aria-current');
+  }
   if (!target) return null;
+  if (!target.classList.contains('selected')) {
+    target.classList.add('selected');
+    target.setAttribute('aria-current', 'true');
+  }
   if (scroll) target.scrollIntoView({behavior:'smooth', block:'center'});
   if (emphasize) {
     clearTimeout(sourceFocusTimer);
@@ -1298,6 +1299,7 @@ function syncSelectedEmailVisual(id, {emphasize = false, scroll = false, account
 }
 
 function resetReadingPane() {
+  pendingUnifiedRead = null;
   window.mailaiMailboxStore?.remember();
   window.mailaiAssistantSearch?.clearReader();
   readingTransition?.cancel();
@@ -1323,6 +1325,13 @@ function resetReadingPane() {
 }
 
 function reconcileReadingPane(emails) {
+  if (pendingUnifiedRead && unifiedMailbox && pendingUnifiedRead.navigation === mailboxNavigationRevision) {
+    if (emails.some(item => String(item.id) === String(pendingUnifiedRead.id) && item._account_id === pendingUnifiedRead.accountId)) {
+      syncSelectedEmailVisual(pendingUnifiedRead.id, pendingUnifiedRead);
+      return pendingUnifiedRead;
+    }
+    pendingUnifiedRead = null;
+  }
   if (selectedEmailId === null) return;
   const stillVisible = emails.some(item => String(item.id) === String(selectedEmailId) && (!selectedEmailAccountId || item._account_id === selectedEmailAccountId));
   if (stillVisible) syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
@@ -3711,11 +3720,12 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     : !item._kind).map(item => Number(item.id));
   const selectableIds = new Set(renderedEmailIds);
   const visibleEmails = emails.slice(0, mailRenderLimit);
-  reconcileReadingPane(emails);
+  const pendingSelection = reconcileReadingPane(emails);
   const visibleIds = new Set(renderedEmailIds);
   selectedMailIds.forEach(id => { if (!visibleIds.has(Number(id))) selectedMailIds.delete(id); });
   const signature = mailListSignature(emails);
   if (silent && signature === emailListRenderSignature) {
+    syncRenderedReadStates(container, visibleEmails);
     updateBulkToolbar();
     return;
   }
@@ -3757,6 +3767,7 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     groups.get(group.key).items.push(e);
   });
 
+  const selectionPlate = silent && container.querySelector('.selection-glass-plate');
   container.innerHTML = mailTableHeader() + [...groups.values()].map(group => {
     const items = group.items;
     return `
@@ -3772,6 +3783,9 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     <button type="button" class="email-render-more" data-render-more-mail>
       ${mailaiT('list.showMore') || '显示更多'} <small>${(mailaiT('list.showMoreCount') || '还有 {n} 封').replace('{n}', emails.length - visibleEmails.length)}</small>
     </button>` : '');
+
+  if (selectionPlate) container.appendChild(selectionPlate);
+  if (pendingSelection) syncSelectedEmailVisual(pendingSelection.id, pendingSelection);
 
   const parseRowId = raw => {
     const n = Number(raw);
@@ -4695,18 +4709,7 @@ function setLocalEmailReadState(id, accountId, isRead) {
     selectedEmailDetail.is_read = isRead ? 1 : 0;
   }
   if (!unifiedMailbox && !stillInAccount) return;
-  const listItem = unifiedMailbox
-    ? document.querySelector(`.email-item[data-id="${id}"][data-account-id="${CSS.escape(accountId)}"]`)
-    : document.querySelector(`.email-item[data-id="${id}"]`);
-  listItem?.classList.toggle('unread', !isRead);
-  if (listItem) listItem.dataset.readState = isRead ? 'read' : 'unread';
-  const marker = listItem?.querySelector('.unread-marker');
-  if (isRead) marker?.remove();
-  else if (listItem && !marker) {
-    listItem.querySelector('.email-sender')?.insertAdjacentHTML(
-      'afterbegin', "<span class=\"unread-marker\" title=\"未读邮件\" aria-label=\"未读\" data-i18n-title=\"ui.ef3356ba548c\" data-i18n-aria=\"ui.4d0680f9efae\"></span>"
-    );
-  }
+  paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead);
   // Account unread badges come from /api/system/config, which is intentionally
   // polled only once a minute. Keep them in sync with the optimistic local
   // state so opening a message updates every visible unread indicator now.
@@ -4775,7 +4778,7 @@ function requestWasAborted(error, controller) {
 }
 
 // Start fetching immediately; short local reads never flash a skeleton between messages.
-function beginReadingTransition(revision, animateArrival) {
+function beginReadingTransition(revision) {
   readingTransition?.cancel();
   removeSecurityFlyout();
   const content = document.getElementById('reading-content');
@@ -4783,12 +4786,10 @@ function beginReadingTransition(revision, animateArrival) {
   const pane = document.querySelector('.reading-pane');
   const preserve = !content.classList.contains('hidden') &&
     Boolean(content.querySelector('.reading-header,.special-mail-detail'));
-  let timer, animation;
+  let timer;
   const state = {
     cancel() {
       clearTimeout(timer);
-      animation?.cancel();
-      content.classList.remove('reading-pending');
       content.inert = false;
       content.removeAttribute('aria-busy');
       if (readingTransition === state) readingTransition = null;
@@ -4799,28 +4800,20 @@ function beginReadingTransition(revision, animateArrival) {
       render();
       content.inert = false;
       content.removeAttribute('aria-busy');
-      content.classList.remove('reading-pending','hidden');
+      content.classList.remove('hidden');
       empty.classList.add('hidden');
       pane.scrollTop = 0;
-      if (animateArrival && !matchMedia('(prefers-reduced-motion: reduce)').matches && content.animate) {
-        animation = content.animate([
-          {opacity:preserve ? .45 : .15, transform:'translateY(4px)'},
-          {opacity:1, transform:'translateY(0)'}
-        ], {duration:200, easing:'cubic-bezier(.2,.8,.2,1)'});
-      }
     }
   };
   readingTransition = state;
   content.setAttribute('aria-busy','true');
   content.inert = true;
-  if (preserve) {
-    if (animateArrival) content.classList.add('reading-pending');
-  } else { content.classList.add('hidden'); empty.classList.remove('hidden'); }
+  if (!preserve) { content.classList.add('hidden'); empty.classList.remove('hidden'); }
   timer = setTimeout(() => {
     if (revision !== readingLoadRevision) { state.cancel(); return; }
     if (readingTransition !== state) return;
     content.innerHTML = `<div class="reading-loading-skeleton" style="padding:22px">${skeletonRows(3)}</div>`;
-    content.classList.remove('hidden','reading-pending');
+    content.classList.remove('hidden');
     empty.classList.add('hidden');
     pane.scrollTop = 0;
   }, 160);
@@ -4849,7 +4842,7 @@ async function selectEmail(id, options = {}) {
   if (clickedRow && !clickedRow.is_read) queueEmailReadSync(id, requestAccountId);
   const readingPane = document.querySelector('.reading-pane');
   showReadingPane(readingPane);
-  const transition = beginReadingTransition(requestRevision, animateArrival);
+  const transition = beginReadingTransition(requestRevision);
 
   try {
     const e = await api('/api/emails/' + id, {accountId:requestAccountId, signal:controller.signal});
@@ -5388,7 +5381,6 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
 function beginMailboxTransition(revision, label) {
   const overlay = document.getElementById('mailbox-transition');
   if (!overlay) return;
-  clearTimeout(mailboxTransitionTimer);
   mailboxTransitionStartedAt = performance.now();
   overlay.dataset.revision = String(revision);
   clearTimeout(overlay._loadWatchdog);
@@ -5401,45 +5393,19 @@ function beginMailboxTransition(revision, label) {
   }, 22000);
   document.getElementById('mailbox-transition-account').textContent = label;
   overlay.hidden = false;
-  overlay.classList.remove('is-leaving');
-  document.getElementById('email-list')?.classList.remove('mailbox-entering');
-  // Restart the entrance when a second account is chosen before the first loads.
-  overlay.style.animation = 'none';
-  void overlay.offsetWidth;
-  overlay.style.animation = '';
   document.querySelector('.list-pane')?.setAttribute('aria-busy', 'true');
   const list = document.getElementById('email-list');
   overlay.style.top = `${list.offsetTop}px`;
   overlay.style.height = `${list.clientHeight}px`;
 }
 
-function finishMailboxTransition(revision, {immediate = false} = {}) {
+function finishMailboxTransition(revision) {
   const overlay = document.getElementById('mailbox-transition');
   if (!overlay || overlay.hidden || overlay.dataset.revision !== String(revision)) return;
-  renderFolderSyncHint();
   clearTimeout(overlay._loadWatchdog);
-  if (immediate) {
-    clearTimeout(mailboxTransitionTimer);
-    overlay.hidden = true;
-    overlay.classList.remove('is-leaving');
-    document.getElementById('email-list')?.classList.remove('mailbox-entering');
-    document.querySelector('.list-pane')?.removeAttribute('aria-busy');
-    return;
-  }
-  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const remaining = reducedMotion ? 0 : Math.max(0, 140 - (performance.now() - mailboxTransitionStartedAt));
-  mailboxTransitionTimer = setTimeout(() => {
-    if (overlay.dataset.revision !== String(revision)) return;
-    document.getElementById('email-list')?.classList.add('mailbox-entering');
-    overlay.classList.add('is-leaving');
-    mailboxTransitionTimer = setTimeout(() => {
-      if (overlay.dataset.revision !== String(revision)) return;
-      overlay.hidden = true;
-      overlay.classList.remove('is-leaving');
-      document.querySelector('.list-pane')?.removeAttribute('aria-busy');
-      setTimeout(() => document.getElementById('email-list')?.classList.remove('mailbox-entering'), 240);
-    }, reducedMotion ? 0 : 160);
-  }, remaining);
+  overlay.hidden = true;
+  document.querySelector('.list-pane')?.removeAttribute('aria-busy');
+  renderFolderSyncHint();
 }
 
 function applyInboxShortcutFilter(unread) {
@@ -6391,7 +6357,7 @@ function richEmailDocument(html, allowRemote = true, composePreview = false) {
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:${allowRemote ? ' http: https:' : ''}; style-src 'unsafe-inline'; font-src data:;">
     <style>
-      :root{color-scheme:light}*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;background:transparent;color:#252d29}
+      :root{color-scheme:light}*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;color:#252d29}
       body{padding:6px 4px 18px;font:15px/1.8 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;overflow-wrap:anywhere}
       img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}a{color:#28705a;text-decoration:none}
       [data-mailai-history-header]{margin:8px 0;padding:4px 0;font-size:13px}
@@ -6399,6 +6365,7 @@ function richEmailDocument(html, allowRemote = true, composePreview = false) {
       [data-mailai-history-header]>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
       [data-mailai-history-header]>div{padding:8px 0;overflow-wrap:anywhere}
       blockquote{margin:16px 0;padding-left:14px;border-left:3px solid #d9dfdb;color:#66736c}pre{white-space:pre-wrap}
+      html[data-mailai-original-paper]{background-color:white}
       html[data-mailai-theme="dark"]{color-scheme:dark;background:#1c2227}
       html[data-mailai-theme="dark"] body{color:#edf1f5;background:#1c2227!important}
       html[data-mailai-theme="dark"] body a{color:#8ddfb2}
@@ -6448,10 +6415,67 @@ function restoreRichEmailThemeOverrides(frame) {
   frame._mailThemeOverrides = [];
 }
 
+// Only treat artwork behind a substantial part of the letter as stationery.
+function richEmailStationery(frame, doc) {
+  if (frame._stationeryDocument === doc) return frame._stationerySurfaces;
+  const surfaces = [];
+  if (doc.body.querySelector) {
+    // Inspect sender styles before the dark reader covers a body background.
+    doc.documentElement.setAttribute('data-mailai-theme', 'light');
+    const wrappers = 'div,table,td,section,article,main,blockquote';
+    const selector = doc.body.querySelector('style') ? wrappers : '[background],[style*="background" i]';
+    let minimumText;
+    for (const node of [doc.body, ...doc.body.querySelectorAll(selector)]) {
+      if (node !== doc.body && !node.matches(wrappers)) continue;
+      const image = doc.defaultView.getComputedStyle(node).backgroundImage;
+      if (!image || image === 'none') continue;
+      minimumText ??= Math.max(1, doc.body.textContent.trim().length / 2);
+      if (node.textContent.trim().length >= minimumText) surfaces.push(node);
+    }
+  }
+  frame._stationeryDocument = doc;
+  frame._stationerySurfaces = surfaces;
+  return surfaces;
+}
+
+function updateStationeryControl(frame, visible) {
+  if (!visible && !frame._stationeryButton) return;
+  let button = frame._stationeryButton;
+  if (!button) {
+    const host = frame.parentElement;
+    const title = host?.previousElementSibling;
+    if (!host) return;
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'stationery-mode';
+    if (title?.matches('.section-title')) title.append(button);
+    else host.prepend(button);
+    button.addEventListener('click', () => {
+      frame._darkStationery = !frame._darkStationery;
+      applyRichEmailFrameTheme(frame);
+    });
+    frame._stationeryButton = button;
+  }
+  button.hidden = !visible;
+  mailaiBindUI(button, 'textContent', () => frame._darkStationery
+    ? (mailaiT('read.originalPaper') || '查看原始信纸')
+    : (mailaiT('read.darkPaper') || '深色阅读'));
+}
+
 function applyRichEmailFrameTheme(frame, theme = document.documentElement.dataset.theme) {
   const doc = frame.contentDocument;
   if (!doc?.body) return;
   restoreRichEmailThemeOverrides(frame);
+  const stationery = richEmailStationery(frame, doc);
+  updateStationeryControl(frame, theme === 'dark' && stationery.length > 0);
+  if (stationery.length && (theme !== 'dark' || !frame._darkStationery)) {
+    doc.documentElement.setAttribute('data-mailai-theme', 'light');
+    doc.documentElement.setAttribute('data-mailai-original-paper', '');
+    doc.getElementById('mailai-reader-theme')?.remove();
+    doc.getElementById('mailai-reward-theme')?.remove();
+    return;
+  }
+  doc.documentElement.removeAttribute?.('data-mailai-original-paper');
   doc.documentElement.setAttribute('data-mailai-theme', theme === 'dark' ? 'dark' : 'light');
   const basePalette = richEmailBasePalette(theme);
   // The frame shares the workspace paper, including when switched while mounted.
@@ -6483,6 +6507,7 @@ function applyRichEmailFrameTheme(frame, theme = document.documentElement.datase
     overrides.push({node, property, value:node.style.getPropertyValue(property), priority:node.style.getPropertyPriority(property)});
     node.style.setProperty(property, value, 'important');
   };
+  for (const surface of stationery) override(surface, 'background-image', 'none');
   const nodes = [doc.body, ...doc.body.querySelectorAll('*')].slice(0, 3000);
   // Convert light message surfaces together with their text. Inline important
   // backgrounds need inline overrides too; stylesheet rules alone lose to them.
@@ -6613,6 +6638,8 @@ function autoSizeRichEmailFrame(frame) {
     cancelAnimationFrame(queued);
     frame._contentResizeObserver?.disconnect();
     listeners.forEach(([node, event, callback]) => node.removeEventListener(event, callback));
+    frame._stationeryButton?.remove();
+    frame._stationeryButton = null;
     richEmailFrames.delete(frame);
     frame._disposeRichEmail = null;
   };
@@ -6772,10 +6799,14 @@ function updateMailAnalysisUI(id, accountId) {
   const result = document.querySelector('.security-result-trigger');
   if (result) {
     result.classList.toggle('is-analyzing', busy);
-    const risk = getRiskLabel(selectedEmailDetail.score, selectedEmailDetail.verdict, selectedEmailDetail);
-    mailaiBindUI(result.querySelector('b'), 'textContent', () => busy ? readingActionText(busyText) : risk.text);
+    const email = selectedEmailDetail;
+    const riskLabel = () => getRiskLabel(email.score, email.verdict, email);
+    mailaiBindUI(result.querySelector('b'), 'textContent', () => busy ? readingActionText(busyText) : riskLabel().text);
     const icon = result.querySelector('[data-mail-security-icon]');
-    if (icon) icon.textContent = busy ? '' : risk.class === 'muted' ? '…' : ['danger','warn'].includes(risk.class) ? '!' : '✓';
+    if (icon) {
+      const severity = riskLabel().class;
+      icon.textContent = busy ? '' : severity === 'muted' ? '…' : ['danger','warn'].includes(severity) ? '!' : '✓';
+    }
     const action = result.querySelector('[data-mail-analysis-action]');
     if (action) {
       action.hidden = busy;
@@ -7034,27 +7065,32 @@ function renderReadingPane(e) {
             <span class="phishing-alert-copy"><b>${mailaiT('read.alertTitle') || '高风险邮件，请先核实再操作'}</b><small>${mailaiT('read.alertHint') || '不要直接点击链接、回复敏感信息或打开可疑附件'}</small></span>
             <em>${mailaiT('read.alertAction') || '查看安全依据'} <span aria-hidden="true">→</span></em>
           </button>` : ''}
-        <div class="reading-heading-row">
-          <h2 class="reading-subject">${esc(String(e.subject ?? '').trim() || mailaiText('（无主题）'))}</h2>
-          <button type="button" class="security-result-trigger security-${risk.class} ${riskNeedsAttention ? 'needs-attention' : ''} ${risk.class === 'danger' && riskNeedsAttention ? 'risk-attention-intro' : ''}" title="${esc(e.verdict === 'unreviewed' ? readingActionText('read.analyze') : mailaiText('打开智能研判明细'))}" ${e.verdict === 'unreviewed' ? 'data-mail-analyze' : 'aria-expanded="false" onclick="toggleSecurityAnalysis()"'}>
-            <span aria-hidden="true" data-mail-security-icon>${risk.class === 'danger' || risk.class === 'warn' ? '!' : risk.class === 'muted' ? '…' : '✓'}</span>
-            <small data-i18n="read.securityResult">${mailaiT('read.securityResult') || '安全结果'}</small><b>${esc(risk.text)}</b>${e.verdict === 'unreviewed' ? `<i class="security-analysis-action" data-mail-analysis-action>${esc(readingActionText('read.analyze'))}</i>` : risk.class === 'muted' ? '' : `<em>${riskScore}</em>`}
-          </button>
-        </div>
-        <div class="reading-analysis-status" data-mail-analysis-status role="status" aria-live="polite" hidden><span data-mail-analysis-message></span><button type="button" class="btn-ghost" data-mail-analysis-refresh hidden>${esc(readingActionText('read.analysisRefresh'))}</button></div>
-        <div class="reading-meta">
-          <div class="meta-avatar" data-avatar-tone="${mailAvatarTone(e.from_name, e.from_addr)}">${esc((e.from_name || e.from_addr || '?').charAt(0).toUpperCase())}</div>
-          <div class="meta-fields">
-            <div class="meta-sender-row"><span class="meta-label" data-i18n="read.from">${mailaiT('read.from') || '发件人：'}</span>${renderSenderContact(e.from_name, e.from_addr)}</div>
-            ${renderMessageRecipients(e)}
+        <div class="reading-header-summary">
+          <div class="reading-heading-row">
+            <h2 class="reading-subject">${esc(String(e.subject ?? '').trim() || mailaiText('（无主题）'))}</h2>
+            <button type="button" class="security-result-trigger letterhead-score security-${risk.class} ${riskNeedsAttention ? 'needs-attention' : ''} ${risk.class === 'danger' && riskNeedsAttention ? 'risk-attention-intro' : ''}" title="${esc(e.verdict === 'unreviewed' ? readingActionText('read.analyze') : mailaiText('打开智能研判明细'))}" ${e.verdict === 'unreviewed' ? 'data-mail-analyze' : 'aria-expanded="false" onclick="toggleSecurityAnalysis()"'}>
+              <i class="letterhead-art" aria-hidden="true"></i>
+              <span aria-hidden="true" data-mail-security-icon>${risk.class === 'danger' || risk.class === 'warn' ? '!' : risk.class === 'muted' ? '…' : '✓'}</span>
+              <small class="security-caption" data-i18n="read.securityResult">${mailaiT('read.securityResult') || '安全结果'}</small>
+              ${risk.class === 'muted' ? '' : `<small class="score-caption" data-i18n="rules.riskScore">${mailaiT('rules.riskScore') || '风险分'}</small>`}
+              <b>${esc(risk.text)}</b>${e.verdict === 'unreviewed' ? `<i class="security-analysis-action" data-mail-analysis-action>${esc(readingActionText('read.analyze'))}</i>` : risk.class === 'muted' ? '' : `<em>${riskScore}</em>`}
+            </button>
           </div>
-          <div class="meta-badges">
-            <time class="reading-message-time" title="${esc(e.date || '')}"><span class="meta-label" data-i18n="read.time">${mailaiT('read.time') || '时间：'}</span><span class="reading-date-text">${fmtDate(e.date)}</span></time>
-            ${e.body_encoding_warning ? `<span class="tag" role="status">${esc(mailaiText('原始正文含无法还原的字符，请核对原件或联系发件人重新发送。'))}</span>` : ''}
-            ${e.is_local_archive ? `<span class="tag" title="此邮件仅保存在本机" data-i18n-title="ui.7bfc5091b329"><span>${e.status === 'inbox' ? mailaiText('仅本机 · 收件箱') : mailaiText('本地归档')}${e.folder?.startsWith('LOCAL_IMPORT/') ? ' · ' + esc(e.folder.slice('LOCAL_IMPORT/'.length)) : ''}</span></span>` : ''}
-            ${e.category ? `<span class="tag mail-category">${esc(mailCategoryLabel(e.category))}</span>` : ''}
-            ${e.priority ? `<span class="tag mail-priority tag-priority-${e.priority}">${esc(mailPriorityLabel(e.priority))}</span>` : ''}
-            <span data-reading-mail-tags>${window.mailaiMailTagChips?.(e, 2) || ''}</span>
+          <div class="reading-analysis-status" data-mail-analysis-status role="status" aria-live="polite" hidden><span data-mail-analysis-message></span><button type="button" class="btn-ghost" data-mail-analysis-refresh hidden>${esc(readingActionText('read.analysisRefresh'))}</button></div>
+          <div class="reading-meta">
+            <div class="meta-avatar" data-avatar-tone="${mailAvatarTone(e.from_name, e.from_addr)}">${esc((e.from_name || e.from_addr || '?').charAt(0).toUpperCase())}</div>
+            <div class="meta-fields">
+              <div class="meta-sender-row"><span class="meta-label" data-i18n="read.from">${mailaiT('read.from') || '发件人：'}</span>${renderSenderContact(e.from_name, e.from_addr)}</div>
+              ${renderMessageRecipients(e)}
+            </div>
+            <div class="meta-badges">
+              <time class="reading-message-time" title="${esc(e.date || '')}"><span class="meta-label" data-i18n="read.time">${mailaiT('read.time') || '时间：'}</span><span class="reading-date-text">${fmtDate(e.date)}</span></time>
+              ${e.body_encoding_warning ? `<span class="tag" role="status">${esc(mailaiText('原始正文含无法还原的字符，请核对原件或联系发件人重新发送。'))}</span>` : ''}
+              ${e.is_local_archive ? `<span class="tag" title="此邮件仅保存在本机" data-i18n-title="ui.7bfc5091b329"><span>${e.status === 'inbox' ? mailaiText('仅本机 · 收件箱') : mailaiText('本地归档')}${e.folder?.startsWith('LOCAL_IMPORT/') ? ' · ' + esc(e.folder.slice('LOCAL_IMPORT/'.length)) : ''}</span></span>` : ''}
+              ${e.category ? `<span class="tag mail-category">${esc(mailCategoryLabel(e.category))}</span>` : ''}
+              ${e.priority ? `<span class="tag mail-priority tag-priority-${e.priority}">${esc(mailPriorityLabel(e.priority))}</span>` : ''}
+              <span data-reading-mail-tags>${window.mailaiMailTagChips?.(e, 2) || ''}</span>
+            </div>
           </div>
         </div>
         <div class="reading-actions">
@@ -7066,8 +7102,8 @@ function renderReadingPane(e) {
       </div>
     </div>
 
-    <button type="button" class="security-flyout-backdrop hidden" aria-label="关闭智能研判明细" onclick="toggleSecurityAnalysis(false)" data-i18n-aria="ui.b98557168a2a"></button>
-    <aside id="security-analysis-panel" class="security-flyout hidden" aria-label="智能研判明细" tabindex="-1" data-i18n-aria="ui.221a2189fbae">
+    <button type="button" class="security-flyout-backdrop hidden" inert aria-label="关闭智能研判明细" onclick="toggleSecurityAnalysis(false)" data-i18n-aria="ui.b98557168a2a"></button>
+    <aside id="security-analysis-panel" class="security-flyout hidden" inert aria-label="智能研判明细" tabindex="-1" data-i18n-aria="ui.221a2189fbae">
       ${renderSecurityAnalysis(e)}
     </aside>
 
@@ -7114,49 +7150,6 @@ function renderReadingPane(e) {
   void resumeMailAnalysis(e.id, selectedEmailAccountId || activeMailAccount()?.id || '');
 }
 
-let securityAnalysisEmail = null;
-
-function refreshSecurityAnalysisLanguage() {
-  const panel = document.getElementById('security-analysis-panel');
-  if (!panel || !securityAnalysisEmail) return;
-  const grid = panel.querySelector('.security-analysis-grid');
-  const scrollTop = grid?.scrollTop || 0;
-  const focusSelector = 'button,a,[tabindex]';
-  const focusIndex = [...panel.querySelectorAll(focusSelector)].indexOf(document.activeElement);
-  // Rebuild only application-owned analysis UI from the original mail data.
-  // Keep the panel itself, its open state, and the message body/iframe intact.
-  panel.innerHTML = renderSecurityAnalysis(securityAnalysisEmail);
-  applyI18n(panel);
-  if (focusIndex >= 0) panel.querySelectorAll(focusSelector)[focusIndex]?.focus({preventScroll:true});
-  panel.querySelector('.security-analysis-grid').scrollTop = scrollTop;
-}
-
-function removeSecurityFlyout() {
-  securityAnalysisEmail = null;
-  document.body.classList.remove('security-flyout-open');
-  document.querySelectorAll('body > .security-flyout, body > .security-flyout-backdrop').forEach(element => element.remove());
-}
-
-function toggleSecurityAnalysis(forceOpen = null) {
-  const panel = document.getElementById('security-analysis-panel');
-  const backdrop = document.querySelector('.security-flyout-backdrop');
-  const trigger = document.querySelector('.security-result-trigger');
-  if (!panel || !backdrop || !trigger) return;
-  const opening = forceOpen === null ? panel.classList.contains('hidden') : Boolean(forceOpen);
-  panel.classList.toggle('hidden', !opening);
-  backdrop.classList.toggle('hidden', !opening);
-  trigger.setAttribute('aria-expanded', String(opening));
-  document.body.classList.toggle('security-flyout-open', opening);
-  if (opening) panel.focus();
-  else trigger.focus();
-}
-
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
-  const panel = document.getElementById('security-analysis-panel');
-  if (panel && !panel.classList.contains('hidden')) toggleSecurityAnalysis(false);
-});
-
 function renderSenderProfile(prof) {
   if (!prof || !prof.sender_key) return '';
   const parseArr = (v) => Array.isArray(v) ? v : (typeof v === 'string' ? JSON.parse(v) : []);
@@ -7187,11 +7180,6 @@ function renderCampaignInsight(campaign) {
     <div class="campaign-impact"><span><b>${campaign.phishing_count || 0}</b><small><span data-i18n="ui.b86adb183237">封高风险</span></small></span><span><b>${campaign.pending_count || 0}</b><small><span data-i18n="ui.bb677efb6f68">封待确认</span></small></span><span><b>${campaign.max_score || 0}</b><small><span data-i18n="ui.ac1996e787b9">最高风险分</span></small></span></div>
     <div class="campaign-samples">${samples.slice(0, 4).map(item => `<button type="button" onclick="openCampaignEmail(${Number(item.id)})"><span>${esc(item.subject || mailaiText('（无主题）'))}</span><small>${esc(item.from_addr || '')} · ${esc(fmtDate(item.date))}</small></button>`).join('')}</div>
   </div>`;
-}
-
-async function openCampaignEmail(emailId) {
-  toggleSecurityAnalysis(false);
-  await revealEmailFromSource(Number(emailId));
 }
 
 let correspondenceRevision = 0;

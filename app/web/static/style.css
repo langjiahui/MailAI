@@ -5231,7 +5231,7 @@ body.compose-open .mail-assistant {
 }
 .bulk-toolbar.busy button:disabled,
 .bulk-toolbar.busy select:disabled { opacity:.42; cursor:wait; }
-.list-pane:has(.bulk-toolbar.busy) .email-item.bulk-selected {
+.bulk-toolbar.busy ~ #email-list .email-item.bulk-selected {
   animation:bulkSelectionPulse 1.4s ease-in-out infinite;
 }
 @keyframes bulkProgressSpin { to { transform:rotate(360deg); } }
@@ -5240,7 +5240,7 @@ body.compose-open .mail-assistant {
 @media (prefers-reduced-motion: reduce) {
   .bulk-toolbar.busy::after,
   .bulk-toolbar.busy #bulk-count::before,
-  .list-pane:has(.bulk-toolbar.busy) .email-item.bulk-selected { animation:none; }
+  .bulk-toolbar.busy ~ #email-list .email-item.bulk-selected { animation:none; }
 }
 
 /* Windows WebView2 performance profile: keep rounded hierarchy, remove costly
@@ -5275,7 +5275,7 @@ html.windows-performance .mail-companion * {
   animation:none !important;
   transition:none !important;
 }
-html.windows-performance .list-pane:has(.bulk-toolbar.busy) .email-item.bulk-selected {
+html.windows-performance .bulk-toolbar.busy ~ #email-list .email-item.bulk-selected {
   animation:none !important;
   filter:none !important;
 }

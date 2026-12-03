@@ -167,20 +167,33 @@
 .security-flyout { animation:none; }
 dialog[open] { animation:menuReveal 180ms ease-out; }
 
+/* Keep the evidence sheet mounted until its exit and the scrim have settled. */
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-ui-motion-paused]) .security-flyout {
+    transition:transform 230ms cubic-bezier(.2,.75,.25,1), opacity 200ms ease-out;
+  }
+  :root:not([data-ui-motion-paused]) .security-flyout[inert] {
+    transition:transform 170ms ease-in, opacity 170ms ease-in;
+  }
+  :root:not([data-ui-motion-paused]) .security-flyout-backdrop { transition:opacity 170ms ease; }
+}
+.security-flyout[inert] { transform:translateX(32px); }
+.security-flyout[inert], .security-flyout-backdrop[inert] { opacity:0; pointer-events:none; }
+
 @supports (transition-behavior:allow-discrete) {
   :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
-      #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight,.security-flyout,.security-flyout-backdrop) {
+      #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight) {
     opacity:1;
     transition:opacity 160ms ease-out, display 160ms allow-discrete;
   }
   :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
-      #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight,.security-flyout,.security-flyout-backdrop).hidden {
+      #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight).hidden {
     opacity:0;
     pointer-events:none;
   }
   @starting-style {
     :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
-        #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight,.security-flyout,.security-flyout-backdrop):not(.hidden) { opacity:0; }
+        #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight):not(.hidden) { opacity:0; }
   }
 }
 
@@ -251,13 +264,7 @@ dialog[open][data-dialog-exit], dialog[open][data-dialog-exit]::backdrop {
   }
 }
 
-/* A single quiet transition for message selection; internal refreshes stay still. */
-#reading-content.reading-pending { opacity:.45; transition:opacity 120ms ease-out; }
-#reading-content.reading-pending,
 #reading-content[inert] { pointer-events:none; }
-@media(prefers-reduced-motion:reduce) {
- #reading-content.reading-pending { opacity:1; transition:none; }
-}
 
 /* New work surfaces enter as a single unit, including wizard step changes. */
 .productivity-dialog[open] > .productivity-body,
@@ -319,6 +326,6 @@ button.motion-working::after {
 }
 
 :root[data-ui-motion-paused] :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,
-  .task-center-backdrop,#compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight,.security-flyout,.security-flyout-backdrop) {
+  .task-center-backdrop,#compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight) {
   transition:none;
 }
