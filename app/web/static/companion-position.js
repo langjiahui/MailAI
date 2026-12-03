@@ -5,6 +5,12 @@
   const key='mailai-companion-position-v1';
   let preferred=null,drag=null,suppressClick=false,settleTimer=0,snapAnimations=[],releaseAnimations=[],releaseTimer=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const art=orb.querySelector('.companion-art');
+  const visitArea=document.createElement('span');
+  visitArea.className='companion-visit-area';
+  visitArea.setAttribute('aria-hidden','true');
+  orb.prepend(visitArea);
+  let visitTimer=0;
   const contact=document.createElement('span');contact.className='companion-edge-contact';contact.setAttribute('aria-hidden','true');root.append(contact);
   const poseNodes=[...orb.querySelectorAll('.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail')];
   let noticeFrame = 0;
@@ -23,7 +29,8 @@
     });
     if (!notices.length) return;
 
-    const {scale, box} = geometry();
+    const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    const box = (root.dataset.petVisit ? visitArea : orb).getBoundingClientRect();
     const margin = 12;
     const gap = 12 * scale;
     const topLimit = Math.max(margin, (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + 8);
@@ -59,7 +66,10 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const resize = new ResizeObserver(scheduleNotices);
-    const visibility = new MutationObserver(scheduleNotices);
+    const visibility = new MutationObserver(()=>{
+      if(document.body.classList.contains('assistant-visible'))resetVisit();
+      scheduleNotices();
+    });
     for (const selector of ['#assistant-nudge', '#companion-update', '#reading-assistant-tip',
       '.companion-life-bubble', '#companion-caption', '#toast', '#workspace-notice']) {
       const notice = document.querySelector(selector);
@@ -85,9 +95,63 @@
     root.classList.remove('companion-releasing');
   };
   const canAnimate=()=>!reduced.matches && !document.body.classList.contains('companion-still');
+  function resetVisit() {
+    clearTimeout(visitTimer);
+    if(!root.dataset.petVisit)return;
+    delete root.dataset.petVisit;
+    orb.style.removeProperty('--visit-x');
+    orb.style.removeProperty('--visit-y');
+    scheduleNotices();
+  }
+  function startVisit() {
+    if(drag || !root.dataset.petDock || document.hidden || document.body.matches('.assistant-visible,.companion-paused') ||
+       snapAnimations.length)return;
+    if(!root.dataset.petVisit) {
+      const {box,scale}=geometry(),edge=root.dataset.petDock;
+      const side=edge==='left' || edge==='right';
+      const x=side ? (edge==='left'?1:-1)*box.width*.55 : (box.left<innerWidth/2?1:-1)*8*scale;
+      const y=side ? (box.top<innerHeight/2?1:-1)*8*scale : (edge==='top'?1:-1)*box.height*.55;
+      const bounds=art.getBoundingClientRect();
+      const inside=(delta,start,end,limit)=>Math.max(4-start,Math.min(delta,limit-end-4))/scale;
+      const dx=inside(x,bounds.left,bounds.right,innerWidth);
+      const dy=inside(y,bounds.top,bounds.bottom,innerHeight);
+      orb.style.setProperty('--visit-x',dx+'px');
+      orb.style.setProperty('--visit-y',dy+'px');
+      // Include the artwork's overhang as well as the stationary button.
+      const gap=value=>Math.min(0,value/scale)+'px';
+      visitArea.style.inset=[
+        gap(bounds.top+dy*scale-box.top),gap(box.right-bounds.right-dx*scale),
+        gap(box.bottom-bounds.bottom-dy*scale),gap(bounds.left+dx*scale-box.left)
+      ].join(' ');
+    }
+    root.dataset.petVisit='out';
+    scheduleNotices();
+  }
+  orb.addEventListener('pointerenter',event=>{
+    if(event.pointerType!=='mouse' || event.buttons)return;
+    clearTimeout(visitTimer);
+    if(root.dataset.petVisit)startVisit();
+    else visitTimer=setTimeout(startVisit,90);
+  });
+  orb.addEventListener('pointerleave',()=>{
+    clearTimeout(visitTimer);
+    if(!root.dataset.petVisit)return;
+    visitTimer=setTimeout(()=>{
+      root.dataset.petVisit='return';
+      if(canAnimate())visitTimer=setTimeout(resetVisit,450);
+      else resetVisit();
+    },500);
+  });
   const undock=()=>{
-    const edge=root.dataset.petDock;
+    const edge=root.dataset.petVisit==='out'?null:root.dataset.petDock;
     const from=poseNodes.map(n=>getComputedStyle(n).transform);
+    if(root.dataset.petVisit) {
+      const before=art.getBoundingClientRect();
+      resetVisit();
+      const after=art.getBoundingClientRect();
+      drag.left+=before.left-after.left;
+      drag.top+=before.top-after.top;
+    }
     stopSnap();stopRelease();root.classList.add('companion-dock-measuring');
     delete root.dataset.petDock;document.body.classList.add('companion-dragging');
     const to=poseNodes.map(n=>getComputedStyle(n).transform);
@@ -146,6 +210,7 @@
     return {version:1,x:g.spanX?Math.max(0,Math.min(1,(x-g.minX)/g.spanX)):0,y:g.spanY?Math.max(0,Math.min(1,(y-g.minY)/g.spanY)):0};
   };
   const restore=(animate=false)=>{
+    resetVisit();
     const from=orb.getBoundingClientRect();
     const fromPoses=poseNodes.map(n=>getComputedStyle(n).transform);
     const wingNodes=[orb.querySelector('.companion-edge-grip'),orb.querySelector('.companion-rest-wing')];
@@ -227,6 +292,7 @@
   orb.addEventListener('pointerdown',event=>{
     if(event.button!==0 || !event.isPrimary || drag || document.body.classList.contains('assistant-visible'))return;
     suppressClick=false;
+    clearTimeout(visitTimer);
     const box=orb.getBoundingClientRect();
     if(snapAnimations.length) {
       const scale=geometry().scale;stopSnap();
@@ -253,14 +319,16 @@
   // Capture phase precedes the existing click-to-open handler. A drag never
   // opens the assistant, while mouse clicks and keyboard activation still do.
   orb.addEventListener('click',event=>{
+    resetVisit();
     if(suppressClick && event.detail!==0) {event.preventDefault();event.stopImmediatePropagation();suppressClick=false;}
   },true);
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && drag) {event.preventDefault();event.stopPropagation();finish(false);}
   },true);
-  window.addEventListener('blur',()=>{finish(false);if(snapAnimations.length || releaseAnimations.length)restore();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){finish(false);if(snapAnimations.length || releaseAnimations.length)restore();}});
-  document.addEventListener('mailai:foreground-changed',event=>{if(event.detail?.visible===false){finish(false);if(snapAnimations.length || releaseAnimations.length)restore();}});
+  const suspend=()=>{resetVisit();finish(false);if(snapAnimations.length || releaseAnimations.length)restore();};
+  window.addEventListener('blur',suspend);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
+  document.addEventListener('mailai:foreground-changed',event=>{if(event.detail?.visible===false)suspend();});
   window.addEventListener('resize',()=>{finish(false);restore();});
   // A font-scale change updates CSS zoom without a window resize. The button
   // observer adjusts placement only when its rendered size changes.

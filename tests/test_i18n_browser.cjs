@@ -61,7 +61,17 @@ const han=/[\u3400-\u9fff]/;
     await summaryAction.waitFor({state:'attached'});
     const originalSummaryAction=await summaryAction.elementHandle();
     assert.equal((await summaryAction.textContent()).trim(),'总结邮件');
+    const verdict=page.locator('.security-result-trigger>b');
+    const originalVerdict=await verdict.textContent();
+    const subject=await page.locator('.reading-subject').textContent();
     await page.evaluate(()=>setI18nLanguage('en'));
+    assert(!han.test(await verdict.textContent()),'The selected message verdict follows the language change');
+    await page.locator('#email-list .email-item').first().waitFor({state:'attached'});
+    for(const selector of ['.group-title','.group-count','.risk-badge','.mail-category','.mail-priority']){
+      const labels=await page.locator('#email-list '+selector).allTextContents();
+      assert(labels.length && labels.every(text=>!han.test(text)),selector+' in the cached inbox must switch to English');
+    }
+    assert.equal(await page.locator('.reading-subject').textContent(),subject);
     for(const width of [1100,2200,1100]) {
       await page.setViewportSize({width,height:1000});
       await page.waitForTimeout(100);
@@ -76,6 +86,7 @@ const han=/[\u3400-\u9fff]/;
     }
     await page.evaluate(()=>setI18nLanguage('zh-CN'));
     assert.equal((await summaryAction.textContent()).trim(),'总结邮件');
+    assert.equal(await verdict.textContent(),originalVerdict);
     await page.evaluate(()=>setI18nLanguage('en'));
     assert.equal((await summaryAction.textContent()).trim(),'Summarize');
     await page.setViewportSize({width:1440,height:1000});

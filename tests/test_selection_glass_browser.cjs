@@ -53,7 +53,6 @@ const {chromium,webkit} = require('playwright');
       animation.currentTime = animation.effect.getTiming().duration * .56;
       const ratio = plate.getBoundingClientRect().height /
         document.querySelector('#email-list .email-item.selected').getBoundingClientRect().height;
-      animation.play();
       return ratio;
     });
     assert(stretch > 1.05, 'the moving plate should stretch in its travel direction');
@@ -61,6 +60,14 @@ const {chromium,webkit} = require('playwright');
     await page.waitForTimeout(55);
     assert.equal(await page.locator('#email-list .selection-glass-plate').evaluate(node => node.getAnimations().length),
       1, 'unrelated row updates must not cancel the slide');
+    // A new click during the paused slide must land at the new row on the next paint.
+    const interrupted = await page.evaluate(async () => {
+      document.querySelectorAll('#email-list .email-item').forEach(row => row.classList.toggle('selected'));
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return document.querySelector('#email-list .selection-glass-plate').getAnimations().length;
+    });
+    assert.equal(interrupted, 0, 'a rapid reversal must not queue another slide');
+    await aligned('#email-list .selection-glass-plate','#email-list .email-item.selected');
     await page.waitForTimeout(360);
     await aligned('.sidebar .selection-glass-plate','.sidebar .nav-item.active');
     await aligned('#email-list .selection-glass-plate','#email-list .email-item.selected');

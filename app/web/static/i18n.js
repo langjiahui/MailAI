@@ -361,6 +361,8 @@ const I18N_MESSAGES = {
     'sig.imageScale': 'Original size',
     'sig.imageWidth': 'Width',
     'sig.imageSizeHint': 'Height adjusts automatically to preserve the image ratio. Click the image to resize it again.',
+    'read.originalPaper': 'View original stationery',
+    'read.darkPaper': 'Dark reading',
     'read.copyImage': 'Copy image',
     'read.imageCopied': 'Image copied. Paste it into a signature or elsewhere.',
     'sig.makeDefault': 'Set as default signature',
@@ -1535,9 +1537,12 @@ function i18nApply(node, slot, key, dict, read, write) {
 function applyI18n(root) {
   const lang = currentI18nLanguage();
   const dict = I18N_MESSAGES[lang] || {};
-  document.documentElement.lang = lang;
+  // Reassigning lang, even to the same value, invalidates inherited language
+  // styles across the document every time a translated fragment is inserted.
+  if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
   if (applyI18n._originalTitle === undefined) applyI18n._originalTitle = document.title;
-  document.title = dict['app.title'] || applyI18n._originalTitle;
+  const title = dict['app.title'] || applyI18n._originalTitle;
+  if (document.title !== title) document.title = title;
   const scope = root && root.querySelectorAll ? root : document;
   const select = selector => [...(scope.matches?.(selector) ? [scope] : []), ...scope.querySelectorAll(selector)];
   select('[data-i18n]').forEach(node => {

@@ -231,6 +231,16 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    const stage=dialog.locator('.pet-showcase');
    for(const route of ['ranger','nature']) {
     await stage.locator(`[data-pet-preview-style="${route}"]`).click();
+    assert.equal(await stage.getAttribute('data-habitat'),route==='ranger'?'pool':'bank');
+    // Even paused growth has a living stage. A delivery takes control of the
+    // same dressed character, then yields back to a quiet habitat gesture.
+    await page.waitForFunction(route=>{
+     const svg=document.querySelector('.pet-showcase .pet-hero .mail-companion');
+     return svg.dataset.motionKind==='ambient' && svg.dataset.motionClip===(route==='ranger'?'finDrift':'breathe');
+    },route);
+    await stage.locator('[data-pet-set-action]').click();
+    await page.waitForFunction(()=>/Post/.test(document.querySelector('.pet-showcase .mail-companion').dataset.motionClip));
+    await page.waitForFunction(()=>document.querySelector('.pet-showcase .mail-companion').dataset.motionKind==='ambient');
     assert.equal(await stage.locator('.companion-ranger-only').first().evaluate(node=>getComputedStyle(node).display!=='none'),route==='ranger');
    }
    await stage.locator('[data-pet-studio-scale]').click();

@@ -1,6 +1,7 @@
 // Isolated growth fixture: palette changes must never rewrite outgoing signatures.
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
+const {reducedMotion}=require('./helpers/media.cjs');
 (async()=>{
  const browser=await(process.env.MAILAI_BROWSER==='webkit'?webkit:chromium).launch({headless:true});
  try{
@@ -60,6 +61,32 @@ const {chromium,webkit}=require('playwright');
   await page.evaluate(()=>{toggleSecurityAnalysis(false);setI18nLanguage('zh-CN');toggleSecurityAnalysis(true)});
   assert.equal(await page.locator('#security-analysis-panel h3').textContent(),'安全结果与证据','Closed panels refresh before reopening');
   await page.evaluate(()=>toggleSecurityAnalysis(false));
+  const sheet=page.locator('#security-analysis-panel');
+  assert(await sheet.isHidden(),'Reduced motion closes the evidence immediately');
+  await reducedMotion(page,'no-preference');
+  const transitions=await sheet.evaluate(async panel=>{
+   const backdrop=document.querySelector('.security-flyout-backdrop');
+   const trigger=document.querySelector('.security-result-trigger');
+   const snapshot=()=>[panel,backdrop].map(n=>n.getAnimations().map(a=>a.transitionProperty).sort());
+   trigger.click();
+   const opening=snapshot();
+   await Promise.all(panel.getAnimations().map(a=>a.finished));
+   panel.querySelector('[data-dialog-close]').click();
+   const closing=snapshot();
+   const exiting=panel.inert && backdrop.inert && !panel.classList.contains('hidden');
+   trigger.click();
+   await Promise.allSettled(panel.getAnimations().map(a=>a.finished));
+   return {opening,closing,exiting,reopened:!panel.inert && !panel.classList.contains('hidden')};
+  });
+  const expected=[['opacity','transform'],['opacity']];
+  assert.deepEqual(transitions,{opening:expected,closing:expected,exiting:true,reopened:true});
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({state:'hidden'});
+  assert(await page.locator('.security-result-trigger').evaluate(n=>n===document.activeElement));
+  await page.locator('.security-result-trigger').click();
+  await page.locator('.security-flyout-backdrop').click({position:{x:10,y:20}});
+  await sheet.waitFor({state:'hidden'});
+  await reducedMotion(page,'reduce');
   await page.evaluate(async()=>{for(const item of ['theme_monochrome','theme_baowu'])await api('/api/companion/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item,token:crypto.randomUUID()})});await mailaiPet.refresh();setI18nLanguage('zh-CN');});
   async function contrast(selector){
    const values=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>{

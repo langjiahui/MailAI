@@ -383,6 +383,49 @@ const {auditMailCardEdges}=require('./helpers/mail-card-edges.cjs');
     }
     await page.mouse.move(2,2);
     await setView('cards');
+    await page.locator('[data-account-action="unified"]').click();
+    await page.waitForFunction(()=>unifiedMailbox && allEmails[0]?._account_id && !document.querySelector('.list-pane[aria-busy="true"]'));
+    const owners = await page.evaluate(()=>[activeMailAccount().id,_systemConfig.accounts.find(a=>!a.active).id]);
+    const rowFor = owner => page.locator(`#email-list .email-item[data-id="3"][data-account-id="${owner}"]`);
+    await rowFor(owners[0]).click();
+    await page.waitForFunction(owner=>selectedEmailAccountId===owner && selectedEmailDetail?.id===3,owners[0]);
+    let releaseActivation;
+    const activation = new Promise(resolve=>{releaseActivation=resolve;});
+    await page.route('**/api/system/mail/preferred', async route=>{await activation;await route.continue();});
+    try {
+      const other = rowFor(owners[1]);
+      await other.click();
+      assert.equal(await other.getAttribute('aria-current'),'true','Cross-account feedback precedes activation');
+      const continuity = await page.evaluate(()=>{
+        const list = document.getElementById('email-list');
+        const target = list.querySelector('.email-item.selected');
+        const plate = list.querySelector('.selection-glass-plate');
+        const mail = allEmails.find(item=>String(item.id)===target.dataset.id && item._account_id===target.dataset.accountId);
+        const savedRead = mail.is_read;
+        mail.is_read = 1;
+        applyFilters({silent:true,paged:true});
+        const becameRead = target.dataset.readState==='read' && !target.querySelector('.unread-marker');
+        mail.is_read = 0;
+        applyFilters({silent:true,paged:true});
+        const stable = target===list.querySelector('.email-item.selected') && target.dataset.readState==='unread' && !!target.querySelector('.unread-marker');
+        mail.is_read = savedRead;
+        const summary = mail.summary;
+        mail.summary = 'Updated fixture preview';
+        applyFilters({silent:true,paged:true});
+        const row = list.querySelector('.email-item.selected');
+        mail.summary = summary;
+        applyFilters({silent:true,paged:true});
+        return {owner:row?.dataset.accountId, id:row?.dataset.id, becameRead, stable, refreshed:row!==target,
+          samePlate:!!plate && plate===list.querySelector('.selection-glass-plate')};
+      });
+      assert.deepEqual(continuity,{owner:owners[1], id:'3', becameRead:true, stable:true, refreshed:true, samePlate:true});
+      // Reverse the selection with the keyboard while the first activation is still pending.
+      await rowFor(owners[0]).focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await rowFor(owners[0]).getAttribute('aria-current'),'true');
+    } finally {releaseActivation();}
+    await page.waitForFunction(owner=>!pendingUnifiedRead && activeMailAccount().id===owner &&
+      selectedEmailDetail?.id===3 && selectedEmailAccountId===owner,owners[0]);
     assert.deepEqual(errors,[]);
     console.log('PASS mail views: sender identity, safe avatars, concise dates, compact attachments, 72 card layouts with theme contrast, settings, shared selection/reading, sorting, keyboard, reload and 120 table layouts, and hover in all six palettes');
   } finally {await browser.close();}

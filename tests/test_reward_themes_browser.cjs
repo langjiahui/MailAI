@@ -6,7 +6,7 @@ const {chromium,webkit} = require('playwright');
 (async()=>{
   const browser = await (process.env.MAILAI_BROWSER==='webkit'?webkit:chromium).launch({headless:true});
   try {
-    const context = await browser.newContext({viewport:{width:1440,height:960}});
+    const context = await browser.newContext({viewport:{width:1440,height:960},timezoneId:'Asia/Shanghai'});
     const page = await context.newPage(), errors = [];
     page.on('pageerror',error=>errors.push(error.message));
     await page.goto(process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18795/');
@@ -282,18 +282,54 @@ const {chromium,webkit} = require('playwright');
     assert.match(await page.locator('#compose-subject').evaluate(n => getComputedStyle(n).fontFamily), /Songti/);
     await page.locator('#compose-subject').click();
     assert.equal(await page.locator('[data-paper-press]').count(), 0, 'Typing fields stay quiet');
-    await page.keyboard.press('Escape');
+    await page.locator('#btn-close-compose').click();
+    await page.locator('#compose-modal').waitFor({state:'hidden'});
     assert.equal(await page.locator('#reading-pane').evaluate(n => getComputedStyle(n).borderImageSource), 'none');
-    const hasLetterhead = () => subject.evaluate(n => getComputedStyle(n,'::after').maskImage.includes('letterhead-hills.svg'));
+    const score = page.locator('#reading-content .security-result-trigger');
+    const art = score.locator('.letterhead-art');
+    const hasLetterhead = () => art.evaluate(n => n.getBoundingClientRect().width > 0 && getComputedStyle(n,'::after').maskImage.includes('letterhead-score-hills.svg'));
+    assert.equal(await subject.evaluate(n => getComputedStyle(n,'::after').content), 'none', 'The subject no longer reserves a decoration row');
+    const savedTheme = await page.evaluate(() => ({theme:document.documentElement.dataset.rewardTheme, mode:document.documentElement.dataset.theme}));
+    for (const theme of ['', 'theme_monochrome', 'theme_baowu']) {
+      for (const mode of ['light', 'dark']) {
+        await page.evaluate(({theme, mode}) => {
+          if (theme) document.documentElement.dataset.rewardTheme = theme;
+          else delete document.documentElement.dataset.rewardTheme;
+          applyTheme(mode);
+        }, {theme, mode});
+        for (const width of [1440,390,320]) {
+          await page.setViewportSize({width,height:960});
+          const result = await score.evaluate(button => {
+            const style = getComputedStyle(button), hills = button.querySelector('.letterhead-art').getBoundingClientRect();
+            const verdict = button.querySelector('b').getBoundingClientRect(), bounds = button.getBoundingClientRect();
+            const title = document.querySelector('#reading-content .reading-subject').getBoundingClientRect();
+            return {clear:hills.width > 15 && hills.right <= verdict.left + 1 &&
+              (title.right <= bounds.left + 1 || title.bottom <= bounds.top + 1),
+              fits:button.scrollWidth <= button.clientWidth + 1 && bounds.right <= innerWidth + 1,
+              fill:style.backgroundColor, edge:style.borderLeftWidth, shadow:style.boxShadow};
+          });
+          assert.deepEqual(result,{clear:true,fits:true,fill:'rgba(0, 0, 0, 0)',edge:'0px',shadow:'none'},JSON.stringify({theme,mode,width,result}));
+        }
+      }
+    }
+    await page.setViewportSize({width:1440,height:960});
+    await page.evaluate(({theme,mode}) => {
+      if (theme) document.documentElement.dataset.rewardTheme = theme;
+      else delete document.documentElement.dataset.rewardTheme;
+      applyTheme(mode);
+    },savedTheme);
+    await score.click();
+    await page.locator('#security-analysis-panel').waitFor({state:'visible'});
+    await page.keyboard.press('Escape');
     assert(await hasLetterhead());
     const readSun = locator => locator.evaluate(node => {
       const style = getComputedStyle(node,'::after');
       return ['x','y','opacity'].map(part => parseFloat(style.getPropertyValue('--letterhead-sun-'+part)));
     });
     const showSunAt = async hour => {
-      await page.clock.setFixedTime(new Date(2026,5,15,hour));
+      await page.clock.setFixedTime(new Date(Date.UTC(2026,5,15,hour - 8)));
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      return readSun(subject);
+      return readSun(art);
     };
     const actualTime = new Date();
     const morningSun = await showSunAt(7);
@@ -304,6 +340,35 @@ const {chromium,webkit} = require('playwright');
     assert(noonSun[1] < morningSun[1] && noonSun[1] < eveningSun[1], 'It is highest at noon');
     assert(morningSun[2] > 0 && noonSun[2] > 0 && eveningSun[2] > 0);
     assert.equal(nightSun[2], 0);
+    // HKO December 2026 almanac, sampled at 21:00 Beijing time on each date.
+    // Read the rendered SVG, including which side of the disk is illuminated.
+    async function moonAt(day) {
+      await page.clock.setFixedTime(new Date(Date.UTC(2026,11,day,13)));
+      return art.evaluate(async node => {
+        window.dispatchEvent(new Event('focus'));
+        const sky = getComputedStyle(node,'::before');
+        const image = new Image();
+        image.src = sky.maskImage.match(/^url\(["']?(.*?)["']?\)$/)[1];
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image,0,0,64,64);
+        const pixels = ctx.getImageData(0,0,64,64).data;
+        let left = 0, right = 0;
+        for (let i=0; i<64*64; i++) {
+          if (i%64 < 32) left += pixels[i*4+3];
+          else right += pixels[i*4+3];
+        }
+        return {fraction:(left+right)/(255*Math.PI*32*32), left, right, opacity:sky.opacity};
+      });
+    }
+    const newMoon = await moonAt(9), firstQuarter = await moonAt(17);
+    const fullMoon = await moonAt(24), lastQuarter = await moonAt(31);
+    assert.equal(fullMoon.opacity,'1');
+    assert(newMoon.fraction < .03 && fullMoon.fraction > .98);
+    assert(firstQuarter.fraction > .43 && firstQuarter.fraction < .60 && firstQuarter.right > firstQuarter.left);
+    assert(lastQuarter.fraction > .36 && lastQuarter.fraction < .53 && lastQuarter.left > lastQuarter.right);
     assert(await hasLetterhead(), 'The mountain and water remain visible at night');
     assert.equal(await subject.evaluate(n => getComputedStyle(n).fontWeight), '500');
     await page.setViewportSize({width:390,height:844});
@@ -312,7 +377,7 @@ const {chromium,webkit} = require('playwright');
       for (const colorScheme of ['light','dark']) {
         await page.emulateMedia({forcedColors:'active',colorScheme});
         assert(await hasLetterhead());
-        assert(await subject.evaluate(node => {
+        assert(await art.evaluate(node => {
           const canvas = document.createElement('span');
           canvas.style.backgroundColor = 'Canvas';
           document.body.append(canvas);
@@ -325,7 +390,7 @@ const {chromium,webkit} = require('playwright');
     }
     await page.evaluate(() => mailaiPet.openThemes());
     await dialog.locator('[data-pet-decor="stamp_edge"]').click();
-    const mountainSample = dialog.locator('.pet-decor-letter h4');
+    const mountainSample = dialog.locator('.pet-decor-letter .letterhead-art');
     assert.deepEqual(await readSun(mountainSample), nightSun, 'The sample shares the reader clock');
     const updatedSun = await showSunAt(12);
     assert.deepEqual(await readSun(mountainSample), updatedSun);

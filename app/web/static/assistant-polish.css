@@ -1,24 +1,58 @@
 /* One quiet assistant surface, with compact tools and a single composer. */
 html[data-theme] body #assistant-panel {
+ --assistant-tool-size:32px;
  background:var(--desk-surface)!important; border-color:var(--desk-line)!important;
  border-radius:16px; box-shadow:0 12px 36px #00000012!important;
 }
 html[data-theme] body #assistant-panel .assistant-head {
- min-height:56px; padding:10px 14px; gap:8px; flex-shrink:0;
+ min-height:56px; padding:6px 16px; gap:8px; flex-shrink:0;
  background:transparent!important; border-bottom:0;
 }
+html[data-theme] body #assistant-panel .assistant-title {
+ display:flex; align-items:center; gap:6px;
+}
+html[data-theme] body #assistant-panel .assistant-title h2 {
+ color:var(--desk-ink); font-size:16px;
+}
 html[data-theme] body #assistant-panel .assistant-head .assistant-mini {
- width:48px; height:44px; flex:0 0 48px;
+ width:40px; height:40px; flex:0 0 40px;
  overflow:visible;
 }
 /* Exactly one portrait: the welcome stage yields to the compact header in chat/briefing. */
 #assistant-panel:not(.secretary-show-briefing):has(.assistant-welcome) .assistant-head .assistant-mini { display:none; }
-#assistant-panel .assistant-title .eyebrow { display:none; }
-#assistant-panel .assistant-title h2 { font-size:15px; }
-#assistant-panel .assistant-head-actions { gap:2px; }
+#assistant-panel .assistant-navigation {
+ display:flex; flex:none; align-items:center; justify-content:space-between; gap:6px 12px;
+ flex-wrap:wrap; padding:0 16px; margin-bottom:6px;
+}
+#assistant-history-panel:not(.hidden) ~ .assistant-navigation { visibility:hidden; }
+#assistant-panel .assistant-space-entry {
+ display:flex; flex:none; align-items:center; gap:8px; min-height:32px;
+ margin-inline-start:auto; padding:4px 12px;
+ border:1px solid var(--desk-line); border-radius:999px;
+ background:var(--desk-muted-surface); color:var(--desk-ink);
+ font:inherit; font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer;
+}
+#assistant-panel .assistant-space-entry::after {
+ content:""; width:5px; height:5px; margin-inline-end:2px;
+ border:solid var(--desk-muted); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg);
+}
+#assistant-panel .assistant-space-entry:hover { background:var(--desk-hover); }
+#assistant-panel .assistant-space-entry:active { background:var(--desk-selected); }
+#assistant-panel :is(.assistant-space-entry,.assistant-head-actions > button):focus-visible {
+ outline:2px solid var(--desk-accent); outline-offset:2px;
+}
+#assistant-panel .assistant-head-actions { flex:none; gap:2px; }
 html[data-theme] body #assistant-panel .assistant-head-actions button {
- width:30px; height:30px; min-width:30px; min-height:30px; padding:0; border:0;
+ width:var(--assistant-tool-size); height:var(--assistant-tool-size);
+ min-width:var(--assistant-tool-size); min-height:var(--assistant-tool-size); padding:0; border:0;
  background:transparent!important; color:var(--desk-muted)!important; box-shadow:none!important;
+}
+@layer dialog-close-controls {
+ #assistant-close {
+  flex-basis:var(--assistant-tool-size)!important;
+  width:var(--assistant-tool-size)!important; height:var(--assistant-tool-size)!important;
+  min-width:var(--assistant-tool-size)!important; min-height:var(--assistant-tool-size)!important;
+ }
 }
 html[data-theme] body #assistant-panel :is(.assistant-head-actions button,#assistant-reading-back):hover {
  background:var(--desk-selected)!important; color:var(--desk-ink)!important;
@@ -35,9 +69,6 @@ html[data-theme] body #assistant-panel #assistant-add-image:is(:hover,:focus-vis
 }
 html[data-theme] body #assistant-panel #assistant-add-image:active { background:var(--desk-selected); }
 html[data-theme] body #assistant-panel #assistant-add-image:focus-visible { outline:2px solid var(--desk-accent); outline-offset:2px; }
-html[data-theme] body #assistant-panel .secretary-tabs {
- gap:20px; padding:0 20px; border:0; flex-shrink:0;
-}
 html[data-theme] body #assistant-panel .secretary-tabs button {
  min-height:36px; padding:5px 1px 8px; border:0; border-radius:0;
  background:transparent!important; color:var(--desk-muted)!important; box-shadow:none!important;
@@ -175,10 +206,14 @@ html.integrated-workspace body:is(.assistant-split,.assistant-docked) #assistant
 @media(min-width:1025px) {
  html.integrated-workspace body.assistant-home #assistant-panel { border-top-left-radius:20px!important; }
 }
+@media(max-width:760px) {
+ html[data-theme] body #assistant-panel { --assistant-tool-size:44px; }
+}
 @media(max-width:520px) {
  #assistant-panel .assistant-messages { padding-inline:14px; }
  #assistant-panel .assistant-welcome { margin-top:2px; }
  #assistant-panel .assistant-welcome-portrait { width:124px; height:108px; margin-bottom:8px; }
  html[data-theme] body #assistant-panel .assistant-head { padding-inline:10px; gap:6px; }
+ #assistant-panel .assistant-navigation { padding-inline:10px; }
  html[data-theme] body #assistant-panel #assistant-reading-back { max-width:78px; }
 }

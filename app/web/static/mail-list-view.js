@@ -2,6 +2,37 @@
 // Keep one snapshot of the open row while the unread query stops returning it.
 let unreadReadingRow = null;
 
+function mailListItem(id, accountId = '') {
+  const owner = accountId ? `[data-account-id="${CSS.escape(accountId)}"]` : '';
+  return document.querySelector(`#email-list .email-item[data-id="${CSS.escape(String(id))}"]${owner}`);
+}
+
+function paintEmailReadState(listItem, isRead) {
+  if (!listItem || listItem.dataset.readState === 'not-applicable') return;
+  const state = isRead ? 'read' : 'unread';
+  if (listItem.dataset.readState === state) return;
+  listItem.dataset.readState = state;
+  listItem.classList.toggle('unread', !isRead);
+  const marker = listItem.querySelector('.unread-marker');
+  if (isRead) marker?.remove();
+  else if (!marker) {
+    listItem.querySelector('.email-sender')?.insertAdjacentHTML(
+      'afterbegin', "<span class=\"unread-marker\" title=\"未读邮件\" aria-label=\"未读\" data-i18n-title=\"ui.ef3356ba548c\" data-i18n-aria=\"ui.4d0680f9efae\"></span>"
+    );
+  }
+}
+
+function syncRenderedReadStates(container, emails) {
+  const states = new Map();
+  for (const row of emails) {
+    if (!row._kind && row.direction !== 'outgoing') states.set(`${row._account_id || ''}:${row.id}`, Boolean(row.is_read));
+  }
+  for (const item of container.querySelectorAll('.email-item')) {
+    const state = states.get(`${item.dataset.accountId || ''}:${item.dataset.id}`);
+    if (state !== undefined) paintEmailReadState(item, state);
+  }
+}
+
 function unreadReadingScope() {
   const {sort, ...filters} = currentFilter;
   return JSON.stringify([mailboxNavigationRevision, unifiedMailbox, currentServerFolder,
@@ -48,9 +79,9 @@ function groupMailListRows(emails, retainedRead) {
 
 function mailListSignature(emails) {
   return JSON.stringify({
-    context:[document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, selectedEmailId, selectedEmailAccountId, [...selectedMailIds].sort((a,b)=>a-b)],
+    context:[currentI18nLanguage(), document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, [...selectedMailIds].sort((a,b)=>a-b)],
     rows:emails.slice(0, mailRenderLimit).map(e => [
-      e.id, e._account_id, e._account_user, e._kind, e.status, e.direction, e.is_read,
+      e.id, e._account_id, e._account_user, e._kind, e.status, e.direction,
       e.is_favorite, e.is_starred, e.score, e.verdict, e.feedback, e.reviewed,
       e.pending_action, e.pending_error, e.recommended_status, e.counterpart_name,
       e.counterpart_addr, e.counterpart_count, e.from_name, e.from_addr, e.to_addr, e.cc_addr, e.bcc_addr, e.date,

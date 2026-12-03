@@ -113,8 +113,8 @@ function syncMailboxRail() {
   const rail = document.getElementById('mailbox-rail');
   const accounts = _systemConfig?.accounts || [];
   const showAllInboxes = railShowsAllInboxes(accounts);
-  const account = activeMailAccount();
-  const accountId = selectedMailboxAccountId || account?.id;
+  const account = (selectedMailboxAccountId && accounts.find(item => item.id === selectedMailboxAccountId)) || activeMailAccount();
+  const accountId = account?.id;
   const avatar = document.getElementById('mailbox-rail-account');
   avatar.hidden = !account;
   if (account) {
@@ -267,6 +267,7 @@ function initPaneResizers() {
       }
       const accounts = orderedSidebarAccounts(_systemConfig?.accounts || []);
       const showAllInboxes = railShowsAllInboxes(accounts);
+      const currentAccount = (selectedMailboxAccountId && accounts.find(item => item.id === selectedMailboxAccountId)) || activeMailAccount();
       mailaiBindUI(accountTitle, 'textContent', () => action
         ? `${railFolderLabel(action.folder)} · ${chooseRailMailboxLabel()}`
         : mailboxRailText('tabs.account'));
@@ -278,7 +279,7 @@ function initPaneResizers() {
       </button>` : '';
       accountList.innerHTML = allInboxes + accounts.map(account => {
         const alias = localStorage.getItem('alias:' + account.id);
-        const isCurrent = account.active && !showAllInboxes;
+        const isCurrent = account.id === currentAccount?.id && !showAllInboxes;
         return `<button type="button" data-rail-account-id="${esc(account.id)}"${isCurrent ? ' aria-current="true"' : ''}>
           <span class="rail-account-avatar sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}" aria-hidden="true">${esc(accountMark(account))}</span>
           <span class="rail-account-identity">${alias ? `<strong>${esc(alias)}</strong>` : ''}<span>${esc(account.user)}</span></span>
@@ -592,8 +593,8 @@ function initAssistantLayout() {
     };
     const finish = endEvent => {
       if (endEvent.pointerId != null && endEvent.pointerId !== event.pointerId) return;
-      target.removeEventListener('pointermove', move);
-      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.removeEventListener(type, finish);
+      window.removeEventListener('pointermove', move);
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) window.removeEventListener(type, finish);
       window.removeEventListener('blur', finish);
       if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
       panel.classList.remove('is-moving', 'is-resizing');
@@ -601,8 +602,8 @@ function initAssistantLayout() {
       const commit = endEvent.type === 'pointerup';
       layout = applyAssistantLayout(commit ? layout : start, commit);
     };
-    target.addEventListener('pointermove', move);
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.addEventListener(type, finish);
+    window.addEventListener('pointermove', move);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(type, finish);
     window.addEventListener('blur', finish);
   };
   header.addEventListener('pointerdown', event => startInteraction(event, 'move'));

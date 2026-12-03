@@ -139,41 +139,56 @@ body.companion-paused .companion-life-bubble { display:none; }
 body[data-pet-style="ranger"] .companion-dock-tail { transform-origin:calc(56px + 28px * var(--evo-fish-width)) 85px; }
 .mail-assistant :is(.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail) { transition:transform .18s ease-out; }
 .mail-assistant.companion-dock-measuring * { transition:none!important; }
-.mail-assistant[data-pet-dock] #assistant-orb :is(.companion-figure,.companion-torso) { transform:none!important; }
-.mail-assistant[data-pet-dock] #assistant-orb .companion-shadow { opacity:0; }
-.mail-assistant[data-pet-dock="left"] #assistant-orb .companion-facing { transform:rotate(12deg); transform-origin:56px 96px; }
-.mail-assistant[data-pet-dock="left"] #assistant-orb .companion-dock-free { transform:rotate(32deg); }
-.mail-assistant[data-pet-dock="left"] #assistant-orb .companion-arm-left { transform:none!important; }
-.mail-assistant[data-pet-dock="left"] #assistant-orb .companion-dock-carry { transform:rotate(-5deg); }
-.mail-assistant[data-pet-dock="left"] #assistant-orb { --dock-look-x:2px; }
-.mail-assistant[data-pet-dock="right"] #assistant-orb .companion-facing { transform:rotate(-12deg); transform-origin:56px 96px; }
-.mail-assistant[data-pet-dock="right"] #assistant-orb .companion-dock-free { transform:rotate(-16deg); }
-.mail-assistant[data-pet-dock="right"] #assistant-orb .companion-dock-carry { transform:rotate(-8deg); }
-.mail-assistant[data-pet-dock="right"] #assistant-orb .companion-dock-tail { transform:rotate(-70deg); }
-.mail-assistant[data-pet-dock="right"] #assistant-orb { --dock-look-x:-2px; }
-.mail-assistant[data-pet-dock="bottom"] #assistant-orb .companion-facing { transform:translateY(4px); }
-.mail-assistant[data-pet-dock="bottom"] #assistant-orb .companion-dock-free { transform:rotate(-20deg); }
-.mail-assistant[data-pet-dock="bottom"] #assistant-orb .companion-dock-carry { transform:rotate(8deg); }
-.mail-assistant[data-pet-dock="bottom"] #assistant-orb :is(.companion-foot-left,.companion-foot-right) { transform:none!important; }
-.mail-assistant[data-pet-dock="bottom"] #assistant-orb { --dock-look-y:-1px; }
+.mail-assistant[data-pet-dock]:where(:not([data-pet-visit="out"])) #assistant-orb :is(.companion-figure,.companion-torso) { transform:none!important; }
+.mail-assistant[data-pet-dock]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-shadow { opacity:0; }
+.mail-assistant[data-pet-dock="left"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-facing { transform:rotate(12deg); transform-origin:56px 96px; }
+.mail-assistant[data-pet-dock="left"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-free { transform:rotate(32deg); }
+.mail-assistant[data-pet-dock="left"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-arm-left { transform:none!important; }
+.mail-assistant[data-pet-dock="left"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-carry { transform:rotate(-5deg); }
+.mail-assistant[data-pet-dock="left"]:where(:not([data-pet-visit="out"])) #assistant-orb { --dock-look-x:2px; }
+.mail-assistant[data-pet-dock="right"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-facing { transform:rotate(-12deg); transform-origin:56px 96px; }
+.mail-assistant[data-pet-dock="right"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-free { transform:rotate(-16deg); }
+.mail-assistant[data-pet-dock="right"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-carry { transform:rotate(-8deg); }
+.mail-assistant[data-pet-dock="right"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-tail { transform:rotate(-70deg); }
+.mail-assistant[data-pet-dock="right"]:where(:not([data-pet-visit="out"])) #assistant-orb { --dock-look-x:-2px; }
+.mail-assistant[data-pet-dock="bottom"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-facing { transform:translateY(4px); }
+.mail-assistant[data-pet-dock="bottom"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-free { transform:rotate(-20deg); }
+.mail-assistant[data-pet-dock="bottom"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-carry { transform:rotate(8deg); }
+.mail-assistant[data-pet-dock="bottom"]:where(:not([data-pet-visit="out"])) #assistant-orb :is(.companion-foot-left,.companion-foot-right) { transform:none!important; }
+.mail-assistant[data-pet-dock="bottom"]:where(:not([data-pet-visit="out"])) #assistant-orb { --dock-look-y:-1px; }
 /* A compact feather fan bears the weight. The body leans away from the
    contact point so the complete head and crest fit below the top edge. */
 .mail-assistant .companion-facing { transform-origin:56px 96px; }
 .companion-edge-grip { opacity:0; transform-origin:31px 63px; }
-.mail-assistant[data-pet-dock="top"] #assistant-orb .companion-facing { transform:rotate(36deg); }
-.mail-assistant[data-pet-dock="top"] #assistant-orb .companion-dock-free { transform:none; }
-.mail-assistant[data-pet-dock="top"] #assistant-orb .companion-dock-carry { transform:rotate(10deg); }
-.mail-assistant[data-pet-dock="top"] #assistant-orb .companion-dock-tail { transform:rotate(12deg); }
-.mail-assistant[data-pet-dock="top"] #assistant-orb :is(.companion-arm-left,.companion-carry,.companion-foot-left,.companion-foot-right) { transform:none!important; }
-.mail-assistant[data-pet-dock="top"] #assistant-orb .companion-rest-wing { opacity:0; }
-.mail-assistant[data-pet-dock="top"] #assistant-orb .companion-edge-grip { opacity:1; }
-.mail-assistant[data-pet-dock="top"] #assistant-orb { --dock-look-x:-1px; --dock-look-y:2px; }
+.mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-facing { transform:rotate(36deg); }
+.mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-free { transform:none; }
+.mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-carry { transform:rotate(10deg); }
+.mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-dock-tail { transform:rotate(12deg); }
+.mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb :is(.companion-arm-left,.companion-carry,.companion-foot-left,.companion-foot-right) { transform:none!important; }
+.mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-rest-wing { opacity:0; }
+.mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb .companion-edge-grip { opacity:1; }
+.mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb { --dock-look-x:-1px; --dock-look-y:2px; }
 body.companion-dragging #assistant-orb :is(.companion-figure,.companion-torso) { transform:none!important; }
 .mail-assistant .companion-gaze { transform:translate(calc(var(--look-x,0px) + var(--dock-look-x,0px)),calc(var(--look-y,0px) + var(--dock-look-y,0px))); }
 .companion-edge-contact { display:none; position:fixed; pointer-events:none; border-radius:50%; background:var(--pet-outline,#729ab7); opacity:.28; }
-.mail-assistant[data-pet-dock] .companion-edge-contact { display:block; }
+.mail-assistant[data-pet-dock]:where(:not([data-pet-visit="out"])) .companion-edge-contact { display:block; }
 body.assistant-visible .companion-edge-contact,body.companion-dragging .companion-edge-contact { display:none; }
 .companion-still .mail-assistant :is(.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail) { transition:none; }
 @media(prefers-reduced-motion:reduce) {
   .mail-assistant :is(.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail) { transition:none; }
+}
+
+/* The launcher stays at its saved anchor while the character swims out.
+   The transparent span joins both places into one continuous click target. */
+#assistant-orb .companion-visit-area { display:none; }
+#mail-assistant[data-pet-visit] #assistant-orb .companion-visit-area {
+  display:block; position:absolute;
+}
+#mail-assistant[data-pet-visit="out"] #assistant-orb > .companion-art {
+  translate:var(--visit-x) 0; transform:translateY(var(--visit-y));
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.companion-still) #mail-assistant[data-pet-visit] #assistant-orb > .companion-art {
+    transition:translate 440ms cubic-bezier(.35,0,.22,1), transform 360ms ease-out;
+  }
 }

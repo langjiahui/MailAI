@@ -668,7 +668,7 @@ html[data-theme] body .compose-modal:has(>.productivity-expanded) #compose-ai-pa
   scrollbar-width:thin;
 }
 .compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-scroll::-webkit-scrollbar { display:initial; width:6px; }
-.compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-scroll>* { flex-shrink:0; }
+.compose-modal > .productivity-expanded ~ #compose-ai-panel .compose-ai-scroll > * { flex-shrink:0; }
 .compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-quick-actions { flex-wrap:wrap; }
 .compose-modal:has(>.productivity-expanded) #compose-ai-panel .compose-ai-generate { min-height:36px; }
 .compose-modal:has(>.productivity-expanded) #compose-ai-panel .work-compose { margin-top:3px; padding:12px 0 0; }

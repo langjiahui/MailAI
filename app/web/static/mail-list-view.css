@@ -23,7 +23,8 @@ html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item 
   background: transparent!important; font-size: 12px; line-height: 1.5; transition: background-color .12s;
 }
 html[data-theme] body[data-mail-list-view="table"][data-density="compact"] #email-list .mail-table-item { min-height: 32px; padding-top: 1px!important; padding-bottom: 1px!important; }
-html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item:is(.selected,.bulk-selected) { background:var(--desk-selected,var(--primary-soft))!important; box-shadow:none!important; }
+html[data-theme] body[data-mail-list-view="table"] #email-list:not(.glass-selection-ready) .mail-table-item.selected,
+html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item.bulk-selected { background:var(--desk-selected,var(--primary-soft))!important; box-shadow:none!important; }
 html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item:focus-visible { outline:2px solid var(--desk-accent,var(--primary)); outline-offset:-2px; }
 .mail-table-item > :is(span,time) { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:0 6px; }
 .unread :is(.mail-table-sender,.mail-table-subject) { font-weight:650; }
@@ -182,7 +183,11 @@ html[data-theme] body #email-list .mail-list-attachment { color:var(--desk-muted
 }
 
 /* Mail selection is a flat highlight within the list, without a raised frame. */
+html[data-theme] body #email-list.glass-selection-ready .email-item.selected:not(.bulk-selected) {
+ transition:none;
+}
 html[data-theme] body #email-list .selection-glass-plate {
+ z-index:-1; transform-origin:top left;
  background:var(--desk-selected)!important;
  border:0!important; border-radius:8px!important; box-shadow:none!important;
  -webkit-backdrop-filter:none!important; backdrop-filter:none!important;
