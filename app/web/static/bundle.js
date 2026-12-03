@@ -23247,7 +23247,7 @@ function startFetchMonitor() {
         void refreshMailboxIfChanged(true);
         showInboxReadyNotice();
       }
-      if (!st.running) {
+      if (!st.running && !st.queued) {
         const manualPollFailed = st.operation === 'poll' && st.error &&
           document.getElementById('btn-poll')?.classList.contains('loading');
         stopFetchMonitor();
@@ -25771,12 +25771,13 @@ async function refreshMailboxIfChanged(force = false) {
 function startMailboxAutoRefresh() {
   if (mailboxRefreshTimer) return;
   refreshMailboxIfChanged();
+  const revisionInterval = 15000;
   if (window.mailaiEnergy) {
     mailboxRefreshTimer = 1;
-    window.mailaiEnergy.register('mailbox', refreshMailboxIfChanged, 30000,
+    window.mailaiEnergy.register('mailbox', refreshMailboxIfChanged, revisionInterval,
       () => !document.body.classList.contains('compose-open') && !document.querySelector('.layout')?.classList.contains('hidden'));
   } else {
-    mailboxRefreshTimer = setInterval(() => { if (!document.hidden) refreshMailboxIfChanged(); }, 30000);
+    mailboxRefreshTimer = setInterval(() => { if (!document.hidden) refreshMailboxIfChanged(); }, revisionInterval);
   }
 }
 
@@ -31905,7 +31906,7 @@ document.addEventListener('keydown', event => {
     async heartbeat(force=false){
       if(!supports() || !current)return false;
       let changed=true;
-      if(force){invalidate(owner());await refreshWindow(current,current.key,mailboxNavigationRevision);}
+      if(force){invalidate();await refreshWindow(current,current.key,mailboxNavigationRevision);}
       else changed=await refresh(current,current.key,mailboxNavigationRevision);
       return {changed:Boolean(changed)};
     },

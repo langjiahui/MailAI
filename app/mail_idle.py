@@ -14,6 +14,7 @@ MAX_LISTENERS = 8
 IDLE_CHECK_SECONDS = 60
 MIN_CHECK_SECONDS = .25
 MAX_FAST_EMPTY_CHECKS = 3
+ARRIVAL_COALESCE_SECONDS = 2
 
 
 class Listener:
@@ -39,8 +40,10 @@ class Listener:
 
     def run(self):
         failures = 0
+        recheck_after_reconnect = False
         while not self.stop_event.is_set():
             token = None
+            stable = False
             try:
                 from .imap_client import MailClient
 
@@ -59,13 +62,18 @@ class Listener:
                         continue
                     self.client.select_folder(config.INBOX_FOLDER, readonly=True)
                     started = time.monotonic()
-                    last_notification = 0
+                    last_notification = None
                     self.client.idle()
                     self.state = "listening"
                     self.last_check = time.monotonic()
                     fast_empty_checks = 0
                     broken = False
                     try:
+                        from .mailbox_jobs import poll_all
+
+                        if recheck_after_reconnect:
+                            poll_all(force=False, account_id=self.account_id, from_idle=True)
+                            recheck_after_reconnect = False
                         while (
                             not self.stop_event.is_set()
                             and time.monotonic() - started < 1200
@@ -87,6 +95,7 @@ class Listener:
                             # healthy: repeated immediate disconnects must back off.
                             if self.last_check - started >= IDLE_CHECK_SECONDS:
                                 failures = 0
+                                stable = True
                             account = (
                                 system_settings._load_registry()
                                 .get("accounts", {})
@@ -97,9 +106,12 @@ class Listener:
                             ):
                                 self.stop_event.set()
                                 break
-                            if events and time.monotonic() - last_notification > 2:
-                                from .mailbox_jobs import poll_all
-
+                            if any(len(event) > 1 and event[1] in (b"EXISTS", "EXISTS", b"RECENT", "RECENT")
+                                   for event in events):
+                                if last_notification is not None:
+                                    remaining = last_notification + ARRIVAL_COALESCE_SECONDS - time.monotonic()
+                                    if remaining > 0 and self.stop_event.wait(remaining):
+                                        break
                                 last_notification = time.monotonic()
                                 poll_all(
                                     force=False,
@@ -124,6 +136,7 @@ class Listener:
                                 pass
             except Exception:
                 if not self.stop_event.is_set():
+                    recheck_after_reconnect |= stable
                     failures = min(failures + 1, 7)
                     self.state = "polling"
                     log.info("新邮件监听暂不可用，保留定时同步")

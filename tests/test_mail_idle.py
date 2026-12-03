@@ -73,7 +73,10 @@ def run_failures(client, count, *, healthy_attempt=None):
         listener.run()
         assert checks[0] <= budget, 'A disconnected listener exhausted its check budget'
         assert connect.call_count == count
-        poll.assert_not_called()
+        if healthy_attempt is None:
+            poll.assert_not_called()
+        else:
+            poll.assert_called_once_with(force=False, account_id='a', from_idle=True)
         # The third fast empty check must disconnect before another registry read.
         assert registry.call_count <= count * 2 + int(healthy_attempt is not None)
     assert listener.state == 'stopped'
@@ -93,28 +96,35 @@ def test_fast_empty_connections_back_off():
 def test_transient_empty_wakes_and_arrivals_are_preserved():
     listener = mail_idle.Listener('a')
     client = idle_client()
-    responses = iter([[], [], [(1, b'EXISTS')], [], [], [(2, b'EXISTS')]])
+    responses = iter([[], [], [(1, b'EXISTS')], [(1, b'FETCH', (b'FLAGS', (b'\\Seen',)))],
+                      [(2, b'EXISTS')], []])
     waits = []
+    notifications = []
+    clock = [100.0]
 
     def check(timeout):
-        response = next(responses)
-        if response == [(2, b'EXISTS')]:
+        response = next(responses, None)
+        if response is None:
             listener.stop_event.set()
-        return response
+        return response or []
 
     def wait(delay):
-        assert 0 < delay <= mail_idle.MIN_CHECK_SECONDS
         waits.append(delay)
+        clock[0] += delay
         return listener.stop_event.is_set()
 
     client.idle_check.side_effect = check
     with idle_fixture(listener, client) as (connect, registry, poll), \
+            patch.object(mail_idle.time, 'monotonic', side_effect=lambda: clock[0]), \
             patch.object(listener.stop_event, 'wait', side_effect=wait):
+        poll.side_effect = lambda **_: notifications.append(clock[0])
         listener.run()
         connect.assert_called_once()
-        assert registry.call_count == 6
-        poll.assert_called_once_with(force=False, account_id='a', from_idle=True)
-    assert len(waits) == 6, 'Rapid empty returns and event bursts must both be throttled'
+        assert registry.call_count == 7
+        assert poll.call_count == 2, 'A flag change must not start a poll or consume the next arrival'
+        assert all(call.kwargs == {'force':False, 'account_id':'a', 'from_idle':True} for call in poll.call_args_list)
+    assert notifications[1] - notifications[0] == mail_idle.ARRIVAL_COALESCE_SECONDS
+    assert sum(delay <= mail_idle.MIN_CHECK_SECONDS for delay in waits) == 6
     client._imap.shutdown.assert_not_called()
     client.idle_done.assert_called_once()
 

@@ -640,7 +640,7 @@ class MailClient:
                     yield uid, raw, flags
 
     def fetch_new(self, limit: int | None = None):
-        """返回有长度的惰性邮件序列，按 UID 升序；首次只取最近 limit 封。"""
+        """先按 UID 处理新邮件，再补下载之前失败的邮件。"""
         self.select_folder(config.INBOX_FOLDER, readonly=True, reset_generation=True)
         from .mail_recovery import discover_legacy
         discover_legacy(self)
@@ -659,7 +659,8 @@ class MailClient:
                 present_due.append(uid)
             else:
                 db.clear_mail_fetch_retry(config.INBOX_FOLDER, uid)
-        uids = sorted(set(uids) | set(present_due))
+        fresh = set(uids)
+        uids = sorted(fresh) + sorted(set(present_due) - fresh)
         if not uids:
             return []
         return RawMessageBatch(self.client, config.INBOX_FOLDER, uids,

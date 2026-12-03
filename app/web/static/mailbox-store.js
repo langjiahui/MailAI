@@ -334,7 +334,7 @@
     async heartbeat(force=false){
       if(!supports() || !current)return false;
       let changed=true;
-      if(force){invalidate(owner());await refreshWindow(current,current.key,mailboxNavigationRevision);}
+      if(force){invalidate();await refreshWindow(current,current.key,mailboxNavigationRevision);}
       else changed=await refresh(current,current.key,mailboxNavigationRevision);
       return {changed:Boolean(changed)};
     },

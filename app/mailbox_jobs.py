@@ -1,6 +1,7 @@
 """Background synchronization for every connected account."""
 from concurrent.futures import ThreadPoolExecutor, wait
 import threading
+import time
 from . import config, db, pipeline, system_settings
 from .account_context import snapshot, use
 from .account_guard import account_work, guard
@@ -12,7 +13,7 @@ _pending = {}
 _lock = threading.Lock()
 _next_poll_at = {}
 _poll_failures = {}
-_poll_again = set()
+_poll_again = {}
 _stopping = threading.Event()
 _outbox_started = False
 _outbox_thread = None
@@ -40,6 +41,8 @@ def _poll(values):
         from . import mail_assistant
         mail_assistant.alerts()  # Seed the notification baseline before importing.
         result = pipeline.poll_once()
+        if result.get('busy'):
+            result['manual_sync'] = values.get('manual_sync', False)
         if result.get('fetched'):
             from . import semantic
             semantic.schedule_missing()
@@ -49,8 +52,7 @@ def _poll(values):
         return result
 
 
-def poll_all(force=True, account_id=None, from_idle=False):
-    import time
+def poll_all(force=True, account_id=None, from_idle=False, *, catch_up=False):
     if _stopping.is_set():
         return {'ok': False, 'msg': '邮件服务正在退出'}
     accounts = system_settings._load_registry().get('accounts', {})
@@ -60,7 +62,8 @@ def poll_all(force=True, account_id=None, from_idle=False):
         if not config.IMAP_PASSWORD:
             return {'ok': False, 'msg': '邮箱尚未配置'}
         with _lock:
-            if not force and time.monotonic() < _next_poll_at.get('', 0):
+            if (not force and time.monotonic() < _next_poll_at.get('', 0)
+                    and (not catch_up or _poll_failures.get(''))):
                 return {'ok': True, 'fetched': 0, 'background': True}
             _next_poll_at[''] = time.monotonic() + config.POLL_INTERVAL_SECONDS
         try:
@@ -86,6 +89,11 @@ def poll_all(force=True, account_id=None, from_idle=False):
                 future = _pending.pop(finished_id)
                 try:
                     result = future.result()
+                    if result.get('busy'):
+                        _next_poll_at[finished_id] = 0
+                        if result.get('manual_sync'):
+                            _poll_again[finished_id] = True
+                        continue
                     healthy = result.get('ok') and not result.get('canceled')
                 except Exception:
                     healthy = False
@@ -93,28 +101,43 @@ def poll_all(force=True, account_id=None, from_idle=False):
                     _poll_failures.pop(finished_id, None)
                 else:
                     _delay_after_failure(finished_id, time.monotonic())
-                if finished_id in _poll_again:
-                    _poll_again.discard(finished_id)
-                    _next_poll_at[finished_id] = 0
+        for key in list(_poll_again):
+            if key not in accounts or not accounts[key].get('visible', True):
+                _poll_again.pop(key)
         for key, account in accounts.items():
             if account_id is not None and key != account_id:
                 continue
             if not account.get('visible', True):
                 continue
-            if not force and account.get('auto_sync_paused', False):
+            manual = force or _poll_again.get(key, False)
+            if not manual and account.get('auto_sync_paused', False):
+                _poll_again.pop(key, None)
                 continue
             if key in _pending:
                 if force or from_idle:
-                    _poll_again.add(key)
+                    _poll_again[key] = manual
                     queued = True
                 continue
-            if not force and not from_idle and time.monotonic() < _next_poll_at.get(key, 0):
+            wake_due = catch_up and key not in _poll_failures
+            if (not manual and not from_idle and key not in _poll_again and not wake_due
+                    and time.monotonic() < _next_poll_at.get(key, 0)):
+                continue
+            db_path = account.get('db_path')
+            if db_path and pipeline.get_live_fetch_state(db_path)['running']:
+                # History and folder operations own the same mailbox lock.
+                # Await their completion without consuming a worker or retry.
+                if force or from_idle:
+                    _poll_again[key] = manual
+                    queued = True
                 continue
             try:
                 values = snapshot(key)
             except ValueError:
+                _poll_again.pop(key, None)
+                _next_poll_at[key] = time.monotonic() + config.POLL_INTERVAL_SECONDS
                 continue
-            values['manual_sync'] = force
+            _poll_again.pop(key, None)
+            values['manual_sync'] = manual
             _next_poll_at[key] = time.monotonic() + config.POLL_INTERVAL_SECONDS
             _pending[key] = _executor.submit(_poll, values)
             _pending[key].add_done_callback(_notify)
@@ -285,7 +308,9 @@ def stop_outbox(timeout=5):
 def _notify(future):
     try:
         result = future.result()
-        if result.get('notifications_delivered'):
+        # Batch completion is also a list-refresh fallback. The native shells
+        # suppress duplicate system banners when per-message delivery is used.
+        if result.get('notifications_delivered') and not result.get('fetched'):
             return
         import sys
         if getattr(sys, 'frozen', False):
@@ -304,3 +329,19 @@ def poll_future(account_id):
     """Observe the current job without issuing another poll or touching mailbox state."""
     with _lock:
         return _pending.get(account_id)
+
+
+def poll_pending(account_id):
+    """Keep manual progress visible while an account waits for a worker."""
+    with _lock:
+        if account_id in _poll_again:
+            return True
+        future = _pending.get(account_id)
+        if future is None:
+            return False
+        if not future.done():
+            return True
+        if future.cancelled() or future.exception() is not None:
+            return False
+        result = future.result()
+        return bool(result.get('busy') and result.get('manual_sync'))

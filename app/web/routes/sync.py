@@ -127,7 +127,10 @@ def api_fetch_all():
 
 @router.get("/api/fetch_status")
 def api_fetch_status(check_inbox: bool = False):
+    from ...mailbox_jobs import poll_pending
+
     state = pipeline.get_fetch_state()
+    state["queued"] = poll_pending(getattr(config, 'ACCOUNT_ID', ''))
     state["issue_kind"] = issue_kind(state.get("error"))
     if check_inbox:
         with db.conn() as connection:

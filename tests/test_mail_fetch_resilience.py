@@ -16,6 +16,17 @@ from app.imap_client import BODY_CHUNK_BYTES, MailClient, MailTransportError, Ov
 
 
 def main():
+    client = Mock()
+    client.search.side_effect = [[11, 12], [7], [12], []]
+    with patch.object(MailClient, 'select_folder'), patch('app.mail_recovery.discover_legacy'), \
+            patch.object(db, 'get_last_uid', return_value=10), \
+            patch.object(db, 'due_mail_fetch_retries', return_value=[7, 12, 8]), \
+            patch.object(db, 'clear_mail_fetch_retry') as clear:
+        mail = MailClient()
+        mail.client = client
+        assert list(mail.fetch_new().uids) == [11, 12, 7], 'Older retries must not delay new mail or duplicate UIDs'
+        clear.assert_called_once_with(config.INBOX_FOLDER, 8)
+
     body = b'x' * (5 * 1024 * 1024 + 200 * 1024)
     imap = Mock()
     imap.select_folder.return_value = {}
