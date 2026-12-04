@@ -44,6 +44,15 @@ ITEMS = {
     'lightning': {'slot': 'effect', 'cost': 480, 'stage': 4},
     'mech_wings': {'slot': 'accessory', 'cost': 700, 'stage': 5},
     'star_crest': {'slot': 'accessory', 'cost': 320, 'stage': 4},
+    'linen_beret': {'slot': 'accessory', 'cost': 100, 'stage': 1},
+    'bronze_frames': {'slot': 'accessory', 'cost': 110, 'stage': 1},
+    'silver_frames': {'slot': 'accessory', 'cost': 160, 'stage': 2},
+    'ribbon': {'slot': 'accessory', 'cost': 90, 'stage': 1},
+    'pendant': {'slot': 'accessory', 'cost': 150, 'stage': 2},
+    'raincoat': {'slot': 'accessory', 'cost': 190, 'stage': 2},
+    'canvas_bag': {'slot': 'accessory', 'cost': 130, 'stage': 1},
+    'field_case': {'slot': 'accessory', 'cost': 180, 'stage': 2},
+    'leaf_cape': {'slot': 'accessory', 'cost': 240, 'stage': 3},
     'theme_monochrome': {'slot': 'theme', 'cost': 300, 'stage': 1},
     'theme_baowu': {'slot': 'theme', 'cost': 480, 'stage': 1},
     'stamp_edge': {'slot': 'frame', 'cost': 80, 'stage': 1},
@@ -54,9 +63,18 @@ ITEMS = {
 
 # Keep the public accessory category and legacy gift IDs. Equipment is now
 # resolved by physical attachment, so collecting a set also allows wearing it.
-OUTFIT_SLOTS = {'cap': 'head', 'visor': 'head', 'star_crest': 'head',
-                'scarf': 'neck', 'satchel': 'body', 'jacket': 'body',
-                'armor': 'body', 'wings': 'back', 'mech_wings': 'back'}
+OUTFIT_SLOTS = {
+    'cap': 'head', 'star_crest': 'head', 'linen_beret': 'head',
+    'visor': 'face', 'bronze_frames': 'face', 'silver_frames': 'face',
+    'scarf': 'neck', 'ribbon': 'neck', 'pendant': 'neck',
+    'jacket': 'body', 'armor': 'body', 'raincoat': 'body',
+    'satchel': 'bag', 'canvas_bag': 'bag', 'field_case': 'bag',
+    'wings': 'back', 'mech_wings': 'back', 'leaf_cape': 'back',
+}
+PHYSICAL_SLOTS = ('head', 'face', 'neck', 'body', 'bag', 'back')
+WARDROBE_SLOTS = (*PHYSICAL_SLOTS, 'palette', 'effect')
+LEGACY_ATTACHMENTS = {'head': 'visor', 'body': 'satchel'}
+LEGACY_WARDROBE_SLOTS = set(WARDROBE_SLOTS) - {'face', 'bag'}
 COLLECTIONS = {
     'post': ('cap', 'scarf', 'satchel'),
     'cloud': ('visor', 'jacket', 'wings'),
@@ -65,10 +83,14 @@ COLLECTIONS = {
 
 
 def _outfit(raw):
-    """Read legacy single accessories without rewriting a read transaction."""
+    """Read old outfits in their current slots without rewriting a read transaction."""
     equipped = json.loads(raw) if isinstance(raw, str) else dict(raw)
+    for slot, item in LEGACY_ATTACHMENTS.items():
+        if equipped.get(slot) == item:
+            equipped.pop(slot)
+            equipped.setdefault(OUTFIT_SLOTS[item], item)
     legacy = equipped.get('accessory')
-    if legacy in OUTFIT_SLOTS and not any(slot in equipped for slot in OUTFIT_SLOTS.values()):
+    if legacy in OUTFIT_SLOTS and not any(slot in equipped for slot in PHYSICAL_SLOTS):
         equipped[OUTFIT_SLOTS[legacy]] = legacy
     return equipped
 
@@ -85,7 +107,7 @@ def _remove(equipped, slot):
         slot = OUTFIT_SLOTS.get(equipped.get('accessory'), slot)
     removed = equipped.pop(slot, None)
     if removed == equipped.get('accessory'):
-        remaining = [equipped[s] for s in ('head', 'neck', 'body', 'back') if equipped.get(s)]
+        remaining = [equipped[s] for s in PHYSICAL_SLOTS if equipped.get(s)]
         if remaining:
             equipped['accessory'] = remaining[-1]
         else:
@@ -603,8 +625,10 @@ def purchase(item_id, token=''):
 
 
 def equip(slot, item_id):
-    if slot not in ('palette', 'accessory', 'effect', 'theme', 'frame', 'typeface', 'pointer', 'head', 'neck', 'body', 'back'):
+    if slot not in (*WARDROBE_SLOTS, 'accessory', 'theme', 'frame', 'typeface', 'pointer'):
         raise ValueError('装扮位置无效')
+    if item_id and LEGACY_ATTACHMENTS.get(slot) == item_id:
+        slot = OUTFIT_SLOTS[item_id]
     with connection() as c:
         c.execute('BEGIN IMMEDIATE')
         if item_id and (item_id not in ITEMS or slot not in (ITEMS[item_id]['slot'], OUTFIT_SLOTS.get(item_id)) or not c.execute(
@@ -619,13 +643,18 @@ def equip(slot, item_id):
         return _snapshot(c)
 
 
-WARDROBE_SLOTS = ('head', 'neck', 'body', 'back', 'palette', 'effect')
+def _restore_look(look):
+    if set(look) == LEGACY_WARDROBE_SLOTS:
+        equipped = _outfit(look)
+        return {slot: equipped.get(slot, '') for slot in WARDROBE_SLOTS}
+    if set(look) != set(WARDROBE_SLOTS):
+        raise ValueError('装扮位置无效')
+    return look
 
 
 def restore_outfit(look, expected):
     """Undo appearance atomically, without refunding purchases or overwriting a newer look."""
-    if set(look) != set(WARDROBE_SLOTS) or set(expected) != set(WARDROBE_SLOTS):
-        raise ValueError('装扮位置无效')
+    look, expected = _restore_look(look), _restore_look(expected)
     with connection() as c:
         c.execute('BEGIN IMMEDIATE')
         equipped = _outfit(_profile(c)['equipped'])
@@ -663,7 +692,7 @@ def equip_collection(collection_id):
         equipped = _outfit(_profile(c)['equipped'])
         # Replace the outfit as one transaction; missing pieces remain empty,
         # instead of leaving a misleading mixture of two different sets.
-        for slot in ('head', 'neck', 'body', 'back', 'palette', 'effect', 'accessory'):
+        for slot in (*WARDROBE_SLOTS, 'accessory'):
             equipped.pop(slot, None)
         for item in owned:
             _wear(equipped, item)

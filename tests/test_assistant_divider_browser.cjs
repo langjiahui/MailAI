@@ -117,14 +117,43 @@ async function run(engine){
       }
     }finally{if(original===null)root.removeAttribute('data-reward-theme');else root.setAttribute('data-reward-theme',original);}
   });
-  await handle.hover();await p.waitForTimeout(150);
-  assert((await paints()).every(color=>color!=='rgba(0, 0, 0, 0)'),'Hover reveals the resize boundary');
+  await handle.hover();
+  await p.waitForFunction(()=>getComputedStyle(document.getElementById('assistant-dock-divider'),'::after').backgroundColor!=='rgba(0, 0, 0, 0)');
   assert.notEqual((await paints())[0],restingPaint[0],'Hover strengthens the boundary');
   await p.evaluate(()=>{
    const r=document.querySelector('.reading-pane');document.getElementById('reading-content').insertAdjacentHTML('beforeend','<div style="height:4000px">Fixture reading continuation</div>');r.scrollTop=250;
-   const m=document.getElementById('assistant-messages');m.insertAdjacentHTML('beforeend','<div class="assistant-message" style="height:3000px">Fixture conversation continuation</div>');mailaiAssistantScroll.restore(200);
+   const m=document.getElementById('assistant-messages');
+   m.classList.remove('is-welcome');
+   m.innerHTML='<div class="assistant-message bot"><div class="assistant-bubble">Fixture conversation continuation</div></div>'.repeat(90);
+   mailaiAssistantScroll.restore(200);
   });await settle();
   const tops=()=>p.evaluate(()=>[document.querySelector('.reading-pane').scrollTop,document.getElementById('assistant-messages').scrollTop]);
+  // The security sheet must dim the dock without turning the assistant root
+  // into the containing block of its fixed-position panel and divider.
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  const score=p.locator('.security-result-trigger'),sheet=p.locator('#security-analysis-panel');
+  const dockBefore=await geometry(),chatBefore=await tops();
+  const transcript=p.locator('#assistant-messages');
+  const chatHeight=await transcript.evaluate(node=>node.clientHeight);
+  assert(chatBefore[1]>0,'The test is holding an earlier position in a long conversation');
+  await score.evaluate(button=>button.click());
+  await sheet.waitFor({state:'visible'});
+  await sheet.evaluate(node=>Promise.allSettled(node.getAnimations().map(animation=>animation.finished)));
+  assert.deepEqual(await geometry(),dockBefore,'Opening evidence leaves the chat and divider anchored');
+  assert.deepEqual(await tops(),chatBefore);
+  assert.equal(await transcript.evaluate(node=>node.clientHeight),chatHeight);
+  assert(await panel.evaluate(node=>{
+   const root=node.closest('#mail-assistant'),bounds=node.getBoundingClientRect();
+   const point=document.elementFromPoint(bounds.left+8,bounds.bottom-28);
+   return root.inert && point && !root.contains(point);
+  }),'Evidence blocks interaction with the dock without hiding it');
+  await p.keyboard.press('Escape');
+  await sheet.waitFor({state:'hidden'});
+  assert.deepEqual(await geometry(),dockBefore,'Closing evidence restores the same column boundary');
+  assert.deepEqual(await tops(),chatBefore,'Closing evidence preserves both scroll positions');
+  assert(await score.evaluate(button=>button===document.activeElement));
+  assert(await panel.evaluate(node=>!node.closest('#mail-assistant').inert));
+  await p.emulateMedia({reducedMotion:'reduce'});
   const before=await tops(),box=await handle.boundingBox();
   await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
   await p.mouse.down();

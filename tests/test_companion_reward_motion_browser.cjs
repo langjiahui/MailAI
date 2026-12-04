@@ -49,7 +49,8 @@ const {chromium,webkit} = require('playwright');
     assert.deepEqual(await art.evaluate(host=>[...host.querySelectorAll('.growth-wings .pet-reward-motion')].map(n=>getComputedStyle(n).transform)),frozenParts,'Pause freezes distal feather motion too');
     await preview.locator('[data-pet-preview-play]').click();
     const clips=new Set();
-    for(const item of ['wings','mech_wings','sparkles','orbit','aurora','lightning','scarf','cap','satchel','visor','jacket','armor','sky','peach','midnight','berry','star_crest']) {
+    const rewards=before.items.filter(item=>['accessory','palette','effect','consumable'].includes(item.slot));
+    for(const {id:item} of rewards) {
       await select.selectOption(item);
       await preview.scrollIntoViewIfNeeded();
       await page.waitForTimeout(100);
@@ -131,6 +132,6 @@ const {chromium,webkit} = require('playwright');
     await dialog.locator('.pet-shop-item:not([hidden])').first().scrollIntoViewIfNeeded();
     await page.screenshot({path:'/tmp/mailai-reward-preview-icons.png'});
     assert.deepEqual(errors,[]);
-    console.log('Reward motion: 17 outfits, unique animations, locked preview, no spending/equipping, pause, visibility, reduced motion, i18n and mobile passed');
+    console.log(`Reward motion: ${rewards.length} rewards, unique animations, locked preview, no spending/equipping, pause, visibility, reduced motion, i18n and mobile passed`);
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});

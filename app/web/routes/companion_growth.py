@@ -23,18 +23,24 @@ class Purchase(BaseModel):
 
 
 class Outfit(BaseModel):
-    slot: Literal['palette', 'accessory', 'effect', 'theme', 'frame', 'typeface', 'pointer', 'head', 'neck', 'body', 'back']
+    slot: Literal['palette', 'accessory', 'effect', 'theme', 'frame', 'typeface', 'pointer', 'head', 'face', 'neck', 'body', 'bag', 'back']
     item: str = Field(default='', max_length=32)
 
 
 class WardrobeLook(BaseModel):
     model_config = {'extra': 'forbid'}
     head: str = Field(default='', max_length=32)
+    face: str = Field(default='', max_length=32)
     neck: str = Field(default='', max_length=32)
     body: str = Field(default='', max_length=32)
+    bag: str = Field(default='', max_length=32)
     back: str = Field(default='', max_length=32)
     palette: str = Field(default='', max_length=32)
     effect: str = Field(default='', max_length=32)
+
+    def outfit(self):
+        slots = {'face', 'bag'}
+        return self.model_dump(exclude=set() if slots & self.model_fields_set else slots)
 
 
 class RestoreOutfit(BaseModel):
@@ -88,7 +94,7 @@ def equip(payload: Outfit):
 
 @router.post('/api/companion/outfit/restore')
 def restore_outfit(payload: RestoreOutfit):
-    return checked(growth.restore_outfit, payload.look.model_dump(), payload.expected.model_dump())
+    return checked(growth.restore_outfit, payload.look.outfit(), payload.expected.outfit())
 
 
 @router.post('/api/companion/collection')

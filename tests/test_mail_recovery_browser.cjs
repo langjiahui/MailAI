@@ -18,7 +18,7 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   await page.route('**/api/mail/sync-issues**',async route=>{
    const request=route.request(),pathname=new URL(request.url()).pathname;
    calls.push({pathname,account:request.headers()['x-mailai-account'],method:request.method(),body:request.postDataJSON()});
-   let response={items,total:items.length,task,sync};
+   let response={items,total:items.length,task,sync,retry_at:items.length ? Date.now()/1000-5 : null};
    if(pathname.endsWith('/inspect'))response={...items[0],subject:'<img src=x onerror=alert(1)> 合成大邮件',sender:'Sender <sender@example.test>',date:'Thu, 22 Oct 2026'};
    if(pathname.endsWith('/retry')){task={running:true,received:1024**2,size:53*1024**2,uid:80,folder:'INBOX'};response={ok:true,running:true};}
    await route.fulfill({contentType:'application/json',body:JSON.stringify(response)});
@@ -109,6 +109,25 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   await page.waitForFunction(()=>document.querySelector('#toast[role="alert"]')?.textContent.includes('无法解析邮箱服务器域名'));
   assert.equal(await toolbarSync.getAttribute('aria-label'),'查看同步问题');
   assert.equal(calls.filter(row=>row.pathname==='/api/poll').at(-1).account,active);
+  // Leave the dialog open while the backend reports a queued retry, starts
+  // syncing and clears the issue. Each transition must arrive without a click.
+  task = {};
+  items = [{folder:'INBOX',uid:82,size:0,error:'正文下载暂未完成'}];
+  sync = {running:false,error:'1 封邮件暂未完成，已安排单独重试；其他邮件继续同步'};
+  await page.evaluate(id=>window.mailaiMailRecovery.open(id),target.id);
+  assert.match(await dialog.locator('[data-recovery-queue-state]').textContent(),/后台同步时重试/);
+  const automatic = calls.length;
+  sync = {running:true,error:''};
+  await dialog.getByText('正在同步，请稍候…').waitFor();
+  assert.equal(await dialog.locator('.mail-recovery-queue').getAttribute('data-retrying'),'');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.mail-recovery-queue'),'::before').animationName==='mailRecoveryRetry');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.mail-recovery-queue'),'::before').animationName==='none');
+  items = [];
+  sync = {running:false,error:''};
+  await dialog.getByText('问题邮件队列已清空。').waitFor();
+  assert(calls.slice(automatic).every(row=>row.method==='GET'),'Status refresh must never create an extra retry');
   assert.deepEqual(errors,[]);
   console.log('Sync recovery UI: clickable warnings, account pinning, safe metadata, retry locking, persistent task entry, no hidden polling, oversized guidance, English/dark/mobile and management closure passed');
  }finally{await browser.close();}

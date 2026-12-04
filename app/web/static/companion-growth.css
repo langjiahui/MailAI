@@ -5,7 +5,7 @@ body[data-pet-palette="peach"] { --pet-body:#f1cab9; --pet-outline:#c18e7d; }
 .growth-body { fill:var(--pet-body); stroke:var(--pet-outline); transition:fill .4s; }
 .growth-wings,.growth-cap,.growth-scarf,.growth-stars,.growth-orbit,.growth-aura { display:none; }
 body:is([data-pet-outfits~="scarf"],:not([data-pet-outfits])[data-pet-accessory="scarf"]) .growth-scarf,body:is([data-pet-outfits~="cap"],:not([data-pet-outfits])[data-pet-accessory="cap"]) .growth-cap,body:is([data-pet-outfits~="wings"],:not([data-pet-outfits])[data-pet-accessory="wings"]) .growth-wings { display:block; }
-body:is([data-pet-outfits~="cap"],:not([data-pet-outfits])[data-pet-accessory="cap"]) .mail-companion .companion-leaves { visibility:hidden; }
+body:not([data-pet-outfits])[data-pet-accessory="cap"] .mail-companion:not(.pet-item-art .mail-companion) .companion-leaves { visibility:hidden; }
 body:is([data-pet-outfits~="satchel"],:not([data-pet-outfits])[data-pet-accessory="satchel"]) .companion-bag rect { fill:url(#pet-satchel); stroke:#C3A577; stroke-width:.55; }
 body[data-pet-effect="sparkles"] .growth-stars,body[data-pet-effect="orbit"] .growth-orbit,body[data-pet-effect="aurora"] .growth-aura { display:block; }
 .companion-level { display:inline-block; margin-left:6px; font-weight:650; white-space:nowrap; }
@@ -93,8 +93,6 @@ body[data-pet-effect="sparkles"] .growth-stars,body[data-pet-effect="orbit"] .gr
 .pet-item-art[data-item-preview="peach"] .growth-body { fill:#f1cab9; stroke:#c18e7d; }
 .pet-item-art .growth-scarf,.pet-item-art .growth-cap,.pet-item-art .growth-wings,.pet-item-art .growth-stars,.pet-item-art .growth-orbit,.pet-item-art .growth-aura { display:none!important; }
 .pet-item-art[data-item-preview="scarf"] .growth-scarf,.pet-item-art[data-item-preview="cap"] .growth-cap,.pet-item-art[data-item-preview="wings"] .growth-wings,.pet-item-art[data-item-preview="sparkles"] .growth-stars,.pet-item-art[data-item-preview="orbit"] .growth-orbit,.pet-item-art[data-item-preview="aurora"] .growth-aura { display:block!important; }
-.pet-item-art .companion-leaves { visibility:visible!important; }
-.pet-item-art[data-item-preview="cap"] .companion-leaves { visibility:hidden!important; }
 .pet-item-art[data-item-preview] .companion-bag rect { fill:url(#pet-letter); stroke:#E4D7B7; stroke-width:.35; }
 .pet-item-art[data-item-preview="satchel"] .companion-bag rect { fill:url(#pet-satchel); stroke:#C3A577; stroke-width:.55; }
 .pet-item-art[data-item-preview="berry"] { background:radial-gradient(circle at 30% 40%,#f6d9e0,transparent 60%),var(--pet-tint); }
@@ -186,28 +184,22 @@ html[data-reward-theme="theme_baowu"] body .growth-stars { color:#54b2ee; }
 .pet-orbit-stream { --pet-clip:pet-orbit-flow; --pet-duration:8.4s; stroke-dasharray:10 90; stroke-linecap:round; animation-timing-function:linear; }
 .pet-orbit-halo { stroke-dasharray:13 87; }
 .pet-orbit-satellite { stroke-dasharray:.3 99.7; }
-.pet-orbit-rear { opacity:.5; }
-.pet-aurora-ripple { --pet-clip:pet-ripple; --pet-duration:6s; transform-origin:56px 99px; opacity:.35; }
-.pet-aurora-ripple:nth-of-type(2) { --pet-delay:-2s; }
-.pet-aurora-ripple:nth-of-type(3) { --pet-delay:-4s; }
-.pet-aurora-veil { --pet-clip:pet-veil; --pet-duration:9s; transform-origin:56px 99px; }
-.pet-aurora-ribbon { --pet-clip:pet-ribbon; --pet-duration:9s; --pet-delay:-2s; transform-origin:56px 99px; }
-.pet-aurora-mote { --pet-clip:pet-mote; --pet-duration:6s; --pet-delay:-1s; opacity:.6; }
-.pet-aurora-mote:last-child { --pet-delay:-4s; }
-.pet-bolt { --pet-clip:pet-energy; --pet-duration:7.2s; opacity:.2; }
-.pet-bolt:nth-child(2) { --pet-delay:-3.6s; }
-.pet-bolt path[pathLength] { stroke-dasharray:100; }
-.pet-bolt-branch { --pet-clip:pet-arc-branch; --pet-duration:7.2s; --pet-delay:.18s; stroke-dasharray:100; opacity:.3; }
-.pet-bolt:nth-child(2) .pet-bolt-branch { --pet-delay:-3.42s; }
-.pet-energy-stream { --pet-clip:pet-orbit-flow; --pet-duration:5s; stroke-dasharray:8 92; stroke-linecap:round; animation-timing-function:linear; opacity:.6; }
+.pet-orbit-rear { opacity:.58; }
+.pet-aurora-ripple { --pet-clip:pet-aurora-drift; --pet-duration:6.8s; --pet-rest-opacity:.57; opacity:.57; }
+.pet-aurora-ribbon { --pet-clip:pet-aurora-drift; --pet-duration:6.8s; --pet-delay:-.65s; --pet-rest-opacity:.83; opacity:.83; }
+.pet-bolt { --pet-clip:pet-pulse-wave; --pet-duration:5.8s; --pet-rest-opacity:.58; transform-origin:56px 56px; opacity:.58; }
+.pet-bolt + .pet-bolt { --pet-delay:.34s; --pet-rest-opacity:.31; opacity:.31; }
+.pet-leaf-drape { --pet-clip:pet-leaf-open; --pet-duration:4.2s; transform-origin:38px 67px; }
+.pet-pendant-sway { --pet-clip:pet-pendant-settle; --pet-duration:3.6s; transform-origin:55px 74px; }
+.pet-trim-glint { --pet-clip:pet-trim-light; --pet-duration:4.8s; }
 .pet-scarf-tail { --pet-clip:pet-scarf-breeze; --pet-duration:6.2s; transform-origin:39px 77px; }
 .pet-scarf-tip { --pet-clip:pet-cloth-follow; --pet-duration:6.2s; --pet-delay:.18s; transform-origin:37px 90px; }
 .pet-cap-shine { --pet-clip:pet-charge; --pet-duration:8s; stroke-dasharray:3 19; }
 .pet-satchel-glint { --pet-clip:pet-bag-shine; --pet-duration:8s; opacity:.15; }
 .pet-visor-scan { --pet-clip:pet-visor-sweep; --pet-duration:2.8s; opacity:.18; }
 .pet-jacket-trace { --pet-charge-lap:-38; --pet-clip:pet-charge; --pet-duration:8.6s; stroke-dasharray:5 33; }
-.pet-armor-core { --pet-clip:pet-core; --pet-duration:5.8s; transform-origin:39px 78px; }
-.pet-core-ring { --pet-clip:pet-core-orbit; --pet-duration:11.6s; stroke-dasharray:10 15; transform-origin:39px 78px; animation-timing-function:linear; }
+.pet-armor-core { --pet-clip:pet-core; --pet-duration:5.8s; transform-origin:47px 78.5px; }
+.pet-core-ring { --pet-clip:pet-core-orbit; --pet-duration:11.6s; stroke-dasharray:10 15; transform-origin:47px 78.5px; animation-timing-function:linear; }
 .pet-palette-shine { --pet-clip:pet-shimmer; --pet-duration:9s; }
 .pet-berry-float { --pet-clip:pet-berry-bob; --pet-duration:5.6s; transform-origin:88px 69px; }
 body:is([data-pet-outfits~="wings"],:not([data-pet-outfits])[data-pet-accessory="wings"]) .mail-companion:not(.pet-preview-svg) .growth-wings .pet-reward-motion,
@@ -269,12 +261,25 @@ body[data-pet-palette]:not([data-pet-palette="mint"]) .mail-companion:not(.pet-p
 @keyframes pet-star-rays { 0%,15%,70%,100% { opacity:0; transform:scale(.6); } 35% { opacity:.7; transform:scale(1); } 55% { opacity:.1; transform:scale(1.15); } }
 @keyframes pet-comet { 0%,55%,100% { opacity:0; stroke-dashoffset:110; } 62% { opacity:.8; stroke-dashoffset:75; } 78% { opacity:.5; stroke-dashoffset:0; } 85% { opacity:0; stroke-dashoffset:-20; } }
 @keyframes pet-orbit-flow { to { stroke-dashoffset:-100; } }
-@keyframes pet-ripple { 0% { transform:scale(.62,.72); opacity:0; } 18% { opacity:.5; } 65% { opacity:.22; } 100% { transform:scale(1.17,1.08); opacity:0; } }
-@keyframes pet-veil { 0%,100% { transform:skewX(-4deg) scaleY(.96); opacity:.12; } 38% { transform:skewX(3deg) scaleY(1.04); opacity:.2; } 70% { transform:skewX(-1deg) scaleY(.99); opacity:.14; } }
-@keyframes pet-ribbon { 0%,100% { transform:translateX(-1px) skewX(3deg); opacity:.5; } 45% { transform:translateX(1px) skewX(-4deg); opacity:1; } }
-@keyframes pet-mote { 0%,100% { opacity:0; transform:translate(0,2px); } 22% { opacity:.65; } 70% { opacity:.3; transform:translate(2px,-9px); } 95% { opacity:0; transform:translate(3px,-12px); } }
-@keyframes pet-energy { 0%,50%,100% { opacity:.08; } 62% { opacity:.2; } 68% { opacity:.9; } 77% { opacity:.25; } 84% { opacity:.7; } 94% { opacity:.08; } }
-@keyframes pet-arc-branch { 0%,62%,100% { opacity:0; stroke-dashoffset:100; } 72% { opacity:.75; stroke-dashoffset:0; } 87% { opacity:.3; } 95% { opacity:0; stroke-dashoffset:-100; } }
+@keyframes pet-aurora-drift {
+  0%,100% { transform:none; opacity:var(--pet-rest-opacity); }
+  28% { transform:translate(1px,-2.5px) skewY(1.5deg); opacity:calc(var(--pet-rest-opacity) + .12); }
+  66% { transform:translate(-1px,1px) skewY(-1.5deg); opacity:calc(var(--pet-rest-opacity) * .68); }
+}
+@keyframes pet-pulse-wave {
+  0%,100% { transform:none; opacity:var(--pet-rest-opacity); }
+  11% { opacity:.88; }
+  26% { transform:scale(1.08); opacity:0; }
+  27% { transform:none; opacity:0; }
+  39% { opacity:var(--pet-rest-opacity); }
+}
+@keyframes pet-leaf-open { 0%,100% { transform:none; } 14% { transform:rotate(7deg) scaleX(1.04); } 29% { transform:rotate(-3deg); } 44%,94% { transform:none; } }
+@keyframes pet-pendant-settle { 0%,100% { transform:none; } 12% { transform:rotate(-12deg); } 24% { transform:rotate(7deg); } 37% { transform:rotate(-2deg); } 52%,95% { transform:none; } }
+@keyframes pet-trim-light { 0%,100% { opacity:1; } 19% { opacity:.42; } 31%,94% { opacity:1; } }
+@media(prefers-reduced-motion:no-preference) {
+ body:not(.companion-still) .mail-companion[data-motion-kind="reaction"] :is([data-outfit-piece],.growth-postbag) .pet-reward-motion,
+ body:not(.companion-still) .pet-live-art[data-preview-playing="true"] [data-outfit-piece] .pet-reward-motion { animation-name:var(--pet-clip); }
+}
 @keyframes pet-scarf-breeze { 0%,100% { transform:rotate(-2deg); } 22% { transform:rotate(6deg); } 38% { transform:rotate(-4deg); } 51% { transform:rotate(2deg); } 72% { transform:rotate(-1deg); } }
 @keyframes pet-cloth-follow { 0%,100% { transform:rotate(1deg); } 27% { transform:rotate(-7deg); } 44% { transform:rotate(5deg); } 60% { transform:rotate(-2deg); } 80% { transform:rotate(1deg); } }
 @keyframes pet-bag-shine { 0%,60%,100% { transform:translateX(-1px); opacity:0; } 68% { opacity:.65; } 82% { transform:translateX(8px); opacity:.55; } 90% { transform:translateX(8px); opacity:0; } }
@@ -338,12 +343,6 @@ body.assistant-visible #assistant-orb .mail-companion * { animation-play-state:p
 .mail-companion:not(.pet-preview-svg):is([data-motion-active="false"],[data-motion-kind="ambient"],[data-outfit-rest="true"]) :is(.growth-stars,.growth-orbit,.growth-aura,.growth-lightning) .pet-reward-motion { opacity:var(--pet-rest-opacity,.6); }
 .pet-star-ray { --pet-rest-opacity:.25; }
 .pet-star-trail { --pet-rest-opacity:0; }
-.pet-aurora-veil { --pet-rest-opacity:.28; }
-.pet-aurora-ribbon { --pet-rest-opacity:.6; }
-.pet-aurora-ripple { --pet-rest-opacity:.65; --pet-rest-transform:scale(.72,.65); }
-.pet-aurora-ripple:nth-of-type(2) { --pet-rest-opacity:.55; --pet-rest-transform:scale(.9,.9); }
-.pet-aurora-ripple:nth-of-type(3) { --pet-rest-opacity:.45; --pet-rest-transform:scale(1.07,1.18); }
-.pet-bolt-branch { --pet-rest-opacity:.4; }
 .pet-wing-left,.pet-wing-right { --pet-rest-transform:rotate(-10deg) scale(.7,.76); }
 .pet-mech-left,.pet-mech-right { --pet-rest-transform:rotate(-10deg) scale(.66,.72); }
 .pet-mech-panel { --pet-rest-transform:rotate(-8deg); }
@@ -571,11 +570,29 @@ body:is(:is([data-pet-outfits~="wings"],:not([data-pet-outfits])[data-pet-access
 /* Soft, fitted pieces share the creature's head/torso anchors. */
 body { --pet-cloth:#AAC8B9; --pet-cloth-edge:#85A99B; }
 body[data-pet-style="ranger"] { --pet-cloth:#BCCEEA; --pet-cloth-edge:#8EA8CD; }
-.growth-cap { transform:rotate(-7deg); transform-origin:53px 29px; }
-body[data-pet-style="ranger"] .growth-cap { transform:translate(-2px,3px) rotate(-7deg); }
-body[data-pet-style="ranger"] .growth-visor { translate:-3px 2px; }
-.growth-scarf,.growth-jacket,.growth-armor { transform:none; stroke:none; }
-body[data-pet-style="ranger"] :is(.growth-scarf,.growth-jacket,.growth-armor) { translate:0 1px; }
+.mail-companion {
+  --outfit-face-x:0px; --outfit-face-y:0px; --outfit-head-x:0px; --outfit-head-y:0px;
+  --outfit-body-x:0px; --outfit-body-y:0px; --outfit-body-scale:1;
+}
+body[data-pet-style="ranger"] .mail-companion:not([data-style-preview] .mail-companion),
+[data-style-preview="ranger"] .mail-companion {
+  --outfit-face-x:-3px; --outfit-face-y:2px; --outfit-head-x:-2px; --outfit-head-y:3px;
+  --outfit-body-x:-2px; --outfit-body-y:.5px; --outfit-body-scale:.95;
+}
+.growth-cap { transform:translate(var(--outfit-head-x),var(--outfit-head-y)) rotate(-7deg) scale(.96); transform-origin:53px 29px; }
+.growth-star-crest,[data-outfit-piece="linen_beret"] { transform-origin:55px 30px; translate:var(--outfit-head-x) var(--outfit-head-y); }
+.growth-star-crest { scale:.89; }
+[data-outfit-piece="linen_beret"] { rotate:-5deg; scale:.94; }
+:is(.growth-visor,[data-outfit-piece$="_frames"]) { translate:var(--outfit-face-x) var(--outfit-face-y); }
+.growth-visor { scale:.94; transform-origin:55px 54px; }
+:is(.growth-scarf,.growth-jacket,.growth-armor,.growth-postbag,[data-outfit-piece="raincoat"],[data-outfit-piece="canvas_bag"],[data-outfit-piece="field_case"],[data-outfit-piece="ribbon"],[data-outfit-piece="pendant"]) {
+  transform-origin:55px 76px; transform:translate(var(--outfit-body-x),var(--outfit-body-y)) scaleX(var(--outfit-body-scale));
+}
+.growth-scarf { scale:.96; }
+.growth-armor { scale:.95; }
+.growth-jacket { scale:.98; }
+.growth-postbag { scale:.94; }
+.growth-scarf,.growth-jacket,.growth-armor { stroke:none; }
 .growth-satchel-details { display:none; }
 body:is([data-pet-outfits~="satchel"],:not([data-pet-outfits])[data-pet-accessory="satchel"]) .growth-satchel-details { display:block; }
 .pet-item-art .growth-satchel-details { display:none!important; }
@@ -592,7 +609,7 @@ body:is([data-pet-outfits~="satchel"],:not([data-pet-outfits])[data-pet-accessor
 .evolution-fish-body { transform:scaleX(var(--evo-fish-width)); transform-origin:56px 75px; }
 .compose-perch-art .perch-paw { background:#B9D9EE; border-color:#92B5CC; border-radius:50%; }
 
-body[data-pet-style="ranger"] .companion-gaze { translate:-3px 2px; }
+.companion-gaze { translate:var(--outfit-face-x) var(--outfit-face-y); }
 
 /* Body and tail share growth proportions; a broad root overlaps behind the body. */
 .evolution-fish-tail { transform:scaleX(var(--evo-fish-width)); transform-origin:56px 75px; }
@@ -683,10 +700,6 @@ body[data-pet-style="ranger"] { --pet-cloth:#ACC0DD; --pet-cloth-edge:#819BBD; }
 /* Static shelves show a readable phase; only explicit hover/preview plays it. */
 .pet-item-art[data-item-preview="mech_wings"]:not(.pet-live-art) .growth-mech-wings .pet-reward-motion { --pet-delay:-1.1s; }
 .pet-item-art[data-item-preview="wings"]:not(.pet-live-art) .growth-wings .pet-reward-motion { --pet-delay:-1.3s; }
-.pet-item-art[data-item-preview="lightning"]:not(.pet-live-art) .pet-bolt { --pet-delay:-4.6s; }
-.pet-item-art[data-item-preview="aurora"]:not(.pet-live-art) .pet-aurora-ripple { --pet-delay:-1.5s; }
-.pet-item-art[data-item-preview="aurora"]:not(.pet-live-art) .pet-aurora-ripple:nth-of-type(2) { --pet-delay:-3.1s; }
-.pet-item-art[data-item-preview="aurora"]:not(.pet-live-art) .pet-aurora-ripple:nth-of-type(3) { --pet-delay:-4.5s; }
 body[data-pet-style="ranger"] .growth-stars { fill:#7CB8D9; color:#7CB8D9; }
 
 .pet-wardrobe-overview { padding:20px; border:1px solid var(--pet-line); border-radius:16px; background:var(--pet-tint); }
@@ -773,8 +786,7 @@ body[data-pet-style="ranger"] .growth-stars { fill:#7CB8D9; color:#7CB8D9; }
 .pet-live-art.pet-item-art[data-fitting-effect="orbit"] .growth-orbit { display:block!important; }
 .pet-live-art.pet-item-art[data-fitting-effect="aurora"] .growth-aura { display:block!important; }
 .pet-live-art.pet-item-art[data-fitting-effect="lightning"] .growth-lightning { display:block!important; }
-.pet-live-art.pet-item-art[data-fitting-accessory] .companion-leaves { visibility:visible!important; }
-.pet-live-art.pet-item-art[data-fitting-accessory="cap"] .companion-leaves { visibility:hidden!important; }
+.pet-live-art.pet-item-art[data-fitting-accessory="cap"]:not([data-fitting-outfits]) .companion-leaves { visibility:hidden; }
 .pet-live-art.pet-item-art[data-fitting-accessory] :is(.evolution-peng-wing,.evolution-wing-grown) { visibility:visible!important; }
 .pet-live-art.pet-item-art:is([data-fitting-accessory="wings"],[data-fitting-accessory="mech_wings"]) :is(.evolution-peng-wing,.evolution-wing-grown) { visibility:hidden!important; }
 .pet-live-art.pet-item-art[data-fitting-accessory] .companion-bag rect { fill:url(#pet-letter); stroke:#E4D7B7; stroke-width:.35; }

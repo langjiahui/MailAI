@@ -94,6 +94,37 @@ html[data-theme=dark] [data-import-error] { color:#efb1a5; }
 .mail-import-dialog [data-import-errors] .mail-import-filename { white-space:normal; overflow-wrap:anywhere; }
 
 #mail-recovery-dialog .mail-recovery-actions { display:flex; flex-wrap:wrap; gap:8px; }
+#mail-recovery-dialog .mail-recovery-status,
+#mail-recovery-dialog [data-recovery-refresh] { display:flex; align-items:center; gap:8px; }
+#mail-recovery-dialog .mail-recovery-spinner {
+  display:none; flex:none; width:12px; height:12px; border:2px dotted currentColor; border-radius:50%;
+}
+#mail-recovery-dialog[data-recovery-syncing] .mail-recovery-status .mail-recovery-spinner,
+#mail-recovery-dialog[data-recovery-refreshing] [data-recovery-refresh] .mail-recovery-spinner {
+  display:inline-block;
+}
+#mail-recovery-dialog .mail-recovery-queue {
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:4px 8px;
+  padding:10px 12px; border-radius:9px; background:var(--desk-muted-surface);
+}
+#mail-recovery-dialog .mail-recovery-queue::before {
+  content:""; width:7px; height:7px; border-radius:50%; background:var(--desk-muted);
+}
+#mail-recovery-dialog .mail-recovery-queue[data-retrying]::before { background:var(--desk-accent); }
+#mail-recovery-dialog .mail-recovery-queue small { grid-column:2; }
+#mail-recovery-dialog .mail-recovery-queue small:empty { display:none; }
+#mail-recovery-dialog .mail-recovery-queue small,
+#mail-recovery-dialog .mail-recovery-live { color:var(--desk-muted); font-size:12px; }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-ui-motion-paused]) #mail-recovery-dialog[open] .mail-recovery-spinner {
+    animation:mailRecoveryRefresh 900ms linear infinite;
+  }
+  :root:not([data-ui-motion-paused]) #mail-recovery-dialog[open] .mail-recovery-queue[data-retrying]::before {
+    animation:mailRecoveryRetry 1.4s ease-in-out infinite;
+  }
+}
+@keyframes mailRecoveryRefresh { to { transform:rotate(360deg); } }
+@keyframes mailRecoveryRetry { 50% { opacity:.45; transform:scale(.8); } }
 #mail-recovery-dialog .mail-recovery-item { padding:14px; margin:12px 0; border:1px solid var(--desk-line); border-radius:10px; overflow-wrap:anywhere; }
 #mail-recovery-dialog .mail-recovery-item h3 { margin:0; font-size:15px; }
 #mail-recovery-dialog .mail-recovery-item p { margin:6px 0; }

@@ -152,6 +152,31 @@ def main():
     assert progress[-1] == (len(full), len(full))
     del mail.on_download_progress
 
+    # A server may omit the zero-byte FETCH at the exact end of a multi-chunk
+    # message. The overlapping request must independently confirm that end.
+    final_probe = body[-1:]
+    def missing_eof(uids, fields):
+        if fields == ['RFC822.SIZE']:
+            return {uids[0]: {b'RFC822.SIZE': len(body)}}
+        offset, length = map(int, fields[0].split('<', 1)[1].rstrip('>').split('.'))
+        if offset == len(body):
+            return {}
+        part = final_probe if offset == len(body) - 1 else body[offset:offset + length]
+        return {uids[0]: {f'BODY[]<{offset}>'.encode(): part}}
+
+    imap.fetch.side_effect = missing_eof
+    with patch.object(mail, '_reconnect') as reconnect:
+        assert mail.fetch_uid_bounded(7, config.INBOX_FOLDER) == body
+        reconnect.assert_not_called()
+    for unconfirmed in (b'', b'y', b'xy'):
+        final_probe = unconfirmed
+        try:
+            mail._fetch_uid_bounded_once(7, config.INBOX_FOLDER, time.monotonic() + 10)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError('The EOF probe did not confirm the expected final byte and length')
+
     # Independent byte cap still applies even when the advertised size lies.
     def oversized_tail(uids, fields):
         if fields == ['RFC822.SIZE']:

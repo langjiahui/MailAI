@@ -132,10 +132,10 @@
   </g></g>`;
   // Both halves share the same dash timeline. The rear half sits behind the body.
   const orbit = rear => `<g class="growth-orbit pet-orbit-${rear ? 'rear' : 'front'}"><g transform="rotate(-22 56 65)">
-    <ellipse class="pet-orbit-track" cx="56" cy="65" rx="50" ry="20" stroke="#8BB6D2" stroke-width=".65" opacity=".4"/>
-    <ellipse class="pet-reward-motion pet-orbit-stream pet-orbit-halo" cx="56" cy="65" rx="50" ry="20" pathLength="100" stroke="#93DDF3" stroke-width="5" stroke-opacity=".12"/>
-    <ellipse class="pet-reward-motion pet-orbit-stream" cx="56" cy="65" rx="50" ry="20" pathLength="100" stroke="#A7D6ED" stroke-width="1.65"/>
-    <ellipse class="pet-reward-motion pet-orbit-stream pet-orbit-satellite" cx="56" cy="65" rx="50" ry="20" pathLength="100" stroke="#F4D594" stroke-width="3.8"/>
+    <ellipse class="pet-orbit-track" cx="56" cy="65" rx="50" ry="20" stroke="#719fba" stroke-width=".8" opacity=".46"/>
+    <ellipse class="pet-reward-motion pet-orbit-stream pet-orbit-halo" cx="56" cy="65" rx="50" ry="20" pathLength="100" stroke="#a2d6df" stroke-width="4" stroke-opacity=".24"/>
+    <ellipse class="pet-reward-motion pet-orbit-stream" cx="56" cy="65" rx="50" ry="20" pathLength="100" stroke="#8dbfd6" stroke-width="1.2"/>
+    <ellipse class="pet-reward-motion pet-orbit-stream pet-orbit-satellite" cx="56" cy="65" rx="50" ry="20" pathLength="100" stroke="#eac984" stroke-width="3"/>
   </g></g>`;
   // Shared, static paint servers: no textures, blur filters or render loop.
   const paints = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -153,7 +153,7 @@
     <linearGradient id="pet-starlight" x1=".7" y1="1" x2=".1" y2="0"><stop stop-color="#E3F3FF"/><stop offset=".44" stop-color="#BBDDF9"/><stop offset=".8" stop-color="#ABC3F4"/><stop offset="1" stop-color="#AAA5E3"/></linearGradient>
     <radialGradient id="pet-peng-feather" cx="70%" cy="80%" r="87%"><stop stop-color="#FFFEF7"/><stop offset=".42" stop-color="#F6F6F5"/><stop offset=".68" stop-color="#C4DCF7"/><stop offset="1" stop-color="#B4ADEB"/></radialGradient>
     <radialGradient id="pet-glint"><stop stop-color="#FFFFFF" stop-opacity=".24"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
-    <linearGradient id="pet-messenger-feather" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#F8DCA3"/><stop offset=".22" stop-color="#FFF7DC"/><stop offset=".55" stop-color="#D6EBF8"/><stop offset="1" stop-color="#97BCDF"/></linearGradient><linearGradient id="pet-aurora-silk" x1="0" y1="0" x2="1" y2=".3"><stop stop-color="#8EDBC6"/><stop offset=".5" stop-color="#BDD6F5"/><stop offset="1" stop-color="#C8ADEB"/></linearGradient><radialGradient id="pet-berry-jam" cx="30%" cy="20%" r="90%"><stop stop-color="#FFD2D7"/><stop offset=".5" stop-color="#E7A1B0"/><stop offset="1" stop-color="#C97991"/></radialGradient><radialGradient id="pet-pearl" cx="30%" cy="20%" r="90%"><stop stop-color="#FFFEF6"/><stop offset=".48" stop-color="#E3EEF8"/><stop offset="1" stop-color="#9BBEDC"/></radialGradient>
+    <linearGradient id="pet-messenger-feather" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#F8DCA3"/><stop offset=".22" stop-color="#FFF7DC"/><stop offset=".55" stop-color="#D6EBF8"/><stop offset="1" stop-color="#97BCDF"/></linearGradient><linearGradient id="pet-aurora-silk" x1="0" y1="0" x2="1" y2=".3"><stop stop-color="#58bbaa" stop-opacity=".25"/><stop offset=".28" stop-color="#75cdb6"/><stop offset=".62" stop-color="#99b7e8"/><stop offset="1" stop-color="#b391d9" stop-opacity=".44"/></linearGradient><radialGradient id="pet-berry-jam" cx="30%" cy="20%" r="90%"><stop stop-color="#FFD2D7"/><stop offset=".5" stop-color="#E7A1B0"/><stop offset="1" stop-color="#C97991"/></radialGradient><radialGradient id="pet-pearl" cx="30%" cy="20%" r="90%"><stop stop-color="#FFFEF6"/><stop offset=".48" stop-color="#E3EEF8"/><stop offset="1" stop-color="#9BBEDC"/></radialGradient>
     <linearGradient id="pet-metal" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#EDF7FE"/><stop offset=".5" stop-color="#C4DCEE"/><stop offset="1" stop-color="#9EB6D4"/></linearGradient>
     <radialGradient id="pet-joint" cx="30%" cy="20%" r="80%"><stop stop-color="#A4C6DB"/><stop offset="1" stop-color="#6B8FAC"/></radialGradient>
     <linearGradient id="pet-glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#C2E7FA"/><stop offset=".55" stop-color="#99C3E5"/><stop offset="1" stop-color="#879FCB"/></linearGradient>
@@ -193,9 +193,22 @@
     ['tip','M36 59C24 47-2 25-10 31c-8 12 17 30 46 37Z'],
   ].map(([layer,d])=>`<g class="evolution-peng-${layer}">${fishFinSurface(d,layer==='tip'?'url(#pet-tide-tip)':'url(#pet-peng-feather)')}</g>`).join('')}</g>`;
   const creatureFlightWing = side => `<g class="companion-flight-${side}"><g transform="${side === 'right' ? 'translate(112 0) scale(-1 1)' : ''}"><g class="companion-nature-only"><g class="evolution-wing-grown">${naturalFlightWing('nature')}</g></g><g class="companion-ranger-only"><g class="evolution-peng-wing">${fishFlightWing}</g></g></g></g>`;
+  const outfitArt = (item, box, paths) => `<g data-outfit-piece="${item}" data-thumbnail-box="${box}" fill="none" stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
+  const bagStrap = (edge, band, width) => {
+    const path = 'M88 65C82 71 72 74 61 77S43 81 34 85';
+    return `<g class="pet-bag-strap" fill="none" stroke-linecap="round">
+      <path d="${path}" stroke="${edge}" stroke-width="${width}"/>
+      <path d="${path}" stroke="${band}" stroke-width="${width - 1.2}"/>
+    </g>`;
+  };
   const art = `<svg class="mail-companion" viewBox="0 0 112 112" fill="none" aria-hidden="true">
     <ellipse class="companion-shadow" cx="56" cy="102" rx="30" ry="4.5" fill="url(#pet-ground)" opacity=".16"/>
     ${orbit(true)}
+    <g class="growth-aura" fill="none" stroke-linecap="round">
+      <path class="pet-reward-motion pet-aurora-ripple" d="M3 72C4 40 21 14 43 16c18 2 23 15 39 13 11-1 18-6 24-18-1 21-12 28-25 29-17 1-24-16-42-16S10 49 3 72Z" fill="url(#pet-aurora-silk)"/>
+      <path class="pet-reward-motion pet-aurora-ribbon" d="M5 64c7-24 20-43 36-43 15 0 23 16 40 16 10 0 19-6 23-15" stroke="url(#pet-aurora-silk)" stroke-width="2.3"/>
+      <path d="M12 43c10-15 17-18 25-18m57 12q8-4 12-11" stroke="#82b9b5" stroke-width=".8" opacity=".6"/>
+    </g>
     <g class="companion-figure">
       <g class="companion-facing">
       <g class="companion-foot-left companion-nature-only" fill="url(#pet-peach)"><ellipse cx="40" cy="98" rx="2.2" ry="3"/><ellipse cx="43.5" cy="98.5" rx="2.3" ry="3"/><ellipse cx="46.5" cy="98" rx="2" ry="2.6"/></g>
@@ -223,6 +236,13 @@
         </g>
         </g></g>
         ${creatureFlightWing('left')}${creatureFlightWing('right')}
+        ${outfitArt('leaf_cape','0 46 112 58',`
+          ${[false,true].map(mirror=>`<g transform="${mirror?'translate(112 0) scale(-1 1)':''}"><g class="pet-reward-motion pet-leaf-drape">
+            <path d="M41 63C28 47 14 49 4 55c7 17 14 25 28 26-9 2-16 7-21 17 15 0 27-7 31-17Z" fill="#81966c" stroke="#4c654d" stroke-width="1.15"/>
+            <path d="M36 74C25 63 18 59 7 56c11 0 24 2 32 11Z" fill="#c4c88a"/>
+            <path d="M37 70Q21 66 8 57m23 12-5-11m-3 8-8 1m22 15Q21 86 14 96m14-11-2 6" stroke="#e2d3a2" stroke-width=".95"/>
+          </g></g>`).join('')}
+        `)}
         <g class="growth-wings">${featherWing('left')}${featherWing('right')}</g>
         <g class="growth-mech-wings">
           <g class="pet-star-mantle" stroke-linejoin="round">
@@ -286,6 +306,12 @@
             <path d="m55 9 3.8 13L69 25l-10.2 3.8L55 40l-3.8-11.2L41 25l10.2-3Z" fill="#fff0be"/>
             <path class="pet-reward-motion pet-cap-shine" d="m55 16 4 9-4 9-4-9Z" fill="#6c95c5" stroke="#fff5d6" stroke-width="1"/>
           </g>
+          ${outfitArt('linen_beret','18 9 75 36',`
+            <path d="M26 30c-5-9 5-16 22-18 18-2 32 2 35 12 2 8-9 11-25 11-14 0-25-1-32-5Z" fill="#c38e6d" stroke="#785741" stroke-width="1.25"/>
+            <path d="M26 29q9 5 32 4 15 0 24-5l-4 6q-23 7-50 1Z" fill="#97674e" stroke="#785741" stroke-width=".8"/>
+            <path d="M30 23q8-8 23-8m-1-3 2-2 3 1m-24 22q15 4 32 1" stroke="#f2c9a0" stroke-width="1.2"/>
+            <path class="pet-reward-motion pet-trim-glint" d="M70 27q1-7 8-7-1 6-8 7Z" fill="#f3d992" stroke="#886845" stroke-width=".65"/>
+          `)}
         <g class="companion-look"><g class="companion-head">
           <g class="companion-gaze">
             <g class="companion-eyes" fill="url(#pet-eye)">
@@ -314,29 +340,75 @@
             <circle cx="30" cy="50.5" r=".65" fill="#FFF7DF"/><circle cx="78" cy="50.5" r=".65" fill="#FFF7DF"/>
             <path class="pet-reward-motion pet-visor-scan" d="m36 46 2 4m22-4 2 4" fill="none" stroke="#FFFFFF" stroke-width="1.2"/>
           </g>
+          ${outfitArt('bronze_frames','23 39 65 28',`
+            <path d="M29 48l5 2m41 0 5-2M51 51q4-3 8 0" stroke="#775840" stroke-width="1.45"/>
+            <circle cx="43" cy="54" r="8.3" fill="#fff0cf" fill-opacity=".13" stroke="#775840" stroke-width="1.65"/>
+            <circle cx="67" cy="54" r="8.3" fill="#fff0cf" fill-opacity=".13" stroke="#775840" stroke-width="1.65"/>
+            <path class="pet-reward-motion pet-trim-glint" d="M37 51q2-4 6-4m18 4q2-4 6-4" stroke="#e6b977" stroke-width="1.15"/>
+          `)}
+          ${outfitArt('silver_frames','23 39 65 28',`
+            <path d="M28 48l6 2m42 0 6-2M52 51q3-3 6 0" stroke="#637887" stroke-width="1.6"/>
+            <path d="M35 47q6-2 15 0l2 3-1 7q-1 4-5 4h-7q-4 0-5-4l-1-7Zm24 0q6-2 15 0l2 3-1 7q-1 4-5 4h-7q-4 0-5-4l-1-7Z" fill="#c4e6ef" fill-opacity=".17" stroke="#637887" stroke-width="1.7"/>
+            <path class="pet-reward-motion pet-trim-glint" d="M36 49q4-2 9-1m15 1q4-2 9-1" stroke="#f3fbfb" stroke-width="1.2"/>
+          `)}
         </g>
         </g>
-        <g class="growth-jacket"><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="var(--pet-cloth)"/><path d="M28 69q7 3 13 1l8 8-3 17q-14 2-23-8 4-9 5-18Z M69 70q7 2 14-1 1 10 6 18-9 9-25 8l-2-17Z" fill="url(#pet-feather-light)"/><path d="M28 68q5 2 12 1l9 8-6 5-8-9-6 1Zm41 1q7 1 14-1l-1 6-8-1-8 9-5-5Z" fill="url(#pet-collar)" stroke="var(--pet-cloth-edge)" stroke-width=".8"/><path class="pet-reward-motion pet-jacket-trace" d="m40 71 8 7-3 15m25-22-7 7 3 15" fill="none" stroke="#FFF2D5" stroke-width="1"/><path d="M47 77q8 3 16 0" stroke="#D5B984" stroke-width=".8"/><rect x="50" y="75" width="9" height="6" rx="1.8" fill="#FFF0CC" stroke="#D9BC88" stroke-width=".5"/><path d="m51 76 3.5 2.5L58 76" fill="none" stroke="#B79E73" stroke-width=".65"/></g>
-        <g class="growth-armor">
-          <path d="M38 72q17 6 34 0l-2 16q-4 8-15 9-12-2-16-10Z" fill="url(#pet-metal)" stroke="#B5CDDC" stroke-width=".5"/>
-          <path d="M41 73q14 6 28 0l-3 14q-4 7-11 8-8-2-12-8Z" fill="url(#pet-pearl)"/>
-          <path d="M31 67q8-3 15 5-5 7-16 7-4-5 1-12Z M68 72q7-8 15-5 5 7 1 12-11 0-16-7Z" fill="url(#pet-pearl)" stroke="#B3CBDD" stroke-width=".5"/>
-          <path d="M31 73q6 3 12 0-3 7-11 8-3-3-1-8Z M71 73q6 3 12 0 2 5-1 8-8-1-11-8Z" fill="url(#pet-metal)"/>
-          <path d="M32 68q5-1 10 3M72 71q5-4 10-3" fill="none" stroke="#FFFEF4" stroke-width="1.1" stroke-linecap="round"/>
-          <path d="M43 74q6 5 12 7 7-2 13-7M46 89q4 5 9 6" fill="none" stroke="#DAC79F" stroke-width=".65" stroke-linecap="round"/>
-          <path d="M44 80q4 3 9 4l-2 7q-6-3-7-11Z" fill="url(#pet-glass)" opacity=".65"/>
-          <g class="pet-reward-motion pet-armor-core"><circle cx="39" cy="78" r="4" fill="url(#pet-glass)" stroke="#F6E8C7" stroke-width=".75"/><path d="m39 75 1 2 2 .9-2 .9-1 2-1-2-2-.9 2-.9Z" fill="#FFFDF3"/><circle class="pet-reward-motion pet-core-ring" cx="39" cy="78" r="4.8" fill="none" stroke="#D3E7EE" stroke-width=".5" pathLength="100"/></g>
+        <g class="growth-jacket" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M32 66q10-2 15 3l8 7 8-7q5-5 15-3l9 15q-8 10-25 11l-6-8-7 8q-17-1-25-11Z" fill="#416779" stroke="#2c4e60" stroke-width="1.35"/>
+          <path d="M32 66q8 0 15 6l8 7-5 3-13-9-10 8-3-1Zm46 0q-8 0-15 6l-8 7 5 3 13-9 11 8 3-1Z" fill="#71979e"/>
+          <path d="M28 82q8 6 20 7m15 0q12-1 20-7" fill="none" stroke="#c9d8ce" stroke-width="1.35"/>
+          <path class="pet-reward-motion pet-jacket-trace" d="M33 68q8 1 15 8m29-8q-8 1-15 8" fill="none" stroke="#fff2d5" stroke-width="1" pathLength="38"/>
+          <path d="m36 78 6-2 6 3-1 4-6 2-6-3Z" fill="#d6a86d" stroke="#6d5644" stroke-width=".8"/>
+          <path d="m37 79 4 2 5-2" fill="none" stroke="#fff2d5" stroke-width=".9"/>
         </g>
+        <g class="growth-armor" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M25 74q2-6 9-8l9 5 12 3 12-3 9-5q8 2 10 8l-6 10-5 1q-3 9-20 13-16-4-20-13l-5-1Z" fill="var(--pet-armor-base,#3d5871)" stroke="#2d435a" stroke-width="1.35"/>
+          <path d="m27 73 7-6 10 5-4 6-9 2Zm56 0-7-6-10 5 4 6 9 2Z" fill="url(#pet-metal)" stroke="#5d7991" stroke-width="1"/>
+          <path d="m36 81 8-8 11 4 11-4 8 8-5 8-14 6-14-6Z" fill="url(#pet-pearl)" stroke="var(--pet-armor-trim,#718da1)" stroke-width="1.1"/>
+          <path d="m41 86 14 5 14-5-3 4-11 5-11-5Z" fill="#829db4"/>
+          <path d="m30 73 5-4 6 3m28 0 6-3 6 4m-38 7 6 2m12 0 6-2" fill="none" stroke="#fff8e5" stroke-width="1"/>
+          <path d="m39 85 5 2m22 0 5-2" stroke="#5e748c" stroke-width=".85"/>
+          <g class="pet-reward-motion pet-armor-core">
+            <path d="m47 74 4.8 3.4-1.5 5h-6.6l-1.5-5Z" fill="#496982" stroke="#d7b77b" stroke-width=".9"/>
+            <circle class="pet-reward-motion pet-core-ring" cx="47" cy="78.5" r="3" fill="none" stroke="#a5d4e0" stroke-width=".65" pathLength="100"/>
+            <path d="m47 76.1.65 1.75 1.85.65-1.85.65-.65 1.8-.65-1.8-1.85-.65 1.85-.65Z" fill="#fff3d0"/>
+          </g>
+        </g>
+        ${outfitArt('raincoat','20 60 71 43',`
+          <path d="M31 72q4-4 10-5l14 6 14-6q6 1 10 5l6 14q-4 10-14 12-16 4-32-1-10-2-14-11Z" fill="#71874f" stroke="#496342" stroke-width="1.35"/>
+          <path d="M30 73q4-7 10-8 8 4 15 4t15-4q6 1 10 8l-7 5-7-5-10 6-11-6-8 5Z" fill="#afba7d" stroke="#58714b" stroke-width="1"/>
+          <path d="m55 77-3 7v14q-9-1-15-4l1-13 8-7Z" fill="#95a665"/>
+          <path d="M54 79q-3 3-3 8v10m-17-8 5 2m32 0 5-2" stroke="#4c653b" stroke-width="1"/>
+          <path d="M33 92q18 9 44 0m-44-19q5-5 10-4m24 0q5-1 10 4" stroke="#d5d9a5" stroke-width=".9"/>
+          <path class="pet-reward-motion pet-trim-glint" d="M47 82h7m-7 5h7m-7 5h7" stroke="#efdcb0" stroke-width="1.45"/>
+        `)}
         <g class="growth-postbag" stroke-linejoin="round">
-          <path d="M74 68Q54 76 27 91" fill="none" stroke="#775333" stroke-width="4.2"/>
-          <path d="M73 67Q51 77 27 89" fill="none" stroke="#e0b57c" stroke-width="1.25"/>
+          ${bagStrap('#704d36','#b9824c',3.5)}
           <g transform="rotate(6 24 87)">
             <rect x="10" y="78" width="29" height="22" rx="4" fill="#a56a40" stroke="#725039" stroke-width="1.6"/>
             <path d="M10 80q15-4 29-1v9q-15 8-29 0Z" fill="#cd9960" stroke="#805738" stroke-width="1.3"/>
             <path d="M13 92v4q12 3 23 0v-4" fill="none" stroke="#f5d3a0" stroke-width="1" stroke-dasharray="2 1.5"/>
-            <rect x="21" y="86" width="6" height="7" rx="1.4" fill="#f7d896" stroke="#785936" stroke-width=".9"/>
+            <rect class="pet-reward-motion pet-trim-glint" x="21" y="86" width="6" height="7" rx="1.4" fill="#f7d896" stroke="#785936" stroke-width=".9"/>
+            <rect x="32" y="81" width="4.8" height="4" rx="1" fill="none" stroke="#f2cf9c" stroke-width="1"/>
           </g>
         </g>
+        ${outfitArt('canvas_bag','7 75 37 27',`
+          ${bagStrap('#857553','#cab38a',2.85)}
+          <path d="M15 82q12-3 23 0l-1 12q-1 3-4 3H17q-4-1-4-4Z" fill="#e6d7ac" stroke="#897652" stroke-width="1.2"/>
+          <path d="M15 82q11-3 23 0l-3 6-18 1Z" fill="#d4bd91" stroke="#a38b60" stroke-width=".8"/>
+          <path d="M17 91v2q6 2 16 0" stroke="#a58f61" stroke-width=".65" stroke-dasharray="1 1.5"/>
+          <rect x="23" y="85" width="6" height="4.5" rx="1" fill="#a85547"/>
+          <path class="pet-reward-motion pet-trim-glint" d="m24 86 2 1.5 2-1.5" stroke="#fff0cc" stroke-width=".8"/>
+          <rect x="33" y="82" width="3.7" height="3.6" rx="1" stroke="#f4e4b9" stroke-width=".85"/>
+        `)}
+        ${outfitArt('field_case','8 74 37 29',`
+          ${bagStrap('#364a64','#8194ad',3.2)}
+          <path d="M17 80q-3 0-3 4v9q0 5 4 5h17q4 0 4-4V83q0-4-4-4Z" fill="#536c89" stroke="#334762" stroke-width="1.35"/>
+          <path d="m14 84 25-1-3 6-19 1Z" fill="#788fa9" stroke="#334762" stroke-width=".8"/>
+          <path d="M18 93v2h17v-3" stroke="#bbc9d7" stroke-width=".8" stroke-dasharray="1 1.5"/>
+          <rect class="pet-reward-motion pet-trim-glint" x="24" y="87" width="5.5" height="4.5" rx="1" fill="#ebca86" stroke="#675641" stroke-width=".7"/>
+          <rect x="33" y="81.4" width="4.3" height="3.8" rx="1" stroke="#d4e0e9" stroke-width=".9"/>
+        `)}
         <g class="growth-scarf">
           <g class="pet-reward-motion pet-scarf-tail">
             <path d="M37 72Q26 76 21 71 14 64 5 66l5 7-7 3q12 7 21 3l13 1Z" fill="var(--pet-scarf-shadow,#d39b78)"/>
@@ -346,6 +418,16 @@
           <path d="M30 71q24 8 50 0" fill="none" stroke="#ffe0b0" stroke-width="1.3"/>
           <path d="M32 72q-5 6 1 9l8-1q4-5-1-8Z" fill="var(--pet-scarf-shadow,#d39b78)" stroke="#f0bf94" stroke-width=".8"/>
         </g>
+        ${outfitArt('ribbon','32 61 46 24',`
+          <path d="M43 68q6 0 12 5 6-5 12-5l1 10q-5 2-13-2-8 5-13 2Z" fill="#507b91" stroke="#304f65" stroke-width="1.1"/>
+          <path class="pet-reward-motion pet-trim-glint" d="M44 70q4 0 8 3m6 0q4-3 7-3" stroke="#bbdbe1" stroke-width=".9"/>
+          <circle cx="55" cy="74" r="2.45" fill="#efdaa6" stroke="#85704d" stroke-width=".65"/>
+        `)}
+        ${outfitArt('pendant','26 62 60 24',`
+          <path d="M31 66q24 15 48 0" stroke="#a9804c" stroke-width="1.3"/>
+          <path d="M31 65.7q24 15 48 0" stroke="#ffe6ab" stroke-width=".55"/>
+          <g class="pet-reward-motion pet-pendant-sway"><circle cx="55" cy="74" r="1" stroke="#997746" stroke-width=".8"/><path d="M57 75a4.6 4.6 0 1 0 3 6.7c-3.5 0-4.6-3.4-3-6.7Z" fill="#ecd39c" stroke="#a57c42" stroke-width=".8"/></g>
+        `)}
         <g class="companion-dock-free"><g class="companion-arm-left"><g class="companion-rest-wing"><g class="companion-nature-only">${babyWing}</g><g class="companion-ranger-only">${fishFlipper}</g></g><g class="companion-edge-grip"><path d="M31 63C21 64 8 56 7 48C5 43 8 40 12 41C11 37 16 35 20 39C22 35 27 38 26 43C30 40 34 44 31 49C28 54 37 57 35 61Q34 64 31 63Z" fill="var(--pet-body)"/><path d="M31 63C21 64 8 56 7 48C5 43 8 40 12 41C11 37 16 35 20 39C22 35 27 38 26 43C30 40 34 44 31 49C28 54 37 57 35 61Q34 64 31 63Z" fill="url(#pet-feather-light)"/><path d="M13 43q3 5 7 7M23 43q1 4 4 6" stroke="#EAF6FF" stroke-width=".8" stroke-linecap="round" opacity=".7"/></g></g>
         </g>
         <g class="companion-dock-carry"><g class="companion-carry">
@@ -360,7 +442,7 @@
       </g>
       </g>
     </g>
-    <g class="growth-stars" fill="#DDA956">
+    <g class="growth-stars" fill="#d6a25c" color="#f3ce8f">
       <g class="pet-reward-motion pet-star"><circle cx="17" cy="33" r="6" fill="currentColor" opacity=".1"/><path d="m17 27 1.4 4.6L23 33l-4.6 1.4L17 39l-1.4-4.6L11 33l4.6-1.4Z"/><path class="pet-reward-motion pet-star-ray" d="M17 24v18M8 33h18" stroke="currentColor" stroke-width=".5"/><circle cx="17" cy="33" r=".9" fill="#FFFAE8"/></g>
       <g class="pet-reward-motion pet-star"><circle cx="96" cy="78" r="5" fill="currentColor" opacity=".1"/><path d="m96 73 1.2 3.8L101 78l-3.8 1.2L96 83l-1.2-3.8L91 78l3.8-1.2Z"/><circle cx="96" cy="78" r=".7" fill="#FFFAE8"/></g>
       <circle class="pet-reward-motion pet-star pet-stardust" cx="87" cy="12" r="1.3"/><circle class="pet-reward-motion pet-star pet-stardust" cx="15" cy="78" r="1"/>
@@ -369,18 +451,10 @@
     </g>
     ${orbit(false)}
     <g class="growth-berry pet-reward-motion pet-berry-float"><path d="M88 65q-8-9-10 0q-1 9 10 13q11-4 10-13q-2-9-10 0Z" fill="url(#pet-berry-jam)" stroke="#CF8C9D" stroke-width=".6"/><path d="M88 63q-9-3-6-7 6-1 6 7Zm0 0q-4-8 3-9 4 6-3 9Z" fill="#5AA584"/><circle cx="84" cy="69" r="1" fill="#FFF5D9"/><circle cx="90" cy="72" r="1" fill="#FFF5D9"/></g>
-    <g class="growth-lightning" fill="none" stroke="#76DDF2" stroke-linecap="round" stroke-linejoin="round">
-      <g class="pet-reward-motion pet-bolt"><path d="M13 39q-7 8 1 12t2 12" stroke-width="3" stroke-opacity=".16"/><path d="M13 39q-7 8 1 12t2 12" pathLength="100" stroke="#8FC2E1" stroke-width="1.4"/><path class="pet-reward-motion pet-bolt-branch" d="m16 51 5 3-1 5" pathLength="100" stroke-width=".7"/></g>
-      <g class="pet-reward-motion pet-bolt"><path d="M99 66q-8 8-1 13t1 12" stroke-width="3" stroke-opacity=".16"/><path d="M99 66q-8 8-1 13t1 12" pathLength="100" stroke="#8FC2E1" stroke-width="1.4"/><path class="pet-reward-motion pet-bolt-branch" d="m95 86-5 1-2 4" pathLength="100" stroke-width=".7"/></g>
-      <path class="pet-reward-motion pet-energy-stream" d="M22 99q34 16 68 0" stroke="#83BCE5" stroke-width=".8" pathLength="100"/>
-    </g>
-    <g class="growth-aura" fill="none">
-      <path class="pet-reward-motion pet-aurora-veil" d="M18 95Q27 58 35 87Q49 71 59 90Q74 60 83 90Q91 75 96 96Q57 104 18 95Z" fill="url(#pet-aurora-silk)" opacity=".24"/>
-      <path class="pet-reward-motion pet-aurora-ribbon" d="M24 95Q29 69 39 92Q55 79 66 94Q80 73 89 97" stroke="url(#pet-aurora-silk)" stroke-width="3.6" stroke-opacity=".35"/>
-      <ellipse class="pet-reward-motion pet-aurora-ripple" cx="56" cy="99" rx="39" ry="7" stroke="#BAA9DF" stroke-width="1.1"/>
-      <ellipse class="pet-reward-motion pet-aurora-ripple" cx="56" cy="99" rx="39" ry="7" stroke="#8FDAC5" stroke-width=".7"/>
-      <ellipse class="pet-reward-motion pet-aurora-ripple" cx="56" cy="99" rx="39" ry="7" stroke="#C9E2F4" stroke-width=".5"/>
-      <circle class="pet-reward-motion pet-aurora-mote" cx="28" cy="94" r=".8" fill="#B9E8D9"/><circle class="pet-reward-motion pet-aurora-mote" cx="85" cy="92" r=".6" fill="#D5C9EC"/>
+    <g class="growth-lightning" fill="none" stroke-linecap="round">
+      <path d="M16 29Q7 38 6 51m91 31q9-10 10-21" stroke="#6aa9bd" stroke-width=".85" opacity=".56"/>
+      <path class="pet-reward-motion pet-bolt" d="M20 32Q12 40 11 56m82 26q8-8 9-22" stroke="#67b5cd" stroke-width="1.55"/>
+      <path class="pet-reward-motion pet-bolt" d="M19 27Q7 39 7 57m88 28q11-10 12-25" stroke="#959ed2" stroke-width="1.05"/>
     </g>
     <g class="companion-thinking" fill="#5B9477"><circle cx="85" cy="23" r="2"/><circle cx="92" cy="17" r="2.7"/><circle cx="101" cy="14" r="3.3"/></g>
     <g class="companion-alert"><circle cx="92" cy="32" r="8" fill="currentColor"/><path d="M92 28v4M92 35h.01" stroke="white" stroke-width="2" stroke-linecap="round"/></g>
@@ -455,7 +529,7 @@
     perchBody.setAttribute('class', 'companion-perch-body');
     perchBody.setAttribute('clip-path', 'url(#mailai-perch-body-clip)');
     for (const part of Array.from(perchTorso.children)) {
-      if (!part.matches('.growth-wings,.growth-mech-wings')) perchBody.appendChild(part);
+      if (!part.matches('.growth-wings,.growth-mech-wings,[data-outfit-piece="leaf_cape"]')) perchBody.appendChild(part);
     }
     perchTorso.appendChild(perchBody);
     const resetLook = () => { perch.style.removeProperty('--look-x'); perch.style.removeProperty('--look-y'); };

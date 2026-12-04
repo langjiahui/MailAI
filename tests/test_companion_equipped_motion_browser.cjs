@@ -79,12 +79,12 @@ async function checkRestEffect(page, host, part, context) {
       if(css.display==='none'||css.visibility==='hidden')visible=false;
     }
     return {visible,opacity,name:getComputedStyle(node).animationName,
-      ripples:[...svg.querySelectorAll('.pet-aurora-ripple')].map(n=>getComputedStyle(n).transform)};
+      ribbonOpacity:Number(getComputedStyle(svg.querySelector('.pet-aurora-ribbon')).opacity)};
   },part);
   const still=await sample();
   assert(still.visible&&still.opacity>.1,`${context}: equipped effect must remain visible at rest: ${JSON.stringify(still)}`);
   assert.equal(still.name,'none',`${context}: static appearance must not require animation`);
-  if(part==='.pet-aurora-ripple')assert.equal(new Set(still.ripples).size,3,'Three aurora rings keep distinct static sizes');
+  if(part==='.pet-aurora-ripple')assert(still.ribbonOpacity>still.opacity,'The aurora ribbon edge stays distinct from its soft veil');
   await page.emulateMedia({reducedMotion:'reduce'});
   const reduced=await sample();
   assert(reduced.visible&&reduced.opacity>.1,`${context}: reduced motion keeps the equipped appearance`);
@@ -167,6 +167,7 @@ async function checkRestEffect(page, host, part, context) {
     assert(await dialog.locator('.pet-set-wear-note').isVisible(),'Set replacement is explained before the user applies it');
     assert.match(await dialog.locator('.pet-set-wear-note').textContent(),/配色和光效/);
     await dialog.locator('[data-pet-wear-collection="star"]').click();
+    await settled(dialog);
     await page.waitForFunction(()=>document.body.dataset.petCollection==='star');
     assert.equal(await page.evaluate(()=>document.activeElement?.dataset.petWearCollection),'star','Set wear keeps keyboard focus on its action');
     const complete=await page.evaluate(()=>api('/api/companion/growth'));
@@ -304,7 +305,10 @@ async function checkRestEffect(page, host, part, context) {
         if(style==='nature'&&id==='jacket')await dialog.screenshot({path:'/tmp/mailai-backpack-removed.png'});
         await dialog.locator('[data-pet-undo-outfit]').click();await settled(dialog);
         const restored=await page.evaluate(()=>api('/api/companion/growth'));
-        assert.deepEqual(['head','neck','body','back','palette','effect','theme'].map(k=>restored.equipped[k]||''),['head','neck','body','back','palette','effect','theme'].map(k=>worn.equipped[k]||''),'Undo restores all slots and preserves the workspace theme');assert(!restored.equipped.accessory||['head','neck','body','back'].map(k=>restored.equipped[k]).includes(restored.equipped.accessory));
+        const outfitSlots=['head','face','neck','body','bag','back'];
+        const slots=[...outfitSlots,'palette','effect','theme'];
+        assert.deepEqual(slots.map(k=>restored.equipped[k]||''),slots.map(k=>worn.equipped[k]||''),'Undo restores all slots and preserves the workspace theme');
+        assert(!restored.equipped.accessory||outfitSlots.some(slot=>restored.equipped[slot]===restored.equipped.accessory));
         assert.equal(restored.stamps,worn.stamps);assert.deepEqual(restored.items,worn.items);
         assert.deepEqual(await appearance(fitting),await appearance(page.locator('#assistant-orb')));
         if(style==='nature'&&id==='jacket')await dialog.screenshot({path:'/tmp/mailai-backpack-equipped.png'});

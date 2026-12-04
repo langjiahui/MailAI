@@ -10,7 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import db, companion_growth as growth
 from app.account_context import use
-from app.web.routes.companion_growth import Heartbeat, RestoreOutfit
+from app.web.routes.companion_growth import Heartbeat, Outfit, RestoreOutfit
 from pydantic import ValidationError
 
 
@@ -29,8 +29,8 @@ def test_outfit_collections():
             for item in ('cap','satchel','wings'):
                 growth.purchase(item,token='set-test-'+item)
             current=growth.snapshot()
-            assert {key:current['equipped'][key] for key in ('head','neck','body','back')}=={
-                'head':'cap','neck':'scarf','body':'satchel','back':'wings'}
+            assert {key:current['equipped'][key] for key in ('head','neck','bag','back')}=={
+                'head':'cap','neck':'scarf','bag':'satchel','back':'wings'}
             post=next(s for s in current['collections'] if s['id']=='post')
             assert post['owned']==3 and post['complete'] and post['completed_at']
             assert not next(s for s in current['collections'] if s['id']=='cloud')['complete']
@@ -53,10 +53,11 @@ def test_outfit_collections():
             assert growth.equip('accessory','scarf')['equipped']['neck']=='scarf'
             growth.purchase('visor')
             replaced=growth.snapshot()
-            assert replaced['equipped']['head']=='visor' and replaced['equipped']['neck']=='scarf'
+            assert replaced['equipped']['head']=='cap' and replaced['equipped']['face']=='visor'
+            assert replaced['equipped']['neck']=='scarf' and replaced['equipped']['bag']=='satchel'
             partial=growth.equip_collection('cloud')
-            assert partial['equipped']['head']=='visor' and partial['equipped']['back']=='wings'
-            assert 'neck' not in partial['equipped'] and 'body' not in partial['equipped']
+            assert partial['equipped']['face']=='visor' and partial['equipped']['back']=='wings'
+            assert not {'head','neck','body','bag'}.intersection(partial['equipped'])
             # A failure partway through assembling a set must roll back the
             # entire outfit, including parts cleared before the error.
             real_wear=growth._wear
@@ -87,8 +88,23 @@ def test_atomic_outfit_undo():
             db.init_db()
             with growth.connection() as c:
                 c.execute('UPDATE companion_profile SET xp=50000,stamps=10000,earned=10000,enabled=0')
-            for item in ('cap','scarf','satchel','visor','jacket','wings','theme_baowu'):
+            for item in ('cap','star_crest','scarf','satchel','visor','jacket','armor','wings','theme_baowu'):
                 growth.purchase(item,token='undo-setup-'+item)
+            with growth.connection() as c:
+                legacy = {'head':'visor','body':'satchel','neck':'scarf','accessory':'visor','theme':'theme_baowu'}
+                c.execute('UPDATE companion_profile SET equipped=?', (json.dumps(legacy),))
+            migrated = growth.snapshot()['equipped']
+            assert migrated == {'face':'visor','bag':'satchel','neck':'scarf','accessory':'visor','theme':'theme_baowu'}
+            assert growth._outfit({'accessory':'visor'})['face'] == 'visor'
+            assert growth._outfit({'accessory':'satchel'})['bag'] == 'satchel'
+            for slot, item in (('head','cap'),('body','jacket'),('head','star_crest'),('body','armor')):
+                request = Outfit(slot=slot,item=item)
+                combined = growth.equip(request.slot, request.item)['equipped']
+                assert combined[slot] == item and combined['face'] == 'visor' and combined['bag'] == 'satchel'
+            assert 'cap' not in combined.values() and 'jacket' not in combined.values()
+            assert growth.equip('bag','')['equipped']['body'] == 'armor'
+            assert growth.equip('face','')['equipped']['head'] == 'star_crest'
+
             original = growth.equip_collection('post')
             view = lambda s: {slot:s['equipped'].get(slot,'') for slot in growth.WARDROBE_SLOTS}
             changed = growth.equip_collection('cloud')
@@ -98,14 +114,19 @@ def test_atomic_outfit_undo():
             assert restored['equipped']['theme'] == 'theme_baowu'
             assert restored['items'] == changed['items'] and restored['purchases'] == changed['purchases']
             assert growth.restore_outfit(view(original),view(changed)) == restored, 'A lost undo response can be retried safely'
-            newer = growth.equip('head','visor')
+            legacy_undo = RestoreOutfit(
+                look={'head':'cap','neck':'scarf','body':'satchel'},
+                expected={'head':'visor','body':'jacket','back':'wings'},
+            )
+            assert growth.restore_outfit(legacy_undo.look.outfit(), legacy_undo.expected.outfit()) == restored
+            newer = growth.equip('face','visor')
             try:
                 growth.restore_outfit(view(changed),view(restored))
                 raise AssertionError('Stale undo overwrote another window')
             except ValueError as exc:
                 assert '其他窗口' in str(exc)
             assert growth.snapshot() == newer
-            for invalid in ({**view(newer),'body':'armor'}, {**view(newer),'head':'jacket'}):
+            for invalid in ({**view(newer),'face':'cap'}, {**view(newer),'head':'jacket'}, {**view(newer),'bag':'armor'}):
                 try:
                     growth.restore_outfit(invalid,view(newer))
                     raise AssertionError('Unowned item or wrong attachment accepted')
@@ -127,7 +148,7 @@ def test_atomic_outfit_undo():
             # All operations share the same store. No undo may overwrite a
             # different head installed after the expected snapshot.
             with ThreadPoolExecutor(max_workers=2) as pool:
-                outcomes=list(pool.map(concurrent_change,('cap','visor')))
+                outcomes=list(pool.map(concurrent_change,('cap','star_crest')))
             current=growth.snapshot()
             stale=next(s for s in outcomes if view(s)!=view(current))
             try:
