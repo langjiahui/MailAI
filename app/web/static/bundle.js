@@ -1813,6 +1813,14 @@ const MAILAI_UI_COPY = {
   "files.service18": ["请选择支持的文档读取方式", "Select a supported document reading mode."],
   "files.service19": ["附件内容已变化，请重新选择，避免引用旧版本", "The file content changed. Select it again to avoid citing an old version."],
   "files.service20": ["附件引用无效，请重新选择", "The attachment reference is invalid. Select the file again."],
+  "files.pdfIncomplete": ["PDF 图文分析未完整返回。", "The model did not return a complete visual reading of the PDF."],
+  "files.pdfRenderingFailed": ["PDF 页面图像读取失败。", "Could not render the PDF page images."],
+  "files.pdfModelFailed": ["模型服务未能完成 PDF 图文读取。", "The model service could not complete the visual reading of the PDF."],
+  "files.pdfNotesTooLong": ["PDF 图文阅读记录超出汇总上限。", "Visual reading notes exceeded the synthesis limit."],
+  "files.pdfNotesIncomplete": ["PDF 图文阅读记录未能完成汇总。", "Could not finish summarizing the visual reading notes."],
+  "files.pdfNoFallbackText": ["本地文字提取也未取得可用内容。", "Local extraction could not recover usable text."],
+  "files.pdfPartialCoverage": ["图文读取 {0} 页；另有 {1} 页仅提供本地文字，{2} 页未读取。仅文字部分不含页面图像、表格排版或图表。", "{0} pages read visually; {1} more supplied as local text only; {2} unread. Text-only pages omit images, table layout, and charts."],
+  "files.pdfLimitedCoverage": ["图文读取 {0} 页；其余页面仅提供最多 {1} 字符的本地文字，不含页面图像、表格排版或图表。", "{0} pages read visually. Up to {1} characters of local text were supplied for the remaining pages, excluding images, table layout, and charts."],
   "files.historySuffix": ["。已在本轮重新读取附件，可继续追问。）", ". The files were read again for this turn; you can ask follow-up questions.)"],
 
   "files.title": ["分析邮件附件", "Analyze mail attachments"],
@@ -25256,6 +25264,7 @@ async function runBulkAction(action, target = '') {
     selectedMailIds = new Set(result.failed.map(item => item.id));
     mailSelectionExplicit = !!selectedMailIds.size;
     selectionAnchorId = null;
+    syncBulkSelectionVisuals();
     if (sentView) removeTrashedSentRows(result.removed, accountId);
     await loadData(sentView ? {silent:true, requireFresh:true} : undefined);
     if (result.failed.length && typeof showOperationFailures === 'function') showOperationFailures(result.failed, async () => {
@@ -36983,7 +36992,7 @@ function startSearchInAssistant() {
     const label=(excluded.size?t('selected'):t('contents')).replace('{count}',included.length).replace('{total}',items.length);
     const different=selectedEmailDetail&&selectedEmailDetail.id!==context.email_id&&(!selectedEmailAccountId||selectedEmailAccountId===account);
     const wasOpen=stage.querySelector('[aria-expanded="true"]');
-    stage.innerHTML=`<button type="button" data-mail-materials aria-expanded="false" aria-controls="assistant-mail-materials" title="${esc(t('manage'))}"><span>${esc(context.unavailable?t('sourceGone'):context.loading?t('loading'):label)}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>${different?`<button type="button" data-mail-switch title="${esc(t('switch'))}" aria-label="${esc(t('switch'))}">↪</button>`:''}<div id="assistant-mail-materials" class="assistant-mail-materials" hidden><b>${esc(context.subject||t('thisMail'))}</b><small>${esc(context.unavailable?t('sourceGone'):context.body_partial?t('bodyPartial').replace('{count}',context.body_limit):t('body'))}</small>${context.error?`<p role="status">${esc(t('catalogError'))}</p>`:''}${items.map(item=>`<label class="assistant-mail-material"><input type="checkbox" data-mail-include="${item.index}" ${excluded.has(item.index)?'':'checked'} ${assistantController?'disabled':''}><span><b>${esc(item.name)}</b><small data-mail-status="${excluded.has(item.index)?'excluded':item.status||'pending'}">${esc(excluded.has(item.index)?t('excluded'):t(item.status||'pending'))}</small>${item.detail?`<small>${esc(mailaiSystemMessage(item.detail))}</small>`:''}</span></label>`).join('')}<p>${esc(t('notice'))}</p>${different?`<button type="button" data-mail-switch>${esc(t('switch'))}</button>`:''}</div>`;
+    stage.innerHTML=`<button type="button" data-mail-materials aria-expanded="false" aria-controls="assistant-mail-materials" title="${esc(t('manage'))}"><span>${esc(context.unavailable?t('sourceGone'):context.loading?t('loading'):label)}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>${different?`<button type="button" data-mail-switch title="${esc(t('switch'))}" aria-label="${esc(t('switch'))}">↪</button>`:''}<div id="assistant-mail-materials" class="assistant-mail-materials" hidden><b>${esc(context.subject||t('thisMail'))}</b><small>${esc(context.unavailable?t('sourceGone'):context.body_partial?t('bodyPartial').replace('{count}',context.body_limit):t('body'))}</small>${context.error?`<p role="status">${esc(t('catalogError'))}</p>`:''}${items.map(item=>`<label class="assistant-mail-material"><input type="checkbox" data-mail-include="${item.index}" ${excluded.has(item.index)?'':'checked'} ${assistantController?'disabled':''}><span><b>${esc(item.name)}</b><small data-mail-status="${excluded.has(item.index)?'excluded':item.status||'pending'}">${esc(excluded.has(item.index)?t('excluded'):t(item.status||'pending'))}</small>${item.detail?`<small>${esc([item.reason,item.detail].filter(Boolean).map(mailaiSystemMessage).join(' '))}</small>`:''}</span></label>`).join('')}<p>${esc(t('notice'))}</p>${different?`<button type="button" data-mail-switch>${esc(t('switch'))}</button>`:''}</div>`;
     if(wasOpen)toggle();
   }
   function toggle(){
@@ -37012,7 +37021,7 @@ function startSearchInAssistant() {
     if(fileMode)return null;
     if(!active()||context.email_id!==Number(ids[0]))bind(selectedEmailDetail?.id===Number(ids[0])?selectedEmailDetail:{id:Number(ids[0]),subject:allEmails.find(r=>r.id===Number(ids[0]))?.subject||''});
     ++ticket;context.loading=false;
-    context.items=(context.items||[]).map(item=>({...item,status:'pending',detail:''}));render();
+    context.items=(context.items||[]).map(item=>({...item,status:'pending',detail:'',reason:''}));render();
     return snapshot();
   }
   async function persist(){

@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
-from app import config, db, assistant_documents as documents, assistant_vision, system_settings
+from app import config, db, assistant_documents as documents, assistant_mail_context, assistant_vision, system_settings
 from app.account_context import use
 from app.web.routes import assistant
 from app.web.schemas import AssistantRequest
@@ -32,11 +32,12 @@ def pdf(pages, text=True):
 
 def main():
     with tempfile.TemporaryDirectory() as root, use({'ACCOUNT_ID':'files','DB_PATH':str(Path(root)/'mail.db'),'IMAP_USER':'work@example.test'}), patch.multiple(config,LLM_API_KEY='fixture',LLM_BASE_URL='https://old.example.test/v1',LLM_PROVIDER='custom',LLM_MODEL='text-fixture',MULTIMODAL_MODEL='vision-fixture',MULTIMODAL_ENABLED=False,DOCUMENT_INPUT_MODE='text'):
-        db.init_db();raw=pdf(25);scan=pdf(3,False)
+        db.init_db();raw=pdf(25);scan=pdf(3,False);short=pdf(2)
         message=EmailMessage();message.set_content('请核对项目文件')
-        for name,data in [('report.pdf',raw),('scan.pdf',scan)]:message.add_attachment(data,maintype='application',subtype='pdf',filename=name)
+        files=[('report.pdf',raw),('scan.pdf',scan),('short.pdf',short)]
+        for name,data in files:message.add_attachment(data,maintype='application',subtype='pdf',filename=name)
         path=Path(root)/'mail.eml';path.write_bytes(message.as_bytes())
-        email_id=db.upsert_email({'uid':1,'subject':'项目资料','body_text':'请核对项目文件','raw_path':str(path),'attachments':[{'name':'report.pdf','size':len(raw)},{'name':'scan.pdf','size':len(scan)}]})
+        email_id=db.upsert_email({'uid':1,'subject':'项目资料','body_text':'请核对项目文件','raw_path':str(path),'attachments':[{'name':name,'size':len(data)} for name,data in files]})
         ref=documents.reference(email_id,0);assert ref['page_count']==25 and ref['reading']=='text'
         refs=[{k:ref[k] for k in ('email_id','index','digest')}]
         materials=documents.prepare(refs)
@@ -72,6 +73,41 @@ def main():
             assert all(kwargs['base_url']=='https://old.example.test/v1' for _,kwargs in calls)
             assert '第 3–3 页' in scan_material[0]['text']
         config.LLM_BASE_URL='https://old.example.test/v1'
+        connection = {**documents.connection_snapshot(), 'vision':True, 'document_mode':'auto'}
+        def visual_result(text, finish='stop'):
+            return {'choices':[{'message':{'content':text},'finish_reason':finish}]}
+        def read_pdf(responses, index=2):
+            selected = documents.reference(email_id,index)
+            item = documents.prepare([{key:selected[key] for key in ('email_id','index','digest')}], context=connection)[0]
+            item['_auto_mail'] = True
+            with patch.object(assistant_vision.client,'chat_completion',side_effect=responses) as model:
+                events=list(assistant_mail_context.read('核对截止日期',[item],connection))
+            return item, events, model.call_args_list
+        recovered,events,calls=read_pdf([
+            visual_result('uncertain clipped content','length'), visual_result('PAGE_1_CHECKED'), visual_result('PAGE_2_CHECKED')
+        ])
+        assert [sum(part['type']=='image_url' for part in call.args[0][-1]['content']) for call in calls]==[2,1,1]
+        assert [call.kwargs['max_tokens'] for call in calls]==[2200,3200,3200]
+        assert '单页补读' in events[1][1]['detail'] and 'PAGE_2_CHECKED' in recovered['text']
+        assert 'uncertain clipped content' not in recovered['text']
+        assert assistant_mail_context.coverage([recovered])[0]['status']=='read'
+        partial,events,_=read_pdf([visual_result('','length'),visual_result('PAGE_1_CHECKED'),visual_result('')])
+        assert 'PAGE_1_CHECKED' in partial['text'] and 'PAGE_2_END' in partial['text'] and 'PAGE_1_END' not in partial['text']
+        outcome=assistant_mail_context.coverage([partial])[0]
+        assert outcome['status']=='partial' and '图文读取 1 页；另有 1 页仅提供本地文字，0 页未读取' in outcome['detail']
+        assert '本地提取' in events[-1][1]['detail'] and '_pdf' not in partial
+        with patch.object(assistant_vision.client,'chat_completion_stream',return_value=iter(['已核对截止日期'])) as synthesis:
+            events=list(assistant_vision.ask_stream('核对截止日期',[],[email_id],[],[partial]))
+        parts=synthesis.call_args.args[0][-1]['content']
+        assert all(part['type']=='text' for part in parts)
+        assert 'PAGE_2_END' in parts[-1]['text'] and '另有 1 页仅提供本地文字' in parts[-1]['text']
+        assert ('materials',[outcome]) in events
+        transport_fail,_,calls=read_pdf([RuntimeError('private provider details')],index=0)
+        assert len(calls)==1 and 'PAGE_25_END' in transport_fail['text']
+        assert 'private provider details' not in repr(assistant_mail_context.coverage([transport_fail]))
+        blank,_,calls=read_pdf([visual_result('','length')]*3,index=1)
+        assert len(calls)==3 and blank['unavailable'] and '本地文字提取' in blank['note']
+        assert not blank['text'] and '_pdf' not in blank
         # Sending saves only valid references; reopening lets the client re-read on follow-up.
         with patch.object(assistant_vision.client,'chat_completion_stream',return_value=iter(['文件内容已核对【附件1】'])):
             first=assistant.api_assistant_ask(AssistantRequest(question='总结文件',attachments=refs))
@@ -110,7 +146,7 @@ def main():
             system_settings.save_model({'provider':'other'})
             assert config.DOCUMENT_INPUT_MODE=='native_pdf' and config.LLM_MODEL=='cloud'
 
-    print('PASS complete PDF tail, scanned pages, original PDF bytes, pinned provider, saved file context, stale/account guards and native capability proof')
+    print('PASS PDF tail, scans, split retries, local text recovery, coverage, native bytes, pinned provider, saved file context and account guards')
 
 
 if __name__=='__main__':main()

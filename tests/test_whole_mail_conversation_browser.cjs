@@ -9,6 +9,12 @@ await p.locator('[data-mail-materials]').click();await p.locator('[data-mail-inc
 await p.keyboard.press('Escape');await p.locator('#assistant-input').fill('这封邮件要我做什么？');await p.locator('#assistant-send').click();await p.waitForFunction(()=>!assistantController);
 assert.equal(sent.length,1);assert.equal(sent[0].mail_context.email_id,1);assert.equal(sent[0].include_mail_attachments,true);assert.deepEqual(sent[0].attachments,[],'A mail conversation needs no explicit file preparation');
 await p.locator('[data-mail-materials]').click();assert(await p.locator('[data-mail-status=read]').count()>0,await p.locator('#assistant-mail-context').innerText());await p.keyboard.press('Escape');
+await p.evaluate(()=>{assistantMail.coverage([{index:0,status:'partial',reason:'PDF 图文分析未完整返回。',detail:'图文读取 1 页；另有 1 页仅提供本地文字，0 页未读取。仅文字部分不含页面图像、表格排版或图表。'}]);setI18nLanguage('en');});
+await p.locator('[data-mail-materials]').click();
+const partialCoverage=await p.locator('[data-mail-status="partial"]').first().locator('..').innerText();
+assert.match(partialCoverage,/did not return a complete visual reading/);
+assert.match(partialCoverage,/1 more supplied as local text only; 0 unread/);
+await p.keyboard.press('Escape');await p.evaluate(()=>setI18nLanguage('zh-CN'));
 const messageCount=await p.locator('#assistant-messages>.assistant-message').count();await p.evaluate(()=>openAssistantForEmail(selectedEmailDetail));assert.equal(await p.evaluate(()=>assistantConversationId),901,'Reopening the same mail keeps its conversation');assert.equal(await p.locator('#assistant-messages>.assistant-message').count(),messageCount);
 await p.evaluate(()=>selectEmail(2));await p.waitForFunction(()=>selectedEmailDetail?.id===2);await p.locator('#assistant-input').fill('那交付时间呢？');await p.locator('#assistant-send').click();await p.waitForFunction(()=>!assistantController);assert.equal(sent[1].mail_context.email_id,1);assert.equal(sent[1].open_email_id,1,'Browsing another mail must not silently replace the discussion context');assert.equal(sent[1].conversation_id,901);
 let persisted=false;await p.route('**/api/assistant/conversations/901/mail-context',r=>{persisted=r.request().postDataJSON().excluded.includes(0);return r.fulfill({json:{ok:true}})});await p.locator('[data-mail-materials]').click();await p.locator('[data-mail-include]').first().uncheck();await p.waitForFunction(()=>assistantMail.snapshot().excluded.includes(0));await p.waitForTimeout(50);assert(persisted);await p.keyboard.press('Escape');

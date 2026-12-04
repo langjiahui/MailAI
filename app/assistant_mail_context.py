@@ -87,7 +87,7 @@ def prepare(context, images=None):
 def coverage(materials):
     return [{'index':item['index'], 'name':item['name'],
              'status':'excluded' if item.get('excluded') else 'unavailable' if item.get('unavailable') else 'partial' if item.get('truncated') else 'read',
-             'detail':item['note']} for item in materials if item.get('_auto_mail')]
+             'detail':item['note'], 'reason':item.get('reading_reason','')} for item in materials if item.get('_auto_mail')]
 
 
 def read(question, materials, connection):
@@ -97,9 +97,11 @@ def read(question, materials, connection):
             continue
         try:
             yield from documents.read_for_question(question, [item], connection, start=number)
-        except Exception:
+        except Exception as exc:
             # Do not expose provider transport details or claim the file was read.
-            item.update(text='', note='此附件读取未完成，本轮不能据此下结论；请重试或单独核对原件。',
+            explained = isinstance(exc, documents.DocumentReadingError)
+            item.update(text='', note=str(exc) if explained else '此附件读取未完成，本轮不能据此下结论；请重试或单独核对原件。',
+                        reading_reason=exc.reason if explained else '',
                         unavailable=True, truncated=True, reading='unavailable', image=None)
             for key in ('_pdf','chunks','lookup_text','file_part'):
                 item.pop(key, None)

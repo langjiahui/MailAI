@@ -4601,6 +4601,7 @@ async function runBulkAction(action, target = '') {
     selectedMailIds = new Set(result.failed.map(item => item.id));
     mailSelectionExplicit = !!selectedMailIds.size;
     selectionAnchorId = null;
+    syncBulkSelectionVisuals();
     if (sentView) removeTrashedSentRows(result.removed, accountId);
     await loadData(sentView ? {silent:true, requireFresh:true} : undefined);
     if (result.failed.length && typeof showOperationFailures === 'function') showOperationFailures(result.failed, async () => {

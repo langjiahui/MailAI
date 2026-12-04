@@ -204,14 +204,19 @@ const {chromium,webkit}=require('playwright');
     assert(!await toolbar.isVisible());
     assert(await page.locator('.list-header').isVisible());
     assert.equal(await page.evaluate(()=>selectedMailIds.size),0);
-    const inboxIds=await page.locator('#email-list .email-item').evaluateAll(nodes=>nodes.slice(0,2).map(node=>node.dataset.id));
+    const inboxRows=page.locator('#email-list .email-item');
+    const inboxIds=await inboxRows.evaluateAll(nodes=>nodes.map(node=>node.dataset.id));
+    assert(inboxIds.length>1);
     for(const [button,state] of [[unread,'unread'],[read,'read']]) {
       await page.evaluate(()=>resetReadingPane());
-      for(const id of inboxIds) await page.locator(`#email-list .email-item[data-id="${id}"]`).click({modifiers:['Meta']});
-      assert.equal(await page.evaluate(()=>selectedMailIds.size),2);
+      await inboxRows.first().focus();
+      await page.keyboard.press('Control+a');
+      assert.equal(await page.locator('#email-list .email-item.bulk-selected[aria-selected="true"]').count(),inboxIds.length);
       await button.click();
       await page.waitForFunction(({ids,state})=>!bulkOperationActive && ids.every(id=>
         document.querySelector(`#email-list .email-item[data-id="${id}"]`)?.dataset.readState===state),{ids:inboxIds,state});
+      assert(!await toolbar.isVisible());
+      await page.locator('#email-list .email-item:is(.bulk-selected, [aria-selected="true"])').first().waitFor({state:'detached'});
     }
     await page.evaluate(async()=>{await api('/api/companion/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:'theme',item:''})});await mailaiPet.refresh();});
     const accountId=await page.evaluate(()=>activeMailAccount()?.id);
