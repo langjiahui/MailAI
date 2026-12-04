@@ -6998,7 +6998,6 @@ function renderSecurityAnalysis(e) {
 
 function renderReadingPane(e) {
   removeSecurityFlyout();
-  document.body.classList.remove('security-flyout-open');
   // 防御性处理：后端 JSON 字段在某些旧数据/异常场景下可能是字符串
   const parseArr = (v) => {
     if (Array.isArray(v)) return v;

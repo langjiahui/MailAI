@@ -32,7 +32,7 @@
   let selectedDecor = 'stamp_edge';
   const decorChangeKey = 'mailai-workspace-decor-changed';
   let decorDirty = false;
-  const outfitSlots = ['head','neck','body','back'];
+  const outfitSlots = ['head','face','neck','body','bag','back'];
   const itemSlot = item => item.equip_slot || state?.items.find(entry=>entry.id===item.id)?.equip_slot || item.slot;
   const outfits = look => outfitSlots.map(slot=>look[slot]).filter(Boolean).join(' ') || look.accessory || '';
   const collectionFor = look => state?.collections?.find(set=>set.items.every(id=>Object.values(look).includes(id)))?.id || '';
@@ -250,7 +250,7 @@
   }
   function resetAppearance() {
     applyDecorations();
-    for (const key of ['petStage','petPalette','petAccessory','petEffect','petStyle','petOutfits','petCollection','petSeal','petHead','petNeck','petBody','petBack']) delete document.body.dataset[key];
+    for (const key of ['petStage','petPalette','petAccessory','petEffect','petStyle','petOutfits','petCollection','petSeal','petHead','petFace','petNeck','petBody','petBag','petBack']) delete document.body.dataset[key];
     applyRewardTheme();
     const themeSummary = document.getElementById('companion-theme-summary');
     if (themeSummary) themeSummary.textContent = t('themeDefault');
@@ -417,8 +417,7 @@
         return;
       }
       if (button.dataset.petStudioAction) {
-        const art = dialog.querySelector('.pet-backpack-companion .mail-companion');
-        if (motionAllowed()) window.mailaiCompanionMotion?.preview(art,state.stage,button.dataset.petStudioAction);
+        playFittingMotion(button.dataset.petStudioAction);
         return;
       }
       if(button.hasAttribute('data-pet-trial-end')) {if(busy)return;const item=wardrobeTrial;wardrobeTrial='';wardrobeConfirm='';renderKey='';render();(dialog.querySelector(`[data-pet-preview="${item}"]`)||dialog.querySelector('[data-pet-shop-filter="all"]'))?.focus({preventScroll:true});return;}
@@ -524,7 +523,7 @@
         // Discard activity gathered under the previous preference.
         clicks = 0; pending = null; learning.clear(); lastSample = performance.now();
       } else if (button.dataset.petWearCollection) {
-        if(collectionFor(state.equipped)===button.dataset.petWearCollection)return;
+        if (wearingCollection(collection())) return;
         path = 'collection'; payload = {collection:button.dataset.petWearCollection}; notice = t('setWorn');
       } else if (button.dataset.petStyle) {
         if(button.dataset.petStyle===state.style)return;
@@ -562,8 +561,11 @@
           if(path==='outfit/restore')outfitUndo=null;
           else if(['equip','purchase','collection'].includes(path)&&!sameLook(previousLook,after))outfitUndo={before:previousLook,after};
           const wornSet=collectionFor(result.equipped);
-          if(wornSet && !sameLook(previousLook,after) && ['collection','equip','purchase'].includes(path))
-            wearClip=({post:'fitCap',star:'openMantle',cloud:'foldWings'})[wornSet];
+          if (!sameLook(previousLook,after)) {
+            if (wornSet && ['collection','equip','purchase'].includes(path)) wearClip=collectionFittingClips[wornSet];
+            else if (path==='outfit/restore' || (path==='equip' && !payload.item)) wearClip='settleOutfit';
+            else if (receiptItem) wearClip=fittingClips[itemSlot(receiptItem)];
+          }
           if(receiptItem?.id===wardrobeSelected){wardrobeTrial='';wardrobeConfirm='';}
         }
         if (accepted && previewOpen && tab === 'wardrobe' && receiptItem?.id === previewItem && receiptItem.slot !== 'consumable') {
@@ -594,11 +596,10 @@
         renderKey = '';
         if (dialog.open && id === account && id === owner()) {
           render();
-          if(wearClip && motionAllowed() && ((tab==='shop' && collectionActual && collectionId===payload.collection) || (tab==='wardrobe' && !wardrobeTrial))) {
+          if(wearClip && ((tab==='shop' && collectionActual && collectionId===payload.collection) || (tab==='wardrobe' && !wardrobeTrial))) {
             const svg=dialog.querySelector('.pet-hero .mail-companion');
             if(svg && tab==='shop')svg.scrollIntoView({block:'nearest'});
-            if(svg?.dataset.rewardVisible==='true')window.mailaiCompanionMotion?.preview(svg,state.stage,wearClip);
-            else if(svg)svg.dataset.tryOnAction=wearClip;
+            playFittingMotion(wearClip,svg);
           }
           if(path==='outfit/restore'){const target=dialog.querySelector(tab==='shop'?`[data-pet-wear-collection="${collectionId}"]`:`.pet-shop [data-pet-item-action="${wardrobeSelected}"]`);if(target?.getClientRects().length)target.focus({preventScroll:true});else focusTab(tab);}
           if(path==='collection')dialog.querySelector(`[data-pet-wear-collection="${payload.collection}"]`)?.focus({preventScroll:true});
@@ -628,7 +629,17 @@
       }
     });
     dialog.addEventListener('change', async event => {
-      if(event.target.matches('[data-pet-category]')) {shopCategory=event.target.value;shopPage=0;renderKey='';render();dialog.querySelector('[data-pet-category]')?.focus({preventScroll:true});return;}
+      if (event.target.matches('[data-pet-category]')) {
+        shopCategory = event.target.value;
+        shopPage = 0;
+        const selected = state.items.find(item=>item.id===wardrobeSelected);
+        if (selected && !belongsToCategory(selected, shopCategory)) {
+          wardrobeSelected = ''; wardrobeTrial = ''; wardrobeConfirm = ''; comparingTrial = false;
+        }
+        renderKey = ''; render();
+        dialog.querySelector('[data-pet-category]')?.focus({preventScroll:true});
+        return;
+      }
       if(event.target.matches('[data-pet-page-select]')) {shopPage=Number(event.target.value);renderKey='';render();dialog.querySelector('[data-pet-page-select]')?.focus({preventScroll:true});return;}
       if (event.target.matches('[data-pet-gift-file]')) {
         const file = event.target.files?.[0]; event.target.value = '';
@@ -872,23 +883,30 @@
   }
   function seriesShelf() {
     return `<div class="pet-series-selector" role="group" aria-label="${label('collectionsTitle')}">${state.collections.map(set=>{
-      const head=state.items.find(item=>set.items.includes(item.id)&&itemSlot(item)==='head');
+      const emblem=state.items.find(item=>set.items.includes(item.id)&&['head','face'].includes(itemSlot(item)));
       return `<button type="button" data-pet-series="${set.id}" aria-pressed="${collectionId===set.id}">
-        <span class="pet-equipment-art" aria-hidden="true">${head?wardrobeThumb(head):''}</span>
+        <span class="pet-equipment-art" aria-hidden="true">${emblem?wardrobeThumb(emblem):''}</span>
         <span><b>${label('collection.'+set.id)}</b><small>${label('piecesCollected',set.owned,set.items.length)}</small></span></button>`;
     }).join('')}</div>`;
+  }
+  function wearingCollection(set) {
+    const owned = set?.items.filter(id=>state.items.some(item=>item.id===id && item.owned));
+    if (!owned?.length) return false;
+    const equipped = Object.values(wardrobeLook(state.equipped)).filter(Boolean);
+    return equipped.length === owned.length && owned.every(id=>equipped.includes(id));
   }
   function collectionView() {
     const set=collection();
     if(!set)return '';
     const wearingDeliverySet = set.complete && collectionFor(state.equipped)===set.id;
+    const exactLook = wearingCollection(set);
     const pieces=set.items.map(id=>state.items.find(item=>item.id===id)).sort((a,b)=>a.stage-b.stage||a.cost-b.cost);
     const missing=pieces.filter(item=>!item.owned);
     const next=missing.find(item=>item.stage<=state.stage&&item.cost<=state.stamps)||missing[0];
     return `<section class="pet-series-detail" data-series="${set.id}" data-piece-count="${pieces.length}"><div class="pet-section-title"><div><small>${label(set.id==='star'?'flagship':'collectionSeries')}</small><h3>${label('collection.'+set.id)}</h3></div><strong>${set.owned}<span> / ${set.items.length}</span></strong></div><p>${label('collection.'+set.id+'.tag')}</p><progress max="${set.items.length}" value="${set.owned}" aria-label="${label('collectionProgress',set.owned,set.items.length)}"></progress>
     <div class="pet-series-pieces">${pieces.map(item=>{const id=item.id,view=shopItemState(item);return `<button type="button" data-pet-preview="${id}" data-owned="${item.owned}"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span><span><b>${label('item.'+id)}</b><small>${item.owned?label(view.equipped?'state.equipped':'state.owned'):label('stampPrice',item.cost)}</small></span><span class="pet-piece-link">${label(item.owned?'viewPiece':'tryOn')} ↗</span></button>`;}).join('')}</div>
     <div class="pet-series-completion ${set.complete?'is-complete':''}"><span class="pet-collection-stamp" aria-hidden="true">${set.complete?'✦':'◇'}</span><div><b>${label(set.complete?'setComplete':'setKeepsake')}</b><small>${set.complete?label('setCompletedOn',dateLabel(set.completed_at)):label('setKeepsakeHint')}</small></div></div>
-    <div class="pet-series-actions">${set.owned?`<button type="button" class="pet-primary" data-pet-wear-collection="${set.id}" aria-disabled="${wearingDeliverySet||busy}" title="${label('setWearHint')}" ${busy?'disabled':''}>${label(wearingDeliverySet?'state.equipped':set.complete?'wearSet':'wearCollected')}</button>`:''}${next?`<button type="button" ${set.owned?'':'class="pet-primary"'} data-pet-collection="${next.id}">${label('tryPieceNamed',t('item.'+next.id))}</button>`:''}${wearingDeliverySet?`<button type="button" class="pet-primary" data-pet-corner-post ${!motionAllowed()?'disabled':''}>${label('cornerPost')}</button>`:''}</div>${set.owned&&!wearingDeliverySet?`<p class="pet-set-wear-note">${label('setWearHint')}</p>`:''}</section>`;
+    <div class="pet-series-actions">${set.owned?`<button type="button" class="pet-primary" data-pet-wear-collection="${set.id}" aria-disabled="${exactLook||busy}" title="${label('setWearHint')}" ${busy?'disabled':''}>${label(exactLook?'state.equipped':set.complete?'wearSet':'wearCollected')}</button>`:''}${next?`<button type="button" ${set.owned?'':'class="pet-primary"'} data-pet-collection="${next.id}">${label('tryPieceNamed',t('item.'+next.id))}</button>`:''}${wearingDeliverySet?`<button type="button" class="pet-primary" data-pet-corner-post ${!motionAllowed()?'disabled':''}>${label('cornerPost')}</button>`:''}</div>${set.owned&&!exactLook?`<p class="pet-set-wear-note">${label('setWearHint')}</p>`:''}</section>`;
   }
   function giftOutfitContext(themes=false) {
     if(!giftOutfitItems.length)return '';
@@ -899,28 +917,34 @@
     return `<section class="pet-live-preview" aria-labelledby="pet-preview-title"><button type="button" class="pet-back-shelf" data-pet-back-shelf data-pet-preview-close>← ${label('backToJourney')}</button>${previewView()}</section>`;
   }
   const wardrobeSlots = [...outfitSlots,'palette','effect'];
+  const belongsToCategory = (item, category) => category === 'all' || itemSlot(item) === category;
   const wardrobeLook = equipped => {
     const look=Object.fromEntries(wardrobeSlots.map(slot=>[slot,equipped[slot] || '']));
     if(equipped.accessory&&!outfitSlots.some(slot=>look[slot])) {const old=state?.items.find(i=>i.id===equipped.accessory);if(old)look[itemSlot(old)]=old.id;}
     return look;
   };
   const sameLook = (a,b) => wardrobeSlots.every(slot=>a[slot]===b[slot]);
+  const collectionFittingClips = {post:'fitCap',star:'openMantle',cloud:'foldWings'};
+  const fittingClips = {head:'fitCap',face:'adjustGlasses',neck:'fitCollar',body:'fitClothes',
+    bag:'settleBag',back:'showWings',palette:'showFinish',effect:'showFinish'};
+  function playFittingMotion(action, svg = dialog.querySelector('.pet-backpack-companion .mail-companion')) {
+    if (!svg || !action || !motionAllowed()) return;
+    if (svg.dataset.rewardVisible==='true') window.mailaiCompanionMotion?.preview(svg,state.stage,action);
+    else svg.dataset.tryOnAction=action;
+  }
   function chooseWardrobe(item, source = null) {
-    if(busy || !state.items.some(i=>i.id===item&&!isWorkspaceItem(i)))return;
+    const selected = state.items.find(i=>i.id===item&&!isWorkspaceItem(i));
+    if(busy || !selected)return;
     const browsing=tab==='wardrobe'&&!previewOpen;
     if(tab==='shop')wardrobeOrigin='shop';
     else if(tab!=='wardrobe')wardrobeOrigin=null;
-    const changed = wardrobeTrial !== item;
+    const changed = wardrobeTrial !== item || comparingTrial;
     comparingTrial=false;
-    wardrobeSelected=item;wardrobeTrial=state.items.find(i=>i.id===item).owned?'':item;
+    wardrobeSelected=item;wardrobeTrial=selected.owned?'':item;
     wardrobeConfirm='';previewOpen=false;previewStage=null;tab='wardrobe';
     if(!browsing){shopFilter='all';shopCategory='all';const all=state.items.filter(i=>!isWorkspaceItem(i));shopPage=Math.floor(all.findIndex(i=>i.id===item)/shelfCapacity());}
     renderKey='';render();
-    if (changed && wardrobeTrial && motionAllowed()) {
-      const svg = dialog.querySelector('.pet-backpack-companion .mail-companion');
-      const slot = itemSlot(state.items.find(entry => entry.id === item));
-      if (svg) svg.dataset.tryOnAction = ({head:'fitCap',back:'travel',body:'bow'})[slot] || 'greet';
-    }
+    if (changed && wardrobeTrial) playFittingMotion(fittingClips[itemSlot(selected)]);
     dialog.querySelector(`[data-pet-preview="${item}"],[data-pet-item-action="${item}"]`)?.focus({preventScroll:true});
   }
   const wardrobeThumbs=new Map();
@@ -928,18 +952,25 @@
     if(item.slot==='palette')return `<span class="pet-equipment-swatch" data-palette="${item.id}" aria-hidden="true"></span>`;
     if(!wardrobeThumbs.has(item.id)) {
       const template=document.createElement('template');template.innerHTML=window.mailaiCompanionArt || '';
-      const parts={scarf:['.growth-scarf','-1 61 91 39'],cap:['.growth-cap','3 3 85 48'],satchel:['.growth-postbag','4 61 83 44'],jacket:['.growth-jacket','18 60 79 42'],visor:['.growth-visor','20 30 73 34'],armor:['.growth-armor','20 60 78 42'],wings:['.growth-wings','0 20 115 87'],mech_wings:['.growth-mech-wings','0 17 115 93'],star_crest:['.growth-star-crest','18 -3 76 54'],sparkles:['.growth-stars','0 0 115 110'],orbit:['.growth-orbit','0 0 115 110'],aurora:['.growth-aura','0 0 115 110'],lightning:['.growth-lightning','0 0 115 110'],berry:['.growth-berry','20 40 75 65']};
-      const part=parts[item.id],node=part&&template.content.querySelector(part[0]);
-      wardrobeThumbs.set(item.id,node?`<svg class="pet-equipment-svg" viewBox="${part[1]}" aria-hidden="true">${node.outerHTML}</svg>`:avatar());
+      const parts={scarf:['.growth-scarf','-1 61 91 39'],cap:['.growth-cap','3 3 85 48'],satchel:['.growth-postbag','5 73 39 31'],jacket:['.growth-jacket','19 60 73 38'],visor:['.growth-visor','20 30 73 34'],armor:['.growth-armor','20 61 72 42'],wings:['.growth-wings','0 20 115 87'],mech_wings:['.growth-mech-wings','0 17 115 93'],star_crest:['.growth-star-crest','18 -3 76 54'],sparkles:['.growth-stars','0 0 115 110'],orbit:['.growth-orbit','0 0 115 110'],aurora:['.growth-aura','0 0 115 110'],lightning:['.growth-lightning','0 0 115 110'],berry:['.growth-berry','20 40 75 65']};
+      const part = parts[item.id];
+      const node = template.content.querySelector(part?.[0] || `[data-outfit-piece="${item.id}"]`);
+      const box = part?.[1] || node?.dataset.thumbnailBox;
+      wardrobeThumbs.set(item.id,node?`<svg class="pet-equipment-svg" viewBox="${box}" aria-hidden="true">${node.outerHTML}</svg>`:avatar());
     }
     return wardrobeThumbs.get(item.id);
   }
-  function wardrobePortrait() {
+  function wardrobePortrait(reuseArt) {
     const trial = state.items.find(entry => entry.id === wardrobeTrial && !entry.owned);
     const item = comparingTrial ? null : trial;
     const look = wardrobeLook(state.equipped);
+    if (outfitPending?.path==='equip' && outfitPending.account===account && wardrobeSlots.includes(outfitPending.slot))
+      look[outfitPending.slot] = outfitPending.item;
     if (item && item.slot !== 'consumable') look[itemSlot(item)] = item.id;
     const set = collectionFor(look), sealed = state.collections.find(entry => entry.id === set)?.complete;
+    const selectedSlot = itemSlot(state.items.find(entry=>entry.id===(item?.id || wardrobeSelected)) || {});
+    const replaySlot = look[selectedSlot] ? selectedSlot : ['effect','back',...wardrobeSlots].find(slot=>look[slot]);
+    const replay = comparingTrial ? '' : set && !item ? collectionFittingClips[set] : fittingClips[replaySlot];
     const travelLabel = state.style === 'ranger' ? 'try.swim' : 'try.walk';
     const backdrop = `<svg class="pet-postal-landscape" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true" fill="none">
       <circle class="pet-stage-sun" cx="240" cy="51" r="19"/>
@@ -952,12 +983,13 @@
       <path d="m91 55 14-7-4 11-4-4-3 2 .4-3" fill="var(--stage-paper)" stroke="var(--route-ink)" stroke-width=".8" stroke-linejoin="round"/>
     </svg>`;
     return `<aside class="pet-center-companion pet-backpack-companion">
-      <div class="pet-backpack-look-label"><span>${label(item?'backpackTrial':'backpackCurrent')}</span>${trial?`<button type="button" data-pet-trial-end ${busy?'disabled':''}>${label('backpackEndTrial')}</button>`:''}</div>
-      <div class="pet-hero"><div class="pet-live-art pet-item-art" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="" data-fitting-palette="${look.palette}" data-fitting-effect="${look.effect}" data-collection-look="${set}" data-fitting-seal="${!item&&sealed?set:''}" data-item-preview="${item?.id || ''}" data-preview-playing="false">${avatar('',state.stage)}${backdrop}</div>
+      <div class="pet-backpack-look-label" data-trying="${Boolean(item)}"><span role="status">${item && item.slot!=='consumable'?label('backpackTrialItem',t('item.'+item.id)):label('backpackCurrent')}</span>${trial?`<button type="button" data-pet-trial-end ${busy?'disabled':''}>${label('backpackEndTrial')}</button>`:''}</div>
+      <div class="pet-hero"><div class="pet-live-art pet-item-art" data-wardrobe-stage="${state.stage}" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="" data-fitting-palette="${look.palette}" data-fitting-effect="${look.effect}" data-collection-look="${set}" data-fitting-seal="${!item&&sealed?set:''}" data-item-preview="${item?.id || ''}" data-preview-playing="false">${reuseArt?'<div class="pet-portrait"></div>':avatar('',state.stage)}${backdrop}</div>
         <div class="pet-hero-copy">${esc(stageName(state.stage))} · ${label('level',state.stage)}</div>
       </div>
       <div class="pet-studio-controls">
         ${trial?`<button type="button" data-pet-compare-look aria-pressed="${comparingTrial}">${label('compareLook')}</button>`:''}
+        ${replay?`<button type="button" data-pet-studio-action="${replay}" ${!motionAllowed()?'disabled':''}>${label('backpackPlayFitting')}</button>`:''}
         ${['travel','deliver'].map(action=>`<button type="button" data-pet-studio-action="${action}" ${!motionAllowed()?'disabled':''}>${label(action==='travel'?travelLabel:'try.deliver')}</button>`).join('')}
       </div>
       <div class="pet-backpack-slots" aria-label="${label('currentLook')}">${wardrobeSlots.map(slot=>`<button type="button" data-pet-wardrobe-slot="${slot}" ${busy?'disabled':''} aria-pressed="${shopCategory===slot}"><small>${label('slot.'+slot)}</small><b>${look[slot]?label('item.'+look[slot]):label('slotEmpty')}</b>${item && itemSlot(item)===slot?`<span class="pet-slot-trial">${label('backpackTrying')}</span>`:''}</button>`).join('')}</div>
@@ -969,14 +1001,15 @@
     const view=shopItemState(item),trial=wardrobeTrial===item.id;
     if(wardrobeConfirm===item.id&&!item.owned) return `<section class="pet-backpack-confirm" aria-label="${label('backpackConfirmTitle')}"><div><b>${label('backpackConfirmTitle')}</b><p>${label('item.'+item.id)}</p></div><dl><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost)}</dd></div><div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,state.stamps-item.cost))}</dd></div></dl><div class="pet-backpack-detail-actions"><button type="button" data-pet-purchase-cancel ${busy?'disabled':''}>${label('backpackCancel')}</button><button type="button" class="pet-primary" data-pet-buy="${item.id}" ${view.disabled?'disabled':''}>${label(item.slot==='consumable'?'backpackConfirmFeed':'backpackConfirmWear',item.cost)}</button></div></section>`;
     const set=state.collections.find(s=>s.items.includes(item.id));
-    return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}"><div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${label(item.owned?(view.equipped?'state.equipped':'state.owned'):trial?'backpackTrial':'state.'+view.status)}</small></div>${item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))} ↗</button>`:''}</section>`;
+    const replaced = trial && wardrobeLook(state.equipped)[itemSlot(item)];
+    return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}"><div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${wardrobeSlots.includes(itemSlot(item))?label('slot.'+itemSlot(item))+' · ':''}${label(item.owned?(view.equipped?'state.equipped':'state.owned'):trial?'backpackTrial':'state.'+view.status)}</small></div>${item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${replaced?`<p class="pet-backpack-replaces">${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))} ↗</button>`:''}</section>`;
   }
   function backpackView() {
     const all=state.items.filter(item=>!isWorkspaceItem(item));
     const available=item=>!item.owned&&state.stage>=item.stage&&state.stamps>=item.cost&&!(item.id==='berry'&&state.berry_today>=3);
-    const matches=(item,filter)=>(shopCategory==='all'||item.slot===shopCategory||itemSlot(item)===shopCategory)&&(filter==='all'||filter==='owned'&&item.owned||filter==='available'&&available(item));
+    const matches=(item,filter)=>belongsToCategory(item,shopCategory)&&(filter==='all'||filter==='owned'&&item.owned||filter==='available'&&available(item));
     const items=all.filter(item=>matches(item,shopFilter)),pages=Math.max(1,Math.ceil(items.length/shelfSize));shopPage=Math.min(shopPage,pages-1);
-    return `${giftOutfitContext()}${wardrobeOrigin==='shop'?`<button type="button" class="pet-back-shelf" data-pet-back-collection>← ${label('backToCollections')}</button>`:''}<section class="pet-wardrobe-overview"><div class="pet-wardrobe-heading"><h3>${label('backpackTitle')}</h3><span>${label('backpackOwned',all.filter(i=>i.owned).length)}</span></div></section><div class="pet-shop-toolbar"><div class="pet-shop-filters" role="group" aria-label="${label('shopFilter')}">${['all','owned','available'].map(filter=>`<button type="button" data-pet-shop-filter="${filter}" aria-pressed="${shopFilter===filter}">${label('filter.'+filter)}<span>${all.filter(item=>matches(item,filter)).length}</span></button>`).join('')}</div><select data-pet-category aria-label="${label('category')}">${['all','head','neck','body','back','palette','effect','accessory','consumable'].map(category=>`<option value="${category}" ${shopCategory===category?'selected':''}>${label(category==='all'?'allCategories':category==='accessory'?'filter.accessory':category==='consumable'?'backpackSupplies':'slot.'+category)}</option>`).join('')}</select></div><div class="pet-shop pet-backpack-grid" data-page-size="${shelfSize}">${items.map((item,index)=>{
+    return `${giftOutfitContext()}${wardrobeOrigin==='shop'?`<button type="button" class="pet-back-shelf" data-pet-back-collection>← ${label('backToCollections')}</button>`:''}<section class="pet-wardrobe-overview"><div class="pet-wardrobe-heading"><h3>${label('backpackTitle')}</h3><span>${label('backpackOwned',all.filter(i=>i.owned).length)}</span></div></section><div class="pet-shop-toolbar"><div class="pet-shop-filters" role="group" aria-label="${label('shopFilter')}">${['all','owned','available'].map(filter=>`<button type="button" data-pet-shop-filter="${filter}" aria-pressed="${shopFilter===filter}">${label('filter.'+filter)}<span>${all.filter(item=>matches(item,filter)).length}</span></button>`).join('')}</div><select data-pet-category aria-label="${label('category')}">${['all',...wardrobeSlots,'consumable'].map(category=>`<option value="${category}" ${shopCategory===category?'selected':''}>${label(category==='all'?'allCategories':category==='consumable'?'backpackSupplies':'slot.'+category)}</option>`).join('')}</select></div><div class="pet-shop pet-backpack-grid" data-page-size="${shelfSize}">${items.map((item,index)=>{
       const view=shopItemState(item),trial=wardrobeTrial===item.id,action=item.owned?`data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="${item.id}"`:`data-pet-preview="${item.id}"`;
       return `<article ${Math.floor(index/shelfSize)!==shopPage?'hidden':''} data-pet-item="${item.id}" data-item-state="${view.status}" class="pet-shop-item ${view.equipped?'is-equipped':''}"><button type="button" class="pet-backpack-item" ${action} data-selected="${wardrobeSelected===item.id}" aria-busy="${view.pending}" aria-pressed="${view.equipped}" aria-label="${label('item.'+item.id)} · ${label('state.'+view.status)}${trial?' · '+label('backpackTrying'):''}" ${busy?'disabled':''}><span class="pet-equipment-art" data-item-preview="${item.id}" aria-hidden="true">${wardrobeThumb(item)}</span><b>${label('item.'+item.id)}</b><small>${view.pending?label(outfitPending.item?'equipping':'removing'):(view.equipped?'✓ ':'')+(item.owned?label('state.'+view.status):(trial?label('backpackTrying')+' · ':'')+label('stampPrice',item.cost))}</small></button></article>`;
     }).join('')}</div>${!items.length?`<div class="pet-shop-empty"><b>${label(shopFilter==='owned'?'wardrobeEmpty':'noAvailable')}</b><p>${label(shopFilter==='owned'?'ownedEmptyHint':'availableEmptyHint')}</p><button type="button" data-pet-browse-all>${label('browseAll')}</button></div>`:''}<nav class="pet-shelf-pages" ${pages===1?'hidden':''} aria-label="${label('wardrobePages')}"><select data-pet-page-select aria-label="${label('wardrobePages')}">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===shopPage?'selected':''}>${label('pageOf',i+1,pages)}</option>`).join('')}</select><button type="button" data-pet-page="${shopPage-1}" ${shopPage===0?'disabled':''} aria-label="${label('previousPage')}">←</button><button type="button" data-pet-page="${shopPage+1}" ${shopPage===pages-1?'disabled':''} aria-label="${label('nextPage')}">→</button></nav>${wardrobeDetail()}`;
@@ -1079,12 +1112,12 @@
       stage.style.removeProperty('--look-y');
     });
   }
-  function companionStageView() {
+  function companionStageView(reuseFitting) {
     let portrait=avatar('pet-hero-portrait'), caption=stageName(state.stage)+' · '+t('level',state.stage);
     if(tab==='shop' && collection()) {
       portrait=collectionActual?avatar('pet-hero-portrait pet-set-portrait'):collectionArt(collection());
       caption=t(collectionActual?'backpackCurrent':'fullSetPreview');
-    } else if(tab==='wardrobe' && !previewOpen) { return wardrobePortrait();
+    } else if(tab==='wardrobe' && !previewOpen) { return wardrobePortrait(reuseFitting);
     } else if(tab==='wardrobe' && previewOpen) {
       portrait=fittedArt(state.items.find(i=>i.id===previewItem));caption=t(previewMode === 'current' ? 'fittingMode.current' : 'previewTitle');
     }
@@ -1139,17 +1172,24 @@
     // Progress, receipts and tab updates must not replace the live animation rig or ephemeral life status on the same tab.
     const prevLifeStatus = host.dataset.petRenderedTab === tab && host.querySelector('[data-pet-life-status][data-i18n]');
     const portrait = host.querySelector('.pet-hero>.pet-hero-portrait');
+    const fitting = host.querySelector('[data-wardrobe-stage]');
+    const fittingArt = fitting?.querySelector('.pet-portrait');
+    const fittingRig = fittingArt?.querySelector('.mail-companion');
+    const reuseFitting = fittingRig && Number(fitting.dataset.wardrobeStage) === state.stage;
     window.mailaiCompanionMotion?.stopPreview();
+    if (fittingRig) delete fittingRig.dataset.tryOnAction;
     const navButton=name=>`<button type="button" data-pet-section="${name}" aria-pressed="${space===name}">${label('section.'+name)}</button>`;
     const view=({home:homeView,today:todayView,journey:journeyView,shop:collectionView,wardrobe:shopView,gifts:giftsView,themes:themeShopView,history:historyView})[tab];
     const task=view();
     const wardrobeShelf = tab === 'wardrobe' && !previewOpen;
-    const body=space==='dress'?`<div class="pet-dress-layout ${wardrobeShelf?'pet-backpack-layout':''}">${companionStageView()}<div class="pet-task-panel">${task}${wardrobeShelf?companionChoices():''}</div>${tab==='shop'?seriesShelf():''}</div>`:space==='growth'?`${tab==='journey'?'':growthSummary()}${task}`:task;
+    const body=space==='dress'?`<div class="pet-dress-layout ${wardrobeShelf?'pet-backpack-layout':''}">${companionStageView(reuseFitting)}<div class="pet-task-panel">${task}${wardrobeShelf?companionChoices():''}</div>${tab==='shop'?seriesShelf():''}</div>`:space==='growth'?`${tab==='journey'?'':growthSummary()}${task}`:task;
     host.innerHTML=`<div class="pet-tabs"><nav class="pet-primary-nav" aria-label="${label('tabs')}">${['home','dress','growth'].map(navButton).join('')}</nav>${taskNavigation()}</div><main class="pet-center-main"><div class="pet-center-notices">${purchaseIntent&&!busy?`<div class="pet-pending" role="status"><span>${label('purchasePending',t('item.'+purchaseIntent.item))}</span><button type="button" data-pet-reconcile>${label('reconcile')}</button></div>`:''}${feedback&&Date.now()<feedback.until?`<p class="pet-milestone" role="status">${esc(feedback.copy)}</p>`:''}${!state.enabled?`<p class="pet-paused">${label('paused')}</p>`:''}</div><section class="pet-tab-content" aria-label="${label('nav.'+tab)}"><div class="pet-view-body">${body}</div></section></main>`;
     host.dataset.petRenderedTab = tab;
     if (prevLifeStatus) host.querySelector('[data-pet-life-status]')?.replaceWith(prevLifeStatus);
     const livePortrait=host.querySelector('.pet-hero>.pet-hero-portrait');
     if (portrait?.querySelector('.mail-companion')&&livePortrait) {portrait.className=livePortrait.className;livePortrait.replaceWith(portrait);}
+    const nextFitting = host.querySelector('[data-wardrobe-stage]');
+    if (reuseFitting && nextFitting) nextFitting.querySelector('.pet-portrait').replaceWith(fittingArt);
     const stage = host.querySelector('.pet-showcase .pet-hero');
     if (stage) bindHabitatDepth(stage);
     for(const id of giftOutfitItems)host.querySelector(`[data-pet-item="${CSS.escape(id)}"]`)?.setAttribute('data-gift-focus','true');

@@ -297,18 +297,21 @@ const {chromium,webkit} = require('playwright');
           else delete document.documentElement.dataset.rewardTheme;
           applyTheme(mode);
         }, {theme, mode});
-        for (const width of [1440,390,320]) {
+        for (const width of [1920,1440,390,320]) {
           await page.setViewportSize({width,height:960});
           const result = await score.evaluate(button => {
-            const style = getComputedStyle(button), hills = button.querySelector('.letterhead-art').getBoundingClientRect();
+            const style = getComputedStyle(button), landscape = button.querySelector('.letterhead-art');
+            const hills = landscape.getBoundingClientRect(), art = getComputedStyle(landscape, '::after');
             const verdict = button.querySelector('b').getBoundingClientRect(), bounds = button.getBoundingClientRect();
             const title = document.querySelector('#reading-content .reading-subject').getBoundingClientRect();
             return {clear:hills.width > 15 && hills.right <= verdict.left + 1 &&
               (title.right <= bounds.left + 1 || title.bottom <= bounds.top + 1),
               fits:button.scrollWidth <= button.clientWidth + 1 && bounds.right <= innerWidth + 1,
+              compact:bounds.width <= 277 && hills.height <= 49,
+              waterUnderHills:art.maskImage.includes('letterhead-score-water.svg') && getComputedStyle(button,'::after').content === 'none',
               fill:style.backgroundColor, edge:style.borderLeftWidth, shadow:style.boxShadow};
           });
-          assert.deepEqual(result,{clear:true,fits:true,fill:'rgba(0, 0, 0, 0)',edge:'0px',shadow:'none'},JSON.stringify({theme,mode,width,result}));
+          assert.deepEqual(result,{clear:true,fits:true,compact:true,waterUnderHills:true,fill:'rgba(0, 0, 0, 0)',edge:'0px',shadow:'none'},JSON.stringify({theme,mode,width,result}));
         }
       }
     }

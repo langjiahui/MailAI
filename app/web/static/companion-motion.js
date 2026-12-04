@@ -104,6 +104,33 @@
       [.69,{torso:pose(0,-1,-2),head:pose(0,1,3),'arm-left':pose(0,0,30)}],
       [.87,{torso:pose(0,0,1),'arm-left':pose(0,0,8)}], [1,{}],
     ]},
+    adjustGlasses: {duration:840,frames:[
+      [0,{}],[.28,{head:pose(1,1,3),torso:pose(0,0,-2)}],
+      [.55,{head:pose(-1,-1.2,-3),'arm-left':pose(0,0,18)}],[1,{}],
+    ]},
+    fitCollar: {duration:820,frames:[
+      [0,{}],[.32,{torso:pose(0,1,2),head:pose(0,1.4,2)}],
+      [.62,{torso:pose(0,-1,-2),head:pose(0,-1,-2)}],[1,{}],
+    ]},
+    fitClothes: {duration:910,frames:[
+      [0,{}],[.32,{torso:pose(0,0,-5),'arm-left':pose(0,0,20)}],
+      [.65,{torso:pose(0,-1,3),head:pose(0,0,-2),'arm-left':pose(0,0,8)}],[1,{}],
+    ]},
+    settleBag: {duration:930,frames:[
+      [0,{}],[.28,{torso:pose(-1,1,-4),'arm-left':pose(0,0,18)}],
+      [.56,{torso:pose(1,-1,4),'arm-left':pose(0,0,12)}],[1,{}],
+    ]},
+    showWings: {duration:1120,frames:[
+      [0,{}],[.24,{figure:pose(0,1,2),'flight-left':pose(0,0,4),'flight-right':pose(0,0,-4)}],
+      [.53,{figure:pose(0,-3,-3),'flight-left':pose(0,0,-12),'flight-right':pose(0,0,12),shadow:pose(0,0,0,.87,.9)}],[1,{}],
+    ]},
+    showFinish: {duration:1480,frames:[
+      [0,{}],[.23,{torso:pose(0,-1.6,-3),head:pose(0,0,2)}],
+      [.59,{torso:pose(0,-1,2),head:pose(0,0,-2)}],[1,{}],
+    ]},
+    settleOutfit: {duration:550,frames:[
+      [0,{}],[.35,{torso:pose(0,1,1),head:pose(0,1,-1)}],[1,{}],
+    ]},
     openMantle: {collection:'star',duration:1260,frames:[
       [0,{}],[.2,{head:pose(0,2,4),torso:pose(0,2)}],
       [.5,{head:pose(0,-1,-3),torso:pose(0,-2,-3),'arm-left':pose(0,-1,32)}],
@@ -719,6 +746,8 @@
     if(!previewRig || (svg && previewRig.svg!==svg))return;
     const current=previewRig;
     previewRig=null;
+    const fitting=current.svg.closest('[data-wardrobe-stage]');
+    if (fitting) fitting.dataset.previewPlaying='false';
     stop(current,true);
     current.mode='off';
     delete current.stage;
@@ -739,6 +768,8 @@
     previewRig.stage=stage;
     previewRig.mode='preview';
     play(previewRig,clip);
+    const fitting=svg.closest('[data-wardrobe-stage]');
+    if (fitting) fitting.dataset.previewPlaying='true';
     const current=previewRig;
     if (dressDelivery) void holdLetter(current,clip).released.then(letter=>{
       if (letter && previewRig===current && enabled()) flyFromWing(current,letter,-1);

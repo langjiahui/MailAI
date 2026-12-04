@@ -2090,7 +2090,6 @@ body { font-size: 13px; background: var(--bg); }
 .security-flyout .thread-summary,.security-flyout .thread-item,.security-flyout .finding-detail { overflow-wrap:anywhere; word-break:break-word; }
 .security-flyout .chain-flow { max-width:100%; overflow-x:auto; }
 .mail-assistant { transition:opacity .18s ease,transform .18s ease; }
-.security-flyout-open .mail-assistant { opacity:0; pointer-events:none; transform:translateY(12px) scale(.92); }
 .primary-summary { position:relative; padding:18px!important; }
 .primary-summary .section-title>span { font-size:14px; color:#345c4c; }
 .summary-quick-meta { display:flex; flex-wrap:wrap; gap:5px; margin:-2px 0 10px; }

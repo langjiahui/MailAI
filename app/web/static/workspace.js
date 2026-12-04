@@ -1570,13 +1570,15 @@ function refreshSecurityAnalysisLanguage() {
   panel.querySelector('.security-analysis-grid').scrollTop = scrollTop;
 }
 
+let securityFlyoutRevision = 0;
 function removeSecurityFlyout() {
+  ++securityFlyoutRevision;
   securityAnalysisEmail = null;
   document.body.classList.remove('security-flyout-open');
+  document.getElementById('mail-assistant').inert = false;
   document.querySelectorAll('body > .security-flyout, body > .security-flyout-backdrop').forEach(element => element.remove());
 }
 
-let securityFlyoutRevision = 0;
 function toggleSecurityAnalysis(forceOpen = null) {
   const panel = document.getElementById('security-analysis-panel');
   const backdrop = document.querySelector('.security-flyout-backdrop');
@@ -1595,7 +1597,10 @@ function toggleSecurityAnalysis(forceOpen = null) {
   trigger.setAttribute('aria-expanded', String(opening));
   document.body.classList.toggle('security-flyout-open', opening);
   panel.inert = backdrop.inert = !opening;
+  const assistant = document.getElementById('mail-assistant');
   if (opening) {
+    // Leave the fixed chat and divider in their viewport coordinate system.
+    assistant.inert = true;
     panel.focus({preventScroll:true});
     return;
   }
@@ -1604,6 +1609,7 @@ function toggleSecurityAnalysis(forceOpen = null) {
     if (revision !== securityFlyoutRevision) return;
     panel.classList.add('hidden');
     backdrop.classList.add('hidden');
+    assistant.inert = false;
   };
   const transitions = [...panel.getAnimations(), ...backdrop.getAnimations()];
   if (transitions.length) Promise.allSettled(transitions.map(animation => animation.finished)).then(hide);
@@ -1618,5 +1624,8 @@ async function openCampaignEmail(emailId) {
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   const panel = document.getElementById('security-analysis-panel');
-  if (panel && !panel.inert) toggleSecurityAnalysis(false);
-});
+  if (!panel || panel.inert || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  toggleSecurityAnalysis(false);
+}, true);

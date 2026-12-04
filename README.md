@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.12.7**
+当前版本：**v2026.12.8**
 
-本次更新：新增富文本信纸识别与「深色阅读／查看原始信纸」一键切换、「远山信笺」风险分山水画卷与实时夜间月相盈亏、小邮分形态栖息景深舞台与桌面边缘悬停探出交互，并完善统一收件箱阅读与侧栏导轨同步稳定性。[发布说明](docs/发布-v2026.12.7-信纸深色阅读与远山月相及小邮栖息交互.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：扩展小邮衣橱至 6 个独立身体部位并新增 9 件装扮与试穿预览动作，「同步与问题邮件」弹窗接入自动刷新、队列与重试时间提示，同时增强 IMAP 分段下载末尾校验、优化「远山信笺」水纹画卷与安全研判抽屉交互。[发布说明](docs/发布-v2026.12.8-小邮六部位装扮扩展与问题邮件实时刷新.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

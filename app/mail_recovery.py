@@ -97,7 +97,8 @@ def overview(offset=0, limit=30):
     from .mail_connection import issue_kind
     sync = pipeline.get_fetch_state()
     sync['issue_kind'] = issue_kind(sync.get('error'))
-    return dict(items=rows, total=total, task=task, sync=sync)
+    retry_at = db.mail_fetch_retry_summary(config.INBOX_FOLDER)['next_retry_at']
+    return dict(items=rows, total=total, task=task, sync=sync, retry_at=retry_at)
 
 
 def _entry(folder, uid):

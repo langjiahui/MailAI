@@ -294,6 +294,37 @@ html[data-theme] .pet-journal .pet-hero { background:none; }
 }
 
 /* Physical slots share the existing SVG rig; preview containers are isolated. */
+/* New pieces use the same outfit tokens in the live mascot, thumbnail and fitting view. */
+[data-outfit-piece] { display:none; }
+.pet-equipment-svg > [data-outfit-piece] { display:block; }
+body[data-pet-outfits~="linen_beret"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="linen_beret"],
+body .pet-item-art[data-item-preview="linen_beret"]:not([data-fitting-outfits]) [data-outfit-piece="linen_beret"],
+body .pet-item-art[data-fitting-outfits~="linen_beret"] [data-outfit-piece="linen_beret"] { display:block; }
+body[data-pet-outfits~="bronze_frames"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="bronze_frames"],
+body .pet-item-art[data-item-preview="bronze_frames"]:not([data-fitting-outfits]) [data-outfit-piece="bronze_frames"],
+body .pet-item-art[data-fitting-outfits~="bronze_frames"] [data-outfit-piece="bronze_frames"] { display:block; }
+body[data-pet-outfits~="silver_frames"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="silver_frames"],
+body .pet-item-art[data-item-preview="silver_frames"]:not([data-fitting-outfits]) [data-outfit-piece="silver_frames"],
+body .pet-item-art[data-fitting-outfits~="silver_frames"] [data-outfit-piece="silver_frames"] { display:block; }
+body[data-pet-outfits~="ribbon"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="ribbon"],
+body .pet-item-art[data-item-preview="ribbon"]:not([data-fitting-outfits]) [data-outfit-piece="ribbon"],
+body .pet-item-art[data-fitting-outfits~="ribbon"] [data-outfit-piece="ribbon"] { display:block; }
+body[data-pet-outfits~="pendant"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="pendant"],
+body .pet-item-art[data-item-preview="pendant"]:not([data-fitting-outfits]) [data-outfit-piece="pendant"],
+body .pet-item-art[data-fitting-outfits~="pendant"] [data-outfit-piece="pendant"] { display:block; }
+body[data-pet-outfits~="raincoat"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="raincoat"],
+body .pet-item-art[data-item-preview="raincoat"]:not([data-fitting-outfits]) [data-outfit-piece="raincoat"],
+body .pet-item-art[data-fitting-outfits~="raincoat"] [data-outfit-piece="raincoat"] { display:block; }
+body[data-pet-outfits~="canvas_bag"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="canvas_bag"],
+body .pet-item-art[data-item-preview="canvas_bag"]:not([data-fitting-outfits]) [data-outfit-piece="canvas_bag"],
+body .pet-item-art[data-fitting-outfits~="canvas_bag"] [data-outfit-piece="canvas_bag"] { display:block; }
+body[data-pet-outfits~="field_case"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="field_case"],
+body .pet-item-art[data-item-preview="field_case"]:not([data-fitting-outfits]) [data-outfit-piece="field_case"],
+body .pet-item-art[data-fitting-outfits~="field_case"] [data-outfit-piece="field_case"] { display:block; }
+body[data-pet-outfits~="leaf_cape"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) [data-outfit-piece="leaf_cape"],
+body .pet-item-art[data-item-preview="leaf_cape"]:not([data-fitting-outfits]) [data-outfit-piece="leaf_cape"],
+body .pet-item-art[data-fitting-outfits~="leaf_cape"] [data-outfit-piece="leaf_cape"] { display:block; }
+
 .growth-star-crest,.growth-star-tail,.growth-postbag,.growth-collection-seal { display:none; }
 body[data-pet-outfits~="star_crest"] .growth-star-crest,body[data-pet-outfits~="satchel"] .growth-postbag { display:block; }
 .pet-item-art .growth-star-crest,.pet-item-art .growth-postbag,.pet-item-art .growth-star-tail,.pet-item-art .growth-collection-seal { display:none!important; }
@@ -303,7 +334,6 @@ body .mail-companion .companion-bag rect { fill:url(#pet-letter); stroke:#E4D7B7
 body[data-pet-outfits~="satchel"] .mail-companion .companion-bag rect,
 body .pet-item-art[data-item-preview] .companion-bag rect { fill:url(#pet-letter); stroke:#E4D7B7; stroke-width:.35; }
 body .pet-item-art.pet-item-art[data-fitting-outfits] :is(.growth-scarf,.growth-cap,.growth-wings,.growth-jacket,.growth-armor,.growth-visor,.growth-mech-wings,.growth-postbag,.growth-star-crest) { display:none!important; }
-body .pet-item-art.pet-item-art[data-fitting-outfits] .companion-leaves { visibility:visible!important; }
 body .pet-item-art.pet-item-art[data-fitting-outfits] :is(.evolution-peng-wing,.evolution-wing-grown) { visibility:visible!important; }
 body .pet-item-art.pet-item-art[data-fitting-outfits~="scarf"] .growth-scarf { display:block!important; }
 @media(prefers-reduced-motion:no-preference) { body:not(.companion-still) .pet-item-art.pet-item-art[data-fitting-outfits~="scarf"] .growth-scarf .pet-reward-motion { animation-name:var(--pet-clip); } }
@@ -324,7 +354,6 @@ body .pet-item-art.pet-item-art[data-fitting-outfits~="satchel"] .growth-postbag
 body .pet-item-art.pet-item-art[data-fitting-outfits~="star_crest"] .growth-star-crest { display:block!important; }
 @media(prefers-reduced-motion:no-preference) { body:not(.companion-still) .pet-item-art.pet-item-art[data-fitting-outfits~="star_crest"] .growth-star-crest .pet-reward-motion { animation-name:var(--pet-clip); } }
 
-body .pet-item-art.pet-item-art[data-fitting-outfits~="cap"] .companion-leaves { visibility:hidden!important; }
 body .pet-item-art.pet-item-art[data-fitting-outfits]:is([data-fitting-outfits~="wings"],[data-fitting-outfits~="mech_wings"]) :is(.evolution-peng-wing,.evolution-wing-grown) { visibility:hidden!important; }
 body[data-pet-style="ranger"] .growth-mech-wings .pet-mech-panel { visibility:hidden; }
 .pet-evolution-preview :is(.growth-star-crest,.growth-star-tail,.growth-postbag,.growth-collection-seal) { display:none!important; }
@@ -345,12 +374,10 @@ body .pet-item-art[data-collection-look="post"] .mail-companion,
 .pet-backpack-layout:has(.pet-live-art[data-collection-look="post"]) .pet-equipment-art[data-item-preview="scarf"] { --pet-cloth:#496780; --pet-cloth-edge:#293e54; --pet-scarf-color:#c36b49; --pet-scarf-shadow:#994b38; --pet-seal-color:#334D65; }
 body[data-pet-collection="cloud"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="cloud"] .mail-companion { --pet-cloth:#7CAAA3; --pet-cloth-edge:#507F79; --pet-seal-color:#507F79; }
 body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg),body .pet-item-art[data-collection-look="star"] .mail-companion { --pet-cloth:#788EB5; --pet-cloth-edge:#4E628A; --pet-seal-color:#4E628A; }
-body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg) .growth-armor>path:first-child,body .pet-item-art[data-collection-look="star"] .mail-companion .growth-armor>path:first-child { fill:#40537D; stroke:#D1B178; stroke-width:.7; }
-body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg) .growth-armor>path:nth-child(2),body .pet-item-art[data-collection-look="star"] .mail-companion .growth-armor>path:nth-child(2) { fill:#E4EAF0; }
+body[data-pet-collection="star"] .mail-companion:not(.pet-preview-svg) .growth-armor,
+body .pet-item-art[data-collection-look="star"] .mail-companion .growth-armor { --pet-armor-base:#354968; --pet-armor-trim:#c8ab78; }
 
 body .pet-item-art:not([data-collection-look]) .mail-companion { --pet-seal-color:#40537D; }
-body .pet-item-art:not([data-collection-look="star"]) .growth-armor>path:first-child { fill:url(#pet-metal); stroke:#B5CDDC; stroke-width:.5; }
-body .pet-item-art:not([data-collection-look="star"]) .growth-armor>path:nth-child(2) { fill:url(#pet-pearl); }
 /* The preview rig remains static when the app hides, or motion is reduced. */
 body.companion-paused .pet-item-art.pet-item-art[data-fitting-outfits] .pet-reward-motion,
 body.companion-still .pet-item-art.pet-item-art[data-fitting-outfits] .pet-reward-motion { animation-name:none!important; }
@@ -745,12 +772,15 @@ dialog.pet-journal[data-pet-space] {--dialog-room:min(760px,calc(100dvh / var(--
 /* Backpack: the saved look and physical slots stay beside the item shelf. */
 .pet-journal[data-pet-space] .pet-backpack-layout {grid-template-columns:minmax(220px,.8fr) minmax(0,1.4fr);gap:24px;}
 .pet-journal[data-pet-space] .pet-backpack-companion {background:var(--pet-tint);padding:14px;border-radius:16px;}
-.pet-backpack-look-label {display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--pet-muted);}
+.pet-backpack-look-label {display:flex;justify-content:space-between;align-items:center;gap:8px;min-block-size:31px;font-size:11px;color:var(--pet-muted);}
+.pet-backpack-look-label>span {min-width:0;overflow-wrap:anywhere;}
+.pet-backpack-look-label[data-trying="true"]>span {color:var(--pet-accent);font-weight:600;}
+.pet-backpack-look-label>button {flex-shrink:0;}
 .pet-backpack-look-label button,.pet-backpack-series-link {border:0;background:none;color:var(--pet-accent);font-size:11px;padding:6px 0;}
 .pet-journal[data-pet-space] .pet-backpack-companion .pet-hero>.pet-live-art {height:215px;padding:0;background:none;}
 .pet-journal[data-pet-space] .pet-backpack-companion .pet-hero .pet-portrait {width:205px;height:205px;}
 .pet-backpack-slots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:14px;}
-.pet-backpack-slots button {display:grid;gap:4px;min-width:0;min-height:46px;padding:9px 10px;text-align:left;border:0;border-radius:9px;background:var(--pet-paper);color:var(--pet-ink);}
+.pet-backpack-slots button {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;min-height:46px;padding:9px 10px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;border-radius:9px;background:var(--pet-paper);color:var(--pet-ink);}
 .pet-backpack-slots small {font-size:10px;color:var(--pet-muted);}
 .pet-backpack-slots b {font-size:11px;font-weight:500;overflow-wrap:anywhere;}
 .pet-backpack-layout .pet-wardrobe-overview {margin:0 0 10px;}
@@ -771,7 +801,8 @@ dialog.pet-journal[data-pet-space] {--dialog-room:min(760px,calc(100dvh / var(--
 .pet-backpack-item[aria-pressed="true"] small {color:var(--pet-accent);}
 .pet-equipment-art {display:grid;place-items:center;width:100%;height:48px;position:relative;}
 .pet-equipment-art .pet-equipment-svg {display:block;width:85px;max-width:100%;height:48px;overflow:visible;}
-.pet-equipment-art .pet-equipment-svg>g {display:block!important;transform:none;translate:none;}
+.pet-equipment-art .pet-equipment-svg>g {display:block!important;transform:none;translate:none;scale:none;rotate:none;}
+.pet-equipment-art .pet-bag-strap {display:none;}
 .pet-equipment-art .pet-reward-motion {animation:none!important;}
 .pet-equipment-swatch {width:48px;height:30px;border-radius:10px;background:var(--pet-sky);box-shadow:inset 0 0 0 1px var(--pet-sky-edge);}
 .pet-equipment-swatch[data-palette="peach"] {background:var(--pet-peach);box-shadow:inset 0 0 0 1px var(--pet-peach-edge);}
@@ -783,6 +814,7 @@ dialog.pet-journal[data-pet-space] {--dialog-room:min(760px,calc(100dvh / var(--
 .pet-backpack-detail h4 {margin:0;font-size:14px;}
 .pet-backpack-detail small,.pet-backpack-detail>p,.pet-backpack-guide,.pet-backpack-detail-actions>span {font-size:11px;color:var(--pet-muted);line-height:1.7;}
 .pet-backpack-detail>p {margin:8px 0;}
+.pet-backpack-detail .pet-backpack-replaces {color:var(--pet-accent);}
 .pet-backpack-detail-heading>button {border:0;background:none;color:var(--pet-accent);font-size:11px;padding:8px;min-height:36px;}
 .pet-backpack-detail-actions {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:10px;}
 .pet-backpack-detail-actions>span {flex:1;min-width:120px;}
@@ -803,6 +835,9 @@ dialog.pet-journal[data-pet-space] {--dialog-room:min(760px,calc(100dvh / var(--
  .pet-backpack-slots {grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px;}
  .pet-journal[data-pet-space] .pet-backpack-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
  .pet-journal[data-pet-space] .pet-journal-footer:has(.pet-outfit-undo:not([hidden])) {flex-wrap:wrap;}
+}
+@container xiaoyou (max-width:420px) {
+ .pet-backpack-slots {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 .pet-equipment-art .growth-orbit {fill:none;opacity:1;}
 .pet-equipment-art .growth-orbit ellipse {clip-path:none;}
@@ -850,7 +885,7 @@ html[data-frame="stamp_edge"] #reading-empty .letterhead-art {
   display:block; position:absolute; inset:26% auto 12% 1%; width:72%;
 }
 html[data-frame="stamp_edge"] #reading-empty .letterhead-art::before { width:78%; }
-/* The score and the hills have separate columns. Only the water runs below both. */
+/* Give the landscape and the score separate columns in the reading header. */
 .reading-header-summary { display:contents; }
 .letterhead-score .letterhead-art,.letterhead-score .score-caption { display:none; }
 :root { --letterhead-ink:#668578; --letterhead-risk-ink:#9e8c79; }
@@ -861,7 +896,7 @@ html[data-theme="dark"][data-reward-theme="theme_monochrome"] { --letterhead-ink
 html[data-theme="dark"][data-reward-theme="theme_baowu"] { --letterhead-ink:#8aacc7; }
 
 html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
-  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,min(40%,334px));
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,min(42%,clamp(205px,27cqi,276px)));
   grid-template-areas:"title score" "status score" "meta score"; column-gap:clamp(8px,2cqi,20px);
 }
 html[data-frame="stamp_edge"] #reading-content .reading-heading-row { display:contents; }
@@ -874,35 +909,38 @@ html[data-frame="stamp_edge"] #reading-content .letterhead-score { grid-area:sco
   position:relative; display:grid; align-self:start; align-content:center; align-items:baseline;
   grid-template-columns:minmax(0,1fr) fit-content(55%) auto;
   grid-template-areas:"art caption caption" "art verdict value";
-  gap:1px 5px; width:100%; min-width:0; min-height:clamp(48px,8cqi,72px);
-  box-sizing:border-box; margin:0; padding:4px 3px 10px 0;
+  gap:1px 8px; width:100%; min-width:0; min-height:clamp(46px,6.5cqi,61px);
+  box-sizing:border-box; margin:0; padding:4px 3px 6px 0;
   border:0!important; background:transparent!important; box-shadow:none!important;
   text-align:end; white-space:normal; overflow-wrap:anywhere; line-height:1.2;
 }
 .letterhead-score:is(.security-warn,.security-danger) { --letterhead-ink:var(--letterhead-risk-ink); }
-html[data-frame="stamp_edge"] #reading-empty .reading-start-illustration::after,
-:is(html[data-frame="stamp_edge"] #reading-content,.pet-decor-letter[data-frame="stamp_edge"]) .letterhead-score::after {
+html[data-frame="stamp_edge"] #reading-empty .reading-start-illustration::after {
   content:""; position:absolute; inset:auto 0 0; height:8px; pointer-events:none;
-  background:var(--letterhead-ink); opacity:.64;
-  mask:url("assets/letterhead-score-water.svg") center / 100% 100% no-repeat;
+  background:var(--letterhead-ink);
+  mask:url("assets/letterhead-score-water.svg?v=4bf88c1b3b7b") center / 100% 100% no-repeat;
 }
 :is(html[data-frame="stamp_edge"] #reading-content,.pet-decor-letter[data-frame="stamp_edge"]) .letterhead-art {
   grid-area:art; position:relative; display:block; align-self:end;
-  height:clamp(34px,6.6cqi,57px); min-width:0; pointer-events:none;
+  height:clamp(31px,5.4cqi,48px); min-width:0; pointer-events:none;
 }
 .letterhead-art::before,.letterhead-art::after {
   content:""; position:absolute; inset:0; background:var(--letterhead-ink);
   mask:url("assets/letterhead-score-hills.svg") bottom / 100% 88% no-repeat;
+}
+.letterhead-score .letterhead-art::after {
+  mask:url("assets/letterhead-score-hills.svg") center bottom 7px / 100% calc(100% - 8px) no-repeat,
+       url("assets/letterhead-score-water.svg?v=4bf88c1b3b7b") 20% bottom / 82% 7px no-repeat;
 }
 .letterhead-art::before {
   background:var(--letterhead-sky-color); opacity:var(--letterhead-sky-opacity,var(--letterhead-sun-opacity,0));
   mask:var(--letterhead-sky-mask) var(--letterhead-sky-position,left top) / var(--letterhead-sky-size,100% 100%) no-repeat;
 }
 .letterhead-art {
-  --letterhead-sky-mask:radial-gradient(circle at var(--letterhead-sun-x,50%) var(--letterhead-sun-y,5px),#000 4px,transparent 4.7px);
+  --letterhead-sky-mask:radial-gradient(circle at var(--letterhead-sun-x,50%) var(--letterhead-sun-y,5px),#000 3.4px,transparent 4px);
 }
 html[data-letterhead-sky="moon"] .letterhead-art {
-  --letterhead-sky-mask:var(--letterhead-moon-mask); --letterhead-sky-size:12px 12px; --letterhead-sky-position:66% 0;
+  --letterhead-sky-mask:var(--letterhead-moon-mask); --letterhead-sky-size:10px 10px; --letterhead-sky-position:66% 0;
 }
 html[data-frame="stamp_edge"] #reading-content .letterhead-score :is([data-mail-security-icon],.security-caption) { display:none; }
 :is(html[data-frame="stamp_edge"] #reading-content,.pet-decor-letter[data-frame="stamp_edge"]) .letterhead-score :is(.score-caption,.security-caption:only-of-type) {
@@ -921,11 +959,11 @@ html[data-frame="stamp_edge"] #reading-content .letterhead-score[data-mail-analy
 html[data-frame="stamp_edge"] #reading-content .letterhead-score [data-mail-analysis-action] { grid-area:action; margin:0; padding:0; border:0; }
 html[data-frame="stamp_edge"] #reading-content .letterhead-score:hover b { text-decoration:underline; text-underline-offset:3px; }
 html[data-frame="stamp_edge"] #reading-content .letterhead-score:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
-.pet-decor-letter[data-frame="stamp_edge"] .letterhead-score { max-width:290px; margin-inline-start:auto; color:var(--pet-accent); }
+.pet-decor-letter[data-frame="stamp_edge"] .letterhead-score { max-width:276px; margin-inline-start:auto; color:var(--pet-accent); }
 @container message-header (max-width:640px) {
   html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
     grid-template-areas:"title title" "status status" "meta score";
-    grid-template-columns:minmax(0,1fr) minmax(0,min(36%,210px));
+    grid-template-columns:minmax(0,1fr) minmax(0,min(39%,198px));
   }
   html[data-frame="stamp_edge"] #reading-content .letterhead-score,
   html[data-frame="stamp_edge"] #reading-content .reading-header .reading-meta {
@@ -936,12 +974,11 @@ html[data-frame="stamp_edge"] #reading-content .letterhead-score:focus-visible {
   html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
     grid-template-columns:minmax(0,1fr); grid-template-areas:"title" "score" "status" "meta";
   }
-  html[data-frame="stamp_edge"] #reading-content .letterhead-score { justify-self:end; max-width:210px; }
+  html[data-frame="stamp_edge"] #reading-content .letterhead-score { justify-self:end; max-width:198px; }
 }
 @media(forced-colors:active) {
   .letterhead-art::before,.letterhead-art::after,
-  html[data-frame="stamp_edge"] #reading-empty .reading-start-illustration::after,
-  :is(html[data-frame="stamp_edge"] #reading-content,.pet-decor-letter[data-frame="stamp_edge"]) .letterhead-score::after {
+  html[data-frame="stamp_edge"] #reading-empty .reading-start-illustration::after {
     forced-color-adjust:none; background:CanvasText;
   }
 }
@@ -1010,21 +1047,27 @@ html body :is(.compose-send-button,.assistant-send-button,.todo-status-action,.t
 
 /* A paper landscape anchors the fitting-room rig at its existing foot position. */
 .pet-journal[data-pet-space] .pet-backpack-companion .pet-hero>.pet-live-art {
- --ridge-far:#bfd9cd; --ridge-near:#9fc6b8; --stage-ground:#c9dbbb;
- --route-ink:#648f81; --stage-paper:#fff0ce;
+ --ridge-far:#c6dacf; --ridge-near:#accac0; --stage-ground:#d6dec6;
+ --route-ink:#6c9488; --stage-paper:#fff0ce;
  isolation:isolate; border-radius:12px;
- background:linear-gradient(165deg,#c8e5df,#eaf0d9 62%,#fae4bd);
+ background:linear-gradient(165deg,#d4e8e1,#ecede0 62%,#f7e7c9);
 }
-:is(body[data-pet-style="ranger"],html[data-theme="dark"] body) .pet-journal[data-pet-space] .pet-backpack-companion .pet-hero>.pet-live-art {
- --ridge-far:#485a81; --ridge-near:#49697d; --stage-ground:#456975;
+body[data-pet-style="ranger"] .pet-journal[data-pet-space] .pet-backpack-companion .pet-hero>.pet-live-art {
+ --ridge-far:#c6dbea; --ridge-near:#aacbd3; --stage-ground:#b4d1d4;
+ --route-ink:#628b9a; --stage-paper:#fff5d8;
+ background:linear-gradient(153deg,#bcd7e8,#dbe8eb 65%,#e9e1d8);
+}
+html[data-theme="dark"] .pet-journal[data-pet-space] .pet-backpack-companion .pet-hero>.pet-live-art {
+ --ridge-far:#465674; --ridge-near:#4c6776; --stage-ground:#4b6570;
  --route-ink:#c1d8d0; --stage-paper:#f9dcaa;
- background:linear-gradient(155deg,#253655,#526582 65%,#ad9aaa);
+ background:linear-gradient(155deg,#2f3e59,#596983 68%,#978e9c);
 }
 .pet-postal-landscape {position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:-1;}
 .pet-stage-sun {fill:var(--stage-paper);opacity:.85;}
 .pet-stage-stars {fill:var(--stage-paper);}
 .pet-backpack-companion .pet-hero-copy {margin-top:6px;}
 .pet-studio-controls {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px;margin-top:9px;}
+.pet-studio-controls:has(>button[data-pet-compare-look]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
 .pet-studio-controls button {border:1px solid var(--pet-line);border-radius:20px;padding:5px 10px;color:var(--pet-ink);background:var(--pet-paper);font:inherit;font-size:11px;min-height:30px;}
 .pet-studio-controls button[aria-pressed="true"] {background:var(--pet-accent);color:var(--pet-on-accent);}
 .pet-journal[data-pet-space] .pet-backpack-grid .pet-backpack-item[data-selected="true"] {box-shadow:inset 0 0 0 1.5px var(--pet-accent);}
@@ -1057,8 +1100,16 @@ body[data-pet-collection="cloud"] .mail-companion:not(.pet-preview-svg),
 .pet-stage-rewards button span {color:var(--pet-muted);font-size:10px;}
 .pet-stage-rewards button:is(:hover,:focus-visible) {outline:1px solid var(--pet-accent);}
 
-body:is([data-pet-outfits~="cap"],[data-pet-outfits~="star_crest"]) .mail-companion:not(.pet-preview-svg) :is(.evolution-fish-fin,.evolution-crown-plumes),
-.pet-item-art:is([data-fitting-outfits~="cap"],[data-fitting-outfits~="star_crest"],[data-item-preview="cap"],[data-item-preview="star_crest"]) :is(.evolution-fish-fin,.evolution-crown-plumes) { visibility:hidden; }
+body:is([data-pet-outfits~="cap"],[data-pet-outfits~="star_crest"],[data-pet-outfits~="linen_beret"]) .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion) :is(.evolution-fish-fin,.companion-leaves,.evolution-star-mark),
+.pet-item-art:is([data-fitting-outfits~="cap"],[data-fitting-outfits~="star_crest"],[data-fitting-outfits~="linen_beret"]) :is(.evolution-fish-fin,.companion-leaves,.evolution-star-mark),
+.pet-item-art:not([data-fitting-outfits]):is([data-item-preview="cap"],[data-item-preview="star_crest"],[data-item-preview="linen_beret"]) :is(.evolution-fish-fin,.companion-leaves,.evolution-star-mark) { visibility:hidden; }
+body[data-pet-outfits~="leaf_cape"] .mail-companion:not(.pet-preview-svg,.pet-item-art .mail-companion,.compose-perch-art .mail-companion) :is(.companion-flight-left,.companion-flight-right),
+.pet-item-art[data-fitting-outfits~="leaf_cape"] :is(.companion-flight-left,.companion-flight-right),
+.pet-item-art[data-item-preview="leaf_cape"]:not([data-fitting-outfits]) :is(.companion-flight-left,.companion-flight-right) { scale:.71; }
+
+.pet-backpack-layout .pet-backpack-item:focus-visible,.pet-backpack-layout .pet-studio-controls button:focus-visible {
+ outline:2px solid var(--pet-accent);outline-offset:2px;
+}
 
 .pet-next-chapter {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;width:100%;padding:10px 0;color:var(--pet-accent);background:none;border:0;font-size:12px;text-align:start;}
 @media(min-width:850px) {

@@ -190,6 +190,13 @@ class MailClient:
             if raw == b'' and received >= size:
                 break
             if not isinstance(raw, bytes) or not raw:
+                if raw is None and received >= size and time.monotonic() < deadline:
+                    # Some servers omit the literal at EOF. Request the last
+                    # received byte plus one more and verify the short reply.
+                    offset = received - 1
+                    tail = self.client.fetch([uid], [f'BODY.PEEK[]<{offset}.2>']).get(uid, {})
+                    if tail.get(f'BODY[]<{offset}>'.encode()) == chunks[-1][-1:]:
+                        break
                 if received and size <= BODY_CHUNK_BYTES:
                     if time.monotonic() >= deadline:
                         raise TimeoutError(f'邮件 {uid} 下载超过 120 秒')

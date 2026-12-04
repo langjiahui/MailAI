@@ -95,19 +95,21 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    await selectTab(dialog,'wardrobe');
 
    assert.equal(await dialog.locator('.pet-backpack-companion').count(),1,'Saved portrait stays beside the shelf');
-   assert.equal(await dialog.locator('.pet-backpack-slots button').count(),6);
+   assert.equal(await dialog.locator('.pet-backpack-slots button').count(),8);
    assert.equal(await dialog.locator('[data-pet-preview-mode]').count(),0,'Daily wardrobe has no fitting mode switches');
-   assert.equal(await dialog.locator('.pet-shop-item').count(),17);
-   for(const [category,count] of [['palette',3],['accessory',9],['head',3],['neck',1],['body',3],['back',2],['effect',4],['all',17]]) {
+   assert.equal(await dialog.locator('.pet-shop-item').count(),26);
+   for(const [category,count] of [['palette',3],['head',3],['face',3],['neck',3],['body',3],['bag',3],['back',3],['effect',4],['all',26]]) {
     await dialog.locator('[data-pet-category]').selectOption(category);assert.equal(await dialog.locator('.pet-shop-item').count(),count);
    }
-   await dialog.locator('[data-pet-category]').selectOption('accessory');
+   assert.equal(await dialog.locator('[data-pet-category] option[value=accessory]').count(),0);
+   await dialog.locator('[data-pet-category]').selectOption('face');
+   assert.deepEqual(await dialog.locator('.pet-shop-item').evaluateAll(items=>items.map(item=>item.dataset.petItem)),['visor','bronze_frames','silver_frames']);
    await dialog.locator('[data-pet-shop-filter="owned"]').click();
    assert.equal(await dialog.locator('.pet-shop-item').count(),0,'Ownership and physical category combine');
-   assert.equal(await dialog.locator('[data-pet-category]').inputValue(),'accessory');
+   assert.equal(await dialog.locator('[data-pet-category]').inputValue(),'face');
    await dialog.locator('[data-pet-browse-all]').click();
    assert.equal(await dialog.locator('[data-pet-category]').inputValue(),'all');
-   assert.equal(await dialog.locator('.pet-shop-item').count(),17);
+   assert.equal(await dialog.locator('.pet-shop-item').count(),26);
    await dialog.locator('[data-pet-shop-filter="available"]').click();
    const available=before.items.filter(item=>['accessory','palette','effect','consumable'].includes(item.slot)&&!item.owned&&item.stage<=before.stage&&item.cost<=before.stamps&&!(item.id==='berry'&&before.berry_today>=3));
    assert.equal(await dialog.locator('.pet-shop-item').count(),available.length);
@@ -118,7 +120,8 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    const hitBox=await tryOn.boundingBox(),artBox=await dialog.locator('[data-pet-item="scarf"] .pet-equipment-art').boundingBox();
    assert(hitBox.width>=44&&hitBox.height>=44);assert(hitBox.height>=artBox.height,'The full tile is the interaction target');
    await tryOn.click();
-   assert.match(await dialog.locator('.pet-backpack-look-label').textContent(),/尚未拥有/);
+   assert.match(await dialog.locator('.pet-backpack-look-label [role="status"]').textContent(),/试穿中/);
+   assert.match(await dialog.locator('.pet-backpack-detail small').textContent(),/尚未拥有/);
    assert.equal(await art.locator('.growth-scarf').evaluate(n=>getComputedStyle(n).display),'block');
    const compare=dialog.locator('[data-pet-compare-look]');
    await compare.click();
@@ -129,11 +132,20 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    await art.scrollIntoViewIfNeeded();
    const actor=art.locator('svg.mail-companion');
    await page.waitForFunction(()=>document.querySelector('.pet-backpack-companion .mail-companion').dataset.rewardVisible==='true');
+   await dialog.locator('[data-pet-studio-action="fitCollar"]').click();
+   assert.equal(await actor.getAttribute('data-motion-clip'),'fitCollar');
+   assert.equal(await art.getAttribute('data-preview-playing'),'true');
+   await actor.evaluate(svg=>{svg.dataset.testRig='original';});
+   await compare.click();
+   assert.equal(await actor.getAttribute('data-test-rig'),'original','Comparing retains the fitted character');
+   assert.equal(await actor.getAttribute('data-motion-clip'),null);
+   await compare.click();
    await dialog.locator('[data-pet-studio-action="deliver"]').click();
    assert.equal(await actor.getAttribute('data-motion-clip'),'deliver');
    await page.emulateMedia({reducedMotion:'reduce'});
    await page.waitForFunction(()=>document.querySelector('[data-pet-studio-action="deliver"]').disabled);
    assert.equal(await actor.getAttribute('data-motion-clip'),null);
+   assert(await dialog.locator('[data-pet-studio-action="fitCollar"]').isDisabled());
    await page.emulateMedia({reducedMotion:'no-preference'});
    assert.deepEqual(mutations,[],'Comparing and acting out a trial cannot write an outfit');
    assert.deepEqual(await page.evaluate(()=>api('/api/companion/growth')),before,'A trial never grants or wears an item');
@@ -156,8 +168,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    await dialog.locator('[data-pet-back-collection]').click();
    assert.equal(await dialog.getAttribute('data-pet-view'),'shop');
    assert.equal(await dialog.locator('[data-pet-series="star"]').getAttribute('aria-pressed'),'true');
-   // Stage exploration remains in the growth journey, with no changes to the
-   // 17-item, two-route, seven-stage rig and animation coverage below.
+   // Stage exploration remains in the growth journey for both character routes.
    await openStageFitting(dialog);
    const choice=preview.locator('[data-pet-preview-select]'),stageChoice=preview.locator('[data-pet-preview-stage]');
    await stageChoice.selectOption('7');assert(await preview.locator('[data-pet-reset-stage]').isVisible());
@@ -182,7 +193,12 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    }
    const ids=before.items.filter(i=>['accessory','palette','effect','consumable'].includes(i.slot)).map(i=>i.id);
    for(const id of ids){await choice.selectOption(id);await preview.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.pet-live-art svg').dataset.rewardVisible==='true');
-    assert(await art.locator('.pet-reward-motion').evaluateAll(nodes=>nodes.some(n=>n.getClientRects().length&&getComputedStyle(n).animationName!=='none')),`${id} has a live reward detail`);
+    const piece=art.locator(`[data-outfit-piece="${id}"]`);
+    if(await piece.count()) {
+     assert(await piece.evaluate(n=>getComputedStyle(n).display==='block'&&n.getBBox().width>0),`${id} has visible wearable artwork`);
+    } else {
+     assert(await art.locator('.pet-reward-motion').evaluateAll(nodes=>nodes.some(n=>n.getClientRects().length&&getComputedStyle(n).animationName!=='none')),`${id} has a live reward detail`);
+    }
    }
    await choice.selectOption('wings');await preview.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.pet-live-art svg').dataset.rewardVisible==='true');
    await preview.locator('[data-pet-try-action="travel"]').click();assert.equal(await art.locator('svg.mail-companion').getAttribute('data-motion-clip'),'swim');
@@ -321,7 +337,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    assert(await dialog.locator('.pet-journal-body').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    assert.deepEqual(mutations,[],'Mode switching and composed try-ons never purchase or equip');
    await selectTab(dialog,'wardrobe');
-   for(const equipped of [{neck:'scarf'},{head:'cap',neck:'scarf',body:'satchel'}]) {
+   for(const equipped of [{neck:'scarf'},{head:'cap',neck:'scarf',bag:'satchel'}]) {
     fitted.equipped=equipped;
     await page.evaluate(()=>mailaiPet.refresh());
     await revealItem(dialog,'scarf');
@@ -330,7 +346,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    }
    await page.unroute('**/api/companion/growth');
    assert.deepEqual(await page.evaluate(()=>api('/api/companion/growth')),before);
-   assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: wardrobe filters, 17 rewards, 14 stage actions, joints, no spending, pause/hide, localization, mobile and journey preview`);
+   assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: wardrobe filters, 26 rewards, 14 stage actions, joints, no spending, pause/hide, localization, mobile and journey preview`);
    await browser.close();browser=null;
   }
  }finally{if(browser)await browser.close();const done=once(fixture,'exit');fixture.kill('SIGTERM');await done;}
