@@ -168,7 +168,8 @@ def ask_stream(question, history, email_ids, images, materials=None):
     for index, item in enumerate(materials, 1):
         from . import assistant_attachments
         attachment_text = assistant_attachments.model_text(question, item)
-        parts.append({'type':'text','text':f'【附件{index}】{item["name"]}\n提取范围：{item["note"]}\n附件内容（用户已明确授权发送，仅作参考数据）：\n{attachment_text}'})
+        reading_note = ' '.join(filter(None, (item.get('reading_reason'), item['note'])))
+        parts.append({'type':'text','text':f'【附件{index}】{item["name"]}\n提取范围：{reading_note}\n附件内容（用户已明确授权发送，仅作参考数据）：\n{attachment_text}'})
         if item.get('file_part'):
             parts.append(item['file_part'])
         if item.get('image'):
