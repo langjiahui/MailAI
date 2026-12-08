@@ -887,7 +887,7 @@ html[data-frame="stamp_edge"] #reading-empty .letterhead-art {
 html[data-frame="stamp_edge"] #reading-empty .letterhead-art::before { width:78%; }
 /* Give the landscape and the score separate columns in the reading header. */
 .reading-header-summary { display:contents; }
-.letterhead-score .letterhead-art,.letterhead-score .score-caption { display:none; }
+.letterhead-score .letterhead-art,.letterhead-score .score-caption,.sent-mail-letterhead { display:none; }
 :root { --letterhead-ink:#668578; --letterhead-risk-ink:#9e8c79; }
 html[data-reward-theme="theme_monochrome"] { --letterhead-ink:#718381; }
 html[data-reward-theme="theme_baowu"] { --letterhead-ink:#567e9d; }
@@ -895,9 +895,22 @@ html[data-theme="dark"] { --letterhead-ink:#92afa3; --letterhead-risk-ink:#b2a49
 html[data-theme="dark"][data-reward-theme="theme_monochrome"] { --letterhead-ink:#8c9e9d; }
 html[data-theme="dark"][data-reward-theme="theme_baowu"] { --letterhead-ink:#8aacc7; }
 
-html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
+html[data-frame="stamp_edge"] #reading-content :is(.reading-header-summary,.sent-mail-summary) {
   display:grid; grid-template-columns:minmax(0,1fr) minmax(0,min(42%,clamp(205px,27cqi,276px)));
-  grid-template-areas:"title score" "status score" "meta score"; column-gap:clamp(8px,2cqi,20px);
+  column-gap:clamp(8px,2cqi,20px);
+}
+html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
+  grid-template-areas:"title score" "status score" "meta score";
+}
+html[data-frame="stamp_edge"] .special-mail-detail[data-mailbox="sent"] .special-mail-header {
+  container:message-header / inline-size;
+}
+html[data-frame="stamp_edge"] #reading-content .sent-mail-summary { grid-template-areas:"title art" "meta art"; }
+html[data-frame="stamp_edge"] #reading-content .sent-mail-summary > h1 { grid-area:title; min-width:0; }
+html[data-frame="stamp_edge"] #reading-content .sent-mail-summary > dl { grid-area:meta; min-width:0; }
+html[data-frame="stamp_edge"] #reading-content .sent-mail-letterhead {
+  display:grid; grid-area:art; align-self:start; align-content:center;
+  box-sizing:border-box; width:100%; min-width:0; min-height:clamp(46px,6.5cqi,61px); padding:4px 3px 6px 0;
 }
 html[data-frame="stamp_edge"] #reading-content .reading-heading-row { display:contents; }
 html[data-frame="stamp_edge"] #reading-content .reading-subject { grid-area:title; }
@@ -928,7 +941,7 @@ html[data-frame="stamp_edge"] #reading-empty .reading-start-illustration::after 
   content:""; position:absolute; inset:0; background:var(--letterhead-ink);
   mask:url("assets/letterhead-score-hills.svg") bottom / 100% 88% no-repeat;
 }
-.letterhead-score .letterhead-art::after {
+:is(.letterhead-score,.sent-mail-letterhead) .letterhead-art::after {
   mask:url("assets/letterhead-score-hills.svg") center bottom 7px / 100% calc(100% - 8px) no-repeat,
        url("assets/letterhead-score-water.svg?v=4bf88c1b3b7b") 20% bottom / 82% 7px no-repeat;
 }
@@ -961,10 +974,13 @@ html[data-frame="stamp_edge"] #reading-content .letterhead-score:hover b { text-
 html[data-frame="stamp_edge"] #reading-content .letterhead-score:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .pet-decor-letter[data-frame="stamp_edge"] .letterhead-score { max-width:276px; margin-inline-start:auto; color:var(--pet-accent); }
 @container message-header (max-width:640px) {
-  html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
-    grid-template-areas:"title title" "status status" "meta score";
+  html[data-frame="stamp_edge"] #reading-content :is(.reading-header-summary,.sent-mail-summary) {
     grid-template-columns:minmax(0,1fr) minmax(0,min(39%,198px));
   }
+  html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
+    grid-template-areas:"title title" "status status" "meta score";
+  }
+  html[data-frame="stamp_edge"] #reading-content .sent-mail-summary { grid-template-areas:"title title" "meta art"; }
   html[data-frame="stamp_edge"] #reading-content .letterhead-score,
   html[data-frame="stamp_edge"] #reading-content .reading-header .reading-meta {
     margin-top:8px;
@@ -974,7 +990,10 @@ html[data-frame="stamp_edge"] #reading-content .letterhead-score:focus-visible {
   html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
     grid-template-columns:minmax(0,1fr); grid-template-areas:"title" "score" "status" "meta";
   }
-  html[data-frame="stamp_edge"] #reading-content .letterhead-score { justify-self:end; max-width:198px; }
+  html[data-frame="stamp_edge"] #reading-content .sent-mail-summary {
+    grid-template-columns:minmax(0,1fr); grid-template-areas:"title" "art" "meta";
+  }
+  html[data-frame="stamp_edge"] #reading-content :is(.letterhead-score,.sent-mail-letterhead) { justify-self:end; max-width:198px; }
 }
 @media(forced-colors:active) {
   .letterhead-art::before,.letterhead-art::after,
@@ -982,7 +1001,7 @@ html[data-frame="stamp_edge"] #reading-content .letterhead-score:focus-visible {
     forced-color-adjust:none; background:CanvasText;
   }
 }
-html[data-typeface="letterpress"] :is(#list-title,.reading-subject,.special-mail-header>h1,#compose-subject,.reading-start-copy h2),
+html[data-typeface="letterpress"] :is(#list-title,.reading-subject,.special-mail-header h1,#compose-subject,.reading-start-copy h2),
 .pet-decor-letter[data-typeface="letterpress"] h4 {
   font-family:var(--letterpress-family)!important; font-weight:500!important;
   letter-spacing:.045em!important; font-optical-sizing:auto;

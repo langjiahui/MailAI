@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.12.9**
+当前版本：**v2026.12.10**
 
-本次更新：完善小邮阅读 PDF 附件在图文输出不完整或模型异常时的单页补读、本地文字兜底与部分覆盖原因双语提示，并修复邮件批量操作完成后列表选中态未及时清除的问题。[发布说明](docs/发布-v2026.12.9-PDF图文读取容错与批量选中视觉同步.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：完善已发送邮件邮票边抬头纹饰、一键催办草稿的分阶段进度提示与打字机填充取消控制，以及「安排跟进」后的内联待办回执与小邮清单飞递动效。[发布说明](docs/发布-v2026.12.10-已发送跟进回执与催办草稿交互完善.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

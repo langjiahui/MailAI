@@ -153,10 +153,26 @@ html[data-theme="dark"] #reading-content .special-mail-direct-actions .special-d
 #reading-content .special-mail-actions .reading-more-actions>summary:hover,
 #reading-content .special-mail-actions .reading-more-actions[open]>summary { background:var(--desk-hover)!important; }
 .special-mail-actions .reading-more-panel { inset-inline:0 auto; }
+.sent-followup-receipt:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px;
+  width:fit-content; max-width:100%; box-sizing:border-box; margin-top:20px; padding:4px 6px 4px 10px;
+  border:1px solid var(--desk-line); border-radius:10px; background:var(--desk-muted-surface);
+  color:var(--desk-ink); font-size:13px;
+}
+.sent-followup-receipt > svg {
+  width:18px; height:18px; flex:none; fill:none; stroke:var(--desk-accent); stroke-width:1.5;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.sent-followup-receipt > button {
+  min-height:32px; padding:4px 8px; border:0; border-radius:7px; background:var(--desk-selected);
+  color:var(--desk-accent); font:inherit; font-weight:600; cursor:pointer;
+}
+.sent-followup-receipt > button:hover { background:var(--desk-hover); }
 html[data-theme] body .special-mail-detail[data-mailbox="sent"] .special-mail-attachments { margin-top:16px; }
 .special-mail-detail[data-mailbox="sent"] .special-mail-attachment-list:has(> :only-child) { max-inline-size:440px; }
 html[data-theme] body .special-mail-detail[data-mailbox="sent"] .special-mail-body { margin-top:18px; }
 
 @media(max-width:760px), (pointer:coarse) {
   #reading-content .special-mail-detail[data-mailbox="sent"] .special-mail-actions :is(.action-btn,summary,.special-mail-direct-actions button) { min-height:44px; }
+  .sent-followup-receipt > button { min-height:44px; }
 }

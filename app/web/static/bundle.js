@@ -2059,6 +2059,13 @@ const MAILAI_UI_COPY = {
   "work.document": ["填写附件并回复", "Fill attachment and reply"],
   "work.limited": ["本次只核对了部分内容，请继续分段核对其余正文或往来。", "Only part of the content was reviewed. Check the remaining reply or correspondence separately."],
   "work.followupInstruction": ["请依据之前发出的邮件准备一封简短、礼貌的跟进草稿，询问其中待反馈事项的进展。不要断言对方没有回复，不要新增截止日期或承诺。", "Prepare a brief, polite follow-up to my previous email asking about the requested feedback. Do not assert that no reply was sent or add deadlines or commitments."],
+  "work.followup.title": ["催办邮件", "Follow-up email"],
+  "work.followup.preparing": ["正在读取原邮件和收件人…", "Reading the original email and recipients…"],
+  "work.followup.writing": ["小邮正在根据原邮件起草催办…", "XiaoYou is drafting a follow-up based on the original email…"],
+  "work.followup.typing": ["正在填入催办正文…", "Filling in the follow-up message…"],
+  "work.followup.ready": ["催办草稿已就绪，请核对后发送。", "Your follow-up is ready to review and send."],
+  "work.followup.fallback": ["已填入本地催办草稿，请核对后发送。", "A local follow-up draft is ready to review and send."],
+  "work.followup.failed": ["催办起草失败，可以继续手动撰写。", "The follow-up could not be drafted. You can continue writing manually."],
   "work.service0": ["写作偏好需为 1000 字以内的文字", "Writing preferences must be text up to 1000 characters."],
   "work.service1": ["项目和职责最多 200 字，事项记录最多 2000 字", "Project and role may contain up to 200 characters; notes up to 2000."],
   "work.service2": ["事项记录已变化，请重新读取后保存", "The work context changed. Reload it before saving."],
@@ -17487,6 +17494,8 @@ const MAILAI_UI_COPY = {
   "followup.reopenedToast": ["已重新安排明天跟进", "Scheduled follow-up for tomorrow"],
   "followup.rescheduledToast": ["已调整跟进时间", "Follow-up time updated"],
   "followup.scheduleAction": ["安排跟进", "Schedule follow-up"],
+  "followup.scheduling": ["正在安排跟进…", "Scheduling follow-up…"],
+  "followup.receipt": ["已加入待办 · {0} 提醒", "Added to To-do · Reminder {0}"],
   "followup.scheduledToast": ["已加入发信跟进（待办中心可查看）", "Added to Follow-ups in To-do Center"],
   "followup.draftReadyModel": ["小邮已结合原邮件生成跟进草稿；发送前请核对。", "XiaoYou drafted a follow-up from your original email; review before sending."],
   "followup.draftReadyOffline": ["未连接 AI 模型，已生成基础跟进草稿；发送前请核对。", "No AI model connected; generated a standard follow-up draft to review."],
@@ -22147,6 +22156,16 @@ function hydrateComposeBody(seed) {
 }
 
 let composeReturnFocus = null;
+function setComposeFollowupStage(stage = '') {
+  const status = document.getElementById('compose-followup-progress');
+  const loading = stage === 'preparing' || stage === 'writing';
+  status.hidden = !stage;
+  status.dataset.stage = stage;
+  mailaiBindUI(status.querySelector('span'), 'textContent', () => stage ? mailaiT(`work.followup.${stage}`) || MAILAI_UI_COPY[`work.followup.${stage}`][0] : '');
+  document.querySelectorAll('.compose-card > :is(.compose-fields,.compose-toolbar,.compose-editor), #btn-send-mail')
+    .forEach(element => { element.inert = loading; });
+}
+
 async function openCompose(seed = {}) {
   if (document.body.classList.contains('compose-open')) {
     if (!await closeCompose()) return false;
@@ -22164,8 +22183,8 @@ async function openCompose(seed = {}) {
   signatureState = {items:[], default_id:''};
   composeContext = {source_draft_email_id:seed.source_draft_email_id || null, mode: seed.mode || 'compose', reply_to_email_id: seed.reply_to_email_id || null, in_reply_to: seed.in_reply_to || '', references: seed.references || '', original_text: seed.original_text || ''};
   const titles = {get reply() { return mailaiText('回复邮件'); }, get reply_all() { return mailaiText('回复全部'); }, get forward() { return mailaiText('转发邮件'); }, get compose() { return mailaiText('写邮件'); }};
-  mailaiBindUI(document.getElementById('compose-title'), "textContent", () => (titles[composeContext.mode] || mailaiText('写邮件')));
-  document.getElementById('assistant-prepared-note').classList.toggle('hidden', !draftSession.assistantReview);
+  mailaiBindUI(document.getElementById('compose-title'), "textContent", () => (seed.followup ? mailaiT('work.followup.title') || MAILAI_UI_COPY['work.followup.title'][0] : titles[composeContext.mode] || mailaiText('写邮件')));
+  document.getElementById('assistant-prepared-note').classList.toggle('hidden', !draftSession.assistantReview || Boolean(seed.followup));
   document.getElementById('compose-to').value = seed.to_addr || '';
   document.getElementById('compose-cc').value = seed.cc_addr || '';
   document.getElementById('compose-bcc').value = seed.bcc_addr || '';
@@ -22183,6 +22202,7 @@ async function openCompose(seed = {}) {
   send.disabled = !sendCapability.configured;
   mailaiBindUI(send, "textContent", () => (sendCapability.configured ? (draftSession.assistantReview ? mailaiText('确认发送') : mailaiText('发送')) : (sendCapability.identity_matched === false && sendCapability.smtp_configured ? mailaiText('发送（发件账号不匹配）') : mailaiText('发送（当前邮箱未配置）'))));
   mailaiBindUI(send, "title", () => (sendCapability.reason || mailaiText('发送邮件')));
+  setComposeFollowupStage(seed.followup ? 'preparing' : '');
   document.getElementById('compose-modal').classList.remove('hidden');
   document.body.classList.add('compose-open');
   globalThis.MailAIState?.set('compose', {open:true, accountId:composeAccountId, mode:composeContext.mode, draftId:currentDraftId});
@@ -22200,15 +22220,14 @@ async function openCompose(seed = {}) {
     if (session === draftSession && !session.canceled && !seed.id &&
         composeSignatureRevision === initialSignatureRevision &&
         !document.getElementById('compose-signature-content').innerText.trim()) {
-      if (currentSignatureId) renderComposeSignature(currentSignatureId);
-      else renderComposeSignature(state.default_id || '');
+      renderComposeSignature(session.followupSeed?.signature_id || currentSignatureId || state.default_id || '');
     }
-    if (session === draftSession && !session.canceled) window.mailaiSyncComposePersona?.({session, seed});
+    if (session === draftSession && !session.canceled) window.mailaiSyncComposePersona?.({session, seed:session.followupSeed || seed});
   }).catch(() => {});
   window.mailaiSyncComposePersona?.({session, seed});
   try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
   resetComposeAiPanel();
-  (composeContext.mode === 'forward' ? document.getElementById('compose-to') : composeMessageElement()).focus();
+  (seed.followup ? document.getElementById('btn-close-compose') : composeContext.mode === 'forward' ? document.getElementById('compose-to') : composeMessageElement()).focus();
   return true;
 }
 
@@ -22348,6 +22367,7 @@ async function composeFromEmail(mode) {
 function hideCompose() {
   window.mailaiProductivityComposeClosed?.();
   composeDropHost.classList.remove('attachment-drag-over');
+  draftSession.followupController?.abort();
   draftSession.attachmentsClosed = true;
   ++composeAiRevision;
   composeAiController?.abort(); composeAiController = null;
@@ -22371,6 +22391,7 @@ async function closeCompose() {
   if (session.busy || session.closing || session.switching) return false;
   if (session.attachmentReads) { toast(mailaiText('附件正在读取，请稍候再关闭'), 'warn'); return false; }
   if (!checkUnresolvedSharedFiles()) return false;
+  session.followupController?.abort();
   session.closing = true;
   try {
     await saveCurrentDraft();
@@ -23077,7 +23098,7 @@ function undoComposeAiEdit() {
 let composeAiTyping = null;
 function finishComposeAiTyping() { composeAiTyping?.finish(); }
 
-function typeComposeAiText(target, text, append, complete) {
+function typeComposeAiText(target, text, append, complete, finalHtml) {
   finishComposeAiTyping();
   const session = draftSession;
   const isSubject = target.tagName === 'INPUT';
@@ -23092,6 +23113,14 @@ function typeComposeAiText(target, text, append, complete) {
   let lastWritten = value();
   const controller = new AbortController();
   const valid = () => draftSession === session && !session.canceled && target.isConnected && document.body.classList.contains('compose-open');
+  const moveCaretToEnd = () => {
+    if (document.activeElement !== target) return;
+    if (isSubject) target.setSelectionRange(target.value.length, target.value.length);
+    else {
+      const range = document.createRange(); range.selectNodeContents(target); range.collapse(false);
+      const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    }
+  };
   const write = count => {
     const chunk = characters.slice(written, count).join('');
     written = count;
@@ -23102,13 +23131,7 @@ function typeComposeAiText(target, text, append, complete) {
       textNode.appendData(part);
     });
     lastWritten = value();
-    if (document.activeElement === target) {
-      if (isSubject) target.setSelectionRange(target.value.length, target.value.length);
-      else {
-        const range = document.createRange(); range.selectNodeContents(target); range.collapse(false);
-        const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
-      }
-    }
+    moveCaretToEnd();
   };
   const cleanup = () => {
     cancelAnimationFrame(frame); controller.abort(); target.removeAttribute('aria-busy');
@@ -23117,7 +23140,8 @@ function typeComposeAiText(target, text, append, complete) {
   const task = {finish() {
     cleanup();
     if (!valid() || value() !== lastWritten) return;
-    write(characters.length);
+    if (finalHtml === undefined) write(characters.length);
+    else { target.innerHTML = finalHtml; moveCaretToEnd(); }
     complete();
   }};
   composeAiTyping = task;
@@ -23136,9 +23160,9 @@ function typeComposeAiText(target, text, append, complete) {
   const tick = now => {
     if (!valid() || value() !== lastWritten) { cleanup(); return; }
     const count = Math.min(characters.length, Math.floor(characters.length * (now - started) / duration));
+    if (count === characters.length) { task.finish(); return; }
     if (count > written) write(count);
-    if (written === characters.length) task.finish();
-    else frame = requestAnimationFrame(tick);
+    frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
 }
@@ -24771,14 +24795,15 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
     <span data-i18n="ui.2f9d72d5133f">删除邮件</span></button></div>` : ''}`) : '';
   const actionBar = `<div class="special-mail-actions">${specialActionButtons}${moreActions}${canOutput ? '<div class="special-mail-direct-actions"></div>' : ''}</div>`;
   const date = row.sent_at || row.updated_at || row.created_at;
+  const subject = `<h1>${esc(String(row.subject ?? '').trim() || mailaiText('（无主题）'))}</h1>`;
+  const meta = `<dl class="special-mail-meta">${recipientMeta}<div class="special-mail-meta-row"><dt data-i18n="read.timeShort">时间</dt><dd class="special-mail-date">${esc(fmtDate(date))}</dd></div></dl>`;
   pane.innerHTML = `<div class="special-mail-detail" data-mailbox="${kind}">
     <header class="special-mail-header">
       <div class="special-mail-toolbar">
         <span class="eyebrow">${esc(originLabel())}</span>
         ${kind === 'drafts' ? actionBar : ''}
       </div>
-      <h1>${esc(String(row.subject ?? '').trim() || mailaiText('（无主题）'))}</h1>
-      <dl class="special-mail-meta">${recipientMeta}<div class="special-mail-meta-row"><dt data-i18n="read.timeShort">时间</dt><dd class="special-mail-date">${esc(fmtDate(date))}</dd></div></dl>
+      ${kind === 'sent' ? `<div class="sent-mail-summary">${subject}<div class="sent-mail-letterhead" aria-hidden="true"><i class="letterhead-art"></i></div>${meta}</div>` : subject + meta}
       ${kind === 'sent' ? actionBar : ''}
     </header>
     ${failed ? `<div class="special-mail-error"><b><span data-i18n="ui.48ef62f16b21">失败原因：</span></b>${esc(mailaiSystemMessage(row.error) || mailaiText('未知错误'))}</div>` : ''}
@@ -24882,18 +24907,41 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
     const scheduleBtn = document.createElement('button');
     scheduleBtn.type = 'button'; scheduleBtn.className = 'action-btn compact'; scheduleBtn.id = 'btn-sent-schedule-followup';
     scheduleBtn.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path class="hover-icon-part" d="M10 6v4l2.5 1.5"/></svg><span></span>`;
-    mailaiBindUI(scheduleBtn.querySelector('span'), 'textContent', () => mailaiText('安排跟进'));
+    const scheduleLabel = scheduleBtn.querySelector('span');
+    mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('安排跟进'));
+    const receipt = document.createElement('div');
+    receipt.className = 'sent-followup-receipt';
+    receipt.hidden = true;
+    receipt.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="m7 10 2 2 4-4"/></svg><span role="status"></span><button type="button" data-i18n="followup.manageInTodo">${esc(mailaiText('在待办中心管理'))}</button>`;
+    const shortcut = receipt.querySelector('button');
+    shortcut.onclick = () => openTodoCenter({view:'followups'});
+    let scheduleError;
     scheduleBtn.onclick = async () => {
       if (scheduleBtn.disabled) return;
+      scheduleError?.parentElement?.classList.add('hidden');
       scheduleBtn.disabled = true;
+      scheduleBtn.setAttribute('aria-busy', 'true');
+      mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('正在安排跟进…'));
       try {
-        await api('/api/productivity/followups/' + row.id, {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({days:3})});
+        const {at} = await api('/api/productivity/followups/' + row.id, {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({days:3})});
         window.mailaiTasksChanged?.(accountId);
-        toast(mailaiText('已加入发信跟进（待办中心可查看）'), 'success');
-      } catch (err) { toast(mailaiSystemMessage(err.message), 'error'); }
-      finally { scheduleBtn.disabled = false; }
+        if (receipt.isConnected && accountId === activeMailAccount()?.id) {
+          receipt.hidden = false;
+          mailaiBindUI(receipt.querySelector('[role="status"]'), 'textContent', () => mailaiTemplate`已加入待办 · ${fmtDate(at)} 提醒`);
+          window.mailaiDeliverFollowup?.(scheduleBtn, shortcut).catch(error => console.debug('Follow-up delivery animation:', error));
+        } else toast(mailaiText('已加入发信跟进（待办中心可查看）'), 'success');
+      } catch (err) {
+        toast(mailaiSystemMessage(err.message), 'error');
+        scheduleError = document.querySelector('#toast .toast-message');
+      }
+      finally {
+        scheduleBtn.disabled = false;
+        scheduleBtn.removeAttribute('aria-busy');
+        mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('安排跟进'));
+      }
     };
     more.before(nudgeBtn, scheduleBtn);
+    more.closest('.special-mail-actions').after(receipt);
   }
   const button = more?.querySelector('.special-delete');
   if (button) {
@@ -30536,7 +30584,9 @@ async function pasteDesktopAttachments(showEmpty = true) {
 const composeDropHost = document.querySelector('#compose-modal .compose-card');
 composeDropHost.addEventListener('dragover', event => {
   if (![...(event.dataTransfer?.types || [])].includes('Files')) return;
-  event.preventDefault(); event.dataTransfer.dropEffect = 'copy';
+  event.preventDefault();
+  if (draftSession.followupController) { event.dataTransfer.dropEffect = 'none'; return; }
+  event.dataTransfer.dropEffect = 'copy';
   composeDropHost.classList.add('attachment-drag-over');
 });
 composeDropHost.addEventListener('dragleave', event => {
@@ -30546,10 +30596,12 @@ composeDropHost.addEventListener('drop', event => {
   composeDropHost.classList.remove('attachment-drag-over');
   if (!event.dataTransfer?.files?.length) return;
   event.preventDefault(); event.stopPropagation();
+  if (draftSession.followupController) return;
   if ([...(event.dataTransfer.items || [])].some(item => item.webkitGetAsEntry?.()?.isDirectory)) return toast(mailaiText('请先将文件夹压缩后再添加'), 'warn');
   addComposeAttachments(event.dataTransfer.files).catch(error => toast(mailaiSystemMessage(error.message), 'error'));
 });
 composeDropHost.addEventListener('paste', event => {
+  if (draftSession.followupController) return;
   const files = [...(event.clipboardData?.files || [])];
   if (!files.length) {
     if (!event.clipboardData?.getData('text/plain') && !event.clipboardData?.getData('text/html')) pasteDesktopAttachments(false);
@@ -30654,6 +30706,7 @@ async function submitComposeMail(payload, preflightConfirmed = false) {
 }
 
 document.getElementById('btn-send-mail').addEventListener('click', async () => {
+  if (draftSession.followupController) return;
   if (draftSession.sharedFiles?.some(item => item.state === 'failed')) return toast(mailaiText('有大附件上传失败，请先重试或移除后再发送'), 'warn');
   if (draftSession.attachmentReads) return toast(mailaiText('附件正在读取，请稍候再发送'), 'warn');
   if (draftSession.busy || draftSession.closing || draftSession.switching || draftSession.canceled) return;
@@ -34815,15 +34868,13 @@ function startSearchInAssistant() {
     }catch{ /* Cancellation also releases the waiter. The delivery checks ownership before continuing. */ }
     finally{clearTimeout(timer);}
   }
-  function deliverFilter(source,portrait,letter,quick){
+  function deliverPaper(start,end,letter,quick,taskArt=''){
     if(!motionEnabled())return;
-    const end=visibleAnchor(document.getElementById('btn-filter-panel'));
-    if(!end)return;
-    const start=letter || visibleAnchor(portrait) || visibleAnchor(source?.querySelector('[data-search-list], .assistant-list-link'));
-    if(!start || Math.hypot(end.x-start.x,end.y-start.y)<=60)return;
-    document.querySelector('.assistant-filter-delivery')?.remove();
+    if(!start || !end || Math.hypot(end.x-start.x,end.y-start.y)<=60)return;
+    const kind=taskArt?'assistant-task-delivery':'assistant-filter-delivery';
+    document.querySelector('.'+kind)?.remove();
     const layer=document.createElement('div');
-    layer.className='assistant-filter-delivery';
+    layer.className=`assistant-paper-delivery ${kind} in-flight`;
     layer.setAttribute('aria-hidden','true');
     // A viewport layer outside the zoomed application keeps both endpoints aligned.
     document.documentElement.append(layer);
@@ -34833,27 +34884,50 @@ function startSearchInAssistant() {
     const crest=Math.max(24,Math.min(start.y,end.y)-Math.min(96,Math.abs(dx)*.13));
     const route=`M ${start.x} ${start.y} C ${start.x+dx*.26} ${start.y-48}, ${end.x-dx*.25} ${crest}, ${end.x} ${end.y}`;
     layer.style.setProperty('--delivery-path',`path("${route}")`);
-    layer.classList.add('in-flight');
     layer.classList.toggle('quick',quick);
+    const inkId=`${kind}-ink`;
     layer.innerHTML=`<svg width="100%" height="100%" fill="none" aria-hidden="true"><defs>
-      <linearGradient id="assistant-trail-ink"><stop stop-color="#5fbdaa"/><stop offset=".52" stop-color="#87acae"/><stop offset="1" stop-color="#c4b3d9"/></linearGradient>
-      </defs><g stroke="url(#assistant-trail-ink)" stroke-linecap="round">
+      <linearGradient id="${inkId}"><stop stop-color="#5fbdaa"/><stop offset=".52" stop-color="#87acae"/><stop offset="1" stop-color="#c4b3d9"/></linearGradient>
+      </defs><g stroke="url(#${inkId})" stroke-linecap="round">
       <path d="${route}" pathLength="1" class="delivery-halo"/><path d="${route}" pathLength="1" class="delivery-thread"/>
       </g></svg><i class="delivery-star"></i><i class="delivery-star"></i><i class="delivery-star"></i><i class="delivery-envelope"></i>`;
-    if(letter){
+    if(letter || taskArt){
       const envelope=layer.querySelector('.delivery-envelope');
       envelope.classList.add('from-wing');
-      envelope.style.setProperty('--paper-scale',String(letter.width/30));
-      envelope.style.setProperty('--paper-angle',letter.angle+'deg');
-      envelope.innerHTML=`<svg viewBox="0 0 28 19" width="30" height="21">${letter.art}</svg>`;
+      if(letter){
+        envelope.style.setProperty('--paper-scale',String(letter.width/30));
+        envelope.style.setProperty('--paper-angle',letter.angle+'deg');
+      }
+      envelope.innerHTML=`<svg viewBox="0 0 28 19" width="30" height="21">${letter?.art || taskArt}</svg>`;
     }
-    // Leave the landing ring visible while the mailbox starts filtering.
     layer.addEventListener('animationend',event=>{
       if(event.animationName==='assistant-delivery-land')layer.remove();
     });
     setTimeout(()=>layer.remove(),2200);
     return layer;
   }
+  let pendingTaskDelivery;
+  window.mailaiDeliverFollowup = async (source, shortcut) => {
+    if(!motionEnabled())return;
+    const findDestination=()=>visibleAnchor(document.querySelector('#btn-todos .nav-icon')) || visibleAnchor(shortcut);
+    const end=findDestination();
+    if(!end)return;
+    pendingTaskDelivery?.cancel();
+    const pet=[document.querySelector('#assistant-panel .assistant-mini'),document.getElementById('assistant-orb')].find(visibleAnchor);
+    const taskArt='<rect x="2" y="1" width="24" height="17" rx="3" fill="#fff9e5" stroke="#5b9380" stroke-width="1.2"/><path d="m6 8 2 2 4-4m2 2h7m-7 4h5" fill="none" stroke="#377a63" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    const gesture=pet && window.mailaiCompanionMotion?.post(pet,end,true,taskArt);
+    let layer;
+    const delivery={cancel(){gesture?.cancel();layer?.remove();}};
+    pendingTaskDelivery=delivery;
+    try {
+      const task=await gesture?.released;
+      if(pendingTaskDelivery!==delivery || !source.isConnected)return;
+      layer=deliverPaper(task || visibleAnchor(source),findDestination(),task,true,taskArt);
+      await waitForMotion(layer?.querySelector('.delivery-envelope')?.getAnimations()[0],1650);
+    } finally {
+      if(pendingTaskDelivery===delivery)pendingTaskDelivery=null;
+    }
+  };
   function clearFilterFeedback(ownerDelivery){
     if(pendingDelivery!==ownerDelivery)pendingDelivery?.cancel();
     document.querySelector('#search-progress .assistant-filter-feedback')?.remove();
@@ -34973,7 +35047,8 @@ function startSearchInAssistant() {
       if(!stillCurrent())return;
     }
     progress.textContent=t('deliveringFilters');
-    layer=deliverFilter(message,portrait,letter,quick);
+    layer=deliverPaper(letter || visibleAnchor(portrait) || visibleAnchor(message?.querySelector('[data-search-list], .assistant-list-link')),
+      visibleAnchor(document.getElementById('btn-filter-panel')),letter,quick);
     const flight=layer?.querySelector('.delivery-envelope')?.getAnimations()[0];
     if(flight)await waitForMotion(flight,1650);
     if(!stillCurrent())return;
@@ -36092,28 +36167,59 @@ function startSearchInAssistant() {
     }
   };
   window.mailaiDraftFollowup = async (sentId, account, options = {}) => {
-    const active = activeMailAccount()?.id;
-    const language = typeof getI18nLanguage === 'function' ? getI18nLanguage() : 'zh-CN';
-    const seed = await api(`/api/work/followups/${Number(sentId)}/draft`, {
-      accountId: account,
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        tone: options.tone || 'auto',
-        instruction: options.instruction || '',
-        use_work_preferences: options.useWorkPreferences !== false,
-        language,
-      }),
-    });
-    if (active !== activeMailAccount()?.id) return false;
     if (!document.getElementById('todo-center').classList.contains('hidden')) closeTodoCenter?.();
-    const opened = await openCompose({...seed, account_id: account});
-    if (opened) {
+    if (!await openCompose({account_id:account, assistant_review:true, followup:true})) return false;
+
+    const session = draftSession;
+    const controller = new AbortController();
+    session.followupController = controller;
+    const current = () => session === draftSession && !session.canceled && !controller.signal.aborted && document.body.classList.contains('compose-open');
+    const request = {accountId:session.accountId, signal:controller.signal};
+    const path = `/api/work/followups/${Number(sentId)}`;
+    const language = typeof getI18nLanguage === 'function' ? getI18nLanguage() : 'zh-CN';
+    const finish = globalThis.mailaiCompanionWork?.begin();
+    try {
+      const seed = await api(`${path}/prepare`, request);
+      if (!current()) return false;
+      const {to_addr, cc_addr, subject, in_reply_to, references, original_text} = seed;
+      document.getElementById('compose-to').value = to_addr || '';
+      document.getElementById('compose-cc').value = cc_addr || '';
+      document.getElementById('compose-subject').value = subject || '';
+      document.querySelector('.compose-extra-recipients').open = Boolean(cc_addr);
+      Object.assign(composeContext, {in_reply_to, references, original_text});
+      session.followupSeed = seed;
+      if (signatureState.items.some(item => item.id === seed.signature_id)) renderComposeSignature(seed.signature_id);
+      session.initialEdit = draftEditingFingerprint();
       document.getElementById('compose-ai-instruction').value = w('followupInstruction');
-      if (seed.note) toast?.(mailaiSystemMessage(seed.note), seed.model_used ? 'success' : 'info');
-      window.mailaiSyncComposePersona?.({seed});
+      refreshComposeAiContext();
+      window.mailaiSyncComposePersona?.({session, seed});
+      setComposeFollowupStage('writing');
+
+      const draft = await api(`${path}/draft`, {...request, method:'POST', ...post({
+        tone:options.tone || 'auto', instruction:options.instruction || '',
+        use_work_preferences:options.useWorkPreferences !== false, language,
+      })});
+      if (!current()) return false;
+      document.getElementById('compose-subject').value = draft.subject || subject || '';
+      session.followupController = null;
+      setComposeFollowupStage('typing');
+      typeComposeAiText(composeMessageElement(), draft.draft_body || '', false, () => {
+        setComposeFollowupStage(draft.model_used ? 'ready' : 'fallback');
+        refreshComposeAiContext();
+        queueDraftSave();
+        if (draft.note) toast(mailaiSystemMessage(draft.note), draft.model_used ? 'success' : 'info');
+      }, draft.message_html);
+      return true;
+    } catch (error) {
+      if (!current()) return false;
+      session.followupController = null;
+      setComposeFollowupStage('failed');
+      composeMessageElement().focus({preventScroll:true});
+      toast(mailaiSystemMessage(error.message), 'error');
+      return false;
+    } finally {
+      finish?.();
     }
-    return opened;
   };
   window.mailaiOpenWork = async (id, account) => {
     if (account !== activeMailAccount()?.id) return;
@@ -38985,7 +39091,7 @@ function startSearchInAssistant() {
     setTimeout(()=>{if(previewRig===current && current.animations.length===0)stopPreview();},clips[profiles[route].reactions[clip] || clip].duration+40);
     return true;
   };
-  function post(target, destination, quick=false) {
+  function post(target, destination, quick=false, paperArt='') {
     const rig=rigs.find(item=>target.contains(item.svg) && visible(item));
     if(!rig || !enabled())return null;
     const bounds=target.getBoundingClientRect();
@@ -38993,14 +39099,14 @@ function startSearchInAssistant() {
     const name=deliveryClip(document.body.dataset.petCollection,style(),side,quick);
     rig.mode='posting';
     play(rig,name);
-    const {released,draw}=holdLetter(rig,name);
+    const {released,draw}=holdLetter(rig,name,paperArt);
     return {released,cancel(){
       if(rig.mode==='posting' && rig.animations.includes(draw)){
         stop(rig,true);rig.mode='off';refresh();
       }
     }};
   }
-  function holdLetter(rig,name) {
+  function holdLetter(rig,name,paperArt='') {
     const beat = clips[name].release ?? releaseBeat;
     const arm=rig.parts['arm-left'];
     const ns='http://www.w3.org/2000/svg';
@@ -39009,12 +39115,13 @@ function startSearchInAssistant() {
     grip.innerHTML='<g class="companion-post-letter"><rect x=".6" y=".6" width="26.8" height="17.8" rx="2.4" fill="#fff4ce" stroke="#658d80" stroke-width="1.2"/><path d="m1.5 2 12.5 9L26.5 2" fill="#fff9e7" stroke="#789b88" stroke-width="1.2" stroke-linejoin="round"/><circle cx="14" cy="10.5" r="1.8" fill="#cc9061"/></g>';
     arm.prepend(grip);
     const paper=grip.firstElementChild;
+    if(paperArt)paper.innerHTML=paperArt;
     const letter=rig.svg.querySelector('.companion-bag');
     const seal=rig.svg.querySelector('.growth-collection-seal');
     // The satchel is its own outfit slot. Take only the letter and its seal.
     const from=new DOMPoint(68,80).matrixTransform(letter.getScreenCTM()).matrixTransform(grip.getScreenCTM().inverse());
     const pickup=`translate(${from.x-14}px,${from.y-9.5}px) rotate(8deg)`;
-    if(seal.getClientRects().length && getComputedStyle(seal).display!=='none'){
+    if(!paperArt && seal.getClientRects().length && getComputedStyle(seal).display!=='none'){
       const badge=seal.cloneNode(true);
       badge.removeAttribute('class');
       badge.setAttribute('transform','translate(-55 -71)');

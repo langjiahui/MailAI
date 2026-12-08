@@ -777,7 +777,7 @@
     setTimeout(()=>{if(previewRig===current && current.animations.length===0)stopPreview();},clips[profiles[route].reactions[clip] || clip].duration+40);
     return true;
   };
-  function post(target, destination, quick=false) {
+  function post(target, destination, quick=false, paperArt='') {
     const rig=rigs.find(item=>target.contains(item.svg) && visible(item));
     if(!rig || !enabled())return null;
     const bounds=target.getBoundingClientRect();
@@ -785,14 +785,14 @@
     const name=deliveryClip(document.body.dataset.petCollection,style(),side,quick);
     rig.mode='posting';
     play(rig,name);
-    const {released,draw}=holdLetter(rig,name);
+    const {released,draw}=holdLetter(rig,name,paperArt);
     return {released,cancel(){
       if(rig.mode==='posting' && rig.animations.includes(draw)){
         stop(rig,true);rig.mode='off';refresh();
       }
     }};
   }
-  function holdLetter(rig,name) {
+  function holdLetter(rig,name,paperArt='') {
     const beat = clips[name].release ?? releaseBeat;
     const arm=rig.parts['arm-left'];
     const ns='http://www.w3.org/2000/svg';
@@ -801,12 +801,13 @@
     grip.innerHTML='<g class="companion-post-letter"><rect x=".6" y=".6" width="26.8" height="17.8" rx="2.4" fill="#fff4ce" stroke="#658d80" stroke-width="1.2"/><path d="m1.5 2 12.5 9L26.5 2" fill="#fff9e7" stroke="#789b88" stroke-width="1.2" stroke-linejoin="round"/><circle cx="14" cy="10.5" r="1.8" fill="#cc9061"/></g>';
     arm.prepend(grip);
     const paper=grip.firstElementChild;
+    if(paperArt)paper.innerHTML=paperArt;
     const letter=rig.svg.querySelector('.companion-bag');
     const seal=rig.svg.querySelector('.growth-collection-seal');
     // The satchel is its own outfit slot. Take only the letter and its seal.
     const from=new DOMPoint(68,80).matrixTransform(letter.getScreenCTM()).matrixTransform(grip.getScreenCTM().inverse());
     const pickup=`translate(${from.x-14}px,${from.y-9.5}px) rotate(8deg)`;
-    if(seal.getClientRects().length && getComputedStyle(seal).display!=='none'){
+    if(!paperArt && seal.getClientRects().length && getComputedStyle(seal).display!=='none'){
       const badge=seal.cloneNode(true);
       badge.removeAttribute('class');
       badge.setAttribute('transform','translate(-55 -71)');
