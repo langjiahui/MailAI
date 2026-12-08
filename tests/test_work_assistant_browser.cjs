@@ -201,13 +201,122 @@ let log=''; fixture.stdout.on('data',chunk=>log+=chunk); fixture.stderr.on('data
     assert.equal(await page.evaluate(()=>composeContext.in_reply_to),expectedMessage);
     assert(!writes.some(url=>url.endsWith('/api/mail/send')||url.endsWith('/api/mail/outbox')),'Assistance must not submit a send');
     await page.evaluate(()=>hideCompose());
-    // Follow-up center merges sent followups into Todo Center with 1-click AI nudge drafting.
-    await page.evaluate(async()=>{await api('/api/productivity/followups/1',{accountId:activeMailAccount()?.id,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({days:3})});await openTodoCenter();});
-    await page.locator('#todo-center button[data-todo-view="followups"]').waitFor({state:'visible'});
-    assert.equal(await page.locator('#todo-center button[data-todo-view="followups"] small').innerText(),'1');
-    await page.locator('#todo-center button[data-todo-view="followups"]').click();
+
+    await page.evaluate(async()=>{
+      document.documentElement.dataset.frame='stamp_edge';
+      await openAccountMailbox(activeMailAccount()?.id,'sent');
+    });
+    await page.locator('#email-list .email-item[data-id="1"]').click();
+    const nudge=page.locator('#btn-sent-ai-followup');
+    await nudge.waitFor();
+    const sentReader=page.locator('.special-mail-detail[data-mailbox="sent"]');
+    for (const width of [1440,390]) {
+      await page.setViewportSize({width,height:1000});
+      assert(await sentReader.locator('.letterhead-art').evaluate(art=>{
+        const bounds=art.getBoundingClientRect(), title=art.closest('.sent-mail-summary').querySelector('h1').getBoundingClientRect();
+        const mask=getComputedStyle(art,'::after').maskImage;
+        return bounds.width>0 && bounds.right<=innerWidth && (bounds.left>=title.right || bounds.top>=title.bottom) &&
+          mask.includes('letterhead-score-hills.svg') && mask.includes('letterhead-score-water.svg');
+      }),`Sent mail shares the landscape and water at ${width}px`);
+    }
+    assert.equal(await sentReader.locator('.letterhead-score,.security-result-trigger').count(),0);
+    await page.setViewportSize({width:1440,height:1000});
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    let releasePrepare, releaseDraft;
+    const prepareGate=new Promise(resolve=>{releasePrepare=resolve;}), draftGate=new Promise(resolve=>{releaseDraft=resolve;});
+    const prepareRoute='**/api/work/followups/1/prepare', draftRoute='**/api/work/followups/1/draft';
+    await page.route(prepareRoute,async route=>{await prepareGate; await route.continue();});
+    await page.route(draftRoute,async route=>{await draftGate; await route.continue();});
+    const progress=page.locator('#compose-followup-progress');
+    await nudge.click();
+    await page.locator('#compose-modal').waitFor({state:'visible'});
+    assert.match(await progress.innerText(),/正在读取原邮件/);
+    releasePrepare();
+    await page.locator('#compose-followup-progress[data-stage="writing"]').waitFor();
+    assert(await page.locator('#compose-to').inputValue());
+    assert.match(await page.locator('#compose-subject').inputValue(),/^Re:/i);
+    assert.equal(await page.locator('#btn-send-mail').evaluate(button=>button.inert),true);
+    releaseDraft();
+    await page.locator('#compose-message[aria-busy="true"]').waitFor();
+    await page.locator('#compose-followup-progress:is([data-stage="fallback"],[data-stage="ready"])').waitFor();
+    assert((await page.locator('#compose-message p').count())>1,'Animated fill preserves the draft paragraphs');
+    assert.equal(await page.evaluate(()=>composeContext.in_reply_to),expectedMessage);
+    assert.equal(await page.locator('#btn-send-mail').evaluate(button=>button.inert),false);
+    await page.unroute(prepareRoute);
+    await page.unroute(draftRoute);
+    await page.evaluate(()=>hideCompose());
+    await page.emulateMedia({reducedMotion:'reduce'});
+
+    await page.route(draftRoute,route=>route.fulfill({status:500,json:{detail:'Fixture error'}}),{times:1});
+    await nudge.click();
+    await page.locator('#compose-followup-progress[data-stage="failed"]').waitFor();
+    assert.match(await page.locator('#compose-subject').inputValue(),/^Re:/i);
+    await page.locator('#compose-message').fill('手动跟进');
+    await page.evaluate(()=>hideCompose());
+
+    let releaseCanceledDraft;
+    const cancelGate=new Promise(resolve=>{releaseCanceledDraft=resolve;});
+    await page.route(draftRoute,async route=>{await cancelGate; await route.continue();},{times:1});
+    await Promise.all([page.waitForRequest(draftRoute),nudge.click()]);
+    const canceled=page.waitForEvent('requestfailed',request=>request.url().endsWith('/followups/1/draft'));
+    await page.locator('#btn-close-compose').click();
+    await page.locator('#compose-modal').waitFor({state:'hidden'});
+    releaseCanceledDraft();
+    await canceled;
+
+    const schedule=page.locator('#btn-sent-schedule-followup');
+    const receipt=page.locator('.sent-followup-receipt');
+    const delivery=page.locator('.assistant-task-delivery');
+    const scheduleRoute='**/api/productivity/followups/1';
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.route(scheduleRoute,route=>route.fulfill({status:500,json:{detail:'Fixture schedule error'}}),{times:1});
+    await schedule.click();
+    await page.getByRole('alert').filter({hasText:'Fixture schedule error'}).waitFor();
+    assert.equal(await receipt.isVisible(),false);
+    assert.equal(await delivery.count(),0);
+    let releaseSchedule;
+    const scheduleGate=new Promise(resolve=>{releaseSchedule=resolve;});
+    await page.route(scheduleRoute,async route=>{await scheduleGate; await route.continue();},{times:1});
+    await schedule.click();
+    assert.equal(await schedule.getAttribute('aria-busy'),'true');
+    assert.equal(await receipt.isVisible(),false);
+    assert.equal(await delivery.count(),0);
+    const savedFollowup=page.waitForResponse(scheduleRoute);
+    releaseSchedule();
+    const {at}=await (await savedFollowup).json();
+    await receipt.waitFor({state:'visible'});
+    assert((await receipt.innerText()).includes(await page.evaluate(at=>fmtDate(at),at)));
+    const paper=page.locator('#assistant-orb .companion-post-letter');
+    await paper.waitFor({state:'attached'});
+    assert.match(await paper.locator('path').getAttribute('d'),/m6 8 2 2 4-4/,'XiaoYou holds a checklist');
+    await delivery.locator('.delivery-envelope svg').waitFor({state:'attached'});
+    assert(await delivery.evaluate(node=>{
+      const bounds=document.querySelector('#btn-todos .nav-icon').getBoundingClientRect();
+      return parseFloat(node.style.getPropertyValue('--landing-x'))===bounds.left+bounds.width/2 &&
+        parseFloat(node.style.getPropertyValue('--landing-y'))===bounds.top+bounds.height/2;
+    }),'The checklist lands on the To-do icon');
+    await delivery.waitFor({state:'detached'});
+    assert.equal(await page.locator('#todo-center').isVisible(),false,'Scheduling keeps the sent message open');
+    await page.setViewportSize({width:390,height:900});
+    const todoButton=page.locator('#btn-todos');
+    await todoButton.evaluate(node=>node.style.setProperty('display','none','important'));
+    await schedule.click();
+    await delivery.waitFor({state:'attached'});
+    const shortcut=receipt.getByRole('button');
+    const mobileLanding=await shortcut.boundingBox();
+    assert.equal(await delivery.evaluate(node=>parseFloat(node.style.getPropertyValue('--landing-x'))),mobileLanding.x+mobileLanding.width/2);
+    await delivery.waitFor({state:'detached'});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await Promise.all([page.waitForResponse(scheduleRoute),schedule.click()]);
+    await page.waitForFunction(()=>!document.querySelector('#btn-sent-schedule-followup').disabled);
+    assert.equal(await delivery.count(),0,'Reduced motion keeps the receipt without a flight');
+    // The receipt remains a direct link to sent follow-ups, including at narrow widths.
+    await shortcut.click();
     const followupCard=page.locator('#todo-list [data-followup-sent-id="1"]');
     await followupCard.waitFor({state:'visible'});
+    assert.equal(await page.locator('#todo-center button[data-todo-view="followups"] small').innerText(),'1');
+    assert.equal(await page.locator('#todo-center').getAttribute('data-todo-view'),'followups');
+    await todoButton.evaluate(node=>node.style.removeProperty('display'));
     for(const mode of ['light','dark']){
       await page.evaluate(mode=>applyTheme(mode),mode);
       for(const width of [1440,390]){
@@ -220,6 +329,7 @@ let log=''; fixture.stdout.on('data',chunk=>log+=chunk); fixture.stderr.on('data
     await page.locator('[data-followup-tone]').selectOption('direct');
     await followupCard.locator('[data-followup-ai-draft]').click();
     await page.locator('#compose-modal').waitFor({state:'visible'});
+    await page.locator('#compose-followup-progress:is([data-stage="fallback"],[data-stage="ready"])').waitFor();
     await page.waitForFunction(()=>document.getElementById('todo-center').classList.contains('hidden'));
     assert.equal(await page.evaluate(()=>composeContext.in_reply_to),expectedMessage);
     assert((await page.evaluate(()=>composeMessageElement().innerText.trim())).length>10,'One-click AI nudge populates reviewable draft body');

@@ -122,7 +122,7 @@ body.assistant-split:has(#assistant-restore-mail-list:not([hidden])) .reading-pa
   clip-path: polygon(50% 0,63% 35%,100% 50%,63% 62%,50% 100%,37% 62%,0 50%,37% 35%);
 }
 /* All particles share a single measured path. No per-frame geometry or per-mail work. */
-.assistant-filter-delivery {
+.assistant-paper-delivery {
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -130,15 +130,15 @@ body.assistant-split:has(#assistant-restore-mail-list:not([hidden])) .reading-pa
   overflow: hidden;
   --landing-delay: 0ms;
 }
-.assistant-filter-delivery.in-flight { --landing-delay: 1040ms; }
-.assistant-filter-delivery svg { display: block; }
-.assistant-filter-delivery > svg path {
+.assistant-paper-delivery.in-flight { --landing-delay: 1040ms; }
+.assistant-paper-delivery svg { display: block; }
+.assistant-paper-delivery > svg path {
   stroke-dasharray: .24 1.1;
   animation: assistant-delivery-trail var(--flight-duration,1160ms) cubic-bezier(.38,.04,.32,1) both;
 }
 .delivery-halo { stroke-width: 6px; stroke-opacity: .16; }
 .delivery-thread { stroke-width: 1.5px; stroke-opacity: .72; }
-.assistant-filter-delivery > i {
+.assistant-paper-delivery > i {
   position: absolute;
   top: 0;
   left: 0;
@@ -146,7 +146,7 @@ body.assistant-split:has(#assistant-restore-mail-list:not([hidden])) .reading-pa
   offset-rotate: 0deg;
   animation: assistant-delivery-fly var(--flight-duration,1160ms) cubic-bezier(.38,.04,.32,1) both;
 }
-.assistant-filter-delivery .delivery-envelope {
+.assistant-paper-delivery .delivery-envelope {
   width: 30px;
   height: 21px;
   border: 1px solid #539c96;
@@ -154,7 +154,7 @@ body.assistant-split:has(#assistant-restore-mail-list:not([hidden])) .reading-pa
   background: linear-gradient(155deg,#fffdf1 10%,#d2f2e9 65%,#b0dadf);
   box-shadow: 0 2px 4px #23595959,0 0 0 4px #c1f9e95c,0 0 20px 5px #a1e9e0a8;
 }
-.assistant-filter-delivery .delivery-envelope.from-wing { border:0; background:none; box-shadow:none; --paper-opacity:1; }
+.assistant-paper-delivery .delivery-envelope.from-wing { border:0; background:none; box-shadow:none; --paper-opacity:1; }
 .delivery-envelope.from-wing::after,.delivery-envelope.from-wing::before { display:none; }
 .delivery-envelope::after {
   content: "";
@@ -170,7 +170,7 @@ body.assistant-split:has(#assistant-restore-mail-list:not([hidden])) .reading-pa
   background: #73a99f;
   clip-path: polygon(0 0,100% 0,54% 72%,46% 72%);
 }
-.assistant-filter-delivery .delivery-star {
+.assistant-paper-delivery .delivery-star {
   width: 10px;
   height: 10px;
   background: #69cabd;
@@ -178,9 +178,9 @@ body.assistant-split:has(#assistant-restore-mail-list:not([hidden])) .reading-pa
   animation-delay: 55ms;
   margin-top: -6px;
 }
-.assistant-filter-delivery .delivery-star:nth-of-type(2) { width: 7px; height: 7px; background: #d6b36d; animation-delay: 100ms; margin-top: 5px; }
-.assistant-filter-delivery .delivery-star:nth-of-type(3) { width: 5px; height: 5px; background: #9ba4d8; animation-delay: 148ms; }
-.assistant-filter-delivery::after {
+.assistant-paper-delivery .delivery-star:nth-of-type(2) { width: 7px; height: 7px; background: #d6b36d; animation-delay: 100ms; margin-top: 5px; }
+.assistant-paper-delivery .delivery-star:nth-of-type(3) { width: 5px; height: 5px; background: #9ba4d8; animation-delay: 148ms; }
+.assistant-paper-delivery::after {
   content: "";
   position: absolute;
   left: var(--landing-x);
@@ -209,9 +209,10 @@ body.assistant-split:has(#assistant-restore-mail-list:not([hidden])) .reading-pa
   20% { opacity: .95; }
   100% { transform: scale(1.85); opacity: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .assistant-filter-delivery { display: none; } }
+@media (prefers-reduced-motion: reduce) { .assistant-paper-delivery { display: none; } }
 
 .assistant-filter-delivery.in-flight.quick { --flight-duration:480ms; --landing-delay:410ms; }
+.assistant-task-delivery.in-flight { --flight-duration:800ms; --landing-delay:710ms; }
 .assistant-search-result.count-only { padding:0; background:none; border:0; }
 .assistant-search-result.count-only header { font-weight:500; }
 .assistant-chip-leaving {

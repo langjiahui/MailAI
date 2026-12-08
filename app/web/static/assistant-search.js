@@ -67,15 +67,13 @@ function startSearchInAssistant() {
     }catch{ /* Cancellation also releases the waiter. The delivery checks ownership before continuing. */ }
     finally{clearTimeout(timer);}
   }
-  function deliverFilter(source,portrait,letter,quick){
+  function deliverPaper(start,end,letter,quick,taskArt=''){
     if(!motionEnabled())return;
-    const end=visibleAnchor(document.getElementById('btn-filter-panel'));
-    if(!end)return;
-    const start=letter || visibleAnchor(portrait) || visibleAnchor(source?.querySelector('[data-search-list], .assistant-list-link'));
-    if(!start || Math.hypot(end.x-start.x,end.y-start.y)<=60)return;
-    document.querySelector('.assistant-filter-delivery')?.remove();
+    if(!start || !end || Math.hypot(end.x-start.x,end.y-start.y)<=60)return;
+    const kind=taskArt?'assistant-task-delivery':'assistant-filter-delivery';
+    document.querySelector('.'+kind)?.remove();
     const layer=document.createElement('div');
-    layer.className='assistant-filter-delivery';
+    layer.className=`assistant-paper-delivery ${kind} in-flight`;
     layer.setAttribute('aria-hidden','true');
     // A viewport layer outside the zoomed application keeps both endpoints aligned.
     document.documentElement.append(layer);
@@ -85,27 +83,50 @@ function startSearchInAssistant() {
     const crest=Math.max(24,Math.min(start.y,end.y)-Math.min(96,Math.abs(dx)*.13));
     const route=`M ${start.x} ${start.y} C ${start.x+dx*.26} ${start.y-48}, ${end.x-dx*.25} ${crest}, ${end.x} ${end.y}`;
     layer.style.setProperty('--delivery-path',`path("${route}")`);
-    layer.classList.add('in-flight');
     layer.classList.toggle('quick',quick);
+    const inkId=`${kind}-ink`;
     layer.innerHTML=`<svg width="100%" height="100%" fill="none" aria-hidden="true"><defs>
-      <linearGradient id="assistant-trail-ink"><stop stop-color="#5fbdaa"/><stop offset=".52" stop-color="#87acae"/><stop offset="1" stop-color="#c4b3d9"/></linearGradient>
-      </defs><g stroke="url(#assistant-trail-ink)" stroke-linecap="round">
+      <linearGradient id="${inkId}"><stop stop-color="#5fbdaa"/><stop offset=".52" stop-color="#87acae"/><stop offset="1" stop-color="#c4b3d9"/></linearGradient>
+      </defs><g stroke="url(#${inkId})" stroke-linecap="round">
       <path d="${route}" pathLength="1" class="delivery-halo"/><path d="${route}" pathLength="1" class="delivery-thread"/>
       </g></svg><i class="delivery-star"></i><i class="delivery-star"></i><i class="delivery-star"></i><i class="delivery-envelope"></i>`;
-    if(letter){
+    if(letter || taskArt){
       const envelope=layer.querySelector('.delivery-envelope');
       envelope.classList.add('from-wing');
-      envelope.style.setProperty('--paper-scale',String(letter.width/30));
-      envelope.style.setProperty('--paper-angle',letter.angle+'deg');
-      envelope.innerHTML=`<svg viewBox="0 0 28 19" width="30" height="21">${letter.art}</svg>`;
+      if(letter){
+        envelope.style.setProperty('--paper-scale',String(letter.width/30));
+        envelope.style.setProperty('--paper-angle',letter.angle+'deg');
+      }
+      envelope.innerHTML=`<svg viewBox="0 0 28 19" width="30" height="21">${letter?.art || taskArt}</svg>`;
     }
-    // Leave the landing ring visible while the mailbox starts filtering.
     layer.addEventListener('animationend',event=>{
       if(event.animationName==='assistant-delivery-land')layer.remove();
     });
     setTimeout(()=>layer.remove(),2200);
     return layer;
   }
+  let pendingTaskDelivery;
+  window.mailaiDeliverFollowup = async (source, shortcut) => {
+    if(!motionEnabled())return;
+    const findDestination=()=>visibleAnchor(document.querySelector('#btn-todos .nav-icon')) || visibleAnchor(shortcut);
+    const end=findDestination();
+    if(!end)return;
+    pendingTaskDelivery?.cancel();
+    const pet=[document.querySelector('#assistant-panel .assistant-mini'),document.getElementById('assistant-orb')].find(visibleAnchor);
+    const taskArt='<rect x="2" y="1" width="24" height="17" rx="3" fill="#fff9e5" stroke="#5b9380" stroke-width="1.2"/><path d="m6 8 2 2 4-4m2 2h7m-7 4h5" fill="none" stroke="#377a63" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    const gesture=pet && window.mailaiCompanionMotion?.post(pet,end,true,taskArt);
+    let layer;
+    const delivery={cancel(){gesture?.cancel();layer?.remove();}};
+    pendingTaskDelivery=delivery;
+    try {
+      const task=await gesture?.released;
+      if(pendingTaskDelivery!==delivery || !source.isConnected)return;
+      layer=deliverPaper(task || visibleAnchor(source),findDestination(),task,true,taskArt);
+      await waitForMotion(layer?.querySelector('.delivery-envelope')?.getAnimations()[0],1650);
+    } finally {
+      if(pendingTaskDelivery===delivery)pendingTaskDelivery=null;
+    }
+  };
   function clearFilterFeedback(ownerDelivery){
     if(pendingDelivery!==ownerDelivery)pendingDelivery?.cancel();
     document.querySelector('#search-progress .assistant-filter-feedback')?.remove();
@@ -225,7 +246,8 @@ function startSearchInAssistant() {
       if(!stillCurrent())return;
     }
     progress.textContent=t('deliveringFilters');
-    layer=deliverFilter(message,portrait,letter,quick);
+    layer=deliverPaper(letter || visibleAnchor(portrait) || visibleAnchor(message?.querySelector('[data-search-list], .assistant-list-link')),
+      visibleAnchor(document.getElementById('btn-filter-panel')),letter,quick);
     const flight=layer?.querySelector('.delivery-envelope')?.getAnimations()[0];
     if(flight)await waitForMotion(flight,1650);
     if(!stillCurrent())return;

@@ -313,28 +313,59 @@
     }
   };
   window.mailaiDraftFollowup = async (sentId, account, options = {}) => {
-    const active = activeMailAccount()?.id;
-    const language = typeof getI18nLanguage === 'function' ? getI18nLanguage() : 'zh-CN';
-    const seed = await api(`/api/work/followups/${Number(sentId)}/draft`, {
-      accountId: account,
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        tone: options.tone || 'auto',
-        instruction: options.instruction || '',
-        use_work_preferences: options.useWorkPreferences !== false,
-        language,
-      }),
-    });
-    if (active !== activeMailAccount()?.id) return false;
     if (!document.getElementById('todo-center').classList.contains('hidden')) closeTodoCenter?.();
-    const opened = await openCompose({...seed, account_id: account});
-    if (opened) {
+    if (!await openCompose({account_id:account, assistant_review:true, followup:true})) return false;
+
+    const session = draftSession;
+    const controller = new AbortController();
+    session.followupController = controller;
+    const current = () => session === draftSession && !session.canceled && !controller.signal.aborted && document.body.classList.contains('compose-open');
+    const request = {accountId:session.accountId, signal:controller.signal};
+    const path = `/api/work/followups/${Number(sentId)}`;
+    const language = typeof getI18nLanguage === 'function' ? getI18nLanguage() : 'zh-CN';
+    const finish = globalThis.mailaiCompanionWork?.begin();
+    try {
+      const seed = await api(`${path}/prepare`, request);
+      if (!current()) return false;
+      const {to_addr, cc_addr, subject, in_reply_to, references, original_text} = seed;
+      document.getElementById('compose-to').value = to_addr || '';
+      document.getElementById('compose-cc').value = cc_addr || '';
+      document.getElementById('compose-subject').value = subject || '';
+      document.querySelector('.compose-extra-recipients').open = Boolean(cc_addr);
+      Object.assign(composeContext, {in_reply_to, references, original_text});
+      session.followupSeed = seed;
+      if (signatureState.items.some(item => item.id === seed.signature_id)) renderComposeSignature(seed.signature_id);
+      session.initialEdit = draftEditingFingerprint();
       document.getElementById('compose-ai-instruction').value = w('followupInstruction');
-      if (seed.note) toast?.(mailaiSystemMessage(seed.note), seed.model_used ? 'success' : 'info');
-      window.mailaiSyncComposePersona?.({seed});
+      refreshComposeAiContext();
+      window.mailaiSyncComposePersona?.({session, seed});
+      setComposeFollowupStage('writing');
+
+      const draft = await api(`${path}/draft`, {...request, method:'POST', ...post({
+        tone:options.tone || 'auto', instruction:options.instruction || '',
+        use_work_preferences:options.useWorkPreferences !== false, language,
+      })});
+      if (!current()) return false;
+      document.getElementById('compose-subject').value = draft.subject || subject || '';
+      session.followupController = null;
+      setComposeFollowupStage('typing');
+      typeComposeAiText(composeMessageElement(), draft.draft_body || '', false, () => {
+        setComposeFollowupStage(draft.model_used ? 'ready' : 'fallback');
+        refreshComposeAiContext();
+        queueDraftSave();
+        if (draft.note) toast(mailaiSystemMessage(draft.note), draft.model_used ? 'success' : 'info');
+      }, draft.message_html);
+      return true;
+    } catch (error) {
+      if (!current()) return false;
+      session.followupController = null;
+      setComposeFollowupStage('failed');
+      composeMessageElement().focus({preventScroll:true});
+      toast(mailaiSystemMessage(error.message), 'error');
+      return false;
+    } finally {
+      finish?.();
     }
-    return opened;
   };
   window.mailaiOpenWork = async (id, account) => {
     if (account !== activeMailAccount()?.id) return;
