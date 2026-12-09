@@ -3,8 +3,9 @@ const assert = require('node:assert/strict');
 const {chromium, webkit} = require('playwright');
 (async () => {
   const browser = await (process.env.MAILAI_BROWSER === 'webkit' ? webkit : chromium).launch({headless:true});
+  let page;
   try {
-    const page = await browser.newPage();
+    page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(process.env.MAILAI_BASE_URL || 'http://127.0.0.1:18795');
@@ -32,13 +33,66 @@ const {chromium, webkit} = require('playwright');
     assert.equal(await page.evaluate(() => window.mailaiOpenMailNotification({accountId:'removed', emailId:1})), false);
     assert.equal(await page.evaluate(() => window.mailaiOpenMailNotification({emailId:1})), false);
     assert.equal(await page.evaluate(() => selectedEmailId), 1);
-    // Historical mail outside the initial list is fetched directly on click.
-    assert.equal(await page.evaluate(accountId => window.mailaiOpenMailNotification({accountId, emailId:12}), accounts[1]), true);
-    assert.equal(await page.evaluate(() => activeMailAccount().id), accounts[1]);
-    assert.equal(await page.evaluate(() => selectedEmailId), 12);
+    const targetAccount = accounts[1];
+    const emailId = 12;
+    await page.waitForFunction(() => readSyncJobs.size === 0);
+    await page.evaluate(async ({targetAccount, emailId}) => {
+      await api(`/api/emails/${emailId}/read?value=false`, {method:'POST', accountId:targetAccount});
+      await loadSystemConfig();
+    }, {targetAccount, emailId});
+    const inboxBadge = accountId => page.locator(`[data-account-action="inbox"][data-account-id="${accountId}"] em`);
+    const badgeCount = async accountId => Number((await inboxBadge(accountId).allTextContents())[0] || 0);
+    const before = await badgeCount(targetAccount);
+    const otherBefore = await badgeCount(accounts[0]);
+    assert(before > 0);
+
+    // A direct detail lookup can open a message outside the current list window.
+    await page.route('**/api/mailbox/list?**', async route => {
+      if (route.request().headers()['x-mailai-account'] !== targetAccount) return route.continue();
+      const response = await route.fetch();
+      const json = await response.json();
+      json.items = json.items.filter(row => row.id !== emailId);
+      await route.fulfill({response, json});
+    });
+    await page.evaluate(accountId => window.mailaiMailboxStore.invalidate(accountId), targetAccount);
+
+    // Hold a config snapshot created while the target was still unread.
+    let releaseConfig, configCaptured;
+    const staleConfigReady = new Promise(resolve => { configCaptured = resolve; });
+    const staleConfigHold = new Promise(resolve => { releaseConfig = resolve; });
+    await page.route('**/api/system/config', async route => {
+      const response = await route.fetch();
+      configCaptured();
+      await staleConfigHold;
+      await route.fulfill({response});
+    }, {times:1});
+    const staleConfig = page.evaluate(() => loadSystemConfig());
+    await staleConfigReady;
+
+    const readResponse = page.waitForResponse(response => response.request().method() === 'POST' &&
+      response.url().endsWith(`/api/emails/${emailId}/read?value=true`));
+    try {
+      assert.equal(await page.evaluate(({targetAccount, emailId}) =>
+        window.mailaiOpenMailNotification({accountId:targetAccount, emailId}), {targetAccount, emailId}), true);
+      assert.equal(await page.evaluate(() => activeMailAccount().id), targetAccount);
+      assert.equal(await page.evaluate(() => selectedEmailDetail.is_read), 1);
+      assert.equal(await page.locator(`#email-list .email-item[data-id="${emailId}"]`).count(), 0);
+      assert.equal(await badgeCount(targetAccount), before - 1, 'Direct lookup updates the inbox badge');
+      assert((await readResponse).ok(), 'Read state persisted locally');
+    } finally {
+      releaseConfig();
+      await staleConfig;
+    }
+    assert.equal(await badgeCount(targetAccount), before - 1, 'A stale config response cannot restore the old count');
+    assert.equal(await badgeCount(accounts[0]), otherBefore, 'The other account keeps its unread count');
+    assert.equal(await page.evaluate(({targetAccount, emailId}) =>
+      window.mailaiOpenMailNotification({accountId:targetAccount, emailId}), {targetAccount, emailId}), true);
+    assert.equal(await page.evaluate(() => selectedEmailId), emailId);
+    assert.equal(await badgeCount(targetAccount), before - 1, 'Reopening a read mail does not decrement the badge again');
     assert.deepEqual(errors, []);
-    console.log('PASS native notification clicks: queued accounts, overlapping IDs, settings, missing account, direct mail lookup');
+    console.log('PASS native notification clicks: queued accounts, overlapping IDs, settings, missing account, direct mail lookup and unread badges');
   } finally {
-    await browser.close();
+    try { await page?.unrouteAll({behavior:'wait'}); }
+    finally { await browser.close(); }
   }
 })().catch(error => {console.error(error); process.exitCode = 1;});

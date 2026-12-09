@@ -2,8 +2,9 @@ const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
  const browser=await (process.env.MAILAI_BROWSER==='webkit'?webkit:chromium).launch({headless:true});
+ let page;
  try {
- const page=await browser.newPage({viewport:{width:1440,height:1000}}); const errors=[];
+ page=await browser.newPage({viewport:{width:1440,height:1000}}); const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  const preferences={};
  await page.route('**/api/ui-preferences.js',route=>route.fulfill({contentType:'application/javascript',body:'window.mailaiPreferenceSeed='+JSON.stringify(preferences)+';'}));
@@ -170,5 +171,8 @@ const assert=require('node:assert/strict');
  assert.equal(await page.locator('.start-card').isVisible(),false);
  assert.deepEqual(errors,[]);
  console.log('PASS welcome, light/dark, skip, model failure without save, verified enable, form restoration, tutorial persistence, actual learning progress, discovery, upgrade and malformed-state recovery, assistant gating');
- } finally {await browser.close();}
+ } finally {
+   try {await page?.unrouteAll({behavior:'wait'});}
+   finally {await browser.close();}
+ }
 })().catch(e=>{console.error(e);process.exit(1)});
