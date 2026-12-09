@@ -210,17 +210,67 @@ let log=''; fixture.stdout.on('data',chunk=>log+=chunk); fixture.stderr.on('data
     const nudge=page.locator('#btn-sent-ai-followup');
     await nudge.waitFor();
     const sentReader=page.locator('.special-mail-detail[data-mailbox="sent"]');
-    for (const width of [1440,390]) {
-      await page.setViewportSize({width,height:1000});
-      assert(await sentReader.locator('.letterhead-art').evaluate(art=>{
-        const bounds=art.getBoundingClientRect(), title=art.closest('.sent-mail-summary').querySelector('h1').getBoundingClientRect();
-        const mask=getComputedStyle(art,'::after').maskImage;
-        return bounds.width>0 && bounds.right<=innerWidth && (bounds.left>=title.right || bounds.top>=title.bottom) &&
-          mask.includes('letterhead-score-hills.svg') && mask.includes('letterhead-score-water.svg');
-      }),`Sent mail shares the landscape and water at ${width}px`);
-    }
+    const readLetterhead = async reader => {
+      const layouts = [];
+      const art = reader.locator('.letterhead-art');
+      assert.equal(await art.count(),1,'The reading header has one mountain ornament');
+      for (const mode of ['light','dark']) {
+        await page.evaluate(mode=>applyTheme(mode),mode);
+        for (const width of [1440,720,390]) {
+          await page.setViewportSize({width,height:1000});
+          const layout = await art.evaluate(async art=>{
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+            // The appearance refresh can restore the fixture's unequipped state.
+            document.documentElement.dataset.frame = 'stamp_edge';
+            const header = art.closest('.special-mail-header');
+            const bounds = art.getBoundingClientRect(), heading = header.querySelector('h1');
+            const title = heading.getBoundingClientRect(), right = header.getBoundingClientRect().right;
+            const landscape = getComputedStyle(art,'::after'), sky = getComputedStyle(art,'::before');
+            return {rightAligned:bounds.width>0 && Math.abs(bounds.right-right)<=4 && bounds.right<=innerWidth+1,
+              clearsTitle:bounds.left>=title.right-1 || bounds.top>=title.bottom-1,
+              titleDecoration:getComputedStyle(heading,'::after').content,
+              mask:landscape.maskImage,ink:landscape.backgroundColor,
+              skySize:sky.maskSize};
+          });
+          assert(layout.rightAligned && layout.clearsTitle,`Landscape sits on the right at ${width}px in ${mode} mode: ${JSON.stringify(layout)}`);
+          assert.equal(layout.titleDecoration,'none');
+          assert.match(layout.mask,/letterhead-score-hills\.svg/);
+          assert.match(layout.mask,/letterhead-score-water\.svg/);
+          layouts.push(layout);
+        }
+      }
+      return layouts;
+    };
+    const sentLetterhead = await readLetterhead(sentReader);
     assert.equal(await sentReader.locator('.letterhead-score,.security-result-trigger').count(),0);
+    const draftsReader = page.locator('.special-mail-detail[data-mailbox="drafts"]');
     await page.setViewportSize({width:1440,height:1000});
+    const draft = await page.evaluate(async()=>{
+      const accountId = activeMailAccount().id;
+      const {id} = await api('/api/drafts',{method:'POST',accountId,headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({subject:'草稿远山信笺测试',to_addr:'recipient@example.test',body_html:'<p>Synthetic draft</p>'})});
+      await openAccountMailbox(accountId,'drafts');
+      return api(`/api/drafts/${id}`,{accountId});
+    });
+    await page.locator(`#email-list .email-item[data-id="${draft.id}"]`).click();
+    await draftsReader.waitFor();
+    for (const remote of [false,true]) {
+      if (remote) await page.evaluate(draft=>selectSpecialMessage(draft.id,{...draft,_remote:true,remote_email_id:1}),draft);
+      assert.deepEqual(await readLetterhead(draftsReader),sentLetterhead,`Drafts use the sent letterhead (remote=${remote})`);
+      assert.equal(await draftsReader.locator('.letterhead-score,.security-result-trigger').count(),0);
+      assert(await draftsReader.locator('#btn-edit-special').isVisible());
+    }
+    assert(await draftsReader.locator('.letterhead-art').evaluate(art=>{
+      delete document.documentElement.dataset.frame;
+      return art.getBoundingClientRect().width === 0;
+    }));
+    await page.setViewportSize({width:1440,height:1000});
+    await page.evaluate(async()=>{
+      applyTheme('light');
+      document.documentElement.dataset.frame = 'stamp_edge';
+      await openAccountMailbox(activeMailAccount().id,'sent');
+    });
+    await page.locator('#email-list .email-item[data-id="1"]').click();
     await page.emulateMedia({reducedMotion:'no-preference'});
     let releasePrepare, releaseDraft;
     const prepareGate=new Promise(resolve=>{releasePrepare=resolve;}), draftGate=new Promise(resolve=>{releaseDraft=resolve;});

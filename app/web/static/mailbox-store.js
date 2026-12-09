@@ -346,3 +346,37 @@
   window.addEventListener('error',event=>{if(current)report('page_error',event.error);});
   window.addEventListener('unhandledrejection',event=>{if(current)report('page_error',event.reason);});
 })();
+
+function preserveSidebarUnreadCounts(data, accountIds = null) {
+  const currentAccounts = _systemConfig?.accounts || [];
+  for (const account of data.accounts || []) {
+    if (accountIds && !accountIds.has(account.id)) continue;
+    const current = currentAccounts.find(item => item.id === account.id);
+    if (current) account.unread = current.unread;
+  }
+}
+
+async function fetchSystemConfig() {
+  const readSeq = mailReadMutationSeq;
+  // A snapshot taken before a local read write settles can contain the old unread count.
+  const touchedAccounts = new Set([...readSyncJobs.values()].map(job => job.accountId));
+  const data = await api('/api/system/config');
+  for (const mutation of localReadMutations.values()) {
+    if (mutation.seq > readSeq) touchedAccounts.add(mutation.accountId);
+  }
+  preserveSidebarUnreadCounts(data, touchedAccounts);
+  return data;
+}
+
+async function refreshMailboxAccountSummaries() {
+  const config = _systemConfig;
+  if (!config) return;
+  const latest = await fetchSystemConfig();
+  if (config !== _systemConfig || !latest.accounts) return;
+  const activeId = activeMailAccount()?.id;
+  const accounts = latest.accounts.map(account => ({...account, active:account.id === activeId}));
+  if (JSON.stringify(accounts) !== JSON.stringify(config.accounts)) {
+    config.accounts = accounts;
+    renderSidebarAccounts();
+  }
+}

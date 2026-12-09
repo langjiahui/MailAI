@@ -85,7 +85,10 @@ assert.match(src, /sidebar-account-identity[\s\S]{0,400}account\.user\.split\('@
 
   const refresh = vm.createContext(i18nContext({document:{getElementById:()=>({}),querySelector:()=>null},Date,
     mailboxRefreshInFlight:false,mailboxNavigationRevision:0,mailboxRevisionToken:'old',mailboxConfigCheckedAt:Date.now(),
+    mailReadMutationSeq:0,readSyncJobs:new Map(),localReadMutations:new Map(),
     api:async()=>({revision:'new'}),loadData:async()=>false}));
+  const store = fs.readFileSync('app/web/static/mailbox-store.js', 'utf8');
+  vm.runInContext(store.slice(store.indexOf('function preserveSidebarUnreadCounts(')), refresh);
   vm.runInContext(extract('async function refreshMailboxIfChanged(', '\nfunction startMailboxAutoRefresh'),refresh);
   await refresh.refreshMailboxIfChanged();
   assert.equal(refresh.mailboxRevisionToken,'old','Failed list loading must be retried on the next heartbeat');
@@ -99,5 +102,17 @@ assert.match(src, /sidebar-account-identity[\s\S]{0,400}account\.user\.split\('@
   assert.equal(refresh.mailboxRevisionToken,'new');
   assert.equal(refresh._systemConfig.accounts[0].unread,3,'New mail refreshes badges without waiting one minute');
   assert.equal(sidebarRenders,1);
+
+  refresh._systemConfig.accounts[0].unread = 2;
+  refresh._systemConfig.accounts.push({id:'personal', unread:4});
+  refresh.readSyncJobs.set('work:17', {accountId:'work'});
+  let finishConfig;
+  refresh.api = () => new Promise(resolve => { finishConfig = resolve; });
+  const pendingRefresh = refresh.refreshMailboxAccountSummaries();
+  refresh.readSyncJobs.clear();
+  finishConfig({accounts:[{id:'work', unread:3}, {id:'personal', unread:5}]});
+  await pendingRefresh;
+  assert.equal(refresh._systemConfig.accounts[0].unread, 2, 'A config request started during a read write preserves its optimistic count');
+  assert.equal(refresh._systemConfig.accounts[1].unread, 5, 'The same response still updates accounts without pending writes');
   console.log('Sidebar labels, notification rendering, stale polls and acknowledgment passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

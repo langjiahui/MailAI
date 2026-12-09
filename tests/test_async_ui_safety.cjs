@@ -71,6 +71,7 @@ async function contactSuggestionRace() {
 }
 
 function loadReadingContext(context) {
+  context.refreshMailboxAccountSummaries = async () => {};
   const listView = fs.readFileSync(require('node:path').join(__dirname,'../app/web/static/mail-list-view.js'),'utf8');
   vm.runInContext(listView.slice(0,listView.indexOf('function syncBulkSelectionVisuals(')),context);
   vm.runInContext(source.slice(source.indexOf('function readSyncKey('),source.indexOf('function categoryIcon(')),context);
@@ -128,7 +129,7 @@ async function rapidReadingMarksEveryClick() {
   let activeRequest;
   const posts = [];
   let sidebarRenders = 0;
-  const rows = [1, 2, 3, 4, 5].map(id => ({id, is_read:0}));
+  const rows = [1, 2, 3, 4, 5].map(id => ({id, status:'inbox', is_read:0}));
   const context = vm.createContext(i18nContext({window:{},skeletonRows:()=>'',readingTransition:null,removeSecurityFlyout(){},matchMedia:()=>({matches:true}),readingLoadRevision:0,readingLoadController:null,readSyncQueue:[],readSyncRunning:false,
     readSyncSequence:0,readSyncJobs:new Map(),selectedEmailId:null,selectedEmailAccountId:'',selectedEmailDetail:null,
     AbortController,setTimeout,clearTimeout,allEmails:rows,searchResults:null,currentFilter:{unread:false},unifiedMailbox:false,CSS:{escape:String},

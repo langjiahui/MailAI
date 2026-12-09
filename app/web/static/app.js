@@ -4131,7 +4131,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
         <span class="eyebrow">${esc(originLabel())}</span>
         ${kind === 'drafts' ? actionBar : ''}
       </div>
-      ${kind === 'sent' ? `<div class="sent-mail-summary">${subject}<div class="sent-mail-letterhead" aria-hidden="true"><i class="letterhead-art"></i></div>${meta}</div>` : subject + meta}
+      <div class="special-mail-summary">${subject}<div class="special-mail-letterhead" aria-hidden="true"><i class="letterhead-art"></i></div>${meta}</div>
       ${kind === 'sent' ? actionBar : ''}
     </header>
     ${failed ? `<div class="special-mail-error"><b><span data-i18n="ui.48ef62f16b21">失败原因：</span></b>${esc(mailaiSystemMessage(row.error) || mailaiText('未知错误'))}</div>` : ''}
@@ -4700,7 +4700,7 @@ const MAX_LOCAL_READ_MUTATIONS = 500;
 function recordLocalReadMutation(id, accountId, isRead) {
   const key = readSyncKey(id, accountId);
   localReadMutations.delete(key);
-  localReadMutations.set(key, { value: isRead ? 1 : 0, seq: ++mailReadMutationSeq });
+  localReadMutations.set(key, { accountId, value: isRead ? 1 : 0, seq: ++mailReadMutationSeq });
   if (localReadMutations.size > MAX_LOCAL_READ_MUTATIONS) {
     localReadMutations.delete(localReadMutations.keys().next().value);
   }
@@ -4735,31 +4735,29 @@ function setLocalEmailReadState(id, accountId, isRead) {
   recordLocalReadMutation(id, accountId, isRead);
   const activeAccountId = activeMailAccount()?.id || '';
   const stillInAccount = activeAccountId === accountId;
-  const local = allEmails.find(item => Number(item.id) === Number(id) &&
-    (item._account_id ? item._account_id === accountId : stillInAccount));
-  const changed = Boolean(local) && Boolean(local.is_read) !== Boolean(isRead);
-  if (local) local.is_read = isRead ? 1 : 0;
+  const matchesMail = item => Number(item.id) === Number(id) &&
+    (item._account_id ? item._account_id === accountId : stillInAccount);
+  const local = allEmails.find(matchesMail);
+  const searchRows = searchResults?.filter(matchesMail) || [];
+  const selectedMatchesAccount = selectedEmailAccountId ? selectedEmailAccountId === accountId : stillInAccount;
+  const detail = Number(selectedEmailId) === Number(id) && selectedMatchesAccount ? selectedEmailDetail : null;
+  // A notification or source link can open a detail that isn't in the loaded list window.
+  const previous = local || searchRows[0] || detail;
+  const inboxChanged = previous?.status === 'inbox' && !previous.remote_missing && Boolean(previous.is_read) !== isRead;
+  const value = isRead ? 1 : 0;
+  for (const row of [local, detail, ...searchRows]) {
+    if (row) row.is_read = value;
+  }
   updateUnreadReadingState(id, accountId, isRead);
-  for (const row of searchResults || []) {
-    if (Number(row.id) === Number(id) && (row._account_id ? row._account_id === accountId : stillInAccount)) row.is_read = isRead ? 1 : 0;
-  }
-  const selectedMatchesAccount = selectedEmailAccountId
-    ? selectedEmailAccountId === accountId : stillInAccount;
-  if (selectedEmailDetail && Number(selectedEmailId) === Number(id) && selectedMatchesAccount) {
-    selectedEmailDetail.is_read = isRead ? 1 : 0;
-  }
   if (!unifiedMailbox && !stillInAccount) return;
   paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead);
-  // Account unread badges come from /api/system/config, which is intentionally
-  // polled only once a minute. Keep them in sync with the optimistic local
-  // state so opening a message updates every visible unread indicator now.
-  if (changed && typeof _systemConfig !== 'undefined' && _systemConfig?.accounts) {
+  if (inboxChanged && _systemConfig?.accounts) {
     const account = _systemConfig.accounts.find(item => item.id === accountId) ||
       (stillInAccount ? _systemConfig.accounts.find(item => item.active) : null);
     if (account) {
       const delta = isRead ? -1 : 1;
       account.unread = Math.max(0, Number(account.unread || 0) + delta);
-      if (typeof renderSidebarAccounts === 'function') renderSidebarAccounts();
+      renderSidebarAccounts();
     }
   }
   if (currentFilter.unread) applyFilters({silent:true});
@@ -4768,6 +4766,7 @@ function setLocalEmailReadState(id, accountId, isRead) {
 async function drainEmailReadSyncQueue() {
   if (readSyncRunning) return;
   readSyncRunning = true;
+  let settled = false;
   try {
     while (readSyncQueue.length) {
       const job = readSyncQueue.shift();
@@ -4777,6 +4776,7 @@ async function drainEmailReadSyncQueue() {
       try {
         await api(`/api/emails/${job.id}/read?value=true`, {method:'POST', accountId:job.accountId});
         readSyncJobs.delete(key);
+        settled = true;
       } catch (error) {
         if (job.attempt < 3) {
           if (job.attempt === 1) toast(mailaiText('邮箱服务器暂时无法同步已读，将自动重试'), 'warn');
@@ -4789,12 +4789,15 @@ async function drainEmailReadSyncQueue() {
         }
         readSyncJobs.delete(key);
         setLocalEmailReadState(job.id, job.accountId, false);
+        settled = true;
         toast(mailaiText('已读状态同步失败，网络恢复后重新打开该邮件即可重试'), 'error');
       }
     }
   } finally {
     readSyncRunning = false;
     if (readSyncQueue.length) void drainEmailReadSyncQueue();
+    // The local database can also contain mail that arrived after the last sidebar refresh.
+    if (settled) void refreshMailboxAccountSummaries().catch(() => { mailboxConfigCheckedAt = 0; });
   }
 }
 
@@ -5136,12 +5139,7 @@ async function refreshMailboxIfChanged(force = false) {
       const result = await window.mailaiMailboxStore.heartbeat(force);
       if (force || result?.changed || Date.now() - mailboxConfigCheckedAt >= 60000) {
         mailboxConfigCheckedAt = Date.now();
-        const account = activeMailAccount()?.id;
-        const latest = await api('/api/system/config');
-        if (_systemConfig && account === activeMailAccount()?.id && latest.accounts) {
-          _systemConfig.accounts = latest.accounts.map(row => ({...row,active:row.id === account}));
-          renderSidebarAccounts();
-        }
+        await refreshMailboxAccountSummaries();
       }
       return;
     }
@@ -5160,15 +5158,7 @@ async function refreshMailboxIfChanged(force = false) {
     const now = Date.now();
     if (force || changed || now - mailboxConfigCheckedAt >= 60000) {
       mailboxConfigCheckedAt = now;
-      const latest = await api('/api/system/config');
-      const activeId = activeMailAccount()?.id;
-      if (_systemConfig && latest.accounts) {
-        const accounts = latest.accounts.map(account => ({...account, active:account.id === activeId}));
-        if (JSON.stringify(accounts) !== JSON.stringify(_systemConfig.accounts)) {
-          _systemConfig.accounts = accounts;
-          renderSidebarAccounts();
-        }
-      }
+      await refreshMailboxAccountSummaries();
     }
   } catch (_) {
     // 后台心跳失败不打扰阅读；下次心跳或窗口重新获得焦点时重试。
@@ -6075,7 +6065,8 @@ async function showInterruptedAppUpdateOutcome() {
 }
 
 async function loadSystemConfig(prefetched=null) {
-  const data = prefetched || await api('/api/system/config');
+  const data = prefetched || await fetchSystemConfig();
+  if (prefetched) preserveSidebarUnreadCounts(data);
   let restoredAccount;
   if (!_systemConfig && !selectedMailboxAccountId && !unifiedMailbox) {
     try {
