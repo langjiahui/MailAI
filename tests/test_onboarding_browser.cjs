@@ -70,6 +70,14 @@ const assert=require('node:assert/strict');
  assert.match(await page.locator('#start-model-result-detail').innerText(),/401/);
  assert.match(await page.locator('#start-model-result-help').innerText(),/API Key/);
  assert.equal(await page.evaluate(()=>document.activeElement.id),'start-model-result');
+ const layout=await page.evaluate(()=>{
+   const panel=document.querySelector('.start-model-panel').getBoundingClientRect();
+   const result=document.getElementById('start-model-result').getBoundingClientRect();
+   const actions=document.querySelector('.start-model-footer .start-actions').getBoundingClientRect();
+   return {panel,result,actions};
+ });
+ assert(layout.result.top>=layout.panel.top && layout.result.bottom<=layout.actions.top+1 && layout.result.bottom<=layout.panel.bottom,
+   `Error banner must stay fully visible above action buttons: ${JSON.stringify(layout)}`);
  assert.equal(await page.locator('#model-api-key').inputValue(),'fixture-only');
  assert(await page.locator('#start-enable').isEnabled());
  const lum=rgb=>rgb.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0);

@@ -808,10 +808,11 @@ def _ai_search_plan(question, history=None):
         result = client.chat_completion([
             {'role':'system','content':(
                 '只把邮件检索需求转成一个JSON对象，不回答问题，不执行操作，不输出SQL。'
-                '可用字段：sender、recipient、subject、filename、after、before、mailbox、state、has_attachment、unread、keywords。'
-                '字符串字段只填写用户明确提供的限制，姓名保留原名，不猜邮箱。'
-                '可结合最近的检索需求理解“只看”“再加上”等追加条件；用户换话题或取消条件时以新需求为准。'
-                'subject只用于明确限制主题的要求；一般内容或含义放进keywords数组，最多6个短关键词。'
+                '可用字段：correspondent、sender、recipient、subject、filename、after、before、mailbox、state、has_attachment、unread、keywords、inherit_previous。'
+                '字符串字段只填写用户明确提供的限制，姓名保留原名，不猜邮箱；往来邮件用correspondent。'
+                'inherit_previous仅在用户明确追问或修改上一轮检索条件时设true（如“只看其中未读”“再加有附件”“换成上周”）；'
+                '若是独立新问题或换话题，必须设false且不得沿用recent_requests中的任何关键词或条件。'
+                'subject只用于明确限制主题的要求；一般内容或含义放进keywords数组，最多6个短关键词；纯时间/发件人/收件箱/未读/附件统计或筛选时keywords必须为空数组[]。'
                 'after和before为YYYY-MM-DD且包含当天，可根据给定今天换算明确的相对日期。'
                 'mailbox只能是all/inbox/sent/drafts/trash/spam/quarantine，默认all。'
                 'state只用于明确的处理状态：unhandled待处理/reply待回复/waiting等待反馈/later稍后/done已完成/due跟进到期/focus重点。'
@@ -826,8 +827,10 @@ def _ai_search_plan(question, history=None):
         plan = json.loads(content)
         if not isinstance(plan,dict):
             return None
-        fields = {'sender','recipient','subject','filename','after','before','mailbox','state'}
-        if set(plan) - fields - {'has_attachment','unread','keywords'}:
+        fields = {'correspondent','sender','recipient','subject','filename','after','before','mailbox','state'}
+        if set(plan) - fields - {'has_attachment','unread','keywords','inherit_previous'}:
+            return None
+        if plan.get('inherit_previous') is not None and not isinstance(plan['inherit_previous'],bool):
             return None
         clean = {}
         for key in fields:
@@ -858,27 +861,50 @@ def _ai_search_plan(question, history=None):
 def _search_result(question, history=None, search_context=None):
     """Explicit AI search: soft recall inside validated, hard mail filters."""
     from . import assistant_search, semantic
+    from .assistant_context import aggregation_kind, asks_for_count, requests_result_list
     from .mail_search import predicate
     from .search_query import interpret_query, needs_person_clarification, search_prefix, split_all_accounts, without_topic_prefix
     query, all_accounts = split_all_accounts(without_topic_prefix(question))
     refinement = bool(search_context and search_context.get('action'))
+    agg_kind = '' if refinement else aggregation_kind(question)
+    ranking_mode = bool(agg_kind)
+    parse_target = query
+    if ranking_mode:
+        stripped = re.sub(
+            r'(?:按(?:发件人|天|日|日期|ai分类|分类)(?:统计|汇总|排行|排名|分布|分组|看看|看下)|'
+            r'(?:发件人|分类)(?:排行|排名|分布|统计|占比|汇总|top\d*)|'
+            r'每日(?:收件|邮件|统计|分布)|收件趋势|每天(?:收到|收了|有|发来|来了)?(?:几封|多少封?|的)?(?:邮件|信件)?|'
+            r'哪(?:一)?天(?:收到|收了|来|有)?(?:的)?(?:邮件|信件)?最多|'
+            r'各类(?:邮件|信件)(?:各)?(?:有)?(?:几封|多少封?)|哪些分类(?:最多|有几封)|'
+            r'谁(?:给我|向我)?(?:发|寄|联系我)(?:的|得|了|过)?(?:邮件|信件|来信)?最多|谁(?:的|发|寄)?最多|'
+            r'(?:发|寄)(?:邮件|信件|来信)?最多的是谁|哪个?发件人(?:最多|发的最多|发得最多)|top\s*senders?|by\s*(?:day|category))',
+            '', query, flags=re.I,
+        ).strip(' ，,。！？?!：:的里中内')
+        if stripped in {'邮件', '信件', '来信', '收件', '里', '中'}:
+            stripped = ''
+        parse_target = stripped
     previous = search_context if refinement else {}
     snapshot = {'criteria':{}, 'exclude_ids':[], 'source_ids':[],
                 'root_question':previous.get('root_question') or question,
                 'previous_run_id':previous.get('previous_run_id'),
                 'adjustment':previous.get('action') or ''}
     try:
-        parsed = interpret_query(query) if all_accounts else assistant_search.interpret_mailbox_query(query)
-        if all_accounts and not parsed['structured']:
-            command = search_prefix(query)
-            if command:
-                parsed = interpret_query(query[command.end():])
+        if ranking_mode and not parse_target:
+            parsed = {'structured': True, 'criteria': {'mailbox': 'inbox' if re.search(r'给我|收件|收到|来信', question) else 'all', 'terms': [], 'text': ''}}
+        else:
+            parsed = interpret_query(parse_target) if all_accounts else assistant_search.interpret_mailbox_query(parse_target)
+            if all_accounts and not parsed['structured']:
+                command = search_prefix(parse_target)
+                if command:
+                    parsed = interpret_query(parse_target[command.end():])
+            if ranking_mode and parsed['structured'] and not parsed['criteria'].get('mailbox') and re.search(r'给我|收件|收到|来信', question):
+                parsed['criteria']['mailbox'] = 'inbox'
     except ValueError as exc:
         if not refinement:
             snapshot['clarification'] = True
             return {'sources':[], 'snapshot':snapshot, 'answer':str(exc)}
         parsed = {'criteria':{}}
-    if not refinement and needs_person_clarification(query):
+    if not refinement and not ranking_mode and needs_person_clarification(query):
         snapshot['clarification'] = True
         return {'sources':[], 'snapshot':snapshot,
                 'answer':'请先明确要查的那位发件人或收件人，例如“查找方君发的邮件”。'}
@@ -904,7 +930,14 @@ def _search_result(question, history=None, search_context=None):
             seed['query'] = shlex.join(words)
         snapshot.update(criteria=effective, handoff={'all_accounts':all_accounts, 'criteria':seed})
         if all_accounts:
-            answer = '已整理好搜索条件。打开高级搜索即可查看所有可见账号的匹配邮件。'
+            if effective.get('mailbox') == 'inbox' and not effective.get('terms') and (asks_for_count(question) or ranking_mode):
+                summary = assistant_search.all_accounts_inbox_summary(effective)
+                snapshot['account_summary'] = summary
+                detail = '、'.join(f"{item['user']}（{item['count']} 封）" for item in summary['accounts'] if item['count'])
+                answer = (f"所有收件箱共收到 {summary['total']} 封符合条件的已同步邮件：{detail}。"
+                          if detail else '所有收件箱当前没有符合条件的已同步邮件。')
+            else:
+                answer = '已整理好搜索条件。打开高级搜索即可查看所有可见账号的匹配邮件。'
         elif effective['mailbox']=='drafts':
             answer = '已按草稿箱整理搜索条件，范围包含本地草稿和已同步的草稿。'
         else:
@@ -923,19 +956,60 @@ def _search_result(question, history=None, search_context=None):
         criteria = {**(plan or {}),**hard}
         if plan is None:
             criteria['text'] = local.get('text') if hard else query
+    if not refinement and criteria.get('mailbox') in {'sent','drafts'}:
+        seed = {key:criteria[key] for key in assistant_search.FIELDS if criteria.get(key)}
+        seed.setdefault('mailbox', 'all')
+        import shlex
+        words = criteria.get('terms') or []
+        if words:
+            seed['query'] = shlex.join(words)
+        snapshot.update(criteria=criteria, handoff={'all_accounts':all_accounts, 'criteria':seed})
+        answer = ('已按草稿箱整理搜索条件，范围包含本地草稿和已同步的草稿。'
+                  if criteria['mailbox']=='drafts'
+                  else '已按已发送邮件整理搜索条件，范围包含本地发件记录和已同步的已发送邮件。')
+        return {'sources':[], 'snapshot':snapshot, 'answer':answer}
     text = criteria.get('text') or ''
     logical = {**criteria,'terms':list(criteria.get('terms') or ([text] if text else []))}
     excluded = list(dict.fromkeys((search_context or {}).get('exclude_ids') or []))[:200]
     snapshot.update(criteria=logical, exclude_ids=excluded)
-    exact = (refinement or plan is None) and not logical['terms'] and not text and any(
+    exact = not logical['terms'] and not text and any(
         criteria.get(key) for key in assistant_search.FIELDS)
+    if ranking_mode and not exact:
+        criteria = {key: criteria[key] for key in assistant_search.FIELDS if criteria.get(key)}
+        if not criteria:
+            criteria['mailbox'] = 'inbox' if re.search(r'给我|收件|收到|来信', question) else 'all'
+        logical = {**criteria, 'terms': [], 'text': ''}
+        snapshot['criteria'] = logical
+        exact = True
     if exact:
         with db.conn() as connection:
             connection.execute('BEGIN')
             condition, args = assistant_search.mailbox_condition(criteria, excluded, connection)
             total = connection.execute(f'SELECT COUNT(*) FROM emails WHERE {condition}', args).fetchone()[0]
             sources, _ = assistant_search.field_results(connection, condition, args)
-        from .assistant_context import asks_for_count, requests_result_list
+            earliest = assistant_search.sync_boundary_date(connection, criteria.get('mailbox') or 'all')
+            if agg_kind == 'sender':
+                ranking = assistant_search.sender_ranking(connection, condition, args)
+            elif agg_kind == 'date':
+                ranking = assistant_search.date_breakdown(connection, condition, args, by_count=bool(re.search(r'最多', question)))
+            elif agg_kind == 'category':
+                ranking = assistant_search.category_breakdown(connection, condition, args)
+            else:
+                ranking = None
+        if criteria.get('after') and earliest and criteria['after'] < earliest:
+            snapshot['sync_earliest_date'] = earliest
+        if ranking_mode:
+            snapshot['presentation'] = 'ranking'
+            snapshot['ranking_kind'] = agg_kind
+            snapshot['ranking'] = ranking or []
+            snapshot.update(total_matches=total, source_ids=[row['id'] for row in sources])
+            if not ranking:
+                answer = '当前检索范围内没有符合条件的已同步邮件。'
+            else:
+                top_text = '、'.join(f"{item['label']}（{item['count']} 封）" for item in ranking[:3])
+                prefix = {'sender': '发件最多的是', 'date': '按日期统计', 'category': '按分类分布'}[agg_kind]
+                answer = f'当前范围内共 {total} 封已同步邮件，{prefix}：{top_text}。'
+            return {'sources':sources,'snapshot':snapshot,'answer':answer}
         if asks_for_count(question) and not requests_result_list(question):
             snapshot['presentation'] = 'count'
         snapshot.update(total_matches=total, source_ids=[row['id'] for row in sources])

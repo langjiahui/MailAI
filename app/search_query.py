@@ -26,7 +26,7 @@ _DATE_JOIN = r'\s*(?:至|到|[~～—–-])\s*'
 _INTERVAL = rf'(?:从\s*)?{_DAY}{_DATE_JOIN}(?:{_DAY}|\d{{1,2}}[日号])(?:之间|期间)?'
 _RELATIVE = (r'今天|昨天|前天|(?:本|这|上)(?:周|个?星期|个?礼拜)|(?:本|这|上)个?月|'
              r'(?:本|这|上)个?季度|今年|去年|(?:最近|过去|近)\s*(?:\d{1,4}|[一二两三四五六七八九十]+)\s*(?:天|周|个?星期)')
-_WEEKDAY = r'(?:(?:上|本|这|下)个?)?(?:周|星期|礼拜)[一二三四五六日天]'
+_WEEKDAY = r'(?:(?:上|本|这|下)个?)?(?:周|星期|礼拜)(?:一(?!共)|[二三四五六日天])'
 _MONTH = r'(?:\d{4}年)?\d{1,2}月'
 _DATES = (rf'(?:{_INTERVAL}|(?:从)?{_DAY}(?:以来|起|开始)|(?:截至|截止到|直到){_DAY}|'
           rf'{_WEEKDAY}(?:{_DATE_JOIN}{_WEEKDAY})?|{_DAY}|{_MONTH}|{_RELATIVE})')
@@ -164,7 +164,7 @@ def _person_parts(text):
         recipient = _person_value(match['recipient'] or match['indirect'] or '')
     if not (sender or recipient) or any(_UNSUPPORTED_PERSON.search(value) or re.search(r'的(?:邮件|信件)|(?:说|讲)(?:了)?(?:什么|啥)', value) for value in (sender, recipient)):
         return None
-    if any(re.match(r'^(?:把|总结|概括|提炼|分析|梳理|回复|转发|删除|标记|打印|导出|同步|这封|这些|所有邮箱|请帮|能帮|帮忙|收到|发件人是|收件人是)', value)
+    if any(value in _FOLDER_NAMES or value in {'一', '总', '共', '一共', '总共', '新'} or re.match(r'^(?:把|总结|概括|提炼|分析|梳理|回复|转发|删除|标记|打印|导出|同步|这封|这些|所有邮箱|请帮|能帮|帮忙|收到|发件人是|收件人是)', value)
            for value in (sender, recipient)):
         return None
     # Do not supply the active account's address as a literal display name.
@@ -222,14 +222,25 @@ def _mail_question_clause(text):
     # An omitted sender in “本周发的” belongs to the previous search. Only an
     # explicit first-person direction supplies a mailbox (“我发的” / “我收到的”).
     dated_mail = re.fullmatch(
-        rf'({_DATES})\s*(我)?(收到|接收|收|发来|发送|发出|寄来|寄出|发|寄)'
+        rf'(?:(?:在)?({_FOLDER_PATTERN})(?:里|内|中)?的?\s*)?'
+        rf'({_DATES})\s*(?:(我)\s*)?(?:{_ASK_AMOUNT}|都|还)?(?:新)?(收到|接收|收|发来|发送|发出|寄来|寄出|发|寄)'
         rf'(?:过来|过|来|了)?(?:的)?(?:{_WHICH_MAIL}|{_COUNT_MAIL})?'
         rf'({_TRAILING_FILTERS})(?:的?{_MAIL}|的)?{_MAIL_TAIL}', text)
     if dated_mail:
-        period, first_person, verb, filters = dated_mail.groups()
-        folder = ''
-        if first_person or (verb.startswith('收') and re.search(_MAIL,text)):
+        explicit_folder, period, first_person, verb, filters = dated_mail.groups()
+        folder = f'{explicit_folder}里' if explicit_folder else ''
+        if not folder and (first_person or (verb.startswith('收') and re.search(_MAIL,text))):
             folder = '收件箱里' if verb in {'收','收到','接收'} else '已发送里'
+        return folder + period + (' ' + filters.lstrip('的') if filters else '')
+    dated_have = re.fullmatch(
+        rf'(?:(?:在)?({_FOLDER_PATTERN})(?:里|内|中)?的?\s*)?'
+        rf'({_DATES})\s*(?:(?:在)?({_FOLDER_PATTERN})(?:里|内|中)?的?\s*)?'
+        rf'(?:{_ASK_AMOUNT}|都|还)?有(?:{_WHICH_MAIL}|{_COUNT_MAIL})'
+        rf'({_TRAILING_FILTERS})(?:的?{_MAIL}){_MAIL_TAIL}', text)
+    if dated_have:
+        pre_folder, period, post_folder, filters = dated_have.groups()
+        folder_name = pre_folder or post_folder
+        folder = f'{folder_name}里' if folder_name else ''
         return folder + period + (' ' + filters.lstrip('的') if filters else '')
     text = re.sub(rf'^({_DATES})(?:都)?有哪些(?={_UNREAD}|{_ATTACHMENT})', r'\1 ', text)
     return text
@@ -368,7 +379,10 @@ def expand_natural_query(query, *, today=None):
     folder = _FOLDER_PREFIX.match(text)
     if folder:
         remainder = text[folder.end():].strip()
-        if remainder in ('邮件','信件'):
+        if remainder in ('邮件','信件') or re.fullmatch(
+            rf'(?:{_ASK_AMOUNT}|都|还)?(?:(?:新)?(?:收到|接收|收)|有)(?:了|过|的)?(?:{_WHICH_MAIL}|{_COUNT_MAIL})?'
+            rf'(?:的?{_MAIL})?{_MAIL_TAIL}', remainder
+        ):
             remainder = ''
         if remainder:
             parts = _person_parts(remainder)

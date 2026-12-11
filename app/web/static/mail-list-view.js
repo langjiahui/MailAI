@@ -160,13 +160,24 @@ function renderMailSearchStatus(count) {
   }
   let restore = document.getElementById('assistant-restore-mail-list');
   if (!restore && current && mailSearchState.projection) {
+    let bar = document.getElementById('assistant-filter-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'assistant-filter-bar';
+      bar.className = 'assistant-filter-bar';
+      document.getElementById('search-progress')?.append(bar);
+    }
     restore = document.createElement('button');
-    restore.type='button';restore.id='assistant-restore-mail-list';restore.className='search-ai-assist';
+    restore.type='button';restore.id='assistant-restore-mail-list';restore.className='search-ai-assist assistant-restore-inline';
     restore.onclick=()=>window.mailaiAssistantSearch?.restoreList();
-    document.getElementById('search-error').before(restore);
+    bar.append(restore);
     mailaiBindUI(restore,'textContent',()=>mailaiText(MAILAI_UI_COPY['searchLoop.restoreList'][0]));
   }
-  if (restore) restore.hidden=!(current && mailSearchState.projection);
+  if (restore) {
+    restore.hidden=!(current && mailSearchState.projection);
+    const bar = document.getElementById('assistant-filter-bar');
+    if (bar) bar.hidden = restore.hidden && !bar.querySelector('.assistant-filter-feedback');
+  }
   let helper=document.getElementById('search-ai-assist');
   if (!helper) {
     helper = document.createElement('button');

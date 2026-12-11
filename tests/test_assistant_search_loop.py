@@ -91,7 +91,7 @@ def main():
         with patch.object(mail_assistant,'_ai_search_plan',side_effect=AssertionError('Explicit filters must stay deterministic')):
             chain = db.create_assistant_conversation('计数、列出、概括')
             previous = ''
-            for question, should_deliver in [('方君发了哪几封邮件', True), ('方君一共发了多少封邮件', False), ('把这些邮件列出来', True),
+            for question, should_deliver in [('方君发了哪几封邮件', True), ('方君一共发了多少封邮件', True), ('把这些邮件列出来', True),
                                              ('这些邮件主要讲什么', False)]:
                 stream = assistant.api_assistant_ask_stream(AssistantRequest(question=question, conversation_id=chain,
                     search_mode=bool(previous), search_run_id=previous))
@@ -182,6 +182,52 @@ def main():
             assert {item['field'] for item in week['conditions']}=={'sender','after','before'}
             assert ask('不限时间', week['id'])['search']['total_matches']==45
             assert ask('帮我查一下李明发的所有邮件', narrowed['id'])['search']['total_matches']==1
+            # A standalone dated count question after a keyword search must start fresh,
+            # clear old keywords, and project the inbox filter to the mail list.
+            from datetime import date as _date
+            today_iso = _date.today().isoformat()
+            week_id = db.upsert_email({'uid':9001,'from_name':'本周发件人','from_addr':'week@example.test',
+                             'subject':'本周周报','body_text':'本周工作汇总','date':f'{today_iso}T09:00:00','status':'inbox'})
+            stream = assistant.api_assistant_ask_stream(AssistantRequest(
+                question='本周收到几封邮件', conversation_id=conv, search_mode=True, search_run_id=run['id']))
+            events = asyncio.run(collect())
+            assert events[-1] == {'type':'done', 'auto_filter':True}, events[-1]
+            week_count = [e['search'] for e in events if e['type']=='search'][-1]
+            assert week_count['presentation'] == 'count'
+            assert not week_count['keywords']
+            assert {c['field']:c['value'] for c in week_count['conditions']}.get('mailbox') == 'inbox'
+            assert week_id in week_count['source_ids'] and week_count['total_matches'] >= 1, week_count
+            stream = assistant.api_assistant_ask_stream(AssistantRequest(
+                question='不要筛选列表，本周收到几封邮件', conversation_id=conv, search_mode=True, search_run_id=run['id']))
+            events = asyncio.run(collect())
+            assert events[-1] == {'type':'done', 'auto_filter':False}, events[-1]
+            # 1) Removing a single condition via remove_condition updates criteria cleanly.
+            removed_kw = assistant_search.prepare(run['id'], conv, 'remove_condition', 'keywords')
+            assert not removed_kw['criteria']['terms'] and removed_kw['criteria']['sender'] == '方君'
+            removed_after = assistant.api_assistant_ask(AssistantRequest(
+                question='移除条件：开始日期', conversation_id=conv, search_mode=True,
+                search_run_id=week_count['id'], search_action='remove_condition', search_value='after'))['search']
+            assert 'after' not in {c['field'] for c in removed_after['conditions']}
+            # 2) Sync boundary notice appears when requested start date predates local synced mail.
+            old_period = ask('从2020年1月1日到2020年12月31日收到的邮件')['search']
+            assert old_period.get('sync_earliest_date'), old_period
+            # 3) Top-sender, date and category SQL aggregations return exact ranked counts.
+            ranking_reply = ask('谁给我发邮件最多？')
+            ranking_meta = ranking_reply['search']
+            assert ranking_meta['presentation'] == 'ranking' and ranking_meta['ranking_kind'] == 'sender' and ranking_meta['ranking']
+            assert ranking_meta['ranking'][0]['label'] == '方君' and ranking_meta['ranking'][0]['count'] == 45
+            date_agg = ask('按天统计收件箱邮件')['search']
+            assert date_agg['presentation'] == 'ranking' and date_agg['ranking_kind'] == 'date' and date_agg['ranking']
+            cat_agg = ask('按分类统计收件箱邮件')['search']
+            assert cat_agg['presentation'] == 'ranking' and cat_agg['ranking_kind'] == 'category' and cat_agg['ranking']
+            # 4) Cross-account all-inbox count summarizes visible accounts and auto-filters.
+            from app import system_settings as _ss
+            with patch.object(_ss, '_load_registry', return_value={'accounts': {'loop': {'db_path': str(Path(folder)/'mail.db'), 'user': 'loop@example.test', 'visible': True}}}):
+                stream = assistant.api_assistant_ask_stream(AssistantRequest(question='所有收件箱一共收到几封邮件', conversation_id=conv))
+                events = asyncio.run(collect())
+                assert events[-1] == {'type':'done', 'auto_filter':True}, events[-1]
+                multi_meta = [e['search'] for e in events if e['type']=='search'][-1]
+                assert multi_meta['account_summary']['total'] >= 45 and multi_meta['account_summary']['accounts'][0]['user'] == 'loop@example.test'
             assert ask('找一下主题包含风险的邮件')['search']['conditions']==[{'field':'subject','value':'风险'}]
             for question in ['查找方君或李明发的邮件','查找不是方君发的邮件','发件人是方君或者李明']:
                 answer = ask(question)
@@ -228,7 +274,7 @@ def main():
             assert listing['total']==run['total_matches']==47, wording
             assert {row['id'] for row in listing['items']} == received | {sent_to, sent_cc}, wording
         count, deliver = ask_correspondence('我和方君一共有多少封往来邮件')
-        assert count['total_matches']==47 and not deliver
+        assert count['total_matches']==47 and deliver
         filtered, deliver = ask_correspondence('只看有附件的',count['id'])
         assert deliver and filtered['total_matches']==1
         assert [row['id'] for row in page({'assistant_query':filtered['list_query']})['items']]==[sent_cc]

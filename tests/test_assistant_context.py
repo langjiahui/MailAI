@@ -17,9 +17,12 @@ def main():
         return assistant_context.should_project_answer(AssistantRequest(question=question), routed, run, sources, answer, fallback)
     exact = {'total_matches': 0}
     assert projects('查找方君发的邮件', '找到 0 封', run=exact)
+    assert projects('本周收到几封邮件', '找到 0 封', run=exact)
+    assert projects('方君一共发了多少封邮件', '找到 0 封', run=exact)
+    assert projects('how many emails from Fang', '找到 0 封', run=exact)
     assert projects('把这些邮件列出来', '已整理出 1 封参考邮件。', routed={'show_source_list':True}, sources=[{'id':1}])
-    for question in ['方君一共发了多少封邮件', '查一下邮件里说的预算是多少', '查一下项目负责人', '看看邮件里的交期', '这些邮件是谁发的', '总结这些邮件',
-                     '不要列出邮件，直接告诉我结论', 'how many emails from Fang']:
+    for question in ['查一下邮件里说的预算是多少', '查一下项目负责人', '看看邮件里的交期', '这些邮件是谁发的', '总结这些邮件',
+                     '不要列出邮件，直接告诉我结论', '只告诉我本周收到几封邮件的数量', '不要筛选列表，本周收到几封邮件']:
         assert not projects(question, run=exact, sources=[{'id':1}]), question
     for answer in ['', '无法确定 [email_id:1]', '只找到不相关的内容', '候选邮件 [email_id:9]']:
         assert not projects('找合同邮件', answer, run={'source_ids':[1]}, sources=[{'id':1}])
@@ -60,9 +63,12 @@ def main():
         assert resolved.email_ids is None and resolved.search_mode and not resolved.search_run_id
         resolved,_=assistant_context.resolve(AssistantRequest(question='总结ERP项目的邮件',conversation_id=conv,email_ids=[a],search_mode=True))
         assert resolved.email_ids is None and not resolved.search_mode
-        for question in ['帮我总结一下方君发的邮件','请分析一下方君发来的邮件','我想回复方君发的邮件']:
+        for question in ['帮我总结一下方君发的邮件','请分析一下方君发来的邮件','我想回复方君发的邮件','帮我转发这周收到的邮件']:
             resolved,_=assistant_context.resolve(AssistantRequest(question=question))
             assert not resolved.search_mode,question
+        for question in ['最近半个月收件箱里有没有新邮件','这星期还剩几封未读邮件','我这个月收了多少封带附件的信']:
+            resolved,_=assistant_context.resolve(AssistantRequest(question=question,conversation_id=conv,email_ids=[a],search_mode=True,search_run_id='stale'))
+            assert resolved.search_mode and resolved.email_ids is None and not resolved.search_run_id and resolved.history==[], question
         resolved,_=assistant_context.resolve(AssistantRequest(question='查找主题包含这封邮件',open_email_id=a))
         assert resolved.search_mode and resolved.email_ids is None
         for question in ['"这些邮件"','"总结一下"','主题包含“这封邮件”']:

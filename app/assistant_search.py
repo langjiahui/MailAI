@@ -4,8 +4,9 @@ import uuid
 from datetime import datetime
 from . import db, config, productivity
 
-ACTIONS = {'exclude_results','relax_dates','relax_keywords','set_sender','set_keywords','refine_filters','clear_unread','clear_attachment','show_results','summarize_results','undo','retry'}
+ACTIONS = {'exclude_results','relax_dates','relax_keywords','set_sender','set_keywords','refine_filters','remove_condition','clear_unread','clear_attachment','show_results','summarize_results','undo','retry'}
 FIELDS = ('correspondent','sender','recipient','subject','filename','after','before','mailbox','state','category','has_attachment','unread')
+REMOVABLE_CONDITIONS = set(FIELDS) | {'dates', 'keywords'}
 
 
 def checked_criteria(value):
@@ -42,6 +43,99 @@ def field_results(connection, condition, args, cursor=None):
         [*args, RESULT_PAGE_SIZE + 1],
     ).fetchall()
     return db._decode_rows(rows[:RESULT_PAGE_SIZE], connection=connection), len(rows) > RESULT_PAGE_SIZE
+
+
+def sync_boundary_date(connection, mailbox='all'):
+    """Return the earliest synced local mail date (YYYY-MM-DD) for this mailbox scope."""
+    clause = "remote_missing=0 AND date IS NOT NULL AND date != ''"
+    args = []
+    if mailbox and mailbox != 'all':
+        clause += ' AND status=?'
+        args.append('draft' if mailbox == 'drafts' else mailbox)
+    else:
+        clause += " AND status NOT IN ('trash','spam','quarantine')"
+    row = connection.execute(f'SELECT MIN(substr(date,1,10)) FROM emails WHERE {clause}', args).fetchone()
+    value = str(row[0] or '').strip() if row else ''
+    return value if len(value) == 10 and value[4:5] == '-' and value[7:8] == '-' else ''
+
+
+def sender_ranking(connection, condition, args, limit=8):
+    """Aggregate exact top senders inside the validated SQL filter."""
+    rows = connection.execute(
+        "SELECT COALESCE(NULLIF(TRIM(from_name),''), LOWER(TRIM(from_addr)), '') AS label, "
+        "LOWER(TRIM(COALESCE(from_addr,''))) AS addr, COUNT(*) AS count "
+        f"FROM emails WHERE {condition} "
+        "GROUP BY COALESCE(NULLIF(LOWER(TRIM(from_addr)),''), LOWER(TRIM(COALESCE(from_name,'')))) "
+        "ORDER BY count DESC, MAX(COALESCE(date,'')) DESC LIMIT ?",
+        [*args, max(1, min(int(limit or 8), 20))],
+    ).fetchall()
+    return [
+        {'label': str(row['label'] or row['addr'] or '未知发件人'), 'addr': str(row['addr'] or ''), 'count': int(row['count']),
+         'pick_action': 'set_sender', 'pick_value': str(row['addr'] or row['label'] or '')}
+        for row in rows
+        if row['count']
+    ]
+
+
+def date_breakdown(connection, condition, args, limit=14, by_count=False):
+    """Aggregate exact daily counts inside the validated SQL filter."""
+    order = 'count DESC, day DESC' if by_count else 'day DESC'
+    rows = connection.execute(
+        "SELECT substr(COALESCE(date,''),1,10) AS day, COUNT(*) AS count "
+        f"FROM emails WHERE {condition} AND date IS NOT NULL AND length(date) >= 10 "
+        f"GROUP BY day ORDER BY {order} LIMIT ?",
+        [*args, max(1, min(int(limit or 14), 31))],
+    ).fetchall()
+    return [
+        {'label': str(row['day']), 'count': int(row['count']),
+         'pick_action': 'refine_filters', 'pick_value': str(row['day'])}
+        for row in rows
+        if row['count'] and len(str(row['day'])) == 10
+    ]
+
+
+def category_breakdown(connection, condition, args, limit=10):
+    """Aggregate exact AI category counts inside the validated SQL filter."""
+    rows = connection.execute(
+        "SELECT COALESCE(NULLIF(TRIM(category),''), '未分类') AS cat, COUNT(*) AS count "
+        f"FROM emails WHERE {condition} GROUP BY cat ORDER BY count DESC, cat ASC LIMIT ?",
+        [*args, max(1, min(int(limit or 10), 20))],
+    ).fetchall()
+    return [
+        {'label': str(row['cat']), 'count': int(row['count']),
+         'pick_action': '' if str(row['cat']) == '未分类' else 'refine_filters',
+         'pick_value': '' if str(row['cat']) == '未分类' else f"分类是{row['cat']}"}
+        for row in rows
+        if row['count']
+    ]
+
+
+def all_accounts_inbox_summary(criteria, excluded=()):
+    """Read-only exact inbox count across all visible local accounts."""
+    import os
+    import sqlite3
+    from . import mail_search, system_settings
+
+    registry = system_settings._load_registry()
+    scoped = {**criteria, 'mailbox': 'inbox'}
+    accounts = []
+    for account_id, item in registry.get('accounts', {}).items():
+        if not item.get('visible', True):
+            continue
+        path = item.get('db_path') or ''
+        if not path or not os.path.isfile(path):
+            continue
+        try:
+            with system_settings._sqlite_connection(path) as connection:
+                connection.row_factory = sqlite3.Row
+                mail_search.register(connection)
+                condition, args = mailbox_condition(scoped, excluded, connection)
+                total = int(connection.execute(f'SELECT COUNT(*) FROM emails WHERE {condition}', args).fetchone()[0])
+                accounts.append({'account_id': account_id, 'user': str(item.get('user') or account_id), 'count': total})
+        except Exception:
+            continue
+    accounts.sort(key=lambda row: (-row['count'], row['user']))
+    return {'total': sum(row['count'] for row in accounts), 'accounts': accounts}
 
 
 def more_results(run_id, cursor_date, cursor_id):
@@ -121,6 +215,19 @@ def prepare(run_id, conversation_id, action='', value=''):
         elif parsed['criteria'].get('sender') or parsed['criteria'].get('recipient'):
             criteria.pop('correspondent', None)
         criteria.update({key:parsed['criteria'][key] for key in FIELDS if parsed['criteria'].get(key)})
+    elif action == 'remove_condition':
+        field = str(value or '').strip()
+        if field not in REMOVABLE_CONDITIONS:
+            raise ValueError('无效检索操作')
+        if field == 'dates':
+            criteria.pop('after', None)
+            criteria.pop('before', None)
+        elif field == 'keywords':
+            criteria.update(terms=[], text='')
+        else:
+            criteria.pop(field, None)
+        if not any(criteria.get(key) for key in (*FIELDS, 'terms', 'text')):
+            criteria['mailbox'] = 'all'
     elif action == 'relax_keywords':
         if criteria.get('subject'):
             words = list(dict.fromkeys([criteria.pop('subject'),*criteria.get('terms',[])]))
@@ -176,6 +283,14 @@ def public(run):
         result['total_matches'] = run['total_matches']
     if run.get('presentation'):
         result['presentation'] = run['presentation']
+    if run.get('sync_earliest_date'):
+        result['sync_earliest_date'] = run['sync_earliest_date']
+    if run.get('ranking') is not None:
+        result['ranking'] = run['ranking']
+    if run.get('ranking_kind'):
+        result['ranking_kind'] = run['ranking_kind']
+    if run.get('account_summary'):
+        result['account_summary'] = run['account_summary']
     if run.get('summary_retry'):
         result['summary_retry'] = True
     if run.get('previous_run_id'):

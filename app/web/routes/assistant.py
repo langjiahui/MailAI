@@ -22,7 +22,7 @@ def _search_context(payload, context=None):
         raise HTTPException(400,'这次检索已不可用，请重新检索')
     from ... import assistant_search
     try:
-        value = payload.question if payload.search_action == 'refine_filters' else payload.search_value
+        value = (payload.search_value or payload.question) if payload.search_action == 'refine_filters' else payload.search_value
         return assistant_search.prepare(payload.search_run_id,payload.conversation_id,payload.search_action,value)
     except ValueError as exc:
         raise HTTPException(400,str(exc)) from exc

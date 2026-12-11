@@ -137,9 +137,11 @@ html[data-theme] body #workspace-filters :is(#filter-domain,#productivity-workfl
 .filter-instant { display:inline-flex; align-items:center; gap:6px; }
 .filter-instant i { width:5px; height:5px; flex:none; border-radius:50%; background:var(--desk-accent); opacity:.8; }
 html[data-theme] body .list-pane.filters-open>.list-workspace-tools { display:none!important; }
-html[data-theme] body .list-workspace-tools { padding-inline:14px; }
-html[data-theme] body .list-workspace-tools #filter-chips { flex:1 1 120px; order:0; max-height:66px; padding:0; }
-html[data-theme] body .list-workspace-tools #filter-chips-clear { flex:none; margin-left:auto; padding:4px; min-height:26px; background:transparent!important; color:var(--desk-muted)!important; font-size:10.5px; }
+html[data-theme] body .list-workspace-tools { align-items:flex-start; gap:6px; padding:6px 14px 8px; }
+html[data-theme] body .list-workspace-tools #filter-chips { flex:1 1 0; min-width:0; order:0; max-height:none; overflow:visible; padding:0; gap:5px; }
+html[data-theme] body .list-workspace-tools #filter-chips button { min-height:24px; padding:3px 7px; border-radius:7px; font-size:11px; }
+html[data-theme] body .list-workspace-tools #filter-chips-clear { flex:none; align-self:flex-start; margin-left:auto; padding:3px 6px; min-height:24px; border-radius:6px; background:transparent!important; color:var(--desk-muted)!important; font-size:11px; }
+html[data-theme] body .list-workspace-tools #filter-chips-clear:hover { color:var(--desk-ink)!important; background:var(--desk-hover)!important; }
 html[data-theme] body .list-workspace-tools #filter-chips-clear.hidden { display:none!important; }
 html[data-theme] body .list-sort #btn-filter-panel { display:inline-flex; align-items:center; justify-content:center; }
 #btn-filter-panel svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
