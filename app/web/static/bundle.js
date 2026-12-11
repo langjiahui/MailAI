@@ -2599,6 +2599,13 @@ const MAILAI_UI_COPY = {
   "updateFlow.missing": ["安装包已移除，请重新下载更新。", "The installer was removed. Download the update again."],
   "updateFlow.corrupt": ["安装包校验失败，请重新下载更新。", "Installer verification failed. Download the update again."],
   "updateFlow.notesSingle": ["{0} 版本发布说明", "Release notes for {0}"],
+  "updateFlow.kindFeature": ["新功能", "New"],
+  "updateFlow.kindImprove": ["优化", "Improved"],
+  "updateFlow.kindFix": ["修复", "Fixed"],
+  "updateFlow.whatsNewTitle": ["MailAI 已更新至 v{0}", "MailAI updated to v{0}"],
+  "updateFlow.whatsNewSub": ["本次升级带来的主要变化：", "Highlights in this update:"],
+  "updateFlow.whatsNewTry": ["试试问小邮", "Try Xiaoyou"],
+  "updateFlow.whatsNewGotIt": ["知道了", "Got it"],
   "updateFlow.notesMulti": ["包含跨越 {0} 个版本的更新", "Includes changes across {0} versions"],
   "updateFlow.latestBadge": ["最新", "Latest"],
   "updateFlow.historyLink": ["完整版本历史", "Full release history"],
@@ -21670,6 +21677,46 @@ async function currentEmailInlineImages(emailId, accountId) {
   return measured.filter(item => item.area >= 12_000).sort((left, right) => right.area - left.area).slice(0, 3).map(item => ({data_url:item.data_url}));
 }
 
+function updateHarnessToolStep(node, step) {
+  if (!node || !step) return;
+  const bubble = node.querySelector('.assistant-bubble');
+  if (!bubble) return;
+  let box = bubble.querySelector('.assistant-harness-steps');
+  if (!box) {
+    box = document.createElement('details');
+    box.className = 'assistant-harness-steps';
+    box.open = true;
+    box.innerHTML = '<summary><span class="assistant-harness-summary"></span></summary><ol class="assistant-harness-list"></ol>';
+    box.addEventListener('toggle', () => { if (box.dataset.ready === '1') box.dataset.userToggled = '1'; });
+    bubble.prepend(box);
+    box.dataset.ready = '1';
+  }
+  const list = box.querySelector('.assistant-harness-list');
+  const id = String(step.id || '');
+  let row = id ? list.querySelector(`[data-step-id="${CSS.escape(id)}"]`) : null;
+  if (!row) {
+    row = document.createElement('li');
+    row.className = 'assistant-harness-step';
+    if (id) row.dataset.stepId = id;
+    list.append(row);
+  }
+  const status = step.status || 'running';
+  row.dataset.status = status;
+  const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
+  const title = isEn && step.title_en ? step.title_en : (step.title || step.tool || '');
+  const mark = status === 'done' ? '✓' : status === 'error' ? '!' : '…';
+  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><b>${esc(title)}</b>${step.detail ? `<small>${esc(step.detail)}</small>` : ''}`;
+  const rows = [...list.children];
+  const running = rows.some(r => r.dataset.status === 'running');
+  const summary = box.querySelector('.assistant-harness-summary');
+  if (summary) {
+    summary.textContent = running
+      ? (isEn ? `Checking mailbox (${rows.length})…` : `正在查证邮箱（第 ${rows.length} 步）…`)
+      : (isEn ? `Checked ${rows.length} step${rows.length === 1 ? '' : 's'}` : `已完成 ${rows.length} 步查证`);
+  }
+  window.mailaiAssistantScroll?.changed();
+}
+
 async function askAssistant(question, explicitIds = null, images = [], attachments = [], alertContext = false, options = {}) {
   if (!(_systemConfig?.model?.available && _systemConfig?.model?.verified)) { window.mailOnboarding?.openModel(); return; }
   if(attachments.length && !String(question || '').trim())question=mailaiText('请结合所选附件与邮件正文，总结重点和待确认事项。');
@@ -21786,6 +21833,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       if (event.type === 'meta') { assistantConversationId = event.conversation_id; window.assistantAttachments?.conversation(assistantConversationId); window.assistantMail?.conversation(assistantConversationId); }
       else if (event.type === 'mail-context') { window.assistantMail?.restore(event.context, assistantConversationId); updateAssistantScopeControl(); }
       else if (event.type === 'materials') { window.assistantMail?.coverage(event.items||[]); }
+      else if (event.type === 'tool_step') { updateHarnessToolStep(thinking, event.step); }
       else if (event.type === 'search') { searchMeta=event.search; thinking.dataset.searchRunId=searchMeta.id; }
       else if (event.type === 'sources') {
         sources = event.sources || [];
@@ -21797,7 +21845,9 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
         if (answer.length > 100000) throw new Error(mailaiText('回复过长，请缩小范围后分批分析'));
         // Rebuilding the entire Markdown/table DOM for every token can monopolize
         // the UI thread. Batch tokens, but always paint the final answer below.
-        if (Number.isInteger(searchMeta?.total_matches)) return; // The completed result card presents the count.
+        if (Number.isInteger(searchMeta?.total_matches) && !thinking.querySelector('.assistant-harness-steps')) return; // The completed result card presents the count.
+        const harnessDetails = thinking.querySelector('.assistant-harness-steps');
+        if (firstDelta && harnessDetails && !harnessDetails.dataset.userToggled) harnessDetails.open = false;
         if (firstDelta) paint();
         else if (!paintTimer) paintTimer = setTimeout(() => {
           paintTimer = null;
@@ -26465,7 +26515,10 @@ function renderAppUpdateDialog() {
       ? window.mailaiFormatReleaseNotesText
       : text => String(text || '').replace(/\[([^\]]+)\]\([^\s)]+\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').trim();
     const summary = formatNotes(history[0]?.notes || result.notes);
-    if (typeof document.createElement === 'function' && typeof notesHost?.replaceChildren === 'function') {
+    const highlights = history[0]?.highlights || result.highlights || [];
+    if (typeof window !== 'undefined' && window.mailaiRenderReleaseHighlights && typeof notesHost?.replaceChildren === 'function') {
+      window.mailaiRenderReleaseHighlights(notesHost, highlights, summary);
+    } else if (typeof document.createElement === 'function' && typeof notesHost?.replaceChildren === 'function') {
       const plain = document.createElement('span');
       plain.className = 'update-dialog-notes-plain';
       mailaiBindUI(plain, 'textContent', () => summary || mailaiText('本版本暂未提供发布说明。'));
@@ -26748,6 +26801,46 @@ async function installAppUpdate(event) {
   }
 }
 
+function showPostUpdateWhatsNew(outcome) {
+  if (typeof document === 'undefined' || !window.mailaiRenderReleaseHighlights) return;
+  document.getElementById('update-whats-new')?.remove();
+  const card = document.createElement('aside');
+  card.id = 'update-whats-new';
+  card.className = 'update-whats-new';
+  card.setAttribute('role', 'status');
+  const head = document.createElement('div');
+  head.className = 'update-whats-new-head';
+  const title = document.createElement('strong');
+  mailaiBindUI(title, 'textContent', () => updateFlowText('whatsNewTitle', outcome.version));
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'update-whats-new-close';
+  close.textContent = '×';
+  close.onclick = () => card.remove();
+  head.append(title, close);
+  const sub = document.createElement('p');
+  sub.className = 'update-whats-new-sub';
+  mailaiBindUI(sub, 'textContent', () => updateFlowText('whatsNewSub'));
+  const body = document.createElement('div');
+  body.className = 'update-whats-new-body';
+  window.mailaiRenderReleaseHighlights(body, outcome.highlights || [], outcome.notes || '');
+  const actions = document.createElement('div');
+  actions.className = 'update-whats-new-actions';
+  const tryBtn = document.createElement('button');
+  tryBtn.type = 'button';
+  tryBtn.className = 'update-whats-new-primary';
+  mailaiBindUI(tryBtn, 'textContent', () => updateFlowText('whatsNewTry'));
+  tryBtn.onclick = () => { card.remove(); if (typeof openAssistant === 'function') openAssistant(); };
+  const okBtn = document.createElement('button');
+  okBtn.type = 'button';
+  okBtn.className = 'update-whats-new-dismiss';
+  mailaiBindUI(okBtn, 'textContent', () => updateFlowText('whatsNewGotIt'));
+  okBtn.onclick = () => card.remove();
+  actions.append(tryBtn, okBtn);
+  card.append(head, sub, body, actions);
+  (document.getElementById('app') || document.body).append(card);
+}
+
 async function showInterruptedAppUpdateOutcome() {
   // Confirm the running version after macOS Installer replaces and reopens
   // the app. Also consume completion markers from older update versions.
@@ -26757,6 +26850,9 @@ async function showInterruptedAppUpdateOutcome() {
     catch (_) { return; }
     if (outcome.status === 'success') {
       toast(appUpdateMessage(outcome.message) || mailaiText('MailAI 已更新'), 'success');
+      if (outcome.version && (outcome.highlights?.length || outcome.notes)) {
+        showPostUpdateWhatsNew(outcome);
+      }
       return;
     }
     if (outcome.status === 'failed') {
@@ -35313,7 +35409,7 @@ function startSearchInAssistant() {
     const sources=run.sources || [];
     const found=sources.find(source=>Number(source.id)===Number(run.found_id));
     const exact=Number.isInteger(run.total_matches);
-    if(exact && run.status==='complete')node.querySelector('.assistant-answer')?.remove();
+    if(exact && run.status==='complete' && !node.querySelector('.assistant-harness-steps'))node.querySelector('.assistant-answer')?.remove();
     const heading=found?t('found'):exact?t('matchCount').replace('{0}',run.total_matches):sources.length?t('candidates'):t('empty');
     const active=id===latest && run.status==='complete';
     if(run.presentation==='ranking' && run.status==='complete'){
@@ -37026,6 +37122,78 @@ function startSearchInAssistant() {
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .trim();
   }
+  function inferHighlightKind(title, detail) {
+    for (const text of [title, detail]) {
+      if (!text) continue;
+      if (/修复|解决|避免|防[止误]|竞态|异常|报错|错误|拦截|闪退|卡死|错位|遮挡|\bfix(?:ed|es)?\b/i.test(text)) return 'fix';
+      if (/优化|完善|改进|统一|重构|调整|精简|\bimprov(?:ed|es|ement)?\b|\bpolish/i.test(text)) return 'improve';
+      if (/新增|支持|扩展|引入|上线|汇总|排行|统计|快捷|\bnew\b|\badd(?:ed|s)?\b|\bsupport/i.test(text)) return 'feature';
+    }
+    return 'improve';
+  }
+  function parseFallbackHighlights(notes) {
+    const text = formatReleaseNotesText(notes);
+    if (!text) return [];
+    const rawLines = text.split(/\n+/).map(s => s.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+    if (rawLines.length > 8) return [];
+    let segments = rawLines;
+    if (rawLines.length === 1) {
+      const split = rawLines[0]
+        .split(/[；;]+|(?<=。)(?=\S)|，(?=(?:新增|支持|优化|修复|改进|完善|并(?:支持|新增|优化|修复|标明)))/)
+        .map(s => s.replace(/^并(?=支持|新增|优化|修复|标明)/, '').trim())
+        .filter(Boolean);
+      if (split.length > 1) segments = split;
+    }
+    return segments.slice(0, 6).map(seg => {
+      const colon = seg.match(/^([^：:]{2,24})[：:]\s*(.+)$/);
+      const title = colon ? colon[1].trim() : '';
+      const detail = colon ? colon[2].trim() : seg;
+      return { kind: inferHighlightKind(title, detail), title, detail };
+    });
+  }
+  function buildHighlightsNode(highlights, notes) {
+    const items = Array.isArray(highlights) && highlights.length ? highlights : parseFallbackHighlights(notes);
+    if (!items.length) {
+      const plain = document.createElement('span');
+      plain.className = 'update-dialog-notes-plain';
+      const fallback = formatReleaseNotesText(notes);
+      mailaiBindUI(plain, 'textContent', () => fallback || mailaiText('本版本暂未提供发布说明。'));
+      return plain;
+    }
+    const list = document.createElement('ul');
+    list.className = 'update-highlights-list';
+    const kindKeys = { feature: 'kindFeature', improve: 'kindImprove', fix: 'kindFix' };
+    items.forEach(item => {
+      const kind = kindKeys[item.kind] ? item.kind : inferHighlightKind(item.title, item.detail);
+      const li = document.createElement('li');
+      li.className = 'update-highlight-item';
+      li.dataset.kind = kind;
+      const badge = document.createElement('span');
+      badge.className = 'update-kind-badge';
+      badge.dataset.kind = kind;
+      mailaiBindUI(badge, 'textContent', () => updateFlowText(kindKeys[kind]));
+      const body = document.createElement('div');
+      body.className = 'update-highlight-body';
+      if (item.title) {
+        const strong = document.createElement('strong');
+        strong.className = 'update-highlight-title';
+        strong.textContent = item.title;
+        body.append(strong);
+      }
+      if (item.detail) {
+        const p = document.createElement('p');
+        p.className = 'update-highlight-detail';
+        p.textContent = item.detail;
+        body.append(p);
+      }
+      li.append(badge, body);
+      list.append(li);
+    });
+    return list;
+  }
+  function renderReleaseHighlights(container, highlights, notes) {
+    container.replaceChildren(buildHighlightsNode(highlights, notes));
+  }
   function renderReleaseNotesList(container, history, {latestVersion = '', truncated = false, releasesUrl = ''} = {}) {
     const list = document.createElement('div');
     list.className = 'update-history-list';
@@ -37044,10 +37212,15 @@ function startSearchInAssistant() {
         mailaiBindUI(badge, 'textContent', () => updateFlowText('latestBadge'));
         meta.append(badge);
       }
-      const copy = document.createElement('p');
-      copy.className = 'update-history-copy';
-      copy.textContent = formatReleaseNotesText(item.notes);
-      row.append(meta, copy);
+      row.append(meta);
+      if (Array.isArray(item.highlights) && item.highlights.length) {
+        row.append(buildHighlightsNode(item.highlights, item.notes));
+      } else {
+        const copy = document.createElement('p');
+        copy.className = 'update-history-copy';
+        copy.textContent = formatReleaseNotesText(item.notes);
+        row.append(copy);
+      }
       list.append(row);
     });
     if (truncated) {
@@ -37071,6 +37244,7 @@ function startSearchInAssistant() {
     container.replaceChildren(list);
   }
   window.mailaiFormatReleaseNotesText = formatReleaseNotesText;
+  window.mailaiRenderReleaseHighlights = renderReleaseHighlights;
   window.mailaiRenderReleaseNotesList = renderReleaseNotesList;
 })();
 

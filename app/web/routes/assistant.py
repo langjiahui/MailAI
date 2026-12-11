@@ -176,8 +176,29 @@ def api_assistant_ask_stream(payload: AssistantRequest):
             if mail_context and not mail_assistant._direct_answer(payload.question):
                 from ... import assistant_mail_context
                 prepared = assistant_mail_context.prepare(mail_context, images)
-            for event, value in mail_assistant.ask_stream(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':prepared} if prepared else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {})):
-                if event == 'search':
+            from ... import assistant_harness
+            use_harness = (not images and not prepared and not mail_context
+                           and assistant_harness.should_use_harness(payload, context))
+            stream_iter = None
+            if use_harness:
+                try:
+                    harness_events = assistant_harness.run_stream(
+                        payload.question, payload.history,
+                        open_email_id=payload.open_email_id, email_ids=payload.email_ids,
+                    )
+                    first_event = next(harness_events)
+                    def _chain_harness(first, rest):
+                        yield first
+                        yield from rest
+                    stream_iter = _chain_harness(first_event, harness_events)
+                except (assistant_harness.HarnessFallback, StopIteration):
+                    stream_iter = None
+            if stream_iter is None:
+                stream_iter = mail_assistant.ask_stream(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':prepared} if prepared else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
+            for event, value in stream_iter:
+                if event == 'tool_step':
+                    yield json.dumps({'type': 'tool_step', 'step': value}, ensure_ascii=False) + '\n'
+                elif event == 'search':
                     from ... import assistant_search
                     search_run = assistant_search.create(conversation_id,value)
                     yield json.dumps({'type':'search','search':assistant_search.public(search_run)},ensure_ascii=False)+'\n'

@@ -82,11 +82,84 @@ def _extract_doc_summary(path: Path) -> str:
     return basis[:360]
 
 
+def _infer_highlight_kind(title: str, detail: str) -> str:
+    for text in (title, detail):
+        if not text:
+            continue
+        if re.search(r"修复|解决|避免|防[止误]|竞态|异常|报错|错误|拦截|闪退|卡死|错位|遮挡", text):
+            return "fix"
+        if re.search(r"优化|完善|改进|统一|重构|调整|精简", text):
+            return "improve"
+        if re.search(r"新增|支持|扩展|引入|上线|汇总|排行|统计|首[次创]|快捷", text):
+            return "feature"
+    return "improve"
+
+
+def _extract_doc_highlights(path: Path, limit: int = 5) -> list[dict[str, str]]:
+    """Extract structured, user-scannable highlight items from a release doc."""
+    items: list[dict[str, str]] = []
+    skip_section = False
+    current: dict | None = None
+
+    def flush():
+        nonlocal current
+        if not current:
+            return
+        title = _clean_summary_text(current["title"]).rstrip("：:")
+        details = [d.rstrip("。；;") for d in current["details"] if d]
+        detail = "；".join(details[:2])
+        if detail and not detail.endswith(("。", ".", "!", "！")):
+            detail += "。"
+        if title or detail:
+            items.append({
+                "kind": _infer_highlight_kind(title, detail),
+                "title": title[:80],
+                "detail": detail[:220],
+            })
+        current = None
+
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        stripped = raw.strip()
+        if stripped.startswith("#"):
+            flush()
+            heading = stripped.lstrip("#").strip()
+            skip_section = any(word in heading for word in _SKIP_SECTIONS)
+            continue
+        if skip_section or not stripped:
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent >= 2 and stripped.startswith("- "):
+            if current is not None:
+                sub = _clean_summary_text(stripped[2:].strip())
+                if sub:
+                    current["details"].append(sub)
+            continue
+        if not stripped.startswith("- "):
+            continue
+        item = stripped[2:].strip()
+        if any(item.startswith(prefix) for prefix in _METADATA_PREFIXES) or item.startswith(("判断依据：", "判断依据:")):
+            continue
+        flush()
+        if len(items) >= limit:
+            break
+        bold = re.match(r"^\*\*([^*]+)\*\*[：:]?\s*(.*)$", item)
+        if bold:
+            title_text = bold.group(1).strip()
+            rest = _clean_summary_text(bold.group(2).strip())
+            current = {"title": title_text, "details": [rest] if rest else []}
+        else:
+            cleaned = _clean_summary_text(item)
+            if cleaned:
+                current = {"title": "", "details": [cleaned]}
+    flush()
+    return items[:limit]
+
+
 def release_history_from_docs(docs_dir: Path, target_version: str, *, current_notes: str = "", limit: int = MAX_HISTORY_VERSIONS) -> list[dict]:
     """Collect up to `limit` version summaries up to `target_version` in reverse order."""
     target_version = str(target_version).strip().lstrip("v")
     target_tuple = _version_tuple(target_version)
-    by_version: dict[str, str] = {}
+    by_version: dict[str, dict] = {}
     if docs_dir.is_dir():
         for path in docs_dir.glob("发布-v*.md"):
             match = _DOC_VERSION_RE.match(path.name)
@@ -96,13 +169,19 @@ def release_history_from_docs(docs_dir: Path, target_version: str, *, current_no
             if _version_tuple(version) > target_tuple:
                 continue
             summary = _extract_doc_summary(path)
-            if summary:
-                by_version[version] = summary[:500]
+            highlights = _extract_doc_highlights(path)
+            if summary or highlights:
+                entry = {"version": version, "notes": summary[:500]}
+                if highlights:
+                    entry["highlights"] = highlights
+                by_version[version] = entry
     cleaned_current = _clean_summary_text(current_notes)
     if cleaned_current:
-        by_version[target_version] = cleaned_current[:500]
-    ordered = sorted(by_version.items(), key=lambda item: _version_tuple(item[0]), reverse=True)
-    return [{"version": version, "notes": summary} for version, summary in ordered[:limit]]
+        existing = by_version.get(target_version) or {"version": target_version}
+        existing["notes"] = cleaned_current[:500]
+        by_version[target_version] = existing
+    ordered = sorted(by_version.values(), key=lambda item: _version_tuple(item["version"]), reverse=True)
+    return ordered[:limit]
 
 
 def release_body(version: str, notes: str) -> str:
@@ -148,6 +227,9 @@ def main():
         "notes": notes,
         "assets": assets,
     }
+    current_highlights = next((item.get("highlights") for item in history if item.get("version") == version and item.get("highlights")), None)
+    if current_highlights:
+        manifest["highlights"] = current_highlights
     if history:
         manifest["history"] = history
     args.output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

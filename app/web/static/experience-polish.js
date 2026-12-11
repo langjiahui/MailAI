@@ -196,6 +196,78 @@
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .trim();
   }
+  function inferHighlightKind(title, detail) {
+    for (const text of [title, detail]) {
+      if (!text) continue;
+      if (/修复|解决|避免|防[止误]|竞态|异常|报错|错误|拦截|闪退|卡死|错位|遮挡|\bfix(?:ed|es)?\b/i.test(text)) return 'fix';
+      if (/优化|完善|改进|统一|重构|调整|精简|\bimprov(?:ed|es|ement)?\b|\bpolish/i.test(text)) return 'improve';
+      if (/新增|支持|扩展|引入|上线|汇总|排行|统计|快捷|\bnew\b|\badd(?:ed|s)?\b|\bsupport/i.test(text)) return 'feature';
+    }
+    return 'improve';
+  }
+  function parseFallbackHighlights(notes) {
+    const text = formatReleaseNotesText(notes);
+    if (!text) return [];
+    const rawLines = text.split(/\n+/).map(s => s.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+    if (rawLines.length > 8) return [];
+    let segments = rawLines;
+    if (rawLines.length === 1) {
+      const split = rawLines[0]
+        .split(/[；;]+|(?<=。)(?=\S)|，(?=(?:新增|支持|优化|修复|改进|完善|并(?:支持|新增|优化|修复|标明)))/)
+        .map(s => s.replace(/^并(?=支持|新增|优化|修复|标明)/, '').trim())
+        .filter(Boolean);
+      if (split.length > 1) segments = split;
+    }
+    return segments.slice(0, 6).map(seg => {
+      const colon = seg.match(/^([^：:]{2,24})[：:]\s*(.+)$/);
+      const title = colon ? colon[1].trim() : '';
+      const detail = colon ? colon[2].trim() : seg;
+      return { kind: inferHighlightKind(title, detail), title, detail };
+    });
+  }
+  function buildHighlightsNode(highlights, notes) {
+    const items = Array.isArray(highlights) && highlights.length ? highlights : parseFallbackHighlights(notes);
+    if (!items.length) {
+      const plain = document.createElement('span');
+      plain.className = 'update-dialog-notes-plain';
+      const fallback = formatReleaseNotesText(notes);
+      mailaiBindUI(plain, 'textContent', () => fallback || mailaiText('本版本暂未提供发布说明。'));
+      return plain;
+    }
+    const list = document.createElement('ul');
+    list.className = 'update-highlights-list';
+    const kindKeys = { feature: 'kindFeature', improve: 'kindImprove', fix: 'kindFix' };
+    items.forEach(item => {
+      const kind = kindKeys[item.kind] ? item.kind : inferHighlightKind(item.title, item.detail);
+      const li = document.createElement('li');
+      li.className = 'update-highlight-item';
+      li.dataset.kind = kind;
+      const badge = document.createElement('span');
+      badge.className = 'update-kind-badge';
+      badge.dataset.kind = kind;
+      mailaiBindUI(badge, 'textContent', () => updateFlowText(kindKeys[kind]));
+      const body = document.createElement('div');
+      body.className = 'update-highlight-body';
+      if (item.title) {
+        const strong = document.createElement('strong');
+        strong.className = 'update-highlight-title';
+        strong.textContent = item.title;
+        body.append(strong);
+      }
+      if (item.detail) {
+        const p = document.createElement('p');
+        p.className = 'update-highlight-detail';
+        p.textContent = item.detail;
+        body.append(p);
+      }
+      li.append(badge, body);
+      list.append(li);
+    });
+    return list;
+  }
+  function renderReleaseHighlights(container, highlights, notes) {
+    container.replaceChildren(buildHighlightsNode(highlights, notes));
+  }
   function renderReleaseNotesList(container, history, {latestVersion = '', truncated = false, releasesUrl = ''} = {}) {
     const list = document.createElement('div');
     list.className = 'update-history-list';
@@ -214,10 +286,15 @@
         mailaiBindUI(badge, 'textContent', () => updateFlowText('latestBadge'));
         meta.append(badge);
       }
-      const copy = document.createElement('p');
-      copy.className = 'update-history-copy';
-      copy.textContent = formatReleaseNotesText(item.notes);
-      row.append(meta, copy);
+      row.append(meta);
+      if (Array.isArray(item.highlights) && item.highlights.length) {
+        row.append(buildHighlightsNode(item.highlights, item.notes));
+      } else {
+        const copy = document.createElement('p');
+        copy.className = 'update-history-copy';
+        copy.textContent = formatReleaseNotesText(item.notes);
+        row.append(copy);
+      }
       list.append(row);
     });
     if (truncated) {
@@ -241,5 +318,6 @@
     container.replaceChildren(list);
   }
   window.mailaiFormatReleaseNotesText = formatReleaseNotesText;
+  window.mailaiRenderReleaseHighlights = renderReleaseHighlights;
   window.mailaiRenderReleaseNotesList = renderReleaseNotesList;
 })();

@@ -444,7 +444,7 @@ function startSearchInAssistant() {
     const sources=run.sources || [];
     const found=sources.find(source=>Number(source.id)===Number(run.found_id));
     const exact=Number.isInteger(run.total_matches);
-    if(exact && run.status==='complete')node.querySelector('.assistant-answer')?.remove();
+    if(exact && run.status==='complete' && !node.querySelector('.assistant-harness-steps'))node.querySelector('.assistant-answer')?.remove();
     const heading=found?t('found'):exact?t('matchCount').replace('{0}',run.total_matches):sources.length?t('candidates'):t('empty');
     const active=id===latest && run.status==='complete';
     if(run.presentation==='ranking' && run.status==='complete'){

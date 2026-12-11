@@ -57,6 +57,16 @@ html[data-theme] body #assistant-panel .assistant-search-open-mail:is(:hover,:fo
 .assistant-search-actions,.assistant-search-secondary { display:flex;flex-wrap:wrap;gap:7px; }
 .assistant-search-result button:not(.assistant-search-source,.assistant-search-chip-remove,.assistant-search-rank-row,.assistant-search-followup-chip),.assistant-search-inline-retry,.assistant-search-return button { min-height:32px;border:1px solid var(--desk-line);border-radius:8px;padding:5px 9px;background:var(--desk-selected);color:var(--desk-accent);cursor:pointer;font:inherit;font-size:12px; }
 .assistant-search-quick-followups { display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--desk-line); }
+.assistant-harness-steps { margin:0 0 10px;padding:7px 10px;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-muted-surface);font-size:11.5px; }
+.assistant-harness-steps>summary { cursor:pointer;color:var(--desk-muted);font-weight:600;list-style:none;display:flex;align-items:center;gap:6px; }
+.assistant-harness-steps>summary::before { content:"▸";font-size:10px;transition:transform 120ms ease; }
+.assistant-harness-steps[open]>summary::before { transform:rotate(90deg); }
+.assistant-harness-list { list-style:none;margin:7px 0 0;padding:7px 0 0;border-top:1px solid var(--desk-line);display:grid;gap:5px; }
+.assistant-harness-step { display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;line-height:1.5;color:var(--desk-ink); }
+.assistant-harness-mark { flex:none;display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;font-style:normal;font-size:10px;font-weight:700;background:var(--desk-selected);color:var(--desk-accent); }
+.assistant-harness-step[data-status="error"] .assistant-harness-mark { background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309; }
+.assistant-harness-step b { font-weight:600;font-size:11.5px; }
+.assistant-harness-step small { color:var(--desk-muted);font-size:11px;overflow-wrap:anywhere; }
 .assistant-search-result .assistant-search-followup-chip { min-height:26px;padding:3px 9px;border:1px solid var(--desk-line);border-radius:99px;background:var(--desk-surface);color:var(--desk-ink);font:inherit;font-size:11px;cursor:pointer; }
 .assistant-search-result .assistant-search-followup-chip:hover:not(:disabled) { border-color:var(--desk-accent);color:var(--desk-accent);background:var(--desk-selected); }
 .assistant-search-rank-row.is-static { cursor:default; }
