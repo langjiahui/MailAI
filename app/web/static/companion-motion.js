@@ -125,8 +125,12 @@
       [.53,{figure:pose(0,-3,-3),'flight-left':pose(0,0,-12),'flight-right':pose(0,0,12),shadow:pose(0,0,0,.87,.9)}],[1,{}],
     ]},
     showFinish: {duration:1480,frames:[
-      [0,{}],[.23,{torso:pose(0,-1.6,-3),head:pose(0,0,2)}],
-      [.59,{torso:pose(0,-1,2),head:pose(0,0,-2)}],[1,{}],
+      [0,{}],
+      [.18,{figure:pose(0,1.5,2,1.03,.96),head:pose(-1,1,-3)}],
+      [.42,{figure:pose(0,-4.5,-4,.98,1.03),torso:pose(0,-1,-3),head:pose(1,-1.2,4),'arm-left':pose(0,0,26),'flight-left':pose(0,0,-10),'flight-right':pose(0,0,10),shadow:pose(0,0,0,.82,.88)}],
+      [.68,{figure:pose(0,-1.5,3),torso:pose(0,-.5,2),head:pose(-1,0,-2),'arm-left':pose(0,0,12)}],
+      [.86,{figure:pose(0,.8,-1),torso:pose(0,.4)}],
+      [1,{}],
     ]},
     settleOutfit: {duration:550,frames:[
       [0,{}],[.35,{torso:pose(0,1,1),head:pose(0,1,-1)}],[1,{}],
@@ -500,7 +504,7 @@
     const clip=clips[clipName];
     rig.finite=name!=='work';
     const finStage=Math.max(1,Math.min(7,Number(rig.stage || document.body.dataset.petStage || 1)));
-    rig.svg.dataset.expression = ['greet','salute','happy','victory','deliver','glide','star','bow','beacon','finWave','bubbleJoy','phoenix','kunpeng','soar'].includes(clipName) ? 'joy' : ['work','rangerWork','think','dispatch','guard'].includes(clipName) ? 'focus' : 'curious';
+    rig.svg.dataset.expression = ['greet','salute','happy','victory','deliver','glide','star','bow','beacon','finWave','bubbleJoy','phoenix','kunpeng','soar','showFinish'].includes(clipName) ? 'joy' : ['work','rangerWork','think','dispatch','guard'].includes(clipName) ? 'focus' : 'curious';
     for(const part of names) {
       if(getComputedStyle(rig.parts[part]).display==='none') continue;
       if(['heading','look'].includes(part) && !clip.directional) continue;

@@ -153,5 +153,26 @@
     sound=stored(soundKey,'off')==='on';chatter=stored(chatterKey,'on')!=='off';
     if(!sound)silence();if(!chatter)dismiss();syncControls();
   });
-  window.mailaiCompanionLife={controls};
+  let petStep = 0;
+  function pet(portrait = document.querySelector('.pet-hero-portrait')) {
+    if (!foreground() || performance.now() - lastInteraction < 900) return false;
+    lastInteraction = performance.now();
+    const stage = Math.max(1, Math.min(7, Number(document.body.dataset.petStage) || 1));
+    if (!motionAllowed()) { say('still', true); return false; }
+    if (document.body.classList.contains('companion-working')) { say('busy', true); return false; }
+    const clips = ranger() ? ['finWave', 'bubbleJoy', 'nod', 'signature'] : ['greet', 'happy', 'tilt', 'signature'];
+    const lines = ranger() ? ['rangerHelloReply', 'rangerIdle0', 'rangerIdle1', `rangerStage${stage}`] : ['helloReply', 'idle0', 'idle1', `stage${stage}`];
+    const index = petStep++ % clips.length;
+    void chime(clips[index] === 'signature' ? 'done' : 'hello', true);
+    afterLayout(() => {
+      if (!portrait?.isConnected || !portrait.closest('dialog[open]')) return;
+      if (!window.mailaiCompanionMotion?.react(clips[index], portrait)) {
+        say(motionAllowed() ? 'busy' : 'still', true);
+        return;
+      }
+      say(lines[index], true);
+    });
+    return true;
+  }
+  window.mailaiCompanionLife={controls,pet};
 })();

@@ -167,6 +167,8 @@
     <linearGradient id="pet-wax" x2=".7" y2="1"><stop stop-color="#edbd89"/><stop offset=".42" stop-color="#cb795f"/><stop offset="1" stop-color="#914c4a"/></linearGradient>
     <linearGradient id="pet-collar" x2="0" y2="1"><stop stop-color="#fff7de"/><stop offset=".57" stop-color="#e4f0e9"/><stop offset="1" stop-color="#a3c9cb"/></linearGradient>
     <linearGradient id="pet-letter" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FFFCF0"/><stop offset="1" stop-color="#F3E7C9"/></linearGradient>
+    <radialGradient id="pet-mannequin-fade" cx="50%" cy="50%" r="50%"><stop offset=".42" stop-color="#fff"/><stop offset=".78" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <mask id="pet-mannequin-mask" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#pet-mannequin-fade)"/></mask>
   </defs>`;
   document.body.appendChild(paints);
   const babyWing = `<path d="M25 59C17 60 10 72 12 79q2 4 6-1-1 7 5 3 8-5 9-15 0-8-7-7Z" fill="var(--pet-body)"/><path d="M25 59C17 60 10 72 12 79q2 4 6-1-1 7 5 3 8-5 9-15 0-8-7-7Z" fill="url(#pet-feather-light)"/>`;
@@ -289,6 +291,17 @@
             </g>
           </g>
           <path class="companion-ranger-only evolution-star-mark" d="m55 32 1.2 3.5L60 37l-3.8 1.2L55 42l-1.2-3.8L50 37l3.8-1.5Z" fill="url(#pet-gold)"/>
+          <g class="evolution-hat-plumes">
+            <g class="companion-nature-only">
+              <path d="M73 28C82 22 92 17 95 22c2 5-9 11-22 9Z" fill="url(#pet-blue)"/>
+              <path class="evolution-gold" d="M74 31C84 27 93 25 94 29c1 4-10 7-21 5Z" fill="url(#pet-gold)"/>
+              <path d="M76 27q9-5 15-5" fill="none" stroke="url(#pet-gold)" stroke-width="1.35" stroke-linecap="round"/>
+            </g>
+            <g class="companion-ranger-only">
+              <path d="M71 31C80 24 90 20 93 25c-4 3-7 7-9 10-4 1-9-1-13-4Z" fill="url(#pet-peng-feather)"/>
+              <path d="M75 29q8-5 14-4" fill="none" stroke="#d8eee9" stroke-width="1.25" stroke-linecap="round"/>
+            </g>
+          </g>
           <g class="growth-cap">
             <path d="M25 30C20 23 24 17 34 14q16-6 33-2 13 3 14 13l-5 6q-26 6-51-1Z" fill="var(--pet-cloth)" stroke="var(--pet-cloth-edge)" stroke-width="1.3"/>
             <path d="M26 23q7-10 24-10 13-1 22 3" fill="none" stroke="#b4cbd2" stroke-width="1.4" stroke-linecap="round"/>
@@ -330,11 +343,11 @@
             <path d="M50 49q4-5 8 0" fill="none" stroke="#AABCC6" stroke-width="3"/>
             <path d="M50 48.7q4-4 8 0" fill="none" stroke="#F1DFB9" stroke-width="1.8"/>
             ${[0,24].map(x => `<g transform="translate(${x} 0)">
-              <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="url(#pet-visor-lens)" stroke="var(--pet-goggle-rim,#8eaebe)" stroke-width="3.5"/>
-              <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="none" stroke="url(#pet-pearl)" stroke-width="1.9"/>
-              <path d="M34 45q6-3 14 1" fill="none" stroke="#FFF7DF" stroke-width="1"/>
+              <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="url(#pet-visor-lens)" stroke="var(--pet-goggle-rim,#8eaebe)" stroke-width="3.05"/>
+              <path d="M35 44q7-2 13 1 5 2 3 9-2 7-9 7t-10-7q-2-7 3-10Z" fill="none" stroke="url(#pet-pearl)" stroke-width="1.6"/>
+              <path d="M34 45q6-3 14 1" fill="none" stroke="#FFF7DF" stroke-width=".95"/>
               <path d="M34 55q1 4 5 5" fill="none" stroke="#DFEFF5" stroke-width=".65"/>
-              <path d="m35 48 1.6 3" fill="none" stroke="#FFFFFF" stroke-width="1.3" opacity=".6"/>
+              <path d="m35 48 1.6 3" fill="none" stroke="#FFFFFF" stroke-width="1.25" opacity=".65"/>
             </g>`).join('')}
             <path d="M30 49v5M78 49v5" fill="none" stroke="#D8B783" stroke-width="2"/>
             <circle cx="30" cy="50.5" r=".65" fill="#FFF7DF"/><circle cx="78" cy="50.5" r=".65" fill="#FFF7DF"/>
@@ -521,7 +534,8 @@
   if (perchArt) {
     // Keep the body behind the ledge, while wings and effects can extend beyond
     // the cropped portrait viewport. Both wings still follow the shared torso rig.
-    perchArt.innerHTML = art.replace('viewBox="0 0 112 112"', 'viewBox="15 6 82 70"') + '<i class="perch-paw perch-paw-left"></i><i class="perch-paw perch-paw-right"></i>';
+    const perchClaw = '<svg class="perch-claw-svg" viewBox="0 0 18 10" fill="none" aria-hidden="true"><g class="perch-claw-bird" fill="url(#pet-peach)" stroke="#D68C69" stroke-width=".65"><ellipse cx="4.3" cy="5.2" rx="2.2" ry="3.2"/><ellipse cx="9" cy="5.8" rx="2.4" ry="3.4"/><ellipse cx="13.7" cy="5.2" rx="2.2" ry="3.2"/></g><path class="perch-claw-fish" d="M2 5.2C2.4 2.2 6 1.2 9.2 1.4c3.3.2 6.5 1.5 6.8 4.2.2 2.2-2.6 3.3-6.8 3.3-4.3 0-7.4-1.3-7.2-3.7Z" fill="var(--pet-body)" stroke="var(--pet-outline)" stroke-width=".85"/><path class="perch-claw-fish" d="M4.5 3.6q4.5-1.3 9 .2" stroke="#FFFDF6" stroke-width=".8" stroke-linecap="round" opacity=".62"/></svg>';
+    perchArt.innerHTML = art.replace('viewBox="0 0 112 112"', 'viewBox="15 6 82 70"') + `<i class="perch-paw perch-paw-left">${perchClaw}</i><i class="perch-paw perch-paw-right">${perchClaw}</i>`;
     const perchSvg = perchArt.querySelector('.mail-companion');
     perchSvg.insertAdjacentHTML('afterbegin', '<defs><clipPath id="mailai-perch-body-clip" clipPathUnits="userSpaceOnUse"><rect x="-112" y="-112" width="336" height="188"/></clipPath></defs>');
     const perchTorso = perchSvg.querySelector('.companion-torso');

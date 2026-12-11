@@ -55,15 +55,15 @@ html[data-theme="dark"][data-reward-theme="theme_baowu"] body {
  --pet-feather-top:#CDDFED; --pet-feather-mid:#ACC9E0; --pet-feather-low:#88ACCD; --pet-feather-deep:#6B8FB5;
  --pet-metal-top:#D4E2ED; --pet-metal-mid:#B3CADD; --pet-metal-low:#8AA6C3;
 }
-.mail-companion { --pet-body:var(--pet-auto-body); --pet-outline:var(--pet-edge); --pet-cloth:var(--pet-fabric); --pet-cloth-edge:var(--pet-fabric-edge); }
-body[data-pet-style="ranger"] .mail-companion { --pet-body:var(--pet-auto-fish); }
+.mail-companion,.perch-paw { --pet-body:var(--pet-auto-body); --pet-outline:var(--pet-edge); --pet-cloth:var(--pet-fabric); --pet-cloth-edge:var(--pet-fabric-edge); }
+body[data-pet-style="ranger"] :is(.mail-companion,.perch-paw) { --pet-body:var(--pet-auto-fish); }
 /* Scope these values to each SVG so shelf previews never inherit the currently
    equipped palette. Preview, fitted and floating versions use identical colors. */
-body[data-pet-palette="sky"] .mail-companion,
+body[data-pet-palette="sky"] :is(.mail-companion,.perch-paw),
 .pet-item-art[data-item-preview="sky"] .mail-companion { --pet-body:var(--pet-sky); --pet-outline:var(--pet-sky-edge); --pet-cloth:color-mix(in srgb,var(--pet-body) 55%,var(--pet-fabric)); --pet-cloth-edge:color-mix(in srgb,var(--pet-outline) 65%,var(--pet-fabric-edge)); }
-body[data-pet-palette="peach"] .mail-companion,
+body[data-pet-palette="peach"] :is(.mail-companion,.perch-paw),
 .pet-item-art[data-item-preview="peach"] .mail-companion { --pet-body:var(--pet-peach); --pet-outline:var(--pet-peach-edge); --pet-cloth:color-mix(in srgb,var(--pet-body) 55%,var(--pet-fabric)); --pet-cloth-edge:color-mix(in srgb,var(--pet-outline) 65%,var(--pet-fabric-edge)); }
-body[data-pet-palette="midnight"] .mail-companion,
+body[data-pet-palette="midnight"] :is(.mail-companion,.perch-paw),
 .pet-item-art[data-item-preview="midnight"] .mail-companion { --pet-body:var(--pet-night); --pet-outline:var(--pet-night-edge); --pet-cloth:color-mix(in srgb,var(--pet-body) 55%,var(--pet-fabric)); --pet-cloth-edge:color-mix(in srgb,var(--pet-outline) 65%,var(--pet-fabric-edge)); }
 .pet-theme-preview[data-theme-preview] .mail-companion { --pet-body:var(--preview-pet); --pet-outline:var(--preview-outline); }
 /* A fine material edge helps the cream silhouette on white, without a sticker

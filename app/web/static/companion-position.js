@@ -210,6 +210,7 @@
     return {version:1,x:g.spanX?Math.max(0,Math.min(1,(x-g.minX)/g.spanX)):0,y:g.spanY?Math.max(0,Math.min(1,(y-g.minY)/g.spanY)):0};
   };
   const restore=(animate=false)=>{
+    delete root.dataset.snapPreview;
     resetVisit();
     const from=orb.getBoundingClientRect();
     const fromPoses=poseNodes.map(n=>getComputedStyle(n).transform);
@@ -269,6 +270,7 @@
   const finish=commit=>{
     if(!drag)return;
     const previous=drag;drag=null;
+    delete root.dataset.snapPreview;
     document.body.classList.remove('companion-dragging');
     if(orb.hasPointerCapture(previous.id))orb.releasePointerCapture(previous.id);
     if(!previous.moved)return;
@@ -309,7 +311,17 @@
     if(!drag.moved) {
       drag.moved=true;undock();
     }
-    drag.position=place(drag.left+dx,drag.top+dy);
+    const g=geometry();
+    drag.position=place(drag.left+dx,drag.top+dy,g);
+    const distances=[drag.position.x*g.spanX,(1-drag.position.x)*g.spanX,drag.position.y*g.spanY,(1-drag.position.y)*g.spanY];
+    const nearest=Math.min(...distances);
+    if(nearest<=32) {
+      const edge=edges[distances.indexOf(nearest)],vertical=edge==='left'||edge==='right',b=orb.getBoundingClientRect();
+      root.dataset.snapPreview=edge;
+      contact.style.width=`${(vertical?3:36)/g.scale}px`;contact.style.height=`${(vertical?36:3)/g.scale}px`;
+      contact.style.left=`${(vertical?(edge==='left'?0:innerWidth-3):Math.max(8,Math.min(innerWidth-44,b.left+b.width/2-18)))/g.scale}px`;
+      contact.style.top=`${(vertical?Math.max(8,Math.min(innerHeight-44,b.top+b.height/2-18)):(edge==='top'?0:innerHeight-3))/g.scale}px`;
+    } else delete root.dataset.snapPreview;
     scheduleNotices();
   });
   orb.addEventListener('pointerup',event=>{if(event.pointerId===drag?.id)finish(true);});
