@@ -37,7 +37,7 @@
   const outfits = look => outfitSlots.map(slot=>look[slot]).filter(Boolean).join(' ') || look.accessory || '';
   const collectionFor = look => state?.collections?.find(set=>set.items.every(id=>Object.values(look).includes(id)))?.id || '';
   const collection = () => state?.collections?.find(set=>set.id===collectionId);
-  const shelfCapacity = () => dialog.clientWidth>860?9:dialog.clientWidth>680?6:4;
+  const shelfCapacity = () => { const width=dialog.getBoundingClientRect().width; return width>860?9:width>680?6:4; };
   let giftDraft = '', giftPreview = null, giftError = '', giftErrorKey = '', giftBusy = false;
   let giftPending = '', giftFileName = '', giftReadRevision = 0, giftOperation = '';
   let giftOutfitItems=[];
