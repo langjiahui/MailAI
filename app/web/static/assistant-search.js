@@ -130,9 +130,13 @@ function startSearchInAssistant() {
   function clearFilterFeedback(ownerDelivery){
     if(pendingDelivery!==ownerDelivery)pendingDelivery?.cancel();
     document.querySelector('#search-progress .assistant-filter-feedback')?.remove();
+    const bar=document.getElementById('assistant-filter-bar');
+    if(bar){const restore=document.getElementById('assistant-restore-mail-list');bar.hidden=!restore||restore.hidden;}
   }
   function showFilterFeedback(before){
     const host=document.getElementById('search-progress');
+    let bar=document.getElementById('assistant-filter-bar');
+    if(!bar&&host){bar=document.createElement('div');bar.id='assistant-filter-bar';bar.className='assistant-filter-bar';host.append(bar);}
     const chips=filterChips();
     const changed=chips.filter(chip=>!before.some(old=>old.field===chip.field && old.label===chip.label));
     const removed=before.filter(old=>!chips.some(chip=>chip.field===old.field));
@@ -141,7 +145,8 @@ function startSearchInAssistant() {
     note.className='assistant-filter-feedback';
     note.textContent=primary.length===1?t('appliedFilter').replace('{0}',primary[0].label):
       !changed.length && removed.length===1?t('removedFilter').replace('{0}',removed[0].label):t('updatedList');
-    host.append(note);
+    if(bar){bar.hidden=false;bar.prepend(note);}
+    else host?.append(note);
   }
   function showListView(view, projection, delivery){
     if(view.account!==owner()||bulkOperationActive)return;
@@ -282,7 +287,7 @@ function startSearchInAssistant() {
   }
   function idle(){
     if(!assistantController)document.querySelectorAll('[data-search-pending]').forEach(node=>delete node.dataset.searchPending);
-    document.querySelectorAll('[data-search-loop-action],[data-search-edit],[data-search-loop-clue],[data-search-loop-more],[data-search-loop-source],[data-search-loop-retry],.assistant-search-clue :is(input,select,button)').forEach(button=>{button.disabled=Boolean(assistantController||opening);});
+    document.querySelectorAll('[data-search-loop-action],[data-search-edit],[data-search-remove],[data-search-pick-sender],[data-search-pick-action],[data-search-followup],[data-search-switch-account],[data-search-loop-clue],[data-search-loop-more],[data-search-loop-source],[data-search-loop-retry],.assistant-search-clue :is(input,select,button)').forEach(button=>{button.disabled=Boolean(assistantController||opening);});
     for(const [id,node] of messages){
       node.querySelectorAll('[data-search-loop-source]').forEach(button=>{
         const busy=opening?.runId===id && opening.emailId===Number(button.dataset.searchLoopSource);
@@ -302,17 +307,54 @@ function startSearchInAssistant() {
     const labels={correspondent:t('correspondent'),sender:t('sender'),recipient:t('recipient'),subject:t('subject'),filename:t('filename'),after:t('after'),before:t('before'),state:t('state'),category:t('category'),mailbox:mailaiText('邮件范围')};
     const mailboxes={inbox:mailaiText('收件箱'),sent:mailaiText('已发送'),drafts:mailaiText('草稿'),trash:mailaiText('已删除'),spam:mailaiText('垃圾邮件'),quarantine:mailaiText('隔离区')};
     const states={unhandled:mailaiText('待处理'),reply:mailaiText('待回复'),waiting:mailaiText('等待反馈'),later:mailaiText('稍后处理'),done:mailaiText('已完成'),due:mailaiText('等待反馈已到期'),focus:mailaiText('重点邮件')};
+    const removeBtn=(field,text)=>`<button type="button" class="assistant-search-chip-remove" data-search-remove="${esc(field)}" data-search-remove-label="${esc(text)}" aria-label="${esc(t('removeCondition')+': '+text)}" title="${esc(t('removeCondition')+': '+text)}">×</button>`;
     const chips=(run.conditions || []).filter(c=>c.field!=='mailbox'||c.value!=='all').map(c=>{
       const value=c.field==='state' ? states[c.value] || c.value : c.field==='mailbox'?mailboxes[c.value] || c.value:c.value;
       const text=c.field==='has_attachment'?t('withAttachments'):c.field==='unread'?t('unread'):`${labels[c.field] || c.field}: ${value}`;
-      if(editable&&c.field==='sender')return `<button type="button" class="assistant-search-condition" data-search-edit="set_sender" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editSender'))}" title="${esc(t('editSender')+' · '+text)}"><span>${esc(text)}</span><span aria-hidden="true">✎</span></button>`;
+      if(editable&&c.field==='sender')return `<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_sender" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editSender'))}" title="${esc(t('editSender')+' · '+text)}"><span>${esc(text)}</span><span aria-hidden="true">✎</span></button>${removeBtn(c.field,text)}</span>`;
+      if(editable)return `<span class="assistant-search-chip" title="${esc(text)}"><span>${esc(text)}</span>${removeBtn(c.field,text)}</span>`;
       return `<span title="${esc(text)}">${esc(text)}</span>`;
     });
     if(run.keywords?.length){
       const text=`${t('keywordsLabel')}: ${run.keywords.join(' · ')}`;
-      chips.push(editable?`<button type="button" class="assistant-search-condition" data-search-edit="set_keywords" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editKeywords'))}" title="${esc(t('editKeywords')+' · '+text)}"><span>${esc(text)}</span><span aria-hidden="true">✎</span></button>`:`<span title="${esc(text)}">${esc(text)}</span>`);
+      chips.push(editable?`<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_keywords" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editKeywords'))}" title="${esc(t('editKeywords')+' · '+text)}"><span>${esc(text)}</span><span aria-hidden="true">✎</span></button>${removeBtn('keywords',text)}</span>`:`<span title="${esc(text)}">${esc(text)}</span>`);
     }
     return chips.join('');
+  }
+  function formatCountHeading(run){
+    const byField=Object.fromEntries((run.conditions||[]).map(item=>[item.field,item.value]));
+    const keys=Object.keys(byField).filter(k=>k!=='mailbox'||byField[k]!=='all');
+    if(byField.sender && keys.every(k=>k==='sender')){
+      return {simple:true, line:t('senderCount').replace('{sender}',byField.sender).replace('{count}',run.total_matches)};
+    }
+    const allowed=new Set(['after','before','mailbox','unread','has_attachment']);
+    if(keys.length && keys.every(k=>allowed.has(k)) && (!byField.mailbox || byField.mailbox==='inbox' || byField.mailbox==='all')){
+      const period=byField.after&&byField.before?(byField.after===byField.before?byField.after:t('periodRange').replace('{0}',byField.after).replace('{1}',byField.before)):
+        byField.after?t('periodSince').replace('{0}',byField.after):
+        byField.before?t('periodThrough').replace('{0}',byField.before):'';
+      const flagParts=[];
+      if(byField.unread)flagParts.push(t('flagUnread'));
+      if(byField.has_attachment)flagParts.push(t('flagAttachment'));
+      const flags=flagParts.length?t('flagsPrefix').replace('{flags}',flagParts.join(t('flagsJoin'))):'';
+      const inbox=byField.mailbox==='inbox';
+      const template=period?(inbox?'periodInboxCount':'periodCount'):(inbox?'inboxCount':'flagCount');
+      return {simple:false, line:t(template).replace('{period}',period).replace('{count}',run.total_matches).replace('{flags}',flags)};
+    }
+    return {simple:false, line:t('filteredCount').replace('{count}',run.total_matches)};
+  }
+  function syncBoundaryHtml(run){
+    return run.sync_earliest_date?`<small class="assistant-search-boundary">${esc(t('syncBoundary').replace('{0}',run.sync_earliest_date))}</small>`:'';
+  }
+  function quickFollowupsHtml(run, active){
+    if(!active || !Number.isInteger(run.total_matches) || run.total_matches<=0)return '';
+    const hasField=f=>(run.conditions||[]).some(c=>c.field===f);
+    const pills=[
+      `<button type="button" class="assistant-search-followup-chip" data-search-followup="summarize">${esc(t('followupSummarize'))}</button>`,
+      `<button type="button" class="assistant-search-followup-chip" data-search-followup="todos">${esc(t('followupTodos'))}</button>`,
+    ];
+    if(!hasField('unread'))pills.push(`<button type="button" class="assistant-search-followup-chip" data-search-followup="unread">${esc(t('followupUnread'))}</button>`);
+    else if(!hasField('has_attachment'))pills.push(`<button type="button" class="assistant-search-followup-chip" data-search-followup="attachment">${esc(t('followupAttachment'))}</button>`);
+    return `<div class="assistant-search-quick-followups">${pills.join('')}</div>`;
   }
   function clueVisibility(node,visible,trigger){
     const form=node.querySelector('.assistant-search-clue');if(!form)return;
@@ -357,6 +399,32 @@ function startSearchInAssistant() {
     node.querySelector('.assistant-search-result')?.remove();
     if(run.clarification)return;
     if(run.handoff){
+      if(run.account_summary){
+        if(run.status==='complete')node.querySelector('.assistant-answer')?.remove();
+        const items=run.account_summary.accounts || [];
+        const maxCount=Math.max(1, ...items.map(item=>item.count||0));
+        const rowsHtml=items.length?`<div class="assistant-search-ranking">${items.map((item,idx)=>{
+          const pct=item.count?Math.max(8, Math.round((item.count/maxCount)*100)):0;
+          return `<button type="button" class="assistant-search-rank-row" data-search-switch-account="${esc(item.account_id)}" title="${esc(item.user)}">
+            <span class="assistant-search-rank-index">${idx+1}</span>
+            <span class="assistant-search-rank-main"><b>${esc(item.user)}</b>${pct?`<i class="assistant-search-rank-bar" style="width:${pct}%"></i>`:''}</span>
+            <strong class="assistant-search-rank-count">${esc(t('rankingCount').replace('{0}',item.count))}</strong>
+          </button>`;
+        }).join('')}</div><small class="assistant-search-scope">${esc(t('accountSummaryHint'))}</small>`:'';
+        node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',`<section class="assistant-search-result ranking-only" aria-label="${esc(t('results'))}">
+          <header><b>${esc(t('accountSummaryHeading').replace('{0}',run.account_summary.total))}</b></header>
+          <div class="assistant-search-conditions">${summary(run,false)}</div>
+          ${rowsHtml}
+          <div class="assistant-search-actions">${canProject(run)?`<button type="button" data-search-list>${esc(t('showList'))}</button>`:''}<button type="button" data-search-open-advanced>${esc(t('openAdvanced'))}</button></div>
+        </section>`);
+        const advBtn=node.querySelector('[data-search-open-advanced]');
+        if(advBtn){
+          advBtn.disabled=!current(run)||run.status!=='complete';
+          advBtn.onclick=()=>{if(current(run))window.mailaiProductivity.openSearch(run.handoff.criteria,run.handoff.all_accounts);};
+        }
+        idle();
+        return;
+      }
       const section=document.createElement('section');
       section.className='assistant-search-result';
       const button=document.createElement('button');
@@ -378,20 +446,48 @@ function startSearchInAssistant() {
     const exact=Number.isInteger(run.total_matches);
     if(exact && run.status==='complete')node.querySelector('.assistant-answer')?.remove();
     const heading=found?t('found'):exact?t('matchCount').replace('{0}',run.total_matches):sources.length?t('candidates'):t('empty');
+    const active=id===latest && run.status==='complete';
+    if(run.presentation==='ranking' && run.status==='complete'){
+      const items=run.ranking || [];
+      const kind=run.ranking_kind || 'sender';
+      const headingKey=kind==='date'?'dateRankingHeading':kind==='category'?'categoryRankingHeading':'rankingHeading';
+      const hintKey=kind==='date'?'dateRankingHint':kind==='category'?'categoryRankingHint':'rankingHint';
+      const maxCount=Math.max(1, ...items.map(item=>item.count||0));
+      const rowsHtml=items.length?`<div class="assistant-search-ranking">${items.map((item,idx)=>{
+        const pct=Math.max(8, Math.round((item.count/maxCount)*100));
+        const action=item.pick_action !== undefined ? item.pick_action : 'set_sender';
+        const val=item.pick_value !== undefined ? item.pick_value : (item.addr || item.label);
+        const inner=`<span class="assistant-search-rank-index">${idx+1}</span>
+          <span class="assistant-search-rank-main"><b>${esc(item.label)}</b><i class="assistant-search-rank-bar" style="width:${pct}%"></i></span>
+          <strong class="assistant-search-rank-count">${esc(t('rankingCount').replace('{0}',item.count))}</strong>`;
+        if(!action || !val)return `<div class="assistant-search-rank-row is-static">${inner}</div>`;
+        const attrs=action==='set_sender'?`data-search-pick-sender="${esc(val)}"`:`data-search-pick-action="${esc(action)}" data-search-pick-value="${esc(val)}" data-search-pick-label="${esc(item.label)}"`;
+        return `<button type="button" class="assistant-search-rank-row" ${attrs} title="${esc(item.label+(item.addr&&item.addr!==item.label?' · '+item.addr:''))}">${inner}</button>`;
+      }).join('')}</div><small class="assistant-search-scope">${esc(t(hintKey))}</small>`:`<p class="assistant-search-open-error">${esc(t('rankingEmpty'))}</p>`;
+      node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',`<section class="assistant-search-result ranking-only" aria-label="${esc(t('results'))}">
+        <header><b>${esc(t(headingKey).replace('{0}',run.total_matches))}</b></header>
+        <div class="assistant-search-conditions">${summary(run,active)}</div>
+        ${syncBoundaryHtml(run)}
+        ${rowsHtml}
+        ${canProject(run)?`<button type="button" class="assistant-list-link" data-search-list>${esc(t('viewCount'))}</button>`:''}
+      </section>`);
+      idle();
+      return;
+    }
     if(run.presentation==='count' && run.status==='complete'){
-      const sender=run.conditions?.find(item=>item.field==='sender');
-      const simple=sender && run.conditions.every(item=>item.field==='sender'||(item.field==='mailbox' && item.value==='all'));
-      const line=simple?t('senderCount').replace('{sender}',sender.value):t('filteredCount');
-      node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',`<section class="assistant-search-result count-only"><header>${esc(line.replace('{count}',run.total_matches))}</header>
-        ${simple?'':`<div class="assistant-search-conditions">${summary(run,false)}</div>`}
-        <button type="button" class="assistant-list-link" data-search-list>${esc(t('viewCount'))}</button></section>`);
+      const {simple, line}=formatCountHeading(run);
+      node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',`<section class="assistant-search-result count-only"><header>${esc(line)}</header>
+        ${simple?'':`<div class="assistant-search-conditions">${summary(run,active)}</div>`}
+        ${syncBoundaryHtml(run)}
+        <button type="button" class="assistant-list-link" data-search-list>${esc(t('viewCount'))}</button>
+        ${quickFollowupsHtml(run,active)}</section>`);
+      idle();
       return;
     }
     const scope=exact?t(run.conditions?.some(condition=>condition.field==='mailbox' && condition.value!=='all')?'syncedScope':'normalScope'):t('localScope');
     const shown=found?[found]:sources;
     const expanded=Boolean(run.expanded)&&!found;
-    const active=id===latest && run.status==='complete';
-    const adjustment={relax_dates:'datesChanged',relax_keywords:'keywordsChanged',set_sender:'senderChanged',set_keywords:'clueChanged',undo:'undone'}[run.adjustment];
+    const adjustment={relax_dates:'datesChanged',relax_keywords:'keywordsChanged',set_sender:'senderChanged',set_keywords:'clueChanged',remove_condition:'conditionRemoved',undo:'undone'}[run.adjustment];
     const actions=(run.actions || []).filter(action=>action!=='undo').slice(0,2);
     const clueIsSender=!(run.conditions || []).some(condition=>condition.field==='sender');
     const sourceRows=shown.map((source,index)=>{
@@ -413,6 +509,7 @@ function startSearchInAssistant() {
       <header><b>${esc(heading)}</b>${sources.length&&!found&&!exact?`<small>${sources.length}</small>`:''}</header>
       <div class="assistant-search-conditions">${summary(run,active&&!found)}</div>
       <small class="assistant-search-scope">${esc(run.account_user)} · ${esc(scope)}</small>
+      ${syncBoundaryHtml(run)}
       ${run.status==='complete'&&(canProject(run)||sources.length)?`<button type="button" class="assistant-list-link" data-search-list>${esc(t(canProject(run)?'showList':'showReferences'))}</button>`:''}
       ${adjustment?`<small class="assistant-search-change" role="status">${esc(t(adjustment))}</small>`:''}
       ${run.excluded_count?`<small class="assistant-search-skipped">${esc(t('skipped').replace('{0}',run.excluded_count))}</small>`:''}
@@ -420,6 +517,7 @@ function startSearchInAssistant() {
       <div class="assistant-search-source-list">${sourceRows}</div>
       ${shown.length>3?`<button type="button" class="assistant-search-more" data-search-loop-more data-expanded="${expanded}" aria-expanded="${expanded}">${esc(disclosureLabel(run,expanded,shown.length-3))}</button>`:''}
       ${run.hasMore&&!found?`<button type="button" data-search-next-page ${run.loadingPage?'disabled aria-busy="true"':''}>${esc(t(run.loadingPage?'loadingMatches':'moreMatches'))}</button>`:''}
+      ${!found?quickFollowupsHtml(run,active):''}
       ${active?`<div class="assistant-search-controls">${found?`<button type="button" data-search-loop-action="resume">${esc(t('continue'))}</button>`:
       `<div class="assistant-search-actions">${actions.map(action=>`<button type="button" data-search-loop-action="${action}" title="${esc(action==='exclude_results'?t('wrongHint'):t(actionNames[action]))}">${esc(t(actionNames[action]))}</button>`).join('')}<button type="button" data-search-loop-clue aria-expanded="false" aria-controls="search-clue-${esc(run.id)}">${esc(t('clue'))}</button></div>
       <form id="search-clue-${esc(run.id)}" class="assistant-search-clue" hidden><label><span>${esc(t('clueType'))}</span><select aria-label="${esc(t('clueType'))}"><option value="set_sender" ${clueIsSender?'selected':''}>${esc(t('sender'))}</option><option value="set_keywords" ${clueIsSender?'':'selected'}>${esc(t('topicWord'))}</option></select></label><label><span class="assistant-search-clue-label">${esc(t(clueIsSender?'sender':'topicWord'))}</span><input maxlength="250" placeholder="${esc(t(clueIsSender?'senderPlaceholder':'keywordPlaceholder'))}" required></label><div><button type="submit">${esc(t('searchAgain'))}</button><button type="button" data-search-loop-cancel>${esc(t('cancel'))}</button></div></form>`}
@@ -452,7 +550,7 @@ function startSearchInAssistant() {
   function restore(node,meta,sources){const previous=latest;remember(node,meta,sources);if(previous&&previous!==latest)render(previous);}
   function begin(node,mode){pendingDelivery?.cancel();node._listViewKey=viewKey();failedNode=null;document.querySelectorAll('[data-search-loop-retry]').forEach(button=>button.remove());if(mode)node.dataset.searchPending='true';idle();}
   function failed(node){failedNode=node;node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',`<button type="button" class="assistant-search-inline-retry" data-search-loop-retry>${esc(t('retry'))}</button>`);}
-  function refine(run,action,value=''){
+  function refine(run,action,value='',label=''){
     if(!current(run)||assistantController||opening)return;
     if(action==='new'){
       resetAssistantConversation();assistantSearchMode=true;assistantPinnedScope=null;
@@ -460,7 +558,7 @@ function startSearchInAssistant() {
       const input=document.getElementById('assistant-input');input.value='';input.placeholder=t('newPlaceholder');
       window.resizeAssistantInput?.();input.focus();return;
     }
-    const question=action==='set_sender'?t('senderQuestion').replace('{0}',value):action==='set_keywords'?t('keywordQuestion').replace('{0}',value):t(actionNames[action]);
+    const question=action==='set_sender'?t('senderQuestion').replace('{0}',value):action==='set_keywords'?t('keywordQuestion').replace('{0}',value):action==='remove_condition'?t('removeQuestion').replace('{0}',label||value):action==='refine_filters'?(label||value):t(actionNames[action]);
     askAssistant(question,null,[],[],false,{searchMode:true,searchRequest:{search_run_id:run.id,search_action:action,search_value:value}});
   }
   async function mark(run,emailId){
@@ -585,6 +683,35 @@ function startSearchInAssistant() {
     }
     const edit=event.target.closest('[data-search-edit]');
     if(edit){if(!assistantController&&!opening)openClue(node,run,edit,edit.dataset.searchEdit);return;}
+    const remove=event.target.closest('[data-search-remove]');
+    if(remove){if(!assistantController&&!opening)refine(run,'remove_condition',remove.dataset.searchRemove,remove.dataset.searchRemoveLabel);return;}
+    const pickSender=event.target.closest('[data-search-pick-sender]');
+    if(pickSender){if(!assistantController&&!opening)refine(run,'set_sender',pickSender.dataset.searchPickSender);return;}
+    const pickAction=event.target.closest('[data-search-pick-action]');
+    if(pickAction){if(!assistantController&&!opening)refine(run,pickAction.dataset.searchPickAction,pickAction.dataset.searchPickValue,pickAction.dataset.searchPickLabel);return;}
+    const followup=event.target.closest('[data-search-followup]');
+    if(followup){
+      if(!current(run)||assistantController||opening)return;
+      const kind=followup.dataset.searchFollowup;
+      if(kind==='summarize')askAssistant(t('followupSummarize'),null,[],[],false,{searchMode:true,searchRequest:{search_run_id:run.id,search_action:'summarize_results'}});
+      else if(kind==='todos')askAssistant(t('followupTodos'),null,null,[],false,{});
+      else if(kind==='unread')refine(run,'refine_filters','',t('followupUnread'));
+      else if(kind==='attachment')refine(run,'refine_filters','',t('followupAttachment'));
+      return;
+    }
+    const switchAcc=event.target.closest('[data-search-switch-account]');
+    if(switchAcc){
+      const accountId=switchAcc.dataset.searchSwitchAccount;
+      if(accountId && typeof openAccountMailbox==='function'){
+        await openAccountMailbox(accountId,'inbox');
+        if(run.list_query){
+          currentFilter.search=run.list_query;
+          document.getElementById('global-search').value=run.list_query;
+          runGlobalSearch({type:'assistant'});
+        }
+      }
+      return;
+    }
     const source=event.target.closest('[data-search-loop-source],[data-email-id]');
     if(source){event.preventDefault();event.stopImmediatePropagation();openSource(run,Number(source.dataset.searchLoopSource || source.dataset.emailId));return;}
     if(event.target.closest('[data-search-loop-more]')){

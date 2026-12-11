@@ -22,11 +22,18 @@
 .start-actions .action-primary:hover { background:linear-gradient(145deg,#28654d,#1e4e3c); }
 .start-highlight { outline:3px solid #64ad8a; outline-offset:-3px; }
 .start-model { position:fixed; inset:0; z-index:1100; display:grid; place-items:center; padding:24px; background:#071b1466; backdrop-filter:blur(10px); }
-.start-model-panel { width:min(1040px,calc(100vw / var(--fz,1) - 48px)); min-width:0; max-width:100%; max-height:calc(calc(100dvh / var(--fz,1)) - 48px); overflow:auto; padding:28px; border:1px solid var(--border); border-radius:22px; background:var(--glass,#fff); color:var(--text); }
-.start-model-panel h2 { margin:8px 0; }
+.start-model-panel { display:flex; flex-direction:column; width:min(1040px,calc(100vw / var(--fz,1) - 48px)); min-width:0; max-width:100%; max-height:calc(calc(100dvh / var(--fz,1)) - 48px); overflow:hidden; padding:0; border:1px solid var(--border); border-radius:22px; background:var(--glass,#fff); color:var(--text); }
+.start-model-head { flex:none; padding:22px 28px 12px; }
+.start-model-body { flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; padding:4px 28px 16px; }
+.start-model-footer { flex:none; padding:14px 28px 20px; border-top:1px solid var(--desk-line,var(--border)); background:var(--desk-surface,var(--surface,#fff)); }
+.start-model-footer .start-actions { margin-top:0; }
+.start-model-panel h2 { margin:6px 0 4px; }
 .start-model-panel p { color:var(--muted); line-height:1.7; font-size:13px; }
+.start-model-head p { margin:0; }
+.start-model-privacy { margin:12px 0 0; }
 /* Result states are independent of the decorative theme and glass opacity. */
-#start-model-result { display:flex; align-items:flex-start; gap:11px; margin:16px 0; padding:14px 16px; border:1px solid var(--border); border-radius:12px; color:var(--text); background:var(--surface,#fff); scroll-margin:16px; }
+#start-model-result { display:flex; align-items:flex-start; gap:11px; margin:0 0 12px; padding:12px 14px; border:1px solid var(--border); border-radius:12px; color:var(--text); background:var(--surface,#fff); scroll-margin:16px; }
+#start-model-result[data-state="idle"] { display:none; }
 #start-model-result>div { min-width:0; }
 #start-model-result .start-model-result-icon { flex:none; display:grid; place-items:center; width:23px; height:23px; border:1.5px solid currentColor; border-radius:50%; font-size:15px; font-weight:800; line-height:1; }
 #start-model-result strong { display:block; font-size:14px; line-height:23px; }
@@ -58,7 +65,7 @@ html[data-theme="dark"] .onboarding-overlay { background:rgba(3,7,5,.78); }
 html[data-theme="dark"] .onboarding-manage { color:#d7e1db; background:#19211c; border-color:rgba(180,210,194,.12); }
 html[data-theme="dark"] .onboarding-step { color:#72b995; }
 html[data-theme="dark"] .start-actions .btn-ghost { color:#cbd6d0 !important; background:#19211c !important; border-color:rgba(180,210,194,.12) !important; }
-@media(max-width:600px) { .start-model-panel { padding:18px; } .start-card { left:12px; bottom:12px; max-width:calc(calc(100vw / var(--fz,1)) - 24px); } }
+@media(max-width:600px) { .start-model-head { padding:16px 18px 10px; } .start-model-body { padding:4px 18px 14px; } .start-model-footer { padding:12px 18px 16px; } .start-card { left:12px; bottom:12px; max-width:calc(calc(100vw / var(--fz,1)) - 24px); } }
 
 /* First-use guidance follows the same semantic palette as the workspace. */
 html[data-theme] body :is(.start-card,.start-model-panel,.start-assistant,.onboarding-card) {
@@ -107,15 +114,8 @@ body:not(.assistant-visible,.compose-open,.mobile-nav-open):has(
 .start-model-panel #model-config-form { padding:20px; }
 .start-model-panel .connection-card-head { margin-bottom:14px; }
 .start-model-panel #model-config-form .model-service-fields { margin-top:20px; }
-.start-model-panel>.start-actions {
-  position:sticky; bottom:-28px; z-index:2;
-  margin:14px -28px -28px; padding:14px 28px;
-  border-top:1px solid var(--desk-line,var(--border));
-  background:var(--desk-surface,var(--surface,#fff));
-}
 @media(max-width:600px) {
   .start-model { padding:12px; }
   .start-model-panel { width:calc(100vw / var(--fz,1) - 24px); max-height:calc(100dvh / var(--fz,1) - 24px); }
   .start-model-panel #model-config-form { padding:16px; }
-  .start-model-panel>.start-actions { bottom:-18px; margin-inline:-18px; margin-bottom:-18px; padding:12px 18px; }
 }

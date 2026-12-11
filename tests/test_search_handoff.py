@@ -96,9 +96,20 @@ def main():
             # Explicit field restrictions win over an incorrect model guess.
             with patch.object(mail_assistant.client,'chat_completion',return_value=model_plan({'sender':'其他人','keywords':['合同']})):
                 assert [r['id'] for r in mail_assistant._search_sources('发件人是方君 合同')] == [first]
-            for bad in ({'sql':'DROP TABLE emails'},{'after':'tomorrow'},{'mailbox':'unknown'},{'unread':'yes'},{'keywords':['合同',12]}):
+            for bad in ({'sql':'DROP TABLE emails'},{'after':'tomorrow'},{'mailbox':'unknown'},{'unread':'yes'},{'inherit_previous':'yes'},{'keywords':['合同',12]}):
                 with patch.object(mail_assistant.client,'chat_completion',return_value=model_plan(bad)):
                     assert mail_assistant._ai_search_plan('合同') is None,bad
+            # Pure structured JSON from _ai_search_plan runs exact SQL counting & list projection.
+            with patch.object(mail_assistant.client,'chat_completion',return_value=model_plan({
+                    'mailbox':'inbox','after':'2026-10-01','before':'2026-10-15','keywords':[],'inherit_previous':False})):
+                planned = mail_assistant._search_result('最近半个月收件箱里多了几封新邮件')
+                assert planned['snapshot']['total_matches'] == 2
+                assert planned['snapshot']['presentation'] == 'count'
+                assert not planned['snapshot']['criteria']['terms']
+            with patch.object(mail_assistant.client,'chat_completion',return_value=model_plan({
+                    'mailbox':'sent','recipient':'方君','keywords':[],'inherit_previous':False})):
+                handoff = mail_assistant._search_result('最近给方君发过啥信')
+                assert handoff['snapshot']['handoff']['criteria']['mailbox'] == 'sent'
             with patch.object(mail_assistant.client,'chat_completion',return_value=model_plan({'sender':"x' OR 1=1 --",'keywords':['合同']})):
                 assert mail_assistant._search_sources('找一个人发的合同') == []
             assert db.get_email(first)['subject']=='合同交期确认'

@@ -139,6 +139,16 @@ def main():
     for wording in ('本周发的','只看本周寄来的','看看这周收到的','本星期发送过的','这礼拜发过来的呢'):
         assert expand_natural_query(wording,today=date(2026,12,1))=='after:2026-11-30 before:2026-12-01',wording
     for wording, expected in [
+        ('本周收到几封邮件','in:inbox after:2026-11-30 before:2026-12-01'),
+        ('本周一共收到几封邮件','in:inbox after:2026-11-30 before:2026-12-01'),
+        ('本周总共收到多少封带附件的邮件','in:inbox after:2026-11-30 before:2026-12-01 has:attachment'),
+        ('本周新收到几封邮件','in:inbox after:2026-11-30 before:2026-12-01'),
+        ('本周有几封邮件','after:2026-11-30 before:2026-12-01'),
+        ('本周有几封未读邮件','after:2026-11-30 before:2026-12-01 is:unread'),
+        ('本周有哪些邮件','after:2026-11-30 before:2026-12-01'),
+        ('本周收件箱有几封邮件','in:inbox after:2026-11-30 before:2026-12-01'),
+        ('收件箱本周收到几封邮件','in:inbox after:2026-11-30 before:2026-12-01'),
+        ('收件箱里本周有几封邮件','in:inbox after:2026-11-30 before:2026-12-01'),
         ('从11月23号到30号之间发来的','after:2026-11-23 before:2026-11-30'),
         ('2026-11-23 至 2026-11-30 发的','after:2026-11-23 before:2026-11-30'),
         ('截至11月29日收到的','before:2026-11-29'),('11月23日以来发的','after:2026-11-23'),

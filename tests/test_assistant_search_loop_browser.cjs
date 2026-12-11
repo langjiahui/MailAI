@@ -258,19 +258,33 @@ const {chromium,webkit}=require('playwright');
   await page.evaluate(()=>loadAssistantConversation(assistantConversationId));
   assert.equal(await input.inputValue(),manual,'Opening history does not change mailbox filters');
   assert.match(await last().locator('.assistant-search-conditions').innerText(),/检索同事/);
-  // Count, list and aggregate use the same scope but only list requests deliver.
-  const oldQuery=await input.inputValue();
+  // Count and list requests deliver filters to the mail list; aggregate summaries keep the scope.
   await askInPanel('检索同事一共发了多少封邮件');
   assert.match(await last().innerText(),/发了 40 封/);
   assert.equal(await last().locator('[data-search-source-details]').count(),0);
-  assert.equal(await input.inputValue(),oldQuery);
-  await last().locator('[data-search-list]').click();await ready();
   await page.waitForFunction(()=>mailSearchState.phase==='done' && searchResults?.length===40);
+  assert.match(await input.inputValue(),/检索同事/);
   const summaryQuery=await input.inputValue();
   await askInPanel('这些邮件主要讲什么');
   assert.match(await page.locator('.assistant-message.bot').last().innerText(),/共 40 封，已读取 40 封/);
   assert.equal(await input.inputValue(),summaryQuery);
   assert.equal(await page.locator('#email-list .email-item').count(),40);
+  await askInPanel('本周收到几封邮件');
+  assert.match(await last().innerText(),/收件箱共收到 \d+ 封已同步邮件/);
+  assert.match(await input.inputValue(),/邮件范围是收件箱/);
+  assert.match(await input.inputValue(),/开始日期是/);
+  assert.equal(await last().locator('[data-search-edit="set_keywords"]').count(),0);
+  // Removable condition chip removes a single filter in one click.
+  await last().locator('[data-search-remove="after"]').click();await ready();
+  assert.equal(await last().locator('[data-search-remove="after"]').count(),0);
+  // Top-sender ranking card lets the user click any sender to filter the mail list.
+  await askInPanel('谁给我发邮件最多');
+  await last().locator('.assistant-search-ranking [data-search-pick-sender]').first().waitFor();
+  await last().locator('.assistant-search-ranking [data-search-pick-sender]').first().click();await ready();
+  assert.match(await last().locator('[data-search-edit="set_sender"]').innerText(),/发件人:/);
+  // Quick follow-up chips appear on active exact results and compact restore bar sits inline.
+  assert(await last().locator('[data-search-followup="summarize"]').isVisible());
+  assert(await page.locator('#assistant-filter-bar #assistant-restore-mail-list').isVisible());
 
   // Supersede a handoff after the bird releases the letter.
   await page.emulateMedia({reducedMotion:'no-preference'});
