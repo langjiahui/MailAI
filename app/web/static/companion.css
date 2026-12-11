@@ -28,11 +28,15 @@ html[data-theme="dark"] .compose-edge-tools .compose-ai-main.compose-perch .comp
 .compose-perch-art .mail-companion :is(.companion-foot-left,.companion-foot-right,.companion-tail) { display:none; }
 .compose-perch-art .companion-bag,.compose-perch-art .companion-shadow,
 .compose-perch-art .companion-arm-left,.compose-perch-art .companion-wave { display:none; }
-.perch-paw { position:absolute; bottom:-4px; width:13px; height:9px; background:#b5ddc5; border:1.5px solid #649f80; border-radius:6px; box-shadow:0 2px 2px #254b3a18; }
-.perch-paw-left { left:10px; } .perch-paw-right { right:10px; }
-.compose-edge-tools .perch-paw { width:11px; height:7px; border-radius:50%; }
-.compose-edge-tools .perch-paw-left { left:17px; }
-.compose-edge-tools .perch-paw-right { right:17px; }
+.perch-paw { position:absolute; bottom:-4px; width:15px; height:9px; background:transparent; border:0; border-radius:0; box-shadow:none; pointer-events:none; }
+.perch-claw-svg { display:block; width:100%; height:100%; overflow:visible; filter:drop-shadow(0 1.2px 1.2px #1c3b2d22); }
+.perch-claw-fish { display:none; }
+body[data-pet-style="ranger"] .perch-claw-bird { display:none; }
+body[data-pet-style="ranger"] .perch-claw-fish { display:inline; }
+.perch-paw-left { left:9px; } .perch-paw-right { right:9px; }
+.compose-edge-tools .perch-paw { width:14px; height:8px; bottom:-3px; border-radius:0; }
+.compose-edge-tools .perch-paw-left { left:16px; }
+.compose-edge-tools .perch-paw-right { right:16px; }
 .compose-ai-tools .compose-perch:hover,.compose-ai-tools .compose-perch.active { background:#dcefe4; color:#245a43; border-color:#498468; box-shadow:0 4px 14px #254b3a16; }
 .compose-ai-tools .compose-perch:hover small,.compose-ai-tools .compose-perch.active small { color:#46765f; }
 .compose-perch:hover .mail-companion,.compose-perch:focus-visible .mail-companion { animation:none; transform:none; }
@@ -170,9 +174,11 @@ body[data-pet-style="ranger"] .companion-dock-tail { transform-origin:calc(56px 
 .mail-assistant[data-pet-dock="top"]:where(:not([data-pet-visit="out"])) #assistant-orb { --dock-look-x:-1px; --dock-look-y:2px; }
 body.companion-dragging #assistant-orb :is(.companion-figure,.companion-torso) { transform:none!important; }
 .mail-assistant .companion-gaze { transform:translate(calc(var(--look-x,0px) + var(--dock-look-x,0px)),calc(var(--look-y,0px) + var(--dock-look-y,0px))); }
-.companion-edge-contact { display:none; position:fixed; pointer-events:none; border-radius:50%; background:var(--pet-outline,#729ab7); opacity:.28; }
+.mail-assistant :is(.growth-visor,[data-outfit-piece$="_frames"]) { translate:calc(var(--outfit-face-x) + (var(--look-x,0px) + var(--dock-look-x,0px)) * .38) calc(var(--outfit-face-y) + (var(--look-y,0px) + var(--dock-look-y,0px)) * .32); }
+.companion-edge-contact { display:none; position:fixed; pointer-events:none; border-radius:999px; background:var(--pet-outline,#729ab7); opacity:.34; box-shadow:0 0 6px color-mix(in srgb,var(--pet-outline,#729ab7) 45%,transparent); }
 .mail-assistant[data-pet-dock]:where(:not([data-pet-visit="out"])) .companion-edge-contact { display:block; }
-body.assistant-visible .companion-edge-contact,body.companion-dragging .companion-edge-contact { display:none; }
+body.companion-dragging .mail-assistant[data-snap-preview] .companion-edge-contact { display:block; opacity:.55; background:var(--desk-accent,#467f62); box-shadow:0 0 10px color-mix(in srgb,var(--desk-accent,#467f62) 55%,transparent); }
+body.assistant-visible .companion-edge-contact,body.companion-dragging .mail-assistant:not([data-snap-preview]) .companion-edge-contact { display:none; }
 .companion-still .mail-assistant :is(.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail) { transition:none; }
 @media(prefers-reduced-motion:reduce) {
   .mail-assistant :is(.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail) { transition:none; }

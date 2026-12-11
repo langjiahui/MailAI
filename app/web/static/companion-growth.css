@@ -143,7 +143,7 @@ body[data-pet-effect="lightning"] .growth-lightning { display:block; }
 .pet-item-art[data-item-preview="berry"] .growth-berry { display:block; }
 .pet-pending { display:flex; align-items:center; gap:12px; justify-content:space-between; padding:12px 14px; margin-bottom:14px; border:1px solid var(--pet-line); border-radius:12px; background:var(--pet-tint); font-size:11px; line-height:1.7; }
 .pet-pending button { flex:none; color:var(--pet-accent); background:var(--pet-paper); border:1px solid var(--pet-line); border-radius:8px; padding:7px 10px; font-size:11px; }
-.pet-milestone { margin:0 0 14px; padding:12px 14px; background:var(--pet-tint); border-left:3px solid var(--pet-accent); border-radius:8px; font-size:12px; line-height:1.7; }
+.pet-milestone { margin:0; padding:4px 10px; background:var(--pet-tint); border:0; border-radius:999px; font-size:11px; line-height:1.45; color:var(--pet-accent); }
 .pet-purchase-title { margin-top:24px; }
 .pet-history article>div { display:flex; flex-direction:column; gap:5px; }
 .pet-history article>div b { font-size:12px; font-weight:600; }
@@ -230,27 +230,27 @@ body[data-pet-palette]:not([data-pet-palette="mint"]) .mail-companion:not(.pet-p
 .pet-item-art[data-item-preview="berry"] .pet-berry-float,
 .pet-item-art:is([data-item-preview="sky"],[data-item-preview="peach"],[data-item-preview="midnight"]) .pet-palette-shine { animation-name:var(--pet-clip); }
 @keyframes pet-feather-left {
-  0%,100% { transform:rotate(-2deg) scaleX(.96); }
-  8% { transform:rotate(-13deg) scaleX(1); }
-  17% { transform:rotate(20deg) scaleX(.78); }
-  25% { transform:rotate(-16deg) scaleX(1.02); }
-  34% { transform:rotate(12deg) scaleX(.87); }
-  43% { transform:rotate(-5deg) scaleX(.98); }
-  55%,85% { transform:rotate(-2deg) scaleX(.96); }
+  0%,100% { transform:rotate(-10deg) scale(.7,.76); }
+  9% { transform:rotate(-15deg) scale(.94,.96); }
+  18% { transform:rotate(18deg) scale(.8,.98); }
+  27% { transform:rotate(-15deg) scale(1.02,1); }
+  36% { transform:rotate(11deg) scale(.88,.97); }
+  46% { transform:rotate(-6deg) scale(.92,.95); }
+  68%,88% { transform:rotate(-10deg) scale(.7,.76); }
 }
 @keyframes pet-feather-right {
-  0%,100% { transform:rotate(-2deg) scaleX(.96); }
-  8% { transform:rotate(-13deg) scaleX(1); }
-  17% { transform:rotate(20deg) scaleX(.78); }
-  25% { transform:rotate(-16deg) scaleX(1.02); }
-  34% { transform:rotate(12deg) scaleX(.87); }
-  43% { transform:rotate(-5deg) scaleX(.98); }
-  55%,85% { transform:rotate(-2deg) scaleX(.96); }
+  0%,100% { transform:rotate(-10deg) scale(.7,.76); }
+  9% { transform:rotate(-15deg) scale(.94,.96); }
+  18% { transform:rotate(18deg) scale(.8,.98); }
+  27% { transform:rotate(-15deg) scale(1.02,1); }
+  36% { transform:rotate(11deg) scale(.88,.97); }
+  46% { transform:rotate(-6deg) scale(.92,.95); }
+  68%,88% { transform:rotate(-10deg) scale(.7,.76); }
 }
 @keyframes pet-feather-follow { 0%,55%,100% { transform:rotate(0); } 10% { transform:rotate(5deg); } 20% { transform:rotate(-11deg) scaleY(.92); } 29% { transform:rotate(8deg); } 38% { transform:rotate(-6deg); } 47% { transform:rotate(2deg); } }
-@keyframes pet-mech-left { 0%,100% { transform:rotate(-80deg); } 9% { transform:rotate(-82deg); } 32%,46% { transform:rotate(3deg); } 76% { transform:rotate(-72deg); } 90% { transform:rotate(-81deg); } }
-@keyframes pet-mech-right { 0%,100% { transform:rotate(-80deg); } 9% { transform:rotate(-82deg); } 32%,46% { transform:rotate(3deg); } 76% { transform:rotate(-72deg); } 90% { transform:rotate(-81deg); } }
-@keyframes pet-panel-deploy { 0%,100% { transform:rotate(-12deg); } 14% { transform:rotate(-12deg); } 39%,49% { transform:rotate(3deg); } 80% { transform:rotate(-10deg); } 94% { transform:rotate(-12deg); } }
+@keyframes pet-mech-left { 0%,100% { transform:rotate(-10deg) scale(.66,.72); } 10% { transform:rotate(-16deg) scale(.76,.8); } 32%,48% { transform:rotate(3deg) scale(1,1); } 76% { transform:rotate(-14deg) scale(.76,.8); } 90% { transform:rotate(-10deg) scale(.66,.72); } }
+@keyframes pet-mech-right { 0%,100% { transform:rotate(-10deg) scale(.66,.72); } 10% { transform:rotate(-16deg) scale(.76,.8); } 32%,48% { transform:rotate(3deg) scale(1,1); } 76% { transform:rotate(-14deg) scale(.76,.8); } 90% { transform:rotate(-10deg) scale(.66,.72); } }
+@keyframes pet-panel-deploy { 0%,100% { transform:rotate(-8deg); } 14% { transform:rotate(-11deg); } 36%,50% { transform:rotate(3deg); } 80% { transform:rotate(-9deg); } 94% { transform:rotate(-8deg); } }
 @keyframes pet-mech-primary { 0%,100% { transform:rotate(-5deg); } 19% { transform:rotate(-5deg); } 43%,50% { transform:rotate(5deg); } 72% { transform:rotate(-4deg); } 91% { transform:rotate(-5deg); } }
 @keyframes pet-mech-secondary { 0%,100% { transform:rotate(8deg); } 15% { transform:rotate(8deg); } 38%,48% { transform:rotate(-3deg); } 75% { transform:rotate(7deg); } 92% { transform:rotate(8deg); } }
 @keyframes pet-mech-coverts { 0%,100% { transform:rotate(12deg); } 12% { transform:rotate(12deg); } 34%,47% { transform:rotate(-8deg); } 78% { transform:rotate(11deg); } 94% { transform:rotate(12deg); } }
@@ -524,13 +524,14 @@ body,.mail-companion[data-evolution-stage] {
   --evo-peng:none; --evo-peng-scale:.65; --evo-star:none; --evo-fish-width:1;
   --fin-baby:block; --fin-growing:none; --fin-flowing:none; --fin-feather:none;
   --fin-bud:block; --fin-fan:none; --fin-tip:none; --fin-dorsal-scale:.65;
+  --evo-hat-plume:none;
 }
 body[data-pet-stage="2"],.mail-companion[data-evolution-stage="2"] { --evo-first:block; --evo-tuft-scale:.65; --evo-fish-fin:block; }
 body[data-pet-stage="3"],.mail-companion[data-evolution-stage="3"] { --evo-sail:block; --evo-first:block; --evo-fish-fin:block; --evo-tail-bud:block; --evo-fish-width:1.04; }
-body[data-pet-stage="4"],.mail-companion[data-evolution-stage="4"] { --evo-sail:block; --evo-wing-grown:block; --evo-wing-size:.66; --evo-first:block; --evo-second:block; --evo-tail-bud:block; --evo-fish-fin:block; --evo-peng:block; --evo-fish-width:1.04; }
-body[data-pet-stage="5"],.mail-companion[data-evolution-stage="5"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-tail-long:block; --evo-wing-young:none; --evo-wing-grown:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:.85; --evo-fish-width:1.04; }
-body[data-pet-stage="6"],.mail-companion[data-evolution-stage="6"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-third:block; --evo-tail-long:block; --evo-wing-young:none; --evo-wing-grown:block; --evo-gold:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:1; --evo-fish-width:1.04; }
-body[data-pet-stage="7"],.mail-companion[data-evolution-stage="7"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-third:block; --evo-tail-long:block; --evo-tail-curl:block; --evo-wing-size:1; --evo-wing-young:none; --evo-wing-grown:block; --evo-gold:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:1; --evo-star:block; --evo-fish-width:1.07; }
+body[data-pet-stage="4"],.mail-companion[data-evolution-stage="4"] { --evo-sail:block; --evo-wing-grown:block; --evo-wing-size:.66; --evo-first:block; --evo-second:block; --evo-tail-bud:block; --evo-fish-fin:block; --evo-peng:block; --evo-fish-width:1.04; --evo-hat-plume:block; }
+body[data-pet-stage="5"],.mail-companion[data-evolution-stage="5"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-tail-long:block; --evo-wing-young:none; --evo-wing-grown:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:.85; --evo-fish-width:1.04; --evo-hat-plume:block; }
+body[data-pet-stage="6"],.mail-companion[data-evolution-stage="6"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-third:block; --evo-tail-long:block; --evo-wing-young:none; --evo-wing-grown:block; --evo-gold:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:1; --evo-fish-width:1.04; --evo-hat-plume:block; }
+body[data-pet-stage="7"],.mail-companion[data-evolution-stage="7"] { --evo-fish-fin:block; --evo-sail:block; --fin-dorsal-scale:1; --evo-first:block; --evo-second:block; --evo-third:block; --evo-tail-long:block; --evo-tail-curl:block; --evo-wing-size:1; --evo-wing-young:none; --evo-wing-grown:block; --evo-gold:block; --evo-fish-mature:block; --evo-fish-young:none; --evo-peng:block; --evo-peng-scale:1; --evo-star:block; --evo-fish-width:1.07; --evo-hat-plume:block; }
 body[data-pet-stage="2"],.mail-companion[data-evolution-stage="2"] { --fin-baby:none; --fin-growing:block; }
 body[data-pet-stage="3"],.mail-companion[data-evolution-stage="3"] { --fin-baby:none; --fin-flowing:block; --fin-dorsal-scale:.85; }
 body[data-pet-stage="4"],.mail-companion[data-evolution-stage="4"] { --fin-baby:none; --fin-flowing:block; --fin-dorsal-scale:1; --evo-peng-scale:.86; }
@@ -583,7 +584,9 @@ body[data-pet-style="ranger"] .mail-companion:not([data-style-preview] .mail-com
 .growth-star-crest,[data-outfit-piece="linen_beret"] { transform-origin:55px 30px; translate:var(--outfit-head-x) var(--outfit-head-y); }
 .growth-star-crest { scale:.89; }
 [data-outfit-piece="linen_beret"] { rotate:-5deg; scale:.94; }
-:is(.growth-visor,[data-outfit-piece$="_frames"]) { translate:var(--outfit-face-x) var(--outfit-face-y); }
+.evolution-hat-plumes { display:none; }
+:is(.growth-visor,[data-outfit-piece$="_frames"]) { translate:calc(var(--outfit-face-x) + var(--look-x,0px) * .38) calc(var(--outfit-face-y) + var(--look-y,0px) * .32); transition:translate .16s ease-out; }
+.companion-still :is(.growth-visor,[data-outfit-piece$="_frames"]),.companion-paused :is(.growth-visor,[data-outfit-piece$="_frames"]) { translate:var(--outfit-face-x) var(--outfit-face-y); }
 .growth-visor { scale:.94; transform-origin:55px 54px; }
 :is(.growth-scarf,.growth-jacket,.growth-armor,.growth-postbag,[data-outfit-piece="raincoat"],[data-outfit-piece="canvas_bag"],[data-outfit-piece="field_case"],[data-outfit-piece="ribbon"],[data-outfit-piece="pendant"]) {
   transform-origin:55px 76px; transform:translate(var(--outfit-body-x),var(--outfit-body-y)) scaleX(var(--outfit-body-scale));
@@ -607,7 +610,6 @@ body:is([data-pet-outfits~="satchel"],:not([data-pet-outfits])[data-pet-accessor
 .evolution-wing-grown { transform:scale(var(--evo-wing-size)); transform-origin:35px 73px; }
 
 .evolution-fish-body { transform:scaleX(var(--evo-fish-width)); transform-origin:56px 75px; }
-.compose-perch-art .perch-paw { background:#B9D9EE; border-color:#92B5CC; border-radius:50%; }
 
 .companion-gaze { translate:var(--outfit-face-x) var(--outfit-face-y); }
 

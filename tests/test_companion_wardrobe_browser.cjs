@@ -33,6 +33,8 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    assert.equal(await dialog.locator('.pet-settings-style').count(),2);
    for(const width of [1280,390]) {
     await page.setViewportSize({width,height:580});
+    // Wait for ResizeObserver and the resulting shelf render before retaining a target.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const chooser=dialog.locator('.pet-settings-style').last();
     await chooser.scrollIntoViewIfNeeded();
     const layout=await chooser.evaluate(button=>{

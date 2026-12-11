@@ -1,4 +1,5 @@
 """Unit & API tests for standalone manual todos, snooze presets, and weekly/monthly recurrence."""
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 import sys
@@ -13,33 +14,64 @@ from app import config, credential_store, db, mail_calendar, periodic_briefing, 
 from app.web import server  # noqa: E402
 
 
-def _setup_fixture(tmp_dir: Path):
-    db_path = tmp_dir / "todo_interactions.db"
-    raw_dir = tmp_dir / "raw"
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    credential_store.load = lambda key: "fixture"
-    credential_store.available = lambda: True
-    config.MAILAI_HOME = str(tmp_dir)
-    config.DB_PATH = str(db_path)
-    config.RAW_DIR = str(raw_dir)
-    config.IMAP_USER = "owner@example.test"
-    acc_key = system_settings._account_key("imap.example.test", "owner@example.test")
-    config.ACCOUNT_ID = acc_key
-    system_settings._save_registry({
-        "accounts": {
-            acc_key: {
-                "id": acc_key,
-                "user": "owner@example.test",
-                "host": "imap.example.test",
-                "db_path": str(db_path),
-                "raw_dir": str(raw_dir),
-                "visible": True,
-            }
-        },
-        "last_account": acc_key,
-    })
-    db.init_db()
-    return acc_key
+@contextmanager
+def _setup_fixture():
+    with tempfile.TemporaryDirectory() as td:
+        tmp_dir = Path(td)
+        db_path = tmp_dir / "todo_interactions.db"
+        raw_dir = tmp_dir / "raw"
+        accounts_dir = tmp_dir / "accounts"
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        accounts_dir.mkdir(parents=True, exist_ok=True)
+        has_account_id = hasattr(config, "ACCOUNT_ID")
+        saved_cfg = (
+            config.DATA_DIR, config.DB_PATH, config.RAW_DIR,
+            config.IMAP_USER, getattr(config, "ACCOUNT_ID", None),
+        )
+        saved_sys = (
+            system_settings.ENV_PATH, system_settings.REGISTRY_PATH, system_settings.ACCOUNTS_DIR,
+        )
+        saved_cred = (credential_store.load, credential_store.available)
+        try:
+            credential_store.load = lambda key: "fixture"
+            credential_store.available = lambda: True
+            config.DATA_DIR = str(tmp_dir)
+            config.DB_PATH = str(db_path)
+            config.RAW_DIR = str(raw_dir)
+            config.IMAP_USER = "owner@example.test"
+            system_settings.ENV_PATH = str(tmp_dir / ".env")
+            system_settings.REGISTRY_PATH = str(tmp_dir / "account_registry.json")
+            system_settings.ACCOUNTS_DIR = str(accounts_dir)
+            acc_key = system_settings._account_key("imap.example.test", "owner@example.test")
+            config.ACCOUNT_ID = acc_key
+            system_settings._save_registry({
+                "accounts": {
+                    acc_key: {
+                        "id": acc_key,
+                        "user": "owner@example.test",
+                        "host": "imap.example.test",
+                        "db_path": str(db_path),
+                        "raw_dir": str(raw_dir),
+                        "visible": True,
+                    }
+                },
+                "last_account": acc_key,
+            })
+            db.init_db()
+            yield tmp_dir, acc_key
+        finally:
+            (
+                config.DATA_DIR, config.DB_PATH, config.RAW_DIR,
+                config.IMAP_USER, old_acc_id,
+            ) = saved_cfg
+            if has_account_id:
+                config.ACCOUNT_ID = old_acc_id
+            elif hasattr(config, "ACCOUNT_ID"):
+                delattr(config, "ACCOUNT_ID")
+            (
+                system_settings.ENV_PATH, system_settings.REGISTRY_PATH, system_settings.ACCOUNTS_DIR,
+            ) = saved_sys
+            credential_store.load, credential_store.available = saved_cred
 
 
 def _client(account_id: str):
@@ -51,8 +83,7 @@ def _client(account_id: str):
 
 
 def test_manual_create_and_validation():
-    with tempfile.TemporaryDirectory() as td:
-        acc_key = _setup_fixture(Path(td))
+    with _setup_fixture() as (_, acc_key):
         client = _client(acc_key)
 
         # Empty title rejected
@@ -105,8 +136,7 @@ def test_manual_create_and_validation():
 
 
 def test_snooze_presets_and_reminder_shift():
-    with tempfile.TemporaryDirectory() as td:
-        acc_key = _setup_fixture(Path(td))
+    with _setup_fixture() as (_, acc_key):
         client = _client(acc_key)
 
         future_rem = (datetime.now() + timedelta(days=2)).replace(hour=10, minute=30, second=0, microsecond=0).isoformat(timespec="seconds")
@@ -145,8 +175,7 @@ def test_snooze_presets_and_reminder_shift():
 
 
 def test_weekly_and_monthly_recurrence_completion():
-    with tempfile.TemporaryDirectory() as td:
-        acc_key = _setup_fixture(Path(td))
+    with _setup_fixture() as (_, acc_key):
         client = _client(acc_key)
 
         # Weekly recurrence
