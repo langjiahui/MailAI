@@ -22,6 +22,7 @@ ADDITIVE_MIGRATION_DEFAULTS = {
     'emails': {'list_unsubscribe': '', 'is_automated': 0},
     'sync_jobs': {'folder': '', 'folder_limit': 0},
     'drafts': {'writing_sample': ''},
+    'assistant_messages': {'harness_meta': ''},
     'sent_messages': {'writing_sample': '', 'writing_scene': '', 'local_deleted_at': None},
 }
 

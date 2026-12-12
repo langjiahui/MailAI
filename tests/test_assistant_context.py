@@ -63,7 +63,7 @@ def main():
         assert resolved.email_ids is None and resolved.search_mode and not resolved.search_run_id
         resolved,_=assistant_context.resolve(AssistantRequest(question='总结ERP项目的邮件',conversation_id=conv,email_ids=[a],search_mode=True))
         assert resolved.email_ids is None and not resolved.search_mode
-        for question in ['帮我总结一下方君发的邮件','请分析一下方君发来的邮件','我想回复方君发的邮件','帮我转发这周收到的邮件']:
+        for question in ['帮我总结一下方君发的邮件','请分析一下方君发来的邮件','我想回复方君发的邮件','帮我转发这周收到的邮件','阅读所有方君发的邮件，看看他主要是干什么的']:
             resolved,_=assistant_context.resolve(AssistantRequest(question=question))
             assert not resolved.search_mode,question
         for question in ['最近半个月收件箱里有没有新邮件','这星期还剩几封未读邮件','我这个月收了多少封带附件的信']:
