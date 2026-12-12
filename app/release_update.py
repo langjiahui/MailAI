@@ -210,23 +210,44 @@ def _official_github_manifest():
     return verify(envelope)
 
 
+def _normalize_highlights(raw, limit: int = 6) -> list[dict[str, str]]:
+    if not isinstance(raw, list):
+        return []
+    items: list[dict[str, str]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        kind = str(entry.get("kind") or "improve").strip().lower()
+        if kind not in {"feature", "improve", "fix"}:
+            kind = "improve"
+        title = str(entry.get("title") or "").strip()[:120]
+        detail = str(entry.get("detail") or "").strip()[:320]
+        if not (title or detail):
+            continue
+        items.append({"kind": kind, "title": title, "detail": detail})
+        if len(items) >= limit:
+            break
+    return items
+
+
 def _release_history(
     manifest: dict,
     *,
     installed_tuple: tuple[int, ...],
     latest_tuple: tuple[int, ...],
-) -> tuple[list[dict[str, str]], bool]:
+) -> tuple[list[dict], bool]:
     raw = manifest.get("history")
     if not isinstance(raw, list):
         return [], False
-    by_version: dict[str, tuple[tuple[int, ...], str]] = {}
+    by_version: dict[str, tuple[tuple[int, ...], dict]] = {}
     oldest_tuple: tuple[int, ...] | None = None
     for item in raw:
         if not isinstance(item, dict):
             continue
         ver = str(item.get("version") or "").strip().lstrip("v")
         summary = str(item.get("notes") or "").strip()[:800]
-        if not ver or not summary:
+        highlights = _normalize_highlights(item.get("highlights"))
+        if not ver or (not summary and not highlights):
             continue
         try:
             ver_tuple = _version_tuple(ver)
@@ -235,9 +256,12 @@ def _release_history(
         if oldest_tuple is None or ver_tuple < oldest_tuple:
             oldest_tuple = ver_tuple
         if installed_tuple < ver_tuple <= latest_tuple:
-            by_version[ver] = (ver_tuple, summary)
+            record = {"version": ver, "notes": summary}
+            if highlights:
+                record["highlights"] = highlights
+            by_version[ver] = (ver_tuple, record)
     ordered = sorted(by_version.items(), key=lambda pair: pair[1][0], reverse=True)
-    spanned = [{"version": ver, "notes": entry[1]} for ver, entry in ordered[:20]]
+    spanned = [entry[1] for _, entry in ordered[:20]]
     truncated = bool(oldest_tuple is not None and installed_tuple < oldest_tuple and latest_tuple > installed_tuple)
     return spanned, truncated
 
@@ -290,6 +314,7 @@ def evaluate_manifest(manifest: dict, *, device: str | None = None, allow_app=Fa
         "available": supported and latest_tuple > installed_tuple,
         "installable": bool(FROZEN and supported),
         "notes": str(manifest.get("notes") or "").strip()[:4000],
+        "highlights": _normalize_highlights(manifest.get("highlights")),
         "history": history,
         "history_truncated": history_truncated,
         "release_url": release_url,
@@ -514,7 +539,9 @@ def download_and_launch(progress=None, *, download_only=False, prepared_only=Fal
         pending_path.write_text(json.dumps({
             "version": result["latest_version"], "started_at": time.time(),
             "method": "system-installer",
-        }), encoding="utf-8")
+            "notes": str(result.get("notes") or "").strip()[:800],
+            "highlights": _normalize_highlights(result.get("highlights")),
+        }, ensure_ascii=False), encoding="utf-8")
         try:
             # Let Apple's Installer own authorization and installation. Never
             # request administrator access for an unsigned shell/AppleScript.
@@ -579,7 +606,9 @@ def consume_install_outcome() -> dict:
         if _version_tuple(running_version) >= requested_version:
             pending_path.unlink(missing_ok=True)
             return {"pending": False, "status": "success", "version": running_version,
-                    "message": f"MailAI 已更新到 {running_version}"}
+                    "message": f"MailAI 已更新到 {running_version}",
+                    "notes": str(pending.get("notes") or "").strip()[:800],
+                    "highlights": _normalize_highlights(pending.get("highlights"))}
         return {"pending": False}
     try:
         outcome = outcome_path.read_text(encoding="utf-8").strip()
@@ -607,7 +636,9 @@ def consume_install_outcome() -> dict:
         return {"pending": False, "status": "failed", "version": version,
                 "message": f"安装程序已结束，但当前版本仍是 {current_version()}。请重试更新。"}
     return {"pending": False, "status": "success", "version": version,
-            "message": f"MailAI 已更新到 {version}"}
+            "message": f"MailAI 已更新到 {version}",
+            "notes": str(pending.get("notes") or "").strip()[:800],
+            "highlights": _normalize_highlights(pending.get("highlights"))}
 
 
 def _set_install_state(**values) -> dict:

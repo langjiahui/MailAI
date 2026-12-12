@@ -187,6 +187,31 @@ const {chromium,webkit}=require('playwright');
     assert(await page.locator('#update-dialog').evaluate(n=>n.scrollWidth<=n.clientWidth+1),`${theme}/${palette} update dialog overflowed`);
   }
   await page.keyboard.press('Escape');
+  // Single-version structured highlights render typed badges, and post-update What's New shows cleanly.
+  await page.evaluate(()=>{
+    setI18nLanguage('zh-CN');
+    showAppUpdate({
+      current_version:'2026.12.12',latest_version:'2026.12.13',device:'macos-arm64',
+      supported:true,available:true,installable:false,
+      notes:'新增自然语言邮件统计，修复弹窗布局。',
+      highlights:[
+        {kind:'feature',title:'自然语言邮件统计',detail:'支持按发件人、日期和分类统计。'},
+        {kind:'fix',title:'模型配置弹窗布局',detail:'报错提示完整可见。'},
+      ],
+    });
+  });
+  assert.equal(await page.locator('#update-dialog .update-highlight-item').count(),2);
+  assert.equal(await page.locator('#update-dialog .update-kind-badge[data-kind="feature"]').innerText(),'新功能');
+  assert.equal(await page.locator('#update-dialog .update-kind-badge[data-kind="fix"]').innerText(),'修复');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>showPostUpdateWhatsNew({
+    version:'2026.12.13',
+    highlights:[{kind:'feature',title:'自然语言邮件统计',detail:'支持按发件人、日期和分类统计。'}],
+  }));
+  await page.locator('#update-whats-new').waitFor({state:'visible'});
+  assert.match(await page.locator('#update-whats-new').innerText(),/2026\.12\.13/);
+  await page.locator('#update-whats-new .update-whats-new-dismiss').click();
+  assert.equal(await page.locator('#update-whats-new').count(),0);
   assert(statusCalls>0);assert.deepEqual(errors,[]);
   console.log('PASS bilingual checks, defer/continue via pet, uninterrupted mail, preserved progress, explicit install, canceled Installer retry, spanned multi-version changelog and responsive static/motion states');
  }finally{await browser.close();}

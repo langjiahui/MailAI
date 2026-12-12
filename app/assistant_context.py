@@ -86,7 +86,13 @@ def asks_for_sender_ranking(question):
 
 
 def is_content_request(question):
-    return bool(re.search(r'(?:说|讲|写)(?:了|的)?(?:什么|啥)|大意|总结|概括|提炼|归纳|梳理|解释|分析|重点|要点|负责人|截止|下一步|要我做|需要我|我需要|待办|行动项|summari[sz]e', normalized(question)))
+    return bool(re.search(
+        r'(?:说|讲|写)(?:了|的)?(?:什么|啥)|大意|总结|概括|提炼|归纳|梳理|汇总|对比|比较|整理成表|做成表|成一张表|谁没交|漏交|'
+        r'解释|分析|重点|要点|负责人|截止|下一步|要我做|需要我|我需要|待办|行动项|批量|确认卡|分流规则|自动规则|起草|草稿|'
+        r'干什么|干啥|做什么|做啥|负责什么|了解(?:一下|下)?(?:他|她|这个人|对方|某)|画像|职位|角色|背景|风格|态度|评估|判断|'
+        r'看看(?:他|她|对方|他们|里面|其中|主要)|告诉我(?:他|她|里面|主要)|算一下|计算|summari[sz]e',
+        normalized(question),
+    ))
 
 
 def is_bare_followup(question):
@@ -378,11 +384,12 @@ def resolve(payload):
         if fresh_topic or not re.match(r'^(?:再|只看|仅看)', text):
             update.update(search_run_id='', search_action='', search_value='', history=[])
         return payload.model_copy(update=update), {'intent': 'search', 'email_ids': None}
-    # Broad natural-language mailbox lookup/count fallback: route to search_mode
-    # so _ai_search_plan can turn arbitrary phrasing into validated exact filters
-    # without needing a bespoke regex for every sentence pattern.
+    # Broad natural-language mailbox lookup/count fallback: only for single-intent
+    # lookup/count queries without a second-half analytical clause.
     action_words = r'回复|转发|发送|删除|移动|标记|归档|创建|填写|写一封|起草|润色|翻译|提醒|待办'
-    if (not re.search(action_words, text)
+    multi_clause = bool(re.search(r'[，,；;]\s*(?:看看|了解|告诉|帮我|再|然后|并且|并|顺便)', query))
+    if (not multi_clause
+            and not re.search(action_words, text)
             and re.search(r'邮件|信件|来信|(?:封|的)信|收件箱|发件箱|草稿箱|e-?mails?|messages?|inbox', text)
             and re.search(r'几封|多少|数量|总数|统计|数一数|数一下|哪些|哪(?:几|一)?封|有没有|收了|收到|发来|发过|寄来|寄过|'
                           r'最近|过去|今天|昨天|前天|本周|这周|上周|本月|这月|这个月|上月|上个月|今年|去年|未读|附件|howmany', text)):

@@ -22,7 +22,7 @@ from . import config, db
 
 log = logging.getLogger(__name__)
 
-ACTION_TYPES = ("create_todo", "draft_reply", "mark_read", "save_work_context", "save_work_preferences", "save_work_memory")
+ACTION_TYPES = ("create_todo", "draft_reply", "mark_read", "archive_batch", "create_triage_rule", "save_work_context", "save_work_preferences", "save_work_memory")
 _MAX_MARK_READ = 200
 _MAX_TITLE = 200
 
@@ -242,6 +242,54 @@ def execute_action(action_type: str, params: dict | None) -> dict:
         return _execute_create_todo(params)
     if action_type == "mark_read":
         return _execute_mark_read(params)
+    if action_type == "archive_batch":
+        return _execute_archive_batch(params)
+    if action_type == "create_triage_rule":
+        return _execute_create_triage_rule(params)
     if action_type == "draft_reply":
         return _execute_draft_reply(params)
     raise ValueError(f"不支持的操作类型（白名单：{', '.join(ACTION_TYPES)}）")
+
+
+def _execute_archive_batch(params: dict) -> dict:
+    raw_ids = params.get("email_ids") or []
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise ValueError("请至少选择一封邮件")
+    updated = []
+    for raw in list(dict.fromkeys(raw_ids))[:50]:
+        try:
+            eid = int(raw)
+        except (TypeError, ValueError):
+            continue
+        row = db.get_email(eid)
+        if not row or row.get("remote_missing"):
+            continue
+        db.set_mail_state(eid, is_read=True)
+        with db.conn() as c:
+            c.execute("UPDATE emails SET handle_state='done', workflow_updated_at=? WHERE id=?",
+                      (datetime.now().isoformat(timespec="seconds"), eid))
+        updated.append(eid)
+    if not updated:
+        raise ValueError("所选邮件已不可用")
+    db.add_audit_log(updated[0], action="assistant_archive_batch", actor="assistant_confirmed",
+                     reason=f"用户确认助手建议：批量标记完成/已读 {len(updated)} 封邮件",
+                     meta={"email_ids": updated})
+    return {"ok": True, "count": len(updated), "email_ids": updated}
+
+
+def _execute_create_triage_rule(params: dict) -> dict:
+    from . import triage_rules
+    name = str(params.get("name") or "").strip()[:100]
+    conditions = params.get("conditions") or []
+    actions = params.get("actions") or {}
+    rule = triage_rules.save_rule({
+        "name": name or "小邮建议规则",
+        "match_mode": "all",
+        "conditions": conditions,
+        "actions": actions,
+        "enabled": True,
+    })
+    db.add_audit_log(None, action="assistant_create_triage_rule", actor="assistant_confirmed",
+                     reason=f"用户确认助手建议：创建自动分流规则「{rule.get('name')}」",
+                     meta={"rule_id": rule.get("id")})
+    return {"ok": True, "rule": rule}

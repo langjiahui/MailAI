@@ -369,6 +369,7 @@ CREATE TABLE IF NOT EXISTS assistant_messages (
     role TEXT NOT NULL,
     content TEXT NOT NULL,
     sources TEXT DEFAULT '[]',
+    harness_meta TEXT DEFAULT '',
     created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS assistant_search_runs (
@@ -596,6 +597,8 @@ def _run_migrations(c):
         c.execute("ALTER TABLE assistant_conversations ADD COLUMN alert_email_ids TEXT DEFAULT '[]'")
     if 'open_email_id' not in _columns_of(c, 'assistant_conversations'):
         c.execute('ALTER TABLE assistant_conversations ADD COLUMN open_email_id INTEGER')
+    if 'harness_meta' not in _columns_of(c, 'assistant_messages'):
+        c.execute("ALTER TABLE assistant_messages ADD COLUMN harness_meta TEXT DEFAULT ''")
     if 'uid_validity' not in _columns_of(c, 'sync_state'):
         c.execute('ALTER TABLE sync_state ADD COLUMN uid_validity INTEGER DEFAULT 0')
     if "source_draft_email_id" not in _columns_of(c, "drafts"):

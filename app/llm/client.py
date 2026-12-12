@@ -74,12 +74,18 @@ def available() -> bool:
     return bool(config.LLM_API_KEY)
 
 
+class ToolCallingUnsupportedError(RuntimeError):
+    """Raised when the configured model endpoint rejects OpenAI tools parameters."""
+
+
 def chat_completion(messages: list[dict[str, Any]], *, response_format: dict | None = None,
                     temperature: float = 0.1, stream: bool = False,
                     max_tokens: int | None = None, timeout: int | None = None,
                     model: str | None = None, base_url: str | None = None,
                     api_key: str | None = None, verify_ssl: bool | None = None,
                     provider: str | None = None, extra_params: dict | None = None,
+                    tools: list[dict[str, Any]] | None = None,
+                    tool_choice: str | dict[str, Any] | None = None,
                     raise_errors: bool = False) -> dict | None:
     """调用 OpenAI 兼容 chat completions 接口，返回解析后的 JSON 响应。"""
     effective_api_key = config.LLM_API_KEY if api_key is None else api_key
@@ -93,6 +99,10 @@ def chat_completion(messages: list[dict[str, Any]], *, response_format: dict | N
         body["response_format"] = response_format
     if max_tokens:
         body["max_tokens"] = max_tokens
+    if tools:
+        body["tools"] = tools
+        if tool_choice is not None:
+            body["tool_choice"] = tool_choice
     body = adapt_body(body, provider or config.LLM_PROVIDER,
                       config.LLM_EXTRA_PARAMS if extra_params is None else extra_params)
     req = urllib.request.Request(
@@ -113,6 +123,8 @@ def chat_completion(messages: list[dict[str, Any]], *, response_format: dict | N
         log.warning("LLM HTTP %s", e.code)
         e.close()
         if raise_errors:
+            if tools and e.code in (400, 422):
+                raise ToolCallingUnsupportedError(f"模型接口不支持工具调用（HTTP {e.code}）") from None
             detail = {401: "API Key 无效", 403: "无权访问此模型", 402: "账户余额不足",
                       404: "接口地址或模型不存在", 429: "请求限流或额度不足",
                       400: "模型或请求参数不兼容"}.get(e.code, "服务商请求失败")
@@ -137,7 +149,7 @@ def chat_completion(messages: list[dict[str, Any]], *, response_format: dict | N
                 if not isinstance(choice, dict):
                     continue
                 message = choice.get('message') or {}
-                if isinstance(message, dict) and 'content' in message:
+                if isinstance(message, dict) and message.get('content') is not None:
                     message['content'] = visible_text(message['content'])
         return result
     except json.JSONDecodeError:

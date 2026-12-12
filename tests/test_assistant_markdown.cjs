@@ -6,12 +6,14 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'app/web/static/app.js'), 'utf8');
+const searchSource = fs.readFileSync(path.join(root, 'app/web/static/assistant-search.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'app/web/static/workspace.css'), 'utf8');
 const start = source.indexOf('function assistantTableCells');
 const end = source.indexOf('function assistantAnswerHtml');
-assert.ok(start >= 0 && end > start, 'Table parsing helpers must be present');
-const context = {};
-vm.runInNewContext(`${source.slice(start, end)}\nthis.cells=assistantTableCells;this.block=assistantTableBlock;`, i18nContext(context));
+const tableStart = searchSource.indexOf('function assistantTableBlock');
+assert.ok(start >= 0 && end > start && tableStart >= 0, 'Table parsing helpers must be present');
+const context = {esc: value => String(value)};
+vm.runInNewContext(`${source.slice(start, end)}\n${searchSource.slice(tableStart)}\nthis.cells=assistantTableCells;this.block=assistantTableBlock;`, i18nContext(context));
 
 const inline = value => String(value).replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const standard = context.block([

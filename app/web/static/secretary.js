@@ -41,15 +41,30 @@
       if (ticket === revision && current()) content.innerHTML = "<p class=\"secretary-empty\"><span data-i18n=\"ui.b5318f283100\">暂时无法加载简报，请点击刷新重试。邮件与待办没有改动。</span></p>";
     }
   }
+  const quickSkills = [
+    {id:'attachments', label:() => mailaiText('汇总本周带附件邮件'), prompt:() => mailaiText('把本周收件箱里带附件的邮件和关键附件内容汇总成一张表格，标出需要我跟进的事项')},
+    {id:'top-senders', label:() => mailaiText('本周谁发邮件最多'), prompt:() => mailaiText('本周谁给我发邮件最多？')},
+    {id:'all-inboxes', label:() => mailaiText('所有收件箱本周汇总'), prompt:() => mailaiText('所有收件箱本周一共收到几封邮件')},
+    {id:'cleanup-notices', label:() => mailaiText('清理通知并建规则'), prompt:() => mailaiText('把本周收件箱里的系统通知和订阅推送邮件整理出来，帮我生成批量标已读确认卡，并起草一条自动分流规则')},
+  ];
+  function dispatchSkill(prompt, emailIds=null) {
+    if (!current() || !prompt) return;
+    if (assistantController) return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
+    setView('chat');
+    askAssistant(prompt, emailIds);
+  }
   function render() {
     const actions = item => item.todo_id
-      ? "<button type=\"button\" data-secretary-action=\"todo\"><span data-i18n=\"ui.071147e4925d\">改期 / 安排</span></button><button type=\"button\" data-secretary-action=\"done\"><span data-i18n=\"ui.c0b3fbff51cc\">完成</span></button>"
-      : item.risky ? '' : "<button type=\"button\" data-secretary-action=\"todo\"><span data-i18n=\"ui.46110fd51dc0\">确认加入待办</span></button><button type=\"button\" data-secretary-action=\"ignore\"><span data-i18n=\"ui.e563878df325\">忽略线索</span></button><button type=\"button\" data-secretary-action=\"reply\"><span data-i18n=\"ui.cf945e21ddef\">回复</span></button>";
-    content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p><small>${esc(data.scope)}<br><span data-i18n="ui.2f66f464715a">自动整理的线索，请核实责任与处理状态。</span></small></header>` + ((data.next_steps || []).length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${data.next_steps.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + data.groups.map(group => `
+      ? `<button type="button" data-secretary-action="draft">${esc(mailaiText('备好回复草稿'))}</button><button type="button" data-secretary-action="todo"><span data-i18n="ui.071147e4925d">改期 / 安排</span></button><button type="button" data-secretary-action="done"><span data-i18n="ui.c0b3fbff51cc">完成</span></button>`
+      : item.risky ? '' : `<button type="button" data-secretary-action="draft">${esc(mailaiText('备好回复草稿'))}</button><button type="button" data-secretary-action="todo"><span data-i18n="ui.46110fd51dc0">确认加入待办</span></button><button type="button" data-secretary-action="ignore"><span data-i18n="ui.e563878df325">忽略线索</span></button><button type="button" data-secretary-action="reply"><span data-i18n="ui.cf945e21ddef">回复</span></button>`;
+    const taskIds = new Set((data.groups.find(g => g.key === 'tasks')?.items || []).map(i => i.email_id));
+    const uniqueNext = (data.next_steps || []).filter(item => !taskIds.has(item.email_id));
+    const skillsHtml = `<section class="secretary-hub"><header class="secretary-hub-head"><b>${esc(mailaiText('一键小邮技能'))}</b><small>${esc(mailaiText('点击直接派发多步查证'))}</small></header><div class="secretary-skill-grid">${quickSkills.map(s => `<button type="button" class="secretary-skill-pill" data-secretary-skill="${esc(s.id)}">${esc(s.label())}</button>`).join('')}</div>${(data.opportunities || []).length ? `<div class="secretary-opportunities">${data.opportunities.map((opp, idx) => `<div class="secretary-opp-row"><span>${esc(opp.label)}</span><button type="button" data-secretary-opp="${idx}">${esc(opp.action)} →</button></div>`).join('')}</div>` : ''}</section>`;
+    content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 近 7 天已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p></header>` + skillsHtml + (uniqueNext.length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${uniqueNext.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + data.groups.map(group => `
       <details class="secretary-group" ${['safety', 'history'].includes(group.key) ? '' : 'open'}><summary><span>${esc(group.title)}</span><em>${group.count}</em></summary>
-      ${group.key === 'tasks' ? "<p class=\"secretary-empty\"><span data-i18n=\"ui.eda2cc95e9cd\">今天到期或提醒，以及近 7 天逾期的任务。未安排日期的任务保留在待办中。</span> <button type=\"button\" data-secretary-todos><span data-i18n=\"ui.0f1f3c58fd43\">查看全部待办</span></button></p>" : group.key === 'history' ? "<p class=\"secretary-empty\"><span data-i18n=\"ui.60e08046b758\">逾期超过 7 天，暂不列为今日重点。任务没有删除，可改期后继续推进。</span> <button type=\"button\" data-secretary-todos><span data-i18n=\"ui.a253decc7359\">管理全部待办</span></button></p>" : ''}
-      ${group.items.length ? `<div class="secretary-group-intro"><small>${group.count > group.items.length ? mailaiTemplate`先展示 ${group.items.length} 项` : mailaiText('每项均可回到原邮件核对')}</small><button type="button" data-secretary-group="${group.key}"><span data-i18n="ui.f0281a6a1eab">${group.key === 'safety' ? mailaiText('解释') : mailaiText('整理')}这 ${group.items.length} 项</span></button></div>` : "<p class=\"secretary-empty\"><span data-i18n=\"ui.11886638c00b\">本次范围内没有符合条件的项目，并不代表没有其他工作。</span></p>"}
-      ${group.items.map((item, index) => `<article class="secretary-card" data-secretary-key="${group.key}:${index}"><small class="secretary-reason ${item.risky ? 'caution' : ''}">${esc(item.reason)}${item.risky && group.key !== 'safety' ? mailaiText(' · 来源需核实') : ''}</small><h4>${esc(item.todo_id ? item.evidence : item.subject)}</h4><small>${esc(item.sender)} · ${esc(String(item.date).slice(0,10))}</small>${item.todo_id ? `<p><span data-i18n="ui.6181ed6f9734">来源：</span>${esc(item.subject)}${item.remind_at ? `<br><span data-i18n="ui.52cf9488efa4">提醒：${esc(fmtDate(item.remind_at))}</span>` : ''}</p>` : item.evidence ? `<p>${esc(item.evidence)}</p>` : ''}<div class="secretary-actions"><button type="button" data-secretary-action="ask">${item.risky ? mailaiText('解释风险') : focus === 'decision' ? mailaiText('梳理决策') : mailaiText('拆解下一步')}</button><button type="button" data-secretary-action="open"><span data-i18n="ui.a73ad6ac9589">原邮件</span></button><button type="button" data-secretary-action="progress"><span data-i18n="ui.59cfae57ba5f">会话进展</span></button>${actions(item)}</div></article>`).join('')}</details>`).join('') + `<p class="secretary-footnote">${esc(data.note)}<br><span data-i18n="ui.0898f13916d2">简报仅在本地整理。点击分析才调用模型；发送、审批和待办变更均需你操作。</span></p>`;
+      ${group.key === 'tasks' ? "<p class=\"secretary-empty\"><span data-i18n=\"ui.eda2cc95e9cd\">今天到期或提醒，以及近 7 天逾期的任务。</span> <button type=\"button\" data-secretary-todos><span data-i18n=\"ui.0f1f3c58fd43\">查看全部待办</span></button></p>" : group.key === 'history' ? "<p class=\"secretary-empty\"><span data-i18n=\"ui.60e08046b758\">逾期超过 7 天，暂不列为今日重点。</span> <button type=\"button\" data-secretary-todos><span data-i18n=\"ui.a253decc7359\">管理全部待办</span></button></p>" : ''}
+      ${group.items.length ? `<div class="secretary-group-intro"><small>${group.count > group.items.length ? mailaiTemplate`先展示 ${group.items.length} 项` : mailaiText('每项均可回到原邮件核对')}</small><button type="button" data-secretary-group="${group.key}"><span data-i18n="ui.f0281a6a1eab">${group.key === 'safety' ? mailaiText('解释') : mailaiText('整理')}这 ${group.items.length} 项</span></button></div>` : "<p class=\"secretary-empty\"><span data-i18n=\"ui.11886638c00b\">本次范围内没有符合条件的项目。</span></p>"}
+      ${group.items.map((item, index) => `<article class="secretary-card" data-secretary-key="${group.key}:${index}"><small class="secretary-reason ${item.risky ? 'caution' : ''}">${esc(item.reason)}${item.risky && group.key !== 'safety' ? mailaiText(' · 来源需核实') : ''}</small><h4>${esc(item.todo_id ? item.evidence : item.subject)}</h4><small>${esc(item.sender)} · ${esc(String(item.date).slice(0,10))}</small>${item.todo_id ? `<p><span data-i18n="ui.6181ed6f9734">来源：</span>${esc(item.subject)}${item.remind_at ? `<br><span data-i18n="ui.52cf9488efa4">提醒：${esc(fmtDate(item.remind_at))}</span>` : ''}</p>` : item.evidence ? `<p>${esc(item.evidence)}</p>` : ''}<div class="secretary-actions"><button type="button" data-secretary-action="ask">${item.risky ? mailaiText('解释风险') : focus === 'decision' ? mailaiText('梳理决策') : mailaiText('拆解下一步')}</button><button type="button" data-secretary-action="open"><span data-i18n="ui.a73ad6ac9589">原邮件</span></button><button type="button" data-secretary-action="progress"><span data-i18n="ui.59cfae57ba5f">会话进展</span></button>${actions(item)}</div></article>`).join('')}</details>`).join('') + `<p class="secretary-footnote">${esc(data.note)}<br><span data-i18n="ui.0898f13916d2">简报仅在本地整理。点击分析或技能才调用模型；发送、审批和待办变更均需你操作。</span></p>`;
   }
   function analyze(items, key) {
     if (!current() || !items.length) return;
@@ -74,6 +89,16 @@
       return window.mailaiOpenWork(Number(button.dataset.secretaryStep), accountId).catch(error => toast(mailaiSystemMessage(error.message), 'warn'));
     }
     if (!current()) { window.refreshSecretaryAccount(); return; }
+    if (button.dataset.secretarySkill) {
+      const skill = quickSkills.find(s => s.id === button.dataset.secretarySkill);
+      if (skill) dispatchSkill(typeof skill.prompt === 'function' ? skill.prompt() : skill.prompt);
+      return;
+    }
+    if (button.dataset.secretaryOpp !== undefined) {
+      const opp = (data.opportunities || [])[Number(button.dataset.secretaryOpp)];
+      if (opp) dispatchSkill(opp.prompt);
+      return;
+    }
     if (button.hasAttribute('data-secretary-todos')) return openTodoCenter();
     const groupKey = button.dataset.secretaryGroup;
     if (groupKey) return analyze(data.groups.find(group => group.key === groupKey)?.items || [], groupKey);
@@ -84,6 +109,12 @@
     if (!item) return;
     const action = button.dataset.secretaryAction;
     if (action === 'ask') return analyze([item], key);
+    if (action === 'draft') {
+      return dispatchSkill(
+        mailaiTemplate`请阅读邮件 email_id=${item.email_id}（含往来会话和附件），核清最新进展并帮我起草一封可直接发送的回复草稿预览卡。`,
+        [item.email_id],
+      );
+    }
     const boundAccount = accountId;
     button.disabled = true;
     const label = button.textContent; mailaiBindUI(button, "textContent", () => (mailaiText('处理中…')));
