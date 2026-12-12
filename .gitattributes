@@ -1,0 +1,2 @@
+# Bundled Work IQ files are identified by their reviewed SHA-256 on every platform.
+app/web/static/assets/workiq/*.md text eol=lf

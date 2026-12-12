@@ -5,7 +5,7 @@ import json
 import sys
 import tempfile
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -68,7 +68,8 @@ def check_catalog(tmp):
                     uid=uid,
                     subject="项目",
                     from_addr="team@example.test",
-                    date=f"2026-12-02T0{uid}:00:00+08:00",
+                    # The query below refers to the runner's local calendar day.
+                    date=datetime(2026, 12, 2, uid).astimezone(timezone.utc).isoformat(),
                     status="inbox",
                     is_read=int(uid == 2),
                     body_text=body,
