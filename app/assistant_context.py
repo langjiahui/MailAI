@@ -245,6 +245,43 @@ def _scoped_history(conversation_id, ids):
     return list(reversed(history))
 
 
+def skill_scope(payload):
+    """Resolve references before any skill can request account-wide tools.
+
+    A reference that cannot be satisfied is an empty selection, never all mail.
+    Intersect with the UI selection, preserving the displayed source order.
+    """
+    text = normalized(payload.question)
+    selection = payload.email_ids
+    if payload.mail_context:
+        eid = payload.mail_context.email_id
+        selection = [eid] if selection is None or eid in selection else []
+    ordinal = re.search(r'第([零〇一二三四五六七八九十百\d]+)封', text)
+    if ordinal:
+        number = ordinal[1]
+        labels = ['一','二','三','四','五','六','七','八','九','十']
+        labels += ['十' + digit for digit in labels[:9]] + ['二十']
+        n = labels.index(number)+1 if number in labels else int(number) if number.isdecimal() and len(number)<=2 else 0
+        previous = _recent_ids(payload.conversation_id)
+        ordered = previous or selection or []
+        ids = ordered[n-1:n] if 1<=n<=20 else []
+    elif references_open(text):
+        if payload.open_email_id:
+            ids = [payload.open_email_id]
+        else:
+            previous = selection if selection is not None else _recent_ids(payload.conversation_id)
+            ids = previous if len(previous)==1 else []
+    elif selection is not None:
+        return payload.model_copy(update={'email_ids':selection})
+    elif references_group(text) or re.search(r'所选|选中|那封|以上邮件', text):
+        ids = _recent_ids(payload.conversation_id)
+    else:
+        return payload
+    if selection is not None:
+        ids = [eid for eid in ids if eid in selection]
+    return payload.model_copy(update={'email_ids':_valid_ids(ids), 'history':[]})
+
+
 def resolve(payload):
     """Return a request with an explicit scope and optional UI routing metadata."""
     from .mail_assistant import _direct_answer
@@ -276,6 +313,13 @@ def resolve(payload):
     if payload.search_mode and not (content or bare) and re.search(
             r'(?:帮我|替我|请)(?:回复|转发|发送|删除|移动|标记|创建|填写)|(?:回复|转发|删除|标记)这封', text):
         return payload, None
+    if payload.email_ids is not None and not payload.search_mode and not fresh_topic and (
+            re.search(r'只(?:看|对比|分析|处理|汇总|比较)|仅(?:限|看|对比|分析|处理|汇总)|所选|选中', text)
+            or (not opened and not ordinal and not bare and not global_tasks and not list_request
+                and (len(payload.email_ids)>1 or re.search(r'对比|比较|比对|汇总|compare', text)))):
+        ids = _valid_ids(payload.email_ids)
+        return payload.model_copy(update={**update, 'email_ids':ids,
+                'history':_scoped_history(payload.conversation_id, ids)}), {'intent':'context','email_ids':ids}
     query, all_accounts = split_all_accounts(without_topic_prefix(payload.question))
     refining = bool(payload.search_run_id and not fresh_topic and not all_accounts)
     named_summary = re.fullmatch(r'(.+?(?:邮件|来信|信件))[，,\s]*(?:主要|大概|大致|都)?(?:讲|说|写)(?:了|的)?(?:什么|啥)(?:内容)?[呢？?。]*', query)

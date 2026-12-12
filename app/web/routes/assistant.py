@@ -6,11 +6,17 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from ... import assistant_actions, config, db, mail_assistant
+from ...agent import approvals, instruction, skill_chat
 from ..helpers import prepare_assistant_images, prepare_assistant_materials
 from ..schemas import AssistantRequest, DocumentReplyPlanRequest, DocumentReplyPrepareRequest, DocumentReplyValuesRequest
 
+from .agent_tasks import router as task_router
+from .agent_skills import router as skill_router
+
 log = logging.getLogger(__name__)
 router = APIRouter()
+router.include_router(task_router)
+router.include_router(skill_router)
 
 
 def _search_context(payload, context=None):
@@ -114,6 +120,11 @@ def _materials(payload, images, defer=False):
 @router.post("/api/assistant/ask")
 def api_assistant_ask(payload: AssistantRequest):
     from ... import assistant_vision, assistant_attachments, assistant_context
+    reply = skill_chat.respond(payload)
+    if reply is not None:
+        return reply
+    if payload.skill_only:
+        raise HTTPException(412, '请先配置并验证模型')
     payload, context = assistant_context.resolve(payload)
     images = prepare_assistant_images(payload)
     materials, mail_context = _materials(payload, images)
@@ -147,6 +158,12 @@ def api_assistant_ask(payload: AssistantRequest):
 @router.post("/api/assistant/ask-stream")
 def api_assistant_ask_stream(payload: AssistantRequest):
     from ... import assistant_vision, assistant_attachments, assistant_context
+    reply = skill_chat.respond(payload, streaming=True)
+    if reply is not None:
+        events = reply.stream() if isinstance(reply,instruction.Run) else skill_chat.stream(reply)
+        return StreamingResponse(events, media_type='application/x-ndjson')
+    if payload.skill_only:
+        raise HTTPException(412, '请先配置并验证模型')
     payload, context = assistant_context.resolve(payload)
     images = prepare_assistant_images(payload)
     materials, mail_context = _materials(payload, images, defer=True)
@@ -174,13 +191,16 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 yield json.dumps({'type':'status', 'state':'understanding', **context,
                                   'message':'正在衔接邮件上下文…', 'message_en':'Connecting the mail context…'},ensure_ascii=False)+'\n'
             prepared = materials
-            if mail_context and not mail_assistant._direct_answer(payload.question):
+            from ...agent.evidence import cross_mail, wants_draft
+            from ... import assistant_harness
+            investigate = bool(mail_context and (cross_mail(payload.question) or wants_draft(payload.question))
+                               and assistant_harness.should_use_harness(payload, context))
+            if mail_context and not investigate and not mail_assistant._direct_answer(payload.question):
                 from ... import assistant_mail_context
                 prepared = assistant_mail_context.prepare(mail_context, images)
-            from ... import assistant_harness
-            direct_pref = (None if (images or prepared or mail_context or payload.search_action)
+            direct_pref = (None if (images or prepared or mail_context or payload.search_action or payload.search_mode or payload.email_ids is not None)
                            else assistant_harness.try_direct_ui_preference(payload.question))
-            use_harness = (direct_pref is None and not images and not prepared and not mail_context
+            use_harness = investigate or (direct_pref is None and not images and not prepared and not mail_context
                            and assistant_harness.should_use_harness(payload, context))
             stream_iter = None
             if direct_pref is not None:
@@ -194,8 +214,11 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                     harness_events = assistant_harness.run_stream(
                         payload.question, payload.history,
                         open_email_id=payload.open_email_id, email_ids=payload.email_ids,
+                        excluded={mail_context["email_id"]:mail_context["excluded"]} if mail_context else {},
                     )
                     first_event = next(harness_events)
+                    if len(payload.email_ids or [])==1 and cross_mail(payload.question):
+                        yield json.dumps(dict(type="scope", expanded=True, label="当前账号 · 已扩展至历史邮件进行比较"),ensure_ascii=False)+"\n"
                     def _chain_harness(first, rest):
                         yield first
                         yield from rest
@@ -203,6 +226,9 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 except (assistant_harness.HarnessFallback, StopIteration):
                     stream_iter = None
             if stream_iter is None:
+                if investigate:
+                    from ... import assistant_mail_context
+                    prepared = assistant_mail_context.prepare(mail_context, images)
                 stream_iter = mail_assistant.ask_stream(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':prepared} if prepared else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
             for event, value in stream_iter:
                 if event == 'tool_step':
@@ -211,8 +237,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                     yield json.dumps({'type': 'tool_step', 'step': value}, ensure_ascii=False) + '\n'
                 elif event == 'artifact':
                     if isinstance(value, dict):
-                        artifacts.append(value)
-                    yield json.dumps({'type': 'artifact', 'artifact': value}, ensure_ascii=False) + '\n'
+                        artifacts.append(approvals.stamp(value))
                 elif event == 'search':
                     from ... import assistant_search
                     search_run = assistant_search.create(conversation_id,value)
@@ -240,6 +265,8 @@ def api_assistant_ask_stream(payload: AssistantRequest):
             if tool_steps_by_id or artifacts:
                 harness_meta = {'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
             message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
+            for artifact in artifacts:
+                yield json.dumps(dict(type='artifact',artifact=dict(artifact,message_id=message_id)),ensure_ascii=False)+'\n'
             if search_run:
                 yield json.dumps({'type':'search','search':assistant_search.public(assistant_search.finish(search_run['id'],message_id))},ensure_ascii=False)+'\n'
             from ...companion_growth import safe_record
@@ -280,8 +307,9 @@ def api_assistant_export_table(payload: dict):
     header_fill = PatternFill(start_color="EAF3EE", end_color="EAF3EE", fill_type="solid")
 
     def excel_cell(value, limit):
-        text = str(value or "")[:limit]
-        return "'" + text if text.startswith(("=", "+", "-", "@")) else text
+        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+        text = ILLEGAL_CHARACTERS_RE.sub('',str(value if value is not None else ""))[:limit]
+        return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
 
     if headers:
         ws.append([excel_cell(cell, 1000) for cell in headers[:30]])
@@ -305,6 +333,14 @@ def api_assistant_export_table(payload: dict):
     )
 
 
+@router.post("/api/assistant/actions/confirm")
+def api_assistant_confirm(payload: dict):
+    try:
+        return approvals.confirm(payload)
+    except (ValueError, OverflowError) as exc:
+        raise HTTPException(409, "操作已失效或选择发生变化，请重新生成建议") from exc
+
+
 @router.post("/api/assistant/actions/execute")
 def api_assistant_action_execute(payload: dict):
     """执行用户已确认的助手建议操作，包括背景／偏好保存。
@@ -313,6 +349,8 @@ def api_assistant_action_execute(payload: dict):
     审计日志以 actor="assistant_confirmed" 记录。
     """
     action_type = str(payload.get("type") or "")
+    if action_type in ("archive_batch", "create_triage_rule"):
+        raise HTTPException(400, "请通过建议卡片确认操作")
     params = payload.get("params") if isinstance(payload.get("params"), dict) else {}
     try:
         return assistant_actions.execute_action(action_type, params)

@@ -300,7 +300,8 @@ def search_conditions(criteria, *, kind='email', date_expr="COALESCE(NULLIF(date
         condition += f" AND json_array_length(CASE WHEN json_valid({att_col}) THEN {att_col} ELSE '[]' END)>0"
     for date, op in ((after, ">="), (before, "<=")):
         if date:
-            condition += f" AND date({date_expr}) {op} date(?)"
+            from .mail_time import local_timestamp
+            condition += f" AND {local_timestamp(date_expr, day=True)} {op} date(?)"
             args.append(date)
     if kind == "email":
         if criteria.get("unread"):

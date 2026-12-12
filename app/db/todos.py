@@ -1,5 +1,6 @@
 """待办事项。"""
 import calendar
+from contextlib import nullcontext
 from datetime import date, datetime, timedelta
 import re
 import unicodedata
@@ -23,9 +24,11 @@ def _suggestions(todos):
             yield title, deadline, key
 
 
-def add_todos(email_id: int, todos: list, *, user_edited=False):
-    with conn() as c:
-        c.execute('BEGIN IMMEDIATE')
+def add_todos(email_id: int, todos: list, *, user_edited=False, connection=None):
+    created = []
+    with (nullcontext(connection) if connection is not None else conn()) as c:
+        if connection is None:
+            c.execute('BEGIN IMMEDIATE')
         existing = {_identity(row['title'], row['deadline']): row['id'] for row in c.execute(
             'SELECT id,title,deadline FROM todos WHERE email_id IS ?', (email_id,))}
         for title, deadline, key in _suggestions(todos):
@@ -39,6 +42,8 @@ def add_todos(email_id: int, todos: list, *, user_edited=False):
                  datetime.now().isoformat(timespec="seconds"), int(user_edited)),
             )
             existing[key] = cursor.lastrowid
+            created.append(cursor.lastrowid)
+    return created
 
 
 def list_todos(include_done=False):

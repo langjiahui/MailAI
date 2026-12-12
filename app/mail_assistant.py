@@ -433,9 +433,20 @@ def _attachment_context_block(email: dict, terms: list[str], *, connection=None)
     return ("\n" + "\n".join(parts)) if parts else ""
 
 
-def _build_mail_context(sources: list[dict], question: str, *, search_mode: bool = False) -> list[str]:
+def _include_thread(question, selected_ids):
+    if selected_ids is None:
+        return True
+    if len(selected_ids) != 1 or re.search(r'只|仅|限于|别查|不要|不用|不查|不看|无需|only', question, re.I):
+        return False
+    # A question about what a reply agreed to can need its same-thread antecedent.
+    return bool(re.search(r'这封(?:回复|回信|答复).{0,8}(?:同意|答应|确认|指的|针对|回应|拒绝|批准|答复了什么)'
+                          r'|(?:结合|回顾|梳理|查看|参考)(?:这封邮件的)?(?:历史会话|前文|往来邮件|上下文)', question))
+
+
+def _build_mail_context(sources: list[dict], question: str, *, search_mode: bool = False, selected_ids=None) -> list[str]:
     """Assemble per-email context blocks (headers, body, thread peers, extracted attachment snippets)."""
     terms = _terms(question)
+    include_thread = _include_thread(question, selected_ids)
     context = []
     with db.conn() as c:
         for e in sources:
@@ -445,7 +456,7 @@ def _build_mail_context(sources: list[dict], question: str, *, search_mode: bool
             finding_text = "；".join(
                 f"{f.get('code','')}:{f.get('detail','')}" for f in findings[:6] if isinstance(f, dict)
             )
-            thread_block = _thread_context_block(e, connection=c)
+            thread_block = _thread_context_block(e, connection=c) if include_thread else ''
             attachment_block = _attachment_context_block(e, terms, connection=c)
             context.append(
                 f"[email_id:{e['id']}] 日期:{e.get('date','')} 发件人:{e.get('from_addr','')}\n"
@@ -1122,7 +1133,7 @@ def _ask_impl(question: str, history: list[dict] | None = None, email_ids=None, 
     citations = _source_citations(sources, with_preview=search_mode)
     if not sources:
         return {"answer": _empty_answer(question), "sources": []}
-    context = _build_mail_context(sources, question, search_mode=search_mode)
+    context = _build_mail_context(sources, question, search_mode=search_mode, selected_ids=email_ids)
     if client.available():
         messages = [{"role": "system", "content": (
             "你叫小邮，是用户身边可靠、干练、有分寸的工作伙伴。只能依据提供的邮件上下文回答，不得编造。"
@@ -1289,7 +1300,7 @@ def ask_stream(question: str, history: list[dict] | None = None, email_ids=None,
                      "detail": "正在分析内容并组织回答",
                      "message_en": f"Found {len(sources)} relevant mail(s)",
                      "detail_en": "Analyzing the content and preparing an answer"}
-    context = _build_mail_context(sources, task_question, search_mode=search_mode)
+    context = _build_mail_context(sources, task_question, search_mode=search_mode, selected_ids=email_ids)
     messages = [{"role": "system", "content": (
         "你叫小邮，是用户身边可靠、干练、有分寸的工作伙伴。只能依据提供的邮件上下文回答，不得编造。回答使用简洁中文；"
         "历史对话中提到的图片原图不在本次输入中，不能声称看过；需核对图中细节时请用户重新上传。"

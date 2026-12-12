@@ -7,6 +7,13 @@ async function run(engine){
   const p=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),errors=[];
   await p.addInitScript(()=>localStorage.setItem('mailai.onboarding.v2',JSON.stringify({deferred:true,mailboxDone:true,aiDone:true})));
   p.on('pageerror',error=>errors.push(error.message));
+  // networkidle may have fired earlier on this document. A language change
+  // can still start a mailbox refresh and a follow-up label request.
+  const pending=new Set();
+  let requests=0;
+  p.on('request',r=>{pending.add(r);requests++;});
+  p.on('requestfinished',r=>pending.delete(r));
+  p.on('requestfailed',r=>pending.delete(r));
   const key='mailai.assistant.dockWidth.v1';
   const handle=p.locator('#assistant-dock-divider'),panel=p.locator('#assistant-panel');
   const value=()=>handle.getAttribute('aria-valuenow').then(Number);
@@ -14,7 +21,17 @@ async function run(engine){
   async function navigate(action){
    // Finish the delayed startup workflow read on every document, then drain
    // periodic reads before teardown so WebKit cannot report an aborted fetch.
-   if(p.url()!=='about:blank'){await p.evaluate(()=>mailaiEnergy.pause());await p.waitForLoadState('networkidle');}
+   if(p.url()!=='about:blank'){
+    await p.evaluate(()=>mailaiEnergy.pause());
+    await p.waitForLoadState('networkidle');
+    const deadline=Date.now()+10000;
+    for(;;){
+     const before=requests;
+     await settle();
+     if(!pending.size&&before===requests)break;
+     assert(Date.now()<deadline,'Mailbox requests did not settle before reload');
+    }
+   }
    const workflow=p.waitForResponse(response=>new URL(response.url()).pathname==='/api/productivity/workflow');
    await action();await workflow;
   }

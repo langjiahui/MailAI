@@ -110,7 +110,7 @@ def get_assistant_messages(conversation_id: int):
                     if parsed_meta.get("tool_steps"):
                         row["tool_steps"] = parsed_meta["tool_steps"]
                     if parsed_meta.get("artifacts"):
-                        row["artifacts"] = parsed_meta["artifacts"]
+                        row["artifacts"] = [dict(a, message_id=row["id"]) for a in parsed_meta["artifacts"]]
             except json.JSONDecodeError:
                 pass
     return rows

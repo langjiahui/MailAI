@@ -1,0 +1,384 @@
+"""Background runs, input receipts, snapshot validation and local artifact retention."""
+
+import base64
+import hashlib
+import json
+import logging
+import multiprocessing
+import re
+import tempfile
+import threading
+import time
+import uuid
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from .. import config, db, mail_assistant
+from ..account_guard import start_account_thread
+from ..mail_time import LOCAL_DAY
+from . import skills, weekly_adapter
+
+log = logging.getLogger(__name__)
+MAX_UPLOAD = 12 * 1024 * 1024
+MAX_FILES = 24 * 1024 * 1024
+STATES = ("running", "ready", "waiting", "failed", "canceled")
+INCOMPLETE = "收件箱与本地原信不一致，请先完整同步并核对风险邮件"
+MISSING = "运行记录不存在"
+FAILED = "技能运行未完成，请核对材料后重试"
+TIMEOUT = "技能运行超时，请检查邮件和附件大小"
+_lock = threading.Lock()
+_active = {}
+
+
+def _options(data):
+    week = date.fromisoformat(data["week"])
+    if week.weekday() != 0 or week.year < 2000 or week.year > 2099:
+        raise ValueError("请选择统计周的周一")
+    options = dict(week=week.isoformat(), mode=data["mode"], verify=data["verify"], uploads={})
+    for key in ("bsms_from", "bsms_to"):
+        options[key] = date.fromisoformat(data[key]).isoformat() if data.get(key) else ""
+    if bool(options["bsms_from"]) != bool(options["bsms_to"]) or options["bsms_from"] > options["bsms_to"]:
+        raise ValueError("请填写完整的出差表日期范围")
+    return options
+
+
+def _inputs(data, options, c):
+    files = {}
+    if data.get("resume"):
+        old = c.execute(
+            "SELECT options FROM skill_runs WHERE id=? AND name=? AND digest=?",
+            (data["resume"], data["name"], data["digest"]),
+        ).fetchone()
+        if not old or json.loads(old[0])["week"] != options["week"]:
+            raise ValueError(MISSING)
+        for role, filename, content in c.execute(
+            "SELECT role,filename,data FROM skill_files WHERE run_id=? AND role NOT IN ('pptx','xlsx')",
+            (data["resume"],),
+        ):
+            files[role] = (filename, content)
+    for role, item in data["files"].items():
+        if role not in weekly_adapter.ROLES:
+            raise ValueError(skills.INVALID)
+        if item is None:
+            files.pop(role, None)
+            continue
+        content = base64.b64decode(item["content"], validate=True)
+        files[role] = (item["name"], content)
+    for role, (filename, content) in files.items():
+        if (
+            role not in weekly_adapter.ROLES
+            or not re.fullmatch(r'[^\\/:*?"<>|\x00-\x1f]{1,120}\.xlsx?', filename, re.I)
+            or len(filename.encode()) > 240
+            or not content
+            or len(content) > MAX_UPLOAD
+        ):
+            raise ValueError("请使用不超过 12 MB 的 XLS 或 XLSX 文件")
+        options["uploads"][role] = filename
+    if sum(len(raw) for _, raw in files.values()) > MAX_FILES:
+        raise ValueError("补充材料合计不能超过 24 MB")
+    return files
+
+
+def _record(c, run_id):
+    row = c.execute("SELECT * FROM skill_runs WHERE id=?", (run_id,)).fetchone()
+    if not row:
+        raise ValueError(MISSING)
+    record = dict(row)
+    for key in ("options", "result"):
+        record[key] = json.loads(record[key])
+    if record["state"] == "running" and _active.get(config.DB_PATH) != run_id:
+        record["state"] = "failed"
+        record["result"] = {"message": FAILED}
+    record["outputs"] = [
+        dict(r)
+        for r in c.execute(
+            """SELECT role,filename,length(data) bytes FROM skill_files
+        WHERE run_id=? AND role IN ('pptx','xlsx')""",
+            (run_id,),
+        )
+    ]
+    return record
+
+
+def get(key):
+    with db.conn() as c:
+        return _record(c, key)
+
+
+def history(name):
+    with db.conn() as c:
+        return [
+            _record(c, r[0])
+            for r in c.execute("SELECT id FROM skill_runs WHERE name=? ORDER BY rowid DESC LIMIT 10", (name,))
+        ]
+
+
+def change(run_id, action):
+    with db.conn() as c:
+        if action == "cancel":
+            c.execute("UPDATE skill_runs SET state='canceled' WHERE id=? AND state='running'", (run_id,))
+        elif action == "remove":
+            c.execute("DELETE FROM skill_runs WHERE id=?", (run_id,))
+        else:
+            raise ValueError(skills.INVALID)
+    return {"ok": True}
+
+
+def download(run_id, role):
+    if role not in ("pptx", "xlsx"):
+        raise ValueError(MISSING)
+    with db.conn() as c:
+        row = c.execute(
+            "SELECT filename,data FROM skill_files WHERE run_id=? AND role=?", (run_id, role)
+        ).fetchone()
+    if not row:
+        raise ValueError(MISSING)
+    return tuple(row)
+
+
+def _progress(key, stage):
+    with db.conn(notify=False) as c:
+        if not c.execute(
+            "UPDATE skill_runs SET result=? WHERE id=? AND state='running'",
+            (json.dumps(dict(stage=stage)), key),
+        ).rowcount:
+            raise InterruptedError
+
+
+def _check_running(key):
+    if not key:
+        return
+    with db.conn(notify=False) as c:
+        if not c.execute("SELECT 1 FROM skill_runs WHERE id=? AND state='running'", (key,)).fetchone():
+            raise InterruptedError
+
+
+def _server_dates(since, key=None):
+    """Reconcile UIDs and INTERNALDATE only. Never log in through a skill."""
+    from ..imap_client import MailClient
+
+    folder = config.INBOX_FOLDER
+    with MailClient() as mail:
+        generation = mail._uid_validity(mail.client.select_folder(folder, readonly=True))
+        if not generation or generation != db.get_uid_validity(folder):
+            raise ValueError(INCOMPLETE)
+        uids = list(mail.client.search(["SINCE", since]))
+        if len(uids) > 10000:
+            raise ValueError("邮件量超过本次处理上限")
+        dates = {}
+        for offset in range(0, len(uids), 250):
+            _check_running(key)
+            chunk = uids[offset : offset + 250]
+            values = mail.client.fetch(chunk, ["INTERNALDATE", "RFC822.SIZE"])
+            for uid in chunk:
+                item = values.get(uid, {})
+                when = item.get(b"INTERNALDATE")
+                size = item.get(b"RFC822.SIZE")
+                if not isinstance(when, datetime) or not size:
+                    raise ValueError(INCOMPLETE)
+                dates[uid] = (when.astimezone().isoformat(), int(size))
+    return dates
+
+
+def _snapshot(root, options, key=None):
+    since = weekly_adapter.opening(date.fromisoformat(options["week"]))
+    checked = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    dates = _server_dates(since, key) if options["verify"] else None
+    base = Path(config.RAW_DIR).resolve()
+    if not config.RAW_DIR or not base.is_dir():
+        raise ValueError(INCOMPLETE)
+    with db.conn() as c:
+        rows = c.execute(
+            f"""SELECT id,uid,date,created_at,raw_path,processing_complete,verdict,
+            reviewed,score,feedback,pending_action FROM emails WHERE folder=? AND remote_missing=0 AND status='inbox'
+            AND (CASE WHEN ? THEN uid IN (SELECT value FROM json_each(?))
+            ELSE {LOCAL_DAY}>=? END) ORDER BY id LIMIT 10001""",
+            (config.INBOX_FOLDER, dates is not None, json.dumps(list(dates or {})), since.isoformat()),
+        ).fetchall()
+    if len(rows) > 10000:
+        raise ValueError("邮件量超过本次处理上限")
+    if dates is not None and set(dates) != {r["uid"] for r in rows}:
+        raise ValueError(INCOMPLETE)
+    if not rows:
+        raise ValueError("当前范围没有匹配的邮件")
+    messages = []
+    size = skipped = 0
+    (root / "mail").mkdir()
+    for index, row in enumerate(rows):
+        if index % 32 == 0:
+            _check_running(key)
+        r = dict(row)
+        path = Path(r["raw_path"] or "").resolve()
+        if (
+            not r["processing_complete"]
+            or r["pending_action"]
+            or mail_assistant.needs_risk_attention(r)
+            or not path.is_relative_to(base)
+            or not path.is_file()
+        ):
+            skipped += 1
+            continue
+        length = path.stat().st_size
+        if not 0 < length <= 32 * 1024 * 1024 or (dates is not None and length != dates[r["uid"]][1]):
+            skipped += 1
+            continue
+        size += length
+        if size > 2 * 1024**3:
+            raise ValueError("邮件量超过本次处理上限")
+        if dates is not None:
+            received = dates[r["uid"]][0]
+        else:
+            received = datetime.fromisoformat(r["date"] or r["created_at"]).astimezone().isoformat()
+        target = root / "mail" / str(r["id"])
+        with path.open("rb") as f:
+            raw = f.read(length + 1)
+        if len(raw) != length:
+            raise ValueError(INCOMPLETE)
+        target.write_bytes(raw)
+        messages.append(dict(id=r["id"], received=received))
+    if (dates is not None and skipped) or not messages:
+        raise ValueError(INCOMPLETE)
+    info = dict(options=options, since=since.isoformat(), checked=checked, messages=messages)
+    (root / "snapshot.json").write_text(json.dumps(info), "utf-8")
+    return dict(scanned=len(messages), skipped=skipped, since=info["since"], checked=checked)
+
+
+def _render(key, root):
+    process = multiprocessing.get_context("spawn").Process(
+        target=weekly_adapter.worker, args=(str(root),), daemon=True
+    )
+    process.start()
+    try:
+        deadline = time.monotonic() + 300
+        while process.is_alive():
+            process.join(1)
+            if time.monotonic() > deadline:
+                raise ValueError(TIMEOUT)
+            with db.conn(notify=False) as c:
+                if not c.execute(
+                    "SELECT 1 FROM skill_runs WHERE state='running' AND id=?", (key,)
+                ).fetchone():
+                    raise InterruptedError
+        if process.exitcode:
+            raise ValueError(FAILED)
+    finally:
+        if process.is_alive():
+            process.terminate()
+            process.join(3)
+            if process.is_alive():
+                process.kill()
+                process.join()
+        process.close()
+
+
+def _execute(key, root):
+    with db.conn() as c:
+        run = _record(c, key)
+        options = run["options"]
+        skills.check(c, run["name"], run["digest"])
+        package = c.execute("SELECT package FROM agent_skills WHERE name=?", (run["name"],)).fetchone()[0]
+        if hashlib.sha256(package).hexdigest() != skills.WEEKLY_SHA:
+            raise ValueError(skills.INVALID)
+        (root / "package.zip").write_bytes(package)
+        files = _inputs(dict(run, resume=key, files={}), options, c)
+        for role, (name, data) in files.items():
+            path = root / "input" / role
+            path.mkdir(parents=True)
+            (path / name).write_bytes(data)
+    _progress(key, "verify" if options["verify"] else "local")
+    scope = _snapshot(root, options, key)
+    _progress(key, "analyze")
+    _render(key, root)
+    result = json.loads((root / "result.json").read_text("utf-8"))
+    result.update(scope)
+    ready = result["status"] in ("report_generated", "report_reused", "workbook_generated")
+    files = {}
+    for path in (root / "out").iterdir():
+        role = path.suffix[1:]
+        if role in ("pptx", "xlsx") and path.is_file() and not path.is_symlink():
+            if path.stat().st_size > 64 * 1024**2:
+                raise ValueError(FAILED)
+            label = "营销周报" if options["verify"] else "本机预览-营销周报"
+            files[role] = (f"{label}-{options['week']}-{key[:8]}.{role}", path.read_bytes())
+    if ready and not {"xlsx", *(["pptx"] if options["mode"] == "both" else [])} <= files.keys():
+        raise ValueError(FAILED)
+    with db.conn() as c:
+        if not c.execute(
+            "UPDATE skill_runs SET state=?,result=? WHERE id=? AND state='running'",
+            ("ready" if ready else "waiting", json.dumps(result, ensure_ascii=False), key),
+        ).rowcount:
+            return
+        for role, (name, data) in files.items():
+            c.execute("INSERT INTO skill_files VALUES(?,?,?,?)", (key, role, name, data))
+
+
+def _background(key, account):
+    try:
+        with tempfile.TemporaryDirectory(prefix="mailai-skill-") as temp:
+            _execute(key, Path(temp))
+    except InterruptedError:
+        pass
+    except Exception as exc:
+        log.warning("Skill run failed: %s", type(exc).__name__)
+        message = (
+            str(exc)
+            if type(exc) is ValueError
+            and str(exc)
+            in (
+                INCOMPLETE,
+                FAILED,
+                TIMEOUT,
+                skills.INVALID,
+                skills.STALE,
+                "当前范围没有匹配的邮件",
+                "邮件量超过本次处理上限",
+            )
+            else FAILED
+        )
+        with db.conn() as c:
+            c.execute(
+                "UPDATE skill_runs SET state='failed',result=? WHERE id=? AND state='running'",
+                (json.dumps(dict(message=message)), key),
+            )
+    finally:
+        with _lock:
+            _active.pop(account, None)
+
+
+def submit(data):
+    options = _options(data)
+    account = config.DB_PATH
+    key = uuid.uuid4().hex
+    with _lock:
+        if account in _active:
+            raise ValueError("当前账号已有技能运行中")
+        with db.conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            if data["name"] != skills.WEEKLY or data["digest"] != skills.WEEKLY_SHA:
+                raise ValueError(skills.INVALID)
+            skills.check(c, data["name"], data["digest"])
+            files = _inputs(data, options, c)
+            c.execute(
+                "INSERT INTO skill_runs VALUES(?,?,?,?, 'running',?, '{}')",
+                (
+                    key,
+                    data["name"],
+                    data["digest"],
+                    datetime.now().isoformat(timespec="seconds"),
+                    json.dumps(options),
+                ),
+            )
+            for role, (name, content) in files.items():
+                c.execute("INSERT INTO skill_files VALUES(?,?,?,?)", (key, role, name, content))
+            c.execute(
+                """DELETE FROM skill_runs WHERE id IN
+                (SELECT id FROM skill_runs WHERE name=? ORDER BY rowid DESC LIMIT -1 OFFSET 10)""",
+                (data["name"],),
+            )
+        _active[account] = key
+        try:
+            start_account_thread(lambda: _background(key, account), name="mailai-skill")
+        except BaseException:
+            _active.pop(account, None)
+            raise
+    return dict(id=key)

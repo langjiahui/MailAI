@@ -730,7 +730,7 @@ const I18N_MESSAGES = {
     'maint.portableNote': 'The package contains mail content; set a password. Authorization codes and model keys are excluded.',
     'maint.rangeSince': 'Export from',
     'maint.rangeUntil': 'Export until',
-    'maint.rangeHint': 'Leave empty to export all mail; set to migrate only that period',
+    'maint.rangeHint': 'Leave blank for a full transfer. Date filters exclude XiaoYou chats, digests, skills, run files and ongoing tasks.',
     'maint.backupRecords': 'Backups',
     'maint.backupRecordsHint': 'A safety copy is kept automatically before restore',
     'maint.migrationTitle': 'Device migration',

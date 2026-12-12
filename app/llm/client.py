@@ -78,6 +78,24 @@ class ToolCallingUnsupportedError(RuntimeError):
     """Raised when the configured model endpoint rejects OpenAI tools parameters."""
 
 
+def outbound_messages(messages):
+    """Mask textual fields on both streaming and non-streaming transports."""
+    if not config.REDACT_BEFORE_LLM:
+        return messages
+    from ..parser import redact
+
+    def clean(value):
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        if isinstance(value, dict):
+            return {k: v if k in ('tool_call_id', 'id', 'image_url', 'file_data') else clean(v)
+                    for k, v in value.items()}
+        if isinstance(value, str):
+            return redact(value)
+        return value
+    return clean(messages)
+
+
 def chat_completion(messages: list[dict[str, Any]], *, response_format: dict | None = None,
                     temperature: float = 0.1, stream: bool = False,
                     max_tokens: int | None = None, timeout: int | None = None,
@@ -93,7 +111,7 @@ def chat_completion(messages: list[dict[str, Any]], *, response_format: dict | N
         return None
     effective_base_url = config.LLM_BASE_URL if base_url is None else base_url
     url = completion_url(effective_base_url)
-    body: dict[str, Any] = {"model": model or config.LLM_MODEL, "messages": messages,
+    body: dict[str, Any] = {"model": model or config.LLM_MODEL, "messages": outbound_messages(messages),
                             "temperature": temperature}
     if response_format:
         body["response_format"] = response_format
@@ -171,7 +189,7 @@ def chat_completion_stream(messages: list[dict[str, Any]], *, temperature: float
     url = completion_url(config.LLM_BASE_URL if base_url is None else base_url)
     body: dict[str, Any] = {
         "model": model or config.LLM_MODEL,
-        "messages": messages,
+        "messages": outbound_messages(messages),
         "temperature": temperature,
         "stream": True,
     }

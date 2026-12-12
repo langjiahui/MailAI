@@ -131,10 +131,15 @@ def check_due_tasks():
     if not _lock.acquire(blocking=False):
         return
     try:
+        watches = []
         for account_id, account in system_settings._load_registry().get('accounts', {}).items():
             if not account.get('visible', True) or not Path(account['db_path']).is_file():
                 continue
             try:
+                from .agent import tasks
+                with use({'ACCOUNT_ID':account_id,'DB_PATH':account['db_path']}):
+                    if tasks.due_ids():
+                        watches.append((account_id,account))
                 # Local tasks remain available even when mailbox login has expired.
                 dispatch_account(account_id, account)
                 from .productivity import dispatch_workflow
@@ -145,6 +150,8 @@ def check_due_tasks():
                 retry_mail_notifications(account_id, account)
             except Exception:
                 log.warning('检查待办提醒失败', exc_info=True)
+        if watches:
+            tasks.schedule(watches)
     finally:
         _lock.release()
 

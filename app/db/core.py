@@ -474,6 +474,8 @@ def _initialize_db():
         initialize(c)
         from ..mail_search import initialize
         initialize(c)
+        from ..agent.tasks import initialize as initialize_agent_tasks
+        initialize_agent_tasks(c)
         from ..mail_list import initialize
         initialize(c)
         # A restored database can reuse revision values from an older snapshot.

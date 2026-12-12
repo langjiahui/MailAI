@@ -9,9 +9,8 @@ function updateHarnessToolStep(node, step) {
     box.className = 'assistant-harness-steps';
     box.open = true;
     box.innerHTML = '<summary><span class="assistant-harness-summary"></span></summary><ol class="assistant-harness-list"></ol>';
-    box.addEventListener('toggle', () => { if (box.dataset.ready === '1') box.dataset.userToggled = '1'; });
+    box.querySelector('summary').addEventListener('click', () => { box.dataset.userToggled = '1'; });
     bubble.prepend(box);
-    box.dataset.ready = '1';
   }
   const list = box.querySelector('.assistant-harness-list');
   const id = String(step.id || '');
@@ -32,7 +31,9 @@ function updateHarnessToolStep(node, step) {
   const running = rows.some(r => r.dataset.status === 'running');
   const summary = box.querySelector('.assistant-harness-summary');
   if (summary) {
-    summary.textContent = (running
+    if(step.tool==='load_skills'&&step.status!=='error')box.dataset.skills=step.detail||'';
+    const prefix=box.dataset.skills?box.dataset.skills+' · ':'';
+    summary.textContent = prefix+(running
       ? mailaiText('正在查证邮箱（第 {0} 步）…')
       : mailaiText('已完成 {0} 步查证')
     ).replace('{0}', rows.length);
@@ -872,11 +873,78 @@ function startSearchInAssistant() {
 })();
 
 
+function paintAssistantAnswer(bubble, html) {
+  bubble.classList.remove('assistant-progress-bubble');
+  const steps = bubble.querySelector('.assistant-harness-steps');
+  const cards = bubble.querySelectorAll('.assistant-harness-card');
+  bubble.innerHTML = html;
+  if (steps) bubble.prepend(steps);
+  bubble.append(...cards);
+}
+
+function bindHarnessApproval(card, artifact, accountId) {
+  const button = card.querySelector('footer button');
+  const boxes = [...card.querySelectorAll('input[type=checkbox]')];
+  const selected = () => boxes.filter(el => el.checked).map(el => Number(el.value));
+  const update = () => {
+    if (boxes.length) {
+      card.querySelector('header small').textContent = mailaiTemplate`已选 ${selected().length} 封`;
+      button.disabled = !selected().length;
+    }
+  };
+  function receipt(result) {
+    card.classList.add('is-done');
+    for (const el of boxes) {
+      const id = Number(el.value);
+      el.checked = result.email_ids.includes(id);
+      el.disabled = true;
+      if (el.checked) el.closest('label').querySelector('small').textContent =
+        result.applied.includes(id) ? mailaiText('已执行') :
+        result.skipped.includes(id) ? mailaiText('已存在') : mailaiText('来源已变化，未执行');
+    }
+    update();
+    button.disabled = true;
+    button.textContent = boxes.length ? mailaiTemplate`已执行 ${result.count} 项，共选择 ${result.email_ids.length} 项` : mailaiText('规则已启用');
+  }
+  if (artifact.receipt) return receipt(artifact.receipt);
+  if (!artifact.proposal_id || Date.now() >= artifact.expires_at * 1000) {
+    button.disabled = true;
+    button.textContent = mailaiText('建议已过期，请重新生成');
+    boxes.forEach(el => el.disabled = true);
+    return;
+  }
+  card.addEventListener('change', update);
+  button.onclick = async () => {
+    if (accountId !== activeMailAccount()?.id || button.disabled) return;
+    button.disabled = true;
+    boxes.forEach(el => el.disabled = true);
+    try {
+      const result = await api('/api/assistant/actions/confirm', {method:'POST', accountId,
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({message_id:artifact.message_id,
+          proposal_id:artifact.proposal_id, email_ids:selected()})});
+      receipt(result);
+      if (accountId !== activeMailAccount()?.id) return;
+      if (artifact.action === 'create_todo') window.mailaiTasksChanged?.(accountId);
+      if (typeof refreshCurrentView === 'function') refreshCurrentView();
+    } catch (err) {
+      button.disabled = false;
+      boxes.forEach(el => el.disabled = false);
+      toast(mailaiSystemMessage(err.message), 'error');
+    }
+  };
+}
+
 function renderHarnessArtifact(node, artifact, {live = false} = {}) {
   if (!node || !artifact || typeof artifact !== 'object') return;
   const bubble = node.querySelector('.assistant-bubble');
   if (!bubble) return;
+  if(artifact.kind==='skill_session'){
+    if(live&&artifact.retry)document.getElementById('assistant-retry').classList.remove('hidden');
+    return;
+  }
+  if(['skill_chat','skill_menu','skill_report'].includes(artifact.kind))return window.mailaiSkills?.renderChat(bubble,artifact);
   const card = document.createElement('section');
+  const accountId = activeMailAccount()?.id;
   card.className = `assistant-harness-card kind-${artifact.kind || 'generic'}`;
   if (artifact.kind === 'draft') {
     card.innerHTML = `<header><b>${esc(mailaiText('邮件草稿预览'))}</b><small>${esc(mailaiText('仅预览，未发送'))}</small></header>
@@ -888,13 +956,14 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
       <pre class="assistant-draft-body">${esc(artifact.body_text || '')}</pre>
       <footer><button type="button" class="assistant-harness-primary" data-harness-open-draft>${esc(mailaiText('在写信窗口打开'))}</button></footer>`;
     card.querySelector('[data-harness-open-draft]').onclick = () => {
-      if (typeof openCompose === 'function') {
+      if (accountId === activeMailAccount()?.id && typeof openCompose === 'function') {
         openCompose({
           account_id: activeMailAccount()?.id || '',
           to_addr: artifact.to_addr || '',
           cc_addr: artifact.cc_addr || '',
           subject: artifact.subject || '',
-          body_text: artifact.body_text || '',
+          message_html: esc(artifact.body_text || '').replace(/\r?\n/g,'<br>'),
+          assistant_review:true, in_reply_to:artifact.in_reply_to || '', references:artifact.references || '',
           mode: artifact.reply_to_email_id ? 'reply' : 'compose',
           reply_to_email_id: artifact.reply_to_email_id || null,
         });
@@ -908,44 +977,14 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
       ${artifact.title ? `<p class="assistant-batch-meta">${esc(mailaiText('待办标题：') + artifact.title + (artifact.deadline ? ' · ' + artifact.deadline : ''))}</p>` : ''}
       <div class="assistant-batch-list">${rows}</div>
       <footer><button type="button" class="assistant-harness-primary" data-harness-confirm-batch>${esc(mailaiText('确认执行'))}</button></footer>`;
-    const btn = card.querySelector('[data-harness-confirm-batch]');
-    btn.onclick = async () => {
-      const checked = [...card.querySelectorAll('input[type="checkbox"]:checked')].map(el => Number(el.value));
-      if (!checked.length) { toast(mailaiText('请至少勾选一封邮件'), 'warn'); return; }
-      btn.disabled = true;
-      try {
-        const params = artifact.action === 'create_todo'
-          ? {email_id: checked[0], title: artifact.title || items[0]?.subject || mailaiText('跟进邮件'), deadline: artifact.deadline || ''}
-          : {email_ids: checked};
-        await api('/api/assistant/actions/execute', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type: artifact.action, params})});
-        btn.textContent = mailaiText('已执行');
-        card.classList.add('is-done');
-        toast(mailaiText('已按确认执行操作'), 'success');
-        if (typeof refreshCurrentView === 'function') refreshCurrentView();
-      } catch (err) {
-        btn.disabled = false;
-        toast(mailaiSystemMessage(err.message), 'error');
-      }
-    };
+    bindHarnessApproval(card, artifact, accountId);
   } else if (artifact.kind === 'triage_rule') {
     const conds = (artifact.conditions || []).map(c => `${c.field === 'sender' ? mailaiText('发件人包含') : mailaiText('主题包含')}「${c.value}」`).join(` ${mailaiText('且')} `);
     const acts = [artifact.actions?.mark_read ? mailaiText('自动标为已读') : '', artifact.actions?.handle_state === 'done' ? mailaiText('设为已完成') : artifact.actions?.handle_state === 'later' ? mailaiText('设为稍后处理') : artifact.actions?.handle_state === 'reply' ? mailaiText('设为待回复') : ''].filter(Boolean).join('、');
     card.innerHTML = `<header><b>${esc(mailaiText('自动分流规则建议'))}</b><small>${esc(mailaiText('确认后启用'))}</small></header>
       <p class="assistant-batch-meta"><b>${esc(artifact.name || '')}</b>：${esc(conds)} → ${esc(acts)}</p>
       <footer><button type="button" class="assistant-harness-primary" data-harness-confirm-rule>${esc(mailaiText('确认创建规则'))}</button></footer>`;
-    const btn = card.querySelector('[data-harness-confirm-rule]');
-    btn.onclick = async () => {
-      btn.disabled = true;
-      try {
-        await api('/api/assistant/actions/execute', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'create_triage_rule', params:{name:artifact.name, conditions:artifact.conditions, actions:artifact.actions}})});
-        btn.textContent = mailaiText('规则已启用');
-        card.classList.add('is-done');
-        toast(mailaiText('已创建并启用自动分流规则'), 'success');
-      } catch (err) {
-        btn.disabled = false;
-        toast(mailaiSystemMessage(err.message), 'error');
-      }
-    };
+    bindHarnessApproval(card, artifact, accountId);
   } else if (artifact.kind === 'ui_preference') {
     const scales = ['0.92', '1', '1.12', '1.25'];
     let prevValue = artifact.previous ?? '';
@@ -977,6 +1016,7 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
     card.innerHTML = `<header><b>${esc(mailaiText('界面偏好已调整'))}</b><small>${esc(artifact.label || '')}</small></header>
       <footer><button type="button" class="assistant-harness-primary" data-harness-undo-pref>${esc(mailaiText('撤销'))}</button></footer>`;
     const undoBtn = card.querySelector('[data-harness-undo-pref]');
+    if (!live && artifact.previous === undefined) undoBtn.hidden = true;
     undoBtn.onclick = async () => {
       undoBtn.disabled = true;
       try {
@@ -1036,7 +1076,7 @@ document.getElementById('assistant-messages')?.addEventListener('click', async e
   if (copyBtn) {
     const data = extractAssistantTableData(copyBtn.closest('.assistant-table-card') || copyBtn.closest('.assistant-table-wrap'));
     if (!data) return;
-    const tsv = [data.headers, ...data.rows].filter(r => r.length).map(r => r.map(c => c.replace(/\t|\r?\n/g, ' ')).join('\t')).join('\n');
+    const tsv = [data.headers, ...data.rows].filter(r => r.length).map(r => r.map(c => c.replace(/[\t\r\n]/g, ' ').replace(/^\s*[=+@-]/, "'$&")).join('\t')).join('\n');
     try {
       await navigator.clipboard.writeText(tsv);
       toast(mailaiText('已复制表格，可直接粘贴到 Excel'), 'success');

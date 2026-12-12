@@ -121,7 +121,8 @@ def detect_proposal(question: str, email_ids: list[int] | None = None) -> dict |
     if _MARK_READ_TRIGGER.search(question):
         if ids:
             targets = ids[:_MAX_MARK_READ]
-        elif re.search(r"(全部|所有|这些|都)", question):
+        elif email_ids is None and re.fullmatch(
+                r"(?:请|帮我|把|将|收件箱(?:里|中|的)?)*(?:全部|所有)(?:的)?(?:未读)?(?:邮件)?(?:都)?(?:标记|标为|设为|设置为)?(?:为)?已读[！。!]?", question):
             with db.conn() as c:
                 targets = [r[0] for r in c.execute(
                     "SELECT id FROM emails WHERE remote_missing=0 AND is_read=0 "
@@ -255,20 +256,10 @@ def _execute_archive_batch(params: dict) -> dict:
     raw_ids = params.get("email_ids") or []
     if not isinstance(raw_ids, list) or not raw_ids:
         raise ValueError("请至少选择一封邮件")
-    updated = []
-    for raw in list(dict.fromkeys(raw_ids))[:50]:
-        try:
-            eid = int(raw)
-        except (TypeError, ValueError):
-            continue
-        row = db.get_email(eid)
-        if not row or row.get("remote_missing"):
-            continue
-        db.set_mail_state(eid, is_read=True)
-        with db.conn() as c:
-            c.execute("UPDATE emails SET handle_state='done', workflow_updated_at=? WHERE id=?",
-                      (datetime.now().isoformat(timespec="seconds"), eid))
-        updated.append(eid)
+    ids = [eid for eid in raw_ids[:50] if type(eid) is int and eid > 0]
+    with db.conn() as c:
+        c.execute('BEGIN IMMEDIATE')
+        updated = mark_done(c, ids)
     if not updated:
         raise ValueError("所选邮件已不可用")
     db.add_audit_log(updated[0], action="assistant_archive_batch", actor="assistant_confirmed",
@@ -293,3 +284,12 @@ def _execute_create_triage_rule(params: dict) -> dict:
                      reason=f"用户确认助手建议：创建自动分流规则「{rule.get('name')}」",
                      meta={"rule_id": rule.get("id")})
     return {"ok": True, "rule": rule}
+
+
+def mark_done(connection, ids):
+    _, changed = db.queue_seen_sync(ids, True, connection=connection)
+    updated = [row['id'] for row in changed]
+    now = datetime.now().isoformat(timespec='seconds')
+    connection.executemany("UPDATE emails SET handle_state='done',workflow_updated_at=? WHERE id=?",
+                           [(now, eid) for eid in updated])
+    return updated
