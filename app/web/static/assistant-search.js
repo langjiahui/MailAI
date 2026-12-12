@@ -872,7 +872,7 @@ function startSearchInAssistant() {
 })();
 
 
-function renderHarnessArtifact(node, artifact) {
+function renderHarnessArtifact(node, artifact, {live = false} = {}) {
   if (!node || !artifact || typeof artifact !== 'object') return;
   const bubble = node.querySelector('.assistant-bubble');
   if (!bubble) return;
@@ -946,6 +946,76 @@ function renderHarnessArtifact(node, artifact) {
         toast(mailaiSystemMessage(err.message), 'error');
       }
     };
+  } else if (artifact.kind === 'ui_preference') {
+    const scales = ['0.92', '1', '1.12', '1.25'];
+    let prevValue = artifact.previous ?? '';
+    let appliedValue = artifact.value;
+    if (live && artifact.auto_apply !== false) {
+      if (artifact.setting === 'theme_mode' && typeof applyTheme === 'function') {
+        prevValue = typeof savedThemeMode === 'function' ? savedThemeMode() : (localStorage.getItem('mailai-theme') || 'system');
+        localStorage.setItem('mailai-theme', appliedValue);
+        applyTheme(appliedValue);
+        if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
+      } else if (artifact.setting === 'font_scale' && typeof applyFontScale === 'function') {
+        prevValue = localStorage.getItem('mailai-font-scale') || '1';
+        if (appliedValue === 'larger' || appliedValue === 'smaller') {
+          const idx = Math.max(0, scales.indexOf(prevValue));
+          appliedValue = scales[Math.max(0, Math.min(scales.length - 1, idx + (appliedValue === 'larger' ? 1 : -1)))];
+        }
+        localStorage.setItem('mailai-font-scale', appliedValue);
+        applyFontScale(appliedValue);
+        const sel = document.getElementById('font-size');
+        if (sel) sel.value = appliedValue;
+        if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
+      } else if (artifact.setting === 'language' && typeof setI18nLanguage === 'function') {
+        prevValue = typeof currentI18nLanguage === 'function' ? currentI18nLanguage() : 'zh-CN';
+        setI18nLanguage(appliedValue);
+      } else if (artifact.setting === 'reward_theme') {
+        window.mailaiPet?.refresh?.();
+      }
+    }
+    card.innerHTML = `<header><b>${esc(mailaiText('界面偏好已调整'))}</b><small>${esc(artifact.label || '')}</small></header>
+      <footer><button type="button" class="assistant-harness-primary" data-harness-undo-pref>${esc(mailaiText('撤销'))}</button></footer>`;
+    const undoBtn = card.querySelector('[data-harness-undo-pref]');
+    undoBtn.onclick = async () => {
+      undoBtn.disabled = true;
+      try {
+        if (artifact.setting === 'theme_mode' && typeof applyTheme === 'function') {
+          localStorage.setItem('mailai-theme', prevValue || 'system');
+          applyTheme(prevValue || 'system');
+          if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
+        } else if (artifact.setting === 'font_scale' && typeof applyFontScale === 'function') {
+          localStorage.setItem('mailai-font-scale', prevValue || '1');
+          applyFontScale(prevValue || '1');
+          const sel = document.getElementById('font-size');
+          if (sel) sel.value = prevValue || '1';
+          if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
+        } else if (artifact.setting === 'language' && typeof setI18nLanguage === 'function') {
+          setI18nLanguage(prevValue || 'zh-CN');
+        } else if (artifact.setting === 'reward_theme') {
+          await api('/api/companion/equip', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({slot:'theme', item: prevValue || ''})});
+          window.mailaiPet?.refresh?.();
+        }
+        undoBtn.textContent = mailaiText('已撤销');
+        card.classList.add('is-done');
+        toast(mailaiText('已恢复之前的界面设置'), 'info');
+      } catch (err) {
+        undoBtn.disabled = false;
+        toast(mailaiSystemMessage(err.message), 'error');
+      }
+    };
+  } else if (artifact.kind === 'shop_prompt') {
+    const shortfall = Number(artifact.shortfall) || 0;
+    const detail = shortfall > 0
+      ? mailaiTemplate`需要 ${Number(artifact.cost)} 积分，当前 ${Number(artifact.points)} 积分（还差 ${shortfall} 积分），请前往商店购买或赚取积分。`
+      : mailaiTemplate`需要 ${Number(artifact.cost)} 积分，当前 ${Number(artifact.points)} 积分，前往商店即可一键购买。`;
+    card.innerHTML = `<header><b>${esc(artifact.item_name || mailaiText('主题尚未解锁'))}</b><small>${esc(shortfall > 0 ? mailaiText('积分不足') : mailaiText('前往购买'))}</small></header>
+      <p class="assistant-batch-meta">${esc(detail)}</p>
+      <footer><button type="button" class="assistant-harness-primary" data-harness-open-shop>${esc(mailaiText('打开主题商店'))}</button></footer>`;
+    card.querySelector('[data-harness-open-shop]').onclick = () => window.mailaiPet?.openThemes?.();
+    if (live && artifact.auto_open) {
+      setTimeout(() => window.mailaiPet?.openThemes?.(), 150);
+    }
   } else {
     return;
   }

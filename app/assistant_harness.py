@@ -217,6 +217,21 @@ TOOLS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_ui_preference",
+            "description": "调整界面显示偏好（明暗模式、字号大小、界面语言、配色主题）。若用户请求未购买的积分主题，会自动检查积分并引导打开商店。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "setting": {"type": "string", "enum": ["theme_mode", "font_scale", "language", "reward_theme"]},
+                    "value": {"type": "string", "description": "theme_mode: light/dark/system；font_scale: smaller/larger/0.92/1/1.12/1.25；language: zh-CN/en；reward_theme: ''(默认)/theme_monochrome/theme_baowu"},
+                },
+                "required": ["setting", "value"],
+            },
+        },
+    },
 ]
 
 _TOOL_LABELS = {
@@ -231,6 +246,13 @@ _TOOL_LABELS = {
     "propose_reply_draft": ("起草邮件草案", "Drafting email proposal"),
     "propose_mail_actions": ("准备批量整理方案", "Preparing batch actions"),
     "propose_triage_rule": ("起草自动分流规则", "Drafting triage rule"),
+    "update_ui_preference": ("调整界面设置", "Updating appearance"),
+}
+
+_REWARD_THEME_NAMES = {
+    "": "默认青绿主题",
+    "theme_monochrome": "简约黑白主题",
+    "theme_baowu": "宝武蓝主题",
 }
 
 _SYSTEM_PROMPT = (
@@ -372,6 +394,8 @@ class _HarnessSession:
             return self._propose_mail_actions(args)
         if name == "propose_triage_rule":
             return self._propose_triage_rule(args)
+        if name == "update_ui_preference":
+            return self._update_ui_preference(args)
         return {"error": f"未知工具: {name}"}, "未知工具"
 
     def _search_emails(self, args: dict) -> tuple[dict, str]:
@@ -663,6 +687,117 @@ class _HarnessSession:
         }
         self.artifacts.append(artifact)
         return {"ok": True, "status": "rule_proposed", "name": name}, f"规则「{name[:20]}」待确认"
+
+    def _update_ui_preference(self, args: dict) -> tuple[dict, str]:
+        setting = str(args.get("setting") or "").strip()
+        value = str(args.get("value") if args.get("value") is not None else "").strip()
+        if setting == "theme_mode":
+            if value not in {"light", "dark", "system"}:
+                return {"error": "明暗模式仅支持 light / dark / system"}, "参数无效"
+            labels = {"light": "浅色模式", "dark": "深色模式", "system": "跟随系统"}
+            art = {"kind": "ui_preference", "setting": "theme_mode", "value": value, "label": labels[value], "auto_apply": True}
+            self.artifacts.append(art)
+            return {"ok": True, "applied": labels[value]}, labels[value]
+        if setting == "font_scale":
+            if value not in {"smaller", "larger", "0.92", "1", "1.12", "1.25"}:
+                return {"error": "字号仅支持 smaller / larger / 0.92 / 1 / 1.12 / 1.25"}, "参数无效"
+            labels = {"smaller": "调小字号", "larger": "调大字号", "0.92": "偏小字号", "1": "标准字号", "1.12": "大字号", "1.25": "特大字号"}
+            art = {"kind": "ui_preference", "setting": "font_scale", "value": value, "label": labels[value], "auto_apply": True}
+            self.artifacts.append(art)
+            return {"ok": True, "applied": labels[value]}, labels[value]
+        if setting == "language":
+            if value not in {"zh-CN", "en"}:
+                return {"error": "语言仅支持 zh-CN / en"}, "参数无效"
+            label = "中文界面" if value == "zh-CN" else "English UI"
+            art = {"kind": "ui_preference", "setting": "language", "value": value, "label": label, "auto_apply": True}
+            self.artifacts.append(art)
+            return {"ok": True, "applied": label}, label
+        if setting == "reward_theme":
+            if value not in _REWARD_THEME_NAMES:
+                return {"error": "不支持的配色主题"}, "参数无效"
+            from . import companion_growth
+            state = companion_growth.snapshot()
+            previous = str((state.get("equipped") or {}).get("theme") or "")
+            if value == "":
+                companion_growth.equip("theme", "")
+                art = {"kind": "ui_preference", "setting": "reward_theme", "value": "", "previous": previous, "label": _REWARD_THEME_NAMES[""], "auto_apply": True}
+                self.artifacts.append(art)
+                return {"ok": True, "applied": _REWARD_THEME_NAMES[""]}, _REWARD_THEME_NAMES[""]
+            item = next((i for i in (state.get("items") or []) if i.get("id") == value), None)
+            if not item:
+                return {"error": "未找到该主题"}, "未找到主题"
+            item_name = _REWARD_THEME_NAMES.get(value, value)
+            if item.get("owned"):
+                companion_growth.equip("theme", value)
+                art = {"kind": "ui_preference", "setting": "reward_theme", "value": value, "previous": previous, "label": item_name, "auto_apply": True}
+                self.artifacts.append(art)
+                return {"ok": True, "applied": item_name}, item_name
+            points = int(state.get("stamps") or 0)
+            cost = int(item.get("cost") or 0)
+            shortfall = max(0, cost - points)
+            art = {
+                "kind": "shop_prompt",
+                "item_id": value,
+                "item_name": item_name,
+                "cost": cost,
+                "points": points,
+                "shortfall": shortfall,
+                "auto_open": True,
+            }
+            self.artifacts.append(art)
+            msg = (f"「{item_name}」需要 {cost} 积分，你当前有 {points} 积分（还差 {shortfall} 积分），请前往商店购买（已为你打开主题商店）。"
+                   if shortfall > 0 else
+                   f"「{item_name}」尚未购买（需 {cost} 积分，当前有 {points} 积分），已为你打开主题商店。")
+            return {"ok": False, "needs_purchase": True, "cost": cost, "points": points, "shortfall": shortfall, "message": msg}, f"积分不足（需 {cost}）" if shortfall > 0 else f"待购买（{cost} 积分）"
+        return {"error": "不支持的设置项"}, "不支持的设置项"
+
+
+def try_direct_ui_preference(question: str):
+    """Zero-LLM fast-path for common appearance/display preference requests."""
+    raw = str(question or "").strip()
+    if not raw or len(raw) > 40:
+        return None
+    text = re.sub(r"[\s，,。！？?!、]", "", raw.lower())
+    text = re.sub(r"^(?:你好|您好|小邮|请|麻烦|帮我|给我|把)+", "", text)
+    setting, value = "", ""
+    if re.search(r"深色模式|暗色模式|夜间模式|深色主题|暗黑模式|darkmode", text):
+        setting, value = "theme_mode", "dark"
+    elif re.search(r"浅色模式|亮色模式|白天模式|浅色主题|lightmode", text):
+        setting, value = "theme_mode", "light"
+    elif re.search(r"跟随系统(?:主题|外观|模式)?", text):
+        setting, value = "theme_mode", "system"
+    elif re.search(r"(?:字体|字号).{0,4}(?:特大|最大)|特大(?:字体|字号)", text):
+        setting, value = "font_scale", "1.25"
+    elif re.search(r"(?:字体|字号).{0,4}(?:偏小|最小)|偏小(?:字体|字号)", text):
+        setting, value = "font_scale", "0.92"
+    elif re.search(r"(?:恢复|重置|改回)(?:默认)?(?:字体|字号)|标准(?:字体|字号)", text):
+        setting, value = "font_scale", "1"
+    elif re.search(r"(?:调大|放大|增大|加大)(?:一下|一点|点)?(?:字体|字号)|(?:字体|字号)(?:调大|放大|增大|加大|大一点|大些)", text):
+        setting, value = "font_scale", "larger"
+    elif re.search(r"(?:调小|缩小|减小)(?:一下|一点|点)?(?:字体|字号)|(?:字体|字号)(?:调小|缩小|减小|小一点|小些)", text):
+        setting, value = "font_scale", "smaller"
+    elif re.search(r"(?:切换|改|换)(?:成|为|回)?英文|英文界面|switchtoenglish", text):
+        setting, value = "language", "en"
+    elif re.search(r"(?:切换|改|换)(?:成|为|回)?中文|中文界面|switchtochinese", text):
+        setting, value = "language", "zh-CN"
+    elif re.search(r"(?:简约)?黑白(?:主题|配色)", text):
+        setting, value = "reward_theme", "theme_monochrome"
+    elif re.search(r"宝武(?:蓝)?(?:主题|配色)", text):
+        setting, value = "reward_theme", "theme_baowu"
+    elif re.search(r"(?:恢复|切回|改回)?(?:默认|经典)(?:青绿)?(?:主题|配色)", text):
+        setting, value = "reward_theme", ""
+    else:
+        return None
+    session = _HarnessSession(raw)
+    result_obj, _ = session._update_ui_preference({"setting": setting, "value": value})
+    if not session.artifacts:
+        return None
+    art = session.artifacts[0]
+    if art["kind"] == "shop_prompt":
+        answer = result_obj.get("message") or f"「{art['item_name']}」需要 {art['cost']} 积分，已为你打开主题商店。"
+    else:
+        answer = f"已为你切换为「{art['label']}」，如需恢复可点击下方撤销。"
+    return {"artifact": art, "answer": answer}
 
 
 def _step_payload(step_id: str, tool: str, status: str, detail: str = "") -> dict:

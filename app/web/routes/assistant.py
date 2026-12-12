@@ -178,10 +178,18 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 from ... import assistant_mail_context
                 prepared = assistant_mail_context.prepare(mail_context, images)
             from ... import assistant_harness
-            use_harness = (not images and not prepared and not mail_context
+            direct_pref = (None if (images or prepared or mail_context or payload.search_action)
+                           else assistant_harness.try_direct_ui_preference(payload.question))
+            use_harness = (direct_pref is None and not images and not prepared and not mail_context
                            and assistant_harness.should_use_harness(payload, context))
             stream_iter = None
-            if use_harness:
+            if direct_pref is not None:
+                def _direct_pref_iter(item):
+                    yield "artifact", item["artifact"]
+                    yield "sources", []
+                    yield "delta", item["answer"]
+                stream_iter = _direct_pref_iter(direct_pref)
+            elif use_harness:
                 try:
                     harness_events = assistant_harness.run_stream(
                         payload.question, payload.history,

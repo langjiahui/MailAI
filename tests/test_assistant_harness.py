@@ -140,6 +140,22 @@ def main():
         exported = openpyxl.load_workbook(io.BytesIO(resp.body)).active
         assert exported["A4"].value == "'=1+1" and exported["B4"].value == "'@恶意公式"
 
+        # 4.5) UI preferences (0-LLM fast path) & theme shop prompt when points are insufficient.
+        dark_pref = assistant_harness.try_direct_ui_preference("切换成深色模式")
+        assert dark_pref and dark_pref["artifact"] == {"kind": "ui_preference", "setting": "theme_mode", "value": "dark", "label": "深色模式", "auto_apply": True}
+        font_pref = assistant_harness.try_direct_ui_preference("把字体调大一点")
+        assert font_pref and font_pref["artifact"]["setting"] == "font_scale" and font_pref["artifact"]["value"] == "larger"
+        with patch.object(companion_growth, "snapshot", return_value={"stamps": 50, "equipped": {}, "items": [{"id": "theme_monochrome", "slot": "theme", "cost": 300, "owned": False}]}):
+            shop_pref = assistant_harness.try_direct_ui_preference("换成简约黑白主题")
+            assert shop_pref and shop_pref["artifact"]["kind"] == "shop_prompt"
+            assert shop_pref["artifact"]["shortfall"] == 250 and shop_pref["artifact"]["auto_open"] is True
+            assert "300" in shop_pref["answer"] and "250" in shop_pref["answer"]
+        with patch.object(companion_growth, "snapshot", return_value={"stamps": 500, "equipped": {"theme": ""}, "items": [{"id": "theme_monochrome", "slot": "theme", "cost": 300, "owned": True}]}), \
+             patch.object(companion_growth, "equip") as equip_mock:
+            owned_pref = assistant_harness.try_direct_ui_preference("换成简约黑白主题")
+            assert owned_pref and owned_pref["artifact"]["kind"] == "ui_preference" and owned_pref["artifact"]["value"] == "theme_monochrome"
+            equip_mock.assert_called_once_with("theme", "theme_monochrome")
+
         # 5) Unsupported endpoint gracefully falls back to standard ask_stream and caches capability.
         assistant_harness.clear_unsupported_cache()
         with patch.object(client, "available", return_value=True), \

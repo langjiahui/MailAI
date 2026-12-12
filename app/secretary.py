@@ -99,8 +99,39 @@ def briefing(focus='execution'):
         next_steps.append(item)
         if len(next_steps) == 3:
             break
+    # Zero-cost local SQL/metadata opportunity clues: only invoke Harness when clicked.
+    opportunities = []
+    att_count = sum(1 for r in emails if r.get('attachments') and not mail_assistant.needs_risk_attention(r))
+    if att_count >= 2:
+        opportunities.append(dict(
+            kind='attachments',
+            label=f'近 7 天有 {att_count} 封带附件邮件',
+            action='汇总成表',
+            prompt='把最近7天收件箱里带附件的邮件和关键附件内容汇总成一张表格，标出需要我跟进的事项',
+        ))
+    notice_count = sum(
+        1 for r in emails
+        if not r.get('is_read') and not mail_assistant.needs_risk_attention(r)
+        and (str(r.get('category') or '') in {'订阅推送', '系统通知'} or str(r.get('priority') or '') == '低')
+    )
+    if notice_count >= 2:
+        opportunities.append(dict(
+            kind='cleanup',
+            label=f'近 7 天有 {notice_count} 封未读通知/推送',
+            action='批量整理',
+            prompt='把最近7天收件箱里未读的系统通知和订阅推送邮件整理出来，帮我生成批量标已读确认卡，并起草一条自动分流规则',
+        ))
+    unread_count = sum(1 for r in emails if not r.get('is_read') and not mail_assistant.needs_risk_attention(r))
+    if unread_count >= 3 and not any(o['kind'] == 'cleanup' for o in opportunities):
+        opportunities.append(dict(
+            kind='unread',
+            label=f'近 7 天还有 {unread_count} 封未读邮件',
+            action='按发件人盘点',
+            prompt='最近7天收件箱里未读邮件按发件人统计一下，并挑出最值得优先处理的几封',
+        ))
     return dict(focus=focus, account_user=config.IMAP_USER, generated_at=datetime.now().isoformat(timespec='seconds'),
                 next_steps=next_steps,
+                opportunities=opportunities[:3],
                 days=7, scanned=len(emails), truncated=len(candidates)>300,
                 scope='邮件线索来自近 7 天收件箱（最多 300 封）；今天先做按任务日期和提醒筛选，不按邮件新旧。',
                 note='协作线索来自主题与摘要，不代表尚未回复、本人负责或尚未完成；请核对原邮件。',

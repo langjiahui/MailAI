@@ -1087,7 +1087,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       else if (event.type === 'mail-context') { window.assistantMail?.restore(event.context, assistantConversationId); updateAssistantScopeControl(); }
       else if (event.type === 'materials') { window.assistantMail?.coverage(event.items||[]); }
       else if (event.type === 'tool_step') { updateHarnessToolStep(thinking, event.step); }
-      else if (event.type === 'artifact') { renderHarnessArtifact(thinking, event.artifact); }
+      else if (event.type === 'artifact') { renderHarnessArtifact(thinking, event.artifact, {live: true}); }
       else if (event.type === 'search') { searchMeta=event.search; thinking.dataset.searchRunId=searchMeta.id; }
       else if (event.type === 'sources') {
         sources = event.sources || [];
@@ -1238,7 +1238,7 @@ async function loadAssistantAlerts() {
     clearTimeout(assistantAlertTimer);
     if (count) {
       strip.className = `assistant-alert-strip ${data.alert_level || 'warn'}`;
-      strip.innerHTML = `<b>${alertText}</b><button type="button" data-analyze-alert><span data-i18n="ui.856cba05337d">查看原因</span></button><button type="button" data-dismiss-alert aria-label="标记这些提醒为已查看" data-i18n-aria="ui.1aa13906077f"><span data-i18n="ui.8028201c37f4">已查看</span></button>`;
+      strip.innerHTML = `<b>${alertText}</b><button type="button" data-analyze-alert><span data-i18n="ui.856cba05337d">查看原因</span></button><button type="button" data-dismiss-alert title="${esc(mailaiText('已查看'))}" aria-label="标记这些提醒为已查看" data-i18n-aria="ui.1aa13906077f">×</button>`;
       strip.classList.remove('hidden');
       const key = JSON.stringify([accountId, data.new_items]);
       if (assistantNoticeKey !== key) {
