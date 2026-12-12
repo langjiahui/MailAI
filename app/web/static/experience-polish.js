@@ -321,3 +321,43 @@
   window.mailaiRenderReleaseHighlights = renderReleaseHighlights;
   window.mailaiRenderReleaseNotesList = renderReleaseNotesList;
 })();
+
+function showPostUpdateWhatsNew(outcome) {
+  if (typeof document === 'undefined' || !window.mailaiRenderReleaseHighlights) return;
+  document.getElementById('update-whats-new')?.remove();
+  const card = document.createElement('aside');
+  card.id = 'update-whats-new';
+  card.className = 'update-whats-new';
+  card.setAttribute('role', 'status');
+  const head = document.createElement('div');
+  head.className = 'update-whats-new-head';
+  const title = document.createElement('strong');
+  mailaiBindUI(title, 'textContent', () => updateFlowText('whatsNewTitle', outcome.version));
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'update-whats-new-close';
+  close.textContent = '×';
+  close.onclick = () => card.remove();
+  head.append(title, close);
+  const sub = document.createElement('p');
+  sub.className = 'update-whats-new-sub';
+  mailaiBindUI(sub, 'textContent', () => updateFlowText('whatsNewSub'));
+  const body = document.createElement('div');
+  body.className = 'update-whats-new-body';
+  window.mailaiRenderReleaseHighlights(body, outcome.highlights || [], outcome.notes || '');
+  const actions = document.createElement('div');
+  actions.className = 'update-whats-new-actions';
+  const tryBtn = document.createElement('button');
+  tryBtn.type = 'button';
+  tryBtn.className = 'update-whats-new-primary';
+  mailaiBindUI(tryBtn, 'textContent', () => updateFlowText('whatsNewTry'));
+  tryBtn.onclick = () => { card.remove(); if (typeof openAssistant === 'function') openAssistant(); };
+  const okBtn = document.createElement('button');
+  okBtn.type = 'button';
+  okBtn.className = 'update-whats-new-dismiss';
+  mailaiBindUI(okBtn, 'textContent', () => updateFlowText('whatsNewGotIt'));
+  okBtn.onclick = () => card.remove();
+  actions.append(tryBtn, okBtn);
+  card.append(head, sub, body, actions);
+  (document.getElementById('app') || document.body).append(card);
+}

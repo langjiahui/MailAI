@@ -1,4 +1,45 @@
 /* Search follow-through: reliable refinements, visible conditions and reader return. */
+function updateHarnessToolStep(node, step) {
+  if (!node || !step) return;
+  const bubble = node.querySelector('.assistant-bubble');
+  if (!bubble) return;
+  let box = bubble.querySelector('.assistant-harness-steps');
+  if (!box) {
+    box = document.createElement('details');
+    box.className = 'assistant-harness-steps';
+    box.open = true;
+    box.innerHTML = '<summary><span class="assistant-harness-summary"></span></summary><ol class="assistant-harness-list"></ol>';
+    box.addEventListener('toggle', () => { if (box.dataset.ready === '1') box.dataset.userToggled = '1'; });
+    bubble.prepend(box);
+    box.dataset.ready = '1';
+  }
+  const list = box.querySelector('.assistant-harness-list');
+  const id = String(step.id || '');
+  let row = id ? list.querySelector(`[data-step-id="${CSS.escape(id)}"]`) : null;
+  if (!row) {
+    row = document.createElement('li');
+    row.className = 'assistant-harness-step';
+    if (id) row.dataset.stepId = id;
+    list.append(row);
+  }
+  const status = step.status || 'running';
+  row.dataset.status = status;
+  const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
+  const title = isEn && step.title_en ? step.title_en : (step.title || step.tool || '');
+  const mark = status === 'done' ? '✓' : status === 'error' ? '!' : '…';
+  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><b>${esc(title)}</b>${step.detail ? `<small>${esc(step.detail)}</small>` : ''}`;
+  const rows = [...list.children];
+  const running = rows.some(r => r.dataset.status === 'running');
+  const summary = box.querySelector('.assistant-harness-summary');
+  if (summary) {
+    summary.textContent = (running
+      ? mailaiText('正在查证邮箱（第 {0} 步）…')
+      : mailaiText('已完成 {0} 步查证')
+    ).replace('{0}', rows.length);
+  }
+  window.mailaiAssistantScroll?.changed();
+}
+
 function startSearchInAssistant() {
   const query = String(currentFilter.search || '').trim();
   if (!query) return;

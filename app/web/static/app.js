@@ -966,46 +966,6 @@ async function currentEmailInlineImages(emailId, accountId) {
   return measured.filter(item => item.area >= 12_000).sort((left, right) => right.area - left.area).slice(0, 3).map(item => ({data_url:item.data_url}));
 }
 
-function updateHarnessToolStep(node, step) {
-  if (!node || !step) return;
-  const bubble = node.querySelector('.assistant-bubble');
-  if (!bubble) return;
-  let box = bubble.querySelector('.assistant-harness-steps');
-  if (!box) {
-    box = document.createElement('details');
-    box.className = 'assistant-harness-steps';
-    box.open = true;
-    box.innerHTML = '<summary><span class="assistant-harness-summary"></span></summary><ol class="assistant-harness-list"></ol>';
-    box.addEventListener('toggle', () => { if (box.dataset.ready === '1') box.dataset.userToggled = '1'; });
-    bubble.prepend(box);
-    box.dataset.ready = '1';
-  }
-  const list = box.querySelector('.assistant-harness-list');
-  const id = String(step.id || '');
-  let row = id ? list.querySelector(`[data-step-id="${CSS.escape(id)}"]`) : null;
-  if (!row) {
-    row = document.createElement('li');
-    row.className = 'assistant-harness-step';
-    if (id) row.dataset.stepId = id;
-    list.append(row);
-  }
-  const status = step.status || 'running';
-  row.dataset.status = status;
-  const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
-  const title = isEn && step.title_en ? step.title_en : (step.title || step.tool || '');
-  const mark = status === 'done' ? '✓' : status === 'error' ? '!' : '…';
-  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><b>${esc(title)}</b>${step.detail ? `<small>${esc(step.detail)}</small>` : ''}`;
-  const rows = [...list.children];
-  const running = rows.some(r => r.dataset.status === 'running');
-  const summary = box.querySelector('.assistant-harness-summary');
-  if (summary) {
-    summary.textContent = running
-      ? (isEn ? `Checking mailbox (${rows.length})…` : `正在查证邮箱（第 ${rows.length} 步）…`)
-      : (isEn ? `Checked ${rows.length} step${rows.length === 1 ? '' : 's'}` : `已完成 ${rows.length} 步查证`);
-  }
-  window.mailaiAssistantScroll?.changed();
-}
-
 async function askAssistant(question, explicitIds = null, images = [], attachments = [], alertContext = false, options = {}) {
   if (!(_systemConfig?.model?.available && _systemConfig?.model?.verified)) { window.mailOnboarding?.openModel(); return; }
   if(attachments.length && !String(question || '').trim())question=mailaiText('请结合所选附件与邮件正文，总结重点和待确认事项。');
@@ -6088,46 +6048,6 @@ async function installAppUpdate(event) {
     appUpdateInstalling = false;
     renderAppUpdateControls();
   }
-}
-
-function showPostUpdateWhatsNew(outcome) {
-  if (typeof document === 'undefined' || !window.mailaiRenderReleaseHighlights) return;
-  document.getElementById('update-whats-new')?.remove();
-  const card = document.createElement('aside');
-  card.id = 'update-whats-new';
-  card.className = 'update-whats-new';
-  card.setAttribute('role', 'status');
-  const head = document.createElement('div');
-  head.className = 'update-whats-new-head';
-  const title = document.createElement('strong');
-  mailaiBindUI(title, 'textContent', () => updateFlowText('whatsNewTitle', outcome.version));
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'update-whats-new-close';
-  close.textContent = '×';
-  close.onclick = () => card.remove();
-  head.append(title, close);
-  const sub = document.createElement('p');
-  sub.className = 'update-whats-new-sub';
-  mailaiBindUI(sub, 'textContent', () => updateFlowText('whatsNewSub'));
-  const body = document.createElement('div');
-  body.className = 'update-whats-new-body';
-  window.mailaiRenderReleaseHighlights(body, outcome.highlights || [], outcome.notes || '');
-  const actions = document.createElement('div');
-  actions.className = 'update-whats-new-actions';
-  const tryBtn = document.createElement('button');
-  tryBtn.type = 'button';
-  tryBtn.className = 'update-whats-new-primary';
-  mailaiBindUI(tryBtn, 'textContent', () => updateFlowText('whatsNewTry'));
-  tryBtn.onclick = () => { card.remove(); if (typeof openAssistant === 'function') openAssistant(); };
-  const okBtn = document.createElement('button');
-  okBtn.type = 'button';
-  okBtn.className = 'update-whats-new-dismiss';
-  mailaiBindUI(okBtn, 'textContent', () => updateFlowText('whatsNewGotIt'));
-  okBtn.onclick = () => card.remove();
-  actions.append(tryBtn, okBtn);
-  card.append(head, sub, body, actions);
-  (document.getElementById('app') || document.body).append(card);
 }
 
 async function showInterruptedAppUpdateOutcome() {
