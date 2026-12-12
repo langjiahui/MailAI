@@ -1,10 +1,11 @@
 """已读状态回写服务器的持久队列（带代际防旧值覆盖）。"""
+from contextlib import nullcontext
 from datetime import datetime
 
 from .core import conn
 
 
-def queue_seen_sync(email_ids: list[int], value: bool) -> tuple[list[dict], list[dict]]:
+def queue_seen_sync(email_ids: list[int], value: bool, *, connection=None) -> tuple[list[dict], list[dict]]:
     """Apply the read state locally and persist only the latest remote intent."""
     ids = list(dict.fromkeys(int(item) for item in email_ids))
     if not ids:
@@ -12,7 +13,7 @@ def queue_seen_sync(email_ids: list[int], value: bool) -> tuple[list[dict], list
     now = datetime.now().isoformat(timespec="seconds")
     keys = ('id', 'folder', 'uid', 'status', 'is_read', 'is_starred')
     before, after = [], []
-    with conn() as c:
+    with (nullcontext(connection) if connection is not None else conn()) as c:
         for email_id in ids:
             row = c.execute("SELECT * FROM emails WHERE id=?", (email_id,)).fetchone()
             if not row or row['remote_missing']:

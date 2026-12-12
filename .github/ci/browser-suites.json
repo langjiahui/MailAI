@@ -444,6 +444,46 @@
           }
         }
       ]
+    },
+    {
+      "fixtures": [
+        {
+          "port": 19742,
+          "env": {
+            "MAILAI_AGENT_FIXTURE": "1"
+          }
+        }
+      ],
+      "tests": [
+        {
+          "file": "tests/test_agent_tasks_browser.cjs",
+          "env": {
+            "MAILAI_FIXTURE_URL": "http://127.0.0.1:19742",
+            "MAILAI_BROWSER": "chromium"
+          }
+        },
+        {
+          "file": "tests/test_agent_tasks_browser.cjs",
+          "env": {
+            "MAILAI_FIXTURE_URL": "http://127.0.0.1:19742",
+            "MAILAI_BROWSER": "webkit"
+          }
+        },
+        {
+          "file": "tests/test_skill_library_browser.cjs",
+          "env": {
+            "MAILAI_FIXTURE_URL": "http://127.0.0.1:19742",
+            "MAILAI_BROWSER": "chromium"
+          }
+        },
+        {
+          "file": "tests/test_skill_library_browser.cjs",
+          "env": {
+            "MAILAI_FIXTURE_URL": "http://127.0.0.1:19742",
+            "MAILAI_BROWSER": "webkit"
+          }
+        }
+      ]
     }
   ],
   "growth-journal": [

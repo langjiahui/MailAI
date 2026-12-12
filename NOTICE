@@ -28,6 +28,13 @@ project without permission.
 The author logo bundles Three.js 0.180.0 under the MIT license.
 See app/web/static/vendor/three/LICENSE for its copyright and terms.
 
+Three Microsoft Work IQ skill documents are bundled in
+app/web/static/assets/workiq/ under the MIT license.
+Copyright (c) Microsoft Corporation.
+Source: https://github.com/microsoft/work-iq/tree/1f97b1a2aabf8c8d667a1d3987c0726c0cdc3e86/plugins/workiq-productivity/skills
+See app/web/static/assets/workiq/LICENSE.txt for the full notice.
+MailAI implements a local inbox adaptation of those workflows.
+
 Third-party Python and JavaScript dependencies are installed at build
 time from their respective package registries and are governed by
 their own licenses; see requirements.txt and requirements-build.txt

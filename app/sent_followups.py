@@ -66,8 +66,9 @@ def refresh():
         )
 
 
-def items():
-    refresh()
+def items(*, refresh_state=True):
+    if refresh_state:
+        refresh()
     now_iso = datetime.now().isoformat(timespec="seconds")
     with db.conn() as c:
         rows = [

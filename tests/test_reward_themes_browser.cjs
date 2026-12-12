@@ -299,7 +299,13 @@ const {chromium,webkit} = require('playwright');
         }, {theme, mode});
         for (const width of [1920,1440,390,320]) {
           await page.setViewportSize({width,height:960});
-          const result = await score.evaluate(button => {
+          const result = await score.evaluate(async button => {
+            // A 320 -> 1920 resize animates the mail columns and label size.
+            // Measure the final layout, keeping normal motion and every width.
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const resizing = document.getAnimations().filter(a =>
+              a instanceof CSSTransition && ['width','flex-basis','font-size','letter-spacing'].includes(a.transitionProperty));
+            await Promise.allSettled(resizing.map(a => a.finished));
             const style = getComputedStyle(button), landscape = button.querySelector('.letterhead-art');
             const hills = landscape.getBoundingClientRect(), art = getComputedStyle(landscape, '::after');
             const verdict = button.querySelector('b').getBoundingClientRect(), bounds = button.getBoundingClientRect();

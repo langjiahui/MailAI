@@ -736,7 +736,7 @@ const I18N_MESSAGES = {
     'maint.portableNote': 'The package contains mail content; set a password. Authorization codes and model keys are excluded.',
     'maint.rangeSince': 'Export from',
     'maint.rangeUntil': 'Export until',
-    'maint.rangeHint': 'Leave empty to export all mail; set to migrate only that period',
+    'maint.rangeHint': 'Leave blank for a full transfer. Date filters exclude XiaoYou chats, digests, skills, run files and ongoing tasks.',
     'maint.backupRecords': 'Backups',
     'maint.backupRecordsHint': 'A safety copy is kept automatically before restore',
     'maint.migrationTitle': 'Device migration',
@@ -1610,6 +1610,271 @@ if (typeof document !== 'undefined') {
 /* ---- i18n-catalog.js ---- */
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
+  "instruction.13": ["当前模型不支持工具调用。已暂停自动匹配通用技能 5 分钟，可更换模型或直接使用本地技能。", "This model does not support tools. Automatic instruction matching is paused for five minutes. Switch models or use local skills."],
+  "instruction.14": ["技能未完成。请检查模型连接后重试。", "Skill interrupted. Check the model connection and retry."],
+  "instruction.15": ["请在小邮的「技能」页点击名称查看用途和权限。用右侧开关启用或停用，点「⋯」可更新或卸载。", "Open Skills and click a skill to view its purpose and permissions. Use the switch to enable or disable it, or the menu to update or remove it."],
+  "instruction.7": ["报告不存在", "Report not found."],
+  "instruction.8": ["此技能需要支持工具调用的模型，请先配置并验证模型。", "Configure and verify a model that supports tools to use this skill."],
+  "instruction.9": ["请移除附加材料，并选择要分析的邮件或切换到全部邮件。", "Remove additional materials and select messages or switch to all mail."],
+  "instruction.10": ["本次未启动技能。", "No skill was started."],
+  "instruction.11": ["邮件范围有变化，请重新指定技能。", "The mail scope has changed. Select the skill again."],
+  "instruction.12": ["技能未完成。请检查模型是否支持工具调用，稍后重试。", "Skill interrupted. Check the model’s tool support and retry."],
+  "instruction.0": ["导入文件夹", "Import folder"],
+  "instruction.1": ["通用指令技能", "Instruction skill"],
+  "instruction.2": ["当前范围的邮件与附件，按要求查询联系人、日程和待办", "Mail and attachments in scope. Contacts, calendar and to-dos on request."],
+  "instruction.3": ["仅提出草稿和待办建议，不发送邮件", "Proposes drafts and to-dos only. No sending."],
+  "instruction.4": ["启用后，已配置的模型会根据技能描述自动匹配。仅在选用后读取指令和所需资料，不运行脚本。", "The configured model matches enabled skills by description. Instructions and resources are loaded as needed. Scripts never run."],
+  "instruction.5": ["配套资料", "Resources"],
+  "instruction.6": ["仅支持 SKILL.md 和 references、assets 下的文本资料，不能导入脚本或其他文件", "Use SKILL.md and text files in references or assets. Scripts and other files cannot be imported."],
+  "skillChat.1": ["在对话中使用", "Use in chat"],
+  "skillChat.2": ["高级选项", "Advanced options"],
+  "skillChat.3": ["请在最近一次核对结果中补充材料", "Add documents to the latest result."],
+  "skillChat.4": ["上周", "Last week"],
+  "skillChat.5": ["原信", "Original"],
+  "skillChat.6": ["请先配置并验证模型", "Configure and verify a model first."],
+  "skillChat.7": ["运行技能 ", "Run skill "],
+  "skillCatalog.discover": ["发现技能", "Discover skills"],
+  "skillCatalog.adapted": ["小邮适配版", "XiaoYou edition"],
+  "skillCatalog.bound": ["仅使用本机收件箱，不连接 Outlook 日历或 Teams。", "Local inbox only. No access to Outlook Calendar or Teams."],
+  "skillCatalog.conflict": ["名称已占用", "Name in use"],
+  "skillCatalog.installed": ["已安装", "Installed"],
+  "skillCatalog.get": ["安装", "Install"],
+  "skillCatalog.confirm": ["安装并启用", "Install and enable"],
+  "skillCatalog.done": ["已安装并启用，点击示例可带入对话。", "Installed and enabled. Select an example to try it in chat."],
+  "skillCatalog.github": ["GitHub 精选 · Microsoft Work IQ", "From GitHub · Microsoft Work IQ"],
+  "skillCatalog.local": ["小邮适配版，仅在本机读取当前收件箱。点击安装后启用，不会自动运行。", "Adapted for XiaoYou. Reads this inbox locally. Installing enables the skill without running it."],
+  "skillCatalog.unavailable": ["暂时无法加载精选技能", "Featured skills are unavailable"],
+  "skillCatalog.stale": ["推荐技能已变更，请刷新后重试", "The recommended skill has changed. Refresh and try again."],
+  "skillCatalog.missing": ["未找到推荐技能文件，请检查安装包", "Recommended skill file missing. Check your installation."],
+  "skillCatalog.triage": ["收件箱优先级", "Inbox priorities"],
+  "skillCatalog.actions": ["邮件行动项", "Action items"],
+  "skillCatalog.stats": ["收件箱统计", "Inbox analytics"],
+  "skillCatalog.t1": ["把紧急请求、明确期限和未读重点排在前面", "Prioritize urgent requests, deadlines and unread messages"],
+  "skillCatalog.t2": ["主题、优先级、已读状态和正文节选", "Subject, priority, read status and excerpts"],
+  "skillCatalog.t3": ["今天哪些邮件要优先处理？", "Which emails need attention today?"],
+  "skillCatalog.t4": ["帮我排一下本周邮件的优先级", "Prioritize this week’s inbox"],
+  "skillCatalog.a1": ["从邮件中提取待办、负责人和截止时间", "Find tasks, owners and due dates in email"],
+  "skillCatalog.a2": ["主题和正文节选，不创建待办", "Subject and excerpts. No tasks created."],
+  "skillCatalog.a3": ["提取本周邮件里的行动项", "Extract action items from this week’s emails"],
+  "skillCatalog.a4": ["从上周邮件中提取待办和截止时间", "Find tasks and deadlines in last week’s emails"],
+  "skillCatalog.s1": ["统计收信量、未读比例、来信高峰和常见发件人", "See volume, unread share, peaks and top senders"],
+  "skillCatalog.s2": ["收信时间、发件地址和已读状态，不读正文", "Date, sender and read status only"],
+  "skillCatalog.s3": ["最近7天谁给我发的邮件最多？", "Who emailed me most in the last 7 days?"],
+  "skillCatalog.s4": ["统计上周的收信量和未读比例", "Show last week’s inbox volume and unread share"],
+  "skillTab.empty": ["还没有安装技能", "No skills installed"],
+  "skillTab.hint": ["导入技能，让小邮掌握更多专业能力", "Import a skill to give XiaoYou new abilities"],
+  "skillTab.import": ["选择或拖入 SKILL.md、JSON 或 ZIP，最大 8 MB。", "Select or drop a SKILL.md, JSON or supported ZIP file up to 8 MB."],
+  "skillTab.one": ["请一次导入一个技能文件", "Import one skill file at a time"],
+  "skillTab.update": ["更新技能", "Update skill"],
+  "skillTab.confirmUpdate": ["确认更新", "Confirm update"],
+  "skillTab.target": ["文件中的技能标识不匹配，请选择同一技能的新版本", "The skill ID does not match. Select a new version of the same skill."],
+  "skillTab.replace": ["更新会保留启用状态，停止当前分析并暂停关联任务。", "Updating preserves the switch setting, stops current analysis and pauses linked tasks."],
+  "skillTab.uninstall": ["卸载技能", "Uninstall skill"],
+  "skillTab.confirmUninstall": ["确认卸载", "Confirm uninstall"],
+  "skillTab.delete": ["卸载会删除使用记录、生成文件和补充材料。关联任务将暂停，历史对话会保留。", "Uninstalling deletes usage records, generated files and uploads. Linked tasks are paused and chat history is retained."],
+  "skillTab.binding": ["使用技能（可选）", "Skill (optional)"],
+  "skillTab.noBinding": ["不使用技能", "No skill"],
+  "skillTab.0": ["取消指定技能", "Clear selected skill"],
+  "skillTab.1": ["未找到启用的技能，前往技能页", "No enabled skill found. Open Skills"],
+  "skillTab.2": ["报价", "Quote"],
+  "skillTab.3": ["对比价格、税率、交期和缺失项", "Compare prices, taxes, delivery dates and missing details"],
+  "skillTab.4": ["材料", "Materials"],
+  "skillTab.5": ["按发件人整理最新附件和待补材料", "Review the latest attachments and missing documents by sender"],
+  "skillTab.6": ["通知", "Notification"],
+  "skillTab.7": ["汇总未读通知，确认后再标为已读", "Review unread notices and confirm before marking as read"],
+  "skillTab.8": ["汇总工作进展、风险和下周计划", "Summarize work progress, risks and next steps"],
+  "skillTab.9": ["项目", "Project"],
+  "skillTab.10": ["梳理项目决策、责任人和下一步", "Track decisions, owners and next steps"],
+  "skillTab.11": ["材料收集", "Collect materials"],
+  "skillTab.12": ["帮我生成上周的营销周报", "Generate last week's marketing report"],
+  "skillTab.13": ["上周还有谁没交周报？", "Who hasn't submitted last week's report?"],
+  "skillTab.14": ["用「{0}」分析本周邮件", "Analyze this week's email with {0}"],
+  "skillTab.15": ["用「{0}」整理上周邮件", "Review last week's email with {0}"],
+  "skillTab.16": ["仅当前邮箱", "This mailbox only"],
+  "skillTab.17": ["核对走访和出差，生成 Excel 和 PPT", "Check visits and travel, then create Excel and PPT files"],
+  "skillTab.19": ["全部技能", "All skills"],
+  "skillTab.20": ["技能详情", "Skill details"],
+  "skillTab.21": ["试着这样问", "Try asking"],
+  "skillTab.22": ["数据与权限", "Data and permissions"],
+  "skillTab.23": ["当前邮箱的原信和补充表格", "Original messages and uploaded sheets"],
+  "skillTab.24": ["当前邮箱的未读通知", "Unread notices in this mailbox"],
+  "skillTab.25": ["当前邮箱匹配的邮件节选", "Matching excerpts in this mailbox"],
+  "skillTab.26": ["处理方式", "Processing"],
+  "skillTab.27": ["本机处理，不调用模型", "Local only, no AI model"],
+  "skillTab.28": ["使用已配置的 AI 模型", "Configured AI model"],
+  "skillTab.29": ["标为已读前需确认", "Confirm before marking as read"],
+  "skillTab.30": ["只读，不发送邮件", "Read only, no sending"],
+  "skillTab.31": ["版本与文件信息", "Version and file details"],
+  "skillTab.32": ["我的技能", "My skills"],
+  "skillTab.36": ["查看全部", "View all"],
+  "skillTab.39": ["使用记录", "Usage history"],
+  "skillTab.40": ["简短说明", "Short description"],
+  "skillTab.41": ["请先选择邮箱账号", "Select a mailbox first"],
+  "skillPicker.scope": ["使用技能前，请切换到当前邮箱范围并移除附加材料。","Select the current mailbox and remove attachments before using a skill."],
+  "skillPicker.pause": ["确认停用","Confirm disable"],
+  "skills.0": ["技能", "Skills"],
+  "skills.2": ["技能包格式无效，请检查名称、版本及文件内容", "Invalid package. Check the name, version and contents."],
+  "skills.3": ["技能已停用、移除或更新，请重新打开技能库", "Skill unavailable or updated. Reopen the library."],
+  "skills.4": ["仅支持单文件技能或已适配的完整专业技能包，未运行任何脚本", "Only single-file skills or supported packages are accepted. No scripts were run."],
+  "skills.5": ["已经安装相同内容的技能", "This exact Skill is already installed."],
+  "skills.6": ["收件箱与本地原信不一致，请先完整同步并核对风险邮件", "Inbox originals do not match. Sync fully and review flagged messages first."],
+  "skills.7": ["运行记录不存在", "Run not found"],
+  "skills.8": ["技能运行未完成，请核对材料后重试", "Run incomplete. Check inputs and try again."],
+  "skills.9": ["技能运行超时，请检查邮件和附件大小", "Run timed out. Check message and attachment sizes."],
+  "skills.10": ["请选择统计周的周一", "Select the Monday of the reporting week."],
+  "skills.11": ["请填写完整的出差表日期范围", "Provide the complete travel export date range."],
+  "skills.12": ["邮件量超过本次处理上限", "Mail volume exceeds the processing limit."],
+  "skills.13": ["当前账号已有技能运行中", "A Skill is already running in this account."],
+  "skills.14": ["本地专业包", "Local package"],
+  "skills.15": ["正在运行", "Running"],
+  "skills.16": ["已生成", "Ready"],
+  "skills.17": ["待补材料", "Needs input"],
+  "skills.18": ["未完成", "Incomplete"],
+  "skills.19": ["正在核对服务器收件时间", "Checking server receipts"],
+  "skills.20": ["正在整理本机原信", "Collecting local messages"],
+  "skills.21": ["正在分析材料并生成文件", "Analyzing inputs and building files"],
+  "skills.22": ["管理简报", "Briefing"],
+  "skills.23": ["资料完整性", "Readiness"],
+  "skills.24": ["反馈统计", "Responses"],
+  "skills.25": ["出差核对", "Travel review"],
+  "skills.26": ["重点客户覆盖", "Key accounts"],
+  "skills.27": ["取数依据", "Data sources"],
+  "skills.28": ["BSMS 出差表", "BSMS travel"],
+  "skills.29": ["人员区域表", "Team roster"],
+  "skills.30": ["重点客户清单", "Key accounts"],
+  "skills.31": ["历史汇总", "Previous summary"],
+  "skills.32": ["抽样复核表", "Sample review"],
+  "skills.33": ["返回技能库", "Back to library"],
+  "skills.34": ["手动运行，读取当前账号的收件箱原信和补充材料。本地生成文件，不调用模型，不发送邮件。", "Runs on request. Reads inbox originals and supplied files locally. No AI or email sending."],
+  "skills.35": ["按确认范围整理本机通知，标为已读前需另行确认。", "Reviews local notifications. Marking as read requires confirmation."],
+  "skills.37": ["分析要求", "Instructions"],
+  "skills.38": ["技能库", "Skills"],
+  "skills.39": ["导入技能", "Import Skill"],
+  "skills.42": ["请先导入并启用对应技能。", "Import and enable this Skill first."],
+  "skills.43": ["运行", "Run"],
+  "skills.44": ["使用模板", "Use template"],
+  "skills.45": ["已停用", "Disabled"],
+  "skills.46": ["管理", "Manage"],
+  "skills.49": ["模板名称", "Template name"],
+  "skills.50": ["例如按项目汇总风险，列出负责人、交期和待确认项。", "For example, summarize risks by project with owners, deadlines and open questions."],
+  "skills.51": ["不保存邮箱地址、应交名单、日期和邮件内容。", "Account, roster, dates and messages are excluded."],
+  "skills.53": ["技能包不能超过 8 MB", "Skill packages cannot exceed 8 MB"],
+  "skills.54": ["确认导入", "Review import"],
+  "skills.57": ["替换并启用", "Replace and enable"],
+  "skills.58": ["导入并启用", "Import and enable"],
+  "skills.59": ["管理技能", "Manage Skill"],
+  "skills.61": ["运行记录", "Run history"],
+  "skills.62": ["停用", "Disable"],
+  "skills.63": ["启用", "Enable"],
+  "skills.64": ["移除技能", "Remove Skill"],
+  "skills.65": ["停用会中止运行并暂停关联任务。重新启用后，需手动恢复任务。", "Disabling stops runs and pauses linked tasks. Resume tasks manually after enabling."],
+  "skills.66": ["统计周（周一）", "Week starting Monday"],
+  "skills.67": ["生成文件", "Output"],
+  "skills.68": ["只读核对服务器收件记录", "Verify server receipts (read-only)"],
+  "skills.69": ["默认仅预览本机已同步邮件。核验会联网检查邮件编号、时间和大小，原信不齐时暂停。", "Local preview uses synced mail only. Verification checks IDs, dates and sizes online and stops if originals are missing."],
+  "skills.70": ["补充材料（可选）", "Additional files (optional)"],
+  "skills.71": ["优先使用所选文件，未选时从邮件识别。每份最大 12 MB，合计 24 MB。", "Selected files take priority over email attachments. Limit 12 MB per file and 24 MB total."],
+  "skills.72": ["沿用", "Keep"],
+  "skills.73": ["出差表开始日期", "Travel export start"],
+  "skills.74": ["出差表结束日期", "Travel export end"],
+  "skills.75": ["会读取累计统计起点至今的收件箱原信，包含统计周后的补报。最近 10 次记录、上传材料和结果保存在当前账号。", "Reads inbox originals since the cumulative reporting start, including late submissions. The latest 10 runs, uploads and outputs are saved in this account."],
+  "skills.76": ["开始核对", "Start review"],
+  "skills.77": ["请使用不超过 12 MB 的 XLS 或 XLSX 文件", "Use an XLS or XLSX file up to 12 MB"],
+  "skills.78": ["补充材料合计不能超过 24 MB", "Additional files must total 24 MB or less"],
+  "skills.79": ["新建运行", "New run"],
+  "skills.80": ["服务器核验", "Server check"],
+  "skills.81": ["本机预览", "Local preview"],
+  "skills.82": ["查看", "View"],
+  "skills.83": ["暂无运行记录", "No runs yet"],
+  "skills.84": ["已检查原信", "Messages checked"],
+  "skills.85": ["相关邮件", "Matches"],
+  "skills.86": ["跳过", "Skipped"],
+  "skills.87": ["未核验服务器，按本机邮件日期统计。请勿据此认定未提交或直接催交。", "Local message dates only. Do not infer missing submissions or send reminders from this preview."],
+  "skills.88": ["下载", "Download"],
+  "skills.89": ["核对原信", "Review originals"],
+  "skills.90": ["停止运行", "Stop run"],
+  "skills.91": ["删除记录", "Delete run"],
+  "skills.92": ["补件或重新核对", "Add files or recheck"],
+  "skills.94": ["将删除此记录、上传材料和生成文件。", "This deletes the run, uploads and generated files."],
+  "skills.95": ["无法下载，请刷新运行记录", "Refresh the run history and try downloading again"],
+  "agent.report0": ["请确认已有可用材料并配置 AI 模型", "Check for usable submissions and configure an AI model."],
+  "agent.report1": ["报告生成失败或来源无法核实，请重试", "Could not generate a report with valid sources. Please retry."],
+  "agent.report2": ["分析报告", "Analysis report"],
+  "agent.report3": ["生成 AI 报告", "Generate AI report"],
+  "agent.report4": ["重新生成报告", "Regenerate report"],
+  "agent.report5": ["正在生成报告…", "Generating report…"],
+  "agent.report6": ["根据节选生成，请打开原信核实。", "Based on excerpts. Check the original messages."],
+  "agent.report7": ["生成报告会将前 20 封已收到邮件的主题、发件人名称及内容节选交给已配置的模型。", "Reporting shares subjects, sender names and excerpts of up to 20 received messages with your configured model."],
+  "agent.analysisLimit": ["交给小邮分析时，仅选取表中前 20 封已收到的邮件。", "Analysis uses only the first 20 received messages in this table."],
+  "agent.task0": ["当前账号 · 已扩展至历史邮件进行比较", "Current account · comparing with earlier mail"],
+  "agent.task1": ["已存在", "Already exists"],
+  "agent.task2": ["来源已变化，未执行", "Source changed, skipped"],
+  "agent.task3": ["已执行 {0} 项，共选择 {1} 项", "Applied {0} of {1} selected"],
+  "agent.task4": ["建议已过期，请重新生成", "Proposal expired. Generate it again."],
+  "agent.task5": ["材料收集与催交", "Collect submissions"],
+  "agent.task6": ["供应商报价对比", "Compare supplier quotes"],
+  "agent.task7": ["项目进展跟踪", "Track project progress"],
+  "agent.task8": ["工作周报", "Weekly report"],
+  "agent.task9": ["未读通知整理", "Unread notifications"],
+  "agent.task10": ["已收到", "Received"],
+  "agent.task11": ["未找到", "No match"],
+  "agent.task12": ["名单外", "Not on roster"],
+  "agent.task13": ["待核实", "Needs review"],
+  "agent.task14": ["待解析", "Pending"],
+  "agent.task15": ["仅回复", "Reply only"],
+  "agent.task16": ["跟进中", "Tracking"],
+  "agent.task17": ["继续跟进", "Resume tracking"],
+  "agent.task18": ["停止跟进", "Stop tracking"],
+  "agent.task19": ["编辑范围", "Edit scope"],
+  "agent.task20": ["持续任务", "Ongoing tasks"],
+  "agent.task21": ["管理任务", "Manage tasks"],
+  "agent.task22": ["已到提醒时间", "Reminder due"],
+  "agent.task23": ["新建持续任务", "New ongoing task"],
+  "agent.task24": ["全部任务", "All tasks"],
+  "agent.task25": ["新建任务", "New task"],
+  "agent.task26": ["在本机核对已同步邮件。暂停后保留进度，催交需逐封审阅并手动发送。", "Review synced mail locally. Pausing keeps your progress. Review and send each reminder yourself."],
+  "agent.task27": ["工作类型", "Task type"],
+  "agent.task28": ["邮件主题包含", "Subject contains"],
+  "agent.task29": ["结束日期（留空持续跟进）", "End date (leave blank to keep tracking)"],
+  "agent.task30": ["简报提醒时间（可选）", "Briefing reminder (optional)"],
+  "agent.task31": ["应交名单（邮箱地址，用逗号或换行分隔）", "Expected senders (addresses separated by commas or new lines)"],
+  "agent.task32": ["从当前通知提取收件人", "Use recipients of the open notice"],
+  "agent.task33": ["请核实名单和主题，群组地址不会自动展开。未填名单时仅列收到的材料。", "Check the roster and subject. Groups are not expanded. Without a roster, only received materials are shown."],
+  "agent.task34": ["按当前账号收件箱的主题和日期匹配，最多核对最新 300 封。附件只在本地提取节选。", "Matches by subject and date in this inbox, up to the latest 300 messages. Attachment excerpts are extracted locally."],
+  "agent.task35": ["保存并重新核对", "Save and recheck"],
+  "agent.task36": ["开始跟进", "Start tracking"],
+  "agent.task37": ["邮件与材料节选", "Mail and attachment excerpts"],
+  "agent.task38": ["重新核对", "Recheck"],
+  "agent.task39": ["标记完成", "Mark complete"],
+  "agent.task40": ["准备整理建议", "Prepare suggestions"],
+  "agent.task41": ["交给小邮分析", "Analyze with XiaoYou"],
+  "agent.task42": ["至今", "Today"],
+  "agent.task43": ["封邮件", "messages"],
+  "agent.task44": ["正在分批核对，新结果会自动更新。", "Checking in batches. New results will appear automatically."],
+  "agent.task45": ["仅核对了最新 300 封，请缩小范围后再催交。", "Only the latest 300 messages were checked. Narrow the scope before preparing reminders."],
+  "agent.task46": ["按发件人保留最新材料。已收到表示有可读附件，请核对内容。未找到仅指当前范围。", "Latest materials per sender. Received indicates readable attachments. Check the contents. No match applies only to this scope."],
+  "agent.task47": ["有更新", "Updated"],
+  "agent.task48": ["排除", "Exclude"],
+  "agent.task49": ["审阅催交草稿", "Review reminder"],
+  "agent.task50": ["当前范围没有匹配的邮件", "No matching messages in this scope"],
+  "agent.task51": ["恢复邮件", "Restore message"],
+  "agent.task52": ["最近的核对记录", "Recent checks"],
+  "agent.task53": ["来源", "Source"],
+  "agent.task54": ["请重新核对提交情况", "Check submission status again"],
+  "agent.task55": ["对比这些邮件的附件，列出金额、税率、币种、交期和来源，标明无法核实的字段。", "Compare attachments in these emails by amount, tax, currency, delivery date and source. Identify unverified fields."],
+  "agent.task56": ["汇总这些邮件中的项目进展，按时间列出决策、风险和下一步，附原信引用。", "Summarize project decisions, risks and next steps in these emails chronologically with citations."],
+  "agent.task57": ["把这些邮件批量标为已读", "Mark these emails as read"],
+  "agent.task58": ["汇总这些邮件和附件为工作周报，区分成果、风险和计划，附原信引用。", "Summarize these emails and attachments as a weekly report with results, risks, plans and citations."],
+  "agent.task59": ["汇总这些邮件的附件，按发件人整理关键内容并标注原信和缺失信息。", "Summarize attachments in these emails by sender with citations and missing information."],
+  "agent.task60": ["任务已更新，请刷新后重试", "Task updated. Refresh and try again."],
+  "agent.task61": ["任务状态已变化", "Task state changed"],
+  "agent.task62": ["请逐项检查邮箱地址", "Check each email address"],
+  "agent.task63": ["每个任务最多跟进 100 个邮箱地址", "Track up to 100 addresses per task"],
+  "agent.task64": ["请填写任务的主题关键词", "Enter a subject keyword"],
+  "agent.task65": ["请检查提醒时间", "Check the reminder time"],
+  "agent.task66": ["任务不存在", "Task not found"],
+  "agent.task67": ["操作已失效或选择发生变化，请重新生成建议", "Proposal expired or selection changed. Generate it again."],
+  "agent.task68": ["请通过建议卡片确认操作", "Confirm on the proposal card"],
   "searchLoop.correspondent": ["往来联系人", "Correspondent"],
   "searchLoop.invalidDates": ["开始日期不能晚于结束日期。", "The start date must be on or before the end date."],
   "searchLoop.invalidDays": ["请输入 1 至 3660 天以内的时间范围。", "Enter a time range from 1 to 3,660 days."],
@@ -17972,7 +18237,7 @@ const MAILAI_UI_COPY = {
   "briefing.skill.allInboxesWeekly": ["所有收件箱本周汇总", "Weekly summary across all inboxes"],
   "briefing.skill.cleanNotices": ["清理通知并建规则", "Clean notices & create rule"],
   "briefing.action.prepareReplyDraft": ["备好回复草稿", "Prepare reply draft"],
-  "briefing.skills.title": ["一键小邮技能", "One-click XiaoYou skills"],
+  "briefing.skills.title": ["快捷分析", "Quick analysis"],
   "briefing.skills.hint": ["点击直接派发多步查证", "Click to run a multi-step check"],
   "briefing.prompt.weeklyAttachments": ["把本周收件箱里带附件的邮件和关键附件内容汇总成一张表格，标出需要我跟进的事项", "Summarize this week's inbox emails with attachments and key attachment details into a table, highlighting items I need to follow up on."],
   "briefing.prompt.topSenders": ["本周谁给我发邮件最多？", "Who sent me the most emails this week?"],
@@ -18393,7 +18658,7 @@ const MAILAI_I18N_CHINESE = {
   "maint.migrationHint": "把邮件带到新电脑，或从旧设备接续使用。",
   "maint.rangeSince": "导出起始",
   "maint.rangeUntil": "导出截止",
-  "maint.rangeHint": "留空导出全部邮件；设置后仅迁移该时间段内的邮件",
+  "maint.rangeHint": "留空迁移全部。限定日期时不含小邮对话、简报、技能、运行文件和持续任务。",
   "maint.exportBtn": "导出到新设备",
   "maint.importBtn": "从旧设备导入",
   "maint.portableNote": "迁移包包含邮件内容，建议设置密码；不包含邮箱授权码和模型密钥",
@@ -20845,6 +21110,7 @@ let assistantHistoryLoaded = false;
 let assistantController = null;
 let assistantRevision = 0;
 let assistantLastQuestion = '';
+let assistantLastSkill = null;
 let assistantLastScope = null;
 let assistantLastImages = [];
 let assistantLastAttachments = [];
@@ -21603,6 +21869,7 @@ function resetAssistantConversation({focus = true} = {}) {
   window.assistantAttachments?.clear(); assistantLastAttachments=[];
   window.assistantImages?.clear(); assistantLastImages = [];
   if (focus) window.showSecretaryChat?.();
+  window.mailaiSkillPicker?.reset(); assistantLastSkill=null;
   assistantController?.abort(); assistantController = null; ++assistantRevision;
   assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
   setAssistantState(assistantNotificationState(assistantAlerts));
@@ -21615,78 +21882,6 @@ function resetAssistantConversation({focus = true} = {}) {
   document.getElementById('assistant-history-panel').classList.add('hidden');
   if (focus) document.getElementById('assistant-input').focus();
 }
-async function loadAssistantConversation(id) {
-  window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
-  assistantSearchMode = false;
-  assistantController?.abort(); assistantController = null;
-  assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
-  setAssistantState(assistantNotificationState(assistantAlerts));
-  document.getElementById('assistant-send').disabled = false;
-  document.getElementById('assistant-stop').classList.add('hidden');
-  document.getElementById('assistant-retry').classList.add('hidden');
-  window.assistantMail?.clear();
-  window.assistantAttachments?.clear(); assistantLastAttachments=[];
-  window.assistantImages?.clear(); assistantLastImages = [];
-  const revision = ++assistantRevision;
-  const data = await api(`/api/assistant/conversations/${id}`);
-  if (revision !== assistantRevision) return;
-  assistantConversationId = Number(id); assistantHistory = [];
-  const wrap = document.getElementById('assistant-messages'); wrap.innerHTML = '';
-  window.mailaiAssistantScroll?.follow();
-  (data.messages || []).forEach(message => {
-    const element = appendAssistantMessage(message.role, message.content, message.sources || []);
-    if (message.tool_steps?.length) {
-      message.tool_steps.forEach(step => updateHarnessToolStep(element, step));
-      const box = element.querySelector('.assistant-harness-steps');
-      if (box) box.open = false;
-    }
-    if (message.artifacts?.length) message.artifacts.forEach(art => renderHarnessArtifact(element, art));
-    if (message.search) window.mailaiAssistantSearch?.restore(element,message.search,message.sources || []);
-    if (message.images?.length) window.assistantImages?.showSent(element, message.images);
-    assistantHistory.push({role:message.role, content:message.content});
-  });
-  if (!data.messages?.length) resetAssistantConversation();
-  if (window.mailaiAssistantSearch?.base()) {
-    assistantSearchMode = true; assistantPinnedScope = null;
-    document.getElementById('assistant-scope').value='account';
-    assistantScopeKey=JSON.stringify([activeMailAccount()?.id,'account',null,true]);
-    window.mailaiAssistantSearch.focusLatest();
-  }
-  if (data.mail_context) {
-    window.assistantMail?.restore(data.mail_context, assistantConversationId);
-    assistantPinnedScope = [data.mail_context.email_id];
-    document.getElementById('assistant-scope').value='selected';
-    assistantScopeKey=JSON.stringify([activeMailAccount()?.id,'selected',assistantPinnedScope,false]);
-    updateAssistantScopeControl();
-  }
-  if (data.attachments?.length) {
-    window.assistantMail?.filesOnly();
-    window.assistantAttachments?.restore(data.attachments, assistantConversationId);
-    assistantPinnedScope = [...new Set(data.attachments.map(r=>r.email_id))];
-    document.getElementById('assistant-scope').value='selected';
-    assistantScopeKey=JSON.stringify([activeMailAccount()?.id,'selected',assistantPinnedScope,false]);
-    updateAssistantScopeControl();
-  }
-  assistantAlertContextIds = data.alert_email_ids || [];
-  reconcileAssistantRiskAnalysis(data.pending_alert_ids);
-  document.getElementById('assistant-history-panel').classList.add('hidden'); assistantHistoryLoaded = true;
-}
-async function restoreLatestAssistantConversation() {
-  const revision = assistantRevision;
-  assistantHistoryLoaded = true;
-  try { const list = await api('/api/assistant/conversations?limit=1'); if (list.length && revision === assistantRevision) await loadAssistantConversation(list[0].id); }
-  catch (_) {}
-}
-async function showAssistantHistory() {
-  window.showSecretaryChat?.();
-  const panel = document.getElementById('assistant-history-panel'); panel.classList.remove('hidden');
-  const listEl = document.getElementById('assistant-history-list'); listEl.innerHTML = "<div class=\"assistant-history-empty\"><span data-i18n=\"ui.21bd738e0d71\">正在加载…</span></div>";
-  try {
-    const items = await api('/api/assistant/conversations?limit=50');
-    listEl.innerHTML = items.length ? items.map(item => `<button type="button" class="assistant-history-item ${item.id === assistantConversationId ? 'active' : ''}" data-conversation-id="${item.id}"><span>${esc(item.title)}</span><small><span data-i18n="ui.0df316f62416">${fmtDate(item.updated_at)} · ${item.message_count} 条消息</span></small></button>`).join('') : "<div class=\"assistant-history-empty\"><span data-i18n=\"ui.98a3482e9223\">还没有历史对话</span></div>";
-  } catch (e) { listEl.innerHTML = `<div class="assistant-history-empty"><span data-i18n="ui.e86014babc04">加载失败：${esc(mailaiSystemMessage(e.message))}</span></div>`; }
-}
-
 function assistantQuestionRequestsDocumentReply(value) {
   const question = String(value || '').toLowerCase().replace(/[\s，。！？?!、；;：:]/g, '');
   return /(?:填|填写|登记).*(?:附件|表格|文档|文件|登记表).*(?:回复|回信|回邮件|发回)/.test(question)
@@ -21757,13 +21952,15 @@ async function currentEmailInlineImages(emailId, accountId) {
 }
 
 async function askAssistant(question, explicitIds = null, images = [], attachments = [], alertContext = false, options = {}) {
-  if (!(_systemConfig?.model?.available && _systemConfig?.model?.verified)) { window.mailOnboarding?.openModel(); return; }
+  if (!options.skill && !images.length && !attachments.length && !alertContext && !options.searchMode && (window.mailaiSkills?.command(question)||window.mailaiWatches?.command(question))) return;
+  const skillOnly=!(_systemConfig?.model?.available && _systemConfig?.model?.verified);
+  if(skillOnly&&(images.length||attachments.length||alertContext||options.searchMode)){window.mailOnboarding?.openModel();return;}
   if(attachments.length && !String(question || '').trim())question=mailaiText('请结合所选附件与邮件正文，总结重点和待确认事项。');
   if(images.length && !String(question || '').trim())question=mailaiText('请提炼这些图片的重点，区分明确事实、待确认信息和建议下一步。');
   question = String(question || '').trim(); if (!question || assistantController) return;
   window.showSecretaryChat?.();
   const account = activeMailAccount();
-  const searchMode = !images.length && !attachments.length && Boolean(options.searchMode || (assistantSearchMode && !explicitIds?.length && document.getElementById('assistant-scope').value === 'account'));
+  const searchMode = !options.skill && !images.length && !attachments.length && Boolean(options.searchMode || (assistantSearchMode && !explicitIds?.length && document.getElementById('assistant-scope').value === 'account'));
   if(attachments.length)explicitIds=[...new Set(attachments.map(r=>r.email_id))];
   let mode = document.getElementById('assistant-scope').value;
   if (searchMode) {
@@ -21783,10 +21980,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     emailIds = [...assistantPinnedScope];
     mode = document.getElementById('assistant-scope').value = 'selected';
   }
-  // Natural references such as “这封邮件” mean the message in the reading pane,
-  // even when the scope picker was left at its default “当前邮箱”.  Pin the id so
-  // follow-up questions stay on the same message and cannot fall back to a noisy
-  // whole-mailbox keyword search.
+  // Pin explicit references to the open email for follow-up questions.
   if (!searchMode && !emailIds && selectedEmailId && assistantQuestionReferencesOpenEmail(question)) {
     assistantPinnedScope = [selectedEmailId];
     emailIds = [...assistantPinnedScope];
@@ -21809,7 +22003,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   let scope = `${account?.user || mailaiText('当前邮箱')} · ${attachments.length ? attachments.length+mailaiText(' 个附件 · ') : ''}${imageScope}${emailIds ? (emailIds.length ? mailaiText('所选范围 ') + emailIds.length + mailaiText(' 封') : mailaiText('未附邮件')) : mailaiText('全部已同步邮件')}`;
   const scopeKey = JSON.stringify([account?.id, mode, emailIds, searchMode]);
   if (assistantScopeKey && assistantScopeKey !== scopeKey) resetAssistantConversation();
-  assistantScopeKey = scopeKey; assistantLastQuestion = question;
+  assistantScopeKey = scopeKey; assistantLastQuestion = question; assistantLastSkill=options.skill||null;
   assistantSearchMode = searchMode;
   const searchRequest = searchMode ? (options.searchRequest || window.mailaiAssistantSearch?.base() || {}) : {};
   assistantLastSearchRequest = searchMode ? {...searchRequest} : null;
@@ -21849,20 +22043,21 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   document.getElementById('assistant-retry').classList.add('hidden');
   setAssistantState('thinking'); document.getElementById('assistant-send').disabled = true;
   document.getElementById('mail-assistant').dataset.answerComplete = 'false';
+  let localSkill=false;
   let answer = '', sources = [], completed = false, pendingAction = null, searchMeta = null, autoFilter = false;
   let paintTimer = null;
   let streamDeadline = setTimeout(() => controller.abort(), 360000);
   const finishCompanionWork = globalThis.mailaiCompanionWork?.begin(controller.signal);
   const validAnswer = () => answer.replace(/\[email_id:(\d+)\]/g, (match, id) => sources.some(s => String(s.id) === id) ? match : mailaiText('（来源未核实）'));
   const paint = () => {
-    bubble.classList.remove('assistant-progress-bubble');
-    bubble.innerHTML = assistantAnswerHtml(validAnswer(), sources, account?.id || '');
+    paintAssistantAnswer(bubble, assistantAnswerHtml(validAnswer(), sources, account?.id || ''));
     window.mailaiAssistantScroll?.changed();
   };
   try {
     const response = await fetch('/api/assistant/ask-stream', {method:'POST', signal:controller.signal,
       headers:{'Content-Type':'application/json', 'X-MailAI-Account':account?.id || ''},
-      body:JSON.stringify({question, history:assistantHistory.slice(0, -1).slice(-6), conversation_id:assistantConversationId, email_ids:emailIds, mail_context:mailContext, include_mail_attachments:window.assistantMail?.include()!==false, open_email_id:mailContext?.pinned?mailContext.email_id:(selectedEmailId>0&&(!selectedEmailAccountId||selectedEmailAccountId===account?.id)?Number(selectedEmailId):null), scope_label:scope, images, attachments, alert_context:alertContext, search_mode:searchMode, ...searchRequest})});
+      body:JSON.stringify({question, skill_ref:options.skill, skill_only:skillOnly, history:assistantHistory.slice(0, -1).slice(-6), conversation_id:assistantConversationId, email_ids:emailIds, mail_context:mailContext, include_mail_attachments:window.assistantMail?.include()!==false, open_email_id:mailContext?.pinned?mailContext.email_id:(selectedEmailId>0&&(!selectedEmailAccountId||selectedEmailAccountId===account?.id)?Number(selectedEmailId):null), scope_label:scope, images, attachments, alert_context:alertContext, search_mode:searchMode, ...searchRequest})});
+    if(response.status===412&&skillOnly){thinking.remove();userMessage?.remove();if(!retrying)assistantHistory.pop();assistantInput.value=question;window.mailOnboarding?.openModel();return;}
     if (!response.ok || !response.body) {const detail=await response.json().catch(()=>({}));throw new Error(typeof detail.detail==='string'?detail.detail:mailaiTemplate`请求未完成（${response.status}），请检查图片格式、大小和模型连接`);}
     const reader = response.body.getReader(); const decoder = new TextDecoder();
     let pending = '';
@@ -21870,10 +22065,14 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       if (!line.trim() || revision !== assistantRevision) return;
       const event = JSON.parse(line);
       if (event.type === 'meta') { assistantConversationId = event.conversation_id; window.assistantAttachments?.conversation(assistantConversationId); window.assistantMail?.conversation(assistantConversationId); }
+      else if (event.type === 'scope' && event.expanded) { scope = mailaiText('当前账号 · 已扩展至历史邮件进行比较'); document.getElementById('assistant-scope-note').textContent = scope; }
       else if (event.type === 'mail-context') { window.assistantMail?.restore(event.context, assistantConversationId); updateAssistantScopeControl(); }
       else if (event.type === 'materials') { window.assistantMail?.coverage(event.items||[]); }
       else if (event.type === 'tool_step') { updateHarnessToolStep(thinking, event.step); }
-      else if (event.type === 'artifact') { renderHarnessArtifact(thinking, event.artifact, {live: true}); }
+      else if (event.type === 'artifact') {
+        if(event.artifact.kind==='skill_chat'&&event.artifact.run_id)localSkill=true;
+        renderHarnessArtifact(thinking, event.artifact, {live: true});
+      }
       else if (event.type === 'search') { searchMeta=event.search; thinking.dataset.searchRunId=searchMeta.id; }
       else if (event.type === 'sources') {
         sources = event.sources || [];
@@ -21946,7 +22145,8 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     if (searchMeta) window.mailaiAssistantSearch?.complete(thinking,searchMeta,sources,autoFilter);
     else if(autoFilter && sources.length) window.mailaiAssistantSearch?.completeReferences(thinking,sources);
     if (pendingAction) renderAssistantActionCard(bubble, pendingAction, account);
-    assistantHistory.push({role:'assistant', content:validAnswer()});
+    if(localSkill){if(assistantHistory.at(-1)?.role==='user')assistantHistory.pop();}
+    else assistantHistory.push({role:'assistant', content:validAnswer()});
     document.dispatchEvent(new CustomEvent('mailai:assistant-finished',{detail:{account:account?.id}}));
   } catch (error) {
     if (revision !== assistantRevision) return;
@@ -26183,11 +26383,13 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     renderAssistantWelcome();
     document.getElementById('assistant-alert-strip').classList.add('hidden');
     document.getElementById('assistant-badge').classList.add('hidden');
+    window.mailaiSkillPicker?.switchAccount(accountId);
     browsingAccountId = accountId;
     localStorage.setItem('mailai-browsing-account', accountId);
     _systemConfig.accounts.forEach(item => { item.active = item.id === accountId; });
     _systemConfig.mail.user = account.user;
     resetDigestAccountView();
+    assistantLastSkill=null;
     window.refreshSecretaryAccount?.();
     const capability = await api('/api/mail/send-capability', {accountId});
     if (activeMailAccount()?.id !== accountId) return account;
@@ -30525,7 +30727,11 @@ window.resizeAssistantInput = resizeAssistantInput;
 assistantInput.addEventListener('input', resizeAssistantInput);
 window.addEventListener('resize', resizeAssistantInput);
 resizeAssistantInput();
-document.getElementById('assistant-form').addEventListener('submit', event => { event.preventDefault(); if(assistantController)return; if(window.assistantImages?.busy())return toast(mailaiText('图片正在读取，请稍候'),'warn'); const input = assistantInput; const value = input.value; const images=window.assistantImages?.snapshot()||[]; const attachments=window.assistantAttachments?.snapshot()||[]; askAssistant(value,null,images,attachments); if(assistantController){input.value='';resizeAssistantInput();} });
+document.getElementById('assistant-form').addEventListener('submit', event => { event.preventDefault(); if(assistantController)return; if(window.assistantImages?.busy())return toast(mailaiText('图片正在读取，请稍候'),'warn'); const input = assistantInput; const value = input.value; const images=window.assistantImages?.snapshot()||[]; const attachments=window.assistantAttachments?.snapshot()||[];
+  const skill=window.mailaiSkillPicker?.selection();
+  if(skill===false)return;
+  askAssistant(value,null,images,attachments,false,{skill});
+  if(assistantController){window.mailaiSkillPicker?.reset();input.value='';resizeAssistantInput();} });
 assistantInput.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); document.getElementById('assistant-form').requestSubmit(); } });
 renderAssistantWelcome();
 document.getElementById('assistant-messages').addEventListener('click', event => {
@@ -34032,7 +34238,7 @@ function initializeWorkspace() {
   document.getElementById('assistant-stop').onclick = () => assistantController?.abort();
   document.getElementById('assistant-retry').onclick = () => {
     document.querySelector('#assistant-messages .assistant-message.bot:last-child')?.remove();
-    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest});
+    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill});
   };
   document.body.classList.toggle('assistant-floating', localStorage.getItem('mailai-assistant-floating') === 'true');
   initializeAssistantPolish();
@@ -34962,6 +35168,84 @@ function mailCardDate(value, now = new Date()) {
 })();
 
 ;
+/* ---- assistant-history.js ---- */
+/* Restore account-bound conversations and their saved result cards. */
+async function loadAssistantConversation(id) {
+  window.mailaiSkillPicker?.dismiss(); assistantLastSkill=null;
+  window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
+  assistantSearchMode = false;
+  assistantController?.abort(); assistantController = null;
+  assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
+  setAssistantState(assistantNotificationState(assistantAlerts));
+  document.getElementById('assistant-send').disabled = false;
+  document.getElementById('assistant-stop').classList.add('hidden');
+  document.getElementById('assistant-retry').classList.add('hidden');
+  window.assistantMail?.clear();
+  window.assistantAttachments?.clear(); assistantLastAttachments=[];
+  window.assistantImages?.clear(); assistantLastImages = [];
+  const revision = ++assistantRevision;
+  const data = await api(`/api/assistant/conversations/${id}`);
+  if (revision !== assistantRevision) return;
+  assistantConversationId = Number(id); assistantHistory = [];
+  const wrap = document.getElementById('assistant-messages'); wrap.innerHTML = '';
+  window.mailaiAssistantScroll?.follow();
+  (data.messages || []).forEach(message => {
+    const element = appendAssistantMessage(message.role, message.content, message.sources || []);
+    if (message.tool_steps?.length) {
+      message.tool_steps.forEach(step => updateHarnessToolStep(element, step));
+      const box = element.querySelector('.assistant-harness-steps');
+      if (box) box.open = false;
+    }
+    if (message.artifacts?.length) message.artifacts.forEach(art => renderHarnessArtifact(element, art));
+    if (message.search) window.mailaiAssistantSearch?.restore(element,message.search,message.sources || []);
+    if (message.images?.length) window.assistantImages?.showSent(element, message.images);
+    if(message.artifacts?.some(a=>a.kind==='skill_chat'&&a.run_id)){
+      if(assistantHistory.at(-1)?.role==='user')assistantHistory.pop();
+    }else assistantHistory.push({role:message.role, content:message.content});
+  });
+  if (!data.messages?.length) resetAssistantConversation();
+  if (window.mailaiAssistantSearch?.base()) {
+    assistantSearchMode = true; assistantPinnedScope = null;
+    document.getElementById('assistant-scope').value='account';
+    assistantScopeKey=JSON.stringify([activeMailAccount()?.id,'account',null,true]);
+    window.mailaiAssistantSearch.focusLatest();
+  }
+  if (data.mail_context) {
+    window.assistantMail?.restore(data.mail_context, assistantConversationId);
+    assistantPinnedScope = [data.mail_context.email_id];
+    document.getElementById('assistant-scope').value='selected';
+    assistantScopeKey=JSON.stringify([activeMailAccount()?.id,'selected',assistantPinnedScope,false]);
+    updateAssistantScopeControl();
+  }
+  if (data.attachments?.length) {
+    window.assistantMail?.filesOnly();
+    window.assistantAttachments?.restore(data.attachments, assistantConversationId);
+    assistantPinnedScope = [...new Set(data.attachments.map(r=>r.email_id))];
+    document.getElementById('assistant-scope').value='selected';
+    assistantScopeKey=JSON.stringify([activeMailAccount()?.id,'selected',assistantPinnedScope,false]);
+    updateAssistantScopeControl();
+  }
+  assistantAlertContextIds = data.alert_email_ids || [];
+  reconcileAssistantRiskAnalysis(data.pending_alert_ids);
+  document.getElementById('assistant-history-panel').classList.add('hidden'); assistantHistoryLoaded = true;
+}
+async function restoreLatestAssistantConversation() {
+  const revision = assistantRevision;
+  assistantHistoryLoaded = true;
+  try { const list = await api('/api/assistant/conversations?limit=1'); if (list.length && revision === assistantRevision) await loadAssistantConversation(list[0].id); }
+  catch (_) {}
+}
+async function showAssistantHistory() {
+  window.showSecretaryChat?.();
+  const panel = document.getElementById('assistant-history-panel'); panel.classList.remove('hidden');
+  const listEl = document.getElementById('assistant-history-list'); listEl.innerHTML = "<div class=\"assistant-history-empty\"><span data-i18n=\"ui.21bd738e0d71\">正在加载…</span></div>";
+  try {
+    const items = await api('/api/assistant/conversations?limit=50');
+    listEl.innerHTML = items.length ? items.map(item => `<button type="button" class="assistant-history-item ${item.id === assistantConversationId ? 'active' : ''}" data-conversation-id="${item.id}"><span>${esc(item.title)}</span><small><span data-i18n="ui.0df316f62416">${fmtDate(item.updated_at)} · ${item.message_count} 条消息</span></small></button>`).join('') : "<div class=\"assistant-history-empty\"><span data-i18n=\"ui.98a3482e9223\">还没有历史对话</span></div>";
+  } catch (e) { listEl.innerHTML = `<div class="assistant-history-empty"><span data-i18n="ui.e86014babc04">加载失败：${esc(mailaiSystemMessage(e.message))}</span></div>`; }
+}
+
+;
 /* ---- assistant-search.js ---- */
 /* Search follow-through: reliable refinements, visible conditions and reader return. */
 function updateHarnessToolStep(node, step) {
@@ -34974,9 +35258,8 @@ function updateHarnessToolStep(node, step) {
     box.className = 'assistant-harness-steps';
     box.open = true;
     box.innerHTML = '<summary><span class="assistant-harness-summary"></span></summary><ol class="assistant-harness-list"></ol>';
-    box.addEventListener('toggle', () => { if (box.dataset.ready === '1') box.dataset.userToggled = '1'; });
+    box.querySelector('summary').addEventListener('click', () => { box.dataset.userToggled = '1'; });
     bubble.prepend(box);
-    box.dataset.ready = '1';
   }
   const list = box.querySelector('.assistant-harness-list');
   const id = String(step.id || '');
@@ -34997,7 +35280,9 @@ function updateHarnessToolStep(node, step) {
   const running = rows.some(r => r.dataset.status === 'running');
   const summary = box.querySelector('.assistant-harness-summary');
   if (summary) {
-    summary.textContent = (running
+    if(step.tool==='load_skills'&&step.status!=='error')box.dataset.skills=step.detail||'';
+    const prefix=box.dataset.skills?box.dataset.skills+' · ':'';
+    summary.textContent = prefix+(running
       ? mailaiText('正在查证邮箱（第 {0} 步）…')
       : mailaiText('已完成 {0} 步查证')
     ).replace('{0}', rows.length);
@@ -35837,11 +36122,78 @@ function startSearchInAssistant() {
 })();
 
 
+function paintAssistantAnswer(bubble, html) {
+  bubble.classList.remove('assistant-progress-bubble');
+  const steps = bubble.querySelector('.assistant-harness-steps');
+  const cards = bubble.querySelectorAll('.assistant-harness-card');
+  bubble.innerHTML = html;
+  if (steps) bubble.prepend(steps);
+  bubble.append(...cards);
+}
+
+function bindHarnessApproval(card, artifact, accountId) {
+  const button = card.querySelector('footer button');
+  const boxes = [...card.querySelectorAll('input[type=checkbox]')];
+  const selected = () => boxes.filter(el => el.checked).map(el => Number(el.value));
+  const update = () => {
+    if (boxes.length) {
+      card.querySelector('header small').textContent = mailaiTemplate`已选 ${selected().length} 封`;
+      button.disabled = !selected().length;
+    }
+  };
+  function receipt(result) {
+    card.classList.add('is-done');
+    for (const el of boxes) {
+      const id = Number(el.value);
+      el.checked = result.email_ids.includes(id);
+      el.disabled = true;
+      if (el.checked) el.closest('label').querySelector('small').textContent =
+        result.applied.includes(id) ? mailaiText('已执行') :
+        result.skipped.includes(id) ? mailaiText('已存在') : mailaiText('来源已变化，未执行');
+    }
+    update();
+    button.disabled = true;
+    button.textContent = boxes.length ? mailaiTemplate`已执行 ${result.count} 项，共选择 ${result.email_ids.length} 项` : mailaiText('规则已启用');
+  }
+  if (artifact.receipt) return receipt(artifact.receipt);
+  if (!artifact.proposal_id || Date.now() >= artifact.expires_at * 1000) {
+    button.disabled = true;
+    button.textContent = mailaiText('建议已过期，请重新生成');
+    boxes.forEach(el => el.disabled = true);
+    return;
+  }
+  card.addEventListener('change', update);
+  button.onclick = async () => {
+    if (accountId !== activeMailAccount()?.id || button.disabled) return;
+    button.disabled = true;
+    boxes.forEach(el => el.disabled = true);
+    try {
+      const result = await api('/api/assistant/actions/confirm', {method:'POST', accountId,
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({message_id:artifact.message_id,
+          proposal_id:artifact.proposal_id, email_ids:selected()})});
+      receipt(result);
+      if (accountId !== activeMailAccount()?.id) return;
+      if (artifact.action === 'create_todo') window.mailaiTasksChanged?.(accountId);
+      if (typeof refreshCurrentView === 'function') refreshCurrentView();
+    } catch (err) {
+      button.disabled = false;
+      boxes.forEach(el => el.disabled = false);
+      toast(mailaiSystemMessage(err.message), 'error');
+    }
+  };
+}
+
 function renderHarnessArtifact(node, artifact, {live = false} = {}) {
   if (!node || !artifact || typeof artifact !== 'object') return;
   const bubble = node.querySelector('.assistant-bubble');
   if (!bubble) return;
+  if(artifact.kind==='skill_session'){
+    if(live&&artifact.retry)document.getElementById('assistant-retry').classList.remove('hidden');
+    return;
+  }
+  if(['skill_chat','skill_menu','skill_report'].includes(artifact.kind))return window.mailaiSkills?.renderChat(bubble,artifact);
   const card = document.createElement('section');
+  const accountId = activeMailAccount()?.id;
   card.className = `assistant-harness-card kind-${artifact.kind || 'generic'}`;
   if (artifact.kind === 'draft') {
     card.innerHTML = `<header><b>${esc(mailaiText('邮件草稿预览'))}</b><small>${esc(mailaiText('仅预览，未发送'))}</small></header>
@@ -35853,13 +36205,14 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
       <pre class="assistant-draft-body">${esc(artifact.body_text || '')}</pre>
       <footer><button type="button" class="assistant-harness-primary" data-harness-open-draft>${esc(mailaiText('在写信窗口打开'))}</button></footer>`;
     card.querySelector('[data-harness-open-draft]').onclick = () => {
-      if (typeof openCompose === 'function') {
+      if (accountId === activeMailAccount()?.id && typeof openCompose === 'function') {
         openCompose({
           account_id: activeMailAccount()?.id || '',
           to_addr: artifact.to_addr || '',
           cc_addr: artifact.cc_addr || '',
           subject: artifact.subject || '',
-          body_text: artifact.body_text || '',
+          message_html: esc(artifact.body_text || '').replace(/\r?\n/g,'<br>'),
+          assistant_review:true, in_reply_to:artifact.in_reply_to || '', references:artifact.references || '',
           mode: artifact.reply_to_email_id ? 'reply' : 'compose',
           reply_to_email_id: artifact.reply_to_email_id || null,
         });
@@ -35873,44 +36226,14 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
       ${artifact.title ? `<p class="assistant-batch-meta">${esc(mailaiText('待办标题：') + artifact.title + (artifact.deadline ? ' · ' + artifact.deadline : ''))}</p>` : ''}
       <div class="assistant-batch-list">${rows}</div>
       <footer><button type="button" class="assistant-harness-primary" data-harness-confirm-batch>${esc(mailaiText('确认执行'))}</button></footer>`;
-    const btn = card.querySelector('[data-harness-confirm-batch]');
-    btn.onclick = async () => {
-      const checked = [...card.querySelectorAll('input[type="checkbox"]:checked')].map(el => Number(el.value));
-      if (!checked.length) { toast(mailaiText('请至少勾选一封邮件'), 'warn'); return; }
-      btn.disabled = true;
-      try {
-        const params = artifact.action === 'create_todo'
-          ? {email_id: checked[0], title: artifact.title || items[0]?.subject || mailaiText('跟进邮件'), deadline: artifact.deadline || ''}
-          : {email_ids: checked};
-        await api('/api/assistant/actions/execute', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type: artifact.action, params})});
-        btn.textContent = mailaiText('已执行');
-        card.classList.add('is-done');
-        toast(mailaiText('已按确认执行操作'), 'success');
-        if (typeof refreshCurrentView === 'function') refreshCurrentView();
-      } catch (err) {
-        btn.disabled = false;
-        toast(mailaiSystemMessage(err.message), 'error');
-      }
-    };
+    bindHarnessApproval(card, artifact, accountId);
   } else if (artifact.kind === 'triage_rule') {
     const conds = (artifact.conditions || []).map(c => `${c.field === 'sender' ? mailaiText('发件人包含') : mailaiText('主题包含')}「${c.value}」`).join(` ${mailaiText('且')} `);
     const acts = [artifact.actions?.mark_read ? mailaiText('自动标为已读') : '', artifact.actions?.handle_state === 'done' ? mailaiText('设为已完成') : artifact.actions?.handle_state === 'later' ? mailaiText('设为稍后处理') : artifact.actions?.handle_state === 'reply' ? mailaiText('设为待回复') : ''].filter(Boolean).join('、');
     card.innerHTML = `<header><b>${esc(mailaiText('自动分流规则建议'))}</b><small>${esc(mailaiText('确认后启用'))}</small></header>
       <p class="assistant-batch-meta"><b>${esc(artifact.name || '')}</b>：${esc(conds)} → ${esc(acts)}</p>
       <footer><button type="button" class="assistant-harness-primary" data-harness-confirm-rule>${esc(mailaiText('确认创建规则'))}</button></footer>`;
-    const btn = card.querySelector('[data-harness-confirm-rule]');
-    btn.onclick = async () => {
-      btn.disabled = true;
-      try {
-        await api('/api/assistant/actions/execute', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'create_triage_rule', params:{name:artifact.name, conditions:artifact.conditions, actions:artifact.actions}})});
-        btn.textContent = mailaiText('规则已启用');
-        card.classList.add('is-done');
-        toast(mailaiText('已创建并启用自动分流规则'), 'success');
-      } catch (err) {
-        btn.disabled = false;
-        toast(mailaiSystemMessage(err.message), 'error');
-      }
-    };
+    bindHarnessApproval(card, artifact, accountId);
   } else if (artifact.kind === 'ui_preference') {
     const scales = ['0.92', '1', '1.12', '1.25'];
     let prevValue = artifact.previous ?? '';
@@ -35942,6 +36265,7 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
     card.innerHTML = `<header><b>${esc(mailaiText('界面偏好已调整'))}</b><small>${esc(artifact.label || '')}</small></header>
       <footer><button type="button" class="assistant-harness-primary" data-harness-undo-pref>${esc(mailaiText('撤销'))}</button></footer>`;
     const undoBtn = card.querySelector('[data-harness-undo-pref]');
+    if (!live && artifact.previous === undefined) undoBtn.hidden = true;
     undoBtn.onclick = async () => {
       undoBtn.disabled = true;
       try {
@@ -36001,7 +36325,7 @@ document.getElementById('assistant-messages')?.addEventListener('click', async e
   if (copyBtn) {
     const data = extractAssistantTableData(copyBtn.closest('.assistant-table-card') || copyBtn.closest('.assistant-table-wrap'));
     if (!data) return;
-    const tsv = [data.headers, ...data.rows].filter(r => r.length).map(r => r.map(c => c.replace(/\t|\r?\n/g, ' ')).join('\t')).join('\n');
+    const tsv = [data.headers, ...data.rows].filter(r => r.length).map(r => r.map(c => c.replace(/[\t\r\n]/g, ' ').replace(/^\s*[=+@-]/, "'$&")).join('\t')).join('\n');
     try {
       await navigator.clipboard.writeText(tsv);
       toast(mailaiText('已复制表格，可直接粘贴到 Excel'), 'success');
@@ -36066,6 +36390,946 @@ function assistantTableBlock(lines, start, inline) {
 }
 
 ;
+/* ---- agent-tasks.js ---- */
+/* Local, account-bound work tables. Opening a draft never sends it. */
+(() => {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'agent-tasks';
+  dialog.setAttribute('aria-labelledby','watch-title');
+  document.body.append(dialog);
+  const path = '/api/assistant/tasks';
+  let accountId, task, timer, epoch = 0;
+  const labels = () => ({
+    collection:mailaiText('材料收集与催交'), quotes:mailaiText('供应商报价对比'), project:mailaiText('项目进展跟踪'),
+    weekly:mailaiText('工作周报'), cleanup:mailaiText('未读通知整理'), received:mailaiText('已收到'), missing:mailaiText('未找到'),
+    unmatched:mailaiText('名单外'), review:mailaiText('待核实'), pending:mailaiText('待解析'), reply:mailaiText('仅回复'),
+    active:mailaiText('跟进中'), paused:mailaiText('已暂停'), complete:mailaiText('已完成'), canceled:mailaiText('已取消'),
+    pause:mailaiText('暂停'), resume:mailaiText('继续跟进'), cancel:mailaiText('停止跟进'), edit:mailaiText('编辑范围')
+  });
+  const current = () => accountId && accountId === activeMailAccount()?.id;
+  const button = (action,text,value='') => `<button type="button" data-watch="${action}" data-value="${esc(String(value))}">${esc(text)}</button>`;
+  const title = s => [s.recipe_title||labels()[s.skill],s.keyword].filter(Boolean).join(' · ');
+  const countText = counts => Object.entries(counts || {}).map(([key,n])=>labels()[key]+' '+n).join(' · ');
+  function summary(list=[]) {
+    const active = list.filter(x=>x.state==='active');
+    return `<section class="secretary-hub watch-preview"><header class="secretary-hub-head"><b>${esc(mailaiText('持续任务'))} · ${active.length}</b><button type="button" data-watch-open="">${esc(mailaiText('管理任务'))}</button></header>
+      ${active.slice(0,3).map(x=>`<button type="button" data-watch-open="${esc(x.id)}"><b>${esc(title(x.spec))}</b><small>${esc((x.due?mailaiText('已到提醒时间')+' · ':'')+(x.dirty?mailaiText('正在更新'):countText(x.counts)))}</small></button>`).join('')}
+      <button type="button" data-watch-open="new">${esc(mailaiText('新建持续任务'))}</button></section>`;
+  }
+  function reset() {
+    ++epoch;
+    clearTimeout(timer);
+    if (dialog.open) dialog.close();
+    dialog.replaceChildren();
+    accountId = task = null;
+  }
+  dialog.addEventListener('close',()=>{ if (!dialog.open) { reset(); window.reloadSecretaryWatches?.(); } });
+  function shell(heading, body) {
+    dialog.innerHTML = `<header><div><small>${esc(activeMailAccount()?.user || '')}</small><h2 id="watch-title">${esc(heading)}</h2></div>
+      <nav>${button('home',mailaiText('全部任务'))}${button('new',mailaiText('新建任务'))}${button('close',mailaiText('关闭'))}</nav></header>
+      <p role="alert" hidden></p><main>${body}</main>`;
+    if (!dialog.open) dialog.showModal();
+  }
+  async function request(suffix='', body=null) {
+    const ticket = epoch;
+    const result = await api(path+suffix,{accountId, ...(body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})});
+    if (!current() || ticket!==epoch) throw new DOMException('Stale','AbortError');
+    return result;
+  }
+  async function run(fn) {
+    if (dialog.hasAttribute('aria-busy')) return;
+    const ticket=epoch;
+    dialog.setAttribute('aria-busy','true');
+    try { await fn(); }
+    catch(err) {
+      if (ticket!==epoch || !current() || err.name==='AbortError') return;
+      if(task && dialog.querySelector('.watch-table')) {
+        try {
+          const latest=await request('/'+task.id);
+          if(latest.revision!==task.revision) detail(latest);
+        } catch { if (!current() || ticket!==epoch) return; }
+      }
+      const alert=dialog.querySelector('[role=alert]');
+      if (alert) { alert.hidden=false; alert.textContent=mailaiSystemMessage(err.message); }
+      else toast(mailaiSystemMessage(err.message),'warn');
+    } finally {
+      if (ticket===epoch) dialog.removeAttribute('aria-busy');
+    }
+  }
+  async function home() {
+    clearTimeout(timer);
+    const list=await request();
+    task=null;
+    shell(mailaiText('持续任务'),`<p>${esc(mailaiText('在本机核对已同步邮件。暂停后保留进度，催交需逐封审阅并手动发送。'))}</p>
+      <div class="watch-list">${list.map(x=>`<button type="button" data-watch="load" data-value="${esc(x.id)}">
+      <span>${esc(title(x.spec))}<small>${esc(x.spec.start)} · ${esc(countText(x.counts))}</small></span>
+      <b>${esc(labels()[x.state])}</b></button>`).join('') || button('new',mailaiText('新建持续任务'))}</div>`);
+  }
+  const localDay = d => new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  async function editor(spec={},editing=false) {
+    const ticket=epoch;
+    let available=[];
+    if(!editing){
+      try{
+        const catalog=await api('/api/assistant/skills',{accountId});
+        available=catalog.filter(s=>s.enabled&&!['native','workiq','instruction'].includes(s.base));
+      }catch(err){
+        if(current()&&ticket===epoch)toast(mailaiSystemMessage(err.message),'warn');
+      }
+      if(!current()||ticket!==epoch)return;
+    }
+    clearTimeout(timer);
+    const today=new Date();
+    today.setDate(today.getDate() - (today.getDay()+6)%7);
+    const hasOpen = selectedEmailId>0 && (!selectedEmailAccountId || selectedEmailAccountId===accountId);
+    shell(editing?mailaiText('编辑范围'):spec.recipe_title||mailaiText('新建持续任务'),`<form class="watch-form">
+      ${available.length?`<label>${esc(mailaiText('使用技能（可选）'))}<select name="binding">
+        <option value="">${esc(mailaiText('不使用技能'))}</option>
+        ${available.map(s=>`<option value="${esc(s.name)}">${esc(s.title)}</option>`).join('')}</select></label>`:''}
+      <label>${esc(mailaiText('工作类型'))}<select name="skill">${['collection','quotes','project','weekly','cleanup'].map(k=>`<option value="${k}" ${k===spec.skill?'selected':''}>${esc(labels()[k])}</option>`).join('')}</select></label>
+      <label>${esc(mailaiText('邮件主题包含'))}<input name="keyword" maxlength="120" value="${esc(spec.keyword || '')}"></label>
+      <label>${esc(mailaiText('开始日期'))}<input name="start" type="date" required value="${esc(spec.start || localDay(today))}"></label>
+      <label>${esc(mailaiText('结束日期（留空持续跟进）'))}<input name="end" type="date" value="${esc(spec.end||'')}"></label>
+      <label>${esc(mailaiText('简报提醒时间（可选）'))}<input name="due" type="datetime-local" value="${esc(spec.due?.slice(0,16)||'')}"></label>
+      <div class="watch-roster"><label>${esc(mailaiText('应交名单（邮箱地址，用逗号或换行分隔）'))}<textarea name="roster" rows="4" maxlength="26000">${esc((spec.roster||[]).join('\n'))}</textarea></label>
+      <input type="hidden" name="notice_id" value="${Number(spec.notice_id)||''}">
+      ${hasOpen?button('notice',mailaiText('从当前通知提取收件人'),selectedEmailId):''}
+      <small>${esc(mailaiText('请核实名单和主题，群组地址不会自动展开。未填名单时仅列收到的材料。'))}</small></div>
+      <p>${esc(mailaiText('按当前账号收件箱的主题和日期匹配，最多核对最新 300 封。附件只在本地提取节选。'))}</p>
+      <footer><button class="watch-primary" type="submit">${esc(editing?mailaiText('保存并重新核对'):mailaiText('开始跟进'))}</button></footer></form>`);
+    const form=dialog.querySelector('form'), f=form.elements;
+    if(spec.recipe)f.skill.disabled=true;
+    function adjust() {
+      form.querySelector('.watch-roster').hidden=f.skill.value!=='collection';
+      f.keyword.required=!['weekly','cleanup'].includes(f.skill.value);
+    }
+    let manual;
+    if(f.binding)f.binding.onchange=()=>{
+      if(!f.skill.disabled)manual={skill:f.skill.value,keyword:f.keyword.value};
+      const selected=available.find(s=>s.name===f.binding.value);
+      f.skill.disabled=!!selected;
+      f.skill.value=selected?.base||manual.skill;
+      f.keyword.value=selected?.keyword??manual.keyword;
+      adjust();
+    };
+    f.skill.onchange=adjust; adjust();
+    form.onsubmit=e=>{
+      e.preventDefault();
+      run(async()=>{
+        const data=Object.fromEntries(new FormData(form));
+        data.skill=f.skill.value;
+        const selected=available.find(s=>s.name===data.binding);
+        delete data.binding;
+        if(selected)Object.assign(data,{recipe:selected.name,recipe_digest:selected.digest});
+        else if(spec.recipe)Object.assign(data,{recipe:spec.recipe,recipe_digest:spec.recipe_digest});
+        data.notice_id=data.skill==='collection'?Number(data.notice_id)||null:null;
+        detail(editing?await mutate('edit',{data}):await request('',data));
+      });
+    };
+  }
+  const mutate=(action,more={})=>request('/'+task.id,{action,revision:task.revision,...more});
+  function output(row) {
+    return [row.excerpt,...row.files.map(f=>f.name+' · '+(f.excerpt || labels()[f.state] || mailaiText('待核实')))].filter(Boolean).join('\n');
+  }
+  function detail(value) {
+    task=value;
+    clearTimeout(timer);
+    const {spec:s,result:r,state,history}=task, rows=r.rows||[], active=state==='active';
+    const actions=active?['edit','pause','complete','cancel']:state==='paused'?['edit','resume','cancel']:['resume'];
+    const changes=history[0]?.changes || [];
+    const pending=active&&(r.pending||task.dirty);
+    const eligible=rows.filter(row=>row.email_id&&row.state==='received');
+    const canAnalyze=active&&!pending&&eligible.length>0;
+    const report=pending?null:r.report;
+    const head=[mailaiText('联系人'),mailaiText('核对结果'),mailaiText('邮件与材料节选'),mailaiText('操作')];
+    shell(title(s),`<div class="watch-tools">${active?button('refresh',mailaiText('重新核对')):''}${actions.map(k=>button(k,k==='complete'?mailaiText('标记完成'):labels()[k])).join('')}
+      ${rows.length?button('export',mailaiText('导出 Excel')):''}${canAnalyze?button('analyze',s.skill==='cleanup'?mailaiText('准备整理建议'):mailaiText('交给小邮分析')):''}${canAnalyze&&s.skill!=='cleanup'?button('report',report?mailaiText('重新生成报告'):mailaiText('生成 AI 报告')):''}</div>
+      ${canAnalyze&&s.skill!=='cleanup'?`<small>${esc(mailaiText('生成报告会将前 20 封已收到邮件的主题、发件人名称及内容节选交给已配置的模型。'))}</small>`:''}
+      ${report?`<section class="watch-report"><b>${esc(mailaiText('分析报告'))} · v${report.revision} · ${report.used}/${eligible.length} ${esc(mailaiText('封邮件'))}</b>
+        <small>${esc(report.at.replace('T',' '))} · ${esc(mailaiText('根据节选生成，请打开原信核实。'))}</small>
+        ${report.points.map(p=>`<p>${esc(p.text)} ${p.ids.map(id=>button('source','#'+id,id)).join(' ')}</p>`).join('')}
+        </section>`:''}
+      <p>${esc(labels()[state])} · ${esc(s.start)} — ${esc(s.end||mailaiText('至今'))} · ${r.scanned||0}/${r.total||0} ${esc(mailaiText('封邮件'))}
+      ${s.due?' · '+esc(r.due?mailaiText('已到提醒时间'):s.due.replace('T',' ').slice(0,16)):''} · v${task.revision}</p>
+      ${rows.filter(row=>row.state==='received').length>20?`<p>${esc(mailaiText('交给小邮分析时，仅选取表中前 20 封已收到的邮件。'))}</p>`:''}
+      <div class="watch-stats">${Object.entries(r.counts||{}).map(([k,n])=>`<span data-state="${k}">${esc(labels()[k])} <b>${n}</b></span>`).join('')}</div>
+      ${pending?`<p role="status">${esc(mailaiText('正在分批核对，新结果会自动更新。'))}</p>`:''}
+      ${r.partial?`<p role="alert">${esc(mailaiText('仅核对了最新 300 封，请缩小范围后再催交。'))}</p>`:''}
+      ${s.skill==='collection'?`<p>${esc(mailaiText('按发件人保留最新材料。已收到表示有可读附件，请核对内容。未找到仅指当前范围。'))}</p>`:''}
+      <div class="watch-table"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((row,i)=>`<tr data-state="${row.state}"><td>${esc(row.name||'')}<small>${esc(row.address||'—')}</small>
+        ${history.length>1&&changes.includes(['collection','quotes'].includes(s.skill)?row.address:String(row.email_id))?`<em>${esc(mailaiText('有更新'))}</em>`:''}</td>
+        <td><strong>${esc(labels()[row.state])}</strong><small>${esc(row.date?.slice(0,10)||'')}</small>${row.versions>1?`<small>${row.versions} ${esc(mailaiText('封邮件'))}</small>`:''}</td>
+        <td>${row.email_id?button('source',row.subject||mailaiText('（无主题）'),row.email_id):'—'}<div>${esc(output(row))}</div></td>
+        <td>${active && row.email_id?button('exclude',mailaiText('排除'),row.email_id):''}
+        ${active && row.state==='missing' && !pending && !r.partial?button('draft',mailaiText('审阅催交草稿'),i):''}</td></tr>`).join('')}</tbody></table></div>
+      ${!rows.length?`<p>${esc(mailaiText('当前范围没有匹配的邮件'))}</p>`:''}
+      ${active?s.excluded.map(id=>button('restore',mailaiText('恢复邮件')+' #'+id,id)).join(''):''}
+      <details><summary>${esc(mailaiText('最近的核对记录'))}</summary>${history.map(h=>`<p>v${h.revision} · ${esc(h.at.replace('T',' '))} · ${esc(countText(h.counts))}<small>${esc(h.changes.join(' · '))}</small></p>`).join('')}</details>`);
+    if (active) timer=setTimeout(()=>run(async()=>{
+      const next=await request('/'+task.id);
+      if (next.revision!==task.revision || next.dirty!==task.dirty) detail(next);
+      else if (next.dirty || next.result.pending) detail(await mutate('advance'));
+      else poll();
+    }), pending?5500:20000);
+  }
+  function poll() {
+    timer=setTimeout(()=>run(async()=>{
+      const next=await request('/'+task.id);
+      if (next.revision!==task.revision || next.dirty) detail(next);
+      else poll();
+    }),20000);
+  }
+  async function exportTable() {
+    const payload = {title:title(task.spec),headers:[mailaiText('联系人'),mailaiText('核对结果'),mailaiText('邮件主题包含'),mailaiText('邮件与材料节选'),mailaiText('来源')],
+      rows:task.result.rows.map(r=>[r.address,labels()[r.state],r.subject,output(r),String(r.email_id||'')])};
+    const res=await fetch('/api/assistant/export-table',{method:'POST',headers:{'Content-Type':'application/json','X-MailAI-Account':accountId},body:JSON.stringify(payload)});
+    if(!res.ok) throw Error(mailaiText('导出失败'));
+    const url=URL.createObjectURL(await res.blob()), a=document.createElement('a');
+    a.href=url; a.download=payload.title+'.xlsx'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  }
+  dialog.addEventListener('click',event=>{
+    const el=event.target.closest('[data-watch]');
+    if (!el||!current()) return;
+    const action=el.dataset.watch, value=el.dataset.value;
+    if(action==='close') return reset();
+    run(async()=>{
+      if(action==='home') return home();
+      if(action==='new') return editor();
+      if(action==='edit') return editor(task.spec,true);
+      if(action==='load') return detail(await request('/'+value));
+      if(action==='source') { reset(); return goToAssistantEmail(Number(value)); }
+      if(action==='notice'){
+        const hint=await request('/notice/'+value), f=dialog.querySelector('form').elements;
+        f.keyword.value=hint.subject.slice(0,120); f.roster.value=hint.addresses.join('\n');
+        if(hint.date)f.start.value=hint.date;
+        f.notice_id.value=value;
+        return;
+      }
+      if(action==='draft'){
+        const seed=await mutate('draft',{address:task.result.rows[Number(value)].address});
+        const id=accountId;
+        reset();
+        return openCompose({account_id:id,to_addr:seed.to_addr,subject:seed.subject,
+          message_html:esc(seed.body_text).replace(/\n/g,'<br>'),assistant_review:true});
+      }
+      if(action==='report'){
+        el.textContent=mailaiText('正在生成报告…');
+        try { detail(await mutate('report')); }
+        finally { el.textContent=mailaiText('生成 AI 报告'); }
+        return;
+      }
+      if(action==='export') return exportTable();
+      if(action==='analyze'){
+        if(task.spec.skill==='cleanup'){
+          const result=await mutate('cleanup');
+          reset(); openAssistant(); window.showSecretaryChat?.();
+          return loadAssistantConversation(result.conversation_id);
+        }
+        const ids=task.result.rows.filter(r=>r.email_id&&r.state==='received').slice(0,20).map(r=>r.email_id);
+        if(!ids.length) throw Error(mailaiText('请重新核对提交情况'));
+        const prompt={quotes:mailaiText('对比这些邮件的附件，列出金额、税率、币种、交期和来源，标明无法核实的字段。'),
+          project:mailaiText('汇总这些邮件中的项目进展，按时间列出决策、风险和下一步，附原信引用。'),
+          weekly:mailaiText('汇总这些邮件和附件为工作周报，区分成果、风险和计划，附原信引用。'),
+          collection:mailaiText('汇总这些邮件的附件，按发件人整理关键内容并标注原信和缺失信息。')}[task.spec.skill];
+        reset(); openAssistant(); return askAssistant(prompt,ids);
+      }
+      detail(await mutate(action,{email_id:Number(value)||null}));
+    });
+  });
+  function open(id='',spec={}) {
+    reset();
+    dialog.removeAttribute('aria-busy');
+    accountId=activeMailAccount()?.id;
+    if(!accountId) return;
+    run(async()=>id==='new'?editor(spec):id?detail(await request('/'+id)):home());
+  }
+  function command(question) {
+    const q=String(question||'').trim();
+    if (/^(?:小邮[，, ]*)?(?:请|帮我)?(?:打开|查看|管理)(?:我的)?持续任务[。！!]?$/u.test(q)) { open(); return true; }
+    if (!/^(?:小邮[，, ]*)?(?:请)?(?:帮我)?(?:持续跟进|跟进收集|新建持续任务|跟踪收集|收集并催交|跟进本周.*周报)/u.test(q)) return false;
+    const skill=/报价/u.test(q)?'quotes':/项目/u.test(q)?'project':'collection';
+    const keyword=q.match(/[「“"]([^」”"]+)[」”"]/u)?.[1]||q.match(/周报|报价|月报|工作总结/u)?.[0]||'';
+    open('new',{skill,keyword,roster:q.match(/[\w.+-]+@[\w.-]+\.\w+/g)||[]});
+    return true;
+  }
+  window.mailaiWatches={open,summary,command,reset};
+})();
+
+;
+/* ---- skill-picker.js ---- */
+/* A selection applies to the next question only. The server checks its digest again. */
+(() => {
+  const input=document.getElementById('assistant-input');
+  const menu=document.getElementById('skill-options');
+  const chip=document.getElementById('skill-selection');
+  const trigger=document.getElementById('assistant-skill-trigger');
+  if(!input||!menu||!chip||!trigger)return;
+  let bound=null,items=[],matches=[],index=0,ticket=0,fetching=false,browsing=false;
+  const owner=()=>activeMailAccount()?.id;
+  // Only retain unsent questions in this window. Never persist them in browser storage.
+  const drafts=new Map();
+  const query=()=>input.value.match(/^\/([^\s/]*)$/u)?.[1];
+  const dismiss=()=>{
+    ++ticket;fetching=false;browsing=false;trigger.setAttribute('aria-expanded','false');items=[];matches=[];
+    menu.hidden=true;menu.replaceChildren();
+    input.removeAttribute('aria-activedescendant');
+    input.removeAttribute('aria-controls');
+  };
+  function reset(){
+    dismiss();bound=null;chip.hidden=true;chip.replaceChildren();
+  }
+  function renderChip(s){
+    chip.innerHTML=`<button type="button" aria-label="${esc(mailaiText('取消指定技能'))} · ${esc(s.base==='workiq'?mailaiText(s.title):s.title)}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><span aria-hidden="true">×</span></button>`;
+    chip.hidden=false;
+    if(s.invalid)chip.querySelector('button').classList.add('is-stale');
+  }
+  function switchAccount(next){
+    const previous=owner();
+    if(previous===next)return;
+    if(previous&&(input.value||bound))drafts.set(previous,{text:input.value,bound});
+    const draft=drafts.get(next);
+    drafts.delete(next);
+    reset();
+    input.value=draft?.text||'';
+    if(draft?.bound?.account===next){
+      bound=draft.bound;
+      renderChip(bound);
+    }
+    window.resizeAssistantInput?.();
+  }
+  function select(s,example=''){
+    if(!s?.enabled||!owner())return;
+    const previous=input.value;
+    const text=query()!==undefined||!previous.trim()||previous===bound?.example?example:previous;
+    window.showSecretaryChat?.();
+    reset();
+    bound={name:s.name,title:s.base==='workiq'?mailaiText(s.title):s.title,digest:s.digest,account:owner(),example};
+    renderChip(s);
+    input.value=text;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    input.focus();
+    input.setSelectionRange(text.length,text.length);
+  }
+  function highlight(n){
+    if(!matches.length)return;
+    index=(n+matches.length)%matches.length;
+    const buttons=menu.querySelectorAll('[role=option]');
+    buttons.forEach((b,i)=>b.setAttribute('aria-selected',String(i===index)));
+    input.setAttribute('aria-activedescendant',buttons[index].id);
+    buttons[index].scrollIntoView({block:'nearest'});
+  }
+  function render(){
+    const q=browsing?'':query()?.toLowerCase();
+    if(q===undefined)return dismiss();
+    matches=items.filter(s=>s.enabled&&(s.title+' '+s.name+' '+(s.base==='workiq'?mailaiText(s.title):'')).toLowerCase().includes(q));
+    menu.hidden=false;trigger.setAttribute('aria-expanded','true');
+    input.setAttribute('aria-controls',menu.id);
+    input.removeAttribute('aria-activedescendant');
+    menu.innerHTML=matches.map((s,i)=>`<button type="button" role="option" id="skill-option-${i}" data-index="${i}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><small>${esc(s.name)}</small></button>`).join('')||
+      `<button type="button" data-library>${esc(mailaiText('未找到启用的技能，前往技能页'))}</button>`;
+    highlight(0);
+  }
+  async function update(){
+    if((!browsing&&query()===undefined)||!owner())return dismiss();
+    if(fetching)return;
+    if(!menu.hidden&&items.length)return render();
+    const t=++ticket,accountId=owner();
+    fetching=true;
+    try{
+      const rows=await api('/api/assistant/skills',{accountId});
+      if(t!==ticket||accountId!==owner())return;
+      items=rows;render();
+    }catch(e){
+      if(t===ticket&&accountId===owner())toast(mailaiSystemMessage(e.message),'error');
+    }finally{if(t===ticket)fetching=false;}
+  }
+  trigger.addEventListener('click',()=>{
+    if(!menu.hidden||fetching){dismiss();return;}
+    document.getElementById('assistant-scope-picker').open=false;
+    browsing=true;
+    input.focus();
+    update();
+  });
+  chip.addEventListener('click',()=>{reset();input.focus();});
+  menu.addEventListener('click',e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.hasAttribute('data-library')){
+      if(query()!==undefined)input.value='';
+      window.resizeAssistantInput?.();
+      window.mailaiSkills.open();
+    }else select(matches[Number(b.dataset.index)]);
+  });
+  input.addEventListener('input',e=>{browsing=false;if(!e.isComposing)update();});
+  input.addEventListener('compositionend',update);
+  input.addEventListener('focus',()=>{if(query()!==undefined)update();});
+  input.addEventListener('keydown',e=>{
+    if(e.isComposing||e.keyCode===229)return;
+    if(menu.hidden&&!fetching)return;
+    if(e.key==='Escape')dismiss();
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp')highlight(index+(e.key==='ArrowDown'?1:-1));
+    else if(e.key==='Enter'&&!e.shiftKey){
+      if(matches.length)select(matches[index]);
+      else if(!fetching&&query()==='skills')return;
+    }else return;
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
+  document.addEventListener('pointerdown',e=>{
+    if((!menu.hidden||fetching)&&e.target!==input&&!menu.contains(e.target)&&!trigger.contains(e.target))dismiss();
+  },true);
+  function selection(){
+    if(query()!==undefined&&query()!=='skills'){
+      if(matches.length)select(matches[index]);else update();
+      return false;
+    }
+    if(!bound)return undefined;
+    if(bound.account!==owner()){reset();return false;}
+    if(bound.invalid){toast(mailaiText('技能已停用、移除或更新，请重新打开技能库'),'warn');return false;}
+    if(document.getElementById('assistant-scope').value!=='account'||assistantPinnedScope?.length||
+        window.assistantImages?.snapshot()?.length||window.assistantAttachments?.snapshot()?.length){
+      toast(mailaiText('使用技能前，请切换到当前邮箱范围并移除附加材料。'),'warn');
+      return false;
+    }
+    return {name:bound.name,digest:bound.digest};
+  }
+  function disabled(name){
+    if(bound?.name!==name)return;
+    bound.invalid=true;
+    chip.querySelector('button').classList.add('is-stale');
+  }
+  window.mailaiSkillPicker={select,selection,dismiss,reset,disabled,switchAccount};
+})();
+
+;
+/* ---- skills.js ---- */
+/* Skills are bound to the active mailbox. Imports are inspected before installation. */
+(() => {
+  const panel=document.getElementById('skill-library');
+  if(!panel)return;
+  const url='/api/assistant/skills';
+  let owner, ticket=0, timer, busy=false, list=[], catalog=[], pending, current, history=[], selected;
+  const valid=t=>t===ticket && owner && owner===activeMailAccount()?.id;
+  const button=(action,label,value='',primary=false)=>`<button type="button" data-skill="${action}" data-value="${esc(value)}" class="${primary?'primary':''}">${esc(label)}</button>`;
+  const labels=()=>({instruction:mailaiText('通用指令技能'),workiq:mailaiText('小邮适配版'),project:mailaiText('项目进展跟踪'),collection:mailaiText('材料收集与催交'),weekly:mailaiText('工作周报'),
+    cleanup:mailaiText('未读通知整理'),quotes:mailaiText('供应商报价对比'),native:mailaiText('本地专业包'),
+    running:mailaiText('正在运行'),ready:mailaiText('已生成'),waiting:mailaiText('待补材料'),canceled:mailaiText('已取消'),failed:mailaiText('未完成'),
+    verify:mailaiText('正在核对服务器收件时间'),local:mailaiText('正在整理本机原信'),analyze:mailaiText('正在分析材料并生成文件'),
+    briefing:mailaiText('管理简报'),readiness:mailaiText('资料完整性'),response:mailaiText('反馈统计'),travel:mailaiText('出差核对'),
+    focus:mailaiText('重点客户覆盖'),sources:mailaiText('取数依据')});
+  const roles=()=>({bsms:mailaiText('BSMS 出差表'),roster:mailaiText('人员区域表'),focus:mailaiText('重点客户清单'),
+    history:mailaiText('历史汇总'),review:mailaiText('抽样复核表')});
+  function reset(){
+    ++ticket; clearTimeout(timer); busy=false;
+    panel.removeAttribute('aria-busy');
+    panel.classList.remove('is-dragging');
+    panel.replaceChildren();list=[];catalog=[];history=[];owner=current=selected=pending=null;
+  }
+  async function request(path='',data=null){
+    const t=ticket;
+    const opts={accountId:owner};
+    if(data!==null)Object.assign(opts,{method:'POST',body:data instanceof Blob?data:JSON.stringify(data),
+      headers:{'Content-Type':data instanceof Blob?'application/octet-stream':'application/json'}});
+    const result=await api(url+path,opts);
+    if(!valid(t))throw new DOMException('Stale','AbortError');
+    return result;
+  }
+  async function run(fn){
+    if(busy)return;
+    const t=ticket;
+    busy=true;panel.setAttribute('aria-busy','true');
+    try{await fn(t);}
+    catch(e){
+      if(valid(t)){
+        const node=panel.querySelector('[role=alert]');panel.scrollTop=0;
+        node.hidden=false;node.textContent=mailaiSystemMessage(e.message);
+      }
+    }finally{if(valid(t)){busy=false;panel.removeAttribute('aria-busy');}}
+  }
+  const paths={
+    folder:'M3 19V5h7l2 3h9v11H3ZM12 16v-5m-2 2 2-2 2 2',
+    instruction:'M5 21V3h10l4 4v14H5ZM14 3v5h5M9 12h6m-6 4h4',
+    discover:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM16 8l-2.5 5.5L8 16l2.5-5.5L16 8Z',
+    'daily-outlook-triage':'M3 13l4-9h10l4 9v7H3v-7Zm0 0h5l2 3h4l2-3h5M12 7v2m0 2v.1',
+    'action-item-extractor':'M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9',
+    'email-analytics':'M3 3v18h18M8 16V9m5 7V5m5 11v-4',
+    native:'M3 18l6-7 4 3 8-10M15 4h6v6M5 21v-1m5 1v-5m5 5v-3m5 3v-8',
+    project:'M3 8h17M7 2v4m9-4v4M9 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v4M22 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0M17 14v3l2 1',
+    weekly:'M16 21H5V3h14v9M8 8h8m-8 4h5m-1 8 1-4 6-6 3 3-6 6-4 1',
+    quotes:'M12 3v17M7 21h10M3 7l9-2 9 2M5 7l-4 9a5 5 0 0 0 8 0L5 7m14 0-4 9a5 5 0 0 0 8 0l-4-9',
+    collection:'M3 10V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2M2 14h12m-4-4 4 4-4 4',
+    cleanup:'M12 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 6l9 6 9-6m-7 12 3 3 5-6',
+    plus:'M5 12h14M12 5v14',left:'M15 6l-6 6 6 6',
+    arrow:'M6 18 18 6M6 6h12v12',mail:'M3 5h18v14H3zM3 6l9 7 9-7',
+    more:'M5 12h.2m6.7 0h.2m6.7 0h.2',
+    box:'M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5'
+  };
+  const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`;
+  const action=(key,html,value='',cls='')=>`<button type="button" data-skill="${key}" data-value="${esc(value)}" class="${cls}">${html}</button>`;
+  const tile=s=>{
+    const key=s.base==='workiq'?s.name:s.base;
+    return `<span class="skill-tile skill-${esc(key)}">${icon(key)}</span>`;
+  };
+  const skillText=(s,key)=>s.base==='workiq'?mailaiText(s[key]):s[key];
+  const examples=s=>s.base==='workiq'?s.examples.map(t=>mailaiText(t)):s.base==='native'?[mailaiText('帮我生成上周的营销周报'),mailaiText('上周还有谁没交周报？')]:
+    [mailaiTemplate`用「${s.title}」分析本周邮件`,mailaiTemplate`用「${s.title}」整理上周邮件`];
+  const switchFor=s=>`<button type="button" role="switch" class="skill-switch" aria-checked="${s.enabled}" aria-label="${esc(skillText(s,'title'))}" data-skill="toggle" data-value="${esc(s.name)}"><span></span></button>`;
+  const accountFoot=()=>`<div class="skill-scope">${icon('mail')}<span>${esc(activeMailAccount()?.user)}</span><small>${esc(mailaiText('仅当前邮箱'))}</small></div>`;
+  const subtitle=s=>s.base==='native'?mailaiText('核对走访和出差，生成 Excel 和 PPT'):skillText(s,'description')||s.keyword||labels()[s.base];
+  function row(s,i){
+    const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small></span>`;
+    return `<div class="skill-row">
+      ${action('manage',title,s.name,'skill-info')}${switchFor(s)}
+      <div class="skill-more">
+        <button type="button" data-skill="menu" aria-expanded="false" aria-controls="skill-menu-${i}" aria-label="${esc(mailaiText('更多操作')+' · '+skillText(s,'title'))}">${icon('more')}</button>
+        <div class="skill-menu" id="skill-menu-${i}" hidden>
+          ${s.base==='workiq'?button('manage',mailaiText('技能详情'),s.name):button('update',mailaiText('更新技能'),s.name)}
+          ${button('remove',mailaiText('卸载技能'),s.name)}
+        </div>
+      </div></div>`;
+  }
+  function shell(title,html,back='home'){
+    clearTimeout(timer);
+    const backLink=back?action(back,icon('left')+esc(back==='discover'?mailaiText('发现技能'):mailaiText('全部技能')),'','skill-back'):'';
+    panel.innerHTML=`<div class="skill-body">${backLink}${title?`<h2>${esc(title)}</h2>`:''}
+      <p role="alert" hidden></p>${html}${accountFoot()}</div>`;
+    panel.scrollTop=0;
+  }
+  function caption(s,installed=false){
+    return `<div class="skill-caption">${tile(s)}<div><h2>${esc(skillText(s,'title'))}</h2><small>${esc(labels()[s.base])} · v${esc(s.version)}</small></div>${installed?switchFor(s):''}</div>
+      <p class="skill-desc">${esc(skillText(s,'description')||s.keyword||s.name)}</p>`;
+  }
+  function details(s,installed=false){
+    const fact=(k,v)=>`<div class="skill-fact"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
+    const general=s.base==='instruction';
+    const native=s.base==='native',clean=s.base==='cleanup',local=s.base==='workiq';
+    const example=installed&&s.enabled?`<h3>${esc(mailaiText('试着这样问'))}</h3>${examples(s).map((text,i)=>action('talk',esc(text)+icon('arrow'),i,'skill-example')).join('')}`:'';
+    return `${caption(s,installed)}${local?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">microsoft/work-iq ${icon('arrow')}</a><a href="/static/assets/workiq/LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT</a></div>
+      <small>${esc(mailaiText('仅使用本机收件箱，不连接 Outlook 日历或 Teams。'))}</small>`:''}${example}
+      <h3>${esc(mailaiText('数据与权限'))}</h3>
+      ${fact(mailaiText('读取范围'),general?mailaiText('当前范围的邮件与附件，按要求查询联系人、日程和待办'):local?skillText(s,'scope'):native?mailaiText('当前邮箱的原信和补充表格'):clean?mailaiText('当前邮箱的未读通知'):mailaiText('当前邮箱匹配的邮件节选'))}
+      ${fact(mailaiText('处理方式'),native||clean||local?mailaiText('本机处理，不调用模型'):mailaiText('使用已配置的 AI 模型'))}
+      ${fact(mailaiText('邮件操作'),general?mailaiText('仅提出草稿和待办建议，不发送邮件'):clean?mailaiText('标为已读前需确认'):mailaiText('只读，不发送邮件'))}
+      ${general?`<p class="skill-note">${esc(mailaiText('启用后，已配置的模型会根据技能描述自动匹配。仅在选用后读取指令和所需资料，不运行脚本。'))}</p>`:''}
+      ${Object.keys(s.resources||{}).length?`<details><summary>${esc(mailaiText('配套资料'))} · ${Object.keys(s.resources).length}</summary>${Object.keys(s.resources).map(k=>`<small>${esc(k)}</small>`).join('')}</details>`:''}
+      ${s.keyword?fact(mailaiText('邮件主题包含'),s.keyword):''}
+      ${s.instructions?`<details ${installed?'':'open'}><summary>${esc(mailaiText('分析要求'))}</summary><pre>${esc(s.instructions)}</pre></details>`:''}
+      ${native?`<p class="skill-desc">${esc(mailaiText('默认仅预览本机已同步邮件。核验会联网检查邮件编号、时间和大小，原信不齐时暂停。'))}</p>`:''}
+      <details><summary>${esc(mailaiText('版本与文件信息'))}</summary><small>${esc(s.name)} · SHA-256 ${esc(s.digest)}</small></details>`;
+  }
+  function suggestions(){
+    const rows=catalog.map(s=>{
+      const active=list.find(item=>item.name===s.name);
+      const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small></span>`;
+      const state=active?.base!=='workiq'?mailaiText('名称已占用'):active.enabled?mailaiText('已安装'):mailaiText('已停用');
+      return `<div class="skill-row">${action('inspect',title,s.name,'skill-info')}
+        ${active?action('manage',esc(state),s.name,'skill-installed'):action('get',esc(mailaiText('安装')),s.name,'skill-get')}</div>`;
+    }).join('');
+    return `<div class="skill-curated">
+      <small>${esc(mailaiText('GitHub 精选 · Microsoft Work IQ'))}</small>
+      <p>${esc(mailaiText('小邮适配版，仅在本机读取当前收件箱。点击安装后启用，不会自动运行。'))}</p>
+      ${rows||`<p>${esc(mailaiText('暂时无法加载精选技能'))} ${button('refresh',mailaiText('重试'))}</p>`}</div>`;
+  }
+  function discover(){
+    current=null;
+    shell(mailaiText('发现技能'),suggestions());
+  }
+  function inspect(s){
+    const active=list.find(item=>item.name===s.name);
+    if(active?.base==='workiq')return manage(active,'discover');
+    shell('',`${details(s)}<h3>${esc(mailaiText('试着这样问'))}</h3>
+      ${examples(s).map(t=>`<p class="skill-sample">${esc(t)}</p>`).join('')}
+      <footer>${active?esc(mailaiText('名称已占用')):button('get',mailaiText('安装并启用'),s.name,true)}</footer>`,'discover');
+  }
+  function library(){
+    const add=`<span class="skill-import">${action('import',icon('plus')+esc(mailaiText('导入技能')),'','primary')}<button class="primary" type="button" data-skill="folder" aria-label="${esc(mailaiText('导入文件夹'))}" title="${esc(mailaiText('导入文件夹'))}">${icon('folder')}</button></span>`;
+    const explore=action('discover',icon('discover')+esc(mailaiText('发现技能')),'','skill-explore');
+    shell('',list.length
+      ? `<div class="skill-tools"><h2>${esc(mailaiText('我的技能'))}</h2>${explore}${add}</div>${list.map(row).join('')}`
+      : `<div class="skill-tools skill-empty"><h2>${esc(mailaiText('发现技能'))}</h2>${add}</div>${suggestions()}`,false);
+    panel.querySelector('[data-skill=import]').title=mailaiText('选择或拖入 SKILL.md、JSON 或 ZIP，最大 8 MB。');
+  }
+  async function home(){
+    const t=ticket;
+    const [installed,featured]=await Promise.all([request(),request('/catalog').catch(()=>[])]);
+    if(!valid(t))throw new DOMException('Stale','AbortError');
+    list=installed;catalog=featured;
+    current=pending=selected=null;
+    history=[];
+    library();
+  }
+  function manage(s,back='home'){
+    current=s;
+    shell('',`${details(s,true)}
+      ${s.base==='native'?`<footer>${button('records',mailaiText('使用记录'))}</footer>`:''}
+      ${s.base==='workiq'?'':`<small>${esc(mailaiText('停用会中止运行并暂停关联任务。重新启用后，需手动恢复任务。'))}</small>`}`,back);
+  }
+  async function toggle(s,confirmed=false){
+    if(s.enabled&&!confirmed&&s.base!=='workiq'){
+      const t=ticket;
+      const active=s.base==='native'
+        ? (await request('/runs?name='+encodeURIComponent(s.name))).some(r=>r.state==='running')
+        : (await api('/api/assistant/tasks',{accountId:owner})).some(task=>task.state==='active'&&task.spec.recipe===s.name);
+      if(!valid(t))return;
+      if(active){
+        shell(s.title,`<p class="skill-note">${esc(mailaiText('停用会中止运行并暂停关联任务。重新启用后，需手动恢复任务。'))}</p>
+          <footer>${button('home',mailaiText('取消'))}${button('pauseLinked',mailaiText('确认停用'),s.name,true)}</footer>`);
+        return;
+      }
+    }
+    await request('/manage/'+encodeURIComponent(s.name),{digest:s.digest,action:s.enabled?'disable':'enable'});
+    s.enabled=!s.enabled;
+    const scroll=panel.scrollTop;
+    if(confirmed){current=null;library();}
+    else if(current===s)manage(s,panel.querySelector('.skill-back')?.dataset.skill);
+    else panel.querySelectorAll('[data-skill=toggle]').forEach(b=>{
+      if(b.dataset.value===s.name)b.setAttribute('aria-checked',String(s.enabled));
+    });
+    panel.scrollTop=scroll;
+    if(!s.enabled)window.mailaiSkillPicker?.disabled(s.name);
+    window.reloadSecretaryWatches?.();
+  }
+  async function encodeFile(file){
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    let binary='';
+    for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+    return btoa(binary);
+  }
+  async function preview(files,target,folder=false){
+    const t=ticket;
+    if(!files.length)return;
+    if(!folder&&files.length!==1)throw Error(mailaiText('请一次导入一个技能文件'));
+    const entries=Array.from(files).filter(f=>!folder||f.name!=='.DS_Store');
+    if(entries.reduce((sum,f)=>sum+f.size,0)>8*1024*1024)throw Error(mailaiText('技能包不能超过 8 MB'));
+    if(entries.length>160)throw Error(mailaiText('技能包格式无效，请检查名称、版本及文件内容'));
+    const file=folder?await Promise.all(entries.sort((a,b)=>a.webkitRelativePath<b.webkitRelativePath?-1:1).map(async f=>({
+      path:f.webkitRelativePath.split('/').slice(1).join('/'),content:await encodeFile(f)
+    }))):files[0];
+    if(!valid(t))return;
+    const info=await request(folder?'/import?folder=true':'/import',file);
+    if(target&&target.name!==info.name)throw Error(mailaiText('文件中的技能标识不匹配，请选择同一技能的新版本'));
+    const old=list.find(s=>s.name===info.name);
+    if(old?.digest===info.digest)throw Error(mailaiText('已经安装相同内容的技能'));
+    pending={file,folder,info,previous:old?.digest||''};
+    shell(old?mailaiText('更新技能'):mailaiText('确认导入'),`${details(info)}
+      ${old?`<p class="skill-note">${esc(old.title)} · v${esc(old.version)} → v${esc(info.version)}<br>${esc(mailaiText('更新会保留启用状态，停止当前分析并暂停关联任务。'))}</p>`:''}
+      <footer>${button('home',mailaiText('取消'))}${button('install',old?mailaiText('确认更新'):mailaiText('导入并启用'),'',true)}</footer>`);
+  }
+  async function runs(id='',showAll=false){
+    history=await request('/runs?name='+encodeURIComponent(current.name));
+    if(!showAll&&(id||history[0]?.state==='running'&&current.enabled)){
+      const row=history.find(x=>x.id===id)||history[0];
+      if(row)return receipt(row);
+    }
+    shell(current.title,`<h3>${esc(mailaiText('使用记录'))}</h3>
+      ${history.map((r,i)=>`<article><div><b>${esc(r.options.week)} · ${esc(labels()[r.state])}</b><small>${esc(r.created.replace('T',' '))} · ${esc(r.options.verify?mailaiText('服务器核验'):mailaiText('本机预览'))}</small></div>${button('detail',mailaiText('查看'),i)}</article>`).join('')||`<p>${esc(mailaiText('暂无运行记录'))}</p>`}`);
+  }
+  function summary(row,topic=''){
+    const r=row.result, running=row.state==='running', info=labels();
+    return `<section class="skill-result">
+      <b>${esc(row.options.week)} · ${esc(info[row.state])}</b>
+      <small>${esc(row.created.replace('T',' '))} · ${esc(row.options.verify?mailaiText('服务器核验'):mailaiText('本机预览'))} ${r.revision?' · '+esc(r.revision):''}</small>
+      ${running?`<progress></progress><p role="status">${esc(info[r.stage]||info.running)}</p>`:''}
+      ${r.scanned?`<p>${esc(mailaiText('已检查原信'))} ${r.scanned} · ${esc(mailaiText('相关邮件'))} ${r.matched||0} · ${esc(mailaiText('跳过'))} ${r.skipped||0}</p>`:''}
+      ${!row.options.verify?`<p class="skill-note">${esc(mailaiText('未核验服务器，按本机邮件日期统计。请勿据此认定未提交或直接催交。'))}</p>`:''}
+      <p>${esc(mailaiSystemMessage(r.message||''))}</p>
+      ${row.outputs.map(file=>button('download',mailaiText('下载')+' '+file.role.toUpperCase(),file.role,true)).join(' ')}
+      ${Object.entries(r.notes||{}).map(([k,text])=>`<details ${topic===k?'open':''}><summary>${esc(info[k])}</summary><pre>${esc(text)}</pre></details>`).join('')}
+      ${r.sources?.length?`<details><summary>${esc(mailaiText('核对原信'))} · ${r.sources.length}</summary>
+      ${r.sources.map(s=>button('source',s.name+' · '+s.count,s.email_id)).join(' ')}</details>`:''}
+      </section>`;
+  }
+  function inputs(opts){
+    return `<div class="skill-grid">${Object.entries(roles()).map(([key,label])=>`<div><label>${esc(label)}<input name="${key}" type="file" accept=".xlsx,.xls"></label>
+        ${opts.uploads?.[key]?`<label class="skill-check"><input type="checkbox" name="keep_${key}" checked>${esc(mailaiText('沿用'))} ${esc(opts.uploads[key])}</label>`:''}</div>`).join('')}</div>
+      <div class="skill-grid"><label>${esc(mailaiText('出差表开始日期'))}<input type="date" name="bsms_from" value="${esc(opts.bsms_from||'')}"></label>
+      <label>${esc(mailaiText('出差表结束日期'))}<input type="date" name="bsms_to" value="${esc(opts.bsms_to||'')}"></label></div>`;
+  }
+  async function uploads(fields,active){
+      const files={};
+      let total=0;
+      for(const role of Object.keys(roles())){
+        const file=fields[role].files[0];
+        if(file){
+          if(file.size>12*1024*1024)throw Error(mailaiText('请使用不超过 12 MB 的 XLS 或 XLSX 文件'));
+          total+=file.size;
+          if(total>24*1024*1024)throw Error(mailaiText('补充材料合计不能超过 24 MB'));
+          files[role]={name:file.name,content:await encodeFile(file)};
+          if(!active())return;
+        }else if(fields['keep_'+role]&&!fields['keep_'+role].checked)files[role]=null;
+      }
+      return files;
+  }
+  function receipt(row){
+    selected=row;
+    const running=row.state==='running';
+    shell(current.title,`${summary(row)}<footer>${button('records',mailaiText('运行记录'))}
+      ${running?button('cancel',mailaiText('停止运行')):button('forget',mailaiText('删除记录'))}
+</footer>`);
+    if(running)timer=setTimeout(()=>run(()=>runs(row.id)),1600);
+  }
+  function save(blob,name){
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);a.download=name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }
+  panel.addEventListener('click',event=>{
+    const el=event.target.closest('[data-skill]');
+    if(!el||!valid(ticket))return;
+    const {skill:a,value:v}=el.dataset;
+    if(a==='menu'){
+      const menu=el.nextElementSibling,opening=menu.hidden;
+      hideMenu();
+      if(opening){
+        el.focus({preventScroll:true});
+        menu.hidden=false;
+        el.setAttribute('aria-expanded','true');
+        const bottom=panel.getBoundingClientRect().bottom;
+        menu.classList.toggle('above',el.getBoundingClientRect().bottom+menu.offsetHeight+6>bottom);
+      }
+      return;
+    }
+    hideMenu();
+    if(a==='import'||a==='folder'||a==='update'){
+      const file=document.createElement('input'),t=ticket;
+      const target=a==='update'?list.find(s=>s.name===v):null;
+      file.type='file';if(a==='folder')file.webkitdirectory=true;else file.accept='.zip,.json,.md';
+      file.onchange=()=>{if(valid(t))run(()=>preview(file.files,target,a==='folder'));};
+      file.click();return;
+    }
+    run(async t=>{
+      if(a==='home')return home();
+      if(a==='refresh'){await home();if(list.length)discover();return;}
+      if(a==='discover')return list.length?discover():library();
+      if(a==='inspect')return inspect(catalog.find(s=>s.name===v));
+      if(a==='get'){
+        const source=catalog.find(s=>s.name===v);
+        const installed=await request('/catalog/'+encodeURIComponent(v),{digest:source.digest});
+        list.unshift(installed);
+        window.reloadSecretaryWatches?.();
+        manage(installed,'discover');
+        const note=document.createElement('p');
+        note.className='skill-notice';note.setAttribute('role','status');
+        note.textContent=mailaiText('已安装并启用，点击示例可带入对话。');
+        panel.querySelector('.skill-caption').before(note);
+        return;
+      }
+      if(a==='talk')return window.mailaiSkillPicker.select(current,examples(current)[Number(v)]);
+      if(a==='manage')return manage(list.find(s=>s.name===v),el.closest('.skill-curated')?'discover':'home');
+      if(a==='toggle'||a==='pauseLinked')return toggle(list.find(s=>s.name===v),a==='pauseLinked');
+      if(a==='install'){
+        await request('/import?digest='+pending.info.digest+'&previous='+pending.previous+(pending.folder?'&folder=true':''),pending.file);
+        window.mailaiSkillPicker?.disabled(pending.info.name);
+        window.reloadSecretaryWatches?.();return home();
+      }
+      if(a==='remove'||a==='forget'){
+        const remove=a==='remove';
+        if(remove)current=list.find(s=>s.name===v);
+        shell(remove?mailaiText('卸载技能'):mailaiText('删除记录'),
+          `${remove?caption(current):''}<p>${esc(remove?mailaiText('卸载会删除使用记录、生成文件和补充材料。关联任务将暂停，历史对话会保留。'):mailaiText('将删除此记录、上传材料和生成文件。'))}</p>
+          <footer>${button('home',mailaiText('取消'))}${button('confirm',remove?mailaiText('确认卸载'):mailaiText('确认删除'),a,true)}</footer>`);
+        return;
+      }
+      if(a==='confirm'&&v==='forget'||a==='cancel'){
+        await request('/runs/'+selected.id+'/'+(a==='cancel'?'cancel':'remove'),{});return runs();
+      }
+      if(a==='confirm'&&v==='remove'){
+        await request('/manage/'+encodeURIComponent(current.name),{digest:current.digest,action:'remove'});
+        window.mailaiSkillPicker?.disabled(current.name);
+        window.reloadSecretaryWatches?.();return home();
+      }
+      if(a==='records')return runs('',true);
+      if(a==='detail')return receipt(history[Number(v)]);
+      if(a==='source'){window.showSecretaryChat();return goToAssistantEmail(Number(v));}
+      if(a==='download')await download(selected,v,owner,()=>valid(t));
+    });
+  });
+  function hideMenu(){
+    const trigger=panel.querySelector('[data-skill=menu][aria-expanded=true]');
+    if(trigger){
+      trigger.nextElementSibling.hidden=true;
+      trigger.setAttribute('aria-expanded','false');
+    }
+    return trigger;
+  }
+  document.addEventListener('pointerdown',e=>{
+    if(!panel.classList.contains('hidden')&&!e.target.closest?.('.skill-more'))hideMenu();
+  });
+  panel.addEventListener('focusout',e=>{
+    const more=e.target.closest('.skill-more');
+    if(more&&e.relatedTarget&&!more.contains(e.relatedTarget))hideMenu();
+  });
+  panel.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    const trigger=hideMenu();
+    if(trigger){e.stopPropagation();trigger.focus();}
+  });
+  for(const name of ['dragover','drop']){
+    panel.addEventListener(name,e=>{
+      if(!e.dataTransfer?.types.includes('Files'))return;
+      e.preventDefault();e.stopPropagation();
+      if(!valid(ticket)||!panel.querySelector('[data-skill=import]'))return;
+      if(name==='dragover')panel.classList.add('is-dragging');
+      else{
+        panel.classList.remove('is-dragging');
+        hideMenu();
+        run(()=>preview(e.dataTransfer.files));
+      }
+    });
+  }
+  panel.addEventListener('dragleave',e=>{if(!panel.contains(e.relatedTarget))panel.classList.remove('is-dragging');});
+  function show(destination){
+    reset();owner=activeMailAccount()?.id;
+    if(!owner){panel.textContent=mailaiText('请先选择邮箱账号');return;}
+    shell('', '',false);
+    run(async()=>{
+      await home();
+      if(destination==='discover'&&list.length)discover();
+    });
+  }
+  function open(destination){
+    openAssistant();
+    window.showSecretarySkills(destination);
+  }
+  function renderChat(bubble,art){
+    const accountId=activeMailAccount()?.id,conversation=assistantConversationId;
+    const card=document.createElement('section');
+    card.className='assistant-harness-card skill-chat';
+    bubble.append(card);
+    const alive=()=>card.isConnected&&accountId===activeMailAccount()?.id&&conversation===assistantConversationId;
+    const follow=q=>{if(alive()&&!assistantController)askAssistant(q);};
+    const invoke=(text,q)=>{
+      const b=document.createElement('button');
+      b.type='button';b.textContent=text;b.onclick=()=>follow(q);card.append(b);
+    };
+    if(art.kind==='skill_report'){
+      const links=value=>value.split(', ').map(id=>`<button type="button" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}">#${Number(id)}</button>`).join(' ');
+      const row=cells=>`<tr>${cells.slice(0,-1).map(value=>`<td>${esc(value)}</td>`).join('')}<td>${links(cells.at(-1))}</td></tr>`;
+      const headers=[...art.headers.slice(0,-1),mailaiText('原信')];
+      card.classList.add('skill-report');
+      card.innerHTML=`<strong>${esc(art.title)}</strong>
+        <div class="skill-table"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${art.rows.map(row).join('')}</tbody></table></div>
+        <div class="skill-export"><small>${esc(mailaiText('下载'))}</small></div>`;
+      for(const [ext,label] of Object.entries({xlsx:'Excel',docx:'Word',pptx:'PPT',pdf:'PDF'})){
+        const b=document.createElement('button');b.type='button';b.textContent=label;
+        b.onclick=async()=>{
+          b.disabled=true;
+          try{
+            const res=await fetch(url+'/reports/'+art.message_id+'/'+ext,{headers:{'X-MailAI-Account':accountId}});
+            if(!res.ok)throw Error();
+            const blob=await res.blob();
+            if(alive())save(blob,art.title.replace(/[\\/:*?"<>|]/g,'_')+'.'+ext);
+          }catch{if(alive())toast(mailaiText('无法下载，请刷新运行记录'),'error');}
+          finally{b.disabled=false;}
+        };
+        card.querySelector('.skill-export').append(b);
+      }
+      return;
+    }
+    if(art.kind==='skill_menu'){
+      if(art.discover){
+        const more=document.createElement('button');
+        more.type='button';more.textContent=mailaiText('发现技能');
+        more.onclick=()=>{if(alive())open('discover');};
+        card.append(more);
+      }
+      for(const item of art.items){
+        if(!art.question||!item.digest){invoke(item.title,mailaiText('运行技能 ')+item.name);continue;}
+        const choice=document.createElement('button');
+        choice.type='button';choice.textContent=item.title+' · '+item.name;
+        choice.onclick=()=>{
+          if(alive()&&!assistantController)window.mailaiSkillPicker.select({...item,enabled:true},art.question);
+        };
+        card.append(choice);
+      }
+      return;
+    }
+    if(art.waiting){
+      if(art.waiting==='keyword'){card.remove();return;}
+      for(const option of [mailaiText('上周'),mailaiText('本周')])invoke(option,option);return;
+    }
+    if(art.points){
+      for(const p of art.points){
+        const line=document.createElement('p');
+        line.innerHTML=esc(p.text)+' '+p.ids.map(id=>`<button type="button" data-email-id="${Number(id)}">${esc(mailaiText('原信'))}</button>`).join(' ');
+        card.append(line);
+      }
+      if(!art.points.length)card.remove();
+      return;
+    }
+    if(!art.run_id||art.compact){card.remove();return;}
+    const path=url+'/runs/'+art.run_id;
+    let row;
+    const error=e=>{
+      if(!alive())return;
+      const alert=card.querySelector('[role=alert]')||document.createElement('p');
+      alert.setAttribute('role','alert');alert.textContent=mailaiSystemMessage(e.message);card.append(alert);
+    };
+    async function refresh(){
+      try{
+        row=await api(path,{accountId});
+        if(!alive())return;
+        const running=row.state==='running';
+        card.innerHTML=summary(row,art.topic)+
+          (running?button('cancel',mailaiText('停止运行')):`<details class="skill-add"><summary>${esc(mailaiText('补件或重新核对'))}</summary>
+            <form><small>${esc(mailaiText('优先使用所选文件，未选时从邮件识别。每份最大 12 MB，合计 24 MB。'))}</small>
+            ${inputs(row.options)}
+            <label><input name="verify" type="checkbox">${esc(mailaiText('只读核对服务器收件记录'))}</label>
+            <small>${esc(mailaiText('默认仅预览本机已同步邮件。核验会联网检查邮件编号、时间和大小，原信不齐时暂停。'))}</small>
+            <button type="submit">${esc(mailaiText('开始核对'))}</button></form></details>`);
+        if(running)setTimeout(()=>{if(alive())refresh();},1800);
+        else card.querySelector('form').onsubmit=async event=>{
+          event.preventDefault();
+          if(!alive()||assistantController)return;
+          const form=event.currentTarget,btn=form.querySelector('button');
+          if(btn.disabled)return;
+          btn.disabled=true;
+          try{
+            const files=await uploads(form.elements,alive);
+            if(!alive()||!files)return;
+            const data={...row.options,files,verify:form.elements.verify.checked,conversation_id:conversation,
+              bsms_from:form.elements.bsms_from.value,bsms_to:form.elements.bsms_to.value,
+              name:art.name,digest:art.digest,resume:row.id};
+            await api(url+'/runs',{accountId,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+            if(alive()&&!assistantController)await loadAssistantConversation(conversation);
+          }catch(e){error(e);}finally{btn.disabled=false;}
+        };
+        window.mailaiAssistantScroll?.changed();
+      }catch(e){error(e);}
+    }
+    card.onclick=async e=>{
+      const b=e.target.closest('[data-skill]');
+      if(!b||!alive())return;
+      const {skill:a,value:v}=b.dataset;
+      try{
+        if(a==='source')return goToAssistantEmail(Number(v));
+        if(a==='download')await download(row,v,accountId,alive);
+        if(a==='cancel'){
+          await api(path+'/cancel',{accountId,method:'POST',body:'{}'});
+          await refresh();
+        }
+      }catch(err){error(err);}
+    };
+    refresh();
+  }
+  async function download(row,role,accountId,active){
+    const file=row.outputs.find(x=>x.role===role);
+    const res=await fetch(url+'/runs/'+row.id+'/'+role,{headers:{'X-MailAI-Account':accountId}});
+    if(!res.ok)throw Error(mailaiText('无法下载，请刷新运行记录'));
+    const blob=await res.blob();if(active())save(blob,file.filename);
+  }
+  function command(q){
+    const text=String(q||'').trim().replace(/[？?。！!]+$/u,'');
+    if(/^(?:(?:小邮[，, ]*)?(?:请|帮我|给我)?(?:打开)?(?:发现技能|推荐(?:一下|几个|哪些)?(?:好用的|实用的)?技能|有(?:什么|哪些)(?:好用的|实用的)?技能推荐|技能推荐)|discover skills|recommend skills)$/iu.test(text)){
+      open('discover');return true;
+    }
+    if(/^(?:(?:请|帮我)?(?:打开|查看|管理|导入)(?:我的)?(?:小邮)?技能(?:库)?|\/skills|技能库)$/iu.test(text)){open();return true;}
+    return false;
+  }
+  window.mailaiSkills={open,show,command,reset,renderChat};
+})();
+
+;
 /* ---- secretary.js ---- */
 /* A read-only briefing with explicit, account-bound transitions into existing tools. */
 (() => {
@@ -36079,20 +37343,30 @@ function assistantTableBlock(lines, start, inline) {
     decision:'请为这些邮件整理一张决策备忘：需要确认的问题、已知事实、可选方案与影响、还缺什么信息。每条事实引用来源，方案建议明确标注为建议。未提供的金额、成本、期限或结论不要编造，不要替我审批。',
     safety:'请解释这些邮件当前的安全提示、具体证据和安全核验方式。先核实再行动，不要因为正文要求紧急就建议直接付款、登录或打开附件。'
   };
-  function setView(next) {
+  function setView(next, destination) {
+    if (view === 'skills' && next !== view) window.mailaiSkills?.reset();
+    window.mailaiSkillPicker?.dismiss();
+    panel.classList.toggle('secretary-show-skills', next === 'skills');
+    document.getElementById('skill-library').classList.toggle('hidden', next !== 'skills');
     view = next;
     panel.classList.toggle('secretary-show-briefing', next === 'briefing');
     document.getElementById('secretary-briefing').classList.toggle('hidden', next !== 'briefing');
     panel.querySelectorAll('[data-secretary-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.secretaryView === next)));
-    if (next === 'briefing') {
-      document.getElementById('assistant-history-panel').classList.add('hidden');
-      load();
-    }
+    if (next !== 'chat') document.getElementById('assistant-history-panel').classList.add('hidden');
+    if (next === 'briefing') load();
+    if (next === 'skills') window.mailaiSkills?.show(destination);
+    if (next === 'chat') window.resizeAssistantInput?.();
   }
+  window.reloadSecretaryWatches = () => { if (view === 'briefing') load(); };
+  window.showSecretarySkills = destination => setView('skills',destination);
   window.showSecretaryChat = () => setView('chat');
   window.refreshSecretaryAccount = () => {
+    window.mailaiWatches?.reset();
+    window.mailaiSkillPicker?.dismiss();
+    window.mailaiSkills?.reset();
     ++revision; data = null; content.innerHTML = '';
     if (view === 'briefing') load();
+    if (view === 'skills') window.mailaiSkills?.show();
   };
   async function load() {
     const ticket = ++revision;
@@ -36128,8 +37402,8 @@ function assistantTableBlock(lines, start, inline) {
       : item.risky ? '' : `<button type="button" data-secretary-action="draft">${esc(mailaiText('备好回复草稿'))}</button><button type="button" data-secretary-action="todo"><span data-i18n="ui.46110fd51dc0">确认加入待办</span></button><button type="button" data-secretary-action="ignore"><span data-i18n="ui.e563878df325">忽略线索</span></button><button type="button" data-secretary-action="reply"><span data-i18n="ui.cf945e21ddef">回复</span></button>`;
     const taskIds = new Set((data.groups.find(g => g.key === 'tasks')?.items || []).map(i => i.email_id));
     const uniqueNext = (data.next_steps || []).filter(item => !taskIds.has(item.email_id));
-    const skillsHtml = `<section class="secretary-hub"><header class="secretary-hub-head"><b>${esc(mailaiText('一键小邮技能'))}</b><small>${esc(mailaiText('点击直接派发多步查证'))}</small></header><div class="secretary-skill-grid">${quickSkills.map(s => `<button type="button" class="secretary-skill-pill" data-secretary-skill="${esc(s.id)}">${esc(s.label())}</button>`).join('')}</div>${(data.opportunities || []).length ? `<div class="secretary-opportunities">${data.opportunities.map((opp, idx) => `<div class="secretary-opp-row"><span>${esc(opp.label)}</span><button type="button" data-secretary-opp="${idx}">${esc(opp.action)} →</button></div>`).join('')}</div>` : ''}</section>`;
-    content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 近 7 天已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p></header>` + skillsHtml + (uniqueNext.length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${uniqueNext.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + data.groups.map(group => `
+    const skillsHtml = `<section class="secretary-hub"><header class="secretary-hub-head"><b>${esc(mailaiText('快捷分析'))}</b><small>${esc(mailaiText('点击直接派发多步查证'))}</small></header><div class="secretary-skill-grid">${quickSkills.map(s => `<button type="button" class="secretary-skill-pill" data-secretary-skill="${esc(s.id)}">${esc(s.label())}</button>`).join('')}</div>${(data.opportunities || []).length ? `<div class="secretary-opportunities">${data.opportunities.map((opp, idx) => `<div class="secretary-opp-row"><span>${esc(opp.label)}</span><button type="button" data-secretary-opp="${idx}">${esc(opp.action)} →</button></div>`).join('')}</div>` : ''}</section>`;
+    content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 近 7 天已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p></header>` + (window.mailaiWatches?.summary(data.watches) || '') + skillsHtml + (uniqueNext.length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${uniqueNext.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + data.groups.map(group => `
       <details class="secretary-group" ${['safety', 'history'].includes(group.key) ? '' : 'open'}><summary><span>${esc(group.title)}</span><em>${group.count}</em></summary>
       ${group.key === 'tasks' ? "<p class=\"secretary-empty\"><span data-i18n=\"ui.eda2cc95e9cd\">今天到期或提醒，以及近 7 天逾期的任务。</span> <button type=\"button\" data-secretary-todos><span data-i18n=\"ui.0f1f3c58fd43\">查看全部待办</span></button></p>" : group.key === 'history' ? "<p class=\"secretary-empty\"><span data-i18n=\"ui.60e08046b758\">逾期超过 7 天，暂不列为今日重点。</span> <button type=\"button\" data-secretary-todos><span data-i18n=\"ui.a253decc7359\">管理全部待办</span></button></p>" : ''}
       ${group.items.length ? `<div class="secretary-group-intro"><small>${group.count > group.items.length ? mailaiTemplate`先展示 ${group.items.length} 项` : mailaiText('每项均可回到原邮件核对')}</small><button type="button" data-secretary-group="${group.key}"><span data-i18n="ui.f0281a6a1eab">${group.key === 'safety' ? mailaiText('解释') : mailaiText('整理')}这 ${group.items.length} 项</span></button></div>` : "<p class=\"secretary-empty\"><span data-i18n=\"ui.11886638c00b\">本次范围内没有符合条件的项目。</span></p>"}
@@ -36158,6 +37432,7 @@ function assistantTableBlock(lines, start, inline) {
       return window.mailaiOpenWork(Number(button.dataset.secretaryStep), accountId).catch(error => toast(mailaiSystemMessage(error.message), 'warn'));
     }
     if (!current()) { window.refreshSecretaryAccount(); return; }
+    if (button.hasAttribute('data-watch-open')) return window.mailaiWatches.open(button.dataset.watchOpen);
     if (button.dataset.secretarySkill) {
       const skill = quickSkills.find(s => s.id === button.dataset.secretarySkill);
       if (skill) dispatchSkill(typeof skill.prompt === 'function' ? skill.prompt() : skill.prompt);

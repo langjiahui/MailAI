@@ -152,6 +152,33 @@ def main():
         mail_assistant.client.available=lambda:True
         mail_assistant.client.chat_completion_stream=search_answer
         mail_assistant.client.chat_completion=lambda messages,**kwargs:{'choices':[{'message':{'content':''.join(search_answer(messages))}}]}
+    if os.environ.get('MAILAI_AGENT_FIXTURE') == '1':
+        from app.llm import client as agent_client
+        import json
+        def agent_turn(messages, **kwargs):
+            def tool(key, name, **args):
+                return dict(id=key,type='function',function=dict(name=name,arguments=json.dumps(args)))
+            if any(t["function"]["name"]=="prepare_report" for t in (kwargs.get("tools") or [])):
+                turns=sum(m["role"]=="tool" for m in messages)
+                if turns==0:
+                    call=tool("find","search_emails",subject="采购合同")
+                elif turns==1:
+                    email=json.loads(messages[-1]["content"])["emails"][0]
+                    call=tool("table","prepare_report",title="合同核对",headers=["主题"],rows=[dict(cells=[email["subject"]],email_id=email["email_id"])])
+                else:
+                    return dict(choices=[dict(message=dict(content="已整理到表中。"))])
+                return dict(choices=[dict(message=dict(content=None,tool_calls=[call]))])
+            if kwargs.get('response_format'):
+                report=dict(points=[dict(text='交付进展',sources=[1])])
+                return dict(choices=[dict(message=dict(content=json.dumps(report)))])
+            message = dict(content='已准备好草稿和待办建议。')
+            if messages[-1]['role']!='tool':
+                message = dict(content=None,tool_calls=[
+                    tool('draft','propose_reply_draft',subject='周报催交',body_text='请于周五前提交周报。',reply_to_email_id=1),
+                    tool('todos','propose_mail_actions',email_ids=[1,2],action='create_todo',title='催交周报')])
+            return dict(choices=[dict(message=message)])
+        agent_client.chat_completion=agent_turn
+        agent_client.available=lambda: True
     if os.environ.get('MAILAI_DIGEST_FIXTURE') == '1':
         import time
         def digest_stream():

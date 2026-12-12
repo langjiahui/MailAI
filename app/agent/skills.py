@@ -1,0 +1,350 @@
+"""Account-local Skill library. Documents are data. Only a pinned adapter can execute code."""
+
+import base64
+import hashlib
+import io
+import json
+import re
+import stat
+import zipfile
+import zlib
+from pathlib import PurePosixPath
+
+import yaml
+
+from .. import db
+from . import workiq
+
+LIMIT = 8 * 1024 * 1024
+WEEKLY = "marketing-weekly-analysis"
+WEEKLY_SHA = "f36bce7e271f897f28c3dc12815eeb666b018aa70a9c4c2a2ad0e4bbcbdddfcd"
+BASES = ("collection", "weekly", "quotes", "project", "cleanup")
+INVALID = "技能包格式无效，请检查名称、版本及文件内容"
+STALE = "技能已停用、移除或更新，请重新打开技能库"
+
+
+def initialize(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS agent_skills(
+        name TEXT PRIMARY KEY, digest TEXT NOT NULL, manifest TEXT NOT NULL,
+        enabled INTEGER NOT NULL, package BLOB NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS skill_runs(
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT NOT NULL,
+        created TEXT NOT NULL, state TEXT NOT NULL, options TEXT NOT NULL, result TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS skill_files(
+        run_id TEXT NOT NULL, role TEXT NOT NULL, filename TEXT NOT NULL, data BLOB NOT NULL,
+        PRIMARY KEY(run_id,role))""")
+    c.execute("""CREATE TRIGGER IF NOT EXISTS delete_skill_files AFTER DELETE ON skill_runs
+        BEGIN DELETE FROM skill_files WHERE run_id=OLD.id; END""")
+
+
+def unpack(raw):
+    files = {}
+    total = 0
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        if len(archive.infolist()) > 160:
+            raise ValueError(INVALID)
+        for info in archive.infolist():
+            path = PurePosixPath(info.filename)
+            total += info.file_size
+            if (
+                not path.parts
+                or path.is_absolute()
+                or ".." in path.parts
+                or ":" in info.filename
+                or "\\" in info.filename
+                or info.flag_bits & 1
+                or total > 32 * 1024 * 1024
+                or stat.S_ISLNK(info.external_attr >> 16)
+                or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+            ):
+                raise ValueError(INVALID)
+            if info.is_dir():
+                continue
+            if str(path) in files:
+                raise ValueError(INVALID)
+            with archive.open(info) as f:
+                files[str(path)] = f.read(info.file_size + 1)
+            if len(files[str(path)]) != info.file_size:
+                raise ValueError(INVALID)
+    return files
+
+
+UNSUPPORTED = "仅支持 SKILL.md 和 references、assets 下的文本资料，不能导入脚本或其他文件"
+
+
+def pack_folder(data):
+    """Normalize directory uploads so preview and final installation have the same digest."""
+    out = io.BytesIO()
+    try:
+        items = json.loads(data)
+        if not isinstance(items, list) or not 1 <= len(items) <= 160:
+            raise ValueError(INVALID)
+        names = set()
+        with zipfile.ZipFile(out, "w") as archive:
+            for item in items:
+                name = item["path"]
+                if (
+                    not isinstance(name, str)
+                    or not name
+                    or len(name) > 240
+                    or "\x00" in name
+                    or name in names
+                ):
+                    raise ValueError(INVALID)
+                names.add(name)
+                archive.writestr(zipfile.ZipInfo(name), base64.b64decode(item["content"], validate=True))
+    except (KeyError, TypeError, ValueError, RecursionError, OverflowError) as exc:
+        raise ValueError(INVALID) from exc
+    return out.getvalue()
+
+
+def _documents(files):
+    roots = [p for p in files if PurePosixPath(p).name in ("SKILL.md", "mailai.skill.json")]
+    if len(roots) != 1:
+        raise ValueError(INVALID)
+    main = roots[0]
+    prefix = main.rpartition("/")[0]
+    if prefix:
+        prefix += "/"
+    extras = {}
+    for path, content in files.items():
+        if path == main:
+            continue
+        key = path.removeprefix(prefix)
+        if (
+            not path.startswith(prefix)
+            or len(key) > 180
+            or not key.startswith(("references/", "assets/"))
+            or PurePosixPath(key).suffix.lower()
+            not in {".txt", ".md", ".json", ".csv", ".tsv", ".yaml", ".yml"}
+            or any(part.startswith(".") for part in PurePosixPath(key).parts)
+            or not key.isprintable()
+            or b"\0" in content
+            or len(content) > 256000
+            or len(extras) >= 40
+        ):
+            raise ValueError(UNSUPPORTED)
+        extras[key] = content.decode("utf-8-sig")
+    return files[main], extras
+
+
+def read_resource(name, digest, path, offset):
+    with db.conn() as c:
+        manifest = check(c, name, digest)
+        if path not in manifest.get("resources", {}):
+            raise ValueError(INVALID)
+        raw = c.execute(
+            "SELECT package FROM agent_skills WHERE name=? AND digest=?", (name, digest)
+        ).fetchone()
+        if not raw:
+            raise ValueError(STALE)
+        raw = raw[0]
+    # The entire archive was checked at install. Inflate only the requested member.
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        root = next(
+            i for i in archive.infolist() if not i.is_dir() and PurePosixPath(i.filename).name == "SKILL.md"
+        )
+        target = PurePosixPath(root.filename).parent / path
+        member = next(i for i in archive.infolist() if not i.is_dir() and PurePosixPath(i.filename) == target)
+        return archive.read(member).decode("utf-8-sig")[offset : offset + 3200]
+
+
+def _markdown(text):
+    head, sep, body = text.replace("\r\n", "\n").removeprefix("---\n").partition("\n---\n")
+    if not text.replace("\r\n", "\n").startswith("---\n") or not sep:
+        raise ValueError(INVALID)
+    # Parse scalar metadata only. Reject tags, aliases, duplicate keys and deeply nested YAML.
+    if len(head) > 6000:
+        raise ValueError(INVALID)
+    try:
+        depth = 0
+        for event in yaml.parse(head, Loader=yaml.BaseLoader):
+            if getattr(event, "anchor", None) or getattr(event, "tag", None):
+                raise ValueError(INVALID)
+            if isinstance(event, yaml.events.CollectionStartEvent):
+                depth += 1
+                if depth > 4:
+                    raise ValueError(INVALID)
+            elif isinstance(event, yaml.events.CollectionEndEvent):
+                depth -= 1
+        node = yaml.compose(head, Loader=yaml.BaseLoader)
+        if not isinstance(node, yaml.MappingNode):
+            raise ValueError(INVALID)
+        data = {}
+        seen = set()
+        for k, v in node.value:
+            if not isinstance(k, yaml.ScalarNode) or k.value in seen:
+                raise ValueError(INVALID)
+            seen.add(k.value)
+            if k.value in ("name", "description", "version", "title", "base", "keyword"):
+                if not isinstance(v, yaml.ScalarNode):
+                    raise ValueError(INVALID)
+                data[k.value] = v.value
+    except yaml.YAMLError as exc:
+        raise ValueError(INVALID) from exc
+    if not {"base", "keyword"} & data.keys():
+        data["base"] = "instruction"
+    data["instructions"] = body.strip()
+    return data
+
+
+def _manifest(raw, digest):
+    curated = workiq.identify(digest)
+    if curated:
+        return workiq.manifest(curated)
+    if digest == WEEKLY_SHA:
+        return dict(
+            name=WEEKLY,
+            title="营销周报智能分析",
+            version="1.7.6",
+            base="native",
+            keyword="",
+            description="核对人员、走访、出差计划及重点客户，生成同版 Excel 和可编辑 PPT。",
+            instructions="",
+        )
+    resources = {}
+    if raw.startswith(b"PK"):
+        raw, resources = _documents(unpack(raw))
+    if len(raw) > 64000:
+        raise ValueError(INVALID)
+    text = raw.decode("utf-8-sig").strip()
+    data = _markdown(text) if text.startswith("---") else json.loads(text)
+    if not isinstance(data, dict) or set(data) - {
+        "name",
+        "version",
+        "title",
+        "base",
+        "keyword",
+        "description",
+        "instructions",
+    }:
+        raise ValueError(INVALID)
+    general = text.startswith("---") and data.get("base") == "instruction"
+    if resources and not general:
+        raise ValueError(UNSUPPORTED)
+    result = {}
+    for key, limit, default in [
+        ("name", 64, ""),
+        ("title", 80, data.get("name")),
+        ("version", 32, "1.0.0"),
+        ("base", 20, "weekly"),
+        ("keyword", 120, ""),
+        ("description", 1024 if general else 500, ""),
+        ("instructions", 24000 if general else 8000, ""),
+    ]:
+        value = data.get(key, default)
+        if not isinstance(value, str) or len(value) > limit or "\0" in value:
+            raise ValueError(INVALID)
+        result[key] = value.strip()
+    if (
+        not re.fullmatch(r"[\w-]{1,64}", result["name"])
+        or result["name"] == WEEKLY
+        or result["name"] in workiq.CATALOG
+        or not result["title"]
+        or not re.fullmatch(r"[\w.+-]+", result["version"])
+        or (not general and result["base"] not in BASES)
+        or (general and (not result["instructions"] or not result["description"] or result["keyword"]))
+        or (not result["instructions"] and not result["keyword"])
+        or (result["base"] == "cleanup" and result["instructions"])
+    ):
+        raise ValueError(INVALID)
+    if general:
+        result["resources"] = {key: len(value) for key, value in resources.items()}
+    return result
+
+
+def inspect_package(raw):
+    if not raw or len(raw) > LIMIT:
+        raise ValueError(INVALID)
+    digest = hashlib.sha256(raw).hexdigest()
+    try:
+        manifest = _manifest(raw, digest)
+        json.dumps(manifest, ensure_ascii=False).encode()
+    except (
+        UnicodeError,
+        json.JSONDecodeError,
+        zipfile.BadZipFile,
+        zlib.error,
+        RuntimeError,
+        RecursionError,
+        EOFError,
+        OverflowError,
+    ) as e:
+        raise ValueError(INVALID) from e
+    return dict(manifest, digest=digest)
+
+
+def listing(*, summaries=False):
+    with db.conn() as c:
+        fields = (
+            "CASE WHEN json_extract(manifest,'$.base')='instruction' THEN json_remove(manifest,'$.instructions','$.resources') ELSE manifest END"
+            if summaries
+            else "manifest"
+        )
+        return [
+            dict(json.loads(r[0]), enabled=bool(r[1]))
+            for r in c.execute(f"SELECT {fields},enabled FROM agent_skills ORDER BY rowid DESC")
+        ]
+
+
+def check(c, name, digest, *, enabled=True):
+    row = c.execute(
+        "SELECT manifest,enabled FROM agent_skills WHERE name=? AND digest=?", (name, digest)
+    ).fetchone()
+    if not row or (enabled and not row[1]):
+        raise ValueError(STALE)
+    return json.loads(row[0])
+
+
+def _pause(c, name):
+    c.execute(
+        """UPDATE agent_tasks SET state='paused',revision=revision+1,dirty=1,wake_at=NULL
+                 WHERE state='active' AND json_extract(spec,'$.recipe')=?""",
+        (name,),
+    )
+    c.execute("UPDATE skill_runs SET state='canceled' WHERE name=? AND state='running'", (name,))
+
+
+def install(raw, digest, previous):
+    manifest = inspect_package(raw)
+    name = manifest["name"]
+    with db.conn() as c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT digest,enabled FROM agent_skills WHERE name=?", (name,)).fetchone()
+        if manifest["digest"] != digest or (row[0] if row else "") != previous:
+            raise ValueError(STALE)
+        if row and row[0] == digest:
+            raise ValueError("已经安装相同内容的技能")
+        enabled = bool(row[1]) if row else True
+        if row:
+            _pause(c, name)
+        c.execute(
+            "INSERT OR REPLACE INTO agent_skills VALUES(?,?,?,?,?)",
+            (name, digest, json.dumps(manifest), enabled, raw),
+        )
+    return dict(manifest, enabled=enabled)
+
+
+def manage(name, digest, action):
+    with db.conn() as c:
+        c.execute("BEGIN IMMEDIATE")
+        check(c, name, digest, enabled=False)
+        if action in ("disable", "remove"):
+            _pause(c, name)
+        if action == "remove":
+            c.execute("DELETE FROM skill_runs WHERE name=?", (name,))
+            c.execute("DELETE FROM agent_skills WHERE name=?", (name,))
+        elif action in ("disable", "enable"):
+            c.execute("UPDATE agent_skills SET enabled=? WHERE name=?", (action == "enable", name))
+        else:
+            raise ValueError(INVALID)
+    return {"ok": True}
+
+
+def recipe(c, spec):
+    if not spec.get("recipe"):
+        return None
+    manifest = check(c, spec["recipe"], spec["recipe_digest"])
+    if manifest["base"] != spec["skill"] or manifest["base"] not in BASES:
+        raise ValueError(STALE)
+    return manifest

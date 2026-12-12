@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from . import config, db
+from .mail_time import MAIL_DATE, local_timestamp
 
 FORMAT_VERSION = 3
 MAGIC = b"MAILAI3\0"
@@ -174,7 +175,15 @@ def _select_by_date_range(connection, *, since: str | None, until: str | None) -
     """
     if not since and not until:
         return 0
-    stamp = "datetime(COALESCE(NULLIF(date,''),created_at))"
+    # Unstructured summaries and bundled materials can span many dates. Only
+    # prune the temporary export, never the live DB or a full migration.
+    tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for table in ("skill_files", "skill_runs", "agent_tasks", "agent_skills", "assistant_images",
+                  "assistant_search_runs", "assistant_mail_context", "assistant_document_refs",
+                  "assistant_messages", "assistant_conversations", "ai_analysis_cache", "digest_history"):
+        if table in tables:
+            connection.execute(f"DELETE FROM {table}")
+    stamp = local_timestamp(MAIL_DATE)
     clauses, params = [], []
     if since:
         clauses.append(f"{stamp} < datetime(?)")
@@ -196,6 +205,14 @@ def _select_by_date_range(connection, *, since: str | None, until: str | None) -
     connection.execute(
         "UPDATE drafts SET reply_to_email_id=NULL WHERE reply_to_email_id IS NOT NULL "
         "AND reply_to_email_id NOT IN (SELECT id FROM emails)")
+    for table in ("attachment_text_index", "mail_identity_cache"):
+        if table in tables:
+            connection.execute(f"DELETE FROM {table} WHERE email_id NOT IN (SELECT id FROM emails)")
+    if removed:
+        connection.execute("UPDATE threads SET summary=NULL")
+        connection.execute("UPDATE emails SET thread_summary=NULL WHERE thread_summary IS NOT NULL")
+        if "email_search" in tables:
+            connection.execute("INSERT INTO email_search(email_search) VALUES('rebuild')")
     return max(0, removed or 0)
 
 
@@ -222,6 +239,8 @@ def create(*, include_raw: bool = True, password: str = "", since: str = "", unt
             objects: dict[str, str] = {}
             missing_raw = 0
             with system_settings._sqlite_connection(snapshot_path) as connection:
+                if since_bound or until_bound:
+                    connection.execute("PRAGMA secure_delete=ON")
                 excluded = _select_by_date_range(connection, since=since_bound, until=until_bound)
                 rows = connection.execute("SELECT id,raw_path FROM emails WHERE raw_path IS NOT NULL").fetchall()
                 for email_id, raw_path in rows:
@@ -241,6 +260,9 @@ def create(*, include_raw: bool = True, password: str = "", since: str = "", unt
                 counts = connection.execute("SELECT COUNT(*),SUM(raw_path IS NOT NULL) FROM emails").fetchone()
                 connection.execute("DELETE FROM sync_state")
                 connection.execute("DELETE FROM sync_jobs")
+                if since_bound or until_bound:
+                    connection.commit()
+                    connection.execute("VACUUM")
             created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
             manifest = {
                 "format_version": FORMAT_VERSION, "minimum_app_version": "1.0",

@@ -341,3 +341,63 @@ body.assistant-split:has(#assistant-restore-mail-list:not([hidden])) .reading-pa
   justify-content:center; gap:4px; white-space:nowrap; background:var(--accent-bg,var(--panel));
   color:var(--accent); border:0; border-radius:6px;
 }
+
+/* The local task workspace is independent of the chat panel width. */
+#agent-tasks {
+  width:min(960px,94vw); max-width:94vw; max-height:88dvh; padding:0;
+  border:1px solid var(--desk-line); border-radius:18px; background:var(--desk-surface);
+  color:var(--desk-ink); box-shadow:0 18px 70px #0003; font-size:13px; line-height:1.55;
+}
+#agent-tasks::backdrop { background:#12243952; backdrop-filter:blur(3px); }
+#agent-tasks[open] { display:flex; flex-direction:column; }
+#agent-tasks>header,#agent-tasks nav,#agent-tasks .watch-tools,#agent-tasks .watch-stats {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+#agent-tasks>header { padding:18px 22px; border-bottom:1px solid var(--desk-line); justify-content:space-between; }
+#agent-tasks h2 { font-size:18px; margin:2px 0 0; overflow-wrap:anywhere; }
+#agent-tasks main { overflow:auto; padding:18px 22px; }
+#agent-tasks p,#agent-tasks small,.watch-preview small { display:block; color:var(--desk-muted); overflow-wrap:anywhere; }
+#agent-tasks [hidden] { display:none; }
+#agent-tasks [role=alert] { margin:8px 22px; color:var(--desk-ink); border-left:3px solid #dc9131; padding-left:10px; }
+#agent-tasks button,.watch-preview button {
+  background:var(--desk-surface); color:var(--desk-ink); font:inherit; font-weight:550;
+  padding:6px 11px; border-radius:8px; border:1px solid var(--desk-line); cursor:pointer; overflow-wrap:anywhere;
+}
+#agent-tasks button:hover,.watch-preview button:hover { background:var(--desk-selected); color:var(--desk-accent); }
+#agent-tasks .watch-primary,.watch-preview [data-watch-open=new] { background:var(--desk-accent); color:var(--reward-on-accent,var(--desk-surface)); }
+#agent-tasks[aria-busy] main { pointer-events:none; opacity:.72; }
+#agent-tasks .watch-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+#agent-tasks .watch-form label { display:grid; gap:5px; font-weight:550; }
+#agent-tasks :is(input,textarea,select) {
+  width:100%; min-width:0; color:var(--desk-ink); font:inherit; font-weight:400; border:1px solid var(--desk-line);
+  padding:8px 10px; background:var(--desk-muted-surface); border-radius:8px; box-sizing:border-box;
+}
+#agent-tasks .watch-form :is(.watch-roster,p,footer) { grid-column:1/-1; margin:0; }
+#agent-tasks .watch-form footer { text-align:right; }
+#agent-tasks .watch-roster :is(button,small) { margin-top:6px; }
+#agent-tasks .watch-stats span { padding:6px 12px; border-radius:8px; background:var(--desk-muted-surface); }
+#agent-tasks .watch-stats b { font-size:18px; margin-left:5px; }
+#agent-tasks [data-state=received],#agent-tasks em { color:var(--desk-accent); }
+#agent-tasks .watch-report { margin:12px 0; padding:14px; border-radius:12px; background:var(--desk-muted-surface); }
+#agent-tasks .watch-report p { margin:8px 0 0; color:var(--desk-ink); }
+#agent-tasks .watch-report button { background:transparent; }
+#agent-tasks .watch-table { overflow:auto; max-height:46dvh; border-radius:10px; border:1px solid var(--desk-line); margin:14px 0; }
+#agent-tasks table { width:100%; border-collapse:collapse; text-align:left; table-layout:fixed; }
+#agent-tasks th { background:var(--desk-muted-surface); position:sticky; top:0; font-size:12px; }
+#agent-tasks :is(th,td) { padding:10px 12px; vertical-align:top; overflow-wrap:anywhere; color:var(--desk-ink); }
+#agent-tasks td { border-top:1px solid var(--desk-line); }
+#agent-tasks th:nth-child(1) { width:20%; }
+#agent-tasks th:nth-child(2),#agent-tasks th:nth-child(4) { width:14%; }
+#agent-tasks td div { white-space:pre-wrap; font-size:12px; }
+#agent-tasks [data-watch=source] { padding:0; border:0; color:var(--desk-accent); text-align:left; }
+#agent-tasks .watch-list { display:grid; gap:8px; }
+#agent-tasks .watch-list button { display:flex; justify-content:space-between; text-align:left; padding:14px; }
+#agent-tasks summary { cursor:pointer; margin-top:10px; }
+@media(max-width:650px) {
+  #agent-tasks .watch-form { grid-template-columns:minmax(0,1fr); }
+  #agent-tasks>header,#agent-tasks main { padding:12px; }
+  #agent-tasks :is(table,tbody,tr,td) { display:block; width:auto; }
+  #agent-tasks thead { display:none; }
+  #agent-tasks td { border:0; padding:4px 10px; }
+  #agent-tasks tr { border-bottom:1px solid var(--desk-line); padding:6px 0; }
+}

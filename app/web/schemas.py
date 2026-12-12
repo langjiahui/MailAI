@@ -254,7 +254,14 @@ class AssistantMailContext(BaseModel):
     excluded: list[int] = Field(default_factory=list, max_length=200)
 
 
+class AssistantSkillRef(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class AssistantRequest(BaseModel):
+    skill_ref: AssistantSkillRef | None = None
+    skill_only: bool = False
     question: str = Field(max_length=12000)
     history: list[dict] = Field(default_factory=list)
     conversation_id: int | None = None

@@ -1,5 +1,6 @@
 """Local subscription noise detection, batch triage & automatic inbox routing rules."""
 
+from contextlib import nullcontext
 from datetime import datetime, timedelta
 from email.parser import BytesHeaderParser
 import json
@@ -271,7 +272,7 @@ def list_rules(*, enabled_only: bool = False, connection: sqlite3.Connection | N
         return list_rules(enabled_only=enabled_only, connection=c)
 
 
-def save_rule(payload: dict) -> dict:
+def save_rule(payload: dict, *, connection=None) -> dict:
     name = str(payload.get("name") or "").strip()[:100]
     if not name:
         raise ValueError("请填写规则名称")
@@ -281,8 +282,9 @@ def save_rule(payload: dict) -> dict:
     rule_id = payload.get("id")
     now = datetime.now().isoformat(timespec="seconds")
 
-    with db.conn() as c:
-        c.execute("BEGIN IMMEDIATE")
+    with (nullcontext(connection) if connection is not None else db.conn()) as c:
+        if connection is None:
+            c.execute("BEGIN IMMEDIATE")
         _ensure_schema(c)
         actions = _valid_actions(payload.get("actions") or {}, c)
         cond_json = json.dumps(conditions, ensure_ascii=False)

@@ -129,7 +129,8 @@ def briefing(focus='execution'):
             action='按发件人盘点',
             prompt='最近7天收件箱里未读邮件按发件人统计一下，并挑出最值得优先处理的几封',
         ))
-    return dict(focus=focus, account_user=config.IMAP_USER, generated_at=datetime.now().isoformat(timespec='seconds'),
+    from .agent.tasks import listing
+    return dict(watches=listing(),focus=focus, account_user=config.IMAP_USER, generated_at=datetime.now().isoformat(timespec='seconds'),
                 next_steps=next_steps,
                 opportunities=opportunities[:3],
                 days=7, scanned=len(emails), truncated=len(candidates)>300,
