@@ -569,31 +569,6 @@ function assistantTableCells(value) {
   const normalized = cells.map(cell => cell.trim());
   return normalized.length >= 2 ? normalized : null;
 }
-function assistantTableBlock(lines, start, inline) {
-  const headers = assistantTableCells(lines[start]);
-  const separators = assistantTableCells(lines[start + 1]);
-  if (!headers || !separators || headers.length !== separators.length || headers.length > 12) return null;
-  if (!separators.every(cell => /^:?-{3,}:?$/.test(cell.replace(/\s/g, '')))) return null;
-  const alignments = separators.map(cell => {
-    const compact = cell.replace(/\s/g, '');
-    return compact.startsWith(':') && compact.endsWith(':') ? 'center' : compact.endsWith(':') ? 'right' : 'left';
-  });
-  const rows = [];
-  let cursor = start + 2;
-  while (cursor < lines.length && rows.length < 80) {
-    if (!String(lines[cursor] || '').trim()) break;
-    const cells = assistantTableCells(lines[cursor]);
-    if (!cells) break;
-    // Model-generated tables can contain an unescaped extra pipe. Preserve the
-    // excess text in the last cell instead of silently dropping information.
-    rows.push(headers.map((_, index) => index === headers.length - 1 ? cells.slice(index).join(' | ') : cells[index] || ''));
-    cursor += 1;
-  }
-  const cell = (tag, value, index) => `<${tag} class="align-${alignments[index]}"${tag === 'th' ? ' scope="col"' : ''}>${inline(value)}</${tag}>`;
-  const head = `<thead><tr>${headers.map((value, index) => cell('th', value, index)).join('')}</tr></thead>`;
-  const body = rows.length ? `<tbody>${rows.map(row => `<tr>${row.map((value, index) => cell('td', value, index)).join('')}</tr>`).join('')}</tbody>` : '';
-  return {html:`<div class="assistant-table-wrap" role="region" tabindex="0" aria-label="表格，可横向滚动" data-i18n-aria="ui.fe9486a3216d"><table>${head}${body}</table></div>`, next:cursor};
-}
 function assistantAnswerHtml(text, sources = [], accountId = '') {
   const references = assistantSourceItems(sources);
   const inline = value => mdToHtml(String(value || '').trim())
@@ -605,11 +580,16 @@ function assistantAnswerHtml(text, sources = [], accountId = '') {
       return `<button type="button" class="assistant-source-link" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}" title="${esc(title)}" aria-label="查看参考邮件 ${index + 1}：${esc(title)}" data-i18n-aria="ui.e0ee95a1ea84">${index + 1}</button>`;
     });
   const lines = String(text || '').replace(/\r/g, '').split('\n');
-  let html = '', paragraph = [], listType = '', items = [];
+  let html = '', paragraph = [], listType = '', items = [], quote = [];
   const flushParagraph = () => {
     if (!paragraph.length) return;
     html += `<p>${inline(paragraph.join(' '))}</p>`;
     paragraph = [];
+  };
+  const flushQuote = () => {
+    if (!quote.length) return;
+    html += `<blockquote>${quote.map(q => `<p>${inline(q)}</p>`).join('')}</blockquote>`;
+    quote = [];
   };
   const flushList = () => {
     if (!listType || !items.length) return;
@@ -619,20 +599,38 @@ function assistantAnswerHtml(text, sources = [], accountId = '') {
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const raw = lines[lineIndex];
     const line = raw.trim();
-    if (!line) { flushParagraph(); flushList(); continue; }
+    if (!line) { flushParagraph(); flushList(); flushQuote(); continue; }
+    if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(line)) {
+      flushParagraph(); flushList(); flushQuote();
+      html += '<hr>';
+      continue;
+    }
     const table = assistantTableBlock(lines, lineIndex, inline);
     if (table) {
-      flushParagraph(); flushList(); html += table.html; lineIndex = table.next - 1; continue;
+      flushParagraph(); flushList(); flushQuote(); html += table.html; lineIndex = table.next - 1; continue;
     }
-    const heading = line.match(/^(?:#{1,4}\s*)?(?:\*\*)?(结论|建议动作|行动建议|分析理由|关键依据|需要确认|下一步|风险提示|处理顺序|优先级)[：:]?(?:\*\*)?\s*(.*)$/);
+    const mdHeading = line.match(/^#{1,4}\s+(.+)$/);
+    if (mdHeading) {
+      flushParagraph(); flushList(); flushQuote();
+      html += `<h3>${inline(mdHeading[1].replace(/\s*#+\s*$/, ''))}</h3>`;
+      continue;
+    }
+    const heading = line.match(/^(?:\*\*)?(结论|建议动作|行动建议|分析理由|关键依据|需要确认|下一步|风险提示|处理顺序|优先级)[：:]?(?:\*\*)?\s*(.*)$/);
     if (heading) {
-      flushParagraph(); flushList();
+      flushParagraph(); flushList(); flushQuote();
       html += `<h3>${inline(heading[1])}</h3>`;
       if (heading[2]) html += `<p>${inline(heading[2])}</p>`;
       continue;
     }
+    const bq = line.match(/^>\s?(.*)$/);
+    if (bq) {
+      flushParagraph(); flushList();
+      if (bq[1]) quote.push(bq[1]);
+      continue;
+    }
+    flushQuote();
     const numbered = line.match(/^\d+[.、]\s*(.+)$/);
-    const bullet = line.match(/^[-•]\s+(.+)$/);
+    const bullet = line.match(/^[-*•]\s+(.+)$/);
     if (numbered || bullet) {
       flushParagraph();
       const nextType = numbered ? 'ol' : 'ul';
@@ -643,7 +641,7 @@ function assistantAnswerHtml(text, sources = [], accountId = '') {
     if (listType && items.length) items[items.length - 1].push(line);
     else paragraph.push(line);
   }
-  flushParagraph(); flushList();
+  flushParagraph(); flushList(); flushQuote();
   return `<div class="assistant-answer">${html}</div>`;
 }
 function setAssistantState(state) {
@@ -851,6 +849,12 @@ async function loadAssistantConversation(id) {
   window.mailaiAssistantScroll?.follow();
   (data.messages || []).forEach(message => {
     const element = appendAssistantMessage(message.role, message.content, message.sources || []);
+    if (message.tool_steps?.length) {
+      message.tool_steps.forEach(step => updateHarnessToolStep(element, step));
+      const box = element.querySelector('.assistant-harness-steps');
+      if (box) box.open = false;
+    }
+    if (message.artifacts?.length) message.artifacts.forEach(art => renderHarnessArtifact(element, art));
     if (message.search) window.mailaiAssistantSearch?.restore(element,message.search,message.sources || []);
     if (message.images?.length) window.assistantImages?.showSent(element, message.images);
     assistantHistory.push({role:message.role, content:message.content});
@@ -1083,6 +1087,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       else if (event.type === 'mail-context') { window.assistantMail?.restore(event.context, assistantConversationId); updateAssistantScopeControl(); }
       else if (event.type === 'materials') { window.assistantMail?.coverage(event.items||[]); }
       else if (event.type === 'tool_step') { updateHarnessToolStep(thinking, event.step); }
+      else if (event.type === 'artifact') { renderHarnessArtifact(thinking, event.artifact); }
       else if (event.type === 'search') { searchMeta=event.search; thinking.dataset.searchRunId=searchMeta.id; }
       else if (event.type === 'sources') {
         sources = event.sources || [];

@@ -62,11 +62,12 @@ def assistant_alert_context(conversation_id: int, messages) -> dict:
     return {'alert_email_ids': ids, 'pending_alert_ids': pending}
 
 
-def add_assistant_message(conversation_id: int, role: str, content: str, sources: list | None = None, images=None):
+def add_assistant_message(conversation_id: int, role: str, content: str, sources: list | None = None, images=None, harness_meta: dict | None = None):
     now = datetime.now().isoformat(timespec="seconds")
+    meta_json = json.dumps(harness_meta, ensure_ascii=False) if harness_meta else ""
     with conn() as c:
-        cur = c.execute("INSERT INTO assistant_messages(conversation_id,role,content,sources,created_at) VALUES(?,?,?,?,?)",
-                  (conversation_id, role, content, json.dumps(sources or [], ensure_ascii=False), now))
+        cur = c.execute("INSERT INTO assistant_messages(conversation_id,role,content,sources,harness_meta,created_at) VALUES(?,?,?,?,?,?)",
+                  (conversation_id, role, content, json.dumps(sources or [], ensure_ascii=False), meta_json, now))
         message_id = cur.lastrowid
         for image in images or []:
             c.execute("INSERT INTO assistant_images(message_id,mime,payload,thumbnail) VALUES(?,?,?,?)",
@@ -101,6 +102,17 @@ def get_assistant_messages(conversation_id: int):
             row["sources"] = json.loads(row.get("sources") or "[]")
         except json.JSONDecodeError:
             row["sources"] = []
+        raw_meta = row.pop("harness_meta", "") or ""
+        if raw_meta:
+            try:
+                parsed_meta = json.loads(raw_meta)
+                if isinstance(parsed_meta, dict):
+                    if parsed_meta.get("tool_steps"):
+                        row["tool_steps"] = parsed_meta["tool_steps"]
+                    if parsed_meta.get("artifacts"):
+                        row["artifacts"] = parsed_meta["artifacts"]
+            except json.JSONDecodeError:
+                pass
     return rows
 
 

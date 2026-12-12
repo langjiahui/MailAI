@@ -86,7 +86,7 @@ def asks_for_sender_ranking(question):
 
 
 def is_content_request(question):
-    return bool(re.search(r'(?:说|讲|写)(?:了|的)?(?:什么|啥)|大意|总结|概括|提炼|归纳|梳理|汇总|对比|比较|整理成表|做成表|成一张表|谁没交|漏交|解释|分析|重点|要点|负责人|截止|下一步|要我做|需要我|我需要|待办|行动项|summari[sz]e', normalized(question)))
+    return bool(re.search(r'(?:说|讲|写)(?:了|的)?(?:什么|啥)|大意|总结|概括|提炼|归纳|梳理|汇总|对比|比较|整理成表|做成表|成一张表|谁没交|漏交|解释|分析|重点|要点|负责人|截止|下一步|要我做|需要我|我需要|待办|行动项|批量|确认卡|分流规则|自动规则|起草|草稿|summari[sz]e', normalized(question)))
 
 
 def is_bare_followup(question):

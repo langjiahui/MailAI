@@ -92,7 +92,55 @@ def main():
         assert f"[email_id:{e1}]" in answer and f"[email_id:{e2}]" in answer, answer
         assert events[-1] == {"type": "done", "auto_filter": True}, events[-1]
 
-        # 4) Unsupported endpoint gracefully falls back to standard ask_stream and caches capability.
+        # 4) Phase 2: write-proposal tools emit reviewable artifacts without mutating DB,
+        # persist tool_steps + artifacts in history, and execute only after explicit confirmation.
+        p2_turns = iter([
+            _tool_resp([
+                {"id": "p1", "type": "function", "function": {"name": "propose_reply_draft", "arguments": json.dumps({
+                    "to_addr": "li@example.test", "subject": "周报催交提醒", "body_text": "请于今日下班前提交本周周报。", "reply_to_email_id": e2
+                })}},
+                {"id": "p2", "type": "function", "function": {"name": "propose_mail_actions", "arguments": json.dumps({
+                    "action": "archive_batch", "email_ids": [e1, e2]
+                })}},
+                {"id": "p3", "type": "function", "function": {"name": "propose_triage_rule", "arguments": json.dumps({
+                    "name": "营销周报自动已读", "sender_contains": "wang@example.test", "subject_contains": "营销周报", "mark_read": True, "handle_state": "reply"
+                })}},
+            ]),
+            _text_resp(f"已为你准备好催交草稿、批量归档清单和自动分流规则，请在下方确认 [email_id:{e2}]。"),
+        ])
+        with patch.object(client, "available", return_value=True), \
+             patch.object(client, "chat_completion", side_effect=lambda *a, **k: next(p2_turns)):
+            stream = assistant.api_assistant_ask_stream(AssistantRequest(question="帮我起草催交邮件并整理这两封周报"))
+            events = asyncio.run(collect())
+        conv_id = next(e["conversation_id"] for e in events if e["type"] == "meta")
+        emitted_artifacts = [e["artifact"] for e in events if e["type"] == "artifact"]
+        assert {a["kind"] for a in emitted_artifacts} == {"draft", "action_batch", "triage_rule"}, emitted_artifacts
+        assert not db.get_email(e1)["is_read"], "Proposal must never mutate DB before confirmation"
+        # Persistence in conversation history.
+        saved_msgs = db.get_assistant_messages(conv_id)
+        bot_msg = [m for m in saved_msgs if m["role"] == "assistant"][-1]
+        assert len(bot_msg.get("tool_steps") or []) == 3
+        assert len(bot_msg.get("artifacts") or []) == 3
+        # Explicit confirmation executes only the checked email & creates triage rule.
+        from app import assistant_actions, triage_rules
+        res_batch = assistant_actions.execute_action("archive_batch", {"email_ids": [e1]})
+        assert res_batch["ok"] and res_batch["count"] == 1
+        assert db.get_email(e1)["is_read"] and not db.get_email(e2)["is_read"]
+        rule_art = next(a for a in emitted_artifacts if a["kind"] == "triage_rule")
+        res_rule = assistant_actions.execute_action("create_triage_rule", rule_art)
+        assert res_rule["ok"] and len(triage_rules.list_rules()) == 1
+        saved_rule = triage_rules.list_rules()[0]
+        assert [c["field"] for c in saved_rule["conditions"]] == ["sender", "subject"]
+        assert saved_rule["actions"]["handle_state"] == "reply"
+        # Table Excel export returns valid .xlsx bytes and cannot inject formulas.
+        resp = assistant.api_assistant_export_table({"title": "周报汇总", "headers": ["姓名", "进度"], "rows": [["王鹏", "已签约"], ["李明", "3家拜访"], ["=1+1", "@恶意公式"]]})
+        assert resp.body[:2] == b"PK" and "spreadsheetml" in resp.media_type
+        import io
+        import openpyxl
+        exported = openpyxl.load_workbook(io.BytesIO(resp.body)).active
+        assert exported["A4"].value == "'=1+1" and exported["B4"].value == "'@恶意公式"
+
+        # 5) Unsupported endpoint gracefully falls back to standard ask_stream and caches capability.
         assistant_harness.clear_unsupported_cache()
         with patch.object(client, "available", return_value=True), \
              patch.object(client, "chat_completion", side_effect=client.ToolCallingUnsupportedError("HTTP 400")), \

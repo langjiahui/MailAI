@@ -162,6 +162,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
 
     def generate():
         answer_parts, sources = [], []
+        tool_steps_by_id, artifacts = {}, []
         search_run = None
         fallback = False
         try:
@@ -197,7 +198,13 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 stream_iter = mail_assistant.ask_stream(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':prepared} if prepared else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
             for event, value in stream_iter:
                 if event == 'tool_step':
+                    if isinstance(value, dict) and value.get('id'):
+                        tool_steps_by_id[value['id']] = value
                     yield json.dumps({'type': 'tool_step', 'step': value}, ensure_ascii=False) + '\n'
+                elif event == 'artifact':
+                    if isinstance(value, dict):
+                        artifacts.append(value)
+                    yield json.dumps({'type': 'artifact', 'artifact': value}, ensure_ascii=False) + '\n'
                 elif event == 'search':
                     from ... import assistant_search
                     search_run = assistant_search.create(conversation_id,value)
@@ -221,7 +228,10 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 fallback = True
                 answer = mail_assistant._empty_answer(payload.question)
                 yield json.dumps({"type": "delta", "content": answer}, ensure_ascii=False) + "\n"
-            message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources)
+            harness_meta = None
+            if tool_steps_by_id or artifacts:
+                harness_meta = {'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
+            message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
             if search_run:
                 yield json.dumps({'type':'search','search':assistant_search.public(assistant_search.finish(search_run['id'],message_id))},ensure_ascii=False)+'\n'
             from ...companion_growth import safe_record
@@ -232,11 +242,59 @@ def api_assistant_ask_stream(payload: AssistantRequest):
             log.exception("助手流式回答失败")
             message = str(exc) if isinstance(exc, assistant_vision.ImageAnalysisError) else '分析中断，已生成的内容保留，可重试。'
             answer = mail_assistant.validated_citations(''.join(answer_parts), sources) + '\n\n' + message
-            message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources)
+            harness_meta = None
+            if tool_steps_by_id or artifacts:
+                harness_meta = {'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
+            message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
             if search_run:
                 assistant_search.finish(search_run['id'],message_id,'error')
             yield json.dumps({"type": "error", "message": message}, ensure_ascii=False) + "\n"
     return StreamingResponse(generate(), media_type="application/x-ndjson")
+
+
+@router.post("/api/assistant/export-table")
+def api_assistant_export_table(payload: dict):
+    """将小邮汇总生成的结构化表格导出为 .xlsx 文件。"""
+    import io
+    import urllib.parse
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill
+
+    title = str(payload.get("title") or "小邮汇总表").strip()[:60] or "小邮汇总表"
+    headers = payload.get("headers") or []
+    rows = payload.get("rows") or []
+    if not isinstance(headers, list) or not isinstance(rows, list) or (not headers and not rows):
+        raise HTTPException(400, "表格内容为空")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "汇总"
+    header_font = Font(bold=True)
+    header_fill = PatternFill(start_color="EAF3EE", end_color="EAF3EE", fill_type="solid")
+
+    def excel_cell(value, limit):
+        text = str(value or "")[:limit]
+        return "'" + text if text.startswith(("=", "+", "-", "@")) else text
+
+    if headers:
+        ws.append([excel_cell(cell, 1000) for cell in headers[:30]])
+        for cell in ws[1]:
+            cell.font = header_font
+            cell.fill = header_fill
+    for row in rows[:500]:
+        if isinstance(row, list):
+            ws.append([excel_cell(cell, 2000) for cell in row[:30]])
+    for col in ws.columns:
+        width = max((len(str(c.value or "")) for c in col), default=8)
+        ws.column_dimensions[col[0].column_letter].width = min(max(width + 4, 12), 48)
+    buf = io.BytesIO()
+    wb.save(buf)
+    filename = f"{title}.xlsx"
+    encoded = urllib.parse.quote(filename)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=\"summary.xlsx\"; filename*=UTF-8''{encoded}"},
+    )
 
 
 @router.post("/api/assistant/actions/execute")

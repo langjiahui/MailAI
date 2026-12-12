@@ -67,6 +67,34 @@ html[data-theme] body #assistant-panel .assistant-search-open-mail:is(:hover,:fo
 .assistant-harness-step[data-status="error"] .assistant-harness-mark { background:color-mix(in srgb,#d97706 16%,transparent);color:#b45309; }
 .assistant-harness-step b { font-weight:600;font-size:11.5px; }
 .assistant-harness-step small { color:var(--desk-muted);font-size:11px;overflow-wrap:anywhere; }
+.assistant-table-card { margin:10px 0;border:1px solid var(--desk-line);border-radius:10px;overflow:hidden;background:var(--desk-surface); }
+.assistant-table-card .assistant-table-wrap { margin:0;border:0;border-radius:0;overflow-x:auto; }
+.assistant-table-actions { display:flex;justify-content:flex-end;gap:6px;padding:6px 8px;border-top:1px solid var(--desk-line);background:var(--desk-muted-surface); }
+.assistant-table-actions button { min-height:24px;padding:2px 8px;border:1px solid var(--desk-line);border-radius:6px;background:var(--desk-surface);color:var(--desk-ink);font:inherit;font-size:11px;cursor:pointer; }
+.assistant-table-actions button:hover:not(:disabled) { border-color:var(--desk-accent);color:var(--desk-accent);background:var(--desk-selected); }
+.assistant-answer h3 { font-size:13.5px;font-weight:650;line-height:1.5;margin:12px 0 5px;color:var(--desk-ink); }
+.assistant-answer h3:first-child { margin-top:2px; }
+.assistant-answer p { font-size:12.5px;line-height:1.7;margin:6px 0; }
+.assistant-answer blockquote { margin:8px 0;padding:7px 11px;border-left:3px solid var(--desk-accent);border-radius:0 8px 8px 0;background:var(--desk-muted-surface);font-size:12px;line-height:1.65; }
+.assistant-answer blockquote p { margin:0; }
+.assistant-answer hr { border:0;border-top:1px solid var(--desk-line);margin:10px 0; }
+.assistant-harness-card { margin-top:12px;padding:12px 14px;border:1px solid var(--desk-line);border-radius:12px;background:var(--desk-muted-surface);display:grid;gap:8px; }
+.assistant-harness-card>header { display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px; }
+.assistant-harness-card>header small { color:var(--desk-muted);font-size:11px; }
+.assistant-draft-meta { display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:0;font-size:11.5px; }
+.assistant-draft-meta dt { color:var(--desk-muted); }
+.assistant-draft-meta dd { margin:0;color:var(--desk-ink);overflow-wrap:anywhere; }
+.assistant-draft-body { margin:0;padding:9px 11px;border:1px solid var(--desk-line);border-radius:8px;background:var(--desk-surface);color:var(--desk-ink);font:inherit;font-size:12px;line-height:1.65;white-space:pre-wrap;max-height:180px;overflow:auto; }
+.assistant-batch-meta { margin:0;font-size:12px;color:var(--desk-ink);line-height:1.6; }
+.assistant-batch-list { display:grid;gap:5px;max-height:180px;overflow:auto; }
+.assistant-batch-item { display:flex;align-items:flex-start;gap:8px;padding:6px 8px;border:1px solid var(--desk-line);border-radius:8px;background:var(--desk-surface);cursor:pointer; }
+.assistant-batch-item input { margin-top:3px;flex:none;accent-color:var(--desk-accent); }
+.assistant-batch-item span { min-width:0;display:grid;gap:2px; }
+.assistant-batch-item b { font-size:12px;font-weight:600;color:var(--desk-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.assistant-batch-item small { font-size:10.5px;color:var(--desk-muted); }
+.assistant-harness-card>footer { display:flex;justify-content:flex-end;gap:8px; }
+.assistant-harness-primary { min-height:30px;padding:5px 12px;border:0;border-radius:8px;background:var(--desk-accent);color:var(--reward-on-accent,var(--desk-surface));font:inherit;font-size:12px;font-weight:600;cursor:pointer; }
+.assistant-harness-card.is-done .assistant-harness-primary { opacity:.65;cursor:default; }
 .assistant-search-result .assistant-search-followup-chip { min-height:26px;padding:3px 9px;border:1px solid var(--desk-line);border-radius:99px;background:var(--desk-surface);color:var(--desk-ink);font:inherit;font-size:11px;cursor:pointer; }
 .assistant-search-result .assistant-search-followup-chip:hover:not(:disabled) { border-color:var(--desk-accent);color:var(--desk-accent);background:var(--desk-selected); }
 .assistant-search-rank-row.is-static { cursor:default; }
