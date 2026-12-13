@@ -151,7 +151,7 @@ def prepare_assistant_materials(payload, images):
         if len(images)+sum(bool(item.get('image')) for item in materials)>3:
             raise ValueError('上传图片与图片附件合计最多 3 张，请分批分析')
         if materials:
-            payload.email_ids = list(dict.fromkeys([m['email_id'] for m in materials]+(payload.email_ids or [])))[:20]
+            payload.email_ids = list(dict.fromkeys([m['email_id'] for m in materials]+(payload.email_ids or [])))
             if not payload.question.strip():
                 payload.question = '请结合所选附件与邮件正文，总结重点、差异和待确认事项，并说明提取范围。'
         return materials

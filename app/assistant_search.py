@@ -3,6 +3,7 @@ import json
 import uuid
 from datetime import datetime
 from . import db, config, productivity
+from .mail_time import LOCAL_DAY
 
 ACTIONS = {'exclude_results','relax_dates','relax_keywords','set_sender','set_keywords','refine_filters','remove_condition','clear_unread','clear_attachment','show_results','summarize_results','undo','retry'}
 FIELDS = ('correspondent','sender','recipient','subject','filename','after','before','mailbox','state','category','has_attachment','unread')
@@ -54,7 +55,7 @@ def sync_boundary_date(connection, mailbox='all'):
         args.append('draft' if mailbox == 'drafts' else mailbox)
     else:
         clause += " AND status NOT IN ('trash','spam','quarantine')"
-    row = connection.execute(f'SELECT MIN(substr(date,1,10)) FROM emails WHERE {clause}', args).fetchone()
+    row = connection.execute(f'SELECT MIN({LOCAL_DAY}) FROM emails WHERE {clause}', args).fetchone()
     value = str(row[0] or '').strip() if row else ''
     return value if len(value) == 10 and value[4:5] == '-' and value[7:8] == '-' else ''
 
@@ -81,8 +82,8 @@ def date_breakdown(connection, condition, args, limit=14, by_count=False):
     """Aggregate exact daily counts inside the validated SQL filter."""
     order = 'count DESC, day DESC' if by_count else 'day DESC'
     rows = connection.execute(
-        "SELECT substr(COALESCE(date,''),1,10) AS day, COUNT(*) AS count "
-        f"FROM emails WHERE {condition} AND date IS NOT NULL AND length(date) >= 10 "
+        f"SELECT {LOCAL_DAY} AS day, COUNT(*) AS count "
+        f"FROM emails WHERE {condition} AND {LOCAL_DAY} IS NOT NULL "
         f"GROUP BY day ORDER BY {order} LIMIT ?",
         [*args, max(1, min(int(limit or 14), 31))],
     ).fetchall()
@@ -119,11 +120,13 @@ def all_accounts_inbox_summary(criteria, excluded=()):
     registry = system_settings._load_registry()
     scoped = {**criteria, 'mailbox': 'inbox'}
     accounts = []
+    unavailable = 0
     for account_id, item in registry.get('accounts', {}).items():
         if not item.get('visible', True):
             continue
         path = item.get('db_path') or ''
         if not path or not os.path.isfile(path):
+            unavailable += 1
             continue
         try:
             with system_settings._sqlite_connection(path) as connection:
@@ -132,10 +135,36 @@ def all_accounts_inbox_summary(criteria, excluded=()):
                 condition, args = mailbox_condition(scoped, excluded, connection)
                 total = int(connection.execute(f'SELECT COUNT(*) FROM emails WHERE {condition}', args).fetchone()[0])
                 accounts.append({'account_id': account_id, 'user': str(item.get('user') or account_id), 'count': total})
-        except Exception:
+        except (sqlite3.Error, OSError, ValueError):
+            unavailable += 1
             continue
     accounts.sort(key=lambda row: (-row['count'], row['user']))
-    return {'total': sum(row['count'] for row in accounts), 'accounts': accounts}
+    return {'total': sum(row['count'] for row in accounts), 'accounts': accounts, 'unavailable': unavailable}
+
+
+def later_result_id(run_id, conversation_id, previous, number):
+    """Only replay an exact result order while both the mailbox and chat still match."""
+    if not conversation_id or not run_id or len(previous) != RESULT_PAGE_SIZE:
+        return None
+    try:
+        run = get(run_id, conversation_id)
+    except ValueError:
+        return None
+    if (run['status'] != 'complete' or run.get('source_ids') != previous or run.get('found_id')
+            or not RESULT_PAGE_SIZE < number <= (run.get('total_matches') or 0)):
+        return None
+    with db.conn() as con:
+        con.execute('BEGIN')
+        if db.mailbox_revision(connection=con)['revision'] != run.get('mail_revision'):
+            return None
+        last = con.execute("SELECT id FROM assistant_messages WHERE conversation_id=? AND role='assistant' "
+                           "ORDER BY id DESC LIMIT 1", (conversation_id,)).fetchone()
+        if not last or last[0] != run['message_id']:
+            return None
+        condition, args = mailbox_condition(run['criteria'], run['exclude_ids'], con)
+        row = con.execute(f"SELECT id FROM emails WHERE {condition} ORDER BY COALESCE(date,'') DESC,id DESC "
+                          "LIMIT 1 OFFSET ?", [*args, number - 1]).fetchone()
+        return row[0] if row else None
 
 
 def more_results(run_id, cursor_date, cursor_id):
@@ -248,6 +277,8 @@ def prepare(run_id, conversation_id, action='', value=''):
         context['summary_question'] = run['summary_question']
     if action == 'summarize_results' and run.get('total_matches') is None:
         raise ValueError('请先选择一组已筛选的邮件')
+    if (old if action == 'undo' else run).get('total_matches') is not None and criteria.get('terms'):
+        context['literal'] = True
     context['criteria'] = checked_criteria(criteria)
     return context
 

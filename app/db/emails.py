@@ -3,6 +3,7 @@ import json
 from datetime import datetime
 
 from .core import conn
+from ..mail_time import LOCAL_DAY, local_timestamp, MAIL_DATE
 
 
 def upsert_email(e: dict) -> int:
@@ -192,16 +193,25 @@ def mailbox_visibility(status, folder=None):
 
 
 def list_emails(status=None, verdict=None, days=7, limit=1000, folder=None, offset=0,
-                metadata_only=False, list_view=False, tags=(), tag_mode="any"):
+                metadata_only=False, list_view=False, tags=(), tag_mode="any", *, briefing=False):
     # Historical mail may be imported today. Lists and reports must follow the
     # message's real received date, not the local indexing timestamp.
     columns = ('id,thread_id,status,priority,from_addr,subject,date,verdict,score,feedback,reviewed,arrival_kind,created_at,pending_action,processing_complete'
                if metadata_only else EMAIL_LIST_COLUMNS if list_view else '*')
+    if briefing:
+        columns = ("id,status,priority,from_addr,from_name,subject,date,verdict,score,feedback,reviewed,"
+                   "pending_action,processing_complete,is_automated,is_read,category,"
+                   "substr(summary,1,2000) AS summary,substr(snippet,1,1000) AS snippet,"
+                   "CASE WHEN json_valid(attachments) THEN json_array_length(attachments)>0 ELSE 0 END AS attachments")
     visibility = mailbox_visibility(status, folder)
     sql = f"SELECT {columns} FROM emails WHERE {visibility}"
     args = []
-    if days != 9999:
-        sql += " AND datetime(COALESCE(NULLIF(date,''),created_at)) >= datetime('now','localtime', ?)"
+    if briefing:
+        sql += (f" AND {LOCAL_DAY} BETWEEN date('now','localtime', ?) AND date('now','localtime')"
+                " AND processing_complete=1 AND coalesce(pending_action,'') NOT LIKE 'trash%'")
+        args.append(f"-{days-1} days")
+    elif days != 9999:
+        sql += f" AND {local_timestamp(MAIL_DATE)} >= datetime('now','localtime', ?)"
         args.append(f"-{days} days")
     if status == "favorites":
         sql += " AND is_favorite=1"
@@ -218,11 +228,12 @@ def list_emails(status=None, verdict=None, days=7, limit=1000, folder=None, offs
     tag_condition, tag_args = filter_sql(tags, tag_mode)
     sql += tag_condition
     args.extend(tag_args)
-    sql += " ORDER BY date DESC, id DESC LIMIT ? OFFSET ?"
+    order_date = local_timestamp(MAIL_DATE) if briefing else "date"
+    sql += f" ORDER BY {order_date} DESC, id DESC LIMIT ? OFFSET ?"
     args.extend([limit, max(0, offset)])
     with conn() as c:
         rows = c.execute(sql, args).fetchall()
-        return [dict(row) for row in rows] if metadata_only else _decode_rows(rows, connection=c)
+        return [dict(row) for row in rows] if metadata_only or briefing else _decode_rows(rows, connection=c)
 
 
 def iter_emails(batch_size=25):
@@ -248,21 +259,23 @@ def notification_candidates(after_id: int):
         rows = c.execute(
             "SELECT id,thread_id,status,priority,from_addr,verdict,score,feedback,reviewed "
             "FROM emails WHERE id>? AND remote_missing=0 AND "
-            "datetime(COALESCE(NULLIF(date,''),created_at)) >= datetime('now','localtime','-2 days')",
+            f"{local_timestamp(MAIL_DATE)} >= datetime('now','localtime','-2 days')",
             (after_id,),
         )
         for row in rows:
             yield dict(row)
 
 
-def mailbox_revision() -> dict:
+def mailbox_revision(*, connection=None) -> dict:
     """Return a cheap token that changes when the visible local mailbox changes."""
-    with conn() as c:
-        row = c.execute(
-            "SELECT COUNT(*) AS total, COALESCE(MAX(id),0) AS latest_id "
-            "FROM emails WHERE remote_missing=0"
-        ).fetchone()
-        sequence = c.execute('SELECT value FROM mailbox_sequence WHERE id=1').fetchone()[0]
+    if connection is None:
+        with conn() as c:
+            return mailbox_revision(connection=c)
+    row = connection.execute(
+        "SELECT COUNT(*) AS total, COALESCE(MAX(id),0) AS latest_id, "
+        "(SELECT value FROM mailbox_sequence WHERE id=1) AS sequence FROM emails WHERE remote_missing=0"
+    ).fetchone()
+    sequence = row["sequence"]
     total = int(row["total"] or 0)
     latest_id = int(row["latest_id"] or 0)
     return {"revision": f"{latest_id}:{total}:{sequence}", "latest_id": latest_id, "total": total}

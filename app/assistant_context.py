@@ -177,18 +177,47 @@ def _recent_ids(conversation_id):
                         (conversation_id,)).fetchone()
     try:
         sources = json.loads(row['sources'] or '[]') if row else []
-        return [source['id'] for source in sources if isinstance(source, dict) and isinstance(source.get('id'), int)][:20]
+        return [source['id'] for source in sources if isinstance(source, dict) and isinstance(source.get('id'), int)]
     except (ValueError, TypeError):
         return []
 
 
 def _valid_ids(values):
-    result = []
-    for value in dict.fromkeys(values or []):
-        row = db.get_email(value)
-        if row and not row.get('remote_missing'):
-            result.append(value)
-    return result[:20]
+    ordered = list(dict.fromkeys(i for i in values or [] if type(i) is int))
+    if not ordered:
+        return []
+    with db.conn() as con:
+        valid = {r[0] for r in con.execute(
+            "SELECT id FROM emails WHERE remote_missing=0 AND id IN (SELECT value FROM json_each(?))",
+            (json.dumps(ordered),))}
+    return [i for i in ordered if i in valid]
+
+
+def _ordinal(text):
+    match = re.search(r'第([零〇一二三四五六七八九十百\d]+)封', text)
+    if not match:
+        return None
+    number = match[1]
+    if number.isdecimal():
+        return int(number) if len(number) <= 6 else 0
+    digits = '零一二三四五六七八九'
+    if not re.fullmatch(r'[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九]', number):
+        return 0
+    if '十' not in number:
+        return digits.index(number)
+    tens, ones = number.split('十')
+    return 10 * digits.index(tens or '一') + digits.index(ones or '零')
+
+
+def _ordinal_ids(payload, selection, number):
+    previous = _recent_ids(payload.conversation_id)
+    ordered = previous or selection or []
+    ids = ordered[number-1:number] if number > 0 else []
+    if number > len(ordered) and previous and payload.search_run_id:
+        from .assistant_search import later_result_id
+        eid = later_result_id(payload.search_run_id, payload.conversation_id, previous, number)
+        ids = [eid] if eid else []
+    return [i for i in ids if selection is None or i in selection]
 
 
 def remember_open_email(conversation_id, email_id):
@@ -256,15 +285,9 @@ def skill_scope(payload):
     if payload.mail_context:
         eid = payload.mail_context.email_id
         selection = [eid] if selection is None or eid in selection else []
-    ordinal = re.search(r'第([零〇一二三四五六七八九十百\d]+)封', text)
-    if ordinal:
-        number = ordinal[1]
-        labels = ['一','二','三','四','五','六','七','八','九','十']
-        labels += ['十' + digit for digit in labels[:9]] + ['二十']
-        n = labels.index(number)+1 if number in labels else int(number) if number.isdecimal() and len(number)<=2 else 0
-        previous = _recent_ids(payload.conversation_id)
-        ordered = previous or selection or []
-        ids = ordered[n-1:n] if 1<=n<=20 else []
+    ordinal = _ordinal(text)
+    if ordinal is not None:
+        ids = _ordinal_ids(payload, selection, ordinal)
     elif references_open(text):
         if payload.open_email_id:
             ids = [payload.open_email_id]
@@ -293,7 +316,7 @@ def resolve(payload):
     text = normalized(payload.question)
     list_request = requests_result_list(payload.question)
     group_count = re.fullmatch(rf'(?:{_RESULT_GROUP})?(?:一共|总共|总计|共计|还有|共)?有?(?:多少|几)封(?:邮件)?(?:呢|啊)?', text)
-    if (list_request or group_count) and payload.search_run_id:
+    if (list_request or group_count) and payload.search_run_id and payload.email_ids is None:
         return payload.model_copy(update={'search_mode':True,'search_action':'show_results','email_ids':None,'history':[]}), {'intent':'search','email_ids':None}
     fresh_topic = bool(re.match(r'^(?:换个话题|换一个话题|另一个问题|不说这个了|先不说这个|说点别的|另外|重新)', text))
     if fresh_topic:
@@ -302,7 +325,7 @@ def resolve(payload):
         payload = payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':False,
                                               'search_run_id':'', 'search_action':'', 'search_value':''})
     opened, group = references_open(text), list_request or references_group(text)
-    ordinal = re.search(r'第([一二三四五六七八九十]|1[0-9]|20|[1-9])封', text)
+    ordinal = _ordinal(text)
     bare = is_bare_followup(text if fresh_topic else payload.question)
     content = is_content_request(text)
     # A plain task-list question refers to saved tasks, rather than the last mail.
@@ -313,6 +336,10 @@ def resolve(payload):
     if payload.search_mode and not (content or bare) and re.search(
             r'(?:帮我|替我|请)(?:回复|转发|发送|删除|移动|标记|创建|填写)|(?:回复|转发|删除|标记)这封', text):
         return payload, None
+    if ordinal is not None and not (payload.search_mode and not payload.search_run_id):
+        ids = _valid_ids(_ordinal_ids(payload, payload.email_ids, ordinal))
+        return payload.model_copy(update={**update, 'email_ids':ids,
+                'history':_scoped_history(payload.conversation_id, ids)}), {'intent':'context','email_ids':ids}
     if payload.email_ids is not None and not payload.search_mode and not fresh_topic and (
             re.search(r'只(?:看|对比|分析|处理|汇总|比较)|仅(?:限|看|对比|分析|处理|汇总)|所选|选中', text)
             or (not opened and not ordinal and not bare and not global_tasks and not list_request
@@ -324,15 +351,36 @@ def resolve(payload):
     refining = bool(payload.search_run_id and not fresh_topic and not all_accounts)
     named_summary = re.fullmatch(r'(.+?(?:邮件|来信|信件))[，,\s]*(?:主要|大概|大致|都)?(?:讲|说|写)(?:了|的)?(?:什么|啥)(?:内容)?[呢？?。]*', query)
     if not named_summary:
-        named_summary = re.fullmatch(r'(?:请)?(?:帮我)?(?:总结|概括|归纳)(?:一下|下)?(.+(?:邮件|来信|信件))[。？?]*', query)
+        named_summary = re.fullmatch(r'(?:请)?(?:帮我)?(?:总结|概括|归纳|汇总)(?:一下|下)?(.+(?:邮件|来信|信件))[。？?]*', query)
     if named_summary and not (group or opened or all_accounts):
         from .assistant_search import interpret_mailbox_query
         try:
             scope = interpret_mailbox_query(named_summary[1])['criteria']
         except ValueError:
             scope = {}
-        if ((scope.get('correspondent') or scope.get('sender') or scope.get('recipient')) and not scope.get('terms')
-                and not needs_person_clarification(named_summary[1]) and scope.get('mailbox') not in {'sent','drafts'}):
+        person = scope.get('correspondent') or scope.get('sender') or scope.get('recipient')
+        period = re.fullmatch(
+            r'(今天|今日|昨天|本周|这周|上周|本月|上月|(?:最近|近|过去)\d+天)的?'
+            r'(收到的?|收件箱[里中]?的?)?(?:所有|全部)?(未读的?)?([\w-]{0,32}?)(?:邮件|来信|信件)', named_summary[1])
+        dated = False
+        if (period and not person and payload.email_ids is None and not payload.mail_context
+                and not (payload.search_mode and not payload.search_run_id)):
+            topic = period[4].removesuffix('的')
+            if not re.search(r'发[来给的]|来自|相关|有关|不含|包含|排除|或者|附件|已读|未读|重要|紧急|优先级|风险|钓鱼|可疑|已发送|草稿|删除|隔离|垃圾|回复|转发|发送|收件箱', topic):
+                try:
+                    scope = interpret_mailbox_query(period[1] + '邮件')['criteria']
+                except ValueError:
+                    scope = {}
+                dated = bool(scope.get('after') and not scope.get('terms'))
+                if dated:
+                    if period[2] or named_summary[1].endswith('来信'):
+                        scope['mailbox'] = 'inbox'
+                    if period[3]:
+                        scope['unread'] = True
+                    if topic:
+                        scope.update(terms=[topic], text=topic)
+        if dated or (person and not scope.get('terms') and not needs_person_clarification(named_summary[1])
+                     and scope.get('mailbox') not in {'sent','drafts'}):
             return payload.model_copy(update={**update, 'email_ids':None, 'history':[]}), {
                 'intent':'search','email_ids':None, 'summary_scope':{'criteria':scope,'exclude_ids':[], 'root_question':payload.question}}
     summary_words = re.search(r'总结|概括|归纳|主要内容|要点|重点|大意|(?:说|写|讲)(?:了|的)?(?:什么|啥)|summari[sz]e', text)
@@ -364,13 +412,9 @@ def resolve(payload):
                                           'search_action':'clear_unread'}), {'intent':'search', 'email_ids':None}
     if global_tasks and not (opened or group):
         return payload.model_copy(update={**update, 'email_ids': None, 'history':[]}), {'intent': 'mailbox', 'email_ids': None}
-    if (opened or group or ordinal or bare) and not explicit:
+    if (opened or group or bare) and not explicit:
         previous = _recent_ids(payload.conversation_id)
-        if ordinal:
-            number = ordinal[1]
-            index = int(number) if number.isdigit() else '一二三四五六七八九十'.index(number)+1
-            ids = previous[index-1:index]
-        elif opened:
+        if opened:
             ids = [payload.open_email_id] if payload.open_email_id else payload.email_ids if len(payload.email_ids or [])==1 else previous if len(previous)==1 else []
         elif group:
             ids = payload.email_ids if payload.email_ids is not None else previous

@@ -332,6 +332,8 @@ def current_smtp_verified() -> bool:
 def list_unified_inbox(days: int = 9999, limit: int = 1000, offset: int = 0, q: str = '') -> list[dict]:
     """只读聚合所有可见账号的本地收件箱，不改变当前发信账号。"""
     from .search_query import interpret_query
+    from .mail_time import MAIL_DATE, local_timestamp
+    sort_at = local_timestamp(MAIL_DATE)
     parsed = interpret_query(q)
     criteria = parsed['criteria'] if parsed['structured'] else None
     terms = parsed['criteria']['terms']
@@ -358,12 +360,12 @@ def list_unified_inbox(days: int = 9999, limit: int = 1000, offset: int = 0, q: 
                         condition += ' AND 0=1'
                 else:
                     condition, search_args = predicate(connection, terms)
-                time_condition = " AND datetime(COALESCE(NULLIF(date,''),created_at)) >= datetime('now','localtime', ?)" if bounded_days < 9999 else ''
+                time_condition = f" AND {sort_at} >= datetime('now','localtime', ?)" if bounded_days < 9999 else ''
                 time_args = [f'-{bounded_days} days'] if time_condition else []
                 account_rows = connection.execute(
-                    f"SELECT {db.EMAIL_LIST_COLUMNS}{',body_text' if q.strip() else ''} FROM emails WHERE remote_missing=0 AND status='inbox' "
+                    f"SELECT {db.EMAIL_LIST_COLUMNS}{',body_text' if q.strip() else ''}, {sort_at} AS _sort_at FROM emails WHERE remote_missing=0 AND status='inbox' "
                     + time_condition + ' '
-                    f"AND {condition} ORDER BY date DESC,id DESC LIMIT ?",
+                    f"AND {condition} ORDER BY _sort_at DESC,id DESC LIMIT ?",
                     [*time_args, *search_args, bounded_limit + offset],
                 ).fetchall()
                 decoded_rows = db._decode_rows(account_rows, connection=connection)
@@ -387,8 +389,11 @@ def list_unified_inbox(days: int = 9999, limit: int = 1000, offset: int = 0, q: 
             match = contact_names.get(address)
             message["_contact_names"] = {address: match} if match else {}
             rows.append(message)
-    rows.sort(key=lambda item: (item.get("date") or item.get("created_at") or "", int(item.get("id") or 0), item['_account_id']), reverse=True)
-    return rows[offset:offset + bounded_limit]
+    rows.sort(key=lambda item: (item.get("_sort_at") or "", int(item.get("id") or 0), item['_account_id']), reverse=True)
+    page = rows[offset:offset + bounded_limit]
+    for item in page:
+        item.pop("_sort_at", None)
+    return page
 
 
 def test_mail_connection(values: dict) -> dict:

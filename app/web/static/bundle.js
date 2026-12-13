@@ -36811,7 +36811,7 @@ function assistantTableBlock(lines, start, inline) {
   const url='/api/assistant/skills';
   let owner, ticket=0, timer, busy=false, list=[], catalog=[], pending, current, history=[], selected;
   const valid=t=>t===ticket && owner && owner===activeMailAccount()?.id;
-  const button=(action,label,value='',primary=false)=>`<button type="button" data-skill="${action}" data-value="${esc(value)}" class="${primary?'primary':''}">${esc(label)}</button>`;
+  const button=(action,label,value='',primary=false)=>`<button type="button" data-skill="${action}" data-value="${esc(value)}" class="${primary?'skill-primary':''}">${esc(label)}</button>`;
   const labels=()=>({instruction:mailaiText('通用指令技能'),workiq:mailaiText('小邮适配版'),project:mailaiText('项目进展跟踪'),collection:mailaiText('材料收集与催交'),weekly:mailaiText('工作周报'),
     cleanup:mailaiText('未读通知整理'),quotes:mailaiText('供应商报价对比'),native:mailaiText('本地专业包'),
     running:mailaiText('正在运行'),ready:mailaiText('已生成'),waiting:mailaiText('待补材料'),canceled:mailaiText('已取消'),failed:mailaiText('未完成'),
@@ -36943,7 +36943,7 @@ function assistantTableBlock(lines, start, inline) {
       <footer>${active?esc(mailaiText('名称已占用')):button('get',mailaiText('安装并启用'),s.name,true)}</footer>`,'discover');
   }
   function library(){
-    const add=`<span class="skill-import">${action('import',icon('plus')+esc(mailaiText('导入技能')),'','primary')}<button class="primary" type="button" data-skill="folder" aria-label="${esc(mailaiText('导入文件夹'))}" title="${esc(mailaiText('导入文件夹'))}">${icon('folder')}</button></span>`;
+    const add=`<span class="skill-import">${action('import',icon('plus')+esc(mailaiText('导入技能')),'','skill-primary')}<button class="skill-primary" type="button" data-skill="folder" aria-label="${esc(mailaiText('导入文件夹'))}" title="${esc(mailaiText('导入文件夹'))}">${icon('folder')}</button></span>`;
     const explore=action('discover',icon('discover')+esc(mailaiText('发现技能')),'','skill-explore');
     shell('',list.length
       ? `<div class="skill-tools"><h2>${esc(mailaiText('我的技能'))}</h2>${explore}${add}</div>${list.map(row).join('')}`
@@ -41554,8 +41554,9 @@ function showPostUpdateWhatsNew(outcome) {
   }
   let css='';
   for (const sheet of document.styleSheets) {
-    // File type colors have their own light/dark and monochrome palettes.
-    if (!sheet.href?.includes('/static/') || /(?:attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
+    // Skills use adaptive tokens directly. Replaying the transparent button reset
+    // as !important can erase a var()-based background shorthand in WebKit.
+    if (!sheet.href?.includes('/static/') || /(?:skills|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
     try { css+=bridge(sheet.cssRules); } catch (_) { /* A non-local stylesheet is outside the workspace. */ }
   }
   const style=document.createElement('style');

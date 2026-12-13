@@ -1,20 +1,22 @@
 """Release regressions: routing, selection, calendar days and date-filtered backups."""
 
+import asyncio
+import json
 import sqlite3
 import sys
 import tempfile
 import zipfile
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import config, db, portable_backup, companion_growth
+from app import assistant_search, config, db, mail_assistant, portable_backup, companion_growth
 from app.account_context import use
-from app.agent import evidence, instruction, skill_chat, skills, tasks, workiq
+from app.agent import evidence, instruction, skill_chat, skill_runs, skills, tasks, workiq
 from app.llm import client
-from app.web.routes.assistant import api_assistant_ask
+from app.web.routes.assistant import api_assistant_ask, api_assistant_ask_stream
 from app.web.schemas import AssistantRequest
 
 
@@ -64,6 +66,77 @@ def check_routing(ids):
         select.assert_called_once()
         skills.manage(item["name"], item["digest"], "disable")
         assert skill_chat._route(question("把合同履约核对翻译成英语")) is None
+
+
+def check_report_after_search():
+    monday = date.today() - timedelta(days=date.today().weekday())
+    for i in range(27):
+        db.upsert_email(
+            dict(
+                uid=500 + i,
+                subject="营销人员周报" if i < 25 else "项目周报",
+                status="inbox",
+                date=f"{monday}T12:00:00",
+                from_addr="team@example.test",
+            )
+        )
+    db.upsert_email(
+        dict(uid=600, subject="营销人员周报", status="inbox", date=f"{monday - timedelta(days=1)}T23:00:00")
+    )
+    cid = db.create_assistant_conversation("周报检索")
+    plan = dict(mailbox="inbox", after=str(monday), terms=["周报"], text="周报")
+    with (
+        patch.object(mail_assistant, "_ai_search_plan", return_value=plan),
+        patch.object(client, "available", return_value=False),
+    ):
+        # Simulate an old search snapshot created before the routing fix.
+        found = mail_assistant.ask("生成本周营销周报", search_mode=True)
+        assert "仍有其他候选" in found["answer"] and len(found["sources"]) == 20
+        result = mail_assistant.ask("本周多少封相关邮件", search_mode=True)
+        assert result["search"]["total_matches"] == 27 and len(result["sources"]) == 20
+        last = result["sources"][-1]
+        run = assistant_search.create(cid, result["search"])
+        assistant_search.finish(run["id"], db.add_assistant_message(cid, "assistant", result["answer"]))
+        more, _ = assistant_search.more_results(run["id"], last["date"], last["id"])
+        assert len(more) == 7
+    run = assistant_search.create(cid, found["search"])
+    assistant_search.finish(run["id"], db.add_assistant_message(cid, "assistant", found["answer"]))
+    previous = dict(conversation_id=cid, search_mode=True, search_run_id=run["id"])
+    request = AssistantRequest(question="生成本周营销周报", **previous)
+    native = dict(
+        name=skills.WEEKLY, digest=skills.WEEKLY_SHA, base="native", enabled=True, title="营销周报智能分析"
+    )
+
+    async def events():
+        response = api_assistant_ask_stream(request)
+        return [json.loads(line) async for line in response.body_iterator]
+
+    with (
+        patch.object(skills, "listing", return_value=[native]),
+        patch.object(skill_runs, "submit", return_value={"id": "weekly-preview"}) as submit,
+    ):
+        for overrides in (
+            dict(search_run_id=""),
+            dict(search_action="retry"),
+            dict(question="查找本周营销周报"),
+            dict(question="只用这些邮件生成本周营销周报"),
+        ):
+            assert skill_chat._route(request.model_copy(update=overrides)) is None
+        assert skill_chat._route(request.model_copy(update=dict(email_ids=[1])))[0] == skill_chat.SCOPE
+        challenge = api_assistant_ask(AssistantRequest(question="本周应该不止 20 封的", **previous))
+        assert "27 封" in challenge["answer"] and "25 封" in challenge["answer"]
+        count = api_assistant_ask(AssistantRequest(question="本周有多少封营销周报？", **previous))
+        assert "27 封" in count["answer"] and "25 封" in count["answer"]
+        native["enabled"] = False
+        assert skill_chat._route(request)[0] == skill_chat.STALE
+        native["enabled"] = True
+        submit.assert_not_called()
+        output = asyncio.run(events())
+        assert any(event.get("intent") == "mailbox" for event in output)
+        assert any(event.get("artifact", {}).get("run_id") == "weekly-preview" for event in output)
+        assert not any(event["type"] == "search" for event in output)
+        submit.assert_called_once()
+        assert submit.call_args.args[0]["week"] == str(monday)
 
 
 def check_backup(root):
@@ -150,6 +223,7 @@ def main():
             assert not tasks.get(task["id"])["dirty"]
             check_routing(ids)
             check_backup(root)
+            check_report_after_search()
     print("PASS skill scope, routing, calendar boundaries, no-op sync and migration privacy")
 
 

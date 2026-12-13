@@ -13,7 +13,7 @@ from openpyxl import Workbook, load_workbook
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import db, companion_growth
+from app import assistant_search, db, companion_growth, mail_assistant
 from app.account_context import use
 from app.agent import skills, skill_runs, skill_chat
 from app.web.schemas import AssistantRequest
@@ -200,6 +200,44 @@ def main():
         )
         assert run["result"]["sources"]
         assert report(mode="excel")["outputs"][0]["role"] == "xlsx"
+
+        # Push the corrected workbook beyond the first page of a real search.
+        for uid in range(6, 27):
+            msg = EmailMessage()
+            msg["Subject"] = f"周报格式通知 {uid}"
+            msg["From"] = "notice@example.test"
+            msg.set_content("请使用新版模板")
+            path = p / f"{uid}.eml"
+            path.write_bytes(msg.as_bytes())
+            db.upsert_email(
+                dict(
+                    uid=uid,
+                    subject=str(msg["Subject"]),
+                    status="inbox",
+                    date="2026-12-08T18:00:00+08:00",
+                    raw_path=str(path),
+                )
+            )
+        cid = db.create_assistant_conversation("从检索切换到营销周报")
+        found = mail_assistant.ask("主题包含周报", search_mode=True)
+        assert len(found["sources"]) == 20 and all("格式通知" in x["subject"] for x in found["sources"])
+        search = assistant_search.create(cid, found["search"])
+        assistant_search.finish(search["id"], db.add_assistant_message(cid, "assistant", found["answer"]))
+        reply = skill_chat.respond(
+            AssistantRequest(
+                question="生成 2026-11-30 的营销周报",
+                conversation_id=cid,
+                search_mode=True,
+                search_run_id=search["id"],
+                skill_only=True,
+            )
+        )
+        full = wait(reply["artifacts"][0]["run_id"])
+        assert full["result"]["scanned"] == 26
+        workbook = load_workbook(io.BytesIO(download(full["id"], "xlsx").body), read_only=True)
+        details = str(list(workbook["营销人员周报明细数据"].values))
+        assert "新客户" in details and "原客户" not in details
+        print("PASS weekly skill includes corrected workbook outside the 20 search candidates")
 
 
 if __name__ == "__main__":
