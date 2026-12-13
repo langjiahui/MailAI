@@ -51,6 +51,7 @@
   <link rel="stylesheet" href="/static/macos-window.css?v=758439776e9b">
   <link rel="stylesheet" href="/static/windows-window.css?v=3">
   <link rel="stylesheet" href="/static/assistant-polish.css?v=02d7c177da70">
+  <link rel="stylesheet" href="/static/outcome-library.css?v=fcea4fc64a12">
   <link rel="stylesheet" href="/static/skills.css?v=e5ad86e73df7">
   <link rel="stylesheet" href="/static/assistant-search.css?v=8162f40eb969">
   <link rel="stylesheet" href="/static/list-controls-polish.css?v=5">
@@ -1560,9 +1561,10 @@
         </header>
         <section id="assistant-history-panel" class="assistant-history-panel hidden"><div class="assistant-history-title"><b data-i18n="asst.history">历史会话</b><button id="assistant-history-back" type="button" data-i18n="asst.historyBack">返回</button></div><div id="assistant-history-list"></div></section>
         <div class="assistant-navigation">
-          <nav class="secretary-tabs" aria-label="助手工作区" data-i18n-aria="asst.tabsAria"><button type="button" data-secretary-view="chat" aria-pressed="true" data-i18n="asst.tabChat">对话</button><button type="button" data-secretary-view="briefing" aria-pressed="false" data-i18n="asst.tabBriefing">工作简报</button><button type="button" id="assistant-skills" data-secretary-view="skills" aria-pressed="false" aria-controls="skill-library" data-i18n="skills.0">技能</button></nav>
+          <nav class="secretary-tabs" aria-label="助手工作区" data-i18n-aria="asst.tabsAria"><button type="button" data-secretary-view="chat" aria-pressed="true" data-i18n="asst.tabChat">对话</button><button type="button" data-secretary-view="briefing" aria-pressed="false" data-i18n="asst.tabBriefing">工作简报</button><button type="button" id="assistant-skills" data-secretary-view="skills" aria-pressed="false" aria-controls="skill-library" data-i18n="skills.0">技能</button><button type="button" id="assistant-outcomes" data-secretary-view="outcomes" aria-pressed="false" aria-controls="outcome-library" data-i18n="outcomes.tab">成果</button></nav>
           <button id="companion-growth-launch" class="assistant-space-entry" type="button" aria-haspopup="dialog" aria-controls="companion-growth-dialog" data-i18n="pet.launch">小邮空间</button>
         </div>
+        <section id="outcome-library" class="hidden" aria-labelledby="assistant-outcomes"></section>
         <section id="skill-library" class="hidden" aria-labelledby="assistant-skills"></section>
         <section id="secretary-briefing" class="hidden" aria-label="工作简报" data-i18n-aria="asst.tabBriefing">
           <div class="secretary-focus" aria-label="简报视角" data-i18n-aria="asst.focusAria"><button type="button" data-secretary-focus="execution" aria-pressed="true" data-i18n="asst.focusExecution">执行视角</button><button type="button" data-secretary-focus="decision" aria-pressed="false" data-i18n="asst.focusDecision">决策视角</button><button type="button" id="secretary-refresh" aria-label="刷新工作简报" data-i18n-aria="asst.briefingRefresh" data-i18n="asst.briefingRefreshText">刷新</button></div>
@@ -1653,7 +1655,7 @@
       </form>
     </dialog>
   </div>
-  <script src="/static/bundle.js?v=c5ea9f222b57"></script>
+  <script src="/static/bundle.js?v=841b1c4645a8"></script>
   <script src="/static/settings-scroll.js?v=5"></script>
   <script type="module" src="/static/author-logo.js?v=5"></script>
 </body>

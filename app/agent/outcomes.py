@@ -33,8 +33,8 @@ def save(c, card, content):
     return cid
 
 
-def weekly_card(run_id, week):
-    return dict(kind="skill_chat", name=skills.WEEKLY, digest=skills.WEEKLY_SHA,
+def weekly_card(run_id, week, digest):
+    return dict(kind="skill_chat", name=skills.WEEKLY, digest=digest,
                 title=f"营销周报 · {week}", run_id=run_id)
 
 
@@ -80,20 +80,20 @@ def listing(keyword="", offset=0, latest=False):
 def open_run(key):
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
-        row = c.execute("""SELECT json_extract(options,'$.week') FROM skill_runs
+        row = c.execute("""SELECT json_extract(options,'$.week'),digest FROM skill_runs
                            WHERE id=? AND name=? AND state IN ('ready','waiting')""",
                         (key, skills.WEEKLY)).fetchone()
         if not row:
             raise ValueError("运行记录不存在")
-        return resume_weekly(c, key, row[0])
+        return resume_weekly(c, key, row[0], row[1])
 
 
-def resume_weekly(c, key, week):
+def resume_weekly(c, key, week, digest):
     found = c.execute(_CARDS + "SELECT cid FROM resumable WHERE run_id=? ORDER BY mid DESC LIMIT 1",
                       (key,)).fetchone()
     if found:
         return found[0]
-    card = weekly_card(key, week)
+    card = weekly_card(key, week, digest)
     return save(c, card, card["title"])
 
 

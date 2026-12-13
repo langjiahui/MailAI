@@ -286,7 +286,7 @@ def _execute(key, root):
         options = run["options"]
         skills.check(c, run["name"], run["digest"])
         package = c.execute("SELECT package FROM agent_skills WHERE name=?", (run["name"],)).fetchone()[0]
-        if hashlib.sha256(package).hexdigest() != skills.WEEKLY_SHA:
+        if run["digest"] not in skills.WEEKLY_RELEASES or hashlib.sha256(package).hexdigest() != run["digest"]:
             raise ValueError(skills.INVALID)
         (root / "package.zip").write_bytes(package)
         files = _inputs(dict(run, resume=key, files={}), options, c)
@@ -372,7 +372,7 @@ def submit(data, *, schedule_token=None):
             raise ValueError("当前账号已有技能运行中")
         with db.conn() as c:
             c.execute("BEGIN IMMEDIATE")
-            if data["name"] != skills.WEEKLY or data["digest"] != skills.WEEKLY_SHA:
+            if data["name"] != skills.WEEKLY or data["digest"] not in skills.WEEKLY_RELEASES:
                 raise ValueError(skills.INVALID)
             skills.check(c, data["name"], data["digest"])
             files = _inputs(data, options, c)

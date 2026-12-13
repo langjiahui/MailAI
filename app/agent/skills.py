@@ -18,6 +18,15 @@ from . import workiq
 LIMIT = 8 * 1024 * 1024
 WEEKLY = "marketing-weekly-analysis"
 WEEKLY_SHA = "f36bce7e271f897f28c3dc12815eeb666b018aa70a9c4c2a2ad0e4bbcbdddfcd"
+# Only reviewed, byte-identical distributions can reach the offline renderer.
+# WEEKLY_SHA remains the original 1.7.6 pin for existing installations.
+WEEKLY_RELEASES = {
+    WEEKLY_SHA: "1.7.6",
+    "439bea0e57f62eea1dec1f17b3b50fd64df8ab3fe78b134076ae9cff25489d71": "1.8.0",
+    "a600d8d8571bfcd8b2e28997d59b9f5e27033872cfad267fd343f78a9b2b156c": "1.9.0",
+    "b3944245d4f263642d6bd0246367622e1ee05cca752c60a9025715be3dd151af": "1.10.0",
+}
+WEEKLY_UNSUPPORTED = "营销周报技能包未通过版本校验。请选择已适配的原版 ZIP，不要解压或重新打包。新版技能可能需要更新 MailAI。"
 BASES = ("collection", "weekly", "quotes", "project", "cleanup")
 INVALID = "技能包格式无效，请检查名称、版本及文件内容"
 STALE = "技能已停用、移除或更新，请重新打开技能库"
@@ -192,11 +201,11 @@ def _manifest(raw, digest):
     curated = workiq.identify(digest)
     if curated:
         return workiq.manifest(curated)
-    if digest == WEEKLY_SHA:
+    if digest in WEEKLY_RELEASES:
         return dict(
             name=WEEKLY,
             title="营销周报智能分析",
-            version="1.7.6",
+            version=WEEKLY_RELEASES[digest],
             base="native",
             keyword="",
             description="核对人员、走访、出差计划及重点客户，生成同版 Excel 和可编辑 PPT。",
@@ -204,11 +213,19 @@ def _manifest(raw, digest):
         )
     resources = {}
     if raw.startswith(b"PK"):
-        raw, resources = _documents(unpack(raw))
+        files = unpack(raw)
+        # A matching path is a diagnostic hint only, never permission to run code.
+        if f"{WEEKLY}/scripts/weekly.py" in files or (
+            "scripts/weekly.py" in files and WEEKLY.encode() in files.get("SKILL.md", b"")[:4096]
+        ):
+            raise ValueError(WEEKLY_UNSUPPORTED)
+        raw, resources = _documents(files)
     if len(raw) > 64000:
         raise ValueError(INVALID)
     text = raw.decode("utf-8-sig").strip()
     data = _markdown(text) if text.startswith("---") else json.loads(text)
+    if isinstance(data, dict) and data.get("name") == WEEKLY:
+        raise ValueError(WEEKLY_UNSUPPORTED)
     if not isinstance(data, dict) or set(data) - {
         "name",
         "version",
@@ -348,7 +365,7 @@ def recipe(c, spec):
         return None
     manifest = check(c, spec["recipe"], spec["recipe_digest"])
     if (spec.get("schedule") or {}).get("mode") == "native":
-        if spec["recipe"] != WEEKLY or spec["recipe_digest"] != WEEKLY_SHA or manifest["base"] != "native":
+        if spec["recipe"] != WEEKLY or spec["recipe_digest"] not in WEEKLY_RELEASES or manifest["base"] != "native":
             raise ValueError(STALE)
         return manifest
     if manifest["base"] != spec["skill"] or manifest["base"] not in BASES:

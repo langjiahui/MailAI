@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from ...agent import tasks, outcomes, reports
+from ...agent import tasks, outcomes, reports, outcome_library
 from ... import db
 
 router = APIRouter(prefix="/api/assistant/tasks")
@@ -62,6 +62,29 @@ def from_notice(email_id: int):
 @router.get("/preferences")
 def report_preferences():
     return reports.preferences()
+
+
+@router.get("/outcomes/library")
+def outcome_groups(q: str = Query("", max_length=120),
+                   category: Literal["all", "report", "weekly", "pinned"] = "all",
+                   anchor: str = Query("", max_length=40), offset: int = Query(0, ge=0, le=2**63 - 1)):
+    return outcome_library.listing(q, category, anchor, offset)
+
+
+@router.get("/outcomes/report/{mid}")
+def outcome_details(mid: int):
+    try:
+        return outcome_library.details(mid)
+    except (ValueError, OverflowError) as exc:
+        raise HTTPException(404, "报告不存在") from exc
+
+
+@router.post("/outcomes/report/{mid}/{action}")
+def change_outcome(mid: int, action: Literal["pin", "unpin", "remove"]):
+    try:
+        return outcome_library.change(mid, action)
+    except (ValueError, OverflowError) as exc:
+        raise HTTPException(404, "报告不存在") from exc
 
 
 @router.get("/outcomes/preview")

@@ -15,7 +15,11 @@
     window.mailaiSkillPicker?.dismiss();
     panel.classList.toggle('secretary-show-skills', next === 'skills');
     document.getElementById('skill-library').classList.toggle('hidden', next !== 'skills');
+    if (view === 'outcomes' && next !== view) window.mailaiOutcomes.reset();
+    panel.classList.toggle('secretary-show-outcomes', next === 'outcomes');
+    document.getElementById('outcome-library').classList.toggle('hidden', next !== 'outcomes');
     view = next;
+    if (view === 'outcomes') window.mailaiOutcomes.show();
     panel.classList.toggle('secretary-show-briefing', next === 'briefing');
     document.getElementById('secretary-briefing').classList.toggle('hidden', next !== 'briefing');
     panel.querySelectorAll('[data-secretary-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.secretaryView === next)));
@@ -26,6 +30,7 @@
   }
   window.reloadSecretaryWatches = () => { if (view === 'briefing') load(); };
   window.showSecretarySkills = destination => setView('skills',destination);
+  window.showSecretaryOutcomes = () => setView('outcomes');
   window.showSecretaryChat = () => setView('chat');
   window.refreshSecretaryAccount = () => {
     window.mailaiWatches?.reset();
@@ -34,6 +39,7 @@
     ++revision; data = null; content.innerHTML = '';
     if (view === 'briefing') load();
     if (view === 'skills') window.mailaiSkills?.show();
+    if (view === 'outcomes') window.mailaiOutcomes.show();
   };
   async function load() {
     const ticket = ++revision;
@@ -99,6 +105,7 @@
       return window.mailaiOpenWork(Number(button.dataset.secretaryStep), accountId).catch(error => toast(mailaiSystemMessage(error.message), 'warn'));
     }
     if (!current()) { window.refreshSecretaryAccount(); return; }
+    if (button.dataset.watchOpen === 'outcomes') return setView('outcomes');
     if (button.hasAttribute('data-watch-open')) return window.mailaiWatches.open(button.dataset.watchOpen);
     if (button.dataset.secretarySkill) {
       const skill = quickSkills.find(s => s.id === button.dataset.secretarySkill);
