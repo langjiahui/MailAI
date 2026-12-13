@@ -344,7 +344,14 @@
   window.addEventListener('resize',()=>{finish(false);restore();});
   // A font-scale change updates CSS zoom without a window resize. The button
   // observer adjusts placement only when its rendered size changes.
-  new ResizeObserver(()=>{if(!drag)restore();}).observe(orb);
+  let orbResizeFrame = 0;
+  new ResizeObserver(() => {
+    if (orbResizeFrame || drag) return;
+    orbResizeFrame = requestAnimationFrame(() => {
+      orbResizeFrame = 0;
+      if (!drag) restore();
+    });
+  }).observe(orb);
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['style']});
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['data-pet-style','data-pet-stage']});
   reduced.addEventListener('change',()=>{if(reduced.matches && (snapAnimations.length || releaseAnimations.length))restore();});

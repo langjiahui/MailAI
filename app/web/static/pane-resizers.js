@@ -425,8 +425,16 @@ function initPaneResizers() {
     positionOpenRailPopup();
     updateRailTooltip();
   };
+  let railResizeFrame = 0;
+  const scheduleRailOverlays = () => {
+    if (railResizeFrame) return;
+    railResizeFrame = requestAnimationFrame(() => {
+      railResizeFrame = 0;
+      updateRailOverlays();
+    });
+  };
   shortcuts.addEventListener('scroll', updateRailOverlays);
-  const popupResize = new ResizeObserver(updateRailOverlays);
+  const popupResize = new ResizeObserver(scheduleRailOverlays);
   for (const element of [rail, facetPanel, accountPicker]) popupResize.observe(element);
   const closeOutside = event => {
     if (!accountPicker.hidden && !accountPicker.contains(event.target) && !accountToggle.contains(event.target) && !accountAction?.trigger.contains(event.target))

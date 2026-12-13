@@ -31428,9 +31428,18 @@ function initMainScrollIndicators() {
     target.addEventListener('scroll', () => showScrollIndicator(target), {passive:true});
   });
   const syncAll = () => targets.forEach(syncScrollIndicator);
+  let scrollIndicatorFrame = 0;
+  const scheduleScrollIndicators = () => {
+    if (scrollIndicatorFrame) return;
+    // Defer floating indicator geometry outside ResizeObserver delivery to avoid WebKit layout loops.
+    scrollIndicatorFrame = requestAnimationFrame(() => {
+      scrollIndicatorFrame = 0;
+      syncAll();
+    });
+  };
   window.addEventListener('resize', syncAll, {passive:true});
   if ('ResizeObserver' in window) {
-    const observer = new ResizeObserver(syncAll);
+    const observer = new ResizeObserver(scheduleScrollIndicators);
     targets.forEach(target => observer.observe(target));
   }
 }
@@ -38929,7 +38938,14 @@ function assistantTableBlock(lines, start, inline) {
   };
   list.addEventListener('input',event=>{if(event.target.matches('.todo-title-input'))window.mailaiSizeTodoTitles();});
   list.addEventListener('toggle',()=>window.mailaiSizeTodoTitles(),true);
-  new ResizeObserver(()=>window.mailaiSizeTodoTitles()).observe(list);
+  let todoTitleResizeFrame = 0;
+  new ResizeObserver(() => {
+    if (todoTitleResizeFrame) return;
+    todoTitleResizeFrame = requestAnimationFrame(() => {
+      todoTitleResizeFrame = 0;
+      window.mailaiSizeTodoTitles();
+    });
+  }).observe(list);
 
   document.body.insertAdjacentHTML('beforeend', `<dialog id="todo-group-planner"><form><header><h3 data-i18n="todo.group.reminderTitle">统一安排提醒</h3><button type="button" data-group-cancel aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p data-group-description></p><label><span data-i18n="ui.55e4169d5992">提醒时间（可选）</span><input type="datetime-local" data-group-time></label><div class="todo-reminder-shortcuts"><button type="button" data-group-quick="later" data-i18n="ui.c2a29a783b63">10 分钟后</button><button type="button" data-group-quick="tomorrow" data-i18n="ui.6a1e759cb774">明天 9 点</button><button type="button" data-group-quick="clear" data-i18n="ui.0f207fc4c5e1">不提醒</button></div><p data-i18n="todo.group.reminderHint">本组未完成事项使用同一提醒时间，到期合并通知。子事项的截止日期和完成状态不变。</p><p data-group-error role="status"></p><footer><button type="button" data-group-cancel data-i18n="ui.2cd0f3be8738">取消</button><button type="submit" data-i18n="ui.231530ddc697">保存安排</button></footer></form></dialog>`);
   const dialog = document.getElementById('todo-group-planner');
@@ -40944,7 +40960,14 @@ function showPostUpdateWhatsNew(outcome) {
   window.addEventListener('resize',()=>{finish(false);restore();});
   // A font-scale change updates CSS zoom without a window resize. The button
   // observer adjusts placement only when its rendered size changes.
-  new ResizeObserver(()=>{if(!drag)restore();}).observe(orb);
+  let orbResizeFrame = 0;
+  new ResizeObserver(() => {
+    if (orbResizeFrame || drag) return;
+    orbResizeFrame = requestAnimationFrame(() => {
+      orbResizeFrame = 0;
+      if (!drag) restore();
+    });
+  }).observe(orb);
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['style']});
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['data-pet-style','data-pet-stage']});
   reduced.addEventListener('change',()=>{if(reduced.matches && (snapAnimations.length || releaseAnimations.length))restore();});
@@ -54283,8 +54306,16 @@ function initPaneResizers() {
     positionOpenRailPopup();
     updateRailTooltip();
   };
+  let railResizeFrame = 0;
+  const scheduleRailOverlays = () => {
+    if (railResizeFrame) return;
+    railResizeFrame = requestAnimationFrame(() => {
+      railResizeFrame = 0;
+      updateRailOverlays();
+    });
+  };
   shortcuts.addEventListener('scroll', updateRailOverlays);
-  const popupResize = new ResizeObserver(updateRailOverlays);
+  const popupResize = new ResizeObserver(scheduleRailOverlays);
   for (const element of [rail, facetPanel, accountPicker]) popupResize.observe(element);
   const closeOutside = event => {
     if (!accountPicker.hidden && !accountPicker.contains(event.target) && !accountToggle.contains(event.target) && !accountAction?.trigger.contains(event.target))
