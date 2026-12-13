@@ -105,7 +105,12 @@ def should_use_harness(payload, context: dict | None = None) -> bool:
 
     if memory_reply(question, payload.email_ids):
         return False
-    if mail_assistant._reference_list_reply(question, payload.email_ids):
+    if payload.email_ids is None:
+        from .assistant_context import normalized
+        if mail_assistant._ALERT_COUNT.fullmatch(normalized(question)):
+            return False
+    elif (mail_assistant._batch_selection(question, payload.email_ids)
+          or mail_assistant._reference_list_reply(question, payload.email_ids)):
         return False
     # If pinned to a single/group context without cross-mail or attachment investigation,
     # keep the fast single-turn context path unless the user asks to inspect attachments,
@@ -135,9 +140,13 @@ def _safe_int(value: Any, default: int | None = None) -> int | None:
 def _compact_email_row(row: dict, excluded=None) -> dict:
     attachments = row.get("attachments") or []
     att_list = []
+    count = 0
     if isinstance(attachments, list):
-        for idx, item in enumerate(attachments[:12]):
+        for idx, item in enumerate(attachments):
             if isinstance(item, dict) and idx not in (excluded or {}).get(row["id"], ()):
+                count += 1
+                if count > 12:
+                    continue
                 att_list.append(
                     {
                         "index": idx,
@@ -155,6 +164,8 @@ def _compact_email_row(row: dict, excluded=None) -> dict:
         "category": str(row.get("category") or ""),
         "summary": str(row.get("summary") or "")[:240],
         "attachments": att_list,
+        "attachment_count": count,
+        "attachments_truncated": count > len(att_list),
     }
 
 
@@ -275,15 +286,15 @@ class _HarnessSession:
         from .mail_calendar import timeline
 
         result = timeline(days=args.get("days", 14))
-        return dict(summary=result["summary"], window=result["window"], items=result["items"][:30]), str(
-            result["summary"]["total"]
-        )
+        rows = result["items"]
+        return dict(summary=result["summary"], window=result["window"], items=rows[:30],
+                    returned=min(len(rows), 30), truncated=len(rows) > 30), str(result["summary"]["total"])
 
     def _followups(self, args):
         from .sent_followups import items
 
         rows = items(refresh_state=False)
-        return dict(count=len(rows), items=rows[:30]), str(len(rows))
+        return dict(count=len(rows), returned=min(len(rows), 30), truncated=len(rows) > 30, items=rows[:30]), str(len(rows))
 
     def _semantic_search(self, args):
         from . import semantic
@@ -319,7 +330,8 @@ class _HarnessSession:
                 item["record_id"] = item.pop("id")
                 self.local_refs.add((item["kind"], item["record_id"]))
                 emails.append(item)
-        payload.update(emails=emails, returned=len(emails), offset=offset)
+        payload.update(emails=emails, returned=len(emails), offset=offset,
+                       next_offset=offset + payload["returned"] if payload["has_more"] else None)
         self._sync_boundary(criteria, payload)
         return payload, f"命中 {payload['total_matches']} 封（已取 {len(emails)} 封）"
 
@@ -373,19 +385,26 @@ class _HarnessSession:
             return {"error": f"邮件 {eid} 不存在或不可用"}, "未找到邮件"
         self.remember_row(row)
         items = []
-        for full in db.list_thread_emails(threads.get_thread_id(row), limit=11):
-            if (
-                full["id"] == eid
-                or full.get("remote_missing")
-                or (self.scope is not None and full["id"] not in self.scope)
-            ):
-                continue
+        where = "thread_id=? AND id<>? AND remote_missing=0"
+        params = [threads.get_thread_id(row), eid]
+        if self.scope is not None:
+            where += " AND id IN (SELECT value FROM json_each(?))"
+            params.append(json.dumps(sorted(self.scope)))
+        with db.conn() as con:
+            con.execute("BEGIN")
+            total = con.execute(f"SELECT count(*) FROM emails WHERE {where}", params).fetchone()[0]
+            rows = con.execute(
+                f"SELECT {db.EMAIL_LIST_COLUMNS}, substr(body_text,1,800) AS body_text "
+                f"FROM emails WHERE {where} ORDER BY date DESC,id DESC LIMIT 10", params
+            ).fetchall()
+            peers = db._decode_rows(rows, connection=con)
+        for full in peers:
             self.remember_row(full)
             entry = _compact_email_row(full, self.excluded)
             entry["untrusted_excerpt"] = str(full.get("body_text") or "")[:800]
             items.append(entry)
-        items = list(reversed(items[:10]))
-        return {"messages": items, "count": len(items)}, f"共 {len(items)} 封往来邮件"
+        items.reverse()
+        return dict(messages=items, count=total, returned=len(items), truncated=total > len(items)), f"共 {total} 封往来邮件"
 
     def _read_attachment(self, args: dict) -> tuple[dict, str]:
         key = (args["email_id"], args["attachment_index"])
@@ -454,26 +473,25 @@ class _HarnessSession:
         query = str(args.get("query") or "").strip()[:100]
         if not query:
             return {"error": "请提供联系人姓名或邮箱关键词"}, "参数无效"
-        like = f"%{query}%"
+        like = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
         with db.conn() as con:
-            contact_rows = con.execute(
-                "SELECT name, email, note FROM contacts WHERE hidden=0 AND (name LIKE ? OR email LIKE ? OR note LIKE ?) LIMIT 15",
-                (like, like, like),
-            ).fetchall()
-            mail_rows = con.execute(
-                "SELECT DISTINCT from_name AS name, LOWER(TRIM(from_addr)) AS email FROM emails "
-                "WHERE remote_missing=0 AND (from_name LIKE ? OR from_addr LIKE ?) LIMIT 15",
-                (like, like),
-            ).fetchall()
-        seen = {}
-        for r in [*contact_rows, *mail_rows]:
-            addr = str(r["email"] or "").strip().lower()
-            name = str(r["name"] or "").strip()
-            key = addr or name
-            if key and key not in seen:
-                seen[key] = {"name": name, "email": addr}
-        matches = list(seen.values())[:20]
-        return {"matches": matches}, f"找到 {len(matches)} 位联系人"
+            rows = con.execute("""
+                WITH candidates AS (
+                    SELECT trim(name) AS name,lower(trim(email)) AS email,0 AS priority
+                    FROM contacts WHERE hidden=0 AND (name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!' OR note LIKE ? ESCAPE '!')
+                    UNION ALL
+                    SELECT trim(from_name),lower(trim(from_addr)),1 FROM emails WHERE remote_missing=0
+                        AND (from_name LIKE ? ESCAPE '!' OR from_addr LIKE ? ESCAPE '!')
+                ), ranked AS (
+                    SELECT *, row_number() OVER (
+                        PARTITION BY coalesce(nullif(email,''),name) ORDER BY priority,name DESC
+                    ) AS rn FROM candidates WHERE coalesce(nullif(email,''),name,'') != ''
+                )
+                SELECT name,email,count(*) OVER () AS total FROM ranked WHERE rn=1 ORDER BY priority,email,name LIMIT 20
+            """, (like,) * 5).fetchall()
+        matches = [{"name": row["name"] or "", "email": row["email"] or ""} for row in rows]
+        total = rows[0]["total"] if rows else 0
+        return dict(matches=matches, count=total, returned=len(rows), truncated=total > len(rows)), f"找到 {total} 位联系人"
 
     def _project_to_list(self, args: dict) -> tuple[dict, str]:
         ids = [_safe_int(v) for v in (args.get("email_ids") or []) if _safe_int(v)]
@@ -857,8 +875,12 @@ def run_stream(
         hint_lines.append(f"用户当前正在阅读邮件 email_id={open_email_id}")
     if email_ids:
         hint_lines.append(f"用户当前上下文关联邮件 email_ids={list(email_ids)[:20]}")
+        if len(email_ids) > 20:
+            hint_lines.append(f"共选择 {len(set(email_ids))} 封，上面仅列前 20 个编号。请在选择范围内分页查证。")
     messages.append({"role": "user", "content": "\n".join(hint_lines) + f"\n\n用户问题：{question}"})
 
+    shown_files = {}
+    read_files = set()
     final_answer = ""
     steps_taken = 0
     for step_idx in range(MAX_STEPS):
@@ -977,10 +999,18 @@ def run_stream(
             shown = json.loads(serialized)
             if not tool_name.startswith("propose_") and status == "done":
                 session.returned_ids.update(evidence.visible_ids(shown))
-            if shown.get("truncated") or shown.get("body_truncated"):
+            file_rows = [shown, *shown.get("emails", []), *shown.get("messages", [])]
+            partial_files = False
+            for item in file_rows:
+                if isinstance(item, dict) and "email_id" in item and "attachment_count" in item:
+                    shown_files[item["email_id"]] = item["attachment_count"]
+                    partial_files |= bool(item.get("attachments_truncated"))
+            if tool_name == "read_attachment" and shown.get("untrusted_content"):
+                read_files.add((shown["email_id"], shown["attachment_index"]))
+            if partial_files or shown.get("truncated") or shown.get("body_truncated"):
                 detail += " · 部分内容"
             yield "tool_step", _step_payload(step_id, tool_name, status, detail)
-            if status == "error" or any(
+            if partial_files or status == "error" or any(
                 shown.get(k) for k in ("truncated", "has_more", "body_truncated", "sync_earliest_date")
             ):
                 session.coverage.append(tool_name)
@@ -991,6 +1021,11 @@ def run_stream(
     if not final_answer:
         final_answer = "查证未完成，模型未能生成有依据的总结，请重试或缩小问题范围。"
 
+    if scope is not None and len(scope) > 20 and len(session.returned_ids) < len(scope):
+        final_answer += f"\n\n所选 {len(scope)} 封，工具返回了其中 {len(session.returned_ids)} 封的明细。"
+    if re.search(r"附件|表格|excel|xlsx|pdf|word|docx|attachment", question, re.I) and sum(shown_files.values()):
+        sampled = sum(eid in shown_files for eid, _ in read_files)
+        final_answer += f"\n\n已列出的邮件含 {sum(shown_files.values())} 份可见附件，本轮取得其中 {sampled} 份的内容节选。"
     if session.coverage:
         final_answer += "\n\n部分查询失败、结果受限或内容分段，请核对查证步骤后再操作。"
     cited = [int(v) for v in re.findall(r"\[email_id:(\d{1,18})\]", final_answer)]

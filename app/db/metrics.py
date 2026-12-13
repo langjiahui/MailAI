@@ -1,12 +1,15 @@
 """统计看板与运营指标。"""
 from .core import conn
+from ..mail_time import LOCAL_DAY, MAIL_DATE, local_timestamp
+
+_MAIL_TIME = local_timestamp(MAIL_DATE)
 
 
 def stats_today():
     with conn() as c:
         def n(where=""):
             return c.execute(
-                f"SELECT COUNT(*) AS n FROM emails WHERE remote_missing=0 AND date(COALESCE(NULLIF(date,''),created_at))="
+                f"SELECT COUNT(*) AS n FROM emails WHERE remote_missing=0 AND {LOCAL_DAY}="
                 f"date('now','localtime') {where}"
             ).fetchone()["n"]
         return {
@@ -25,7 +28,7 @@ def stats_range(days: int = 7):
         def n(where=""):
             return c.execute(
                 f"SELECT COUNT(*) AS n FROM emails WHERE remote_missing=0 AND "
-                f"datetime(COALESCE(NULLIF(date,''),created_at)) >= datetime('now','localtime', ?) {where}",
+                f"{_MAIL_TIME} >= datetime('now','localtime', ?) {where}",
                 (f"-{days} days",),
             ).fetchone()["n"]
 
@@ -39,8 +42,8 @@ def stats_range(days: int = 7):
         false_negatives = n("AND feedback='fn'")
 
         avg_handle = c.execute(
-            "SELECT AVG((julianday(created_at) - julianday(date)) * 86400) AS v "
-            "FROM emails WHERE created_at >= datetime('now','localtime', ?) AND date IS NOT NULL",
+            f"SELECT AVG((julianday({local_timestamp('created_at')}) - julianday({_MAIL_TIME})) * 86400) AS v "
+            f"FROM emails WHERE remote_missing=0 AND {local_timestamp('created_at')} >= datetime('now','localtime', ?) AND date IS NOT NULL",
             (f"-{days} days",),
         ).fetchone()["v"] or 0
 
@@ -61,9 +64,9 @@ def stats_range(days: int = 7):
 def daily_trend(days: int = 7):
     with conn() as c:
         rows = c.execute(
-            "SELECT date(COALESCE(NULLIF(date,''),created_at)) AS d, verdict, COUNT(*) AS n "
-            "FROM emails WHERE remote_missing=0 AND datetime(COALESCE(NULLIF(date,''),created_at)) >= datetime('now','localtime', ?) "
-            "GROUP BY date(COALESCE(NULLIF(date,''),created_at)), verdict",
+            f"SELECT {LOCAL_DAY} AS d, verdict, COUNT(*) AS n "
+            f"FROM emails WHERE remote_missing=0 AND {_MAIL_TIME} >= datetime('now','localtime', ?) "
+            f"GROUP BY {LOCAL_DAY}, verdict",
             (f"-{days} days",),
         ).fetchall()
     trend = {}
@@ -83,7 +86,7 @@ def dashboard_operations(days: int = 7):
             row = c.execute(sql, args).fetchone()
             return int(row["n"] or 0)
 
-        dated = "datetime(COALESCE(NULLIF(date,''),created_at))"
+        dated = _MAIL_TIME
         current_total = scalar(
             f"SELECT COUNT(*) AS n FROM emails WHERE remote_missing=0 AND {dated} >= datetime('now','localtime', ?)",
             (current_window,),
@@ -124,12 +127,12 @@ def dashboard_operations(days: int = 7):
         )
         today_risk = scalar(
             f"SELECT COUNT(*) AS n FROM emails WHERE remote_missing=0 AND {risk_where} "
-            f"AND date(COALESCE(NULLIF(date,''),created_at))=date('now','localtime')"
+            f"AND {LOCAL_DAY}=date('now','localtime')"
         )
         attention = [dict(r) for r in c.execute(
             "SELECT id,subject,from_addr,from_name,date,created_at,score,verdict,status,action_taken "
             f"FROM emails WHERE remote_missing=0 AND {risk_where} AND reviewed=0 AND COALESCE(feedback,'')='' "
-            "ORDER BY score DESC, datetime(COALESCE(NULLIF(date,''),created_at)) DESC LIMIT 6"
+            f"ORDER BY score DESC, {_MAIL_TIME} DESC LIMIT 6"
         ).fetchall()]
         risky_senders = [dict(r) for r in c.execute(
             "SELECT lower(COALESCE(NULLIF(from_addr,''),'未知发件人')) AS sender, MAX(id) AS email_id, COUNT(*) AS risk_count, "

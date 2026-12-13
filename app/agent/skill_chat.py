@@ -16,8 +16,18 @@ TOPICS = {
     "sources": r"依据|来源|取数|怎么算|从哪|看完整明细",
     "briefing": r"简报|总结|重点|结论|情况|解读|摘要",
 }
-WHEN = r"本周|这周|上周|上上周|上星期|这个星期|这星期|\d{4}-\d{2}-\d{2}"
+RELATIVE_WEEK = r"本周|这周|上周|上上周|上星期|这个星期|这星期"
+WHEN = rf"{RELATIVE_WEEK}|\d{{4}}-\d{{2}}-\d{{2}}"
 WEEKLY = r"(?:营销|销售|业务)(?:团队|人员|部|同事|组|中心|经理|员)?的?(?:工作)?周报"
+REPORT_REQUEST = re.compile(
+    rf"(?:小邮[，,]?)?(?:请)?(?:帮我|给我|替我)?(?:再|重新)?(?:生成|制作|做|出|整理|汇总|分析)"
+    rf"(?:一份)?(?P<week>{WHEN})的?(?P<report>{WEEKLY})(?:智能分析)?"
+)
+REPORT_COUNT = re.compile(
+    rf"(?:请问)?(?P<week>{RELATIVE_WEEK})的?(?:(?:一共|共|总共)?(?:收到|收了|有)?(?:多少|几)封的?"
+    r"(?P<after>营销|销售|业务)?周报(?:邮件)?"
+    r"|(?P<before>营销|销售|业务)?周报(?:邮件)?(?:一共|共|总共)?(?:收到|有)?(?:多少|几)封)"
+)
 # These are mailbox operations, never catalog entries or persisted recipes.
 BUILTINS = {
     "quotes": ("供应商报价对比", "报价", r"报价"),
@@ -186,14 +196,14 @@ def _analyze(skill, week, request, offline):
     else:
         skill = dict(skill, keyword=keyword)
     result = tasks.preview(spec)
-    rows = [r for r in result["rows"] if r["state"] == "received"][:20]
+    rows = [r for r in result["rows"] if r["state"] == "received"]
     answer = [
         f"「{skill['title']}」{week} 至 {end}，匹配 {result['total']} 封，可用于本次分析 {len(rows)} 封。"
     ]
     if keyword:
         answer.append(f"范围为当前收件箱中主题包含「{keyword}」的邮件。")
     if result["partial"] or result["pending"]:
-        answer.append("仅展示本次已核对的部分材料。如需持续跟进，可在简报中新建持续任务。")
+        answer.append(f"已核对 {result['scanned']} 封，仍有未核实的材料。如需持续跟进，可在简报中新建持续任务。")
     points = []
     if rows and kind != "cleanup" and not offline and reports.client.available():
         try:
@@ -207,6 +217,8 @@ def _analyze(skill, week, request, offline):
     if rows and not points:
         if kind != "cleanup":
             answer.append("以下为本机节选，尚未进行 AI 分析。")
+        if len(rows) > 8:
+            answer.append(f"以下仅展示前 8 封，另有 {len(rows) - 8} 封未展示。")
         for row in rows[:8]:
             parts = [row["subject"], row["excerpt"][:120]]
             parts.extend(f["name"] for f in row["files"] if f.get("name"))
@@ -269,13 +281,58 @@ def _automatic_candidate(q):
     return not tools_unavailable()
 
 
+def _report_count(when, label):
+    # Count inbox messages independently of the search page and report deduplication.
+    week = _week(when)
+    end = week + timedelta(days=6)
+    with db.conn() as c:
+        total, specific = c.execute(
+            f"""SELECT count(*), count(CASE WHEN instr(subject, ?) > 0 THEN 1 END)
+                FROM emails WHERE {workiq.WHERE} AND instr(subject, '周报') > 0""",
+            (label, str(week), str(end)),
+        ).fetchone()
+    answer = f"{week} 至 {end}，当前已同步收件箱中，主题含「周报」的有 {total} 封。"
+    if label:
+        answer += f"其中主题同时含「{label}」的有 {specific} 封。"
+    return answer + "这里按邮件计数，补交和重复提交尚未合并，未核对附件内容。", None
+
+
 def _route(payload):
     q = payload.question.strip().rstrip("。？?!！").strip()
     ref = payload.skill_ref
     if not q or len(q) > 1200:
         return ("请用 1 到 1200 个字说明要分析的内容。", None) if ref else None
-    if payload.search_mode or payload.search_action or payload.alert_context:
+    if payload.search_action or payload.alert_context:
         return (SCOPE, None) if ref else None
+    compact = re.sub(r"\s+", "", q)
+    count = REPORT_COUNT.fullmatch(compact) if not ref else None
+    report = REPORT_REQUEST.fullmatch(compact) if not ref else None
+    scoped = payload.email_ids is not None or payload.mail_context or payload.attachments or payload.images
+    if payload.search_mode:
+        # The composer inherits search mode after a result. Only a fresh, explicit
+        # weekly task may leave it. A search-bar handoff has no preceding run.
+        if ref or not (payload.search_run_id and payload.conversation_id):
+            return (SCOPE, None) if ref else None
+        challenge = re.fullmatch(rf"({RELATIVE_WEEK})?(?:应该|肯定)?不[只止]\d+封(?:的|吧|邮件)?", compact)
+        if not (count or report or challenge):
+            return None
+        from .. import assistant_search
+
+        try:
+            run = assistant_search.get(payload.search_run_id, payload.conversation_id)
+        except ValueError:
+            return "上一次检索已失效，请新建对话后重试。", None
+        if run["status"] != "complete":
+            return None
+        if challenge:
+            prior = REPORT_REQUEST.fullmatch(
+                re.sub(r"\s+", "", run.get("root_question", "")).rstrip("。？?!！")
+            )
+            if not prior or run.get("adjustment") or scoped:
+                return None
+            return _report_count(challenge[1] or prior["week"], prior["report"][:2])
+    if count:
+        return None if scoped else _report_count(count["week"], count["before"] or count["after"])
     if not ref and mail_assistant._direct_answer(q):
         return None
     payload = assistant_context.skill_scope(payload)
@@ -294,6 +351,13 @@ def _route(payload):
     previous = _last(payload.conversation_id)
     catalog = skills.listing(summaries=True)
     enabled = [s for s in catalog if s["enabled"]]
+    if report:
+        # Do not send a search follow-up to arbitrary installed instructions.
+        weekly = next((s for s in catalog if s["name"] == skills.WEEKLY and s["base"] == "native"), None)
+        if weekly:
+            return _invoke(payload, compact, weekly, {}) if weekly["enabled"] else (STALE, None)
+        if payload.search_mode:
+            return "当前邮箱尚未安装「营销周报智能分析」。请在「技能」页导入并启用后再生成周报。", None
     if re.fullmatch(
         r"(?:小邮[，, ]*)?(?:你|我|现在|当前|查看|列出|看看|显示|帮我看看|已安装的|安装的)*(?:有|能用|已安装|安装了|支持|可用的)*(?:哪些|什么|多少|所有|全部|我的)?(?:可用的?|已安装的?)?技能(?:列表|呢|有哪些)?",
         q,
@@ -554,5 +618,7 @@ def stream(reply):
         *(dict(type="artifact", artifact=a) for a in reply["artifacts"]),
         dict(type="done", auto_filter=False),
     ]
+    if any(a.get("kind") == "skill_chat" and a.get("run_id") for a in reply["artifacts"]):
+        events.insert(1, dict(type="status", intent="mailbox", email_ids=None, message="正在核对当前收件箱"))
     for item in events:
         yield json.dumps(item, ensure_ascii=False) + "\n"

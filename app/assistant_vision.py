@@ -117,6 +117,8 @@ def ask_stream(question, history, email_ids, images, materials=None):
     citations = [{'id': e['id'], 'subject': e.get('subject') or '（无主题）',
                   'from_addr': e.get('from_addr') or '', 'date': e.get('date') or ''} for e in sources]
     yield 'sources', citations
+    if notice := assistant._selection_notice(email_ids, sources):
+        yield 'delta', notice
     from . import assistant_documents
     from . import assistant_mail_context
     automatic = any(item.get('_auto_mail') for item in materials)

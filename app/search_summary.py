@@ -11,7 +11,7 @@ BATCH_SIZE = 12
 MERGE_SIZE = 8
 
 
-def summarize(question, scope):
+def summarize(question, scope, *, selected_ids=None):
     from .mail_assistant import _assistant_request_limits, validated_citations
 
     if question in {'重新总结','Retry summary'}:
@@ -58,7 +58,11 @@ def summarize(question, scope):
     # before waiting on a model, so concurrent sync can checkpoint normally.
     with SpooledTemporaryFile(max_size=1024*1024, mode='w+t', encoding='utf-8') as rows:
         with db.conn() as con:
-            condition, args = assistant_search.mailbox_condition(scope['criteria'], scope.get('exclude_ids', []), con)
+            if selected_ids is None:
+                condition, args = assistant_search.mailbox_condition(scope['criteria'], scope.get('exclude_ids', []), con)
+            else:
+                condition = 'remote_missing=0 AND id IN (SELECT value FROM json_each(?))'
+                args = [json.dumps(selected_ids)]
             for row in con.execute(f"""SELECT id,substr(subject,1,240) AS subject,from_addr,date,
                     substr(coalesce(nullif(body_text,''),nullif(summary,''),snippet,''),1,1100) AS excerpt
                     FROM emails WHERE {condition} ORDER BY id""", args):
@@ -106,10 +110,12 @@ def summarize(question, scope):
             f"- {sample} [email_id:{row['id']}]" for sample,row in samples.items())
     elif not total:
         answer = '当前条件下没有可总结的已同步邮件。'
-    coverage = f'当前筛选共 {total} 封，已读取 {read} 封的主题及可用的正文或摘要节选。'
+    label = f'当前筛选共 {total} 封' if selected_ids is None else f'所选 {len(set(selected_ids))} 封'
+    coverage = f'{label}，已读取 {read} 封的主题及可用的正文或摘要节选，未读取附件内容。'
     if failed and modeled:
         coverage += f'模型已处理其中 {modeled} 封。'
-    yield 'search', {**scope, 'root_question':scope.get('root_question') or question, 'total_matches':total,
+    if selected_ids is None:
+        yield 'search', {**scope, 'root_question':scope.get('root_question') or question, 'total_matches':total,
                      'presentation':'summary','summary_question':question,'summary_retry':failed, 'source_ids':[r['id'] for r in refs]}
     yield 'sources', refs
     yield 'delta', coverage + '\n\n' + answer

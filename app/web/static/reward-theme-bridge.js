@@ -101,8 +101,9 @@
   }
   let css='';
   for (const sheet of document.styleSheets) {
-    // File type colors have their own light/dark and monochrome palettes.
-    if (!sheet.href?.includes('/static/') || /(?:attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
+    // Skills use adaptive tokens directly. Replaying the transparent button reset
+    // as !important can erase a var()-based background shorthand in WebKit.
+    if (!sheet.href?.includes('/static/') || /(?:skills|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
     try { css+=bridge(sheet.cssRules); } catch (_) { /* A non-local stylesheet is outside the workspace. */ }
   }
   const style=document.createElement('style');

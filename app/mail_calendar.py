@@ -10,19 +10,20 @@ import sys
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from email import policy
 from email.parser import BytesParser
+from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from . import db, productivity, config
 
 
-def parse_ics(text):
+def parse_ics(text, *, limit=30):
     if len(text) > 500000:
         raise ValueError("日历文件过大")
     text = re.sub(r"\r?\n[ \t]", "", text)
     items = []
     for block in re.findall(r"BEGIN:VEVENT\s*\n(.*?)END:VEVENT", text, re.S | re.I)[
-        :30
+        :limit
     ]:
         event = {}
         for line in block.splitlines():
@@ -419,92 +420,104 @@ def delete_custom_event(event_id: int) -> bool:
         return cur.rowcount > 0
 
 
+@lru_cache(maxsize=128)
+def _invitation_events(path, mtime_ns, size, inode):
+    """Cache parsed local invitations only. A changed raw message gets a new key."""
+    with path.open("rb") as stream:
+        raw_message = stream.read(20 * 1024 * 1024 + 1)
+    if len(raw_message) != size:
+        return ()
+    message = BytesParser(policy=policy.default).parsebytes(raw_message)
+    events = []
+    for part in message.walk():
+        if part.get_content_type() != "text/calendar" and not str(part.get_filename() or "").lower().endswith(".ics"):
+            continue
+        raw = part.get_payload(decode=True) or b""
+        if not raw or len(raw) > 500000:
+            continue
+        try:
+            events.extend(parse_ics(raw.decode(part.get_content_charset() or "utf-8", errors="replace"), limit=None))
+        except (ValueError, LookupError):
+            continue
+    return tuple(events)
+
+
 def _collect_ics_timeline_items(c: sqlite3.Connection, start_d: date, end_d: date) -> list[dict]:
     rows = _safe_rows(
         c,
         "SELECT id, subject, from_name, from_addr, date, raw_path FROM emails "
         "WHERE remote_missing=0 AND status='inbox' AND (verdict='clean' OR feedback='fp') "
         "AND (lower(attachments) LIKE '%.ics%' OR lower(attachments) LIKE '%text/calendar%') "
-        "ORDER BY id DESC LIMIT 40",
+        "ORDER BY id DESC",
     )
     items = []
     seen_keys: set[tuple[str, str]] = set()
     for row in rows:
         path = Path(row.get("raw_path") or "")
-        if not path.is_file() or path.stat().st_size > 20 * 1024 * 1024:
-            continue
         try:
-            message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
+            info = path.stat()
+            if not path.is_file() or info.st_size > 20 * 1024 * 1024:
+                continue
+            events = _invitation_events(path.resolve(), info.st_mtime_ns, info.st_size, info.st_ino)
         except Exception:
             continue
-        for part in message.walk():
-            if part.get_content_type() != "text/calendar" and not str(part.get_filename() or "").lower().endswith(".ics"):
+        for ev in events:
+            st = _parse_ics_dt(
+                ev.get("dtstart"),
+                ev.get("dtstart_value"),
+                ev.get("dtstart_tzid"),
+            )
+            if not st:
                 continue
-            raw = part.get_payload(decode=True) or b""
-            if not raw or len(raw) > 500000:
+            ev_date = date.fromisoformat(st["date"])
+            en = _parse_ics_dt(
+                ev.get("dtend"),
+                ev.get("dtend_value"),
+                ev.get("dtend_tzid") or ev.get("dtstart_tzid"),
+            )
+            if st["all_day"]:
+                ev_end_d = ev_date
+                if en and en.get("date"):
+                    en_d = date.fromisoformat(en["date"])
+                    if en["all_day"]:
+                        if en_d > ev_date:
+                            ev_end_d = en_d - timedelta(days=1)
+                    elif en_d >= ev_date:
+                        ev_end_d = en_d
+                end_iso = ev_end_d.isoformat()
+                end_time = ""
+            else:
+                end_dt = (en or {}).get("_dt") or (st["_dt"] + timedelta(hours=1))
+                if end_dt <= st["_dt"]:
+                    end_dt = st["_dt"] + timedelta(hours=1)
+                ev_end_d = end_dt.date()
+                end_iso = end_dt.isoformat(timespec="minutes")
+                end_time = end_dt.strftime("%H:%M")
+            if ev_end_d < start_d or ev_date > end_d:
                 continue
-            try:
-                parsed = parse_ics(raw.decode(part.get_content_charset() or "utf-8", errors="replace"))
-            except ValueError:
+            dedupe_key = (str(ev.get("uid") or ev.get("title") or ""), st["iso"])
+            if dedupe_key in seen_keys:
                 continue
-            for ev in parsed:
-                st = _parse_ics_dt(
-                    ev.get("dtstart"),
-                    ev.get("dtstart_value"),
-                    ev.get("dtstart_tzid"),
-                )
-                if not st:
-                    continue
-                ev_date = date.fromisoformat(st["date"])
-                en = _parse_ics_dt(
-                    ev.get("dtend"),
-                    ev.get("dtend_value"),
-                    ev.get("dtend_tzid") or ev.get("dtstart_tzid"),
-                )
-                if st["all_day"]:
-                    ev_end_d = ev_date
-                    if en and en.get("date"):
-                        en_d = date.fromisoformat(en["date"])
-                        if en["all_day"]:
-                            if en_d > ev_date:
-                                ev_end_d = en_d - timedelta(days=1)
-                        elif en_d >= ev_date:
-                            ev_end_d = en_d
-                    end_iso = ev_end_d.isoformat()
-                    end_time = ""
-                else:
-                    end_dt = (en or {}).get("_dt") or (st["_dt"] + timedelta(hours=1))
-                    if end_dt <= st["_dt"]:
-                        end_dt = st["_dt"] + timedelta(hours=1)
-                    ev_end_d = end_dt.date()
-                    end_iso = end_dt.isoformat(timespec="minutes")
-                    end_time = end_dt.strftime("%H:%M")
-
-                if ev_end_d < start_d or ev_date > end_d:
-                    continue
-                dedupe_key = (str(ev.get("uid") or ev.get("title") or ""), st["iso"])
-                if dedupe_key in seen_keys:
-                    continue
-                seen_keys.add(dedupe_key)
-                items.append({
-                    "item_id": f"ics:{row['id']}:{len(items)}",
-                    "kind": "ics",
-                    "kind_label": "会议邀请",
-                    "title": ev.get("title") or row.get("subject") or "会议",
-                    "date": st["date"],
-                    "start_time": st["time"],
-                    "end_time": end_time,
-                    "start_at": st["iso"],
-                    "end_at": end_iso,
-                    "all_day": st["all_day"],
-                    "location": (ev.get("location") or "").strip(),
-                    "description": (ev.get("description") or "").strip()[:400],
-                    "status": "scheduled",
-                    "overdue": False,
-                    "email_id": int(row["id"]),
-                    "source_label": row.get("from_name") or row.get("from_addr") or row.get("subject") or "",
-                    "ics_uid": ev.get("uid") or "",
-                })
+            seen_keys.add(dedupe_key)
+            items.append({
+                "item_id": f"ics:{row['id']}:{len(items)}",
+                "kind": "ics",
+                "kind_label": "会议邀请",
+                "title": ev.get("title") or row.get("subject") or "会议",
+                "date": st["date"],
+                "start_time": st["time"],
+                "end_time": end_time,
+                "start_at": st["iso"],
+                "end_at": end_iso,
+                "all_day": st["all_day"],
+                "location": (ev.get("location") or "").strip(),
+                "description": (ev.get("description") or "").strip()[:400],
+                "status": "scheduled",
+                "overdue": False,
+                "email_id": int(row["id"]),
+                "source_label": row.get("from_name") or row.get("from_addr") or row.get("subject") or "",
+                "ics_uid": ev.get("uid") or "",
+            })
     return items
 
 
@@ -588,7 +601,9 @@ def timeline(
         todo_rows = _safe_rows(
             c,
             "SELECT t.id, t.email_id, t.title, t.deadline, t.remind_at, t.status, e.subject AS email_subject "
-            "FROM todos t LEFT JOIN emails e ON e.id=t.email_id ORDER BY t.id DESC LIMIT 500",
+            "FROM todos t LEFT JOIN emails e ON e.id=t.email_id "
+            "WHERE (? OR t.status IS NOT 'done') AND (coalesce(t.deadline,'')<>'' OR coalesce(t.remind_at,'')<>'') "
+            "ORDER BY t.id DESC", (int(include_done),),
         )
         for row in todo_rows:
             if row.get("status") == "done" and not include_done:
@@ -648,7 +663,7 @@ def timeline(
             c,
             "SELECT f.sent_id, f.at, f.state, s.subject, s.to_addr "
             "FROM sent_followups f JOIN sent_messages s ON s.id=f.sent_id "
-            "WHERE f.state='scheduled' ORDER BY f.at ASC LIMIT 200",
+            "WHERE f.state='scheduled' ORDER BY f.at ASC",
         )
         for row in followup_rows:
             parsed = _parse_local_dt(row.get("at"))
@@ -688,7 +703,7 @@ def timeline(
             "SELECT * FROM calendar_events WHERE (start_at >= ?1 OR "
             "CASE WHEN all_day OR length(start_at)=10 THEN date(end_at) >= ?1 "
             "ELSE datetime(end_at) > datetime(?1) END) AND start_at < ?2 "
-            "ORDER BY start_at ASC, id ASC LIMIT 300",
+            "ORDER BY start_at ASC, id ASC",
             (start_d.isoformat(), (end_d + timedelta(days=1)).isoformat()),
         )
         for row in custom_rows:

@@ -21,11 +21,9 @@ def _snippet(body_html, limit=140):
 
 
 def _waiting_days(sent_at):
-    try:
-        sent_dt = datetime.fromisoformat(sent_at or "")
-        return max(0, (datetime.now().date() - sent_dt.date()).days)
-    except (ValueError, TypeError):
-        return 0
+    from .mail_time import local_day
+    sent_day = local_day(sent_at)
+    return max(0, (datetime.now().date() - sent_day).days) if sent_day else 0
 
 
 def initialize(c):
@@ -79,7 +77,7 @@ def items(*, refresh_state=True):
                 "r.subject AS reply_subject,r.date AS reply_date,r.from_addr AS reply_from "
                 "FROM sent_followups f JOIN sent_messages s ON s.id=f.sent_id "
                 "LEFT JOIN emails r ON r.id=f.reply_id "
-                "ORDER BY f.created_at DESC LIMIT 200"
+                "ORDER BY f.created_at DESC"
             )
         ]
     for item in rows:

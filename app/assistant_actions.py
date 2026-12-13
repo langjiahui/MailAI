@@ -120,19 +120,24 @@ def detect_proposal(question: str, email_ids: list[int] | None = None) -> dict |
 
     if _MARK_READ_TRIGGER.search(question):
         if ids:
-            targets = ids[:_MAX_MARK_READ]
+            targets = list(dict.fromkeys(ids))[:_MAX_MARK_READ + 1]
         elif email_ids is None and re.fullmatch(
                 r"(?:请|帮我|把|将|收件箱(?:里|中|的)?)*(?:全部|所有)(?:的)?(?:未读)?(?:邮件)?(?:都)?(?:标记|标为|设为|设置为)?(?:为)?已读[！。!]?", question):
             with db.conn() as c:
                 targets = [r[0] for r in c.execute(
                     "SELECT id FROM emails WHERE remote_missing=0 AND is_read=0 "
-                    "AND status='inbox' ORDER BY date DESC LIMIT ?", (_MAX_MARK_READ,))]
+                    "AND status='inbox' ORDER BY date DESC,id DESC LIMIT ?", (_MAX_MARK_READ + 1,))]
         else:
             targets = ids[:_MAX_MARK_READ]
         if not targets:
             return None
+        limited = len(targets) > _MAX_MARK_READ
+        targets = targets[:_MAX_MARK_READ]
+        summary = f"将 {len(targets)} 封邮件标记为已读"
+        if limited:
+            summary += "（本次仅处理前一批，仍有其他邮件）"
         return {"type": "mark_read",
-                "summary": f"将 {len(targets)} 封邮件标记为已读",
+                "summary": summary,
                 "params": {"email_ids": targets}, "requires_confirmation": True}
 
     if _REPLY_TRIGGER.search(question) and ids:

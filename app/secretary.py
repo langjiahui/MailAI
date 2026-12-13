@@ -22,7 +22,7 @@ def question_sources(question):
 def briefing(focus='execution'):
     if focus not in ('execution', 'decision'):
         raise ValueError('不支持的简报视角')
-    candidates = db.list_emails(status='inbox', days=7, limit=301)
+    candidates = db.list_emails(status='inbox', days=7, limit=-1, briefing=True)
     emails = candidates[:300]
     todos = db.list_todos(include_done=False)
     todo_sources = {item.get('email_id') for item in db.list_todos(include_done=True)}
@@ -101,7 +101,8 @@ def briefing(focus='execution'):
             break
     # Zero-cost local SQL/metadata opportunity clues: only invoke Harness when clicked.
     opportunities = []
-    att_count = sum(1 for r in emails if r.get('attachments') and not mail_assistant.needs_risk_attention(r))
+    eligible = [r for r in candidates if not mail_assistant.needs_risk_attention(r)]
+    att_count = sum(1 for r in eligible if r.get('attachments'))
     if att_count >= 2:
         opportunities.append(dict(
             kind='attachments',
@@ -110,9 +111,8 @@ def briefing(focus='execution'):
             prompt='把最近7天收件箱里带附件的邮件和关键附件内容汇总成一张表格，标出需要我跟进的事项',
         ))
     notice_count = sum(
-        1 for r in emails
-        if not r.get('is_read') and not mail_assistant.needs_risk_attention(r)
-        and (str(r.get('category') or '') in {'订阅推送', '系统通知'} or str(r.get('priority') or '') == '低')
+        1 for r in eligible if not r.get('is_read')
+        and (r.get('category') in {'订阅推送', '系统通知'} or r.get('is_automated'))
     )
     if notice_count >= 2:
         opportunities.append(dict(
@@ -121,7 +121,7 @@ def briefing(focus='execution'):
             action='批量整理',
             prompt='把最近7天收件箱里未读的系统通知和订阅推送邮件整理出来，帮我生成批量标已读确认卡，并起草一条自动分流规则',
         ))
-    unread_count = sum(1 for r in emails if not r.get('is_read') and not mail_assistant.needs_risk_attention(r))
+    unread_count = sum(1 for r in eligible if not r.get('is_read'))
     if unread_count >= 3 and not any(o['kind'] == 'cleanup' for o in opportunities):
         opportunities.append(dict(
             kind='unread',
@@ -134,7 +134,7 @@ def briefing(focus='execution'):
                 next_steps=next_steps,
                 opportunities=opportunities[:3],
                 days=7, scanned=len(emails), truncated=len(candidates)>300,
-                scope='邮件线索来自近 7 天收件箱（最多 300 封）；今天先做按任务日期和提醒筛选，不按邮件新旧。',
+                scope=f'近 7 天收件箱共 {len(candidates)} 封可用邮件，协作与风险线索核对最新 {len(emails)} 封。统计已排除风险邮件，今天先做按任务日期和提醒筛选。',
                 note='协作线索来自主题与摘要，不代表尚未回复、本人负责或尚未完成；请核对原邮件。',
                 groups=[dict(key=key, title=title, count=len(groups[key]), items=groups[key][:8]) for key, title in (
                     ('tasks', '今天先做'), ('waiting', '等待反馈'), ('attention', '待你确认'), ('safety', '先核实再行动'), ('history', '历史待整理'))])

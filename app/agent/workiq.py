@@ -84,9 +84,17 @@ def matches(question, enabled):
         question,
     ):
         return []
+    # This skill only counts a whole inbox over a period. Leave qualified
+    # searches to the mailbox parser so topic and unread filters survive.
+    stats = re.sub(r"^(?:请|帮我|统计|看看|查询|一下|我|(?:最近|近)\d+天|过去\d+天|今天|今日|昨天|本周|上周|这周|本月|上月|上个月|这个月|\d{4}-\d{2}-\d{2}|的|收件箱里)+", "", question)
+    general_stats = re.fullmatch(
+        r"(?:谁(?:给我|向我)?(?:发|寄)的?(?:邮件|来信|信)最多|(?:一共|总共)?收(?:到|了|到了)?多少封?邮件|"
+        r"(?:收信量|收件量|未读比例|收件箱统计|邮件量趋势)(?:和未读比例)?)(?:是多少|如何|呢)?[？?。]?", stats
+    )
     return [
         s
         for s in enabled
+        if s["name"] != STATS or general_stats
         if s["base"] == "workiq" and s["name"] in INTENTS and re.search(INTENTS[s["name"]], question)
     ]
 

@@ -482,8 +482,9 @@ def _build_mail_context(sources: list[dict], question: str, *, search_mode: bool
 def _qualified_rows(question, rows):
     window = _date_window(question)
     if window:
-        start, end = map(str, window)
-        rows = [e for e in rows if start <= str(e.get('date') or '')[:10] < end]
+        from .mail_time import local_day
+        start, end = window
+        rows = [e for e in rows if (day := local_day(e.get('date') or e.get('created_at'))) and start <= day < end]
     if any(word in question for word in ('高风险', '钓鱼')):
         rows = [e for e in rows if risk_alert_level(e) == 'high']
     elif any(word in question for word in ('风险', '危险', '可疑')):
@@ -494,7 +495,9 @@ def _qualified_rows(question, rows):
 
 
 def retrieve(question: str, limit: int = 20) -> list[dict]:
-    explicit_ids = re.findall(r"(?:\[email_id:|邮件\s*#?|第\s*|#)(\d+)(?:\]|\s*封)?", question)
+    # Direct lookup callers also use the legacy numeric mail reference.
+    # Chat resolves ordinals against its displayed sources before retrieval.
+    explicit_ids = re.findall(r"(?:\[email_id:|邮件\s*#?|第\s*|#)(\d{1,18})(?!\d)(?:\]|\s*封)?", question)
     if explicit_ids:
         return [row for email_id in dict.fromkeys(explicit_ids)
                 if (row := db.get_email(int(email_id))) and not row.get('remote_missing')][:limit]
@@ -712,8 +715,10 @@ def validated_citations(answer, sources):
 
 def _empty_answer(question: str) -> str:
     from . import assistant_context
+    if assistant_context._ordinal(assistant_context.normalized(question)) is not None:
+        return '无法确认这个序号对应的邮件，请刷新检索结果或直接打开那封邮件后再问。'
     if (assistant_context.is_bare_followup(question) or assistant_context.references_open(question)
-            or assistant_context.references_group(question) or re.search(r'第[一二三四五六七八九十\d]+封', question)):
+            or assistant_context.references_group(question)):
         return '你想整理哪封邮件？可以先打开一封邮件，或先让我查找一组邮件，再继续总结、梳理待办。'
     topic = re.sub(r"[？?。！!]", "", question).strip()
     return (f"我查了当前邮箱里已同步的邮件，暂时没找到与“{topic[:40]}”匹配的内容。"
@@ -780,7 +785,9 @@ def _fallback_stream_chunks(text: str):
 
 def _sources(question, email_ids):
     if email_ids is None:
-        from . import secretary
+        from . import assistant_context, secretary
+        if assistant_context._ordinal(assistant_context.normalized(question)) is not None:
+            return []
         work_sources = secretary.question_sources(question)
         if work_sources is not None:
             return work_sources
@@ -806,8 +813,8 @@ def _sources(question, email_ids):
             except Exception:
                 log.exception("语义检索失败，回退纯关键词结果")
         return rows[:20]
-    rows = [row for i in dict.fromkeys(email_ids) if (row := db.get_email(i)) and not row.get('remote_missing')]
-    return rows[:20]
+    from .assistant_context import _valid_ids
+    return [row for i in _valid_ids(email_ids)[:20] if (row := db.get_email(i)) and not row.get('remote_missing')]
 
 
 def _ai_search_plan(question, history=None):
@@ -869,6 +876,27 @@ def _ai_search_plan(question, history=None):
         return None
 
 
+def _topic_count_query(query):
+    """Recognize a simple topic count without interpreting arbitrary prose as an exact filter."""
+    query = re.sub(r'^收件箱里(今天|今日|昨天|本周|这周|上周|本月|上月)', r'\1收件箱里', query)
+    match = re.fullmatch(
+        r'(?:请问|帮我查一下)?(?P<when>今天|今日|昨天|本周|这周|上周|本月|上月|(?:最近|近|过去)\d+天)?'
+        r'(?:的)?(?P<inbox>收件箱(?:里|中|的)?)?(?:一共|总共|还)?'
+        r'(?:(?:有|收到|收了)?(?:多少|几)封(?P<before>[\w-]{1,32})邮件|'
+        r'(?P<after>[\w-]{1,32})邮件(?:一共|总共|共)?(?:有|收到|收了)?(?:多少|几)封)[？?。]?', query)
+    if not match:
+        return ''
+    topic = (match['before'] or match['after']).removesuffix('的')
+    if topic == '未读':
+        inbox = match['inbox'] or re.search(r'收了|收到', query)
+        return ' '.join(filter(None, [match['when'], 'in:inbox' if inbox else '', '未读']))
+    if topic in {'收件箱', '收件箱里', '收件箱中'}:
+        return ' '.join(filter(None, [match['when'], 'in:inbox']))
+    if not topic or re.search(r'相关|有关|附件|发来|发给|收到|排除|不含|包含|来自|或者|主题|未读|已读|所有|重要|优先级|紧急|风险|可疑|钓鱼|危险|发的|发过|已发送|草稿|隔离|垃圾|删除', topic):
+        return ''
+    return ' '.join(filter(None, [match['when'], 'in:inbox' if match['inbox'] or re.search('收了|收到', query) else '', topic]))
+
+
 def _search_result(question, history=None, search_context=None):
     """Explicit AI search: soft recall inside validated, hard mail filters."""
     from . import assistant_search, semantic
@@ -879,7 +907,8 @@ def _search_result(question, history=None, search_context=None):
     refinement = bool(search_context and search_context.get('action'))
     agg_kind = '' if refinement else aggregation_kind(question)
     ranking_mode = bool(agg_kind)
-    parse_target = query
+    topic_query = _topic_count_query(query) if not (refinement or ranking_mode) else ''
+    parse_target = topic_query or query
     if ranking_mode:
         stripped = re.sub(
             r'(?:按(?:发件人|天|日|日期|ai分类|分类)(?:统计|汇总|排行|排名|分布|分组|看看|看下)|'
@@ -891,7 +920,11 @@ def _search_result(question, history=None, search_context=None):
             r'(?:发|寄)(?:邮件|信件|来信)?最多的是谁|哪个?发件人(?:最多|发的最多|发得最多)|top\s*senders?|by\s*(?:day|category))',
             '', query, flags=re.I,
         ).strip(' ，,。！？?!：:的里中内')
-        if stripped in {'邮件', '信件', '来信', '收件', '里', '中'}:
+        stripped = re.sub(r'^(?:请)?(?:帮我|给我)?(?:看一下|看看|统计一下)?', '', stripped)
+        stripped = re.sub(r'^(今天|今日|昨天|本周|这周|上周|本月|上月|(?:最近|近|过去)\d+天)的?', r'\1 ', stripped)
+        stripped = re.sub(r'(^|\s)收件箱(?:里|中|的)?', r'\1in:inbox ', stripped)
+        stripped = re.sub(r'(^|\s)(未读|有附件)(?:的)?', r'\1\2 ', stripped).strip()
+        if stripped in {'邮件', '信件', '来信', '收件', '里', '中', '一下'}:
             stripped = ''
         parse_target = stripped
     previous = search_context if refinement else {}
@@ -920,6 +953,13 @@ def _search_result(question, history=None, search_context=None):
         return {'sources':[], 'snapshot':snapshot,
                 'answer':'请先明确要查的那位发件人或收件人，例如“查找方君发的邮件”。'}
     local = parsed['criteria']
+    if ranking_mode and local.get('terms'):
+        # Keep explicit topic words, including when there is no model configured.
+        words = [re.sub(r'的?(?:邮件|信件|来信)$', '', term) for term in local['terms']]
+        local['terms'] = [word for word in words if word]
+        local['text'] = ' '.join(local['terms'])
+        if re.search(r'给我|收件|收到|来信', question):
+            local.setdefault('mailbox', 'inbox')
     # The shared parser only emits explicit, deterministic restrictions. Keep
     # the same sender/date/etc. when handing a quick search to the assistant,
     # including prefixed commands and natural sender clauses.
@@ -930,7 +970,7 @@ def _search_result(question, history=None, search_context=None):
     if 'source_ids' in previous:
         rows = _sources(question, previous['source_ids'])
         snapshot.update(criteria=effective, source_ids=[row['id'] for row in rows], exclude_ids=previous.get('exclude_ids') or [])
-        return {'sources':rows, 'snapshot':snapshot, 'answer':f'这次检索有 {len(rows)} 封可查看的参考邮件。'}
+        return {'sources':rows, 'snapshot':snapshot, 'answer':f'本次仅列出 {len(rows)} 封候选邮件，未核实全部匹配数量。'}
     if all_accounts or effective.get('mailbox') in {'sent','drafts'}:
         seed = {key:effective[key] for key in assistant_search.FIELDS if effective.get(key)}
         seed.setdefault('mailbox', 'all')
@@ -941,12 +981,16 @@ def _search_result(question, history=None, search_context=None):
             seed['query'] = shlex.join(words)
         snapshot.update(criteria=effective, handoff={'all_accounts':all_accounts, 'criteria':seed})
         if all_accounts:
-            if effective.get('mailbox') == 'inbox' and not effective.get('terms') and (asks_for_count(question) or ranking_mode):
+            if (effective.get('mailbox') == 'inbox' and (not effective.get('terms') or topic_query)
+                    and (asks_for_count(question) or ranking_mode)):
                 summary = assistant_search.all_accounts_inbox_summary(effective)
                 snapshot['account_summary'] = summary
                 detail = '、'.join(f"{item['user']}（{item['count']} 封）" for item in summary['accounts'] if item['count'])
                 answer = (f"所有收件箱共收到 {summary['total']} 封符合条件的已同步邮件：{detail}。"
                           if detail else '所有收件箱当前没有符合条件的已同步邮件。')
+                if summary['unavailable']:
+                    answer = (f"已核对 {len(summary['accounts'])} 个收件箱，匹配 {summary['total']} 封。"
+                              f"另有 {summary['unavailable']} 个收件箱暂时无法读取，尚未核实总数。")
             else:
                 answer = '已整理好搜索条件。打开高级搜索即可查看所有可见账号的匹配邮件。'
         elif effective['mailbox']=='drafts':
@@ -957,6 +1001,8 @@ def _search_result(question, history=None, search_context=None):
     if refinement:
         plan = search_context['criteria']
         criteria = dict(plan)
+    elif ranking_mode or topic_query:
+        plan = criteria = {**hard, 'terms':local.get('terms', []), 'text':local.get('text', '')}
     else:
         # A fresh field search needs no model to guess extra keywords. Mixed
         # queries interpret the remaining prose; conversational refinements keep
@@ -985,19 +1031,23 @@ def _search_result(question, history=None, search_context=None):
     snapshot.update(criteria=logical, exclude_ids=excluded)
     exact = not logical['terms'] and not text and any(
         criteria.get(key) for key in assistant_search.FIELDS)
-    if ranking_mode and not exact:
-        criteria = {key: criteria[key] for key in assistant_search.FIELDS if criteria.get(key)}
-        if not criteria:
-            criteria['mailbox'] = 'inbox' if re.search(r'给我|收件|收到|来信', question) else 'all'
-        logical = {**criteria, 'terms': [], 'text': ''}
-        snapshot['criteria'] = logical
+    # A keyword count uses the same literal filters as the paged result list.
+    # Fuzzy recall is ranked and capped, so its length cannot answer a count.
+    if (not ranking_mode and asks_for_count(question) and plan and plan.get('terms')
+            and not re.search(r'或者|或是|不包含|不含|排除', question)):
+        criteria = logical
+        exact = True
+    if ranking_mode or topic_query or previous.get('literal'):
+        criteria = logical
         exact = True
     if exact:
         with db.conn() as connection:
             connection.execute('BEGIN')
             condition, args = assistant_search.mailbox_condition(criteria, excluded, connection)
             total = connection.execute(f'SELECT COUNT(*) FROM emails WHERE {condition}', args).fetchone()[0]
-            sources, _ = assistant_search.field_results(connection, condition, args)
+            sources, more = assistant_search.field_results(connection, condition, args)
+            if more:
+                snapshot['mail_revision'] = db.mailbox_revision(connection=connection)['revision']
             earliest = assistant_search.sync_boundary_date(connection, criteria.get('mailbox') or 'all')
             if agg_kind == 'sender':
                 ranking = assistant_search.sender_ranking(connection, condition, args)
@@ -1015,11 +1065,15 @@ def _search_result(question, history=None, search_context=None):
             snapshot['ranking'] = ranking or []
             snapshot.update(total_matches=total, source_ids=[row['id'] for row in sources])
             if not ranking:
-                answer = '当前检索范围内没有符合条件的已同步邮件。'
+                answer = (f'当前范围内共 {total} 封已同步邮件，缺少可分组的信息。' if total else
+                          '当前检索范围内没有符合条件的已同步邮件。')
             else:
                 top_text = '、'.join(f"{item['label']}（{item['count']} 封）" for item in ranking[:3])
                 prefix = {'sender': '发件最多的是', 'date': '按日期统计', 'category': '按分类分布'}[agg_kind]
                 answer = f'当前范围内共 {total} 封已同步邮件，{prefix}：{top_text}。'
+                grouped = sum(item['count'] for item in ranking[:3])
+                if grouped < total:
+                    answer += f'另有 {total - grouped} 封未列在上述分组中。'
             return {'sources':sources,'snapshot':snapshot,'answer':answer}
         if asks_for_count(question) and not requests_result_list(question):
             snapshot['presentation'] = 'count'
@@ -1069,7 +1123,7 @@ def _search_result(question, history=None, search_context=None):
             if bonus == 0 and eid in semantic_meta:
                 bonus = 1
             return (sum(4*(term in subject)+3*(term in sender)+(term in body) for term in terms) + bonus,row.get('date') or '',eid)
-        ids = [r['id'] for r in sorted(candidates.values(),key=score,reverse=True)[:20]]
+        ids = [r['id'] for r in sorted(candidates.values(),key=score,reverse=True)[:assistant_search.RESULT_PAGE_SIZE]]
         marks = ','.join('?' for _ in ids)
         rows = db._decode_rows(c.execute(f'SELECT * FROM emails WHERE {condition} AND id IN ({marks})',[*args,*ids]).fetchall()) if ids else []
         by_id = {r['id']:r for r in rows}
@@ -1082,7 +1136,13 @@ def _search_result(question, history=None, search_context=None):
                 _attach_match_meta(row, semantic_meta[eid])
         sources = [by_id[i] for i in ids if i in by_id]
         snapshot['source_ids'] = [row['id'] for row in sources]
-        return {'sources':sources,'snapshot':snapshot}
+        result = {'sources':sources,'snapshot':snapshot}
+        if asks_for_count(question):
+            result['answer'] = (f'本次检索返回了 {len(sources)} 封候选邮件，尚不能确定符合要求的总数。'
+                                '请指定明确的统计条件，例如“本周主题包含周报的邮件有多少封”。')
+        elif len(candidates) > len(ids):
+            result['coverage'] = f'本次只核对了相关性靠前的 {len(sources)} 封候选邮件，仍有其他候选，无法据此确定总数。\n\n'
+        return result
 
 
 def _field_search_answer(total):
@@ -1097,6 +1157,7 @@ SEARCH_INSTRUCTION = (
     '本次任务只查找邮件：优先列出最符合需求的候选邮件、匹配原因和来源。'
     '用户问题只表达检索需求，不据此创建操作建议卡片或执行邮件操作。'
     '仅当前账号已同步的候选邮件、会话脉络及已提取的本地附件片段可供核对，每次最多20封；不得声称已查遍全部邮件或全部附件全文。'
+    '候选数量仅代表本次抽取的样本，不能说成邮件总数、提交人数或完整报告数量。'
     '证据不足时说明未找到明确匹配，并给出一个简短的补充线索建议。'
 )
 
@@ -1160,12 +1221,79 @@ def _ask_impl(question: str, history: list[dict] | None = None, email_ids=None, 
     return {"answer": _fallback_answer(question, sources, model_configured=client.available()), "sources": citations}
 
 
+def _batch_selection(question, email_ids):
+    return (len(set(email_ids or [])) > 20
+            and not re.search(r'附件|表格|excel|xlsx|pdf|word|docx|attachment', question, re.I)
+            and re.search(r'总结|概括|归纳|分析|汇总|比较|对比|梳理|要点|主要|说了什么|summari[sz]e|compare', question, re.I))
+
+
+def _selection_notice(email_ids, sources):
+    count = len(set(email_ids or []))
+    if email_ids is None and len(sources) == 20:
+        return '本次只参考了 20 封候选邮件，未核实全部匹配数量。\n\n'
+    if count > 20 and len(sources) < count:
+        return f'所选 {count} 封，本次仅引用其中 {len(sources)} 封。\n\n'
+    return ''
+
+
+_ALERT_KIND = r'高风险|风险|可疑|钓鱼|重要|高优先级|紧急'
+_ALERT_COUNT = re.compile(
+    r'(?P<when>今天|今日|昨天|本周|上周|本月|(?:最近|近)\d{1,4}天)?的?(?P<box>收件箱[里中的]?)?'
+    rf'(?:(?:一共|总共)?(?:有|收到|收了)?(?:多少|几)封({_ALERT_KIND})的?邮件|'
+    rf'({_ALERT_KIND})的?邮件(?:一共|总共|共)?(?:有|收到|收了)?(?:多少|几)封)'
+)
+
+
+def _attention_count(match):
+    """Use the same review-aware decision as the risk cards, including older hits."""
+    from .mail_time import LOCAL_DAY, MAIL_DATE, local_timestamp
+    kind = match[3] or match[4]
+    priority = kind in ('重要', '高优先级', '紧急')
+    high = kind in ('钓鱼', '高风险')
+    inbox = match['box'] or re.search('收到|收了', match[0])
+    where = ["remote_missing=0", "coalesce(pending_action,'') NOT LIKE 'trash%'",
+             "status='inbox'" if inbox else "status IS NOT 'trash'"]
+    args = []
+    window = _date_window(match['when'] or '')
+    if window:
+        where.extend([f'{LOCAL_DAY}>=?', f'{LOCAL_DAY}<?'])
+        args.extend(map(str, window))
+    if priority:
+        where.append("priority='高'")
+    else:
+        where.append("(feedback='fn' OR verdict IN ('phishing','suspicious') OR score>=35)")
+    total = 0
+    sources = []
+    with db.conn() as con:
+        for raw in con.execute(
+                "SELECT id,subject,from_addr,from_name,date,score,verdict,feedback,reviewed,processing_complete "
+                f"FROM emails WHERE {' AND '.join(where)} ORDER BY {local_timestamp(MAIL_DATE)} DESC,id DESC", args):
+            row = dict(raw)
+            if not priority and (not needs_risk_attention(row) or high and risk_alert_level(row) != 'high'):
+                continue
+            total += 1
+            if len(sources) < 20:
+                sources.append(row)
+    label = '标为高优先级' if priority else '仍需高风险关注' if high else '仍需风险关注'
+    scope = '收件箱' if inbox else '当前邮箱（不含已删除）'
+    answer = f"{match['when'] or ''}{scope}已同步邮件中，{label}的共 {total} 封。"
+    if total > len(sources):
+        answer += f'下方列出最近 {len(sources)} 封。'
+    return {'answer':answer, 'sources':_source_citations(sources)}
+
+
 def _reference_list_reply(question, email_ids):
-    from .assistant_context import requests_result_list
+    from .assistant_context import normalized, requests_result_list
+    if email_ids is None and (match := _ALERT_COUNT.fullmatch(normalized(question))):
+        return _attention_count(match)
+    if email_ids is not None and re.fullmatch(r'(?:这些|这批|所选|选中)(?:的)?(?:邮件)?(?:一共|总共|共)?有?(?:多少|几)封(?:邮件)?[？?。]?', question):
+        from .assistant_context import _valid_ids
+        return {'sources': [], 'answer':f'当前选择中有 {len(_valid_ids(email_ids))} 封可用邮件。'}
     if email_ids is None or not requests_result_list(question):
         return None
     sources = _source_citations(_sources(question, email_ids))
-    return {'sources':sources, 'answer':f'已整理出 {len(sources)} 封参考邮件。' if sources else '这段对话里还没有可列出的参考邮件。'}
+    answer = f'已整理出 {len(sources)} 封参考邮件。' if sources else '这段对话里还没有可列出的参考邮件。'
+    return {'sources':sources, 'answer':_selection_notice(email_ids, sources) or answer}
 
 
 def ask(question: str, history: list[dict] | None = None, email_ids=None, images=None, materials=None, search_mode=False, search_context=None) -> dict:
@@ -1192,13 +1320,20 @@ def ask(question: str, history: list[dict] | None = None, email_ids=None, images
                     'sources':_source_citations(result['sources'], with_preview=True),
                     'search':result['snapshot']}
         task = result['snapshot']['root_question'] + '\n本次要求：' + question if search_context else question
-        return {**_ask_impl(task,history,search_mode=True,source_rows=result['sources']),'search':result['snapshot']}
+        reply = _ask_impl(task,history,search_mode=True,source_rows=result['sources'])
+        return {**reply, 'answer':result.get('coverage','') + reply['answer'], 'search':result['snapshot']}
     proposal = assistant_actions.detect_proposal((question or "").strip(), email_ids)
     if proposal and proposal['type'] == 'fill_attachment_reply':
         return {"answer": DOCUMENT_REPLY_ANSWER, "sources": [], "action": proposal}
     if assistant_actions.requests_document_reply(question):
         return {"answer": _document_reply_scope_answer(email_ids), "sources": []}
+    if not (proposal or images or materials) and _batch_selection(question, email_ids):
+        from .search_summary import summarize
+        events = dict(summarize(question, {}, selected_ids=email_ids))
+        return {'answer':events['delta'], 'sources':events['sources']}
     result = _ask_impl(question, history, email_ids, images, materials)
+    if not (images or materials):
+        result['answer'] = _selection_notice(email_ids, result['sources']) + result['answer']
     if not images and (not materials or any(m.get('_auto_mail') for m in materials)):
         if proposal:
             result["action"] = proposal
@@ -1274,6 +1409,10 @@ def ask_stream(question: str, history: list[dict] | None = None, email_ids=None,
             if chunk:
                 yield "delta", chunk
         return
+    if not (proposal or search_mode or images or materials) and _batch_selection(question, email_ids):
+        from .search_summary import summarize
+        yield from summarize(question, {}, selected_ids=email_ids)
+        return
     yield "status", {"state": "searching", "message": "正在检索相关邮件…",
                      "detail": "正在匹配主题、正文和发件人",
                      "message_en": "Searching relevant mail…",
@@ -1289,6 +1428,10 @@ def ask_stream(question: str, history: list[dict] | None = None, email_ids=None,
     if search_result and (total is not None or 'answer' in search_result):
         yield "delta", search_result.get('answer') or _field_search_answer(total)
         return
+    if not search_mode and (notice := _selection_notice(email_ids, sources)):
+        yield 'delta', notice
+    if search_result and search_result.get('coverage'):
+        yield "delta", search_result['coverage']
     if not sources:
         yield "status", {"state": "composing", "message": "没有找到直接相关的邮件",
                          "detail": "正在整理检索结果和下一步建议",
@@ -1355,7 +1498,7 @@ def ask_stream(question: str, history: list[dict] | None = None, email_ids=None,
         yield "status", {"state": "fallback", "message": fallback_message,
                          "message_en": "The model did not finish; using local mail records…" if model_available
                          else "No model is configured; using local mail records…"}
-        fallback = _ask_impl(task_question,history,search_mode=True,source_rows=sources) if search_mode else ask(question,history,email_ids)
+        fallback = _ask_impl(task_question,history,search_mode=True,source_rows=sources) if search_mode else _ask_impl(question,history,email_ids,source_rows=sources)
         fallback_text = fallback.get("answer") or _fallback_answer(question, sources)
         for chunk in _fallback_stream_chunks(fallback_text):
             yield "delta", chunk

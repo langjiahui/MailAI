@@ -449,11 +449,9 @@ def _mail_command(key, state, text, user, channel):
         return (f'{user}\n已提交后台收取任务，完成后会尝试在这段聊天反馈。你也可以输入“状态”或“最新邮件”。'
                 if result.get('ok') else '未能启动收取，请在 MailAI 检查邮箱连接。')
     if text in ('最新邮件', '查看最新邮件', '未读邮件'):
-        with db.conn() as c:
-            upper = c.execute('SELECT COALESCE(MAX(id),0) FROM emails').fetchone()[0]
-        rows = db.list_emails(status='inbox', days=36500, limit=100 if text == '未读邮件' else 10, list_view=True)
-        if text == '未读邮件':
-            rows = [r for r in rows if not r.get('is_read')][:10]
+        from . import remote_briefing
+        candidates, counts, upper = remote_briefing.mail_window(latest=True, unread_only=text == '未读邮件')
+        rows = candidates[:10]
         _clear_task_view(state)
         state['ids'] = [r['id'] for r in rows]
         state.pop('selected', None)
@@ -466,9 +464,11 @@ def _mail_command(key, state, text, user, channel):
             from datetime import datetime
             state['_phone_checkpoint'] = dict(id=upper, at=datetime.now().isoformat(timespec='seconds'))
         _save_session(key, state)
-        from . import remote_briefing
         synced = remote_briefing.phone_time(db.get_runtime_settings().get('last_sync_success'))
         lines = [f'{user}\n本机邮件 · 最近成功同步：{synced}']
+        if counts['total'] > len(rows) or text == '未读邮件':
+            label = '未读邮件' if text == '未读邮件' else '收件箱'
+            lines.append(f"{label}共 {counts['total']} 封，当前显示 {len(rows)} 封。")
         if rows:
             lines.append(remote_briefing.render_mails(rows, include_summary=False, include_priority=False))
         lines.append('输入“查看第一封”阅读；“查收邮件”收取新邮件。' if rows else '当前列表没有邮件。可先输入“查收邮件”。')

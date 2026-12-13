@@ -49,8 +49,11 @@ def safe_result(value, budget):
         if lists:
             key = max(lists, key=lambda k: len(encode(data[k])))
             data[key] = data[key][:-1]
-            if key == "emails":
+            if key in {"emails", "items", "matches", "messages", "todos", "groups"} and "returned" in data:
                 data["returned"] = len(data[key])
+            if key == "emails" and "offset" in data:
+                data["has_more"] = True
+                data["next_offset"] = data["offset"] + len(data[key]) if data[key] else None
             continue
         fields = [k for k, v in data.items() if isinstance(v, str) and len(v) > 100]
         if not fields:

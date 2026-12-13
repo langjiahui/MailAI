@@ -23,6 +23,39 @@ const {chromium,webkit}=require('playwright');
     const tab=page.locator('#assistant-skills'),chatTab=page.locator('[data-secretary-view=chat]');
     const input=page.locator('#assistant-input');
     const waitList=()=>d.locator('[data-skill=import]').waitFor();
+    async function checkPrimaryButtons(...actions){
+      const samples=await d.evaluate((panel,actions)=>{
+        const root=document.documentElement,original=[root.dataset.theme,root.dataset.rewardTheme];
+        function setTheme(mode,reward){
+          root.dataset.theme=mode;
+          if(reward)root.dataset.rewardTheme=reward;else delete root.dataset.rewardTheme;
+        }
+        const samples=[];
+        try{
+          for(const reward of ['theme_baowu','theme_monochrome','']){
+            for(const mode of ['light','dark']){
+              setTheme(mode,reward);
+              for(const action of actions){
+                const button=panel.querySelector('[data-skill='+action+']');
+                const style=getComputedStyle(button);
+                samples.push({reward,mode,action,ink:style.color,fill:style.backgroundColor});
+              }
+            }
+          }
+        }finally{setTheme(...original);}
+        return samples;
+      },actions);
+      function luminance(rgb){
+        const [r,g,b]=rgb.match(/\d+/g).map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+        return .2126*r+.7152*g+.0722*b;
+      }
+      for(const sample of samples){
+        const {ink,fill}=sample;
+        assert.match(fill,/^rgb\(/,JSON.stringify(sample));
+        const a=luminance(ink),b=luminance(fill);
+        assert((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,JSON.stringify(sample));
+      }
+    }
     const jsonFile=spec=>({name:'mailai.skill.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(spec))});
     const remove=async()=>{await click('menu');await click('remove');await click('confirm');await waitList();};
     async function choose(file,action='import'){
@@ -33,6 +66,7 @@ const {chromium,webkit}=require('playwright');
     async function upload(file,action){
       await choose(file,action);
       await d.locator('[data-skill=install]').waitFor();
+      await checkPrimaryButtons('install');
       assert.equal(await d.locator('img').count(),0);
       await click('install');
       await d.locator('[data-skill=manage]').first().waitFor();
@@ -43,6 +77,7 @@ const {chromium,webkit}=require('playwright');
     assert.equal(await d.evaluate(n=>n.tagName),'SECTION');
     assert.equal(await input.isVisible(),false);
     await d.locator('.skill-empty').waitFor();
+    await checkPrimaryButtons('import','folder');
     await chatTab.click();
     await page.evaluate(async()=>{resetAssistantConversation();await askAssistant('帮我对比上周的供应商报价');});
     await page.waitForFunction(()=>document.querySelector('#assistant-messages').textContent.includes('供应商报价对比'));
@@ -51,6 +86,7 @@ const {chromium,webkit}=require('playwright');
     const getStats=d.locator('[data-skill=get][data-value=email-analytics]');
     assert.equal(await d.locator('[data-skill=get]').count(),3);
     await d.locator('[data-skill=inspect][data-value=email-analytics]').click();
+    await checkPrimaryButtons('get');
     assert.match(await d.locator('.skill-origin a').first().getAttribute('href'),/^https:\/\/github.com\/microsoft\/work-iq\/blob\/[0-9a-f]{40}\//);
     assert.match(await d.innerText(),/不读正文/);
     await click('discover');

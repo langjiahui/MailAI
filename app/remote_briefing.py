@@ -1,6 +1,9 @@
 """Read-only phone briefings from the same local evidence as the desktop assistant."""
 from datetime import date, datetime
 from . import db, mail_assistant
+from .mail_time import MAIL_DATE, local_timestamp
+
+_MAIL_TIME = local_timestamp(MAIL_DATE)
 
 
 def phone_time(value):
@@ -20,7 +23,7 @@ def _single_line(value, fallback, limit):
     return ' '.join(str(value or '').split())[:limit] or fallback
 
 
-def mail_window(*, after_id=None, start=None, end=None, upper=None, important_only=False):
+def mail_window(*, after_id=None, start=None, end=None, upper=None, important_only=False, unread_only=False, latest=False):
     """Bounded metadata pages and counts in one SQLite snapshot. ID cursor catches late syncs."""
     with db.conn() as c:
         c.execute('BEGIN')
@@ -30,16 +33,19 @@ def mail_window(*, after_id=None, start=None, end=None, upper=None, important_on
         if after_id is not None:
             clauses.append('id>?'); params.append(after_id)
         if start is not None:
-            clauses.append("datetime(COALESCE(NULLIF(date,''),created_at)) >= datetime(?)")
+            clauses.append(f"{_MAIL_TIME} >= datetime(?)")
             params.append(start)
         if end is not None:
-            clauses.append("datetime(COALESCE(NULLIF(date,''),created_at)) <= datetime(?)")
+            clauses.append(f"{_MAIL_TIME} <= datetime(?)")
             params.append(end)
         if important_only:
             clauses.append("priority='高'")
+        if unread_only:
+            clauses.append("is_read=0")
+        order = f"{_MAIL_TIME} DESC,id DESC" if latest else "id ASC"
         where = ' AND '.join(clauses)
         counts = dict(c.execute(f"SELECT COUNT(*) AS total,COALESCE(SUM(is_read=0),0) AS unread,COALESCE(SUM(priority='高'),0) AS important FROM emails WHERE {where}", params).fetchone())
-        rows = [dict(r) for r in c.execute(f'SELECT id,subject,from_name,from_addr,date,summary,snippet,priority,created_at FROM emails WHERE {where} ORDER BY id ASC LIMIT 11', params)]
+        rows = [dict(r) for r in c.execute(f'SELECT id,subject,from_name,from_addr,date,summary,snippet,priority,created_at FROM emails WHERE {where} ORDER BY {order} LIMIT 11', params)]
     return rows, counts, upper
 
 
@@ -65,11 +71,11 @@ def render_mails(rows, *, include_summary=True, include_priority=True):
 def important():
     # Filter in SQLite; don't load mail bodies or walk the whole inbox in Python.
     with db.conn() as c:
-        rows = c.execute("""SELECT id,subject,from_name,from_addr,date,summary,snippet,priority,verdict,score
+        rows = c.execute(f"""SELECT id,subject,from_name,from_addr,date,summary,snippet,priority,verdict,score
             FROM emails WHERE status='inbox' AND remote_missing=0 AND priority='高'
             AND COALESCE(pending_action,'') NOT LIKE 'trash%'
-            AND datetime(COALESCE(NULLIF(date,''),created_at)) >= datetime('now','localtime','-30 days')
-            ORDER BY date DESC,id DESC LIMIT 11""").fetchall()
+            AND {_MAIL_TIME} >= datetime('now','localtime','-30 days')
+            ORDER BY {_MAIL_TIME} DESC,id DESC LIMIT 11""").fetchall()
     return [dict(row) for row in rows]
 
 

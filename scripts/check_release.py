@@ -101,6 +101,7 @@ TESTS = (
     'test_assistant_harness.py',
     'test_agent_contracts.py',
     'test_skill_release.py',
+    'test_mail_coverage.py',
     'test_agent_tasks.py',
     'test_skill_library.py',
     'test_assistant_routing.py',

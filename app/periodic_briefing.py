@@ -1,7 +1,6 @@
 """周期工作自动简报：聚合收发邮件、待办与发信跟进，生成周报/月报草稿并维护历史记录。"""
 from __future__ import annotations
 
-import email.utils
 import html
 import json
 import logging
@@ -12,6 +11,7 @@ from typing import Any
 
 from . import db, recipient_profiles, work_memory
 from .llm import client as llm_client
+from .mail_time import LOCAL_DAY, local_day as _parse_day, local_timestamp
 
 log = logging.getLogger(__name__)
 
@@ -52,33 +52,6 @@ def _clean_text(raw: str | None, limit: int = 120) -> str:
     if len(text) <= limit:
         return text
     return text[: limit - 1].rstrip() + "…"
-
-
-def _parse_day(value: str | None) -> date | None:
-    raw = str(value or "").strip()
-    if not raw:
-        return None
-    if re.match(r"^\d{4}-\d{2}-\d{2}", raw):
-        try:
-            return date.fromisoformat(raw[:10])
-        except ValueError:
-            pass
-    try:
-        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        if dt.tzinfo is not None:
-            dt = dt.astimezone()
-        return dt.date()
-    except ValueError:
-        pass
-    try:
-        dt = email.utils.parsedate_to_datetime(raw)
-        if dt is not None:
-            if dt.tzinfo is not None:
-                dt = dt.astimezone()
-            return dt.date()
-    except (ValueError, TypeError):
-        pass
-    return None
 
 
 def resolve_window(
@@ -173,34 +146,38 @@ def collect_summary(
     start_d = date.fromisoformat(window["start_date"])
     end_d = date.fromisoformat(window["end_date"])
 
+    bounds = (start_d.isoformat(), end_d.isoformat())
+    sent_day = local_timestamp("coalesce(nullif(sent_at,''),created_at)", day=True)
     with db.conn() as c:
+        c.execute("BEGIN")
         work_ctx_rows = _safe_rows(c, "SELECT email_id, project, role, note FROM work_context")
         ctx_by_email = {int(r["email_id"]): r for r in work_ctx_rows if r.get("email_id")}
 
         email_rows = _safe_rows(
             c,
             "SELECT id, subject, from_addr, from_name, date, created_at, category, priority, "
-            "summary, snippet, is_read, is_starred, is_favorite "
+            "substr(summary,1,1000) AS summary, substr(snippet,1,1000) AS snippet, is_read, is_starred, is_favorite "
             "FROM emails WHERE remote_missing=0 AND status='inbox' AND (verdict='clean' OR feedback='fp') "
-            "ORDER BY id DESC LIMIT 1200",
+            f"AND ({LOCAL_DAY} BETWEEN ? AND ? OR {LOCAL_DAY} IS NULL) ORDER BY id DESC", bounds,
         )
         todo_rows = _safe_rows(
             c,
             "SELECT t.id, t.email_id, t.title, t.deadline, t.status, t.created_at, t.completed_at, "
             "e.subject AS email_subject, e.from_name AS email_from_name, e.from_addr AS email_from "
-            "FROM todos t LEFT JOIN emails e ON e.id=t.email_id ORDER BY t.id DESC LIMIT 600",
+            "FROM todos t LEFT JOIN emails e ON e.id=t.email_id ORDER BY t.id DESC",
         )
         sent_rows = _safe_rows(
             c,
-            "SELECT id, subject, to_addr, cc_addr, sent_at, created_at, reply_to_email_id, body_html "
-            "FROM sent_messages WHERE status='sent' ORDER BY id DESC LIMIT 400",
+            "SELECT id, subject, to_addr, cc_addr, sent_at, created_at, reply_to_email_id, substr(body_html,1,4000) AS body_html "
+            f"FROM sent_messages WHERE status='sent' AND ({sent_day} BETWEEN ? AND ? OR {sent_day} IS NULL) "
+            "ORDER BY id DESC", bounds,
         )
         followup_rows = _safe_rows(
             c,
             "SELECT f.sent_id, f.at, f.state, f.reply_id, f.created_at, "
             "s.subject, s.to_addr, s.sent_at, r.subject AS reply_subject, r.date AS reply_date, r.from_addr AS reply_from "
             "FROM sent_followups f JOIN sent_messages s ON s.id=f.sent_id "
-            "LEFT JOIN emails r ON r.id=f.reply_id ORDER BY f.created_at DESC LIMIT 200",
+            "LEFT JOIN emails r ON r.id=f.reply_id WHERE f.state IN ('scheduled','replied') ORDER BY f.created_at DESC",
         )
 
     in_window_emails: list[dict[str, Any]] = []

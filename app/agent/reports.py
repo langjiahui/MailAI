@@ -19,7 +19,7 @@ FORMAT = """仅依据给出的不完整节选，用中文输出 JSON {"points":[
 
 def _sources(rows):
     data = []
-    for n, row in enumerate(rows[:20], 1):
+    for n, row in enumerate(rows, 1):
         parts = [row["excerpt"], *(f["name"] + " " + f.get("excerpt", "") for f in row["files"])]
         data.append(
             dict(
@@ -27,7 +27,7 @@ def _sources(rows):
                 subject=row["subject"][:120],
                 date=row["date"][:10],
                 sender=row.get("name", "")[:60],
-                excerpt="\n".join(parts)[:700],
+                excerpt="\n".join(part[:700 // len(parts)] for part in parts)[:700],
             )
         )
     return data
@@ -85,6 +85,19 @@ def generate(key, revision):
 
 
 def analyze(kind, rows, template):
+    """Validate references against each batch before combining any findings."""
+    points = []
+    for start in range(0, len(rows), 20):
+        batch = rows[start:start + 20]
+        part = _analyze_batch(kind, batch, template)
+        if len(rows) > 20:
+            for point in part:
+                point["text"] = f"第 {start + 1}–{start + len(batch)} 封 · " + point["text"]
+        points.extend(part)
+    return points
+
+
+def _analyze_batch(kind, rows, template):
     data = _sources(rows)
     if template and template["instructions"]:
         data = dict(analysis_request=template["instructions"], messages=data)
