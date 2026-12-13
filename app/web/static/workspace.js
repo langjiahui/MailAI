@@ -926,7 +926,7 @@ function updateAssistantScopeControl() {
   mailaiBindUI(node, 'textContent', scopeLabel);
   mailaiBindUI(node, "title", () => (`${activeMailAccount()?.user || mailaiText('当前邮箱')} · ${scopeLabel()}`));
   const note = document.getElementById('assistant-scope-note');
-  if (note) mailaiBindUI(note, "textContent", () => (mailaiTemplate`${activeMailAccount()?.user || mailaiText('当前邮箱')} · ${ids?.length ? mailaiTemplate`已固定 ${ids.length} 封邮件` : mode === 'filtered' ? mailaiText('列表中属于本邮箱的邮件') : mailaiText('全部已同步邮件')} · 每次最多分析 20 封`));
+  if (note) mailaiBindUI(note, "textContent", () => (mailaiTemplate`${activeMailAccount()?.user || mailaiText('当前邮箱')} · ${ids?.length ? mailaiTemplate`已固定 ${ids.length} 封邮件` : mode === 'filtered' ? mailaiText('列表中属于本邮箱的邮件') : mailaiText('全部已同步邮件')} · 可缩小参考范围再提问`));
   mailaiBindUI(document.querySelector('#assistant-scope-picker summary'), "@aria-label", () => (mailaiTemplate`参考范围：${scopeLabel()}，点击更改`));
   document.getElementById('assistant-scope-clear').classList.toggle('hidden', mode === 'account');
   document.querySelectorAll('[data-assistant-scope]').forEach(button => {
@@ -1339,7 +1339,7 @@ function initializeWorkspace() {
   document.getElementById('assistant-stop').onclick = () => assistantController?.abort();
   document.getElementById('assistant-retry').onclick = () => {
     document.querySelector('#assistant-messages .assistant-message.bot:last-child')?.remove();
-    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill});
+    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill,taskRef:assistantLastTask});
   };
   document.body.classList.toggle('assistant-floating', localStorage.getItem('mailai-assistant-floating') === 'true');
   initializeAssistantPolish();

@@ -384,3 +384,50 @@
   document.addEventListener('mailai:themechange', applyPreviewTheme);
   document.addEventListener('mailai:reward-themechange', applyPreviewTheme);
 })();
+
+// WebViews can block blob navigation without reporting an error. Desktop
+// bridges resolve the export locally and own the destination picker.
+async function saveMailaiExport({accountId, active, nativeSave, path, name, payload, button, notify = toast}) {
+  if (!accountId || !active() || button?.disabled) return;
+  const desktop = window.pywebview || document.documentElement.classList.contains('desktop-native-window');
+  if (button) setLoading(button,true,mailaiText('正在保存…'));
+  try {
+    if (desktop) {
+      const result = await nativeSave(window.pywebview.api);
+      if (!active()) return;
+      if (result?.canceled) return notify(mailaiText('已取消。'));
+      if (!result?.ok) throw Error();
+      return notify(mailaiText('文件已保存。'),'success');
+    }
+    const headers = {'X-MailAI-Account':accountId};
+    if (payload) headers['Content-Type']='application/json';
+    const response = await fetch(path,{headers,...(payload ? {method:'POST',body:JSON.stringify(payload)} : {})});
+    if (!response.ok) throw Error();
+    const blob = await response.blob();
+    if (!active()) return;
+    const a = document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=name.replace(/[\\/:*?"<>|]/g,'_');
+    document.body.append(a);
+    try { a.click(); } finally { a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
+    notify(mailaiText('已开始下载文件。'));
+  } catch {
+    if (active()) notify(mailaiText('文件未保存，请检查文件名和保存位置后重试。'),'error');
+  } finally {
+    if (button) setLoading(button,false);
+  }
+}
+
+function saveAssistantTable(button,accountId,payload,active,notify) {
+  return saveMailaiExport({accountId,button,payload,active,notify,
+    nativeSave:bridge=>bridge.save_assistant_table(accountId,payload),
+    path:'/api/assistant/export-table',name:payload.title+'.xlsx'});
+}
+
+function saveContactExport(accountId,kind,active,notify) {
+  const full = kind==='full';
+  return saveMailaiExport({accountId,active,notify,
+    nativeSave:bridge=>bridge.save_contacts(accountId,kind),
+    path:full?'/api/mail/contacts/directory/export':'/api/productivity/contacts/export?format='+kind,
+    name:full?'contacts-full.csv':kind==='csv'?'contacts.csv':'contacts.vcf'});
+}

@@ -302,6 +302,8 @@ def _pause(c, name):
                  WHERE state='active' AND json_extract(spec,'$.recipe')=?""",
         (name,),
     )
+    c.execute("""DELETE FROM agent_schedules WHERE task_id IN
+                 (SELECT id FROM agent_tasks WHERE json_extract(spec,'$.recipe')=?)""", (name,))
     c.execute("UPDATE skill_runs SET state='canceled' WHERE name=? AND state='running'", (name,))
 
 
@@ -345,6 +347,10 @@ def recipe(c, spec):
     if not spec.get("recipe"):
         return None
     manifest = check(c, spec["recipe"], spec["recipe_digest"])
+    if (spec.get("schedule") or {}).get("mode") == "native":
+        if spec["recipe"] != WEEKLY or spec["recipe_digest"] != WEEKLY_SHA or manifest["base"] != "native":
+            raise ValueError(STALE)
+        return manifest
     if manifest["base"] != spec["skill"] or manifest["base"] not in BASES:
         raise ValueError(STALE)
     return manifest

@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from ... import assistant_actions, config, db, mail_assistant
-from ...agent import approvals, instruction, skill_chat
+from ...agent import approvals, instruction, reports, skill_chat
 from ..helpers import prepare_assistant_images, prepare_assistant_materials
 from ..schemas import AssistantRequest, DocumentReplyPlanRequest, DocumentReplyPrepareRequest, DocumentReplyValuesRequest
 
@@ -117,9 +117,18 @@ def _materials(payload, images, defer=False):
         raise HTTPException(400, str(exc)) from exc
 
 
+def _report_link(context):
+    # Only resolve() can establish a link after verifying the saved scope. A single
+    # source can also have an automatically prepared mail/attachment context.
+    report_id = context.pop("report_id", None) if context else None
+    return {"report_id": report_id} if report_id else None
+
+
 @router.post("/api/assistant/ask")
 def api_assistant_ask(payload: AssistantRequest):
     from ... import assistant_vision, assistant_attachments, assistant_context
+    if payload.task_ref:
+        raise HTTPException(400, "请从持续任务打开分析")
     reply = skill_chat.respond(payload)
     if reply is not None:
         return reply
@@ -136,11 +145,12 @@ def api_assistant_ask(payload: AssistantRequest):
         db.set_assistant_attachment_refs(conversation_id, [r.model_dump() for r in payload.attachments])
         db.set_assistant_mail_context(conversation_id, mail_context)
         assistant_context.remember_open_email(conversation_id, payload.open_email_id)
-        db.add_assistant_message(conversation_id, "user", assistant_attachments.history_text(assistant_vision.history_text(payload.question, images),materials), images=images)
+        report_meta = _report_link(context)
+        db.add_assistant_message(conversation_id, "user", assistant_attachments.history_text(assistant_vision.history_text(payload.question, images),materials), images=images, harness_meta=report_meta)
         db.set_assistant_alert_context(conversation_id, payload.email_ids if payload.alert_context else [])
         result = mail_assistant.ask(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':materials} if materials else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
         snapshot = result.pop('search',None)
-        message_id = db.add_assistant_message(conversation_id, "assistant", result["answer"], result.get("sources") or [])
+        message_id = db.add_assistant_message(conversation_id, "assistant", result["answer"], result.get("sources") or [], harness_meta=report_meta)
         if snapshot:
             from ... import assistant_search
             run = assistant_search.create(conversation_id,snapshot)
@@ -158,15 +168,26 @@ def api_assistant_ask(payload: AssistantRequest):
 @router.post("/api/assistant/ask-stream")
 def api_assistant_ask_stream(payload: AssistantRequest):
     from ... import assistant_vision, assistant_attachments, assistant_context
-    reply = skill_chat.respond(payload, streaming=True)
+    ref = payload.task_ref
+    if ref and (not payload.email_ids or payload.skill_ref or payload.images or payload.attachments
+                or payload.mail_context or payload.search_mode or payload.alert_context or payload.search_action):
+        raise HTTPException(400, reports.STALE)
+    reply = None if ref else skill_chat.respond(payload, streaming=True)
     if reply is not None:
         events = reply.stream() if isinstance(reply,instruction.Run) else skill_chat.stream(reply)
         return StreamingResponse(events, media_type='application/x-ndjson')
     if payload.skill_only:
         raise HTTPException(412, '请先配置并验证模型')
-    payload, context = assistant_context.resolve(payload)
-    images = prepare_assistant_images(payload)
-    materials, mail_context = _materials(payload, images, defer=True)
+    if ref:
+        try:
+            analysis = reports.prepare(ref.id, ref.revision, payload.email_ids)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        context, images, materials, mail_context = None, [], [], None
+    else:
+        payload, context = assistant_context.resolve(payload)
+        images = prepare_assistant_images(payload)
+        materials, mail_context = _materials(payload, images, defer=True)
     search_context = _search_context(payload, context)
     conversation_id = payload.conversation_id
     if not conversation_id or not db.assistant_conversation_exists(conversation_id):
@@ -174,7 +195,8 @@ def api_assistant_ask_stream(payload: AssistantRequest):
     db.set_assistant_attachment_refs(conversation_id, [r.model_dump() for r in payload.attachments])
     db.set_assistant_mail_context(conversation_id, mail_context)
     assistant_context.remember_open_email(conversation_id, payload.open_email_id)
-    db.add_assistant_message(conversation_id, "user", assistant_attachments.history_text(assistant_vision.history_text(payload.question, images),materials), images=images)
+    report_meta = _report_link(context)
+    db.add_assistant_message(conversation_id, "user", assistant_attachments.history_text(assistant_vision.history_text(payload.question, images),materials), images=images, harness_meta=report_meta)
     db.set_assistant_alert_context(conversation_id, payload.email_ids if payload.alert_context else [])
 
     def generate():
@@ -200,10 +222,12 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 prepared = assistant_mail_context.prepare(mail_context, images)
             direct_pref = (None if (images or prepared or mail_context or payload.search_action or payload.search_mode or payload.email_ids is not None)
                            else assistant_harness.try_direct_ui_preference(payload.question))
-            use_harness = investigate or (direct_pref is None and not images and not prepared and not mail_context
+            use_harness = investigate or (not ref and direct_pref is None and not images and not prepared and not mail_context
                            and assistant_harness.should_use_harness(payload, context))
             stream_iter = None
-            if direct_pref is not None:
+            if ref:
+                stream_iter = reports.chat_stream(*analysis)
+            elif direct_pref is not None:
                 def _direct_pref_iter(item):
                     yield "artifact", item["artifact"]
                     yield "sources", []
@@ -261,9 +285,9 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 fallback = True
                 answer = mail_assistant._empty_answer(payload.question)
                 yield json.dumps({"type": "delta", "content": answer}, ensure_ascii=False) + "\n"
-            harness_meta = None
+            harness_meta = report_meta
             if tool_steps_by_id or artifacts:
-                harness_meta = {'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
+                harness_meta = {**(report_meta or {}), 'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
             message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
             for artifact in artifacts:
                 yield json.dumps(dict(type='artifact',artifact=dict(artifact,message_id=message_id)),ensure_ascii=False)+'\n'
@@ -276,6 +300,8 @@ def api_assistant_ask_stream(payload: AssistantRequest):
         except Exception as exc:
             log.exception("助手流式回答失败")
             message = str(exc) if isinstance(exc, assistant_vision.ImageAnalysisError) else '分析中断，已生成的内容保留，可重试。'
+            if ref:
+                message = reports.STALE if str(exc) == reports.STALE else "任务分析未完成，请重新核对材料后重试。"
             answer = mail_assistant.validated_citations(''.join(answer_parts), sources) + '\n\n' + message
             harness_meta = None
             if tool_steps_by_id or artifacts:
@@ -287,47 +313,91 @@ def api_assistant_ask_stream(payload: AssistantRequest):
     return StreamingResponse(generate(), media_type="application/x-ndjson")
 
 
+def table_xlsx(payload):
+    """Render only structured cells. Task rows come from the reviewed server snapshot."""
+    import io
+    from itertools import chain
+    from openpyxl import Workbook
+    from openpyxl.cell import WriteOnlyCell
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    if not isinstance(payload, dict):
+        raise ValueError("表格内容为空")
+    title = str(payload.get("title") or "小邮汇总表").strip()[:60] or "小邮汇总表"
+    headers = payload.get("headers", [])
+    rows = payload.get("rows", [])
+    if "task_id" in payload:
+        from ...agent import tasks
+        if not isinstance(payload["task_id"], str) or type(payload.get("revision")) is not int:
+            raise ValueError(reports.STALE)
+        task = tasks.get(payload["task_id"])
+        result = task["result"]
+        if (task["revision"] != payload.get("revision") or result.get("partial") or result.get("pending")
+                or (task["state"] == "active" and task["dirty"])):
+            raise ValueError(reports.STALE)
+        labels = payload.get("labels")
+        if not isinstance(labels, dict) or any(not isinstance(v, str) or len(v) > 128 for v in labels.values()):
+            raise ValueError("表格内容为空")
+        rows = []
+        for row in result.get("rows", []):
+            parts = [row.get("excerpt")]
+            for f in row["files"]:
+                parts.append(f["name"] + " · " + (f.get("excerpt") or labels.get(f["state"], f["state"])))
+            rows.append([row["address"], labels.get(row["state"], row["state"]), row.get("subject"),
+                         "\n".join(filter(None, parts)), str(row.get("email_id", ""))])
+    if not isinstance(headers, list) or not isinstance(rows, list) or not (headers or rows):
+        raise ValueError("表格内容为空")
+    if len(rows) + bool(headers) > 1048576:
+        raise ValueError("表格过大，请缩小范围后重试")
+    widths = {}
+
+    def cell(value):
+        text = ILLEGAL_CHARACTERS_RE.sub("", str(value if value is not None else ""))
+        return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+
+    for group in chain([headers], rows):
+        if not isinstance(group, list) or len(group) > 30:
+            raise ValueError("表格格式无效")
+        for i, value in enumerate(group, 1):
+            if value is not None and not isinstance(value, (str, int, float)):
+                raise ValueError("表格格式无效")
+            size = len(cell(value))
+            if size > 32767:
+                raise ValueError("表格过大，请缩小范围后重试")
+            widths[i] = max(widths.get(i, 0), size)
+
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet("汇总")
+    for i, width in widths.items():
+        ws.column_dimensions[get_column_letter(i)].width = min(max(width + 4, 12), 48)
+    if headers:
+        font = Font(bold=True)
+        fill = PatternFill(start_color="EAF3EE", end_color="EAF3EE", fill_type="solid")
+        heading = [WriteOnlyCell(ws, value=cell(value)) for value in headers]
+        for item in heading:
+            item.font, item.fill = font, fill
+        ws.append(heading)
+    for row in rows:
+        ws.append([cell(value) for value in row])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return title, buf.getvalue()
+
+
 @router.post("/api/assistant/export-table")
 def api_assistant_export_table(payload: dict):
     """将小邮汇总生成的结构化表格导出为 .xlsx 文件。"""
-    import io
     import urllib.parse
-    import openpyxl
-    from openpyxl.styles import Font, PatternFill
 
-    title = str(payload.get("title") or "小邮汇总表").strip()[:60] or "小邮汇总表"
-    headers = payload.get("headers") or []
-    rows = payload.get("rows") or []
-    if not isinstance(headers, list) or not isinstance(rows, list) or (not headers and not rows):
-        raise HTTPException(400, "表格内容为空")
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "汇总"
-    header_font = Font(bold=True)
-    header_fill = PatternFill(start_color="EAF3EE", end_color="EAF3EE", fill_type="solid")
-
-    def excel_cell(value, limit):
-        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-        text = ILLEGAL_CHARACTERS_RE.sub('',str(value if value is not None else ""))[:limit]
-        return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
-
-    if headers:
-        ws.append([excel_cell(cell, 1000) for cell in headers[:30]])
-        for cell in ws[1]:
-            cell.font = header_font
-            cell.fill = header_fill
-    for row in rows[:500]:
-        if isinstance(row, list):
-            ws.append([excel_cell(cell, 2000) for cell in row[:30]])
-    for col in ws.columns:
-        width = max((len(str(c.value or "")) for c in col), default=8)
-        ws.column_dimensions[col[0].column_letter].width = min(max(width + 4, 12), 48)
-    buf = io.BytesIO()
-    wb.save(buf)
-    filename = f"{title}.xlsx"
-    encoded = urllib.parse.quote(filename)
+    try:
+        title, content = table_xlsx(payload)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    encoded = urllib.parse.quote(title + ".xlsx", safe="")
     return Response(
-        content=buf.getvalue(),
+        content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename=\"summary.xlsx\"; filename*=UTF-8''{encoded}"},
     )

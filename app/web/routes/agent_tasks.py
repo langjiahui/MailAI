@@ -1,14 +1,32 @@
 """Local work tables. Only explicit requests may create, edit or open a reminder."""
 
-from fastapi import APIRouter, HTTPException
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from ...agent import tasks
+from ...agent import tasks, outcomes, reports
+from ... import db
 
 router = APIRouter(prefix="/api/assistant/tasks")
 
 
+class Schedule(BaseModel):
+    mode: Literal["ai", "local", "native"]
+    day: int = Field(ge=-1, le=6, strict=True)
+    time: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    confirmed: bool = Field(strict=True)
+    weekdays: bool = Field(default=False, strict=True)
+
+
+class ReportPreference(BaseModel):
+    id: int = Field(ge=1, le=2**63 - 1, strict=True)
+    revision: int = Field(ge=1, le=2**63 - 1, strict=True)
+
+
 class TaskSpec(BaseModel):
+    report_preference: ReportPreference | None = None
+    schedule: Schedule | None = None
     skill: str = Field(max_length=30)
     recipe: str = Field(default="", max_length=64)
     recipe_digest: str = Field(default="", max_length=64)
@@ -39,6 +57,40 @@ def from_notice(email_id: int):
         return tasks.notice(email_id)
     except (ValueError, OverflowError) as exc:
         raise HTTPException(400, "邮件不存在") from exc
+
+
+@router.get("/preferences")
+def report_preferences():
+    return reports.preferences()
+
+
+@router.get("/outcomes/preview")
+def preview_outcome(key: str = Query(max_length=40)):
+    try:
+        return outcomes.preview(key)
+    except ValueError as exc:
+        raise HTTPException(404, "报告不存在") from exc
+
+
+@router.get("/outcomes")
+def list_outcomes(q: str = Query("", max_length=120), offset: int = Query(0, ge=0), latest: bool = False):
+    return outcomes.listing(q, offset, latest)
+
+
+@router.post("/outcomes/run/{key}")
+def open_run(key: str):
+    try:
+        return dict(conversation_id=outcomes.open_run(key))
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/notices")
+def notices():
+    with db.conn() as c:
+        return [dict(r) for r in c.execute("""SELECT task_id,conversation_id,last_at,state
+            FROM agent_schedules WHERE last_at IS NOT NULL
+            AND state IN ('ready','waiting','failed') ORDER BY last_at DESC LIMIT 20""")]
 
 
 @router.get("/{key}")

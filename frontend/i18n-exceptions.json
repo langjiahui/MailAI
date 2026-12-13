@@ -233,5 +233,45 @@
     "file": "diagnostics-progress.js",
     "text": "历史邮件初始化",
     "reason": "Chinese half of the explicit Chinese/English diagnostic name table."
+  },
+  {
+    "file": "agent-tasks.js",
+    "text": "零一二三四五六七八九",
+    "reason": "Chinese weekday and time tokens for parsing user input. Display labels use the localized catalog."
+  },
+  {
+    "file": "agent-tasks.js",
+    "text": "两",
+    "reason": "Chinese weekday and time tokens for parsing user input. Display labels use the localized catalog."
+  },
+  {
+    "file": "agent-tasks.js",
+    "text": "十",
+    "reason": "Chinese weekday and time tokens for parsing user input. Display labels use the localized catalog."
+  },
+  {
+    "file": "agent-tasks.js",
+    "text": "半",
+    "reason": "Chinese weekday and time tokens for parsing user input. Display labels use the localized catalog."
+  },
+  {
+    "file": "agent-tasks.js",
+    "text": "分",
+    "reason": "Chinese weekday and time tokens for parsing user input. Display labels use the localized catalog."
+  },
+  {
+    "file": "agent-tasks.js",
+    "text": "一二三四五六日",
+    "reason": "Chinese weekday and time tokens for parsing user input. Display labels use the localized catalog."
+  },
+  {
+    "file": "agent-tasks.js",
+    "text": "天",
+    "reason": "Chinese weekday and time tokens for parsing user input. Display labels use the localized catalog."
+  },
+  {
+    "file": "agent-tasks.js",
+    "text": "日",
+    "reason": "Chinese weekday and time tokens for parsing user input. Display labels use the localized catalog."
   }
 ]

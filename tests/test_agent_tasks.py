@@ -1,5 +1,8 @@
 """Synthetic submissions, revisions, restart, scope and late replies. Never send."""
 
+import asyncio
+import io
+import json
 import tempfile
 import sys
 from pathlib import Path
@@ -8,7 +11,97 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import assistant_harness, db, companion_growth, attachment_text
 from app.agent import tasks, reports
+from app.web.routes import assistant
+from app.web.schemas import AssistantRequest
+from openpyxl import load_workbook
 from app.account_context import use
+
+
+def rejected(fn, *args):
+    try:
+        fn(*args)
+    except ValueError:
+        return
+    raise AssertionError("stale or incomplete snapshot accepted")
+
+
+def verify_batches():
+    # The only relevant attachment is outside the first 20.
+    with db.conn() as c:
+        c.executemany(
+            """INSERT INTO emails(uid,subject,from_addr,date,status,attachments)
+               VALUES(?, '超长清单',?,'2026-12-20','inbox',?)""",
+            [(n, f"batch{n}@example.test", '[{"name":"late.xlsx"}]' if n == 500 else "[]")
+             for n in range(500, 1105)],
+        )
+    spec = dict(skill="weekly", keyword="超长清单", start="2026-12-01")
+    task = tasks.create(spec)
+    key = task["id"]
+    assert task["result"]["scanned"] == 300 and task["wake_at"]
+    rejected(assistant.table_xlsx, dict(task_id=key, revision=task["revision"], labels={}))
+    rejected(reports.generate, key, task["revision"])
+    assert tasks.get(key)["result"]["scanned"] == 600
+    # A concurrent inbox change invalidates the cursor, including after restart.
+    with db.conn() as c:
+        c.execute("UPDATE emails SET subject='范围外' WHERE uid=1104")
+    db.init_db()
+    task = tasks.refresh(key)
+    assert task["result"]["scanned"] == 300 and task["result"]["total"] == 604
+    task = tasks.refresh(key)
+    assert task["result"]["partial"] and task["result"]["scanned"] == 600
+    with patch.object(attachment_text, "extract_local", return_value=dict(text="最终金额")):
+        task = tasks.refresh(key)
+    result = task["result"]
+    assert not result["partial"] and not result["pending"] and result["scanned"] == 604
+    ids = [r["email_id"] for r in result["rows"]]
+    assert len(set(ids)) == 604 and task["wake_at"] is None
+    payload = dict(task_id=key, revision=task["revision"], headers=["联系人","状态","主题","内容","来源"],
+                   labels={"received":"已收到"})
+    sheet = load_workbook(io.BytesIO(assistant.api_assistant_export_table(payload).body)).active
+    assert sheet.max_row == 605 and "最终金额" in sheet["D605"].value
+    assert sheet["E605"].value == str(ids[-1])
+    sizes = []
+
+    def analyze(system, raw, **kwargs):
+        data = json.loads(raw)
+        if isinstance(data, list):
+            sizes.append(len(data))
+            if len(data) == 4:
+                assert "最终金额" in data[-1]["excerpt"]
+            return dict(points=[dict(text="结论", sources=[len(data)])])
+        return dict(points=[dict(text="合并结论", sources=[len(data["findings"])])])
+
+    async def chat():
+        req = AssistantRequest(question="汇总邮件和附件", email_ids=ids,
+                               task_ref=dict(id=key, revision=task["revision"]))
+        response = assistant.api_assistant_ask_stream(req)
+        return [json.loads(line) async for line in response.body_iterator]
+
+    revision = task["revision"]
+    with patch.object(reports.client, "available", return_value=True), patch.object(
+        reports.client, "chat_json", side_effect=analyze
+    ):
+        rejected(reports.prepare, key, revision, ids[:-1])
+        report = reports.generate(key, revision)["result"]["report"]
+        assert report["used"] == 604 and report["batches"] == 31
+        assert report["points"][0]["ids"] == [ids[-1]]
+        assert sizes == [20] * 30 + [4]
+        sizes.clear()
+        events = asyncio.run(chat())
+        assert sizes == [20] * 30 + [4]
+        assert events[-1]["type"] == "done" and not events[-1]["auto_filter"]
+        delta = next(e["content"] for e in events if e["type"] == "delta")
+        assert "604 封" in delta and f"[email_id:{ids[-1]}]" in delta
+        assert any("604/604" in e.get("message", "") for e in events)
+        with patch.object(reports.client, "chat_json", return_value=dict(points=[dict(text="越界",sources=[3])])):
+            rejected(reports._merge, "weekly", report["points"], None)
+        def invalidate(*args, **kwargs):
+            tasks.change(key, revision, "pause")
+            return analyze(*args, **kwargs)
+        with patch.object(reports.client, "chat_json", side_effect=invalidate) as model:
+            rejected(reports.generate, key, revision)
+            assert model.call_count == 1
+        rejected(assistant.table_xlsx, payload)
 
 
 def main():
@@ -122,6 +215,12 @@ def main():
                 )
             task = tasks.create(spec)
             assert task["result"]["partial"] and "missing" not in task["result"]["counts"]
+            task = tasks.refresh(task["id"])
+            while task["result"]["pending"]:
+                task = tasks.refresh(task["id"])
+            assert not task["result"]["partial"] and task["result"]["counts"]["received"] == 9
+            assert task["result"]["scanned"] == 313
+            verify_batches()
     print(
         "PASS local tasks, revision replacement, limits, late mail, restart, pause, cancellation and account isolation"
     )

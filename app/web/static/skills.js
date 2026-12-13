@@ -217,7 +217,8 @@
       if(row)return receipt(row);
     }
     shell(current.title,`<h3>${esc(mailaiText('使用记录'))}</h3>
-      ${history.map((r,i)=>`<article><div><b>${esc(r.options.week)} · ${esc(labels()[r.state])}</b><small>${esc(r.created.replace('T',' '))} · ${esc(r.options.verify?mailaiText('服务器核验'):mailaiText('本机预览'))}</small></div>${button('detail',mailaiText('查看'),i)}</article>`).join('')||`<p>${esc(mailaiText('暂无运行记录'))}</p>`}`);
+      <small>${esc(mailaiText('保留最近 10 条未固定的记录。固定后，记录、补充材料和生成文件将保留至手动删除或卸载技能。'))}</small>
+      ${history.map((r,i)=>`<article><div><b>${esc(r.options.week)} · ${esc(labels()[r.state])}${r.pinned?' · '+esc(mailaiText('已固定')):''}</b><small>${esc(r.created.replace('T',' '))} · ${esc(r.options.verify?mailaiText('服务器核验'):mailaiText('本机预览'))}</small></div>${button('detail',mailaiText('查看'),i)}</article>`).join('')||`<p>${esc(mailaiText('暂无运行记录'))}</p>`}`);
   }
   function summary(row,topic=''){
     const r=row.result, running=row.state==='running', info=labels();
@@ -228,6 +229,7 @@
       ${r.scanned?`<p>${esc(mailaiText('已检查原信'))} ${r.scanned} · ${esc(mailaiText('相关邮件'))} ${r.matched||0} · ${esc(mailaiText('跳过'))} ${r.skipped||0}</p>`:''}
       ${!row.options.verify?`<p class="skill-note">${esc(mailaiText('未核验服务器，按本机邮件日期统计。请勿据此认定未提交或直接催交。'))}</p>`:''}
       <p>${esc(mailaiSystemMessage(r.message||''))}</p>
+      ${row.state==='ready'?button(row.pinned?'unpin':'pin',row.pinned?mailaiText('取消固定'):mailaiText('固定结果')):''}
       ${row.outputs.map(file=>button('download',mailaiText('下载')+' '+file.role.toUpperCase(),file.role,true)).join(' ')}
       ${Object.entries(r.notes||{}).map(([k,text])=>`<details ${topic===k?'open':''}><summary>${esc(info[k])}</summary><pre>${esc(text)}</pre></details>`).join('')}
       ${r.sources?.length?`<details><summary>${esc(mailaiText('核对原信'))} · ${r.sources.length}</summary>
@@ -263,9 +265,9 @@
 </footer>`);
     if(running)timer=setTimeout(()=>run(()=>runs(row.id)),1600);
   }
-  function save(blob,name){
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);a.download=name;a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  function saveOutput(button,accountId,active,source,key,ext,name){
+    return saveMailaiExport({button,accountId,active,name,path:url+'/'+source+'/'+key+'/'+ext,
+      nativeSave:bridge=>bridge.save_skill_output(accountId,source,key,ext)});
   }
   panel.addEventListener('click',event=>{
     const el=event.target.closest('[data-skill]');
@@ -332,10 +334,14 @@
         window.mailaiSkillPicker?.disabled(current.name);
         window.reloadSecretaryWatches?.();return home();
       }
+      if(a==='pin'||a==='unpin'){
+        await request('/runs/'+selected.id+'/'+a,{});
+        return runs(selected.id);
+      }
       if(a==='records')return runs('',true);
       if(a==='detail')return receipt(history[Number(v)]);
       if(a==='source'){window.showSecretaryChat();return goToAssistantEmail(Number(v));}
-      if(a==='download')await download(selected,v,owner,()=>valid(t));
+      if(a==='download')await download(el,selected,v,owner,()=>valid(t));
     });
   });
   function hideMenu(){
@@ -397,25 +403,25 @@
       b.type='button';b.textContent=text;b.onclick=()=>follow(q);card.append(b);
     };
     if(art.kind==='skill_report'){
-      const links=value=>value.split(', ').map(id=>`<button type="button" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}">#${Number(id)}</button>`).join(' ');
-      const row=cells=>`<tr>${cells.slice(0,-1).map(value=>`<td>${esc(value)}</td>`).join('')}<td>${links(cells.at(-1))}</td></tr>`;
+      const links=value=>value.split(', ').filter(Boolean).map(id=>`<button type="button" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}">#${Number(id)}</button>`).join(' ');
+      const row=cells=>`<tr>${cells.slice(0,-1).map(value=>`<td>${esc(value)}</td>`).join('')}${showSources?`<td>${links(cells.at(-1))}</td>`:''}</tr>`;
       const headers=[...art.headers.slice(0,-1),mailaiText('原信')];
+      const showSources=art.rows.some(cells=>cells.at(-1));
+      if(!showSources)headers.pop();
       card.classList.add('skill-report');
       card.innerHTML=`<strong>${esc(art.title)}</strong>
         <div class="skill-table"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${art.rows.map(row).join('')}</tbody></table></div>
         <div class="skill-export"><small>${esc(mailaiText('下载'))}</small></div>`;
+      if(art.inline){
+        const details=document.createElement('details');
+        details.innerHTML=`<summary>${esc(mailaiText('查看报告表格'))}</summary>`;
+        details.append(card.querySelector('.skill-table'));
+        card.querySelector('.skill-export').before(details);
+      }
       for(const [ext,label] of Object.entries({xlsx:'Excel',docx:'Word',pptx:'PPT',pdf:'PDF'})){
         const b=document.createElement('button');b.type='button';b.textContent=label;
-        b.onclick=async()=>{
-          b.disabled=true;
-          try{
-            const res=await fetch(url+'/reports/'+art.message_id+'/'+ext,{headers:{'X-MailAI-Account':accountId}});
-            if(!res.ok)throw Error();
-            const blob=await res.blob();
-            if(alive())save(blob,art.title.replace(/[\\/:*?"<>|]/g,'_')+'.'+ext);
-          }catch{if(alive())toast(mailaiText('无法下载，请刷新运行记录'),'error');}
-          finally{b.disabled=false;}
-        };
+        b.onclick=()=>saveOutput(b,accountId,alive,'reports',art.message_id,ext,
+          art.title.replace(/[\\/:*?"<>|]/g,'_')+'.'+ext);
         card.querySelector('.skill-export').append(b);
       }
       return;
@@ -497,20 +503,26 @@
       const {skill:a,value:v}=b.dataset;
       try{
         if(a==='source')return goToAssistantEmail(Number(v));
-        if(a==='download')await download(row,v,accountId,alive);
-        if(a==='cancel'){
-          await api(path+'/cancel',{accountId,method:'POST',body:'{}'});
-          await refresh();
+        if(a==='download')await download(b,row,v,accountId,alive);
+        if(a==='cancel'||a==='pin'||a==='unpin'){
+          b.disabled=true;
+          try{
+            await api(path+'/'+a,{accountId,method:'POST',body:'{}'});
+            if(a==='cancel') await refresh();
+            else if(alive()){
+              row.pinned=a==='pin';
+              b.dataset.skill=row.pinned?'unpin':'pin';
+              b.textContent=row.pinned?mailaiText('取消固定'):mailaiText('固定结果');
+            }
+          }finally{b.disabled=false;}
         }
       }catch(err){error(err);}
     };
     refresh();
   }
-  async function download(row,role,accountId,active){
+  function download(btn,row,role,accountId,active){
     const file=row.outputs.find(x=>x.role===role);
-    const res=await fetch(url+'/runs/'+row.id+'/'+role,{headers:{'X-MailAI-Account':accountId}});
-    if(!res.ok)throw Error(mailaiText('无法下载，请刷新运行记录'));
-    const blob=await res.blob();if(active())save(blob,file.filename);
+    return saveOutput(btn,accountId,active,'runs',row.id,role,file.filename);
   }
   function command(q){
     const text=String(q||'').trim().replace(/[？?。！!]+$/u,'');

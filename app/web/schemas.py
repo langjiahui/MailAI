@@ -259,7 +259,14 @@ class AssistantSkillRef(BaseModel):
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class AssistantTaskRef(BaseModel):
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    revision: int = Field(ge=1)
+
+
 class AssistantRequest(BaseModel):
+    report_message_id: int | None = Field(default=None, ge=1, le=2**63 - 1)
+    task_ref: AssistantTaskRef | None = None
     skill_ref: AssistantSkillRef | None = None
     skill_only: bool = False
     question: str = Field(max_length=12000)

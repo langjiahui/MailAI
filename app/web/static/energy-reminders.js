@@ -41,3 +41,25 @@
   });
   initialLoad.then(() => window.mailaiEnergy.run('reminders', true));
 })();
+
+(() => {
+  async function watchNotices() {
+    const accountId=activeMailAccount()?.id;
+    if(!accountId)return;
+    const notices=await api('/api/assistant/tasks/notices',{accountId});
+    if(accountId!==activeMailAccount()?.id||!window.mailaiEnergy.active())return;
+    const unseen=notices.filter(item=>localStorage.getItem('watch:'+accountId+':'+item.task_id)!==item.last_at);
+    if(!unseen.length)return;
+    const item=unseen[0];
+    taskNotice(unseen.length>1?mailaiText('多项定时任务有新进展。'):
+      item.state==='failed'?mailaiText('定时任务未完成，请检查任务设置。'):
+      item.state==='waiting'?mailaiText('定时任务需要补充材料。'):mailaiText('定时任务已完成，点击查看成果。'),
+      mailaiText('查看'),()=> {
+        if(accountId!==activeMailAccount()?.id)return;
+        if(unseen.length>1)return window.mailaiWatches.open();
+        return window.mailaiOpenTaskReminder({accountId,watchId:item.task_id,conversationId:item.conversation_id});
+      },8000);
+    for(const row of unseen)localStorage.setItem('watch:'+accountId+':'+row.task_id,row.last_at);
+  }
+  window.mailaiEnergy.register('watch-notices',watchNotices,60000,()=>Boolean(activeMailAccount()?.id));
+})();

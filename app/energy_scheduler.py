@@ -74,6 +74,7 @@ def next_delay(accounts, kind, *, now=None, retries=None):
                 else:
                     deadlines = [_epoch(row[0]) for row in _rows(c, "SELECT min(CASE WHEN n.remind_at=t.remind_at AND n.sent=0 AND n.retry_after>t.remind_at THEN n.retry_after ELSE t.remind_at END) FROM todos t LEFT JOIN task_notice_delivery n ON n.todo_id=t.id WHERE t.status='open' AND t.remind_at IS NOT NULL AND (n.todo_id IS NULL OR n.remind_at!=t.remind_at OR n.sent=0) HAVING count(*)>0")]
                     deadlines += [_epoch(row[0]) for row in _rows(c, "SELECT min(CASE WHEN dirty=1 THEN 0 ELSE wake_at END) FROM agent_tasks WHERE state='active' AND (dirty=1 OR wake_at IS NOT NULL) HAVING count(*)>0")]
+                    deadlines += [_epoch(row[0]) for row in _rows(c, "SELECT min(s.wake_at) FROM agent_schedules s JOIN agent_tasks t ON t.id=s.task_id WHERE t.state='active' AND s.wake_at IS NOT NULL HAVING count(*)>0")]
                     import sys
                     if getattr(sys, 'frozen', False) and sys.platform in ('darwin', 'win32'):
                         deadlines += [_epoch(row[0]) for row in _rows(c, "SELECT min(notification_retry_at) FROM emails WHERE notification_sent=0 AND notification_retry_at>0 AND processing_complete=1 AND arrival_kind='new' AND remote_missing=0 HAVING count(*)>0")]

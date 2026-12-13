@@ -295,6 +295,23 @@ def main():
             assert not skills.listing() and not skill_runs.history("review") and not tasks.listing()
             reject(skill_runs.download, "run", "xlsx")
             assert chat("上周", conversation) is None
+        reject(skill_runs.change, "run", "pin")
+        with db.conn() as c:
+            c.executemany("INSERT INTO skill_runs VALUES (?, 'archive',?,'','ready','{}','{}')",
+                          [(str(n), new) for n in range(13)])
+            c.execute("INSERT INTO skill_files VALUES ('0','xlsx','keep.xlsx',?)", (b"keep",))
+        skill_runs.change("0", "pin")
+        with db.conn() as c:
+            skill_runs._prune(c, "archive")
+        history = skill_runs.history("archive")
+        assert len(history) == 11 and history[-1]["pinned"]
+        assert skill_runs.download("0", "xlsx")[1] == b"keep"
+        reject(skill_runs.get, "1")
+        skill_runs.change("0", "unpin")
+        assert not skill_runs.get("0")["pinned"]
+        with db.conn() as c:
+            skill_runs._prune(c, "archive")
+        reject(skill_runs.download, "0", "xlsx")
         skill_runs.change("run", "cancel")
         assert skill_runs.get("run")["state"] == "canceled"
         skills.manage("review", new, "remove")

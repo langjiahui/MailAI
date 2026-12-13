@@ -71,6 +71,15 @@ def save_preferences(style, revision=None):
     return preferences()
 
 
+def is_report_preference(text):
+    """Explicit recurring report layout, not a statement of the user's role."""
+    return bool(re.match(r'^(?:小邮[，,：:\s]*)?(?:请|麻烦)?(?:帮我)?(?:记住|记下|记一下)', text)
+                and re.search(r'以后|今后|默认|每次|通常|长期', text)
+                and re.search(r'周报|日报|月报|报告|汇总表|简报|报价对比', text)
+                and re.search(r'先列|先写|先看|列出|突出|展示|排序|分组|格式|标明|标注|单列|列明|放在|放到|按.+?(?:汇总|整理|统计)', text)
+                and not re.search(r'这次|本次|这个项目|本项目|该项目|这封|下次|[?？]|吗[。！!]*$', text))
+
+
 def memory_reply(question, email_ids=None):
     """Remember explicit requests using only the user's current words, never mail text."""
     text = str(question or '').strip()
@@ -80,7 +89,8 @@ def memory_reply(question, email_ids=None):
     content = (prefix or suffix).group(1).strip() if prefix or suffix else text
     writing = re.match(r'(?:(?:我希望|我想让)你)?(?:以后|今后)(?:的)?(?:回信|写信|写邮件|邮件回复|回复邮件)', content)
     writing = writing or bool((prefix or suffix) and re.search(r'写信|回信|写作|邮件',content) and re.search(r'长期|平时|通常|一直|默认|以后|今后',content) and re.search(r'简洁|简短|语气|风格|结论|落款|称呼|分段|语言',content))
-    if re.search(r'这个项目|该项目|本项目|这件事|这封|本次|这次',text):
+    report_preference = is_report_preference(text)
+    if report_preference or re.search(r'这个项目|该项目|本项目|这件事|这封|本次|这次',text):
         writing = False
     if not (prefix or suffix or writing or clear):
         return None
@@ -99,13 +109,13 @@ def memory_reply(question, email_ids=None):
         topic='writing.length' if re.search(r'简短|简洁|字数|短一点',content) else ''
         saved=remember_explicit(content,'writing',text,topic)
         return {'answer':'记住了，以后回信会参考这个写作要求。你可以随时在设置 → 小邮中查看、修改或删除。' if saved else '后续会参考已保存的记忆；本次要求优先使用。你手动编辑的长期要求会保留。','sources':[]}
-    if (prefix or suffix) and re.search(r'长期|平时|通常|一直|默认|今后|以后|日常', content) and not re.search(r'这件事|这个项目|该项目|本项目|这封邮件|事项背景', text):
+    if (prefix or suffix) and (report_preference or re.search(r'长期|平时|通常|一直|默认|今后|以后|日常', content)) and not re.search(r'这件事|这个项目|该项目|本项目|这封邮件|事项背景', text):
         from .work_memory import enabled,remember_explicit
         if not enabled():
             return {'answer':'长期记忆当前已关闭。你可以在设置 → 小邮中重新启用；本次沟通仍可以按你的要求来。','sources':[]}
         if len(content)>300:
             return {'answer':'这段长期背景比较长，暂时保留在本次对话中。你可以在小邮设置中整理成更简洁的长期记忆。','sources':[]}
-        kind = 'role' if re.search(r'职责|负责|岗位|审批|权限',content) else 'terminology' if re.search(r'术语|简称|缩写|称谓',content) else 'work_habit' if re.search(r'任务|拆分|跟进|习惯',content) else 'communication'
+        kind = 'work_habit' if report_preference else 'role' if re.search(r'职责|负责|岗位|审批|权限',content) else 'terminology' if re.search(r'术语|简称|缩写|称谓',content) else 'work_habit' if re.search(r'任务|拆分|跟进|习惯',content) else 'communication'
         saved=remember_explicit(content,kind,text)
         return {'answer':'记住了，后续沟通会参考这条长期背景。你可以在设置 → 小邮中查看、修改或删除。' if saved else '后续会参考已保存的记忆；本次说明优先使用。你手动编辑的长期记忆会保留。','sources':[]}
     ids = list(dict.fromkeys(email_ids or []))

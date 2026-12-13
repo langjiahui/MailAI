@@ -99,7 +99,7 @@ def history(name: str):
 
 
 @router.post("/runs/{key}/{action}")
-def change(key: str, action: Literal["cancel", "remove"]):
+def change(key: str, action: Literal["cancel", "remove", "pin", "unpin"]):
     return _call(skill_runs.change, key, action)
 
 
@@ -126,11 +126,17 @@ def manage(name: str, data: Control):
 @router.get("/reports/{message_id}/{fmt}")
 def download_report(message_id: int, fmt: Literal["xlsx", "docx", "pptx", "pdf"]):
     from ...agent import skill_exports
-    from .assistant import api_assistant_export_table
 
     report = skill_exports.load(message_id) if 0 < message_id < 2**63 else None
     if not report:
         raise HTTPException(404, "报告不存在")
+    return report_response(report, fmt)
+
+
+def report_response(report, fmt):
+    from ...agent import skill_exports
+    from .assistant import api_assistant_export_table
+
     if fmt == "xlsx":
         response = api_assistant_export_table(report)
     else:

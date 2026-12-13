@@ -237,7 +237,21 @@ def _open_changed(payload):
     return bool(row and row['open_email_id'] != payload.open_email_id)
 
 
-def _scoped_history(conversation_id, ids):
+def _report_turn(meta, ids, explicit=False):
+    for card in meta.get("artifacts") or []:
+        if not isinstance(card, dict) or card.get("kind") != "skill_report":
+            continue
+        if not explicit and not card.get("watch_id"):
+            continue
+        if set(card.get("scope", card.get("ids", []))) != set(ids):
+            continue
+        summary = "\n".join(" · ".join(map(str, cells)) for cells in card["rows"])
+        return [{"role": "user", "content": "汇总这些邮件的核对结果。"},
+                {"role": "assistant", "content": summary[:1600]}]
+    return []
+
+
+def _scoped_history(conversation_id, ids, report_id=None):
     """Keep only consecutive, completed turns about exactly this source scope.
 
     Saved source metadata is authoritative. Old assistant prose and client-sent
@@ -245,9 +259,28 @@ def _scoped_history(conversation_id, ids):
     """
     if not conversation_id or not ids:
         return []
+    anchor = []
     with db.conn() as c:
-        rows = c.execute('SELECT role,content,sources FROM assistant_messages WHERE conversation_id=? '
-                         'ORDER BY id DESC LIMIT 12', (conversation_id,)).fetchall()
+        if report_id:
+            saved = c.execute("""SELECT harness_meta FROM assistant_messages WHERE conversation_id=?
+                                 AND id=? AND role='assistant'""", (conversation_id, report_id)).fetchone()
+            try:
+                meta = json.loads(saved[0] or "{}") if saved else {}
+                anchor = _report_turn(meta, ids, explicit=True) if isinstance(meta, dict) else []
+            except (ValueError, TypeError, KeyError):
+                return []
+            if not anchor:
+                return []
+            # A conversation may contain multiple reports about the same messages.
+            # Resume only this report and completed follow-ups explicitly linked to it.
+            rows = c.execute('''SELECT id,role,content,sources,harness_meta FROM assistant_messages
+                WHERE conversation_id=? AND id>? AND
+                json_extract(CASE WHEN json_valid(harness_meta) THEN harness_meta ELSE '{}' END,
+                             '$.report_id')=? ORDER BY id DESC LIMIT 12''',
+                (conversation_id, report_id, report_id)).fetchall()
+        else:
+            rows = c.execute('SELECT id,role,content,sources,harness_meta FROM assistant_messages WHERE conversation_id=? '
+                             'ORDER BY id DESC LIMIT 12', (conversation_id,)).fetchall()
     history, waiting_user = [], False
     for row in rows:
         if row['role'] == 'assistant':
@@ -257,6 +290,18 @@ def _scoped_history(conversation_id, ids):
                 source_ids = {s['id'] for s in json.loads(row['sources'] or '[]') if isinstance(s, dict) and isinstance(s.get('id'), int)}
             except (ValueError, TypeError):
                 break
+            # Only restore a saved report for its exact original selection.
+            try:
+                meta = json.loads(row["harness_meta"] or "{}")
+            except (ValueError, TypeError):
+                break
+            if not isinstance(meta, dict):
+                break
+            if not report_id:
+                turn = _report_turn(meta, ids)
+                if turn:
+                    history.extend(reversed(turn))
+                    break
             if source_ids != set(ids):
                 break
             waiting_user = True
@@ -267,11 +312,11 @@ def _scoped_history(conversation_id, ids):
         else:
             break
         history.append({'role': row['role'], 'content': str(row['content'])[:1000]})
-        if len(history) >= 6 and not waiting_user:
+        if len(history) >= 6 - len(anchor) and not waiting_user:
             break
     if waiting_user:
         history.pop()
-    return list(reversed(history))
+    return anchor + list(reversed(history))
 
 
 def skill_scope(payload):
@@ -336,6 +381,14 @@ def resolve(payload):
     if payload.search_mode and not (content or bare) and re.search(
             r'(?:帮我|替我|请)(?:回复|转发|发送|删除|移动|标记|创建|填写)|(?:回复|转发|删除|标记)这封', text):
         return payload, None
+    if (payload.report_message_id and payload.email_ids is not None and not payload.search_mode
+            and not fresh_topic and ordinal is None and not opened and not global_tasks):
+        ids = _valid_ids(payload.email_ids)
+        history = _scoped_history(payload.conversation_id, ids, payload.report_message_id)
+        context = {'intent': 'context', 'email_ids': ids}
+        if history:
+            context['report_id'] = payload.report_message_id
+        return payload.model_copy(update={**update, 'email_ids': ids, 'history': history}), context
     if ordinal is not None and not (payload.search_mode and not payload.search_run_id):
         ids = _valid_ids(_ordinal_ids(payload, payload.email_ids, ordinal))
         return payload.model_copy(update={**update, 'email_ids':ids,

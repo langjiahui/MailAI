@@ -860,10 +860,8 @@
     }).finally(()=>{ if (live(rev)) { apply.disabled = !canImport; preview.disabled = !text || imported; } });
     for (const node of dialog.querySelectorAll('[data-productivity-action^="export-"]')) node.onclick = () => busy(node, async () => {
       const kind = node.dataset.productivityAction.slice(7);
-      const response = await fetch('/api/productivity/contacts/export?format='+kind,{headers:{'X-MailAI-Account':account},signal:AbortSignal.timeout(20000)});
-      if (!response.ok) throw Error((await response.json()).detail || mailaiText('导出未完成'));
-      download(await response.blob(),'contacts.'+(kind === 'csv' ? 'csv' : 'vcf'),'text/plain');
-      if (live(rev)) msg(mailaiText('通讯录已下载到电脑'));
+      await saveContactExport(account,kind,()=>live(rev)&&dialogAccount===account,
+        (text,status)=>msg(text,status==='error'));
     });
   }
   function download(text, name, type) {
@@ -2348,6 +2346,13 @@
   window.mailaiOAuthDialog = () => window.mailaiMailLogin?.open();
   const previousReminder = window.mailaiOpenTaskReminder;
   window.mailaiOpenTaskReminder = async (target) => {
+    if (target?.watchId) {
+      if (target.accountId !== owner()) await openAccountMailbox(target.accountId, "inbox");
+      if (target.accountId !== owner()) return;
+      if (target.conversationId && !assistantController)
+        return window.mailaiWatches.openResult(target.conversationId);
+      return window.mailaiWatches.open(target.watchId);
+    }
     if (target?.sentFollowupId) {
       if (target.accountId !== owner())
         await openAccountMailbox(target.accountId, "sent");

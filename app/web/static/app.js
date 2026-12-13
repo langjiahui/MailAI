@@ -59,7 +59,7 @@ let assistantHistoryLoaded = false;
 let assistantController = null;
 let assistantRevision = 0;
 let assistantLastQuestion = '';
-let assistantLastSkill = null;
+let assistantLastSkill = null, assistantLastTask = null;
 let assistantLastScope = null;
 let assistantLastImages = [];
 let assistantLastAttachments = [];
@@ -67,6 +67,7 @@ let assistantLastAlertContext = false;
 let assistantSearchMode = false;
 let assistantLastSearchRequest = null;
 let assistantPinnedScope = null;
+let assistantReportScope = null, assistantReportId = null;
 let assistantNoticeKey = '';
 let assistantScopeKey = '';
 let browsingAccountId = localStorage.getItem('mailai-browsing-account') || '';
@@ -812,13 +813,19 @@ function closeAssistant() {
   return assistantCloseResult;
 }
 function resetAssistantConversation({focus = true} = {}) {
+  if(assistantReportScope && assistantPinnedScope===assistantReportScope){
+    assistantPinnedScope=null; assistantScopeKey='';
+    document.getElementById('assistant-scope').value='account';
+    updateAssistantScopeControl();
+  }
+  assistantReportScope=null; assistantReportId=null;
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
   assistantSearchMode = false;
   window.assistantMail?.clear();
   window.assistantAttachments?.clear(); assistantLastAttachments=[];
   window.assistantImages?.clear(); assistantLastImages = [];
   if (focus) window.showSecretaryChat?.();
-  window.mailaiSkillPicker?.reset(); assistantLastSkill=null;
+  window.mailaiSkillPicker?.reset(); assistantLastSkill=null; assistantLastTask=null;
   assistantController?.abort(); assistantController = null; ++assistantRevision;
   assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
   setAssistantState(assistantNotificationState(assistantAlerts));
@@ -952,7 +959,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   let scope = `${account?.user || mailaiText('当前邮箱')} · ${attachments.length ? attachments.length+mailaiText(' 个附件 · ') : ''}${imageScope}${emailIds ? (emailIds.length ? mailaiText('所选范围 ') + emailIds.length + mailaiText(' 封') : mailaiText('未附邮件')) : mailaiText('全部已同步邮件')}`;
   const scopeKey = JSON.stringify([account?.id, mode, emailIds, searchMode]);
   if (assistantScopeKey && assistantScopeKey !== scopeKey) resetAssistantConversation();
-  assistantScopeKey = scopeKey; assistantLastQuestion = question; assistantLastSkill=options.skill||null;
+  assistantScopeKey = scopeKey; assistantLastQuestion = question; assistantLastSkill=options.skill||null; assistantLastTask=options.taskRef||null;
   assistantSearchMode = searchMode;
   const searchRequest = searchMode ? (options.searchRequest || window.mailaiAssistantSearch?.base() || {}) : {};
   assistantLastSearchRequest = searchMode ? {...searchRequest} : null;
@@ -963,7 +970,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   assistantLastAttachments=attachments;
   if(attachments.length)window.assistantAttachments?.retain(attachments);
   else window.assistantAttachments?.clear();
-  const mailContext = window.assistantMail?.request(emailIds,attachments,searchMode||alertContext);
+  const mailContext = options.taskRef ? null : window.assistantMail?.request(emailIds,attachments,searchMode||alertContext);
   if(images.length)window.assistantImages?.clear();
   if (typeof updateAssistantScopeControl === 'function') updateAssistantScopeControl();
   const revision = ++assistantRevision;
@@ -1005,7 +1012,8 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   try {
     const response = await fetch('/api/assistant/ask-stream', {method:'POST', signal:controller.signal,
       headers:{'Content-Type':'application/json', 'X-MailAI-Account':account?.id || ''},
-      body:JSON.stringify({question, skill_ref:options.skill, skill_only:skillOnly, history:assistantHistory.slice(0, -1).slice(-6), conversation_id:assistantConversationId, email_ids:emailIds, mail_context:mailContext, include_mail_attachments:window.assistantMail?.include()!==false, open_email_id:mailContext?.pinned?mailContext.email_id:(selectedEmailId>0&&(!selectedEmailAccountId||selectedEmailAccountId===account?.id)?Number(selectedEmailId):null), scope_label:scope, images, attachments, alert_context:alertContext, search_mode:searchMode, ...searchRequest})});
+      body:JSON.stringify({question, task_ref:options.taskRef,
+        report_message_id:assistantReportScope&&emailIds===assistantReportScope?assistantReportId:undefined, skill_ref:options.skill, skill_only:skillOnly, history:assistantHistory.slice(0, -1).slice(-6), conversation_id:assistantConversationId, email_ids:emailIds, mail_context:mailContext, include_mail_attachments:window.assistantMail?.include()!==false, open_email_id:mailContext?.pinned?mailContext.email_id:(selectedEmailId>0&&(!selectedEmailAccountId||selectedEmailAccountId===account?.id)?Number(selectedEmailId):null), scope_label:scope, images, attachments, alert_context:alertContext, search_mode:searchMode, ...searchRequest})});
     if(response.status===412&&skillOnly){thinking.remove();userMessage?.remove();if(!retrying)assistantHistory.pop();assistantInput.value=question;window.mailOnboarding?.openModel();return;}
     if (!response.ok || !response.body) {const detail=await response.json().catch(()=>({}));throw new Error(typeof detail.detail==='string'?detail.detail:mailaiTemplate`请求未完成（${response.status}），请检查图片格式、大小和模型连接`);}
     const reader = response.body.getReader(); const decoder = new TextDecoder();
@@ -1025,8 +1033,8 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       else if (event.type === 'search') { searchMeta=event.search; thinking.dataset.searchRunId=searchMeta.id; }
       else if (event.type === 'sources') {
         sources = event.sources || [];
-        if (searchMeta?.presentation) return;
-        if (sources.length) mailaiBindUI(document.getElementById('assistant-scope-note'), "textContent", () => ((mailaiT('asst.runScope') || '{scope} · 本次分析 {count} 封（每次最多 20 封）').replace('{scope}', scope).replace('{count}', sources.length)));
+        if (options.taskRef || searchMeta?.presentation) return;
+        if (sources.length) mailaiBindUI(document.getElementById('assistant-scope-note'), "textContent", () => ((mailaiT('asst.runScope') || '{scope} · 本次引用 {count} 封').replace('{scope}', scope).replace('{count}', sources.length)));
       } else if (event.type === 'delta') {
         const firstDelta = !answer.trim();
         answer += event.content || '';
@@ -1050,7 +1058,12 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
         if (['context','mailbox','search'].includes(event.intent)) {
           const ids = Array.isArray(event.email_ids) ? event.email_ids : null;
           assistantSearchMode = event.intent === 'search';
-          assistantPinnedScope = ids?.length ? ids : null;
+          if(assistantReportScope&&ids&&JSON.stringify(assistantReportScope)===JSON.stringify(ids)){
+            assistantPinnedScope=assistantReportScope;
+          }else{
+            assistantReportScope=null; assistantReportId=null;
+            assistantPinnedScope=ids?.length?ids:null;
+          }
           assistantLastScope = ids;
           assistantLastSearchRequest = null;
           mode = ids?.length ? 'selected' : 'account';
@@ -5338,7 +5351,7 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     _systemConfig.accounts.forEach(item => { item.active = item.id === accountId; });
     _systemConfig.mail.user = account.user;
     resetDigestAccountView();
-    assistantLastSkill=null;
+    assistantLastSkill=null; assistantLastTask=null;
     window.refreshSecretaryAccount?.();
     const capability = await api('/api/mail/send-capability', {accountId});
     if (activeMailAccount()?.id !== accountId) return account;
