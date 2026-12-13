@@ -265,8 +265,10 @@ def change(key, revision, action, *, data=None, email_id=None):
             raise ValueError("任务已更新，请刷新后重试")
         from . import recurring
         if action in ("exclude", "restore"):
-            # Keep the original model approval and wake time.
-            c.execute("UPDATE agent_schedules SET token=NULL,wake_at=slot,state='scheduled' WHERE task_id=?", (key,))
+            # Keep the original model approval and wake time. A run in flight owns
+            # its token; clearing it here would discard the result it is finishing.
+            c.execute("""UPDATE agent_schedules SET token=NULL,wake_at=slot,state='scheduled'
+                         WHERE task_id=? AND state<>'running'""", (key,))
         else:
             recurring.configure(c, key, spec, state == "active")
     return refresh(key) if state == "active" else get(key)
