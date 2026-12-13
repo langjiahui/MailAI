@@ -6,6 +6,11 @@ const assert=require('node:assert/strict');
  try {
  page=await browser.newPage({viewport:{width:1440,height:1000}}); const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
+ // Update behavior has a dedicated end-to-end suite. Isolate onboarding from
+ // its delayed startup requests so WebKit cannot race fixture navigation/teardown.
+ let updateChecks=0;
+ await page.route('**/api/system/update',route=>{updateChecks++;return route.fulfill({json:{current_version:'2026.12.16',latest_version:'2026.12.16',device:'onboarding-test',supported:true,available:false}});});
+ await page.route('**/api/system/update/install/status',route=>route.fulfill({json:{status:'idle',phase:'idle',running:false}}));
  const preferences={};
  await page.route('**/api/ui-preferences.js',route=>route.fulfill({contentType:'application/javascript',body:'window.mailaiPreferenceSeed='+JSON.stringify(preferences)+';'}));
  await page.route('**/api/ui-preferences',route=>{
@@ -177,6 +182,7 @@ const assert=require('node:assert/strict');
  await page.reload(); await page.waitForFunction(()=>window.mailOnboarding?.progress().ai);
  assert.equal(await page.locator('#start-model').isVisible(),false);
  assert.equal(await page.locator('.start-card').isVisible(),false);
+ assert(updateChecks>0,'Startup update discovery remains connected');
  assert.deepEqual(errors,[]);
  console.log('PASS welcome, light/dark, skip, model failure without save, verified enable, form restoration, tutorial persistence, actual learning progress, discovery, upgrade and malformed-state recovery, assistant gating');
  } finally {
