@@ -25,6 +25,85 @@ from app.desktop import DesktopApi, DesktopRuntime, desktop_asset_path, notifica
 from app import config, db
 
 
+def check_skill_saves(root, bridge, *, windows=False):
+    from app.account_context import use
+    from app import companion_growth
+    from webview import FileDialog
+    from openpyxl import load_workbook
+
+    picker = Mock()
+    root.mkdir()
+    api = bridge(types.SimpleNamespace(window=types.SimpleNamespace(create_file_dialog=picker)))
+    run_id = 'a' * 32
+    accounts = {key: dict(ACCOUNT_ID=key, DB_PATH=str(root / (key + '.db')), DATA_DIR=str(root))
+                for key in ('first', 'second')}
+    with patch.object(companion_growth, 'safe_record'), patch('app.account_context.snapshot', side_effect=accounts.__getitem__):
+        for account, context in accounts.items():
+            with use(context):
+                db.init_db()
+                with db.conn() as c:
+                    c.execute("INSERT INTO contacts(email,name) VALUES(?,?)",
+                              (account+"@example.test", "=demo"))
+                    for ext in ('pptx', 'xlsx'):
+                        c.execute('INSERT INTO skill_files VALUES(?,?,?,?)',
+                                  (run_id, ext, '营销周报.' + ext, (account + ext).encode()))
+                cid = db.create_assistant_conversation('报表')
+                message_id = db.add_assistant_message(cid, 'assistant', '明细', harness_meta={'artifacts': [
+                    dict(kind='skill_report', title='采购/汇总', headers=['项目'], rows=[['设备']])]})
+        with use(accounts['first']):
+            for ext in ('pptx', 'xlsx'):
+                target = root / ('周报.' + ext)
+                path = str(target if ext == 'pptx' else target.with_suffix(''))
+                picker.return_value = (path,) if windows else path
+                saved = api.save_skill_output('second', 'runs', run_id, ext)
+                picker.assert_called_with(FileDialog.SAVE, save_filename='营销周报.' + ext)
+                assert saved['ok'] and target.read_bytes() == ('second' + ext).encode()
+            # Appending the suffix must not overwrite an unconfirmed path.
+            try:
+                api.save_skill_output('first', 'runs', run_id, 'xlsx')
+            except FileExistsError:
+                pass
+            else:
+                raise AssertionError('Existing workbook overwritten without confirmation')
+            assert (root / '周报.xlsx').read_bytes() == b'secondxlsx'
+            for ext in ('docx', 'pptx', 'xlsx', 'pdf'):
+                target = root / ('汇总.' + ext)
+                picker.return_value = (str(target),) if windows else str(target)
+                assert api.save_skill_output('second', 'reports', message_id, ext)['ok']
+                picker.assert_called_with(FileDialog.SAVE, save_filename='采购_汇总.' + ext)
+                assert target.read_bytes().startswith(b'%PDF' if ext == 'pdf' else b'PK')
+            target = root / '普通表格.xlsx'
+            picker.return_value = (str(target),) if windows else str(target)
+            table = dict(title='CON',headers=['项目'],rows=[['=1+1']] * 520)
+            assert api.save_assistant_table('second', table)['ok']
+            picker.assert_called_with(FileDialog.SAVE, save_filename='_CON.xlsx')
+            sheet = load_workbook(target).active
+            assert sheet.max_row == 521 and sheet['A521'].value == "'=1+1"
+            for kind, ext in [('full','csv'), ('csv','csv'), ('vcard','vcf')]:
+                target = root / (kind+'.'+ext)
+                picker.return_value = (str(target),) if windows else str(target)
+                assert api.save_contacts('second', kind)['ok']
+                content = target.read_text('utf-8-sig')
+                assert 'second@example.test' in content and 'first@example.test' not in content
+                if ext=='csv':
+                    assert "'=demo" in content
+            picker.return_value = None
+            assert api.save_contacts('second', 'csv')['canceled']
+            assert api.save_assistant_table('second', table)['canceled']
+            assert api.save_skill_output('second', 'runs', run_id, 'xlsx') == {'ok': False, 'canceled': True}
+            picker.reset_mock()
+            for source, key, ext in [('runs', run_id, 'roster'), ('runs', 'b'*32, 'xlsx'),
+                                     ('reports', message_id, 'exe'), ('reports', 0, 'pdf')]:
+                try:
+                    api.save_skill_output('second', source, key, ext)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError('Invalid output was accepted')
+            picker.assert_not_called()
+            assert not list(root.glob('.mailai-*'))
+
+
 def main():
     assert desktop_asset_path().name == "mailai-mark.png"
     assert desktop_asset_path().exists()
@@ -230,6 +309,9 @@ def main():
     assert "_call_after_safely(\n            \"通知邮件列表自动刷新\"" not in desktop_source
 
     with tempfile.TemporaryDirectory() as folder:
+        from app.windows_desktop import WindowsDesktopApi
+        check_skill_saves(Path(folder) / 'mac', DesktopApi)
+        check_skill_saves(Path(folder) / 'windows', WindowsDesktopApi, windows=True)
         raw_path = Path(folder) / "message.eml"
         output_path = Path(folder) / "已下载.txt"
         message = EmailMessage()

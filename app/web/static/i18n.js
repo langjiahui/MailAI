@@ -958,7 +958,7 @@ const I18N_MESSAGES = {
     'asst.scopeSelectedHint': 'Analyze only the open mail',
     'asst.scopeFiltered': 'Current list',
     'asst.scopeFilteredHint': 'Mail of this mailbox in the list',
-    'asst.scopeNote': 'Up to 20 mails per run; narrow the scope to see more',
+    'asst.scopeNote': 'Narrow the scope before asking if needed',
     'asst.scopeClearAria': 'Clear mail scope, back to current mailbox',
     'asst.scopeClearTitle': 'Back to current mailbox',
     'asst.scopeAria': 'Query scope',
@@ -982,7 +982,7 @@ const I18N_MESSAGES = {
     'asst.readingInlineImages': 'Reading images in this mail…',
     'asst.readingAttachments': 'Reading selected attachments…',
     'asst.readingAttachmentsDetail': 'Reading {count} attachment(s), then combining them with the mail',
-    'asst.runScope': '{scope} · Analyzing {count} mail(s) in this run (up to 20)',
+    'asst.runScope': '{scope} · {count} referenced message(s)',
 
     // 批四：首次引导 / 诊断 / 服务器清理
     'ob.step': 'Get started · Connect a mailbox',

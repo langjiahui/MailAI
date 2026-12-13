@@ -18,26 +18,35 @@ from ..account_guard import start_account_thread
 from . import skills
 
 log = logging.getLogger(__name__)
-SKILLS = skills.BASES
-MAX_MATCHES = 300
+SKILLS = (*skills.BASES, "unread")
+SCAN_BATCH = 300
 READ_BATCH = 6
 _lock = threading.Lock()
 
 
 def initialize(c):
+    from . import recurring
     skills.initialize(c)
+    recurring.initialize(c)
     c.execute("""CREATE TABLE IF NOT EXISTS agent_tasks(
         id TEXT PRIMARY KEY, state TEXT NOT NULL, revision INTEGER NOT NULL,
         spec TEXT NOT NULL, result TEXT NOT NULL, history TEXT NOT NULL,
         dirty INTEGER NOT NULL DEFAULT 1, generation INTEGER NOT NULL DEFAULT 0,
         wake_at TEXT, updated_at TEXT NOT NULL)""")
+    # Older versions left large watches idle after the first page.
+    c.execute("""UPDATE agent_tasks SET dirty=1 WHERE state='active' AND dirty=0
+                 AND (wake_at IS NULL OR wake_at=json_extract(spec,'$.due')) AND json_extract(result,'$.partial')=1""")
+    # Upgrade the original trigger once. A sender display-name change alters report input.
+    old = c.execute("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='agent_mail_change'").fetchone()
+    if old and "from_name" not in old[0]:
+        c.execute("DROP TRIGGER agent_mail_change")
     # Detect changes even when the app is restarted between ingest and review.
     for key, event in [
         ("insert", "INSERT"),
         ("delete", "DELETE"),
         (
             "change",
-            "UPDATE OF status,remote_missing,from_addr,subject,date,thread_id,body_text,"
+            "UPDATE OF status,remote_missing,from_addr,from_name,subject,date,thread_id,body_text,"
             "raw_path,attachments,summary,verdict,score,feedback,reviewed,is_read,category,is_automated,processing_complete,pending_action",
         ),
     ]:
@@ -88,9 +97,10 @@ def notice(eid):
 
 
 def _spec(data):
+    from . import recurring
     kind = data["skill"]
     keyword = data.get("keyword", "").strip()
-    if kind not in SKILLS or (kind not in ("weekly", "cleanup") and not keyword):
+    if kind not in SKILLS or (kind not in ("weekly", "cleanup", "unread") and not keyword):
         raise ValueError("请填写任务的主题关键词")
     start = date.fromisoformat(data["start"])
     end = date.fromisoformat(data["end"]) if data.get("end") else None
@@ -104,6 +114,8 @@ def _spec(data):
         notice(eid)
     return dict(
         skill=kind,
+        schedule=recurring.validate(data, kind),
+        report_preference=data.get("report_preference"),
         recipe=data.get("recipe", ""),
         recipe_digest=data.get("recipe_digest", ""),
         keyword=keyword,
@@ -119,9 +131,21 @@ def _spec(data):
 def get(task_id):
     with db.conn() as c:
         row = c.execute("SELECT * FROM agent_tasks WHERE id=?", (task_id,)).fetchone()
+        plan = c.execute("""SELECT slot,state,last_at,conversation_id,wake_at,last_slot
+                            FROM agent_schedules WHERE task_id=?""", (task_id,)).fetchone()
+        runs = c.execute("""SELECT h.slot,h.finished,h.state,h.reason,h.scanned,h.seconds,
+                               v.id conversation_id,m.id mid,s.id run_id
+                       FROM agent_schedule_history h
+                       LEFT JOIN assistant_conversations v ON v.id=h.conversation_id AND h.run_id IS NULL
+                       LEFT JOIN assistant_messages m ON m.id=(SELECT min(id) FROM assistant_messages
+                                                              WHERE conversation_id=v.id)
+                       LEFT JOIN skill_runs s ON s.id=h.run_id AND s.state IN ('ready','waiting')
+                       WHERE h.task_id=? ORDER BY h.id DESC LIMIT 30""", (task_id,)).fetchall()
     if not row:
         raise ValueError("任务不存在")
     value = dict(row)
+    value["plan"] = dict(plan) if plan else None
+    value["runs"] = [dict(r) for r in runs]
     for key in ("spec", "result", "history"):
         value[key] = json.loads(value[key])
     return value
@@ -130,6 +154,7 @@ def get(task_id):
 def listing():
     with db.conn() as c:
         rows = c.execute("""SELECT id,state,revision,spec,updated_at,dirty,
+            json_extract(result,'$.scanned') scanned,json_extract(result,'$.total') total,
             json_extract(result,'$.counts') counts,json_extract(result,'$.due') due,
             json_extract(result,'$.pending') pending,json_extract(result,'$.partial') partial
             FROM agent_tasks ORDER BY state='active' DESC,due DESC,updated_at DESC,id""").fetchall()
@@ -141,6 +166,8 @@ def listing():
             updated_at=r["updated_at"],
             spec=json.loads(r["spec"]),
             dirty=bool(r["dirty"]),
+            scanned=r["scanned"] or 0,
+            total=r["total"] or 0,
             counts=json.loads(r["counts"] or "{}"),
             due=bool(r["due"]),
             pending=bool(r["pending"]),
@@ -158,12 +185,22 @@ def preview(data):
     return _build(spec, {}, False)
 
 
+def _check_preference(c, spec):
+    if spec.get("report_preference"):
+        from . import reports
+        if (spec["skill"] not in reports.PROMPTS or (spec.get("schedule") or {}).get("mode") == "native"
+                or not reports.preference(c, spec["report_preference"])):
+            raise ValueError("报告偏好已变更，请重新选择")
+
+
 def create(data):
+    from . import recurring
     spec = _spec(data)
     key = uuid.uuid4().hex
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
         template = skills.recipe(c, spec)
+        _check_preference(c, spec)
         if template:
             spec["recipe_title"] = template["title"]
         c.execute(
@@ -171,6 +208,7 @@ def create(data):
                      VALUES(?,'active',1,?,'{}','[]',?)""",
             (key, json.dumps(spec), now()),
         )
+        recurring.configure(c, key, spec)
     return refresh(key)
 
 
@@ -179,10 +217,14 @@ def change(key, revision, action, *, data=None, email_id=None):
     if revision != task["revision"]:
         raise ValueError("任务已更新，请刷新后重试")
     state, spec = task["state"], task["spec"]
+    if action == "retry" and state == "active":
+        from . import recurring
+        recurring.retry(key, revision)
+        return get(key)
     if action in ("refresh", "advance") and state == "active":
         return refresh(key, force=action == "refresh")
     if action == "edit" and state in ("paused", "active"):
-        updated = _spec(data)
+        updated = _spec(dict(data, recipe=spec.get("recipe", ""), recipe_digest=spec.get("recipe_digest", "")))
         for field in ("recipe", "recipe_digest", "recipe_title"):
             updated[field] = spec.get(field, "")
         updated["excluded"] = spec["excluded"]
@@ -210,6 +252,8 @@ def change(key, revision, action, *, data=None, email_id=None):
             raise ValueError("任务状态已变化")
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
+        if action == "edit":
+            _check_preference(c, spec)
         if state == "active" or action == "edit":
             skills.recipe(c, spec)
         count = c.execute(
@@ -219,10 +263,22 @@ def change(key, revision, action, *, data=None, email_id=None):
         ).rowcount
         if not count:
             raise ValueError("任务已更新，请刷新后重试")
+        from . import recurring
+        if action in ("exclude", "restore"):
+            # Keep the original model approval and wake time. A run in flight owns
+            # its token; clearing it here would discard the result it is finishing.
+            c.execute("""UPDATE agent_schedules SET token=NULL,wake_at=slot,state='scheduled'
+                         WHERE task_id=? AND state<>'running'""", (key,))
+        else:
+            recurring.configure(c, key, spec, state == "active")
     return refresh(key) if state == "active" else get(key)
 
 
-def _matches(spec):
+_MAIL_FIELDS = """id,subject,from_addr,from_name,date,attachments,raw_path,score,verdict,
+                  feedback,reviewed,summary,substr(body_text,1,3000) body"""
+
+
+def _filter(spec):
     clause = [
         "remote_missing=0",
         "processing_complete=1",
@@ -240,15 +296,32 @@ def _matches(spec):
         args.append(spec["keyword"])
     if spec["skill"] == "cleanup":
         clause.append("is_read=0 AND (category IN ('系统通知','订阅推送') OR is_automated=1)")
-    where = " AND ".join(clause)
+    if spec["skill"] == "unread":
+        clause.append("is_read=0")
+    return " AND ".join(clause), args
+
+
+def input_digest(c, spec):
+    """Compare only fields used in this run, including rows entering/leaving its scope."""
+    where, args = _filter(spec)
+    digest = hashlib.sha256()
+    for row in c.execute(f"SELECT {_MAIL_FIELDS} FROM emails WHERE {where} ORDER BY id", args):
+        digest.update(json.dumps(tuple(row), ensure_ascii=False).encode())
+    return digest.digest()
+
+
+def _matches(spec, offset=0, *, pending_ids=None):
+    where, args = _filter(spec)
     with db.conn() as c:
         c.execute("BEGIN")
         total = c.execute(f"SELECT count(*) FROM emails WHERE {where}", args).fetchone()[0]
+        if pending_ids is not None:
+            where += " AND id IN (SELECT value FROM json_each(?))"
+            args.append(json.dumps(pending_ids))
         rows = c.execute(
-            f"""SELECT id,subject,from_addr,from_name,date,attachments,raw_path,score,verdict,
-                feedback,reviewed,summary,substr(body_text,1,3000) body
-                FROM emails WHERE {where} ORDER BY {local_timestamp(MAIL_DATE)} DESC,id DESC LIMIT ?""",
-            [*args, MAX_MATCHES],
+            f"""SELECT {_MAIL_FIELDS}
+                FROM emails WHERE {where} ORDER BY {local_timestamp(MAIL_DATE)} DESC,id DESC LIMIT ? OFFSET ?""",
+            [*args, SCAN_BATCH, offset],
         ).fetchall()
     return total, [dict(r) for r in rows]
 
@@ -261,6 +334,29 @@ def _quote(text):
             r"金额|单价|总价|报价|合计|含税|未税|税率|交期|交付|[¥￥$]|元|price|total|delivery", line, re.I
         )
     )[:450]
+
+
+def _file_stamp(path):
+    if path:
+        try:
+            stat = Path(path).stat()
+            return [stat.st_size, stat.st_mtime_ns]
+        except OSError:
+            pass
+    return None
+
+
+def _files_changed(result):
+    # A local EML may be replaced in place without firing a database trigger.
+    stamps = {r["email_id"]: r.get("stamp") for r in result["rows"] if r.get("files")}
+    if not stamps:
+        return False
+    with db.conn() as c:
+        files = c.execute(
+            "SELECT id,raw_path FROM emails WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(list(stamps)),),
+        )
+        return any(stamps[eid] != _file_stamp(path) for eid, path in files)
 
 
 def _row(mail, skill, cache, budget):
@@ -278,7 +374,7 @@ def _row(mail, skill, cache, budget):
         excerpt=body[:300],
         files=[],
     )
-    if risky or skill in ("cleanup", "project"):
+    if risky or skill in ("cleanup", "project", "unread"):
         return row
     try:
         attachments = json.loads(mail["attachments"] or "[]")
@@ -289,13 +385,8 @@ def _row(mail, skill, cache, budget):
     candidates = [(i, a) for i, a in enumerate(attachments) if isinstance(a, dict) and not a.get("inline")]
     if skill == "collection" and not candidates:
         row["state"] = "reply"
-    stamp = None
-    if candidates and mail["raw_path"]:
-        try:
-            stat = Path(mail["raw_path"]).stat()
-            stamp = (stat.st_size, stat.st_mtime_ns)
-        except OSError:
-            pass
+    if candidates:
+        row["stamp"] = stamp = _file_stamp(mail["raw_path"])
     for i, att in candidates[:8]:
         name = str(att.get("name") or att.get("filename") or "")[:200]
         signature = hashlib.sha256(
@@ -330,9 +421,26 @@ def _row(mail, skill, cache, budget):
     return row
 
 
-def _build(spec, previous, force):
-    total, mails = _matches(spec)
+def _build(spec, previous, force, *, resume=False):
     kind, roster = spec["skill"], spec["roster"]
+    # The trigger generation and revision guard below prevent committing a page
+    # read across a sync or a scope edit. Never resume a dirty snapshot.
+    rows = [r.copy() for r in previous.get("rows", []) if r.get("email_id")] if resume else []
+    scanned = previous["scanned"] if resume else 0
+    grouped = kind in ("collection", "quotes")
+    by_sender = {r["address"]: i for i, r in enumerate(rows) if grouped and r["address"]}
+    versions = Counter({addr: rows[i]["versions"] for addr, i in by_sender.items()})
+    retry = resume and not previous["partial"] and previous["pending"]
+    if retry:
+        # Re-read just the rows with outstanding attachments after the mail scan.
+        positions = {r["email_id"]: i for i, r in enumerate(rows)
+                     if any(f["state"] == "pending" for f in r["files"])}
+        total, mails = _matches(spec, pending_ids=list(positions)[:READ_BATCH])
+    else:
+        total, mails = _matches(spec, scanned)
+        scanned += len(mails)
+    if resume and (total != previous["total"] or (retry and not mails)):
+        return _build(spec, previous, force)
     cache = {
         f["key"]: f
         for r in previous.get("rows", [])
@@ -340,29 +448,33 @@ def _build(spec, previous, force):
         if "key" in f and (not force or f["state"] == "read")
     }
     budget = [READ_BATCH]
-    rows, versions = [], Counter()
     for mail in mails:
+        if retry:
+            rows[positions[mail["id"]]] = _row(mail, kind, cache, budget)
+            continue
         addr = (mail["from_addr"] or "").strip().lower()
-        if kind in ("collection", "quotes") and addr:
+        if grouped and addr:
             versions[addr] += 1
-            if versions[addr] > 1:
+            if addr in by_sender:
                 # A later "thanks" does not supersede an earlier submission.
-                prior = next(r for r in rows if r["address"] == addr)
-                if prior["state"] != "reply" or not mail["attachments"] or mail["attachments"] == "[]":
+                index = by_sender[addr]
+                if rows[index]["state"] != "reply" or not mail["attachments"] or mail["attachments"] == "[]":
                     continue
                 replacement = _row(mail, kind, cache, budget)
                 if replacement["state"] != "reply":
-                    rows[rows.index(prior)] = replacement
+                    rows[index] = replacement
                 continue
+            by_sender[addr] = len(rows)
         rows.append(_row(mail, kind, cache, budget))
     for row in rows:
         row["versions"] = versions.get(row["address"], 1)
-        if roster and row["address"] not in roster and row["state"] not in ("review", "pending"):
+        if (roster and row["address"] not in roster and row["state"] not in ("review", "pending")
+                and (scanned == total or row["state"] != "reply")):
             row["state"] = "unmatched"
     for address in roster:
         if not versions[address]:
             rows.append(
-                dict(address=address, state="missing" if total <= MAX_MATCHES else "review", files=[])
+                dict(address=address, state="missing" if scanned == total else "review", files=[])
             )
     counts = dict(Counter(r["state"] for r in rows))
     pending = any(f["state"] == "pending" for r in rows for f in r["files"])
@@ -370,8 +482,8 @@ def _build(spec, previous, force):
         rows=rows,
         counts=counts,
         total=total,
-        scanned=len(mails),
-        partial=total > len(mails),
+        scanned=scanned,
+        partial=total > scanned,
         pending=pending,
         due=bool(spec["due"] and spec["due"] <= now()),
     )
@@ -382,7 +494,15 @@ def refresh(key, force=False):
     if task["state"] != "active":
         return task
     spec, previous = task["spec"], task["result"]
-    result = _build(spec, previous, force)
+    resume = bool(previous and not task["dirty"] and not force)
+    complete = resume and not previous["partial"] and not previous["pending"]
+    if (spec.get("schedule") or {}).get("mode") == "native":
+        result = dict(rows=[], counts={}, scanned=0, total=0, partial=False, pending=False, due=False)
+    elif complete and not _files_changed(previous):
+        result = {k: v for k, v in previous.items() if k != "report"}
+        result["due"] = bool(spec["due"] and spec["due"] <= now())
+    else:
+        result = _build(spec, previous, force, resume=resume and not complete)
     changed = {k: v for k, v in previous.items() if k != "report"} != result
     history = task["history"]
     if changed:
@@ -400,7 +520,7 @@ def refresh(key, force=False):
             *history[:11],
         ]
     wake = spec["due"] if not result["due"] else None
-    if result["pending"]:
+    if result["partial"] or result["pending"]:
         wake = (datetime.now() + timedelta(seconds=5)).isoformat(timespec="seconds")
     with db.conn(notify=False) as c:
         c.execute(
@@ -431,6 +551,7 @@ def prepare_cleanup(key, revision):
     task = refresh(key)
     if (
         task["spec"]["skill"] != "cleanup"
+        or task["result"].get("partial")
         or task["revision"] != revision
         or task["dirty"]
         or task["state"] != "active"

@@ -97,9 +97,8 @@
       });
       modal.querySelector('[data-basic-import]')?.addEventListener('click',()=>{modal.close();basic();});
       modal.querySelector('[data-full-export]').onclick=event=>busy(event.currentTarget,rev,async()=>{
-        const response=await fetch('/api/mail/contacts/directory/export',{headers:{'X-MailAI-Account':account},signal:AbortSignal.timeout(20000)});
-        if(!response.ok)throw Error(mailaiText('导出失败，请稍后重试'));
-        const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download='contacts-full.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);if(live(rev))message(mailaiText('完整资料已导出到电脑'));
+        await saveContactExport(account,'full',()=>live(rev)&&contactAccountId()===account,
+          (text,status)=>message(text,status==='error'));
       });
       modal.querySelector('[data-import-history]').onclick=event=>busy(event.currentTarget,rev,async()=>{
         const data=await api('/api/mail/contacts/directory/summary',{accountId:account});if(!live(rev))return;

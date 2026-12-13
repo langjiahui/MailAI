@@ -1089,27 +1089,9 @@ document.getElementById('assistant-messages')?.addEventListener('click', async e
   if (exportBtn) {
     const data = extractAssistantTableData(exportBtn.closest('.assistant-table-card') || exportBtn.closest('.assistant-table-wrap'));
     if (!data) return;
-    const exportTitle = mailaiText('小邮汇总表');
-    exportBtn.disabled = true;
-    try {
-      const resp = await fetch('/api/assistant/export-table', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json', 'X-MailAI-Account': activeMailAccount()?.id || ''},
-        body: JSON.stringify({title: exportTitle, ...data}),
-      });
-      if (!resp.ok) throw new Error(mailaiText('导出失败'));
-      const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `${exportTitle}.xlsx`;
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      toast(mailaiText('已导出 Excel 表格'), 'success');
-    } catch (err) {
-      toast(mailaiSystemMessage(err.message), 'error');
-    } finally {
-      exportBtn.disabled = false;
-    }
+    const accountId = activeMailAccount()?.id;
+    await saveAssistantTable(exportBtn,accountId,{title:mailaiText('小邮汇总表'),...data},
+      ()=>accountId===activeMailAccount()?.id && exportBtn.isConnected);
   }
 });
 

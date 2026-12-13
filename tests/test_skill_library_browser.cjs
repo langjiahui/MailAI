@@ -24,7 +24,8 @@ const {chromium,webkit}=require('playwright');
     const input=page.locator('#assistant-input');
     const waitList=()=>d.locator('[data-skill=import]').waitFor();
     async function checkPrimaryButtons(...actions){
-      const samples=await d.evaluate((panel,actions)=>{
+      const host=actions.includes('download')?page.locator('#test-weekly'):d;
+      const samples=await host.evaluate((panel,actions)=>{
         const root=document.documentElement,original=[root.dataset.theme,root.dataset.rewardTheme];
         function setTheme(mode,reward){
           root.dataset.theme=mode;
@@ -133,6 +134,49 @@ const {chromium,webkit}=require('playwright');
       const ready=page.waitForEvent('download');
       await report.getByText('Excel',{exact:true}).click();
       assert.match((await ready).suggestedFilename(),/\.xlsx$/);
+      // A native WebView may silently block blob downloads. Exercise its
+      // save bridge without requiring the separately distributed weekly zip.
+      const runId='f'.repeat(32);
+      const runPath='**/api/assistant/skills/runs/'+runId;
+      await page.route(runPath,r=>r.fulfill({json:{id:runId,state:'ready',created:'2026-12-13T11:22:48',
+        options:{week:'2026-12-07'},result:{},outputs:['pptx','xlsx'].map(role=>({role,filename:'周报.'+role}))}}));
+      await page.route(runPath+'/pin',r=>r.fulfill({json:{ok:true}}));
+      await page.route(runPath+'/unpin',r=>r.fulfill({json:{ok:true}}));
+      const account=await page.evaluate(id=>{
+        window.savedSkills=[];
+        window.pywebview={api:{save_skill_output:async(...args)=>{
+          savedSkills.push(args);
+          if(args[3]==='xlsx')return {canceled:true};
+          if(args[3]==='pdf')throw Error('disk full');
+          return {ok:true};
+        }}};
+        const host=document.createElement('div');
+        host.id='test-weekly';document.getElementById('assistant-messages').append(host);
+        mailaiSkills.renderChat(host,{kind:'skill_chat',run_id:id});
+        return activeMailAccount().id;
+      },runId);
+      const weekly=page.locator('#test-weekly [data-skill=download]');
+      await weekly.first().waitFor();
+      await checkPrimaryButtons('download');
+      await page.locator('#test-weekly [data-skill=pin]').click();
+      await page.locator('#test-weekly [data-skill=unpin]').click();
+      await page.locator('#test-weekly [data-skill=pin]').waitFor();
+      await weekly.first().click();
+      await page.locator('#toast.success').getByText('文件已保存。').waitFor();
+      await weekly.last().click();
+      await page.locator('#toast').getByText('已取消。').waitFor();
+      await report.getByText('PDF',{exact:true}).click();
+      await page.locator('#toast.error').getByText(/文件未保存/).waitFor();
+      assert(await report.getByText('PDF',{exact:true}).isEnabled());
+      const saved=await page.evaluate(()=>{
+        delete window.pywebview;document.getElementById('test-weekly').remove();
+        return window.savedSkills;
+      });
+      assert.deepEqual(saved.slice(0,2),['pptx','xlsx'].map(ext=>[account,'runs',runId,ext]));
+      assert.equal(saved.length,3);
+      assert(Number.isInteger(saved[2][2])&&saved[2][2]>0);
+      assert.deepEqual(saved[2],[account,'reports',saved[2][2],'pdf']);
+      await page.unroute(runPath);
       await tab.click();await waitList();await remove();await d.locator('.skill-empty').waitFor();
     }finally{fs.rmSync(folder,{recursive:true,force:true});}
     const drag=await page.evaluateHandle(()=>{
@@ -209,6 +253,10 @@ const {chromium,webkit}=require('playwright');
     assert.doesNotMatch(await d.innerText(),/模板|新建持续任务|高级选项/);
     await click('toggle');
     await d.locator('[role=switch][aria-checked=true]').waitFor();
+    await page.evaluate(()=>mailaiWatches.command('每周五帮我汇总一下项目周报'));
+    assert.equal(await page.locator('#agent-tasks [name=binding]').inputValue(),'test-plan');
+    assert.equal(await page.locator('#agent-tasks [name=keyword]').inputValue(),'项目周报');
+    await page.locator('#agent-tasks [data-watch=close]').click();
     await page.locator('[data-secretary-view=briefing]').click();
     await page.locator('[data-watch-open=new]').click();
     const w=page.locator('#agent-tasks');
@@ -232,6 +280,10 @@ const {chromium,webkit}=require('playwright');
     await upload(jsonFile({name:'supplier',title:'供应商进度周汇总',keyword:'交期',base:'project',instructions:'列出尚未确认的交期。'}));
     await upload(jsonFile({name:'deadline',title:'交付时间核对',keyword:'交期',base:'project'}));
     await chatTab.click();
+    await page.evaluate(()=>mailaiWatches.command('每周一汇总交期'));
+    assert.equal(await w.locator('[name=binding]').inputValue(),'');
+    assert.match(await w.innerText(),/匹配到多个技能/);
+    await w.locator('[data-watch=close]').click();
     await page.evaluate(async()=>{resetAssistantConversation();await askAssistant('汇总上周的交期');});
     await chat.last().getByText('交付时间核对 · deadline').click();
     assert.equal(await input.inputValue(),'汇总上周的交期');
@@ -265,6 +317,13 @@ const {chromium,webkit}=require('playwright');
       await deck.nth(1).waitFor({timeout:45000});
       await page.evaluate(()=>askAssistant('重点客户覆盖怎么样？'));
       await page.locator('#assistant-messages').screenshot({path:'build/skill-chat.png'});
+      await page.evaluate(()=>askAssistant('每周五帮我汇总营销周报'));
+      const plan=page.locator('#agent-tasks');
+      assert.equal(await plan.locator('[name=binding]').inputValue(),'marketing-weekly-analysis');
+      assert.equal(await plan.locator('[name=frequency]').inputValue(),'4');
+      assert.equal(await plan.locator('[name=mode]').isVisible(),false);
+      assert.match(await plan.locator('.watch-plan').innerText(),/Excel.*PPT/);
+      await plan.locator('[data-watch=close]').click();
       assert((await page.locator('#assistant-messages .bot').last().innerText()).includes('未核验服务器'));
       await page.locator('#assistant-skills').click();
     }

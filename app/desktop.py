@@ -514,6 +514,92 @@ class DesktopApi:
     def save_mail_output(self, token, kind='pdf'):
         return self._mail_outputs.save(token, kind)
 
+    def save_skill_output(self, account_id, source, key, fmt):
+        """Resolve a saved result in the requesting mailbox, never a JS path or payload."""
+        from .account_context import snapshot, use
+        from .agent import skill_exports, skill_runs
+
+        if not account_id or not isinstance(account_id, str):
+            raise ValueError("请先选择邮箱账号。")
+        with use(snapshot(account_id)):
+            if source == 'runs' and fmt in ('xlsx', 'pptx') and re.fullmatch(r'[a-f0-9]{32}', str(key)):
+                name, data = skill_runs.download(key, fmt)
+                title = Path(name).stem
+            elif (source == 'reports' and fmt in ('xlsx', 'docx', 'pptx', 'pdf')
+                  and type(key) is int and 0 < key < 2**63):
+                from .web.routes.agent_skills import report_response
+                report = skill_exports.load(key)
+                if not report:
+                    raise ValueError("报告不存在")
+                title = report['title']
+                data = report_response(report, fmt).body
+            else:
+                raise ValueError("不支持的导出格式。")
+        return self._save_generated(title, fmt, data)
+
+    def save_assistant_table(self, account_id, payload):
+        from .account_context import snapshot, use
+        from .web.routes.assistant import table_xlsx
+
+        with use(snapshot(account_id)):
+            title, data = table_xlsx(payload)
+        return self._save_generated(title, 'xlsx', data)
+
+    def save_contacts(self, account_id, kind):
+        from .account_context import snapshot, use
+        from .web.routes.contacts import api_directory_export
+        from .productivity import export_contacts
+
+        with use(snapshot(account_id)):
+            if kind == 'full':
+                title, fmt, data = 'contacts-full', 'csv', api_directory_export().body
+            elif kind in ('csv', 'vcard'):
+                title, fmt = 'contacts', 'csv' if kind == 'csv' else 'vcf'
+                data = export_contacts(kind).encode('utf-8')
+            else:
+                raise ValueError("不支持的导出格式。")
+        return self._save_generated(title, fmt, data)
+
+    def _save_generated(self, title, fmt, data):
+        import tempfile
+        from webview import FileDialog
+        from .mail_output import filename
+
+        suffix = '.' + fmt
+        selected = self._runtime.window.create_file_dialog(
+            FileDialog.SAVE, save_filename=filename(title, suffix))
+        if not selected:
+            return {'ok': False, 'canceled': True}
+        target = Path(selected[0] if isinstance(selected, (tuple, list)) else selected)
+        # Only replace the exact path confirmed by the platform's overwrite prompt.
+        append_suffix = not target.name.lower().endswith(suffix)
+        if append_suffix:
+            target = target.with_name(target.name + suffix)
+        fd, pending = tempfile.mkstemp(prefix='.mailai-', dir=target.parent)
+        try:
+            with os.fdopen(fd, 'wb') as output:
+                output.write(data)
+            if append_suffix:
+                try:
+                    os.link(pending, target)
+                except FileExistsError:
+                    raise
+                except OSError:
+                    # Some removable drives do not support hard links.
+                    with target.open('xb') as output:
+                        try:
+                            output.write(data)
+                            output.flush()
+                        except OSError:
+                            output.close()
+                            target.unlink(missing_ok=True)
+                            raise
+            else:
+                os.replace(pending, target)
+        finally:
+            Path(pending).unlink(missing_ok=True)
+        return {'ok': True, 'filename': target.name}
+
     def share_mail_output(self, token, kind='pdf'):
         return self._mail_outputs.share(token, kind)
 

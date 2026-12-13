@@ -178,7 +178,7 @@ def _select_by_date_range(connection, *, since: str | None, until: str | None) -
     # Unstructured summaries and bundled materials can span many dates. Only
     # prune the temporary export, never the live DB or a full migration.
     tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    for table in ("skill_files", "skill_runs", "agent_tasks", "agent_skills", "assistant_images",
+    for table in ("skill_files", "skill_runs", "agent_schedule_history", "agent_schedules", "agent_tasks", "agent_skills", "assistant_images",
                   "assistant_search_runs", "assistant_mail_context", "assistant_document_refs",
                   "assistant_messages", "assistant_conversations", "ai_analysis_cache", "digest_history"):
         if table in tables:

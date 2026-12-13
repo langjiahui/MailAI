@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .. import config, db, mail_assistant
@@ -86,7 +86,9 @@ def _record(c, run_id):
     record = dict(row)
     for key in ("options", "result"):
         record[key] = json.loads(record[key])
+    record["pinned"] = bool(record["options"].pop("pinned", False))
     if record["state"] == "running" and _active.get(config.DB_PATH) != run_id:
+        record["interrupted"] = True
         record["state"] = "failed"
         record["result"] = {"message": FAILED}
     record["outputs"] = [
@@ -109,7 +111,7 @@ def history(name):
     with db.conn() as c:
         return [
             _record(c, r[0])
-            for r in c.execute("SELECT id FROM skill_runs WHERE name=? ORDER BY rowid DESC LIMIT 10", (name,))
+            for r in c.execute("SELECT id FROM skill_runs WHERE name=? ORDER BY rowid DESC", (name,))
         ]
 
 
@@ -117,6 +119,13 @@ def change(run_id, action):
     with db.conn() as c:
         if action == "cancel":
             c.execute("UPDATE skill_runs SET state='canceled' WHERE id=? AND state='running'", (run_id,))
+        elif action in ("pin", "unpin"):
+            changed = c.execute(
+                """UPDATE skill_runs SET options=json_set(options,'$.pinned',?)
+                   WHERE id=? AND state='ready'""", (int(action == "pin"), run_id)
+            ).rowcount
+            if not changed:
+                raise ValueError(MISSING)
         elif action == "remove":
             c.execute("DELETE FROM skill_runs WHERE id=?", (run_id,))
         else:
@@ -345,7 +354,16 @@ def _background(key, account):
             _active.pop(account, None)
 
 
-def submit(data):
+def _prune(c, name):
+    # Keep all pinned results plus the ten most recent unpinned runs.
+    c.execute(
+        """DELETE FROM skill_runs WHERE id IN
+        (SELECT id FROM skill_runs WHERE name=? AND coalesce(json_extract(options,'$.pinned'),0)=0
+         ORDER BY rowid DESC LIMIT -1 OFFSET 10)""", (name,)
+    )
+
+
+def submit(data, *, schedule_token=None):
     options = _options(data)
     account = config.DB_PATH
     key = uuid.uuid4().hex
@@ -370,11 +388,13 @@ def submit(data):
             )
             for role, (name, content) in files.items():
                 c.execute("INSERT INTO skill_files VALUES(?,?,?,?)", (key, role, name, content))
-            c.execute(
-                """DELETE FROM skill_runs WHERE id IN
-                (SELECT id FROM skill_runs WHERE name=? ORDER BY rowid DESC LIMIT -1 OFFSET 10)""",
-                (data["name"],),
-            )
+            if schedule_token and not c.execute(
+                """UPDATE agent_schedules SET run_id=?,wake_at=? WHERE token=? AND run_id IS NULL
+                   AND task_id IN (SELECT id FROM agent_tasks WHERE state='active')""",
+                (key, (datetime.now()+timedelta(seconds=10)).isoformat(), schedule_token)
+            ).rowcount:
+                raise ValueError(skills.STALE)
+            _prune(c, data["name"])
         _active[account] = key
         try:
             start_account_thread(lambda: _background(key, account), name="mailai-skill")

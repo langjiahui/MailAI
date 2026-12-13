@@ -116,6 +116,11 @@ def _infer(q, enabled):
         and s["keyword"] not in ("工作", "邮件", "附件", "通知", "周报", "项目", "材料", "报价")
         and (not kinds or s["base"] == kinds[0])
     ]
+    if len(candidates) > 1:
+        # Prefer a specific phrase over its substring. Distinct matches require a choice.
+        candidates = [s for s in candidates if not any(
+            s["keyword"].casefold() != other["keyword"].casefold()
+            and s["keyword"].casefold() in other["keyword"].casefold() for other in candidates)]
     if candidates or not kinds:
         return candidates
     kind = kinds[0]
@@ -302,6 +307,9 @@ def _route(payload):
     ref = payload.skill_ref
     if not q or len(q) > 1200:
         return ("请用 1 到 1200 个字说明要分析的内容。", None) if ref else None
+    if not ref and re.match(r"^(?:小邮[，,：:\s]*)?(?:请|麻烦)?(?:帮我)?(?:记住|记下|记一下)", q):
+        # Do not run a skill named inside an instruction to remember a preference.
+        return None
     if payload.search_action or payload.alert_context:
         return (SCOPE, None) if ref else None
     compact = re.sub(r"\s+", "", q)
@@ -577,6 +585,20 @@ def _save(conversation, question, result):
 
 
 def respond(payload, *, streaming=False):
+    # Explicit report preferences can be saved locally even without a configured model.
+    from .. import work_assistant
+
+    question = payload.question.strip()
+    if (not any((payload.skill_ref, payload.search_mode, payload.search_action, payload.alert_context,
+                 payload.attachments, payload.images, payload.mail_context))
+            and work_assistant.is_report_preference(question)):
+        cid = payload.conversation_id
+        if not cid or not db.assistant_conversation_exists(cid):
+            cid = db.create_assistant_conversation(question[:36])
+        db.add_assistant_message(cid, "user", question)
+        answer = work_assistant.memory_reply(question)["answer"]
+        db.add_assistant_message(cid, "assistant", answer)
+        return dict(answer=answer, conversation_id=cid, sources=[], artifacts=[])
     try:
         result = _route(payload)
     except ValueError as exc:

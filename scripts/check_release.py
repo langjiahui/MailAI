@@ -103,6 +103,7 @@ TESTS = (
     'test_skill_release.py',
     'test_mail_coverage.py',
     'test_agent_tasks.py',
+    'test_agent_recurring.py',
     'test_skill_library.py',
     'test_assistant_routing.py',
     'test_assistant_context.py',
