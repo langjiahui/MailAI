@@ -70,7 +70,7 @@
     [mailaiTemplate`用「${s.title}」分析本周邮件`,mailaiTemplate`用「${s.title}」整理上周邮件`];
   const switchFor=s=>`<button type="button" role="switch" class="skill-switch" aria-checked="${s.enabled}" aria-label="${esc(skillText(s,'title'))}" data-skill="toggle" data-value="${esc(s.name)}"><span></span></button>`;
   const accountFoot=()=>`<div class="skill-scope">${icon('mail')}<span>${esc(activeMailAccount()?.user)}</span><small>${esc(mailaiText('仅当前邮箱'))}</small></div>`;
-  const subtitle=s=>s.base==='native'?mailaiText('核对走访和出差，生成 Excel 和 PPT'):skillText(s,'description')||s.keyword||labels()[s.base];
+  const subtitle=s=>s.base==='native'?'v'+s.version+' · '+mailaiText('核对走访和出差，生成 Excel 和 PPT'):skillText(s,'description')||s.keyword||labels()[s.base];
   function row(s,i){
     const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small></span>`;
     return `<div class="skill-row">
@@ -395,6 +395,8 @@
     const accountId=activeMailAccount()?.id,conversation=assistantConversationId;
     const card=document.createElement('section');
     card.className='assistant-harness-card skill-chat';
+    if(art.kind==='skill_report')card.dataset.outcomeKey='report-'+art.message_id;
+    if(art.kind==='skill_chat'&&art.run_id)card.dataset.outcomeKey='weekly-'+art.run_id;
     bubble.append(card);
     const alive=()=>card.isConnected&&accountId===activeMailAccount()?.id&&conversation===assistantConversationId;
     const follow=q=>{if(alive()&&!assistantController)askAssistant(q);};

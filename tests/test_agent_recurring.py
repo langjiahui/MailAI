@@ -163,10 +163,11 @@ def main():
             assert assistant.api_assistant_ask(question)["mail_context"]["email_id"] == scope[0]
         turns = assistant_context._scoped_history(receipt["cid"], scope, receipt["mid"])
         assert len(turns) == 4 and turns[-1]["content"] == answer["answer"]
+        digest = next(sha for sha, version in skills.WEEKLY_RELEASES.items() if version == "1.10.0")
         with db.conn() as c:
             c.execute("INSERT INTO agent_skills VALUES(?,?,?,1,?)",
-                      (skills.WEEKLY, skills.WEEKLY_SHA, json.dumps(dict(base="native", title="营销周报")), b""))
-        native = dict(data, keyword="", recipe=skills.WEEKLY, recipe_digest=skills.WEEKLY_SHA,
+                      (skills.WEEKLY, digest, json.dumps(dict(base="native", title="营销周报")), b""))
+        native = dict(data, keyword="", recipe=skills.WEEKLY, recipe_digest=digest,
                       schedule=dict(plan, mode="native"))
         reject(tasks.change, key, task["revision"], "edit", data=native)
         native_task = tasks.create(native)
@@ -182,6 +183,7 @@ def main():
             with db.conn() as c:
                 assert c.execute("SELECT count(*) FROM skill_runs WHERE state='failed'").fetchone()[0] == 1
                 run = c.execute("SELECT * FROM skill_runs WHERE state='running'").fetchone()
+                assert run["digest"] == digest
                 options = json.loads(run["options"])
                 assert options["mode"] == "both" and not options["verify"]
                 assert options["week"] == str(when.date() - timedelta(days=4))
@@ -190,13 +192,15 @@ def main():
             item, = outcomes.listing("营销周报")["items"]
             assert item["state"] == "waiting" and item["cid"] == outcomes.open_run(run["id"])
             assert item["cid"] == tasks.get(nid)["plan"]["conversation_id"]
+            assert db.get_assistant_messages(item["cid"])[-1]["artifacts"][0]["digest"] == digest
             # A later supplement in the same chat must never replace the chosen run.
             db.add_assistant_message(item["cid"], "assistant", "补件后",
-                                     harness_meta=dict(artifacts=[outcomes.weekly_card("newer", options["week"])]))
+                                     harness_meta=dict(artifacts=[outcomes.weekly_card("newer", options["week"], run["digest"])]))
             assert outcomes.listing("营销周报")["items"][0]["cid"] is None
             original = outcomes.open_run(run["id"])
             assert original != item["cid"] and original == outcomes.open_run(run["id"])
-            assert db.get_assistant_messages(original)[-1]["artifacts"][0]["run_id"] == run["id"]
+            restored = db.get_assistant_messages(original)[-1]["artifacts"][0]
+            assert restored["run_id"] == run["id"] and restored["digest"] == digest
             assert len(outcomes.listing("营销周报")["items"]) == 1
             with db.conn() as c:
                 skills._pause(c, skills.WEEKLY)

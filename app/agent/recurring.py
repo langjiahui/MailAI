@@ -49,7 +49,7 @@ def validate(data, kind):
     if (type(day) is not int or not -1 <= day <= 6 or mode not in ("local", "ai", "native")
             or plan.get("confirmed") is not True or (mode == "ai" and kind not in reports.PROMPTS)
             or (mode == "native" and (day < 0 or kind != "weekly"
-                or data.get("recipe") != skills.WEEKLY or data.get("recipe_digest") != skills.WEEKLY_SHA))):
+                or data.get("recipe") != skills.WEEKLY or data.get("recipe_digest") not in skills.WEEKLY_RELEASES))):
         raise ValueError("请确认定时任务的执行方式和时间")
     if plan.get("weekdays") and day != -1:
         raise ValueError("请确认定时任务的执行方式和时间")
@@ -225,7 +225,7 @@ def _weekly(job, day):
     with db.conn() as c:
         skills.check(c, skills.WEEKLY, spec["recipe_digest"])
     if not job["run_id"]:
-        data = dict(name=skills.WEEKLY, digest=skills.WEEKLY_SHA, files={}, verify=False, week=week, mode="both")
+        data = dict(name=skills.WEEKLY, digest=spec["recipe_digest"], files={}, verify=False, week=week, mode="both")
         skill_runs.submit(data, schedule_token=job["token"])
         return None
     run = skill_runs.get(job["run_id"])
@@ -291,7 +291,7 @@ def run_one(key, now=None):
             c.execute("BEGIN IMMEDIATE")
             if native:
                 run_id, week, _ = result
-                cid = outcomes.resume_weekly(c, run_id, week)
+                cid = outcomes.resume_weekly(c, run_id, week, job["spec"]["recipe_digest"])
             else:
                 _guard(c, job)
                 card, text, _ = result

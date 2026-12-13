@@ -469,7 +469,7 @@
   }
   function command(question) {
     const q=String(question||'').trim();
-    if(/^(?:请|帮我)?(?:打开|查看)?(?:我的)?成果中心[。！!]?$/u.test(q)){open('outcomes');return true;}
+    if(/^(?:请|帮我)?(?:打开|查看)?(?:我的)?成果中心[。！!]?$/u.test(q)){openAssistant();window.showSecretaryOutcomes();return true;}
     const pair=q.match(/^(?:请|帮我)?(?:对比|比较)(?:一下)?[「“"]([^」”"]{1,120})[」”"](?:和|与|、)[「“"]([^」”"]{1,120})[」”"](?:的)?(?:报告|成果)[。！!]?$/u);
     if(pair){open('compare',{queries:pair.slice(1)});return true;}
     const recent=q.match(/^(?:请|帮我)?(?:对比|比较)(?:一下)?(?:最近|上)(?:两|2)(?:份|次|期)(?:的)?(?:[「“"]([^」”"]{1,120})[」”"]|(营销周报|工作周报|项目进展|报价对比|报告|成果))[。！!]?$/u);

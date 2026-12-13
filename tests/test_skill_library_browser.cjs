@@ -292,7 +292,19 @@ const {chromium,webkit}=require('playwright');
     await input.fill('');
     await tab.click();await remove();
     if(process.env.MAILAI_SKILL_PACKAGE){
-      await upload(process.env.MAILAI_SKILL_PACKAGE);
+      if(process.env.MAILAI_SKILL_PREVIOUS){
+        await upload(process.env.MAILAI_SKILL_PREVIOUS);
+        await click('menu');
+        await choose(process.env.MAILAI_SKILL_PACKAGE,'update');
+        await d.locator('[data-skill=install]').waitFor();
+        const versions=(await d.locator('.skill-note').last().innerText()).match(/v([\d.]+) → v([\d.]+)/);
+        assert(versions&&versions[1]!==versions[2]);
+        await click('install');
+        const weekly=d.locator('[data-skill=manage][data-value=marketing-weekly-analysis]');
+        await weekly.waitFor();
+        assert((await weekly.innerText()).includes('v'+versions[2]));
+        assert.equal(await d.locator('[data-skill=toggle][data-value=marketing-weekly-analysis]').getAttribute('aria-checked'),'true');
+      }else await upload(process.env.MAILAI_SKILL_PACKAGE);
       await d.screenshot({path:'build/skill-list.png'});
       await click('manage');
       assert.equal(await d.locator('[data-skill=launch],[data-skill=new]').count(),0);

@@ -25,6 +25,7 @@ assistant-search.js
 agent-tasks.js
 skill-picker.js
 skills.js
+outcome-library.js
 secretary.js
 writing-memory.js
 work-assistant.js

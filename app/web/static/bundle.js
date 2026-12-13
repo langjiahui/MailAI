@@ -1625,6 +1625,7 @@ const MAILAI_UI_COPY = {
   "instruction.3": ["仅提出草稿和待办建议，不发送邮件", "Proposes drafts and to-dos only. No sending."],
   "instruction.4": ["启用后，已配置的模型会根据技能描述自动匹配。仅在选用后读取指令和所需资料，不运行脚本。", "The configured model matches enabled skills by description. Instructions and resources are loaded as needed. Scripts never run."],
   "instruction.5": ["配套资料", "Resources"],
+  "skills.weeklyUnsupported": ["营销周报技能包未通过版本校验。请选择已适配的原版 ZIP，不要解压或重新打包。新版技能可能需要更新 MailAI。", "The weekly report package could not be verified. Select the original supported ZIP without extracting or repacking it. Newer releases may require a MailAI update."],
   "instruction.6": ["仅支持 SKILL.md 和 references、assets 下的文本资料，不能导入脚本或其他文件", "Use SKILL.md and text files in references or assets. Scripts and other files cannot be imported."],
   "skillChat.1": ["在对话中使用", "Use in chat"],
   "skillChat.2": ["高级选项", "Advanced options"],
@@ -1712,6 +1713,17 @@ const MAILAI_UI_COPY = {
   "skillTab.41": ["请先选择邮箱账号", "Select a mailbox first"],
   "skillPicker.scope": ["使用技能前，请切换到当前邮箱范围并移除附加材料。","Select the current mailbox and remove attachments before using a skill."],
   "skillPicker.pause": ["确认停用","Confirm disable"],
+  "outcomes.tab": ["成果", "Results"],
+  "outcomes.versions": ["{0} 个版本", "Versions · {0}"],
+  "outcomes.details": ["详情", "Details"],
+  "outcomes.back": ["返回成果列表", "Back to results"],
+  "outcomes.weekly": ["营销周报智能分析", "Marketing weekly analysis"],
+  "outcomes.chat": ["对话", "Chat"],
+  "outcomes.uploads": ["补充材料", "Additional files"],
+  "outcomes.limit": ["仅展示前 100 条来源", "Showing the first 100 sources"],
+  "outcomes.ask": ["继续追问", "Ask a follow-up"],
+  "outcomes.delete": ["将删除此版本的报告卡片，保留对话文字和原邮件。", "Delete this report card? The chat text and original emails will be kept."],
+  "outcomes.diff": ["高亮显示仅在一份节选中出现的行。", "Highlighted lines appear in only one excerpt."],
   "skills.0": ["技能", "Skills"],
   "skills.2": ["技能包格式无效，请检查名称、版本及文件内容", "Invalid package. Check the name, version and contents."],
   "skills.3": ["技能已停用、移除或更新，请重新打开技能库", "Skill unavailable or updated. Reopen the library."],
@@ -31416,9 +31428,18 @@ function initMainScrollIndicators() {
     target.addEventListener('scroll', () => showScrollIndicator(target), {passive:true});
   });
   const syncAll = () => targets.forEach(syncScrollIndicator);
+  let scrollIndicatorFrame = 0;
+  const scheduleScrollIndicators = () => {
+    if (scrollIndicatorFrame) return;
+    // Defer floating indicator geometry outside ResizeObserver delivery to avoid WebKit layout loops.
+    scrollIndicatorFrame = requestAnimationFrame(() => {
+      scrollIndicatorFrame = 0;
+      syncAll();
+    });
+  };
   window.addEventListener('resize', syncAll, {passive:true});
   if ('ResizeObserver' in window) {
-    const observer = new ResizeObserver(syncAll);
+    const observer = new ResizeObserver(scheduleScrollIndicators);
     targets.forEach(target => observer.observe(target));
   }
 }
@@ -36996,7 +37017,7 @@ function assistantTableBlock(lines, start, inline) {
   }
   function command(question) {
     const q=String(question||'').trim();
-    if(/^(?:请|帮我)?(?:打开|查看)?(?:我的)?成果中心[。！!]?$/u.test(q)){open('outcomes');return true;}
+    if(/^(?:请|帮我)?(?:打开|查看)?(?:我的)?成果中心[。！!]?$/u.test(q)){openAssistant();window.showSecretaryOutcomes();return true;}
     const pair=q.match(/^(?:请|帮我)?(?:对比|比较)(?:一下)?[「“"]([^」”"]{1,120})[」”"](?:和|与|、)[「“"]([^」”"]{1,120})[」”"](?:的)?(?:报告|成果)[。！!]?$/u);
     if(pair){open('compare',{queries:pair.slice(1)});return true;}
     const recent=q.match(/^(?:请|帮我)?(?:对比|比较)(?:一下)?(?:最近|上)(?:两|2)(?:份|次|期)(?:的)?(?:[「“"]([^」”"]{1,120})[」”"]|(营销周报|工作周报|项目进展|报价对比|报告|成果))[。！!]?$/u);
@@ -37234,7 +37255,7 @@ function assistantTableBlock(lines, start, inline) {
     [mailaiTemplate`用「${s.title}」分析本周邮件`,mailaiTemplate`用「${s.title}」整理上周邮件`];
   const switchFor=s=>`<button type="button" role="switch" class="skill-switch" aria-checked="${s.enabled}" aria-label="${esc(skillText(s,'title'))}" data-skill="toggle" data-value="${esc(s.name)}"><span></span></button>`;
   const accountFoot=()=>`<div class="skill-scope">${icon('mail')}<span>${esc(activeMailAccount()?.user)}</span><small>${esc(mailaiText('仅当前邮箱'))}</small></div>`;
-  const subtitle=s=>s.base==='native'?mailaiText('核对走访和出差，生成 Excel 和 PPT'):skillText(s,'description')||s.keyword||labels()[s.base];
+  const subtitle=s=>s.base==='native'?'v'+s.version+' · '+mailaiText('核对走访和出差，生成 Excel 和 PPT'):skillText(s,'description')||s.keyword||labels()[s.base];
   function row(s,i){
     const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small></span>`;
     return `<div class="skill-row">
@@ -37559,6 +37580,8 @@ function assistantTableBlock(lines, start, inline) {
     const accountId=activeMailAccount()?.id,conversation=assistantConversationId;
     const card=document.createElement('section');
     card.className='assistant-harness-card skill-chat';
+    if(art.kind==='skill_report')card.dataset.outcomeKey='report-'+art.message_id;
+    if(art.kind==='skill_chat'&&art.run_id)card.dataset.outcomeKey='weekly-'+art.run_id;
     bubble.append(card);
     const alive=()=>card.isConnected&&accountId===activeMailAccount()?.id&&conversation===assistantConversationId;
     const follow=q=>{if(alive()&&!assistantController)askAssistant(q);};
@@ -37700,6 +37723,223 @@ function assistantTableBlock(lines, start, inline) {
 })();
 
 ;
+/* ---- outcome-library.js ---- */
+/* Results are read from the active mailbox. Grouping does not copy mail or run skills. */
+(() => {
+  const panel = document.getElementById('outcome-library');
+  const base = '/api/assistant/tasks/outcomes', skills = '/api/assistant/skills';
+  const btn = (action,label,value='') => `<button type="button" data-outcome="${action}" data-value="${esc(String(value))}">${esc(label)}</button>`;
+  const time = item => item.at.replace('T',' ').slice(0,19);
+  const chosen = new Map();
+  let epoch=0, owner, filter, page, family, items;
+  const current = ticket => ticket===epoch && owner && owner===activeMailAccount()?.id;
+  function reset(){
+    ++epoch;
+    owner=null; items=[]; family=null; chosen.clear();
+    panel.replaceChildren();
+    panel.removeAttribute('aria-busy');
+  }
+  function show(){
+    reset();
+    owner=activeMailAccount()?.id;
+    if(!owner){ panel.textContent=mailaiText('请先选择邮箱账号'); return; }
+    filter={q:'',category:'all',offset:0};
+    load();
+  }
+  async function request(path,post=false){
+    const ticket=epoch;
+    const result=await api(path,{accountId:owner,...(post?{method:'POST'}:{})});
+    if(!current(ticket))throw new DOMException('Stale','AbortError');
+    return result;
+  }
+  async function run(fn){
+    if(!current(epoch)||panel.hasAttribute('aria-busy'))return;
+    const ticket=epoch;
+    panel.setAttribute('aria-busy','true');
+    try { await fn(); }
+    catch(err){
+      if(current(ticket)){
+        if(!panel.childElementCount)panel.innerHTML=btn('retry',mailaiText('重试'));
+        toast(mailaiSystemMessage(err.message),'warn');
+      }
+    } finally { if(current(ticket))panel.removeAttribute('aria-busy'); }
+  }
+  function load(){ return run(refresh); }
+  async function refresh(){
+    const query=family?{anchor:family.anchor,offset:family.offset}:filter;
+    page=await request(base+'/library?'+new URLSearchParams(query));
+    if(!page.items.length && query.offset){
+      (family||filter).offset=Math.max(0,query.offset-30);
+      return refresh();
+    }
+    if(!page.items.length&&family){ family=null;return refresh(); }
+    items=page.items;
+    render();
+  }
+  const icon = weekly => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${weekly?
+    '<path d="M4 19v-4m5 4v-8m5 8v-5m5 5V7M3 11l6-6 5 3 6-6m-5 0h5v5"/>':
+    '<path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4"/>'}</svg>`;
+  function row(item,i){
+    const weekly=item.kind==='weekly';
+    const label=item.state==='waiting'?mailaiText('待补充材料'):weekly?mailaiText('营销周报'):mailaiText('分析报告');
+    const versions=mailaiTemplate`${item.total} 个版本`;
+    return `<article data-index="${i}">
+      <div class="result-row">
+        <input type="checkbox" aria-label="${esc(mailaiText('选择对比')+' '+item.title+' '+time(item))}" data-choose="${i}">
+        <span class="result-icon">${icon(weekly)}</span>
+        <button type="button" class="result-title" data-outcome="open">
+          <b>${esc(item.title)}</b>
+          <small>${item.pinned?'<strong>'+esc(mailaiText('已固定'))+'</strong> · ':''}${esc(label)} · ${esc(time(item))}</small>
+        </button>
+        <div class="result-links">
+          ${!family&&item.total>1?btn('versions',versions):family&&item.position===1?'<strong>'+esc(mailaiText('最新'))+'</strong>':''}
+          ${btn('details',mailaiText('详情'))}
+        </div>
+      </div>
+      <div class="result-info" hidden></div></article>`;
+  }
+  function render(){
+    const offset=(family||filter).offset;
+    const categories={all:mailaiText('全部'),report:mailaiText('分析报告'),weekly:mailaiText('营销周报'),pinned:mailaiText('已固定')};
+    panel.innerHTML=`<div class="result-body">
+      <header>${family?btn('back',mailaiText('返回成果列表')):'<h2>'+esc(mailaiText('成果中心'))+'</h2>'}
+        <small>${esc(activeMailAccount()?.user||'')}</small></header>
+      ${family?`<h3>${esc(family.title)}</h3>`:`<form>
+        <input type="search" name="q" maxlength="120" placeholder="${esc(mailaiText('搜索报告标题'))}" aria-label="${esc(mailaiText('搜索报告标题'))}" value="${esc(filter.q)}">
+        <button type="submit">${esc(mailaiText('搜索'))}</button>
+      </form>
+      <nav>${Object.entries(categories).map(([value,label])=>`<button type="button" data-outcome="filter" data-value="${value}" aria-pressed="${value===filter.category}">${esc(label)}</button>`).join('')}</nav>`}
+      <div class="result-picks"><small role="status"></small>${btn('clear',mailaiText('清空选择'))}${btn('compare',mailaiText('对比成果'))}</div>
+      ${items.map(row).join('')||`<p class="result-empty">${esc(mailaiText('暂无匹配的成果'))}</p>`}
+      <footer>${offset?btn('prev',mailaiText('上一页')):''}${page.more?btn('next',mailaiText('下一页')):''}</footer>
+    </div>`;
+    panel.scrollTop=0;
+    sync();
+  }
+  function sync(){
+    const picks=panel.querySelector('.result-picks');
+    picks.querySelector('small').textContent=mailaiTemplate`选择两份成果对比 · 已选 ${chosen.size}/2`;
+    picks.querySelector('[data-outcome=clear]').hidden=!chosen.size;
+    picks.querySelector('[data-outcome=compare]').disabled=chosen.size!==2;
+    for(const input of panel.querySelectorAll('[data-choose]')){
+      input.checked=chosen.has(items[input.dataset.choose].key);
+      input.disabled=!input.checked&&chosen.size>=2;
+    }
+  }
+  async function open(item){
+    if(assistantController)throw Error(mailaiText('请等待当前对话完成后再分析。'));
+    const cid=item.cid||(await request(base+'/run/'+encodeURIComponent(item.run_id),true)).conversation_id;
+    await window.mailaiWatches.openResult(cid,item.mid);
+  }
+  async function details(item,article,button){
+    const box=article.querySelector('.result-info');
+    if(!box.hidden){
+      box.hidden=true; button.textContent=mailaiText('详情');button.setAttribute('aria-expanded','false');return;
+    }
+    const weekly=item.kind==='weekly';
+    const info=await request(weekly?skills+'/runs/'+item.run_id:base+'/report/'+item.mid);
+    const formats=weekly?info.outputs.map(f=>f.role):['xlsx','docx','pptx','pdf'];
+    const names=weekly?[mailaiText('营销周报智能分析')+(item.version?' · v'+item.version:'')]:info.names;
+    const uploads=weekly?Object.values(info.options.uploads||{}):[];
+    const sources=weekly?(info.result.sources||[]).map(s=>({id:s.email_id,subject:s.name})):info.sources;
+    const origin=names.length?names.join(' · '):info.watch?mailaiText('持续任务'):mailaiText('对话');
+    const count=weekly?sources.length:info.count;
+    box.innerHTML=`<p>${esc(mailaiText('来源'))} · ${esc(origin)}</p>
+      ${uploads.length?`<p>${esc(mailaiText('补充材料'))} · ${esc(uploads.join('、'))}</p>`:''}
+      ${count?`<details><summary>${esc(mailaiText('核对原信'))} · ${count}</summary>
+        ${sources.map(s=>btn('source',s.subject||'#'+s.id,s.id)).join('')}
+        ${count>sources.length?'<small>'+esc(mailaiText('仅展示前 100 条来源'))+'</small>':''}</details>`:''}
+      <div class="result-actions">${btn('open',mailaiText('继续追问'))}
+      ${formats.map(ext=>btn('save',mailaiText('下载')+' '+ext.toUpperCase(),ext)).join('')}
+      ${item.state==='ready'?btn('pin',item.pinned?mailaiText('取消固定'):mailaiText('固定结果')):''}
+      ${btn('delete',mailaiText('删除'))}</div>
+      <div class="result-confirm" hidden><p>${weekly?esc(mailaiText('将删除此记录、上传材料和生成文件。')):esc(mailaiText('将删除此版本的报告卡片，保留对话文字和原邮件。'))}</p>
+        ${btn('cancel',mailaiText('取消'))}${btn('remove',mailaiText('确认删除'))}</div>`;
+    box.hidden=false;button.textContent=mailaiText('收起');button.setAttribute('aria-expanded','true');
+  }
+  async function change(item,action){
+    const remove=action==='remove';
+    const url=item.run_id?skills+'/runs/'+item.run_id:base+'/report/'+item.mid;
+    await request(url+'/'+(remove?'remove':item.pinned?'unpin':'pin'),true);
+    if(remove){
+      chosen.delete(item.key);
+      if(family?.anchor===item.key){
+        const next=items.find(r=>r.key!==item.key);
+        family=next?{...family,anchor:next.key}:null;
+      }
+      document.querySelectorAll('#assistant-messages [data-outcome-key]').forEach(card=>{
+        if(card.dataset.outcomeKey===item.key)card.remove();
+      });
+      // Keep the current mail selection until the user changes it or starts a new chat.
+      if(item.mid&&assistantReportId===item.mid)assistantReportId=null;
+    }
+    await refresh();
+  }
+  function save(item,ext,button){
+    const ticket=epoch,accountId=owner;
+    const source=item.run_id?'runs':'reports',id=item.run_id||item.mid;
+    return saveMailaiExport({button,accountId,active:()=>current(ticket),name:item.title+'.'+ext,
+      path:skills+'/'+source+'/'+id+'/'+ext,nativeSave:bridge=>bridge.save_skill_output(accountId,source,id,ext)});
+  }
+  async function compare(){
+    if(chosen.size!==2)return;
+    const pair=[...chosen.values()];
+    const parts=await Promise.all(pair.map(r=>request(base+'/preview?key='+encodeURIComponent(r.key))));
+    const lines=parts.map(p=>p.text.split('\n').filter(Boolean));
+    const sets=lines.map(list=>new Set(list));
+    panel.innerHTML=`<div class="result-body">${btn('list',mailaiText('返回成果列表'))}
+      <h2>${esc(mailaiText('对比成果'))}</h2>
+      <p>${esc(mailaiText('以下是两份已保存成果的节选。打开原报告可查看完整内容和来源。'))}</p>
+      <small>${esc(mailaiText('高亮显示仅在一份节选中出现的行。'))}</small>
+      <div class="result-pair">${pair.map((item,i)=>`<section>
+        <b>${esc(item.title)}</b><small>${esc(time(item))}</small>
+        ${btn('visit',mailaiText('打开原报告'),i)}
+        ${lines[i].map(line=>sets[1-i].has(line)?`<p>${esc(line)}</p>`:`<p class="result-diff">${esc(line)}</p>`).join('')||esc(mailaiText('待补充材料'))}
+      </section>`).join('')}</div></div>`;
+    panel.scrollTop=0;
+  }
+  panel.addEventListener('submit',event=>{
+    event.preventDefault();
+    run(()=>{filter.q=event.target.elements.q.value.trim();filter.offset=0;return refresh();});
+  });
+  panel.addEventListener('change',event=>{
+    const input=event.target;
+    if(!input.matches('[data-choose]')||!current(epoch))return;
+    if(panel.hasAttribute('aria-busy')){sync();return;}
+    const item=items[input.dataset.choose];
+    if(!input.checked)chosen.delete(item.key);
+    else if(chosen.size<2)chosen.set(item.key,item);
+    sync();
+  });
+  panel.addEventListener('click',event=>{
+    const button=event.target.closest('[data-outcome]');
+    if(!button)return;
+    const {outcome:action,value}=button.dataset;
+    const article=button.closest('article'),item=items[article?.dataset.index];
+    run(async()=>{
+      switch(action){
+        case 'retry': return refresh();
+        case 'filter': filter.category=value;filter.offset=0;return refresh();
+        case 'back': family=null;return refresh();
+        case 'list': return render();
+        case 'versions': family={anchor:item.key,title:item.title,offset:0};return refresh();
+        case 'prev':case 'next': (family||filter).offset+=action==='prev'?-30:30;return refresh();
+        case 'details': return details(item,article,button);
+        case 'save': return save(item,value,button);
+        case 'pin':case 'remove': return change(item,action);
+        case 'delete':case 'cancel': article.querySelector('.result-confirm').hidden=action==='cancel';return;
+        case 'open': return open(item);
+        case 'source': window.showSecretaryChat();return goToAssistantEmail(Number(value));
+        case 'visit': return open([...chosen.values()][Number(value)]);
+        case 'compare': return compare();
+        case 'clear': chosen.clear();sync();return;
+      }
+    });
+  });
+  window.mailaiOutcomes={show,reset};
+})();
+
+;
 /* ---- secretary.js ---- */
 /* A read-only briefing with explicit, account-bound transitions into existing tools. */
 (() => {
@@ -37718,7 +37958,11 @@ function assistantTableBlock(lines, start, inline) {
     window.mailaiSkillPicker?.dismiss();
     panel.classList.toggle('secretary-show-skills', next === 'skills');
     document.getElementById('skill-library').classList.toggle('hidden', next !== 'skills');
+    if (view === 'outcomes' && next !== view) window.mailaiOutcomes.reset();
+    panel.classList.toggle('secretary-show-outcomes', next === 'outcomes');
+    document.getElementById('outcome-library').classList.toggle('hidden', next !== 'outcomes');
     view = next;
+    if (view === 'outcomes') window.mailaiOutcomes.show();
     panel.classList.toggle('secretary-show-briefing', next === 'briefing');
     document.getElementById('secretary-briefing').classList.toggle('hidden', next !== 'briefing');
     panel.querySelectorAll('[data-secretary-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.secretaryView === next)));
@@ -37729,6 +37973,7 @@ function assistantTableBlock(lines, start, inline) {
   }
   window.reloadSecretaryWatches = () => { if (view === 'briefing') load(); };
   window.showSecretarySkills = destination => setView('skills',destination);
+  window.showSecretaryOutcomes = () => setView('outcomes');
   window.showSecretaryChat = () => setView('chat');
   window.refreshSecretaryAccount = () => {
     window.mailaiWatches?.reset();
@@ -37737,6 +37982,7 @@ function assistantTableBlock(lines, start, inline) {
     ++revision; data = null; content.innerHTML = '';
     if (view === 'briefing') load();
     if (view === 'skills') window.mailaiSkills?.show();
+    if (view === 'outcomes') window.mailaiOutcomes.show();
   };
   async function load() {
     const ticket = ++revision;
@@ -37802,6 +38048,7 @@ function assistantTableBlock(lines, start, inline) {
       return window.mailaiOpenWork(Number(button.dataset.secretaryStep), accountId).catch(error => toast(mailaiSystemMessage(error.message), 'warn'));
     }
     if (!current()) { window.refreshSecretaryAccount(); return; }
+    if (button.dataset.watchOpen === 'outcomes') return setView('outcomes');
     if (button.hasAttribute('data-watch-open')) return window.mailaiWatches.open(button.dataset.watchOpen);
     if (button.dataset.secretarySkill) {
       const skill = quickSkills.find(s => s.id === button.dataset.secretarySkill);
@@ -38691,7 +38938,14 @@ function assistantTableBlock(lines, start, inline) {
   };
   list.addEventListener('input',event=>{if(event.target.matches('.todo-title-input'))window.mailaiSizeTodoTitles();});
   list.addEventListener('toggle',()=>window.mailaiSizeTodoTitles(),true);
-  new ResizeObserver(()=>window.mailaiSizeTodoTitles()).observe(list);
+  let todoTitleResizeFrame = 0;
+  new ResizeObserver(() => {
+    if (todoTitleResizeFrame) return;
+    todoTitleResizeFrame = requestAnimationFrame(() => {
+      todoTitleResizeFrame = 0;
+      window.mailaiSizeTodoTitles();
+    });
+  }).observe(list);
 
   document.body.insertAdjacentHTML('beforeend', `<dialog id="todo-group-planner"><form><header><h3 data-i18n="todo.group.reminderTitle">统一安排提醒</h3><button type="button" data-group-cancel aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p data-group-description></p><label><span data-i18n="ui.55e4169d5992">提醒时间（可选）</span><input type="datetime-local" data-group-time></label><div class="todo-reminder-shortcuts"><button type="button" data-group-quick="later" data-i18n="ui.c2a29a783b63">10 分钟后</button><button type="button" data-group-quick="tomorrow" data-i18n="ui.6a1e759cb774">明天 9 点</button><button type="button" data-group-quick="clear" data-i18n="ui.0f207fc4c5e1">不提醒</button></div><p data-i18n="todo.group.reminderHint">本组未完成事项使用同一提醒时间，到期合并通知。子事项的截止日期和完成状态不变。</p><p data-group-error role="status"></p><footer><button type="button" data-group-cancel data-i18n="ui.2cd0f3be8738">取消</button><button type="submit" data-i18n="ui.231530ddc697">保存安排</button></footer></form></dialog>`);
   const dialog = document.getElementById('todo-group-planner');
@@ -40706,7 +40960,14 @@ function showPostUpdateWhatsNew(outcome) {
   window.addEventListener('resize',()=>{finish(false);restore();});
   // A font-scale change updates CSS zoom without a window resize. The button
   // observer adjusts placement only when its rendered size changes.
-  new ResizeObserver(()=>{if(!drag)restore();}).observe(orb);
+  let orbResizeFrame = 0;
+  new ResizeObserver(() => {
+    if (orbResizeFrame || drag) return;
+    orbResizeFrame = requestAnimationFrame(() => {
+      orbResizeFrame = 0;
+      if (!drag) restore();
+    });
+  }).observe(orb);
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['style']});
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['data-pet-style','data-pet-stage']});
   reduced.addEventListener('change',()=>{if(reduced.matches && (snapAnimations.length || releaseAnimations.length))restore();});
@@ -54045,8 +54306,16 @@ function initPaneResizers() {
     positionOpenRailPopup();
     updateRailTooltip();
   };
+  let railResizeFrame = 0;
+  const scheduleRailOverlays = () => {
+    if (railResizeFrame) return;
+    railResizeFrame = requestAnimationFrame(() => {
+      railResizeFrame = 0;
+      updateRailOverlays();
+    });
+  };
   shortcuts.addEventListener('scroll', updateRailOverlays);
-  const popupResize = new ResizeObserver(updateRailOverlays);
+  const popupResize = new ResizeObserver(scheduleRailOverlays);
   for (const element of [rail, facetPanel, accountPicker]) popupResize.observe(element);
   const closeOutside = event => {
     if (!accountPicker.hidden && !accountPicker.contains(event.target) && !accountToggle.contains(event.target) && !accountAction?.trigger.contains(event.target))

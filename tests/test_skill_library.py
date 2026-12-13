@@ -1,5 +1,6 @@
 """Exercise chat and account isolation with synthetic mail, offline IMAP and no external package."""
 
+import hashlib
 import io
 import json
 import sys
@@ -114,6 +115,48 @@ def check_catalog(tmp):
     assert not skills.listing()
 
 
+def check_weekly_update(tmp):
+    # Synthetic pins exercise the update transaction without distributing or executing a skill.
+    files = {f"{skills.WEEKLY}/SKILL.md": b"---\nname: marketing-weekly-analysis\n---\n",
+             f"{skills.WEEKLY}/scripts/weekly.py": b"pass"}
+    old, new = pack(files), pack({**files, "assets/version.txt": b"2"})
+    a, b = (hashlib.sha256(raw).hexdigest() for raw in (old, new))
+    for raw in (old, new, pack({k.split("/", 1)[1]: v for k, v in files.items()})):
+        try:
+            skills.inspect_package(raw)
+        except ValueError as e:
+            assert str(e) == skills.WEEKLY_UNSUPPORTED
+        else:
+            raise AssertionError("Unreviewed weekly package accepted")
+    with use(dict(ACCOUNT_ID="upgrade", DB_PATH=tmp + "/upgrade.db")), patch.dict(
+        skills.WEEKLY_RELEASES, {a: "1.0.0", b: "2.0.0"}
+    ):
+        db.init_db()
+        skills.install(old, a, "")
+        task = tasks.create(dict(skill="weekly", keyword="", start="2020-01-01",
+                                 recipe=skills.WEEKLY, recipe_digest=a,
+                                 schedule=dict(day=4, time="17:00", mode="native", confirmed=True)))
+        with db.conn() as c:
+            c.execute("INSERT INTO skill_runs VALUES('past',?,?,?, 'ready','{}','{}')",
+                      (skills.WEEKLY, a, tasks.now()))
+            c.execute("INSERT INTO skill_files VALUES('past','xlsx','original.xlsx',?)", (b"original",))
+        reject(skills.install, new, b, "")
+        reject(skills.install, old, b, a)
+        reject(skills.install, new + b"modified", b, a)
+        assert tasks.get(task["id"])["plan"] and skills.listing()[0]["digest"] == a
+        updated = skills.install(new, b, a)
+        assert updated["enabled"] and updated["version"] == "2.0.0"
+        assert len(skills.listing()) == 1 and not tasks.get(task["id"])["plan"]
+        assert skill_runs.download("past", "xlsx") == ("original.xlsx", b"original")
+        reject(skill_runs._execute, "past", Path(tmp))
+        # A different approved package is still invalid for the recorded digest.
+        with db.conn() as c:
+            c.execute("UPDATE skill_runs SET digest=? WHERE id='past'", (b,))
+            c.execute("UPDATE agent_skills SET package=?", (old,))
+        reject(skill_runs._execute, "past", Path(tmp))
+        assert not (Path(tmp) / "package.zip").exists()
+
+
 def main():
     doc = "---\nname: review\ntitle: 项目复盘\nkeyword: 交期\nbase: project\n---\n仅列未确认的交期".encode()
     raw = pack({"project/SKILL.md": doc})
@@ -143,6 +186,7 @@ def main():
         patch.object(companion_growth, "safe_record"),
     ):
         db.init_db()
+        check_weekly_update(tmp)
         check_catalog(tmp)
         p = Path(tmp)
         eml = p / "mail.eml"

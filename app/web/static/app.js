@@ -10291,9 +10291,18 @@ function initMainScrollIndicators() {
     target.addEventListener('scroll', () => showScrollIndicator(target), {passive:true});
   });
   const syncAll = () => targets.forEach(syncScrollIndicator);
+  let scrollIndicatorFrame = 0;
+  const scheduleScrollIndicators = () => {
+    if (scrollIndicatorFrame) return;
+    // Defer floating indicator geometry outside ResizeObserver delivery to avoid WebKit layout loops.
+    scrollIndicatorFrame = requestAnimationFrame(() => {
+      scrollIndicatorFrame = 0;
+      syncAll();
+    });
+  };
   window.addEventListener('resize', syncAll, {passive:true});
   if ('ResizeObserver' in window) {
-    const observer = new ResizeObserver(syncAll);
+    const observer = new ResizeObserver(scheduleScrollIndicators);
     targets.forEach(target => observer.observe(target));
   }
 }

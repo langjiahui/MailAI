@@ -1,6 +1,6 @@
 """Bridge for the independently distributed marketing-weekly-analysis package.
 
-Only the digest-pinned release may be imported. No xAgent setup, login or sync entry
+Only digest-pinned releases may be imported. No xAgent setup, login or sync entry
 point is called. The child receives a temporary snapshot, never an account object.
 """
 
@@ -27,7 +27,7 @@ def opening(week):
 
 def _load(root):
     package = (root / "package.zip").read_bytes()
-    if hashlib.sha256(package).hexdigest() != skills.WEEKLY_SHA:
+    if hashlib.sha256(package).hexdigest() not in skills.WEEKLY_RELEASES:
         raise ValueError(skills.INVALID)
     for name, data in skills.unpack(package).items():
         target = root / "engine" / name

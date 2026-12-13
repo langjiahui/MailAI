@@ -104,6 +104,47 @@ def verify_batches():
         rejected(assistant.table_xlsx, payload)
 
 
+def verify_outcome_versions(root):
+    from app.agent import outcome_library as library, outcomes, skill_exports, skills
+    with use(dict(ACCOUNT_ID="versions", DB_PATH=root + "/versions.db")):
+        db.init_db()
+        card = dict(kind="skill_report", title="月报", headers=["结论", "原信 ID"],
+                    rows=[["第一版", "1"]], ids=[1], watch_id="watch-a")
+        with db.conn() as c:
+            c.execute("INSERT INTO emails(uid,subject,status) VALUES(1,'会议纪要','inbox')")
+            for _ in range(32):
+                outcomes.save(c, card, "保留这段对话")
+            outcomes.save(c, dict(card, watch_id="watch-b"), "另一个任务")
+            for k, week in enumerate(["2026-11-30", "2026-11-30", "2026-12-07"]):
+                c.execute("INSERT INTO skill_runs VALUES(?,?,?,?,?,?,?)",
+                          (str(k),skills.WEEKLY,skills.WEEKLY_SHA,"2026-12-12T10:00:00","ready",
+                           json.dumps(dict(week=week)), "{}"))
+        assert len(library.listing()["items"]) == 4
+        weekly = library.listing(category="weekly")["items"]
+        assert [r["total"] for r in weekly] == [1, 2]
+        assert [r["run_id"] for r in library.listing(anchor=weekly[1]["key"])["items"]] == ["1","0"]
+        group = library.listing(keyword="月报")["items"][1]
+        assert group["total"] == 32
+        first = library.listing(anchor=group["key"])
+        assert first["more"] and len(first["items"]) == 30
+        last = library.listing(anchor=group["key"], offset=30)
+        assert not last["more"] and len(last["items"]) == 2
+        old = last["items"][-1]
+        library.change(old["mid"], "pin")
+        assert library.listing(category="pinned")["items"][0]["mid"] == old["mid"]
+        assert library.listing(keyword="月报")["items"][1]["mid"] == group["mid"]
+        assert library.details(old["mid"])["sources"][0]["subject"] == "会议纪要"
+        library.change(old["mid"], "unpin")
+        assert not library.listing(category="pinned")["items"]
+        library.change(old["mid"], "remove")
+        assert not skill_exports.load(old["mid"]) and skill_exports.load(group["mid"])
+        assert db.get_assistant_messages(old["cid"])[0]["content"] == "保留这段对话"
+        assert library.listing(anchor=group["key"])["items"][0]["total"] == 31
+        rejected(library.change, old["mid"], "pin")
+        rejected(outcomes.preview, old["key"])
+    assert not library.listing()["items"]
+
+
 def main():
     with (
         tempfile.TemporaryDirectory() as root,
@@ -111,6 +152,7 @@ def main():
         patch.object(companion_growth, "safe_record"),
     ):
         db.init_db()
+        verify_outcome_versions(root)
         people = [f"team{i}@example.test" for i in range(10)]
 
         def mail(person, uid, file=True):

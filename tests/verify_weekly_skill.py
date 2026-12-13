@@ -36,7 +36,9 @@ def main():
         p = Path(tmp)
         db.init_db()
         package = Path(sys.argv[1]).read_bytes()
-        skills.install(package, skills.WEEKLY_SHA, "")
+        digest = skills.inspect_package(package)["digest"]
+        assert digest in skills.WEEKLY_RELEASES
+        skills.install(package, digest, "")
         start = date(2026, 11, 30)
         end = start + timedelta(days=6)
 
@@ -71,7 +73,7 @@ def main():
             )
 
         def report(**kw):
-            run_id = submit(Run(name=skills.WEEKLY, digest=skills.WEEKLY_SHA, week=str(start), **kw))["id"]
+            run_id = submit(Run(name=skills.WEEKLY, digest=digest, week=str(start), **kw))["id"]
             return wait(run_id)
 
         def wait(run_id):
@@ -168,7 +170,7 @@ def main():
         response = submit(
             Run(
                 name=skills.WEEKLY,
-                digest=skills.WEEKLY_SHA,
+                digest=digest,
                 week=str(start),
                 resume=first,
                 conversation_id=con,
