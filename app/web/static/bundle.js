@@ -22534,7 +22534,8 @@ function analyzeNewAssistantAlerts() {
   markAssistantAlertsSeen();
 }
 async function goToAssistantEmail(emailId) {
-  const keepSplit = window.innerWidth >= 1024 && document.body.classList.contains('assistant-visible') && !document.body.classList.contains('assistant-floating');
+  const isSearchFlow = assistantSearchMode || Boolean(window.mailaiAssistantSearch?.base?.());
+  const keepSplit = !isSearchFlow && window.innerWidth >= 1024 && document.body.classList.contains('assistant-visible') && !document.body.classList.contains('assistant-floating');
   if (!keepSplit) { closeAssistant(); return revealEmailFromSource(emailId); }
   const msgWrap = document.getElementById('assistant-messages'), savedScroll = msgWrap ? msgWrap.scrollTop : 0;
   if (document.body.classList.contains('assistant-expanded')) window.mailaiAssistantExpand?.(false);
@@ -34057,15 +34058,8 @@ function addReadingActions() {
     }
     const secondary = document.createElement('div');
     secondary.className = 'reading-secondary-actions';
-    const summaryBtn = host.querySelector('[data-reading-action="summary"]');
-    if (summaryBtn) secondary.append(summaryBtn);
     const image = host.querySelector('[data-reading-action="image"]');
     if (image) secondary.append(image);
-    const hasFillable = (selectedEmailDetail?.attachments || []).some(a => /\.(?:xlsx?|docx|pdf)$/i.test(String(a?.name || a?.filename || '')));
-    if (hasFillable) {
-      secondary.insertAdjacentHTML('beforeend', `<button type="button" data-reading-action="doc-reply">${icon('M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 13h8M8 17h5')}<span>${esc(mailaiText('小邮帮填附件并回信'))}</span></button>`);
-    }
-    secondary.insertAdjacentHTML('beforeend', `<button type="button" data-reading-action="watch">${icon('M12 6v6l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z')}<span>${esc(mailaiText('转为持续跟进'))}</span></button>`);
     secondary.insertAdjacentHTML('beforeend', renderMailOutputButtons());
     morePanel.prepend(organize, secondary);
     morePanel.querySelector('[data-reading-action="delete-current"]')?.remove();
@@ -34126,12 +34120,6 @@ function addReadingActions() {
       } else if (action === 'summary') { openAssistantForEmail(row); askAssistant(mailaiText('总结这封邮件的重点和需要我处理的事项'), [row.id]); }
       else if (action === 'image') { openAssistantForEmail(row); askAssistant(mailaiText('请读取这封邮件内嵌图片中可辨识的文字、表格和关键信息；看不清的内容请明确说明。'), [row.id]); }
       else if (action === 'ask') { openAssistantForEmail(row); }
-      else if (action === 'watch') {
-        window.mailaiWatches?.open('new', {skill:'collection', keyword:String(row.subject || '').slice(0, 120), notice_id:row.id});
-      }
-      else if (action === 'doc-reply') {
-        await window.startAssistantDocumentReply?.(row.id, accountId);
-      }
       else if (action === 'todo') { await window.openTaskPlanner({emailId:row.id,title:row.subject}); }
       else if (action === 'remind') {
         await window.openTaskPlanner({emailId:row.id,title:row.subject,remind:true});
@@ -40894,8 +40882,13 @@ function showPostUpdateWhatsNew(outcome) {
     const popup=stage.querySelector('.assistant-mail-materials'),trigger=stage.querySelector('[data-mail-materials]');if(!popup)return;
     if(!popup.hidden){close();return;}
     const panel=document.getElementById('assistant-panel'),zoom=trigger.getBoundingClientRect().height/trigger.offsetHeight||1;
-    popup.style.width=Math.min(340,panel.clientWidth-28)+'px';
-    popup.style.maxHeight=Math.max(70,Math.min(300,(trigger.getBoundingClientRect().top-panel.getBoundingClientRect().top)/zoom-12))+'px';
+    const pw=Math.min(340,panel.clientWidth-28);
+    popup.style.width=pw+'px';
+    const pr=panel.getBoundingClientRect(),tr=trigger.getBoundingClientRect(),sr=stage.getBoundingClientRect();
+    const targetLeft=Math.max(pr.left+14*zoom,Math.min(pr.right-14*zoom-pw*zoom,tr.right-pw*zoom));
+    popup.style.right='auto';
+    popup.style.left=Math.round((targetLeft-sr.left)/zoom)+'px';
+    popup.style.maxHeight=Math.max(70,Math.min(300,(tr.top-pr.top)/zoom-12))+'px';
     popup.hidden=false;trigger.setAttribute('aria-expanded','true');trigger.focus({preventScroll:true});
   }
   function clear(){++ticket;context=null;account='';conversation=null;fileMode=false;render();}

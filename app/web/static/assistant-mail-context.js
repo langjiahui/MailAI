@@ -20,8 +20,13 @@
     const popup=stage.querySelector('.assistant-mail-materials'),trigger=stage.querySelector('[data-mail-materials]');if(!popup)return;
     if(!popup.hidden){close();return;}
     const panel=document.getElementById('assistant-panel'),zoom=trigger.getBoundingClientRect().height/trigger.offsetHeight||1;
-    popup.style.width=Math.min(340,panel.clientWidth-28)+'px';
-    popup.style.maxHeight=Math.max(70,Math.min(300,(trigger.getBoundingClientRect().top-panel.getBoundingClientRect().top)/zoom-12))+'px';
+    const pw=Math.min(340,panel.clientWidth-28);
+    popup.style.width=pw+'px';
+    const pr=panel.getBoundingClientRect(),tr=trigger.getBoundingClientRect(),sr=stage.getBoundingClientRect();
+    const targetLeft=Math.max(pr.left+14*zoom,Math.min(pr.right-14*zoom-pw*zoom,tr.right-pw*zoom));
+    popup.style.right='auto';
+    popup.style.left=Math.round((targetLeft-sr.left)/zoom)+'px';
+    popup.style.maxHeight=Math.max(70,Math.min(300,(tr.top-pr.top)/zoom-12))+'px';
     popup.hidden=false;trigger.setAttribute('aria-expanded','true');trigger.focus({preventScroll:true});
   }
   function clear(){++ticket;context=null;account='';conversation=null;fileMode=false;render();}

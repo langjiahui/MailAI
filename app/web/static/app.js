@@ -1257,7 +1257,8 @@ function analyzeNewAssistantAlerts() {
   markAssistantAlertsSeen();
 }
 async function goToAssistantEmail(emailId) {
-  const keepSplit = window.innerWidth >= 1024 && document.body.classList.contains('assistant-visible') && !document.body.classList.contains('assistant-floating');
+  const isSearchFlow = assistantSearchMode || Boolean(window.mailaiAssistantSearch?.base?.());
+  const keepSplit = !isSearchFlow && window.innerWidth >= 1024 && document.body.classList.contains('assistant-visible') && !document.body.classList.contains('assistant-floating');
   if (!keepSplit) { closeAssistant(); return revealEmailFromSource(emailId); }
   const msgWrap = document.getElementById('assistant-messages'), savedScroll = msgWrap ? msgWrap.scrollTop : 0;
   if (document.body.classList.contains('assistant-expanded')) window.mailaiAssistantExpand?.(false);

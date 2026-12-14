@@ -5,10 +5,8 @@
  initial-value:420px;
 }
 /* Match the fixed assistant immediately, including while opening or dragging. */
-html[data-theme] body:is(.assistant-split,.assistant-docked):not(.assistant-width-adjusting) .layout { margin-right:var(--assistant-dock-width,420px);transition:margin-right 240ms cubic-bezier(.22,1,.36,1); }
-html[data-theme] body:is(.assistant-split,.assistant-docked):not(.assistant-width-adjusting) #assistant-panel { width:var(--assistant-dock-width,420px)!important;right:0!important;transition:width 240ms cubic-bezier(.22,1,.36,1); }
-html[data-theme] body:is(.assistant-split,.assistant-docked).assistant-width-adjusting .layout { margin-right:var(--assistant-dock-width,420px);transition:none; }
-html[data-theme] body:is(.assistant-split,.assistant-docked).assistant-width-adjusting #assistant-panel { width:var(--assistant-dock-width,420px)!important;right:0!important;transition:none; }
+html[data-theme] body:is(.assistant-split,.assistant-docked) .layout { margin-right:var(--assistant-dock-width,420px);transition:none; }
+html[data-theme] body:is(.assistant-split,.assistant-docked) #assistant-panel { width:var(--assistant-dock-width,420px)!important;right:0!important;transition:none; }
 #assistant-dock-divider {
  position:fixed;z-index:10;right:var(--assistant-dock-width,420px);top:var(--assistant-divider-top);
  height:var(--assistant-divider-height);width:12px;transform:translateX(50%);

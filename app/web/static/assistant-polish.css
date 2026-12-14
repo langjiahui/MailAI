@@ -498,7 +498,7 @@ html[data-theme] body #assistant-panel .assistant-answer h4::before {
  content:none!important; display:none!important;
 }
 html[data-theme] body #assistant-panel .assistant-answer p {
- font-size:13px; line-height:1.62; color:var(--desk-ink); margin:0 0 7px;
+ font-size:13.5px; line-height:1.72; color:var(--desk-ink); margin:0 0 12px;
 }
 html[data-theme] body #assistant-panel .assistant-answer ul,
 html[data-theme] body #assistant-panel .assistant-answer ol {
@@ -1075,6 +1075,17 @@ html[data-theme="dark"] .assistant-turn-preview {
 .assistant-skill-count[hidden] { display:none!important; }
 #assistant-skill-trigger:is(:hover,[aria-expanded="true"]) .assistant-skill-count {
  background:color-mix(in srgb,var(--desk-accent) 14%,transparent); color:var(--desk-accent);
+}
+#digest-modal .digest-outcomes-bar {
+ display:flex; justify-content:flex-end; padding:6px 20px 0;
+}
+#digest-modal .digest-outcomes-bar #btn-digest-open-outcomes {
+ border:0!important; border-radius:999px; padding:4px 10px;
+ background:color-mix(in srgb,var(--desk-accent) 9%,transparent); color:var(--desk-accent);
+ font-size:11.5px; font-weight:580; cursor:pointer;
+}
+#digest-modal .digest-outcomes-bar #btn-digest-open-outcomes:hover {
+ background:color-mix(in srgb,var(--desk-accent) 16%,transparent);
 }
 /* Soften chat search candidate cards to match the unified borderless surface */
 #assistant-panel .assistant-search-result {

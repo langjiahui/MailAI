@@ -50,7 +50,7 @@
   <link rel="stylesheet" href="/static/page-polish.css?v=c4f134fa59a7">
   <link rel="stylesheet" href="/static/macos-window.css?v=758439776e9b">
   <link rel="stylesheet" href="/static/windows-window.css?v=3">
-  <link rel="stylesheet" href="/static/assistant-polish.css?v=harness-ux-18" />
+  <link rel="stylesheet" href="/static/assistant-polish.css?v=harness-ux-20" />
   <link rel="stylesheet" href="/static/outcome-library.css?v=harness-ux-3">
   <link rel="stylesheet" href="/static/skills.css?v=harness-ux-3">
   <link rel="stylesheet" href="/static/assistant-search.css?v=harness-ux-5">
@@ -1170,10 +1170,12 @@
             <select id="digest-history-select" class="digest-history-select">
               <option value="" data-i18n="digest.todayOpt">今日日报</option>
             </select>
-            <button id="btn-digest-open-outcomes" class="icon-text-button" type="button" title="前往小邮成果中心查看定时与历史报告" data-i18n-title="harnessUx.digestOutcomesTitle"><span data-i18n="harnessUx.digestOutcomes">小邮成果 →</span></button>
             <button id="btn-regenerate-digest" class="icon-text-button" title="重新生成今日日报" data-i18n-title="digest.refreshTitle"><svg viewBox="0 0 20 20"><path d="M15.5 6V3.5M15.5 3.5H13M15.2 6A6.5 6.5 0 1 0 16 12"/></svg><span data-i18n="digest.refresh">刷新</span></button>
             <button class="modal-close modern-close" aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
           </div>
+        </div>
+        <div class="digest-outcomes-bar">
+          <button id="btn-digest-open-outcomes" class="icon-text-button" type="button" title="前往小邮成果中心查看定时与历史报告" data-i18n-title="harnessUx.digestOutcomesTitle"><span data-i18n="harnessUx.digestOutcomes">小邮成果 →</span></button>
         </div>
         <div class="modal-body markdown-body" id="digest-body">
           <span data-i18n="digest.generating">正在生成…</span>
@@ -1700,7 +1702,7 @@
       </form>
     </dialog>
   </div>
-  <script src="/static/bundle.js?v=b6bfdea4b98e"></script>
+  <script src="/static/bundle.js?v=178528cc74a0"></script>
   <script src="/static/settings-scroll.js?v=5"></script>
   <script type="module" src="/static/author-logo.js?v=5"></script>
 </body>
