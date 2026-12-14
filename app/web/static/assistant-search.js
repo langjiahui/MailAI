@@ -480,7 +480,10 @@ function updateHarnessToolStep(node, step) {
   const stepLink = step.email_id && status === 'done'
     ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" title="${esc(mailaiText('查看原邮件'))}">${esc(mailaiText('原信'))} ↗</button>`
     : '';
-  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><span class="assistant-harness-step-body"><b>${esc(title)}</b>${step.detail ? `<small>${esc(step.detail)}</small>` : ''}</span>${stepLink}`;
+  const stepLog = step.log
+    ? `<details class="assistant-harness-log" ${status === 'running' ? 'open' : ''}><summary>${esc(mailaiText('运行日志'))}</summary><pre>${esc(step.log)}</pre></details>`
+    : '';
+  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><span class="assistant-harness-step-body"><b>${esc(title)}</b>${step.detail ? `<small>${esc(step.detail)}</small>` : ''}${stepLog}</span>${stepLink}`;
   const rows = [...list.children];
   const running = rows.some(r => r.dataset.status === 'running');
   box.dataset.running = running ? 'true' : 'false';
@@ -1415,7 +1418,7 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
     if(live&&artifact.retry)document.getElementById('assistant-retry').classList.remove('hidden');
     return;
   }
-  if(['skill_chat','skill_menu','skill_report'].includes(artifact.kind))return window.mailaiSkills?.renderChat(bubble,artifact);
+  if(['skill_chat','skill_menu','skill_report','skill_files','script_approval'].includes(artifact.kind))return window.mailaiSkills?.renderChat(bubble,artifact);
   const card = document.createElement('section');
   const accountId = activeMailAccount()?.id;
   card.className = `assistant-harness-card kind-${artifact.kind || 'generic'}`;

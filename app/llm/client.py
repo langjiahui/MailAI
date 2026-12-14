@@ -260,6 +260,127 @@ def chat_completion_stream(messages: list[dict[str, Any]], *, temperature: float
     finally:
         usage.record(usage_ctx, usage_response)
 
+
+def chat_completion_tools_stream(
+    messages: list[dict[str, Any]],
+    *,
+    temperature: float = 0.1,
+    max_tokens: int | None = None,
+    timeout: int | None = None,
+    tools: list[dict[str, Any]] | None = None,
+    tool_choice: str | dict[str, Any] | None = None,
+):
+    """Stream OpenAI-compatible chat completions with optional tools.
+
+    Yields ('delta', text) for live text tokens as they arrive, and finally
+    yields ('result', response_dict) matching chat_completion()'s shape.
+    """
+    if not available():
+        raise RuntimeError("LLM 未配置")
+    effective_provider = config.LLM_PROVIDER
+    url = completion_url(config.LLM_BASE_URL)
+    body: dict[str, Any] = {
+        "model": config.LLM_MODEL,
+        "messages": outbound_messages(messages),
+        "temperature": temperature,
+        "stream": True,
+    }
+    if max_tokens:
+        body["max_tokens"] = max_tokens
+    if tools is not None:
+        body["tools"] = tools
+        if tool_choice is not None:
+            body["tool_choice"] = tool_choice
+    if effective_provider in ("deepseek", "kimi", "kimi_code", "ollama"):
+        body["stream_options"] = {"include_usage": True}
+    body = adapt_body(body, effective_provider, config.LLM_EXTRA_PARAMS)
+    usage_ctx = usage.context(effective_provider, url, body["model"])
+    usage_response = None
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {config.LLM_API_KEY}",
+            "Content-Type": "application/json; charset=utf-8",
+            "Accept": "text/event-stream",
+        },
+        method="POST",
+    )
+    visible = VisibleTextStream()
+    text_parts: list[str] = []
+    tool_acc: dict[int, dict[str, Any]] = {}
+    text_length = 0
+    try:
+        secs = min(timeout or config.LLM_TIMEOUT, 300)
+        deadline = time.monotonic() + secs
+        with urllib.request.urlopen(req, context=_ssl_context(), timeout=secs) as resp:
+            for raw_line in _response_lines(resp, deadline):
+                line = raw_line.decode("utf-8", errors="ignore").strip()
+                if not line.startswith("data:"):
+                    continue
+                payload = line[5:].strip()
+                if payload == "[DONE]":
+                    break
+                try:
+                    event = json.loads(payload)
+                except json.JSONDecodeError:
+                    continue
+                if event.get("usage"):
+                    usage_response = event
+                choices = event.get("choices") or []
+                if not choices:
+                    continue
+                delta = choices[0].get("delta") or choices[0].get("message") or {}
+                for tc in delta.get("tool_calls") or []:
+                    idx = int(tc.get("index", 0))
+                    slot = tool_acc.setdefault(
+                        idx,
+                        {"id": "", "type": "function", "function": {"name": "", "arguments": ""}},
+                    )
+                    if tc.get("id"):
+                        slot["id"] = str(tc["id"])
+                    fn = tc.get("function") or {}
+                    if fn.get("name"):
+                        slot["function"]["name"] += str(fn["name"])
+                    if fn.get("arguments"):
+                        slot["function"]["arguments"] += str(fn["arguments"])
+                raw_content = content_text(delta.get("content"))
+                if isinstance(raw_content, str) and raw_content:
+                    text_length += len(raw_content)
+                    if text_length > MAX_STREAM_TEXT:
+                        raise RuntimeError("模型输出过长，请分批分析")
+                    chunk = visible.feed(raw_content)
+                    if chunk:
+                        text_parts.append(chunk)
+                        if not tool_acc:
+                            yield "delta", chunk
+        tail = visible.finish()
+        if tail:
+            text_parts.append(tail)
+            if not tool_acc:
+                yield "delta", tail
+    except urllib.error.HTTPError as exc:
+        err_body = ""
+        try:
+            err_body = exc.read().decode("utf-8", errors="ignore")[:600]
+        except Exception:
+            pass
+        if tools is not None and _looks_like_tool_unsupported(exc.code, err_body):
+            raise ToolCallingUnsupportedError(err_body or f"HTTP {exc.code}") from exc
+        raise
+    finally:
+        usage.record(usage_ctx, usage_response)
+
+    assembled_calls = [tool_acc[i] for i in sorted(tool_acc)]
+    msg: dict[str, Any] = {"content": "".join(text_parts)}
+    if assembled_calls:
+        msg["tool_calls"] = assembled_calls
+    yield "result", {"choices": [{"message": msg}]}
+
+
+_DEFAULT_CHAT_COMPLETION = chat_completion
+_DEFAULT_CHAT_COMPLETION_TOOLS_STREAM = chat_completion_tools_stream
+
 def _extract_json(text: str) -> dict | None:
     text = text.strip()
     m = re.search(r"\{.*\}", text, re.S)

@@ -25,6 +25,7 @@ WEEKLY_RELEASES = {
     "439bea0e57f62eea1dec1f17b3b50fd64df8ab3fe78b134076ae9cff25489d71": "1.8.0",
     "a600d8d8571bfcd8b2e28997d59b9f5e27033872cfad267fd343f78a9b2b156c": "1.9.0",
     "b3944245d4f263642d6bd0246367622e1ee05cca752c60a9025715be3dd151af": "1.10.0",
+    "81a3f94e5c4887b4ff7bf117f82b99c78d5ebb5586009087fdd1be9f1ba93271": "1.13.0",
 }
 WEEKLY_UNSUPPORTED = "营销周报技能包未通过版本校验。请选择已适配的原版 ZIP，不要解压或重新打包。新版技能可能需要更新 MailAI。"
 BASES = ("collection", "weekly", "quotes", "project", "cleanup")
@@ -44,6 +45,14 @@ def initialize(c):
         PRIMARY KEY(run_id,role))""")
     c.execute("""CREATE TRIGGER IF NOT EXISTS delete_skill_files AFTER DELETE ON skill_runs
         BEGIN DELETE FROM skill_files WHERE run_id=OLD.id; END""")
+    c.execute("""CREATE TABLE IF NOT EXISTS skill_script_outputs(
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT NOT NULL,
+        filename TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL,
+        created TEXT NOT NULL, data BLOB NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS skill_script_approvals(
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT NOT NULL,
+        script TEXT NOT NULL, args TEXT NOT NULL, email_ids TEXT NOT NULL,
+        input_json TEXT, state TEXT NOT NULL, created TEXT NOT NULL)""")
 
 
 def unpack(raw):
@@ -79,6 +88,8 @@ def unpack(raw):
 
 
 UNSUPPORTED = "仅支持 SKILL.md 和 references、assets 下的文本资料，不能导入脚本或其他文件"
+TEXT_EXTS = {".txt", ".md", ".json", ".csv", ".tsv", ".yaml", ".yml"}
+SCRIPT_EXTS = {".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".cjs", ".rb", ".pl", ".ps1", ".bat", ".cmd"}
 
 
 def pack_folder(data):
@@ -108,7 +119,13 @@ def pack_folder(data):
 
 
 def _documents(files):
-    roots = [p for p in files if PurePosixPath(p).name in ("SKILL.md", "mailai.skill.json")]
+    cleaned = {
+        p: content
+        for p, content in files.items()
+        if not PurePosixPath(p).parts[0] == "__MACOSX"
+        and PurePosixPath(p).name != ".DS_Store"
+    }
+    roots = [p for p in cleaned if PurePosixPath(p).name in ("SKILL.md", "mailai.skill.json")]
     if len(roots) != 1:
         raise ValueError(INVALID)
     main = roots[0]
@@ -116,25 +133,38 @@ def _documents(files):
     if prefix:
         prefix += "/"
     extras = {}
-    for path, content in files.items():
+    scripts = []
+    assets_count = 0
+    for path, content in cleaned.items():
         if path == main:
             continue
-        key = path.removeprefix(prefix)
-        if (
-            not path.startswith(prefix)
-            or len(key) > 180
-            or not key.startswith(("references/", "assets/"))
-            or PurePosixPath(key).suffix.lower()
-            not in {".txt", ".md", ".json", ".csv", ".tsv", ".yaml", ".yml"}
-            or any(part.startswith(".") for part in PurePosixPath(key).parts)
-            or not key.isprintable()
-            or b"\0" in content
-            or len(content) > 256000
-            or len(extras) >= 40
-        ):
+        if not path.startswith(prefix):
             raise ValueError(UNSUPPORTED)
-        extras[key] = content.decode("utf-8-sig")
-    return files[main], extras
+        key = path.removeprefix(prefix)
+        parts = PurePosixPath(key).parts
+        if len(key) > 180 or not key.isprintable() or any(part.startswith(".") for part in parts):
+            raise ValueError(UNSUPPORTED)
+        suffix = PurePosixPath(key).suffix.lower()
+        if key.startswith("scripts/") and suffix in SCRIPT_EXTS:
+            if len(scripts) >= 60 or len(content) > 2 * 1024 * 1024:
+                raise ValueError(INVALID)
+            scripts.append(key)
+        elif suffix in SCRIPT_EXTS or key.startswith("scripts/"):
+            raise ValueError(UNSUPPORTED)
+        elif (
+            key.startswith(("references/", "assets/"))
+            and suffix in TEXT_EXTS
+            and b"\0" not in content
+            and len(content) <= 256000
+            and len(extras) < 40
+        ):
+            try:
+                extras[key] = content.decode("utf-8-sig")
+            except UnicodeError:
+                assets_count += 1
+        else:
+            assets_count += 1
+    return cleaned[main], extras, sorted(scripts), assets_count
 
 
 def read_resource(name, digest, path, offset):
@@ -212,6 +242,8 @@ def _manifest(raw, digest):
             instructions="",
         )
     resources = {}
+    scripts = []
+    assets_count = 0
     if raw.startswith(b"PK"):
         files = unpack(raw)
         # A matching path is a diagnostic hint only, never permission to run code.
@@ -219,7 +251,7 @@ def _manifest(raw, digest):
             "scripts/weekly.py" in files and WEEKLY.encode() in files.get("SKILL.md", b"")[:4096]
         ):
             raise ValueError(WEEKLY_UNSUPPORTED)
-        raw, resources = _documents(files)
+        raw, resources, scripts, assets_count = _documents(files)
     if len(raw) > 64000:
         raise ValueError(INVALID)
     text = raw.decode("utf-8-sig").strip()
@@ -237,7 +269,7 @@ def _manifest(raw, digest):
     }:
         raise ValueError(INVALID)
     general = text.startswith("---") and data.get("base") == "instruction"
-    if resources and not general:
+    if (resources or scripts or assets_count) and not general:
         raise ValueError(UNSUPPORTED)
     result = {}
     for key, limit, default in [
@@ -267,6 +299,12 @@ def _manifest(raw, digest):
         raise ValueError(INVALID)
     if general:
         result["resources"] = {key: len(value) for key, value in resources.items()}
+        if scripts:
+            result["scripts"] = scripts
+            result["allow_scripts"] = False
+            result["allow_network"] = False
+        if assets_count:
+            result["assets_count"] = assets_count
     return result
 
 
@@ -324,8 +362,10 @@ def _pause(c, name):
     c.execute("UPDATE skill_runs SET state='canceled' WHERE name=? AND state='running'", (name,))
 
 
-def install(raw, digest, previous):
+def install(raw, digest, previous, *, allow_scripts=False):
     manifest = inspect_package(raw)
+    if manifest.get("scripts") and allow_scripts:
+        manifest["allow_scripts"] = True
     name = manifest["name"]
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
@@ -347,14 +387,26 @@ def install(raw, digest, previous):
 def manage(name, digest, action):
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
-        check(c, name, digest, enabled=False)
+        manifest = check(c, name, digest, enabled=False)
         if action in ("disable", "remove"):
             _pause(c, name)
         if action == "remove":
             c.execute("DELETE FROM skill_runs WHERE name=?", (name,))
+            c.execute("DELETE FROM skill_script_outputs WHERE name=?", (name,))
+            c.execute("DELETE FROM skill_script_approvals WHERE name=?", (name,))
             c.execute("DELETE FROM agent_skills WHERE name=?", (name,))
         elif action in ("disable", "enable"):
             c.execute("UPDATE agent_skills SET enabled=? WHERE name=?", (action == "enable", name))
+        elif action in ("allow_scripts", "revoke_scripts"):
+            if not manifest.get("scripts"):
+                raise ValueError(INVALID)
+            manifest["allow_scripts"] = action == "allow_scripts"
+            c.execute("UPDATE agent_skills SET manifest=? WHERE name=?", (json.dumps(manifest), name))
+        elif action in ("allow_network", "revoke_network"):
+            if not manifest.get("scripts"):
+                raise ValueError(INVALID)
+            manifest["allow_network"] = action == "allow_network"
+            c.execute("UPDATE agent_skills SET manifest=? WHERE name=?", (json.dumps(manifest), name))
         else:
             raise ValueError(INVALID)
     return {"ok": True}
