@@ -273,7 +273,7 @@ def check_script_skills(tmp):
         # Frozen PyInstaller builds must dispatch via --mailai-skill-python, never raw sys.executable -u
         with patch.object(sys, "frozen", True, create=True):
             frozen_cmd = script_runner._command_for(Path("/tmp/demo.py"), ["--a", "1"])
-            assert frozen_cmd == [sys.executable, "--mailai-skill-python", "/tmp/demo.py", "--a", "1"]
+            assert frozen_cmd == [sys.executable, "--mailai-skill-python", str(Path("/tmp/demo.py")), "--a", "1"]
 
 
 def main():
