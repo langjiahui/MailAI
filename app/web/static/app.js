@@ -573,14 +573,19 @@ function assistantTableCells(value) {
 }
 function assistantAnswerHtml(text, sources = [], accountId = '') {
   const references = assistantSourceItems(sources);
-  const inline = value => mdToHtml(String(value || '').trim())
+  const badgeRisk = htmlStr => htmlStr.replace(/(风险等级[：:]\s*)(?:<strong>)?(高危|钓鱼邮件|钓鱼|可疑|中风险|低风险|正常|安全)(?:<\/strong>)?/g, (_, prefix, level) => {
+    const cls = /高危|钓鱼/.test(level) ? 'is-high' : /可疑|中风险/.test(level) ? 'is-warn' : /低风险/.test(level) ? 'is-low' : 'is-safe';
+    return `${prefix}<span class="assistant-risk-pill ${cls}">${level}</span>`;
+  });
+  const inline = value => badgeRisk(mdToHtml(String(value || '').trim())
     .replace(/^<p>|<\/p>$/g, '')
     .replace(/\[email_id:(\d+)\]/g, (match, id) => {
       const index = references.findIndex(source => Number(source.id) === Number(id));
       if (index < 0) return mailaiText('（来源未核实）');
-      const title = references[index].subject || mailaiText('（无主题）');
-      return `<button type="button" class="assistant-source-link" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}" title="${esc(title)}" aria-label="查看参考邮件 ${index + 1}：${esc(title)}" data-i18n-aria="ui.e0ee95a1ea84">${index + 1}</button>`;
-    });
+      const src = references[index], title = src.subject || mailaiText('（无主题）');
+      const from = src.from_addr || '', date = src.date ? String(src.date).slice(0, 10) : '', reason = src.match_reason || '';
+      return `<button type="button" class="assistant-source-link" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}" data-source-subject="${esc(title)}" data-source-from="${esc(from)}" data-source-date="${esc(date)}" data-source-reason="${esc(reason)}" title="${esc(title)}" aria-label="查看参考邮件 ${index + 1}：${esc(title)}" data-i18n-aria="ui.e0ee95a1ea84">${index + 1}</button>`;
+    }));
   const lines = String(text || '').replace(/\r/g, '').split('\n');
   let html = '', paragraph = [], listType = '', items = [], quote = [];
   const flushParagraph = () => {
@@ -601,6 +606,14 @@ function assistantAnswerHtml(text, sources = [], accountId = '') {
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const raw = lines[lineIndex];
     const line = raw.trim();
+    const fence = line.match(/^```([a-zA-Z0-9_+-]*)\s*$/);
+    if (fence) {
+      flushParagraph(); flushList(); flushQuote();
+      const codeLines = [];
+      for (lineIndex += 1; lineIndex < lines.length && !/^```\s*$/.test(lines[lineIndex].trim()); lineIndex += 1) codeLines.push(lines[lineIndex]);
+      html += `<div class="assistant-code-block"><header><span>${esc(fence[1] || 'text')}</span><button type="button" data-copy-code>${esc(mailaiText('复制'))}</button></header><pre><code>${esc(codeLines.join('\n'))}</code></pre></div>`;
+      continue;
+    }
     if (!line) { flushParagraph(); flushList(); flushQuote(); continue; }
     if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(line)) {
       flushParagraph(); flushList(); flushQuote();
@@ -617,11 +630,12 @@ function assistantAnswerHtml(text, sources = [], accountId = '') {
       html += `<h3>${inline(mdHeading[1].replace(/\s*#+\s*$/, ''))}</h3>`;
       continue;
     }
-    const heading = line.match(/^(?:\*\*)?(结论|建议动作|行动建议|分析理由|关键依据|需要确认|下一步|风险提示|处理顺序|优先级)[：:]?(?:\*\*)?\s*(.*)$/);
+    const heading = line.match(/^(?:\*\*)?(结论|建议动作|行动建议|分析理由|关键依据|需要确认|待确认信息|下一步|风险提示|处理顺序|优先级)[：:]?(?:\*\*)?[：:]?\s*(.*)$/);
     if (heading) {
       flushParagraph(); flushList(); flushQuote();
-      html += `<h3>${inline(heading[1])}</h3>`;
-      if (heading[2]) html += `<p>${inline(heading[2])}</p>`;
+      const label = heading[1], rest = String(heading[2] || '').replace(/^[：:\s]+/, '').replace(/^\*\*\s*/, '').trim();
+      const calloutClass = /^结论$/.test(label) ? 'is-conclusion' : /^风险提示$/.test(label) ? 'is-warn' : /^(?:待确认信息|需要确认)$/.test(label) ? 'is-info' : '';
+      html += calloutClass && rest ? `<div class="assistant-callout ${calloutClass}"><span class="assistant-callout-label">${esc(label)}</span><p>${inline(rest)}</p></div>` : `<h3>${inline(label)}</h3>${rest ? `<p>${inline(rest)}</p>` : ''}`;
       continue;
     }
     const bq = line.match(/^>\s?(.*)$/);
@@ -668,11 +682,12 @@ function appendAssistantMessage(role, content, sources = []) {
   wrap.querySelector('.assistant-welcome')?.remove();
   wrap.classList.remove('is-welcome');
   if (role !== 'user' && !String(content || '').trim()) content = mailaiText('这次分析没有完整返回。你可以把刚才的问题再发一次，我会重新帮你查。');
-  const el = document.createElement('div'); el.className = `assistant-message ${role === 'user' ? 'user' : 'bot'}`;
+  const el = document.createElement('div'); el.className = `assistant-message ${role === 'user' ? 'user' : 'bot'}`; el.dataset.turnAt = new Date().toISOString();
   const accountId = activeMailAccount()?.id || '';
   const sourceHtml = role !== 'user' ? assistantSourcesHtml(sources, accountId) : '';
   el.innerHTML = `<div class="assistant-bubble">${role === 'user' ? esc(content) : assistantAnswerHtml(content, sources, accountId)}${sourceHtml}</div>`;
   wrap.appendChild(el);
+  if (role !== 'user') decorateAssistantBotTurn(el, content);
   if (window.mailaiAssistantScroll) window.mailaiAssistantScroll.changed();
   else wrap.scrollTop = wrap.scrollHeight;
   return el;
@@ -958,7 +973,14 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   const imageScope = inlineImageCount ? mailaiTemplate`邮件内嵌图片 ${inlineImageCount} 张 · ` : images.length ? mailaiTemplate`${images.length} 张图片 · ` : '';
   let scope = `${account?.user || mailaiText('当前邮箱')} · ${attachments.length ? attachments.length+mailaiText(' 个附件 · ') : ''}${imageScope}${emailIds ? (emailIds.length ? mailaiText('所选范围 ') + emailIds.length + mailaiText(' 封') : mailaiText('未附邮件')) : mailaiText('全部已同步邮件')}`;
   const scopeKey = JSON.stringify([account?.id, mode, emailIds, searchMode]);
-  if (assistantScopeKey && assistantScopeKey !== scopeKey) resetAssistantConversation();
+  if (assistantScopeKey && assistantScopeKey !== scopeKey) {
+    const prevCid = assistantConversationId;
+    const prevCount = assistantHistory.length;
+    resetAssistantConversation();
+    if (prevCid && prevCount > 0 && typeof taskNotice === 'function') {
+      taskNotice(mailaiText('已切换参考范围并开启新对话'), mailaiText('返回上一对话'), () => loadAssistantConversation(prevCid));
+    }
+  }
   assistantScopeKey = scopeKey; assistantLastQuestion = question; assistantLastSkill=options.skill||null; assistantLastTask=options.taskRef||null;
   assistantSearchMode = searchMode;
   const searchRequest = searchMode ? (options.searchRequest || window.mailaiAssistantSearch?.base() || {}) : {};
@@ -977,7 +999,8 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   const controller = new AbortController(); assistantController = controller;
   const historyQuestion=question+(inlineImageCount?mailaiText('\n（本次已传入当前邮件的内嵌图片 ')+inlineImageCount+mailaiText(' 张，仅用于本次识图，后续核对请重新选择邮件图片。）'):'')+(attachments.length?mailaiText('\n（本次参考附件：')+attachments.map((r,i)=>`${i+1}. ${r.name}`).join('；')+mailaiText('。已在本轮重新读取附件，可继续追问。）'):'');
   const retrying = Boolean(options.retry);
-  const userMessage = retrying ? null : appendAssistantMessage('user', attachments.length?question:historyQuestion);
+  const visibleQuestion = options.displayQuestion || (attachments.length ? question : historyQuestion);
+  const userMessage = retrying ? null : appendAssistantMessage('user', visibleQuestion);
   if(images.length && userMessage)window.assistantImages?.showSent(userMessage,images);
   if (!retrying) assistantHistory.push({role:'user', content:historyQuestion});
   const thinking = appendAssistantMessage('assistant', '');
@@ -1000,7 +1023,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   setAssistantState('thinking'); document.getElementById('assistant-send').disabled = true;
   document.getElementById('mail-assistant').dataset.answerComplete = 'false';
   let localSkill=false;
-  let answer = '', sources = [], completed = false, pendingAction = null, searchMeta = null, autoFilter = false;
+  let answer = '', sources = [], completed = false, pendingAction = null, searchMeta = null, autoFilter = false, suggestedActions = [];
   let paintTimer = null;
   let streamDeadline = setTimeout(() => controller.abort(), 360000);
   const finishCompanionWork = globalThis.mailaiCompanionWork?.begin(controller.signal);
@@ -1026,6 +1049,8 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       else if (event.type === 'mail-context') { window.assistantMail?.restore(event.context, assistantConversationId); updateAssistantScopeControl(); }
       else if (event.type === 'materials') { window.assistantMail?.coverage(event.items||[]); }
       else if (event.type === 'tool_step') { updateHarnessToolStep(thinking, event.step); }
+      else if (event.type === 'plan') { updateHarnessPlan(thinking, event.plan); }
+      else if (event.type === 'suggested_actions') { suggestedActions = Array.isArray(event.actions) ? event.actions : []; }
       else if (event.type === 'artifact') {
         if(event.artifact.kind==='skill_chat'&&event.artifact.run_id)localSkill=true;
         renderHarnessArtifact(thinking, event.artifact, {live: true});
@@ -1042,6 +1067,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
         // Rebuilding the entire Markdown/table DOM for every token can monopolize
         // the UI thread. Batch tokens, but always paint the final answer below.
         if (Number.isInteger(searchMeta?.total_matches) && !thinking.querySelector('.assistant-harness-steps')) return; // The completed result card presents the count.
+        thinking.classList.add('is-streaming');
         const harnessDetails = thinking.querySelector('.assistant-harness-steps');
         if (firstDelta && harnessDetails && !harnessDetails.dataset.userToggled) harnessDetails.open = false;
         if (firstDelta) paint();
@@ -1102,22 +1128,27 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     if (!answer.trim() || !completed) throw new Error(mailaiText('分析未完成'));
     window.mailOnboarding?.answered();
     document.getElementById('mail-assistant').dataset.answerComplete = 'true';
+    thinking.classList.remove('is-streaming');
     paint();
     if (!searchMeta || searchMeta.presentation==='summary') bubble.insertAdjacentHTML('beforeend', assistantSourcesHtml(sources, account?.id || ''));
     if (searchMeta) window.mailaiAssistantSearch?.complete(thinking,searchMeta,sources,autoFilter);
     else if(autoFilter && sources.length) window.mailaiAssistantSearch?.completeReferences(thinking,sources);
     if (pendingAction) renderAssistantActionCard(bubble, pendingAction, account);
+    thinking.querySelector('.assistant-plan-card')?.remove();
+    decorateAssistantBotTurn(thinking, validAnswer(), suggestedActions);
     if(localSkill){if(assistantHistory.at(-1)?.role==='user')assistantHistory.pop();}
     else assistantHistory.push({role:'assistant', content:validAnswer()});
     document.dispatchEvent(new CustomEvent('mailai:assistant-finished',{detail:{account:account?.id}}));
   } catch (error) {
     if (revision !== assistantRevision) return;
+    thinking.classList.remove('is-streaming');
     paint();
     bubble.insertAdjacentHTML('beforeend', assistantSourcesHtml(sources, account?.id || ''));
     bubble.insertAdjacentHTML('beforeend', `<p class="operation-note">${controller.signal.aborted ? mailaiText('已停止，已生成内容保留。') : esc(mailaiSystemMessage(error.message) || mailaiText('分析中断，已生成内容保留。可以重试。'))}</p>`);
     document.getElementById('assistant-retry').classList.remove('hidden');
     if (assistantSearchMode) window.mailaiAssistantSearch?.failed(thinking);
   } finally {
+    thinking.classList.remove('is-streaming');
     finishCompanionWork?.();
     clearTimeout(paintTimer);
     clearTimeout(streamDeadline);
@@ -1226,8 +1257,12 @@ function analyzeNewAssistantAlerts() {
   markAssistantAlertsSeen();
 }
 async function goToAssistantEmail(emailId) {
-  closeAssistant();
+  const keepSplit = window.innerWidth >= 1024 && document.body.classList.contains('assistant-visible') && !document.body.classList.contains('assistant-floating');
+  if (!keepSplit) { closeAssistant(); return revealEmailFromSource(emailId); }
+  const msgWrap = document.getElementById('assistant-messages'), savedScroll = msgWrap ? msgWrap.scrollTop : 0;
+  if (document.body.classList.contains('assistant-expanded')) window.mailaiAssistantExpand?.(false);
   await revealEmailFromSource(emailId);
+  if (msgWrap) requestAnimationFrame(() => { msgWrap.scrollTop = savedScroll; });
 }
 
 function syncSelectedEmailVisual(id, {emphasize = false, scroll = false, accountId = ''} = {}) {
@@ -10317,7 +10352,8 @@ function hideAppPreloader() {
   const sourceBrand = preloader.querySelector('.preloader-brand');
   const targetBrand = document.querySelector('.topbar .brand');
   const onboarding = document.getElementById('onboarding-overlay');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('companion-still');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion = reduce.matches || document.hidden || document.body.matches('.companion-still,.companion-paused');
   const introRemaining = Number(preloader.dataset.introUntil || 0) - performance.now();
   if (!reducedMotion && introRemaining > 0) {
     if (!preloader._introTimer) {
@@ -10331,7 +10367,7 @@ function hideAppPreloader() {
   clearTimeout(preloader._introTimer);
   const animations = [];
   let routeFrame = 0;
-  const duration = reducedMotion ? 180 : 1800;
+  const duration = reducedMotion ? 180 : 2220;
   preloader.style.setProperty('--handoff-duration', duration + 'ms');
   preloader.dataset.handoff = 'running';
   // Confirm that the workspace is ready, not that remote mail sync succeeded.
@@ -10366,6 +10402,8 @@ function hideAppPreloader() {
   }
   // One continuous contour becomes the reading pane's lower edge. Interpolate
   // SVG coordinates directly: CSS path interpolation is not uniform in WebKit.
+  // Keep the ground under both feet until push-off.
+  const lift = .16;
   const route = preloader.querySelector('.preloader-route');
   const routeSvg = route?.querySelector('svg');
   const routePath = route?.querySelector('path');
@@ -10385,9 +10423,11 @@ function hideAppPreloader() {
       const from = sourceD.match(numbers).map(Number);
       const to = targetD.match(numbers).map(Number);
       if (from.length === to.length) {
-        const started = performance.now();
+        const delay = duration*lift;
+        const started = performance.now() + delay;
         const draw = now => {
-          const t = Math.min(1, (now-started)/1100);
+          if (now < started) { routeFrame = requestAnimationFrame(draw); return; }
+          const t = Math.min(1, (now-started)/(1100-delay));
           const eased = t*t*(3-2*t);
           let index = 0;
           routePath.setAttribute('d', sourceD.replace(numbers, () => {
@@ -10401,47 +10441,15 @@ function hideAppPreloader() {
         animations.push(route.animate([
           {transform:'translate3d(0,0,0)'},
           {transform:`translate3d(0,${dy}px,0)`},
-        ], {duration:1100,easing:'cubic-bezier(.42,0,.22,1)',fill:'both'}));
+        ], {delay,duration:1100-delay,easing:'cubic-bezier(.42,0,.22,1)',fill:'both'}));
         animations.push(route.animate([
           {opacity:1},{opacity:.72,offset:.5},{opacity:.36,offset:.8},{opacity:0},
         ], {duration:1550,easing:'linear',fill:'both'}));
       }
     }
   }
-  // Derive both destinations from the live workspace. The mascot travels by
-  // its grounded center point, so resizing it never introduces a visual jump.
   if (!reducedMotion && source && target && onboarding?.classList.contains('hidden')) {
-    const from = source.getBoundingClientRect();
-    const to = target.getBoundingClientRect();
-    const zoom = Number(getComputedStyle(document.body).zoom) || 1;
-    Object.assign(source.style, {
-      left:`${from.left / zoom}px`, top:`${from.top / zoom}px`, bottom:'auto',
-      width:`${from.width / zoom}px`, height:`${from.height / zoom}px`, transform:'none',
-    });
-    const dx = (to.left + to.width / 2 - (from.left + from.width / 2)) / zoom;
-    const dy = (to.bottom - from.bottom) / zoom;
-    const scale = to.width / from.width;
-    animations.push(source.animate([
-      {offset:0,transform:'translate3d(0,0,0) scale(1)',opacity:1},
-      {offset:1,transform:`translate3d(${dx}px,${dy}px,0) scale(${scale})`,opacity:1},
-    ], {duration:duration-180,easing:'cubic-bezier(.42,0,.24,1)',fill:'both'}));
-    // Cross-fade only once both rigs occupy the same rectangle.
-    animations.push(source.animate([{opacity:1},{opacity:0}], {
-      delay:duration-180,duration:180,easing:'linear',fill:'forwards',
-    }));
-    setTimeout(() => {
-      const parts = [...source.querySelectorAll('.companion-torso,.companion-foot-left,.companion-foot-right,.companion-arm-left,.companion-wave,.companion-leaves,.companion-bag')];
-      const poses = parts.map(part => getComputedStyle(part).transform);
-      source.classList.add('arriving');
-      parts.forEach((part, index) => animations.push(part.animate([
-        {transform:poses[index]}, {transform:'none'},
-      ], {duration:300,easing:'ease-out',fill:'both'})));
-    }, duration - 330);
-    animations.push(target.animate([
-      {opacity:0}, {opacity:0,offset:.9}, {opacity:1},
-    ], {duration,easing:'linear',fill:'both'}));
-    source.getBoundingClientRect();
-    preloader.classList.add('handoff-active');
+    preloader.tossCompanion?.(source,target,duration,animations,lift);
   }
   if (!reducedMotion && sourceBrand && targetBrand && onboarding?.classList.contains('hidden')) {
     const zoom = Number(getComputedStyle(document.body).zoom) || 1;
@@ -10467,12 +10475,30 @@ function hideAppPreloader() {
       {opacity:0}, {opacity:0,offset:1100/duration}, {opacity:1,offset:1300/duration}, {opacity:1},
     ], {duration,easing:'linear',fill:'both'}));
   }
-  requestAnimationFrame(() => preloader.classList.add('leaving'));
-  setTimeout(() => {
+  const leaveFrame = requestAnimationFrame(() => preloader.classList.add('leaving'));
+  const finish = () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(leaveFrame);
     cancelAnimationFrame(routeFrame);
+    state.disconnect();
+    reduce.removeEventListener('change',finish);
+    window.removeEventListener('resize',finish);
+    document.removeEventListener('visibilitychange',finish);
     preloader.remove();
     animations.forEach(animation => animation.cancel());
-  }, duration + 40);
+  };
+  // A saved destination becomes stale on resize or drag. Yield immediately to
+  // the real button, also when the window is hidden or motion is turned off.
+  const state = new MutationObserver(() => {
+    if (document.body.matches('.companion-still,.companion-paused,.companion-dragging,.assistant-visible')) finish();
+  });
+  const timer = setTimeout(finish,duration + 40);
+  if (!reducedMotion) {
+    state.observe(document.body,{attributes:true,attributeFilter:['class']});
+    reduce.addEventListener('change',finish);
+    window.addEventListener('resize',finish);
+    document.addEventListener('visibilitychange',finish);
+  }
 }
 
 // ===== 三栏宽度拖拽与本地记忆 =====

@@ -91,7 +91,9 @@ const {chromium, webkit} = require('playwright');
       poses.push(await mascot.locator('.companion-torso').evaluate(el=>getComputedStyle(el).transform));
       await page.waitForTimeout(90);
     }
-    assert(new Set(poses).size>1, 'walking should start after the welcome finishes');
+    assert(new Set(poses).size>1, 'the wave should flow into a single weight shift');
+    assert(await mascot.evaluate(svg=>['left','right'].every(side=>!svg.querySelector('.companion-foot-'+side).getAnimations().length)),
+      'Feet stay planted instead of walking in place');
     // A turn must never squeeze the new round body or detach its holding wing.
     for(const style of ['nature','ranger']) {
       await page.evaluate(style=>document.body.dataset.petStyle=style,style);
@@ -106,7 +108,7 @@ const {chromium, webkit} = require('playwright');
         });
         assert.equal(shape.facing,-1,'Rightward hand-off keeps the tail behind the pet');
         assert.equal(shape.bodyFacing,1,'Startup turns without mirroring the body and holding hand');
-        assert(shape.ratios.every(r=>Math.abs(r-1)<.001),`${style}: walking keeps body and face proportions`);
+        assert(shape.ratios.every(r=>Math.abs(r-1)<.001),`${style}: the ready pose keeps body and face proportions`);
         assert.equal(shape.carry,shape.letter,`${style}: letter and holding wing move together`);
         await page.waitForTimeout(85);
       }
@@ -175,19 +177,73 @@ const {chromium, webkit} = require('playwright');
     await page.waitForTimeout(750);
     assert(await page.locator('.preloader-workspace').evaluate(el => Number(getComputedStyle(el).opacity) < .5),
       'workspace silhouettes should dissolve as the real panes emerge');
-    const middle = await page.locator('.preloader-companion').boundingBox();
+    // Seek the real browser timelines, then resume at the original times. A
+    // wall-clock sample can already be in the rebound on a busy runner.
+    const shot = await mascot.evaluate(svg => {
+      const source=svg.parentElement, motions=source.getAnimations({subtree:true});
+      const times=motions.map(a=>a.currentTime);
+      // Pause before seeking so WebKit samples the compositor on the same frame as the SVG.
+      motions.forEach(a=>a.pause());
+      const seek=t=>motions.forEach(a=>{a.currentTime=t*a.effect.getTiming().duration;});
+      const css=selector=>getComputedStyle(svg.querySelector(selector));
+      const matrix=node=>new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      const angle=node=>Math.atan2(matrix(node).b,matrix(node).a);
+      const head=svg.querySelector('.companion-head');
+      // The stance loads before the body moves. Sample equal time steps to
+      // catch a jump to full speed or a roll that starts while still grounded.
+      const lift=[0,.16,.175,.19,.205].map(t=>{
+        seek(t);
+        const {x,y}=source.getBoundingClientRect();
+        const body=matrix(svg.querySelector('.companion-figure'));
+        return {x,y,roll:angle(svg),lean:angle(svg.querySelector('.companion-torso')),sx:body.a,sy:body.d};
+      });
+      seek(.223);
+      const spring=matrix(svg.querySelector('.companion-figure')).a;
+      let rotation=0,last;
+      for(let i=0;i<=16;i++){
+        seek(.15+i*.025);
+        const theta=angle(svg);
+        if(i)rotation+=Math.atan2(Math.sin(theta-last),Math.cos(theta-last));
+        last=theta;
+      }
+      seek(.335);
+      const middle=source.getBoundingClientRect().toJSON();
+      const tucked=matrix(svg.querySelector('.companion-foot-left')).f;
+      const shadow=+css('.companion-shadow').opacity;
+      const grip=css('.companion-bag').transform===css('.companion-wave').transform;
+      seek(.55);const landing=source.getBoundingClientRect().bottom;
+      seek(.6);const rebound=source.getBoundingClientRect().bottom;
+      seek(.61);const dizzy=+css('.startup-dizzy').opacity===1 && +css('.startup-stars').opacity===1;
+      const shake=[.705,.74,.775].map(t=>{seek(t);return angle(head);});
+      seek(.865);
+      const smiling=+css('.companion-grin').opacity===1 && +css('.companion-happy-eyes').opacity===1 &&
+        +css('.startup-stars').opacity===0 && +css('.startup-dizzy').opacity===0 && Math.abs(angle(svg))<.01;
+      motions.forEach((a,i)=>{a.currentTime=times[i];a.play();});
+      return {middle,lift,spring,rotation,tucked,shadow,grip,landing,rebound,dizzy,shake,smiling,
+        finite:motions.every(a=>a.effect.getTiming().iterations===1)};
+    });
+    const {middle,lift}=shot;
+    assert(lift[1].lean<-.1 && lift[0].x===lift[1].x && lift[0].y===lift[1].y,'Wind-up pivots over stationary feet');
+    assert(lift[1].sx<.93 && lift[1].sx>.87 && lift[1].sx===lift[1].sy && shot.spring>1,'A uniform contraction releases into a small spring');
+    assert(lift.every(p=>Math.abs(p.roll)<.01) && lift[4].y<lift[1].y-5,'Lift before spinning');
+    const speeds=lift.slice(2).map((p,i)=>Math.hypot(p.x-lift[i+1].x,p.y-lift[i+1].y));
+    assert(speeds[0]>0 && speeds[0]<speeds[1] && speeds[1]<speeds[2],'Acceleration builds progressively at takeoff');
+    assert(shot.finite && shot.rotation>4*Math.PI && shot.rotation<4.5*Math.PI,'Two complete forward rolls, then a slight overshoot');
+    assert(middle.y<before.y-52 && shot.shadow===0 && shot.tucked<0 && shot.grip,'Airborne with feet tucked, no floating shadow or loose letter');
+    assert(shot.landing-shot.rebound>8 && shot.dizzy,'Rebound with spiral eyes and orbiting stars');
+    assert(shot.shake[0]<0 && shot.shake[1]>0 && shot.shake[2]<0 && shot.smiling,'Shake off the stars, face forward and grin');
     assert.notEqual(await page.locator('#preloader-route-path').getAttribute('d'), initialRoute,
       'the contour must reshape into the reading pane rather than simply slide away');
     assert(middle.x > before.x && middle.x < target.x,
       'the hand-off should interpolate through an in-between position');
     assert(middle.width < before.width && middle.width > target.width,
       'the hand-off should scale continuously instead of jumping at the end');
-    const walkingParts = await page.locator('.preloader-companion').evaluate(el =>
+    const movingParts = await page.locator('.preloader-companion').evaluate(el =>
       el.getAnimations({subtree:true}).map(animation => animation.effect?.target?.getAttribute?.('class') || ''));
-    assert(walkingParts.some(value => value.includes('companion-foot-left')),
-      'the hand-off should include a walking foot cycle');
-    assert(walkingParts.some(value => value.includes('companion-carry')),
-      'the envelope bag should follow through during the walk');
+    assert(movingParts.some(value => value.includes('companion-foot-left')),
+      'the hand-off should include a foot tuck and landing');
+    assert(movingParts.some(value => value.includes('companion-carry')),
+      'the envelope bag should follow through during the toss');
     // Inspect exact terminal keyframes while the overlay is still alive.
     // A wall-clock sample 55 ms before removal races on shared CI runners.
     await page.locator('.preloader-companion').evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
@@ -220,6 +276,11 @@ const {chromium, webkit} = require('playwright');
     await page.evaluate(() => {
       document.body.style.zoom = '1.2';
       document.documentElement.style.setProperty('--fz', '1.2');
+      const launcher=document.getElementById('mail-assistant');
+      launcher.style.left='12px';
+      launcher.style.right='auto';
+      launcher.dataset.petDock='left';
+      document.body.dataset.petStyle='ranger';
     });
     await page.waitForTimeout(60);
     await checkFrames();
@@ -231,6 +292,14 @@ const {chromium, webkit} = require('playwright');
     assert(!await preloader.evaluate(el => el.classList.contains('leaving')),
       'fast initialization must not interrupt the birth or welcome');
     await page.waitForFunction(() => document.getElementById('app-preloader')?.dataset.handoff === 'running');
+    assert(await mascot.evaluate(svg=>{
+      const motion=svg.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.transform));
+      const time=motion.currentTime;
+      motion.currentTime=.25*motion.effect.getTiming().duration;
+      const tilt=new DOMMatrixReadOnly(getComputedStyle(svg).transform).b;
+      motion.currentTime=time;
+      return tilt<0;
+    }),'The left dock reverses the roll');
     await page.waitForTimeout(1150);
     // A fixed wall-clock delay can sample the route before its final frame on
     // loaded CI runners. Verify the destination with the actual animation done.
@@ -244,6 +313,10 @@ const {chromium, webkit} = require('playwright');
     });
     assert(contourAlignment < 2,
       `zoomed route must land on the real reading pane bottom edge (${contourAlignment.toFixed(2)}px)`);
+    await page.locator('.preloader-companion').evaluate(el=>el.getAnimations().forEach(a=>a.finish()));
+    const left=await page.locator('.preloader-companion').boundingBox();
+    const dock=await page.locator('#assistant-orb .companion-art').boundingBox();
+    for (const key of ['x','y','width','height']) assert(Math.abs(left[key]-dock[key])<2,'Zoomed left dock aligns '+key);
     for (const selector of ['[data-brand-mark]', 'strong', 'small']) {
       const from = await page.locator(`.preloader-brand ${selector}`).boundingBox();
       const to = await page.locator(`.topbar .brand ${selector}`).boundingBox();
@@ -252,13 +325,26 @@ const {chromium, webkit} = require('playwright');
         assert(Math.abs(from[key]-to[key]) < 2, `zoomed brand ${selector} ${key} should align exactly`);
       }
     }
-    await page.waitForTimeout(800);
+    // Measure cleanup against the actual handoff duration including the wind-up.
+    await preloader.waitFor({state:'detached',timeout:1400});
     assert.equal(await preloader.count(), 0, 'handoff should remove its overlay and animation effects');
 
     await page.reload();
     for (const file of ['i18n.js','i18n-catalog.js','i18n-runtime.js']) await page.addScriptTag({path:path.join(root,file)});
     await page.addScriptTag({path: path.join(root, 'companion.js')});
       await page.addScriptTag({path:path.join(root,'brand.js')});
+    await page.addScriptTag({content:hidePreloaderSource});
+    await page.evaluate(()=>{
+      document.getElementById('app-preloader').dataset.introUntil='0';
+      hideAppPreloader();
+      window.flightAnimations=document.querySelector('.preloader-companion').getAnimations({subtree:true});
+      window.dispatchEvent(new Event('blur'));
+    });
+    await preloader.waitFor({state:'detached',timeout:600});
+    assert(await page.evaluate(()=>flightAnimations.length>0 && flightAnimations.every(a=>a.playState!=='running')),
+      'Losing focus releases the in-flight rig immediately');
+    await page.reload();
+    for (const file of ['i18n.js','i18n-catalog.js','i18n-runtime.js','companion.js','brand.js']) await page.addScriptTag({path:path.join(root,file)});
     await page.emulateMedia({reducedMotion: 'reduce'});
     assert.equal(await page.locator('.preloader-mail-one').evaluate(el => getComputedStyle(el).animationName), 'none');
     assert.equal(await page.locator('.preloader-route-sheen').evaluate(el => getComputedStyle(el).animationName), 'none');
@@ -270,7 +356,7 @@ const {chromium, webkit} = require('playwright');
     await page.evaluate(() => hideAppPreloader());
     await page.waitForTimeout(260);
     assert.equal(await preloader.count(), 0, 'reduced motion must skip the welcome hold');
-    console.log('preloader theme, horizontal hand-off and reduced-motion checks passed');
+    console.log('preloader theme, toss, dizzy recovery, dock alignment and reduced-motion checks passed');
     const video = page.video();
     await page.close();
     await video.saveAs(path.resolve(__dirname,'../build/startup-walk-review.webm'));

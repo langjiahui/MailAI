@@ -2064,6 +2064,12 @@
       const rows=[
         item('focus-search',mailaiText('搜索当前邮件'),()=>{showMail();const target=document.getElementById('global-search');target.focus();target.select();},'', 'search mail sou suo',true,'/'),
         item('compose',mailaiText('写邮件'),()=>document.getElementById('btn-compose').click(),'btn-compose','compose write xie youjian',true,'C'),
+        item('xiaoyou-chat',mailaiText('打开小邮对话'),()=>{openAssistant();window.showSecretaryChat?.();},'','xiaoyou ai chat assistant agent duihua'),
+        item('xiaoyou-briefing',mailaiText('小邮 · 工作简报'),()=>{openAssistant();document.querySelector('[data-secretary-view="briefing"]')?.click();},'','xiaoyou briefing jianbao'),
+        item('xiaoyou-tasks',mailaiText('小邮 · 持续任务'),()=>{openAssistant();window.showSecretaryTasks?.();},'','xiaoyou tasks watch ongoing chixu renwu dingshi'),
+        item('xiaoyou-new-task',mailaiText('小邮 · 新建持续任务'),()=>window.mailaiWatches?.open('new'),'','new ongoing task scheduled xinjian chixu renwu dingshi'),
+        item('xiaoyou-skills',mailaiText('小邮 · 技能库'),()=>window.mailaiSkills?.open(),'','xiaoyou skills jineng'),
+        item('xiaoyou-outcomes',mailaiText('小邮 · 成果中心'),()=>{openAssistant();window.showSecretaryOutcomes?.();},'','xiaoyou outcomes reports chengguo baogao'),
         item('todos',mailaiText('待办'),openTodoCenter,'btn-todos','todo task daiban'),
         item('todo-quick-add',mailaiText('快速新建待办'),async()=>{await openTodoCenter({view:'all'});window.mailaiFocusQuickTodo?.();},'','new todo create manual task xinjian daiban'),
         item('followups',mailaiText('发信跟进（待办中心）'),()=>openTodoCenter({view:'followups'}),'','followup sent cuiban nudge genjin'),
@@ -2133,6 +2139,7 @@
       if(query.trim()&&owner()){
         const term=query.trim();
         choices.push({id:'search-query',label:mailaiTemplate`搜索邮件：${term}`,detail:currentMailboxScopeLabel(),group:'search',run:()=>{showMail();const target=document.getElementById('global-search');target.value=term;target.dispatchEvent(new Event('input',{bubbles:true}));target.focus();}});
+        choices.push({id:'ask-xiaoyou-query',label:mailaiTemplate`问小邮（多步查证）：${term}`,detail:mailaiText('由小邮查证当前邮箱并给出结构化结论'),group:'search',run:()=>{openAssistant();window.showSecretaryChat?.();askAssistant(term);}});
       }
       let group='';
       const groupTitle=name=>name==='accounts'?mailaiText('切换邮箱'):name==='search'?mailaiText('搜索邮件'):name==='current-mail'?mailaiText('当前邮件操作'):mailaiText('常用操作');

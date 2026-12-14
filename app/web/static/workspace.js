@@ -837,8 +837,15 @@ function addReadingActions() {
     }
     const secondary = document.createElement('div');
     secondary.className = 'reading-secondary-actions';
+    const summaryBtn = host.querySelector('[data-reading-action="summary"]');
+    if (summaryBtn) secondary.append(summaryBtn);
     const image = host.querySelector('[data-reading-action="image"]');
     if (image) secondary.append(image);
+    const hasFillable = (selectedEmailDetail?.attachments || []).some(a => /\.(?:xlsx?|docx|pdf)$/i.test(String(a?.name || a?.filename || '')));
+    if (hasFillable) {
+      secondary.insertAdjacentHTML('beforeend', `<button type="button" data-reading-action="doc-reply">${icon('M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 13h8M8 17h5')}<span>${esc(mailaiText('小邮帮填附件并回信'))}</span></button>`);
+    }
+    secondary.insertAdjacentHTML('beforeend', `<button type="button" data-reading-action="watch">${icon('M12 6v6l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z')}<span>${esc(mailaiText('转为持续跟进'))}</span></button>`);
     secondary.insertAdjacentHTML('beforeend', renderMailOutputButtons());
     morePanel.prepend(organize, secondary);
     morePanel.querySelector('[data-reading-action="delete-current"]')?.remove();
@@ -899,6 +906,12 @@ function addReadingActions() {
       } else if (action === 'summary') { openAssistantForEmail(row); askAssistant(mailaiText('总结这封邮件的重点和需要我处理的事项'), [row.id]); }
       else if (action === 'image') { openAssistantForEmail(row); askAssistant(mailaiText('请读取这封邮件内嵌图片中可辨识的文字、表格和关键信息；看不清的内容请明确说明。'), [row.id]); }
       else if (action === 'ask') { openAssistantForEmail(row); }
+      else if (action === 'watch') {
+        window.mailaiWatches?.open('new', {skill:'collection', keyword:String(row.subject || '').slice(0, 120), notice_id:row.id});
+      }
+      else if (action === 'doc-reply') {
+        await window.startAssistantDocumentReply?.(row.id, accountId);
+      }
       else if (action === 'todo') { await window.openTaskPlanner({emailId:row.id,title:row.subject}); }
       else if (action === 'remind') {
         await window.openTaskPlanner({emailId:row.id,title:row.subject,remind:true});
@@ -1031,6 +1044,11 @@ function initializeAssistantPolish() {
     localStorage.setItem('mailai-assistant-floating', String(floating));
     updateAssistantPlacement();
   };
+  document.getElementById('btn-digest-open-outcomes')?.addEventListener('click', () => {
+    document.getElementById('digest-modal')?.classList.add('hidden');
+    openAssistant();
+    window.showSecretaryOutcomes?.();
+  });
   document.addEventListener('click', event => {
     document.querySelectorAll('.account-menu[open], .assistant-menu[open], .assistant-scope-picker[open]').forEach(menu => {
       if (!menu.contains(event.target) || event.target.closest('.assistant-menu-items button')) menu.open = false;

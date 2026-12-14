@@ -201,7 +201,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
 
     def generate():
         answer_parts, sources = [], []
-        tool_steps_by_id, artifacts = {}, []
+        tool_steps_by_id, artifacts, suggested_actions = {}, [], []
         search_run = None
         fallback = False
         try:
@@ -259,6 +259,13 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                     if isinstance(value, dict) and value.get('id'):
                         tool_steps_by_id[value['id']] = value
                     yield json.dumps({'type': 'tool_step', 'step': value}, ensure_ascii=False) + '\n'
+                elif event == 'plan':
+                    if isinstance(value, list):
+                        yield json.dumps({'type': 'plan', 'plan': value}, ensure_ascii=False) + '\n'
+                elif event == 'suggested_actions':
+                    if isinstance(value, list):
+                        suggested_actions = value
+                        yield json.dumps({'type': 'suggested_actions', 'actions': value}, ensure_ascii=False) + '\n'
                 elif event == 'artifact':
                     if isinstance(value, dict):
                         artifacts.append(approvals.stamp(value))
@@ -286,8 +293,8 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 answer = mail_assistant._empty_answer(payload.question)
                 yield json.dumps({"type": "delta", "content": answer}, ensure_ascii=False) + "\n"
             harness_meta = report_meta
-            if tool_steps_by_id or artifacts:
-                harness_meta = {**(report_meta or {}), 'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
+            if tool_steps_by_id or artifacts or suggested_actions:
+                harness_meta = {**(report_meta or {}), 'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts, **({'suggested_actions': suggested_actions} if suggested_actions else {})}
             message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
             for artifact in artifacts:
                 yield json.dumps(dict(type='artifact',artifact=dict(artifact,message_id=message_id)),ensure_ascii=False)+'\n'
@@ -456,6 +463,13 @@ def api_assistant_semantic_reindex():
 @router.get("/api/assistant/conversations")
 def api_assistant_conversations(limit: int = 50):
     return db.list_assistant_conversations(limit)
+
+
+@router.delete("/api/assistant/conversations/{conversation_id}")
+def api_assistant_conversation_delete(conversation_id: int):
+    if not db.delete_assistant_conversation(conversation_id):
+        raise HTTPException(404, "会话不存在")
+    return {"ok": True}
 
 
 @router.get("/api/assistant/images/{image_id}")

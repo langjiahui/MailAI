@@ -79,10 +79,41 @@ def add_assistant_message(conversation_id: int, role: str, content: str, sources
 def list_assistant_conversations(limit: int = 50):
     with conn() as c:
         return [dict(r) for r in c.execute(
-            "SELECT c.*,COUNT(m.id) AS message_count FROM assistant_conversations c "
-            "LEFT JOIN assistant_messages m ON m.conversation_id=c.id GROUP BY c.id "
-            "ORDER BY c.updated_at DESC LIMIT ?", (max(1, min(limit, 100)),)
+            """SELECT c.*,
+                      COUNT(m.id) AS message_count,
+                      EXISTS(
+                          SELECT 1 FROM assistant_messages am
+                          WHERE am.conversation_id=c.id AND am.harness_meta LIKE '%"skill_report"%'
+                      ) AS has_report,
+                      EXISTS(
+                          SELECT 1 FROM assistant_mail_context mc
+                          WHERE mc.conversation_id=c.id
+                      ) AS has_mail
+               FROM assistant_conversations c
+               LEFT JOIN assistant_messages m ON m.conversation_id=c.id
+               GROUP BY c.id
+               ORDER BY c.updated_at DESC LIMIT ?""",
+            (max(1, min(limit, 100)),),
         ).fetchall()]
+
+
+def delete_assistant_conversation(conversation_id: int) -> bool:
+    with conn() as c:
+        exists = c.execute("SELECT 1 FROM assistant_conversations WHERE id=?", (conversation_id,)).fetchone()
+        if not exists:
+            return False
+        c.execute(
+            "DELETE FROM assistant_images WHERE message_id IN (SELECT id FROM assistant_messages WHERE conversation_id=?)",
+            (conversation_id,),
+        )
+        c.execute("DELETE FROM assistant_messages WHERE conversation_id=?", (conversation_id,))
+        for table in ("assistant_mail_context", "assistant_attachment_refs", "assistant_search_runs"):
+            try:
+                c.execute(f"DELETE FROM {table} WHERE conversation_id=?", (conversation_id,))
+            except Exception:
+                pass
+        c.execute("DELETE FROM assistant_conversations WHERE id=?", (conversation_id,))
+        return True
 
 
 def get_assistant_messages(conversation_id: int):
@@ -111,6 +142,8 @@ def get_assistant_messages(conversation_id: int):
                         row["tool_steps"] = parsed_meta["tool_steps"]
                     if parsed_meta.get("artifacts"):
                         row["artifacts"] = [dict(a, message_id=row["id"]) for a in parsed_meta["artifacts"]]
+                    if parsed_meta.get("suggested_actions"):
+                        row["suggested_actions"] = parsed_meta["suggested_actions"]
             except json.JSONDecodeError:
                 pass
     return rows

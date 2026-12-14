@@ -198,3 +198,8 @@ body.assistant-visible .companion-edge-contact,body.companion-dragging .mail-ass
     transition:translate 440ms cubic-bezier(.35,0,.22,1), transform 360ms ease-out;
   }
 }
+
+/* The envelope entrance crossfades the real face, then returns to open eyes. */
+.assistant-welcome-portrait .mail-companion[data-welcome-pending] { opacity:0; }
+.mail-companion[data-expression="welcome"] :is(.companion-happy-eyes,.companion-grin) { display:block; opacity:0; }
+.mail-companion[data-expression="welcome"] .companion-eyes { animation:none; }

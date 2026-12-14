@@ -61,11 +61,37 @@ const port=18865;
    });
    const active=()=>p.waitForFunction(()=>document.querySelector('.assistant-welcome-portrait svg').dataset.motionActive==='true');
    const idle=()=>p.waitForFunction(()=>document.querySelector('.assistant-welcome-portrait svg').dataset.motionActive==='false');
+   const cleared=async()=>{
+    await idle();
+    assert.equal(await hero.locator('.welcome-flap,.welcome-reply,[data-welcome-pending]').count(),0);
+    assert.equal(await hero.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length),0);
+   };
    for(const route of ['nature','ranger']){
     await p.mouse.move(0,0);
     await p.evaluate(async route=>{await api('/api/companion/style',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({style:route})});await mailaiPet.refresh();openAssistant();},route);
     await active();assert.equal(await hero.locator('svg').getAttribute('data-motion-clip'),route==='nature'?'greet':'finWave');
-    await idle();await p.waitForTimeout(1450);await hero.hover();await active();
+    // Sample the browser timeline directly. Restore it before testing natural completion.
+    const shots=await hero.locator('svg').evaluate(svg=>{
+     const motions=svg.getAnimations({subtree:true}).filter(a=>!a.animationName && !a.transitionProperty);
+     const times=motions.map(a=>a.currentTime);
+     const css=selector=>getComputedStyle(svg.querySelector(selector));
+     const matrix=selector=>new DOMMatrixReadOnly(css(selector).transform);
+     const sample=t=>{
+      motions.forEach(a=>{a.currentTime=a.effect.getTiming().duration*t;});
+      return {flap:matrix('.welcome-flap').d,body:+css('.companion-figure').opacity,
+       height:matrix('.companion-figure').f,wing:matrix('.companion-arm-left').b,
+       smile:+css('.companion-happy-eyes').opacity,reply:+css('.welcome-reply').opacity};
+     };
+     const values=[.04,.21,.345,.54,.605,.67,.84].map(sample);
+     motions.forEach((a,i)=>{a.currentTime=times[i];});
+     return values;
+    });
+    const [sealed,peek,jump,wave,lower,again,listen]=shots;
+    assert(sealed.flap>0 && sealed.body===0 && peek.flap<0 && peek.body===1,'Letter opens before the portrait appears');
+    assert(jump.height<peek.height && jump.height<wave.height,'The character clears the paper before landing');
+    assert(wave.smile===1 && wave.wing>lower.wing && again.wing>lower.wing,'Two distinct waves with smiling eyes');
+    assert(wave.reply===0 && listen.reply===1 && listen.smile===0,'Open eyes and a chat bubble invite a reply');
+    await cleared();await p.waitForTimeout(1450);await hero.hover();await active();
     assert.equal(await hero.locator('svg').getAttribute('data-motion-clip'),route==='nature'?'tilt':'nod');
     const calls=await p.evaluate(()=>welcomeAnimationCalls);
     await p.mouse.move(0,0);await hero.hover();assert.equal(await p.evaluate(()=>welcomeAnimationCalls),calls,'Rapid hover does not restart the response');
@@ -73,7 +99,10 @@ const port=18865;
     await p.evaluate(()=>closeAssistant());await p.locator('#assistant-panel').waitFor({state:'hidden'});
    }
    await p.mouse.move(0,0);await p.evaluate(()=>openAssistant());await active();
-   await p.evaluate(()=>document.body.classList.add('companion-paused'));await idle();
+   await p.locator('[data-secretary-view="briefing"]').click();await cleared();
+   await p.locator('[data-secretary-view="chat"]').click();await hero.waitFor();await cleared();
+   await p.evaluate(()=>renderAssistantWelcome());await active();
+   await p.evaluate(()=>document.body.classList.add('companion-paused'));await cleared();
    await p.evaluate(()=>document.body.classList.remove('companion-paused'));
    const settledCalls=await p.evaluate(()=>welcomeAnimationCalls);
    await p.evaluate(()=>mailaiCompanionMotion.wake());await p.waitForTimeout(16000);
