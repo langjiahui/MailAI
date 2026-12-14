@@ -1031,6 +1031,11 @@ function initializeAssistantPolish() {
     localStorage.setItem('mailai-assistant-floating', String(floating));
     updateAssistantPlacement();
   };
+  document.getElementById('btn-digest-open-outcomes')?.addEventListener('click', () => {
+    document.getElementById('digest-modal')?.classList.add('hidden');
+    openAssistant();
+    window.showSecretaryOutcomes?.();
+  });
   document.addEventListener('click', event => {
     document.querySelectorAll('.account-menu[open], .assistant-menu[open], .assistant-scope-picker[open]').forEach(menu => {
       if (!menu.contains(event.target) || event.target.closest('.assistant-menu-items button')) menu.open = false;

@@ -3104,7 +3104,7 @@ html[data-theme="dark"] .diagnostic-item .diagnostic-action{background:#294d39;c
   color: #294a3c;
   visibility: visible;
   isolation: isolate;
-  transition: visibility 0s linear var(--handoff-duration,1.8s);
+  transition: visibility 0s linear var(--handoff-duration,2.22s);
 }
 .app-preloader::before {
   content: '';
@@ -3381,14 +3381,9 @@ body:has(#onboarding-overlay:not(.hidden)) .preloader-workspace { display:none; 
 .preloader-companion .companion-look { transform:translateX(2.8px); transition:transform .32s ease-in-out; }
 .preloader-companion.introducing .companion-heading { transform:scaleX(1); }
 .preloader-companion.introducing .companion-look { transform:none; }
-.preloader-companion .companion-torso { animation:startup-bob .58s ease-in-out infinite; }
-.preloader-companion .companion-foot-left { animation:startup-step .58s linear infinite; }
-.preloader-companion .companion-foot-right { animation:startup-step .58s linear -.29s infinite; }
-.preloader-companion .companion-arm-left { animation:startup-arm .58s ease-in-out infinite; }
-.preloader-companion .companion-carry { animation:startup-carry .58s ease-in-out infinite; transform-origin:84px 66px; }
-.preloader-companion .companion-leaves { animation:none; }
-body[data-pet-style="ranger"] .preloader-companion:not(.introducing):not(.arriving) .companion-torso { animation:startup-swim 1.16s ease-in-out infinite; }
-.preloader-companion .companion-shadow { animation:startup-shadow .29s ease-in-out infinite; }
+/* Finish the wave by shifting weight once, then wait with both feet planted. */
+.preloader-companion:not(.introducing):not(.arriving) .companion-torso { animation:startup-ready 1.25s ease-in-out both; }
+.preloader-companion .companion-carry { transform-origin:84px 66px; }
 .preloader-companion.introducing .companion-figure,
 .preloader-companion.introducing .companion-head,
 .preloader-companion.introducing .companion-gaze { transform:none; }
@@ -3397,11 +3392,9 @@ body[data-pet-style="ranger"] .preloader-companion:not(.introducing):not(.arrivi
 .preloader-companion.introducing .companion-shadow { animation:startup-birth-shadow .65s both; }
 .preloader-companion.introducing .companion-arm-left { animation:startup-welcome .85s .65s both; }
 .preloader-companion.introducing .companion-smile { transform:translateY(1px) scaleY(1.2); transform-origin:56px 60px; }
-.preloader-companion.arriving .companion-head,.preloader-companion.arriving .companion-figure { transform:none; }
-.preloader-companion.arriving .companion-gaze { transform:none; }
-.preloader-companion.arriving .companion-torso,
-.preloader-companion.arriving .companion-foot-left,
-.preloader-companion.arriving .companion-foot-right { animation:none; transform:none; }
+.preloader-companion.arriving .mail-companion { transform-origin:50% 55%; }
+.preloader-companion.arriving .mail-companion * { animation:none; transition:none; }
+.preloader-companion.arriving :is(.companion-happy-eyes,.companion-grin) { display:block; opacity:0; }
 @keyframes startup-birth {
   0% { opacity:0; transform:translateY(30px) scale(.55); animation-timing-function:cubic-bezier(.16,.7,.3,1); }
   48% { opacity:1; transform:translateY(-12px) scale(.98); animation-timing-function:cubic-bezier(.45,0,.8,.4); }
@@ -3410,12 +3403,11 @@ body[data-pet-style="ranger"] .preloader-companion:not(.introducing):not(.arrivi
 }
 @keyframes startup-birth-shadow { 0% { opacity:0; transform:scaleX(.4); } 48% { opacity:.07; transform:scaleX(.65); } 76% { opacity:.18; transform:scaleX(1.08); } 100% { opacity:.16; transform:none; } }
 @keyframes startup-welcome { 0%,100% { transform:rotate(0); } 22%,65% { transform:rotate(32deg); } 43%,82% { transform:rotate(12deg); } }
-@keyframes startup-bob { 0%,50%,100% { transform:translateY(.6px) rotate(1.5deg); } 25%,75% { transform:translateY(-1.6px) rotate(1.5deg); } }
-@keyframes startup-swim { 0%,100% { transform:translateY(0) rotate(1deg); } 50% { transform:translateY(-2px) rotate(-1deg); } }
-@keyframes startup-step { 0% { transform:translate(3px,0) rotate(8deg); } 48% { transform:translate(-3px,0) rotate(-8deg); } 72% { transform:translate(0,-3px) rotate(6deg); } 100% { transform:translate(3px,0) rotate(8deg); } }
-@keyframes startup-arm { 0%,100% { transform:rotate(-4deg); } 50% { transform:rotate(4deg); } }
-@keyframes startup-carry { 0%,100% { transform:rotate(-1.2deg); } 50% { transform:rotate(1.2deg); } }
-@keyframes startup-shadow { 0%,100% { transform:scaleX(1); opacity:.17; } 50% { transform:scaleX(.88); opacity:.11; } }
+@keyframes startup-ready {
+  0% { transform:none; }
+  20% { transform:rotate(3deg); }
+  100% { transform:rotate(1deg); }
+}
 .companion-still .preloader-companion * { animation:none!important; transition:none!important; }
 .companion-still .preloader-mail { animation:none; }
 @media(prefers-reduced-motion:reduce) { .preloader-companion * { animation:none!important; transition:none!important; } }

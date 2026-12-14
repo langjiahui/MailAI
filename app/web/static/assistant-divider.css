@@ -6,7 +6,7 @@
 }
 /* Match the fixed assistant immediately, including while opening or dragging. */
 html[data-theme] body:is(.assistant-split,.assistant-docked) .layout { margin-right:var(--assistant-dock-width,420px);transition:none; }
-html[data-theme] body:is(.assistant-split,.assistant-docked) #assistant-panel { width:var(--assistant-dock-width,420px)!important;right:0!important; }
+html[data-theme] body:is(.assistant-split,.assistant-docked) #assistant-panel { width:var(--assistant-dock-width,420px)!important;right:0!important;transition:none; }
 #assistant-dock-divider {
  position:fixed;z-index:10;right:var(--assistant-dock-width,420px);top:var(--assistant-divider-top);
  height:var(--assistant-divider-height);width:12px;transform:translateX(50%);

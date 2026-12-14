@@ -90,6 +90,7 @@ html[data-theme] body #compose-ai-panel .work-compose :is(button,input):focus-vi
 #assistant-panel .assistant-conversation-guide .assistant-welcome-portrait::before{display:none}
 #assistant-panel .assistant-conversation-guide h3{grid-column:2;grid-row:1;font-size:16px;line-height:1.5;margin:0;text-align:left;overflow-wrap:anywhere}
 #assistant-panel .assistant-conversation-guide>p{grid-column:1/-1;margin:0;font-size:12px;line-height:1.7;text-align:left;overflow-wrap:anywhere}
+#assistant-panel .assistant-conversation-guide .assistant-context-hud{grid-column:1/-1;margin:0;justify-content:flex-start}
 #assistant-panel .assistant-conversation-guide .assistant-quick{grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box}
 #assistant-panel .assistant-conversation-guide .assistant-quick button{text-align:left;justify-content:flex-start;line-height:1.6}
 

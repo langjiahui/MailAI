@@ -4,6 +4,7 @@
   // font zoom and narrow layouts therefore share exactly the same silhouette.
   const startup = document.getElementById('app-preloader');
   if (startup) {
+    startup.tossCompanion = tossCompanion;
     const frames = [...startup.querySelectorAll('[data-startup-pane]')];
     const sidebar = document.querySelector('.layout > .sidebar');
     const rail = document.querySelector('.layout > #mailbox-rail');
@@ -105,6 +106,134 @@
     });
     cleanup.observe(startup.parentNode, {childList:true});
     alignFrames();
+  }
+  // Travel in viewport coordinates, rotate around the body, and animate the
+  // face in the existing rig. All three tracks share the preloader's lifetime.
+  function tossCompanion(source,target,duration,animations,lift) {
+    const from=source.getBoundingClientRect(), to=target.getBoundingClientRect();
+    if(!from.width || !to.width)return;
+    const zoom=Number(getComputedStyle(document.body).zoom)||1;
+    const dx=(to.left+to.width/2-from.left-from.width/2)/zoom;
+    const dy=(to.bottom-from.bottom)/zoom;
+    const side=dx<0?-1:1, scale=to.width/from.width;
+    const svg=source.querySelector('.mail-companion');
+    if (!svg) return;
+    const part=name=>svg.querySelector('.companion-'+name);
+    const animate=(node,keys)=>animations.push(node.animate(keys,{duration,fill:'both'}));
+    const transform=(node,poses)=>animate(node,poses.map(([offset,transform,easing='ease-in-out'])=>({offset,transform,easing})));
+    const opacity=(node,poses)=>animate(node,poses.map(([offset,opacity])=>({offset,opacity})));
+    const rotate=degrees=>'rotate('+degrees+'deg)';
+    const place=(x,y,s)=>'translate3d('+x+'px,'+y+'px,0) scale('+s+')';
+    // Continue from the exact shoulder and gaze positions reached while loading.
+    const joints=['torso','foot-left','foot-right','arm-left','carry','heading','look'];
+    const start=Object.fromEntries(joints.map(name=>[name,getComputedStyle(part(name)).transform]));
+    const move=(name,poses)=>transform(part(name),[[0,start[name]||'none'],...poses,[1,'none']]);
+    source.classList.add('arriving');
+    Object.assign(source.style,{
+      left:from.left/zoom+'px',top:from.top/zoom+'px',bottom:'auto',
+      width:from.width/zoom+'px',height:from.height/zoom+'px',transform:'none',
+    });
+
+    // Leave space for the stars at a saved screen edge. On a high dock the
+    // curve peaks near the destination instead of throwing the bird offscreen.
+    const inset=(value,low,high)=>Math.max(low,Math.min(high,value))-value;
+    const landX=dx+inset(to.left+to.width/2,to.width*.72,innerWidth-to.width*.72)/zoom;
+    const landY=dy+inset(to.bottom,to.height*1.48,innerHeight-4)/zoom;
+    const rise=Math.min(200,Math.hypot(landX,landY)*.28+50,Math.max(0,Math.min(from.top,to.top)/zoom-12));
+    const arc=(Math.sqrt(rise+Math.max(0,-landY))+Math.sqrt(rise+Math.max(0,landY)))**2;
+    const contact=.55, ramp=.24, landingScale=scale*1.16;
+    const path=[[0,place(0,0,1)]];
+    // Feet stay planted through the wind-up. Integrate a short acceleration
+    // ramp so both axes start at rest and join the arc without a velocity cut.
+    for(let i=0;i<=48;i++) {
+      const u=i/48;
+      const t=(u<ramp ? u*u/(2*ramp) : u-ramp/2)/(1-ramp/2);
+      const travel=t+t*t*(1-t)*.78;
+      path.push([lift+(contact-lift)*u,place(landX*travel,landY*t-arc*t*(1-t),
+        1+(landingScale-1)*t*t*(3-2*t)),i===48?'ease-out':'linear']);
+    }
+    path.push([.60,place(landX,landY-11,landingScale),'ease-in'],
+      [.645,place(landX,landY,landingScale)],[.82,place(landX,landY,landingScale)],
+      [.945,place(dx,dy,scale)],[1,place(dx,dy,scale)]);
+    transform(source,path);
+    // Contract around the feet, holding the lowest pose for a beat. Keep both
+    // axes equal so the face and clothes travel together without distortion.
+    move('figure',[[.035,'scale(1)'],[.134,'scale(.905)'],[lift,'scale(.9)'],
+      [.223,'scale(1.035)'],[.29,'none'],[.51,'none'],[contact,'scale(.966)'],[.603,'none']]);
+    // Push up and forward first. Angular momentum builds after toe-off.
+    transform(svg,[[0,rotate(0)],[.22,rotate(0),'cubic-bezier(.30,0,.68,.95)'],
+      [contact,rotate(side*733)],[.605,rotate(side*710)],[.65,rotate(side*728)],
+      [.7,rotate(side*715)],[.8,rotate(side*720)],[1,rotate(side*720)]]);
+    const facing='scaleX('+(-side)+')';
+    move('heading',[[.125,facing],[.225,facing],[.365,'none']]);
+    move('look',[[.075,'translate('+side*3+'px,-1px)'],[.18,'translate('+side*3+'px,-2px)'],[.32,'none']]);
+    move('torso',[[.035,rotate(side*3)],[.137,'translateY(1.5px) '+rotate(-side*8)],
+      [lift,'translateY(1.8px) '+rotate(-side*8)],
+      [.23,'translateY(-1.5px) '+rotate(side*6)],[.32,'none'],[.48,'none'],
+      [contact,'translateY(3px)'],[.6,'none'],[.645,'translateY(1px)'],
+      [.69,rotate(5)],[.725,rotate(-7)],[.759,rotate(6)],[.795,rotate(-3)],[.835,'none']]);
+    move('head',[[.06,rotate(-side*3)],[lift,'translateY(1px) '+rotate(side*4)],
+      [.226,'translateY(-1px) '+rotate(-side*4)],[.31,'none'],[contact,rotate(4)],[.605,rotate(-5)],
+      [.67,rotate(5)],[.705,rotate(-9)],[.74,rotate(8)],[.775,rotate(-6)],[.81,rotate(3)],[.86,'none']]);
+    move('leaves',[[.15,rotate(side*12)],[.23,rotate(-side*22)],[.48,rotate(-side*8)],[.56,rotate(side*25)],
+      [.63,rotate(-side*14)],[.7,rotate(12)],[.745,rotate(-17)],[.78,rotate(14)],[.84,'none']]);
+    for(const [foot,angle] of [['foot-left',-18],['foot-right',18]]) {
+      move(foot,[[lift,'none'],[.19,'translateY(1px)'],[.26,'translateY(-4px) '+rotate(angle)],
+        [.45,'translateY(-4px) '+rotate(angle)],[.53,'none'],[.59,rotate(angle*.5)],[.64,'none']]);
+    }
+    move('arm-left',[[.052,rotate(6)],[lift,rotate(-21)],[.23,rotate(46)],[.33,rotate(-18)],[.46,rotate(-12)],
+      [contact,rotate(46)],[.63,rotate(6)],[.73,rotate(-12)],[.85,rotate(42)],[.945,'none']]);
+    move('carry',[[lift,rotate(4)],[.22,rotate(-8)],[.475,rotate(-7)],[.55,rotate(5)],[.62,rotate(-5)],[.68,'none']]);
+    opacity(part('shadow'),[[0,.16],[lift,.23],[.2,0],[.5,0],[contact,.22],[.59,.08],[.64,.16],[1,.16]]);
+
+    // The swirls follow the shaking face. Stars orbit independently above it.
+    const dizzy=document.createElementNS(svg.namespaceURI,'g');
+    dizzy.setAttribute('class','startup-dizzy');
+    dizzy.innerHTML=[43,67].map(x=>`<path transform="translate(${x} 54)" d="M0 0c-1-2-4 0-2 2s6 0 5-3-6-4-8 0 2 8 6 7 6-5 4-9" fill="none" stroke="#29536b" stroke-width="1.9" stroke-linecap="round"/>`).join('');
+    part('gaze').append(dizzy);
+    opacity(dizzy,[[0,0],[.505,0],[.53,1],[.7,1],[.72,0],[1,0]]);
+    const stars=document.createElementNS(svg.namespaceURI,'g');
+    stars.setAttribute('class','startup-stars');
+    stars.innerHTML='<ellipse cx="56" cy="9" rx="33" ry="7" stroke="#eeb75c" stroke-opacity=".7" stroke-width="1.5"/>';
+    svg.append(stars);
+    opacity(stars,[[0,0],[.52,0],[.565,1],[.69,1],[.75,0],[1,0]]);
+    for(let n=0;n<3;n++) {
+      const star=document.createElementNS(svg.namespaceURI,'path');
+      star.setAttribute('d','M0-8Q1-1 8 0Q1 1 0 8Q-1 1-8 0Q-1-1 0-8Z');
+      star.setAttribute('fill',n===1?'#ffdc72':'#ffb844');
+      star.setAttribute('stroke','#d68b34');
+      star.setAttribute('stroke-width','.8');
+      stars.append(star);
+      const orbit=[];
+      for(let i=0;i<=24;i++) {
+        const a=2*Math.PI*(i/24+n/3);
+        orbit.push([.52+.23*i/24,place(56+33*Math.cos(a),9+7*Math.sin(a),.9+.28*Math.sin(a)),'linear']);
+      }
+      transform(star,orbit);
+    }
+    // Blink into the swirls and reopen from the smile before the hand-off.
+    move('eyes',[[.10,'none'],[.142,'scaleY(.23)'],[lift,'scaleY(.23)'],[.195,'none'],
+      [.485,'none'],[.52,'scaleY(.15)'],[.92,'scaleY(.15)'],[.963,'none']]);
+    opacity(part('eyes'),[[0,1],[.505,1],[.525,0],[.925,0],[.943,1],[1,1]]);
+    opacity(part('happy-eyes'),[[0,0],[.7,0],[.72,1],[.925,1],[.943,0],[1,0]]);
+    opacity(part('smile'),[[0,1],[.78,1],[.81,0],[.925,0],[.945,1],[1,1]]);
+    opacity(part('grin'),[[0,0],[.78,0],[.81,1],[.925,1],[.945,0],[1,0]]);
+
+    // Match a saved hanging/perching pose before revealing the actual button.
+    if(target.closest('[data-pet-dock]')) {
+      for(const name of ['facing','dock-free','dock-tail','dock-carry']) {
+        const style=getComputedStyle(target.querySelector('.companion-'+name));
+        part(name).style.transformOrigin=style.transformOrigin;
+        transform(part(name),[[0,'none'],[.815,'none'],[.945,style.transform],[1,style.transform]]);
+      }
+      for(const name of ['edge-grip','rest-wing']) {
+        const end=getComputedStyle(target.querySelector('.companion-'+name)).opacity;
+        opacity(part(name),[[0,name==='edge-grip'?0:1],[.87,name==='edge-grip'?0:1],[.945,end],[1,end]]);
+      }
+    }
+    opacity(source,[[0,1],[.975,1],[1,0]]);
+    opacity(target,[[0,0],[.945,0],[.975,1],[1,1]]);
+    startup.classList.add('handoff-active');
   }
   // Mirrored local rigs keep the shoulder fixed while distal feathers and panels lag.
   const featherWing = side => `<g transform="${side === 'right' ? 'translate(112 0) scale(-1 1)' : ''}"><g class="pet-reward-motion pet-wing-${side}">
@@ -480,7 +609,7 @@
     host.innerHTML = art;
     if (host.classList.contains('preloader-companion')) {
       host.classList.add('introducing');
-      startup.dataset.introUntil = String(performance.now() + 1850);
+      startup.dataset.introUntil = String(performance.now() + 1750);
       // Greet with the free wing; the letter and holding wing stay in one rig.
       setTimeout(() => {
         if (!host.isConnected) return;

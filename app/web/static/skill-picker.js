@@ -44,7 +44,7 @@
     const text=query()!==undefined||!previous.trim()||previous===bound?.example?example:previous;
     window.showSecretaryChat?.();
     reset();
-    bound={name:s.name,title:s.base==='workiq'?mailaiText(s.title):s.title,digest:s.digest,account:owner(),example};
+    bound={name:s.name,base:s.base||'',title:s.base==='workiq'?mailaiText(s.title):s.title,digest:s.digest,account:owner(),example};
     renderChip(s);
     input.value=text;
     input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -126,9 +126,10 @@
     if(!bound)return undefined;
     if(bound.account!==owner()){reset();return false;}
     if(bound.invalid){toast(mailaiText('技能已停用、移除或更新，请重新打开技能库'),'warn');return false;}
-    if(document.getElementById('assistant-scope').value!=='account'||assistantPinnedScope?.length||
+    const allowScoped = bound.base === 'instruction';
+    if((!allowScoped && (document.getElementById('assistant-scope').value!=='account'||assistantPinnedScope?.length))||
         window.assistantImages?.snapshot()?.length||window.assistantAttachments?.snapshot()?.length){
-      toast(mailaiText('使用技能前，请切换到当前邮箱范围并移除附加材料。'),'warn');
+      toast(allowScoped ? mailaiText('通用技能暂不支持输入框附加的图片或文件，请先移除后再试。') : mailaiText('使用技能前，请切换到当前邮箱范围并移除附加材料。'),'warn');
       return false;
     }
     return {name:bound.name,digest:bound.digest};

@@ -64,6 +64,35 @@ def report_preferences():
     return reports.preferences()
 
 
+class SaveTableOutcome(BaseModel):
+    title: str = Field(default="小邮汇总表", max_length=120)
+    headers: list[str] = Field(default_factory=list, max_length=12)
+    rows: list[list[str]] = Field(default_factory=list, max_length=80)
+    ids: list[int] = Field(default_factory=list, max_length=60)
+
+
+@router.post("/outcomes/save-table")
+def save_table_outcome(payload: SaveTableOutcome):
+    title = payload.title.strip()[:80] or "小邮汇总表"
+    headers = [str(h or "").strip()[:80] for h in payload.headers[:10]]
+    rows = [[str(c or "").strip()[:400] for c in r[:len(headers)]] for r in payload.rows[:60] if any(str(c or "").strip() for c in r)]
+    if not headers or not rows:
+        raise HTTPException(400, "表格内容为空")
+    ids = list(dict.fromkeys(int(i) for i in payload.ids if isinstance(i, int) and i > 0))[:60]
+    card = dict(
+        kind="skill_report",
+        title=title,
+        headers=[*headers, "原信 ID"],
+        rows=[[*r, ""] for r in rows],
+        ids=ids,
+        scope=ids,
+    )
+    summary = f"已保存汇总表「{title}」（共 {len(rows)} 行）。"
+    with db.conn() as c:
+        cid = outcomes.save(c, card, summary)
+    return dict(ok=True, conversation_id=cid, title=title)
+
+
 @router.get("/outcomes/library")
 def outcome_groups(q: str = Query("", max_length=120),
                    category: Literal["all", "report", "weekly", "pinned"] = "all",

@@ -23,10 +23,84 @@
     ? mailaiTemplate`正在核对 · ${x.scanned}/${x.total} 封` : countText(x.counts);
   function summary(list=[]) {
     const active = list.filter(x=>x.state==='active');
-    return `<section class="secretary-hub watch-preview"><header class="secretary-hub-head"><b>${esc(mailaiText('持续任务'))} · ${active.length}</b><button type="button" data-watch-open="outcomes">${esc(mailaiText("成果中心"))}</button><button type="button" data-watch-open="">${esc(mailaiText('管理任务'))}</button></header>
-      ${active.slice(0,3).map(x=>`<button type="button" data-watch-open="${esc(x.id)}"><b>${esc(title(x.spec))}</b><small>${esc((x.due?mailaiText('已到提醒时间')+' · ':'')+progress(x))}</small></button>`).join('')}
-      <button type="button" data-watch-open="new">${esc(mailaiText('新建持续任务'))}</button></section>`;
+    if (!active.length) {
+      return `<section class="secretary-hub watch-preview watch-preview-empty"><div class="watch-empty-bar"><span><b>${esc(mailaiText('持续任务'))}</b><small>${esc(mailaiText('自动跟踪周报、材料催交或定时汇总'))}</small></span><button type="button" class="watch-empty-cta" data-watch-open="new">+ ${esc(mailaiText('新建持续任务'))}</button></div></section>`;
+    }
+    return `<section class="secretary-hub watch-preview"><header class="secretary-hub-head"><b>${esc(mailaiText('持续任务'))} · ${active.length}</b><div class="watch-head-links"><button type="button" data-watch-open="tasks">${esc(mailaiText('全部任务'))}</button><button type="button" data-watch-open="new">+ ${esc(mailaiText('新建'))}</button></div></header>
+      <div class="watch-active-list">${active.slice(0,3).map(x=>`<button type="button" class="watch-active-row" data-watch-open="${esc(x.id)}"><b>${esc(title(x.spec))}</b><small>${esc((x.due?mailaiText('已到提醒时间')+' · ':'')+progress(x))}</small></button>`).join('')}</div></section>`;
   }
+  const taskPanel = () => document.getElementById('task-library');
+  let panelEpoch = 0, panelOwner = '';
+  function resetPanel() {
+    ++panelEpoch;
+    panelOwner = '';
+    const host = taskPanel();
+    if (host) { host.replaceChildren(); host.removeAttribute('aria-busy'); }
+  }
+  async function showPanel() {
+    const host = taskPanel();
+    if (!host) return;
+    resetPanel();
+    panelOwner = activeMailAccount()?.id || '';
+    if (!panelOwner) {
+      host.innerHTML = `<div class="task-lib-body"><p class="task-lib-empty">${esc(mailaiText('请先选择邮箱账号'))}</p></div>`;
+      return;
+    }
+    const ticket = panelEpoch;
+    host.setAttribute('aria-busy', 'true');
+    host.innerHTML = `<div class="task-lib-body"><p class="task-lib-empty" role="status">${esc(mailaiText('正在加载持续任务…'))}</p></div>`;
+    try {
+      const list = await api(path, {accountId: panelOwner});
+      if (ticket !== panelEpoch || panelOwner !== activeMailAccount()?.id) return;
+      const activeList = list.filter(x => x.state === 'active');
+      const otherList = list.filter(x => x.state !== 'active');
+      const renderCard = x => `<button type="button" class="task-lib-card is-${esc(x.state)}" data-task-open="${esc(x.id)}">
+        <div class="task-lib-card-top">
+          <b>${esc(title(x.spec))}</b>
+          <span class="task-lib-state state-${esc(x.state)}">${esc(labels()[x.state])}</span>
+        </div>
+        <div class="task-lib-meta">
+          ${x.spec.schedule ? `<span class="task-lib-pill">⏱ ${esc(timing(x.spec))}</span>` : ''}
+          ${x.due ? `<span class="task-lib-pill is-due">${esc(mailaiText('已到提醒时间'))}</span>` : ''}
+          <span>${esc(x.spec.start)} · ${esc(scanProgress(x))}</span>
+        </div>
+      </button>`;
+      const templates = [
+        {skill:'collection', title:mailaiText('材料收集与催交'), desc:mailaiText('核对谁交了附件、谁未交，一键拟写催交草稿')},
+        {skill:'weekly', title:mailaiText('工作周报定时汇总'), desc:mailaiText('按周整理收件箱进展，支持定时生成 AI 报告')},
+        {skill:'quotes', title:mailaiText('供应商报价对比'), desc:mailaiText('自动摘录各家金额、税率与交期，生成对比表')},
+        {skill:'cleanup', title:mailaiText('未读通知整理'), desc:mailaiText('集中筛选未读系统推送，确认后批量标为已读')},
+      ];
+      host.innerHTML = `<div class="task-lib-body">
+        <header class="task-lib-head">
+          <div><h2>${esc(mailaiText('持续任务'))}</h2><small>${esc(activeMailAccount()?.user || '')}</small></div>
+          <button type="button" class="task-lib-primary" data-task-new>+ ${esc(mailaiText('新建任务'))}</button>
+        </header>
+        ${list.length ? `
+          ${activeList.length ? `<section class="task-lib-section"><h3>${esc(mailaiText('进行中'))} · ${activeList.length}</h3><div class="task-lib-grid">${activeList.map(renderCard).join('')}</div></section>` : ''}
+          ${otherList.length ? `<section class="task-lib-section"><h3>${esc(mailaiText('历史与已暂停'))} · ${otherList.length}</h3><div class="task-lib-grid">${otherList.map(renderCard).join('')}</div></section>` : ''}
+        ` : `<section class="task-lib-zero">
+          <p>${esc(mailaiText('还没有持续任务。选择一个常用场景快速开始，或在对话中直接说“每周五下午五点帮我汇总周报”。'))}</p>
+          <div class="task-lib-templates">${templates.map(tpl => `<button type="button" class="task-lib-template" data-task-template="${esc(tpl.skill)}"><b>${esc(tpl.title)}</b><small>${esc(tpl.desc)}</small></button>`).join('')}</div>
+        </section>`}
+        <p class="task-lib-note">${esc(mailaiText('任务仅在本机核对已同步邮件；发送催交与状态变更均需你手动确认。'))}</p>
+      </div>`;
+    } catch (err) {
+      if (ticket === panelEpoch && panelOwner === activeMailAccount()?.id) {
+        host.innerHTML = `<div class="task-lib-body"><p class="task-lib-empty">${esc(mailaiSystemMessage(err.message))}</p><button type="button" class="task-lib-primary" data-task-retry>${esc(mailaiText('重试'))}</button></div>`;
+      }
+    } finally {
+      if (ticket === panelEpoch) host.removeAttribute('aria-busy');
+    }
+  }
+  taskPanel()?.addEventListener('click', event => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+    if (btn.hasAttribute('data-task-new')) return open('new');
+    if (btn.hasAttribute('data-task-retry')) return showPanel();
+    if (btn.dataset.taskTemplate) return open('new', {skill: btn.dataset.taskTemplate});
+    if (btn.dataset.taskOpen) return open(btn.dataset.taskOpen);
+  });
   function reset() {
     ++epoch;
     clearTimeout(timer);
@@ -154,9 +228,12 @@
   }
   async function compare(items){
     const previews=await Promise.all(items.map(item=>request('/outcomes/preview?key='+encodeURIComponent(resultKey(item)))));
-    shell(mailaiText('对比成果'),`<p>${esc(mailaiText('以下是两份已保存成果的节选。打开原报告可查看完整内容和来源。'))}</p>
+    const lines=previews.map(p=>(p.text||'').split('\n').filter(Boolean));
+    const sets=lines.map(list=>new Set(list));
+    shell(mailaiText('对比成果'),`<p>${esc(mailaiText('以下是两份已保存成果的节选。高亮显示仅在其中一份中出现的行。'))}</p>
       <div class="watch-comparison">${items.map((item,i)=>`<section><b>${esc(item.title)}</b>
-        <small>${esc(item.at.replace('T',' '))}</small><p>${esc(previews[i].text||mailaiText('待补充材料'))}</p>
+        <small>${esc(item.at.replace('T',' '))}</small>
+        <div class="watch-compare-lines">${lines[i].map(line=>sets[1-i].has(line)?`<p>${esc(line)}</p>`:`<p class="result-diff">${esc(line)}</p>`).join('')||`<p>${esc(mailaiText('待补充材料'))}</p>`}</div>
         <button type="button" data-visit="${i}">${esc(mailaiText('打开原报告'))}</button></section>`).join('')}</div>`);
     for(const b of dialog.querySelectorAll('[data-visit]'))b.onclick=()=>run(()=>visitResult(items[Number(b.dataset.visit)]));
   }
@@ -485,5 +562,5 @@
     open('new',{skill,keyword,roster:q.match(/[\w.+-]+@[\w.-]+\.\w+/g)||[]});
     return true;
   }
-  window.mailaiWatches={open,summary,command,reset,openResult};
+  window.mailaiWatches={open,summary,command,reset,openResult,showPanel,resetPanel};
 })();

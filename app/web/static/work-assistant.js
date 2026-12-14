@@ -26,6 +26,14 @@
   tools.id = 'assistant-work-tools'; tools.hidden = true;
   tools.innerHTML = `<button type="button" data-work-context><span data-i18n="work.savedContext">${esc(w('savedContext'))}</span></button>`;
   scopePicker.querySelector('.assistant-scope-options').append(tools);
+  const contextPill = document.createElement('button');
+  contextPill.id = 'assistant-work-context-pill';
+  contextPill.type = 'button';
+  contextPill.className = 'assistant-work-context-pill';
+  contextPill.dataset.workContext = '1';
+  contextPill.hidden = true;
+  contextPill.innerHTML = `<span data-i18n="work.savedContext">${esc(w('savedContext'))}</span>`;
+  document.getElementById('assistant-skill-trigger')?.before(contextPill);
   function positionReferenceTools() {
     if (!scopePicker.open) return;
     const menu = scopePicker.querySelector('.assistant-scope-options');
@@ -59,6 +67,7 @@
     const state = target();
     mailaiBindUI(document.getElementById('assistant-input'),'@placeholder',inputPlaceholder);
     tools.hidden = !state;
+    contextPill.hidden = !state;
     schedulePosition();
     const welcome = document.querySelector('#assistant-messages .assistant-welcome');
     if (!welcome || (welcome.dataset.workScope || '') === (state?.key || '')) return;

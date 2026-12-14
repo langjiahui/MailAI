@@ -94,6 +94,95 @@
     if (!outfit) return (quick?'quickPost':'post')+direction;
     return outfit+swimmer+'Post'+direction+(quick?'Quick':'');
   }
+  // Only the full-size welcome portrait enters from the envelope. Keep the
+  // feet, carried letter and shadow on the same timeline as the paper folds.
+  const arrival = {duration:2360,frames:[
+    [0,{figure:pose(0,0,0,.32,.32)}],
+    [.125,{figure:pose(0,0,0,.32,.32)}],
+    [.215,{figure:pose(-1,-12,-5,.69,.69),head:pose(-1,-1,-3),leaves:pose(0,0,12)}],
+    [.25,{figure:pose(-1,-8,-4,.68,.68),head:pose(0,1,1),'arm-left':pose(0,0,-18),tail:pose(0,0,-8)}],
+    [.345,{figure:pose(2,-18,4),head:pose(1,-1,2),'arm-left':pose(0,0,54),bag:pose(0,0,11),
+      'foot-left':pose(-1,-3,-15),'foot-right':pose(1,-4,15),leaves:pose(0,0,-18),tail:pose(0,0,10),shadow:pose(1,0,0,.63,.72)}],
+    [.43,{figure:pose(0,1,1),torso:pose(0,2,2),head:pose(0,1.5,3),'arm-left':pose(0,0,10),
+      bag:pose(0,0,-12),leaves:pose(0,0,15),tail:pose(0,0,-9),shadow:pose(0,0,0,1.1,1)}],
+    [.485,{figure:pose(0,-2,-3),torso:pose(0,-1,-2),head:pose(-1,-1,-3),'arm-left':pose(0,0,48),leaves:pose(0,0,-8)}],
+    [.54,{figure:pose(-1,0,-4),head:pose(-1,0,-2),'arm-left':pose(0,0,76),bag:pose(0,0,7),tail:pose(0,0,6)}],
+    [.605,{figure:pose(0,0,-2),head:pose(0,.5,-1),'arm-left':pose(0,0,33),tail:pose(0,0,-4)}],
+    [.67,{figure:pose(-1,0,-4),head:pose(-1,-1,-3),'arm-left':pose(0,0,71),bag:pose(0,0,6),tail:pose(0,0,5)}],
+    [.745,{head:pose(0,1,0),'arm-left':pose(0,0,5),bag:pose(0,0,-6)}],
+    [.825,{figure:pose(0,0,4),head:pose(1,-1,4),'arm-left':pose(0,0,-9),bag:pose(0,0,10),leaves:pose(0,0,-7)}],
+    [.90,{figure:pose(0,0,3),head:pose(1,-1,4),'arm-left':pose(0,0,-7),bag:pose(0,0,8)}],
+    [1,{}],
+  ]};
+  function unfoldLetter(rig) {
+    const {svg,parts}=rig;
+    const layer=(before,markup)=>{
+      const node=document.createElementNS('http://www.w3.org/2000/svg','g');
+      node.innerHTML=markup;
+      svg.insertBefore(node,before);
+      return node;
+    };
+    const back=layer(parts.figure,`
+      <rect x="12" y="47" width="88" height="54" rx="6" fill="#dec9a5"/>
+      <g class="welcome-flap">
+        <path d="M12 52Q12 47 18 47H94Q100 47 100 52L61 79Q56 83 51 79Z" fill="url(#pet-letter)" stroke="#ceb688"/>
+        <path d="M21 51H91" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      </g>`);
+    const front=layer(null,`
+      <path d="M12 52L51 78Q56 81 61 78L100 52V95Q100 101 94 101H18Q12 101 12 95Z" fill="url(#pet-letter)" stroke="#cfba96"/>
+      <path d="M14 99L46 75M98 99L66 75" stroke="#dfcba6" stroke-width="1.2"/>
+      <path d="M20 96H92" stroke="#79adce" stroke-width="2.7" stroke-dasharray="6 12"/>
+      <path d="M29 96H95" stroke="#e39981" stroke-width="2.7" stroke-dasharray="6 12"/>
+      <circle cx="56" cy="78" r="7.5" fill="url(#pet-wax)"/>
+      <path d="M56 82Q49 77 53 75Q55 74 56 76Q57 74 59 75Q63 77 56 82" fill="#fff2cf"/>`);
+    const accents=layer(null,`
+      <path d="M9 25Q10 33 17 34Q10 35 9 43Q8 35 1 34Q8 33 9 25M20 19l1.2 3.8L25 24l-3.8 1.2L20 29l-1.2-3.8L15 24l3.8-1.2Z" fill="#f3b85e"/>
+      <path d="M100 32Q101 38 107 39Q101 40 100 46Q99 40 93 39Q99 38 100 32M109 23l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#76bddf"/>
+      <g transform="translate(7 -2)"><g class="welcome-reply">
+        <path d="M89 11H108A11 11 0 0 1 108 33H96L87 39L88 33A11 11 0 0 1 89 11Z" fill="#f6fcff" stroke="#83bade" stroke-width="1.2"/>
+        <g fill="#428bc2"><circle cx="91" cy="22" r="2.1"/><circle cx="98.5" cy="22" r="2.1"/><circle cx="106" cy="22" r="2.1"/></g>
+      </g></g>`);
+    rig.welcomeArt=[back,front,accents];
+    // All effects belong to the rig, so dismissal cancels even a half-open flap.
+    const animate=(node,frames,origin)=>{
+      if(origin)node.style.transformOrigin=origin;
+      const keys=frames.map(([offset,transform,opacity])=>{
+        const key={offset,easing:'ease-in-out'};
+        if(transform)key.transform=transform;
+        if(opacity!=null)key.opacity=opacity;
+        return key;
+      });
+      if(keys[0].offset>0)keys.unshift({...keys[0],offset:0});
+      if(keys.at(-1).offset<1)keys.push({...keys.at(-1),offset:1});
+      rig.animations.push(node.animate(keys,{duration:arrival.duration,fill:'both'}));
+    };
+    const fade=(node,frames)=>animate(node,frames.map(([offset,opacity])=>[offset,null,opacity]));
+    for(const paper of [back,front]) animate(paper,[
+      [0,'translateY(4px) rotate(-6deg) scale(.86)',.5],[.08,'rotate(2deg)',1],
+      [.17,'rotate(-2deg)',1],[.245,'none',1],[.33,'scale(1.08,.16)',1],[.39,'scale(.78,.03)',0],
+    ],'56px 101px');
+    animate(back.querySelector('.welcome-flap'),[[0,'none'],[.065,'none'],[.155,'scaleY(-1)']],'56px 49px');
+    fade(parts.figure,[[.12,0],[.145,1]]);
+    // The equipped aura and orbit sit outside the body. Let them emerge with it.
+    for(const effect of svg.querySelectorAll(':scope > :is(.growth-aura,.growth-orbit,.growth-stars,.growth-lightning,.growth-berry)')) {
+      if(getComputedStyle(effect).display!=='none')fade(effect,[[.25,0],[.39,1]]);
+    }
+    for(const [i,star] of accents.querySelectorAll(':scope > path').entries()) {
+      const t=.255+i*.035;
+      animate(star,[[t,'translateY(14px) scale(.2)',0],[t+.08,'none',1],[t+.19,'translateY(-10px) scale(.4)',0]],i?'100px 39px':'9px 34px');
+    }
+    const reply=accents.querySelector('.welcome-reply');
+    animate(reply,[[.705,'scale(.25) rotate(-9deg)',0],[.79,'scale(1.06)',1],[.825,'none',1],[.91,'none',1],[.99,'translateY(-5px) scale(.92)',0]],'88px 35px');
+    reply.querySelectorAll('circle').forEach((dot,i)=>{
+      const t=.78+i*.035;
+      animate(dot,[[t,'none'],[t+.035,'translateY(-3px)'],[t+.075,'none']]);
+    });
+    const face=name=>svg.querySelector('.companion-'+name);
+    animate(face('eyes'),[[.395,'none',1],[.43,'scaleY(.12)',0],[.685,'scaleY(.12)',0],[.725,'none',1]]);
+    fade(face('happy-eyes'),[[.415,0],[.44,1],[.68,1],[.705,0]]);
+    fade(face('smile'),[[.29,1],[.32,0],[.685,0],[.72,1]]);
+    fade(face('grin'),[[.29,0],[.32,1],[.685,1],[.72,0]]);
+  }
   const clips = {
     postLeft:postLetter(-1), postRight:postLetter(1),
     quickPostLeft:postLetter(-1,800), quickPostRight:postLetter(1,800),
@@ -404,12 +493,12 @@
   clips.step={duration:3200,directional:true,frames:travelFrames(false)};
   clips.march={duration:3000,directional:true,frames:clips.step.frames};
   clips.swim={duration:3600,directional:true,frames:travelFrames(true)};
-  // The startup mascot has its own strictly horizontal hand-off. Excluding it
-  // here prevents the ambient character clips from adding vertical movement.
+  // The preloader owns the entire flight and landing. Keep the ambient rig off it.
   const rigs = [];
   const enabled = () => !document.hidden && !reduced.matches && !document.body.classList.contains('companion-still') && !document.body.classList.contains('companion-paused') && !document.body.classList.contains('companion-dragging');
   const visible = rig => rig.svg.isConnected && rig.intersecting &&
     (!document.querySelector('dialog[open]') || !!rig.svg.closest('dialog[open]')) &&
+    (!rig.welcome || document.body.classList.contains('assistant-visible')) &&
     !(orb.contains(rig.svg) && document.body.classList.contains('assistant-visible')) &&
     rig.svg.getClientRects().length && getComputedStyle(rig.svg).visibility !== 'hidden';
   let awakeUntil = 0, awakeTimer = 0, ambientTimer = 0;
@@ -434,6 +523,10 @@
     clearTimeout(rig.timer);
     rig.finite=false;rig.settling=false;
     rig.animations.forEach(anim=>anim.cancel()); rig.animations=[];
+    if(rig.welcomeArt) {
+      rig.welcomeArt.forEach(node=>node.remove());
+      delete rig.welcomeArt;
+    }
     if(rest) for(const part of ['heading','look']) rig.parts[part].style.removeProperty('transform');
     delete rig.svg.dataset.motionKind;
     delete rig.svg.dataset.motionClip;
@@ -490,7 +583,7 @@
     });
     rig.timer=setTimeout(()=>{stop(rig,true);rig.mode=priority;refresh();},445);
   };
-  const play = (rig,name) => {
+  const play = (rig,name,entrance=false) => {
     // A direct reaction may share a task with a style change; observe its new route now.
     rig.style=style(rig.svg);
     const start=Object.fromEntries(names.map(part=>[part,getComputedStyle(rig.parts[part]).transform]));
@@ -501,16 +594,16 @@
     const clipName=profiles[rig.style].reactions[name] || name;
     rig.svg.dataset.motionClip = clipName;
     rig.svg.dataset.motionActive = 'true';
-    const clip=clips[clipName];
+    const clip=entrance ? arrival : clips[clipName];
     rig.finite=name!=='work';
     const finStage=Math.max(1,Math.min(7,Number(rig.stage || document.body.dataset.petStage || 1)));
-    rig.svg.dataset.expression = ['greet','salute','happy','victory','deliver','glide','star','bow','beacon','finWave','bubbleJoy','phoenix','kunpeng','soar','showFinish'].includes(clipName) ? 'joy' : ['work','rangerWork','think','dispatch','guard'].includes(clipName) ? 'focus' : 'curious';
+    rig.svg.dataset.expression = entrance ? 'welcome' : ['greet','salute','happy','victory','deliver','glide','star','bow','beacon','finWave','bubbleJoy','phoenix','kunpeng','soar','showFinish'].includes(clipName) ? 'joy' : ['work','rangerWork','think','dispatch','guard'].includes(clipName) ? 'focus' : 'curious';
     for(const part of names) {
       if(getComputedStyle(rig.parts[part]).display==='none') continue;
       if(['heading','look'].includes(part) && !clip.directional) continue;
       if(part.startsWith('flight-') && Number(rig.stage || document.body.dataset.petStage || 1)<4) continue;
       // Accessories lag the body's turn and rebound after it settles.
-      const cacheKey=`${clipName}:${rig.style}:${finStage}:${part}`;
+      const cacheKey=`${entrance?"arrival":clipName}:${rig.style}:${finStage}:${part}`;
       let keys=motionKeys.get(cacheKey);
       if(!keys) {
         const poses=clip.frames.map(([offset,frame],index)=>{
@@ -535,7 +628,7 @@
           }
           if(part==='arm-left') {
             // The free wing also pivots at its shoulder instead of sliding off it.
-            value=pose(0,0,Math.max(-28,Math.min(38,value[2])));
+            value=pose(0,0,Math.max(-28,Math.min(entrance?76:38,value[2])));
             // Longer fins need a smaller stroke: the tip travels farther without
             // making the shoulder jerk or pulling the front fin off the body.
             if(rig.style==='ranger') value[2]*=1-(finStage-1)*.045;
@@ -595,12 +688,13 @@
         });
         if(entryKeys)entryKeys.forEach(key=>{key.offset/=blendEnd;});
       }
-      if(name!=='work')keys[0].transform=start[part];
+      if(!entrance && name!=='work')keys[0].transform=start[part];
       // Save orientation at the end before releasing its browser animation.
       const anim=rig.parts[part].animate(keys,{duration:clip.duration,fill:['heading','look'].includes(part)?'forwards':'none',iterations:name==='work'?Infinity:1});
       rig.animations.push(anim);
       if(entryKeys)rig.animations.push(rig.parts[part].animate(entryKeys,{duration:entryDuration,fill:'none'}));
     }
+    if(entrance)unfoldLetter(rig);
     if (clip.collection==='cloud') {
       // Both wings use the same local shoulder axes under mirrored parents.
       // Drive the worn feathers, which replace the native flight wings.
@@ -695,9 +789,15 @@
       // The welcome portrait is event-driven: one greeting per opening, then
       // no ambient timer, background work loop or shared wake reaction.
       if(rig.welcomePending && (!enabled() || performance.now()>rig.welcomePending)) rig.welcomePending=0;
-      if(rig.welcomePending && visible(rig)) {
-        rig.welcomePending=0;rig.reactedAt=performance.now();
-        rig.mode='manual';play(rig,'greet');return;
+      if(rig.welcome) {
+        // IntersectionObserver can arrive a paint after opening. Avoid flashing
+        // the resting pose before the closed envelope on a recreated view.
+        const ready=rig.welcomePending && visible(rig);
+        rig.svg.toggleAttribute('data-welcome-pending',!!rig.welcomePending && !rig.intersecting);
+        if(ready) {
+          rig.welcomePending=0;rig.reactedAt=performance.now();
+          rig.mode='manual';play(rig,'greet',!rig.svg.closest('.assistant-conversation-guide'));return;
+        }
       }
       let mode='off';
       if(!enabled() || !visible(rig)) mode='off';
@@ -905,7 +1005,7 @@
       const rig={svg,parts:Object.fromEntries(names.map(name=>[name,svg.querySelector(`.companion-${name}`)])),animations:[],timer:0,mode:'off',style:'',intersecting:false,lastMicro:'',lastGesture:''};
       rig.welcome=!!svg.closest('.assistant-welcome-portrait');
       rig.reactedAt=-Infinity;
-      rig.welcomePending=rig.welcome && enabled() && document.body.classList.contains('assistant-visible') && !svg.closest('.secretary-show-briefing') ? performance.now()+2000 : 0;
+      rig.welcomePending=rig.welcome && enabled() && document.body.classList.contains('assistant-visible') && svg.getClientRects().length ? performance.now()+2000 : 0;
       rigs.push(rig);stop(rig);intersection.observe(svg);
       const host=svg.closest('.companion-art,.assistant-mini,.compose-perch');
       host?.addEventListener('pointerenter',greet);host?.addEventListener('focusin',greet);
@@ -923,7 +1023,7 @@
       gestureAt=performance.now()+randomDelay(22000,34000);
     }
     for(const rig of rigs) if(rig.welcome) {
-      if(!open || !enabled() || rig.svg.closest('.secretary-show-briefing')) rig.welcomePending=0;
+      if(!open || !enabled() || ((opened || rig.welcomePending) && !rig.svg.getClientRects().length)) rig.welcomePending=0;
       else if(opened) rig.welcomePending=performance.now()+2000;
     }
     if (opened && !rigs.some(rig=>rig.welcome)) wake();

@@ -1,4 +1,454 @@
 /* Search follow-through: reliable refinements, visible conditions and reader return. */
+function extractAssistantFollowups(text) {
+  const raw = String(text || '').trim();
+  if (!raw || raw.length < 40) return [];
+  const tail = raw.slice(-420);
+  const offers = [];
+  const add = (label, prompt) => {
+    if (!label || !prompt || offers.some(item => item.label === label)) return;
+    offers.push({label, prompt});
+  };
+  if (/(?:生成|创建|起草|建一条).{0,26}(?:分流规则|自动归档|自动规则)/.test(tail)) {
+    const m = tail.match(/[“"「]([^”"」]{2,24})[”"」]/);
+    add(m ? mailaiText('生成「{0}」分流规则').replace('{0}', m[1]) : mailaiText('生成自动分流规则'),
+      m ? mailaiText('请帮我生成“{0}”的自动分流规则确认卡').replace('{0}', m[1]) : mailaiText('请帮我生成对应的自动分流规则确认卡'));
+  }
+  if (/(?:批量|全部).{0,14}(?:标记?为?已读|归档|移入)/.test(tail)) {
+    const isArchive = /归档/.test(tail) && !/已读/.test(tail);
+    add(isArchive ? mailaiText('生成批量归档确认卡') : mailaiText('生成批量标已读确认卡'),
+      isArchive ? mailaiText('请把上面提到的这些邮件生成批量归档确认卡') : mailaiText('请把上面提到的这些邮件生成批量标记为已读确认卡'));
+  }
+  if (/(?:起草|写一封|帮你回复|拟一封).{0,24}(?:邮件|回复|询问|核实|催办|说明)/.test(tail)) {
+    add(mailaiText('帮我起草这封邮件'), mailaiText('请按刚才的建议帮我起草一封简短得体的邮件草稿'));
+  }
+  if (/(?:创建|加入|转为).{0,12}(?:待办|跟进|持续任务|提醒)/.test(tail)) {
+    add(mailaiText('转为待办 / 持续跟进'), mailaiText('请帮我把上面需要跟进的事项整理成待办或持续任务'));
+  }
+  if (/(?:汇总|整理|导出).{0,12}(?:表格|Excel|清单)/.test(tail) && !raw.includes('|---')) {
+    add(mailaiText('整理成结构化表格'), mailaiText('请把上面的结果整理成一张清晰的对比表格，方便导出 Excel'));
+  }
+  return offers.slice(0, 3);
+}
+function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) {
+  if (!node || !node.classList.contains('bot')) return;
+  const bubble = node.querySelector('.assistant-bubble');
+  if (!bubble) return;
+  const clean = String(rawText || '').trim();
+  node.dataset.rawAnswer = clean;
+  bubble.querySelector('.assistant-followup-bar')?.remove();
+  bubble.querySelector('.assistant-turn-footer')?.remove();
+  if (!clean) return;
+  const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
+  const followups = Array.isArray(structuredActions) && structuredActions.length
+    ? structuredActions.map(a => ({
+        label: isEn && a.label_en ? a.label_en : a.label,
+        prompt: a.prompt,
+        emailIds: Array.isArray(a.email_ids) && a.email_ids.length ? a.email_ids : null,
+      }))
+    : extractAssistantFollowups(clean);
+  if (followups.length) {
+    const bar = document.createElement('div');
+    bar.className = 'assistant-followup-bar';
+    bar.innerHTML = followups.map(item => `<button type="button" class="assistant-followup-chip" data-followup-prompt="${esc(item.prompt)}"${item.emailIds ? ` data-followup-email-ids="${esc(JSON.stringify(item.emailIds))}"` : ''}>${esc(item.label)}</button>`).join('');
+    bubble.appendChild(bar);
+  }
+  const canSave = clean.length >= 120;
+  const footer = document.createElement('div');
+  footer.className = 'assistant-turn-footer';
+  footer.innerHTML = `
+    <button type="button" class="assistant-turn-btn" data-turn-copy title="${esc(mailaiText('复制全文'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5"/></svg><span>${esc(mailaiText('复制'))}</span></button>
+    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span>${esc(mailaiText('存入成果'))}</span></button>` : ''}
+    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-task title="${esc(mailaiText('将本次查证设为持续任务'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.5V10l2.4 1.6"/></svg><span>${esc(mailaiText('设为持续任务'))}</span></button>` : ''}
+    <button type="button" class="assistant-turn-btn" data-turn-retry title="${esc(mailaiText('重新生成'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 5 13.5"/><path d="M4.5 3.8v3.7h3.7"/></svg><span>${esc(mailaiText('重新生成'))}</span></button>
+  `;
+  bubble.appendChild(footer);
+}
+(() => {
+  const wrap = typeof document !== 'undefined' ? document.getElementById('assistant-messages') : null;
+  if (!wrap) return;
+  wrap.addEventListener('click', async event => {
+    const follow = event.target.closest('[data-followup-prompt]');
+    if (follow) {
+      if (assistantController) return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
+      let followEmailIds = null;
+      try { if (follow.dataset.followupEmailIds) followEmailIds = JSON.parse(follow.dataset.followupEmailIds); } catch (_) {}
+      askAssistant(follow.dataset.followupPrompt, followEmailIds, [], [], false, {displayQuestion: follow.textContent.trim()});
+      return;
+    }
+    const codeCopy = event.target.closest('[data-copy-code]');
+    if (codeCopy) {
+      const codeText = codeCopy.closest('.assistant-code-block')?.querySelector('code')?.textContent || '';
+      try {
+        await navigator.clipboard.writeText(codeText);
+        const prev = codeCopy.textContent;
+        codeCopy.textContent = mailaiText('已复制 ✓');
+        setTimeout(() => { codeCopy.textContent = prev; }, 1600);
+      } catch (_) { toast(mailaiText('复制失败'), 'error'); }
+      return;
+    }
+    const turnCopy = event.target.closest('[data-turn-copy]');
+    if (turnCopy) {
+      const msg = turnCopy.closest('.assistant-message.bot');
+      const raw = msg?.dataset.rawAnswer || msg?.querySelector('.assistant-answer')?.innerText || '';
+      try {
+        await navigator.clipboard.writeText(raw.trim());
+        const span = turnCopy.querySelector('span');
+        const prev = span?.textContent || '';
+        turnCopy.classList.add('is-done');
+        if (span) span.textContent = mailaiText('已复制 ✓');
+        setTimeout(() => { turnCopy.classList.remove('is-done'); if (span) span.textContent = prev; }, 1600);
+      } catch (_) { toast(mailaiText('复制失败'), 'error'); }
+      return;
+    }
+    const turnSave = event.target.closest('[data-turn-save]');
+    if (turnSave) {
+      const msg = turnSave.closest('.assistant-message.bot');
+      const raw = msg?.dataset.rawAnswer || '';
+      if (!raw || turnSave.disabled) return;
+      turnSave.disabled = true;
+      const firstLine = raw.split('\n').map(l => l.replace(/^[#*>\-\d.\s]+/, '').trim()).find(Boolean) || mailaiText('小邮分析结论');
+      const title = firstLine.slice(0, 48);
+      try {
+        await api('/api/assistant/tasks/outcomes/save-table', {method: 'POST', body: JSON.stringify({title, markdown: raw})});
+        const span = turnSave.querySelector('span');
+        turnSave.classList.add('is-done');
+        if (span) span.textContent = mailaiText('已存入成果 ✓');
+        toast(mailaiText('已保存到成果中心'), 'success');
+      } catch (err) {
+        turnSave.disabled = false;
+        toast(err.message || mailaiText('保存失败'), 'error');
+      }
+      return;
+    }
+    const turnTask = event.target.closest('[data-turn-task]');
+    if (turnTask) {
+      let prev = turnTask.closest('.assistant-message.bot')?.previousElementSibling;
+      while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
+      const q = (prev?.querySelector('.assistant-bubble')?.textContent || assistantLastQuestion || '').trim();
+      const keyword = q.slice(0, 60);
+      window.mailaiWatches?.open('new', keyword ? {keyword} : {});
+      return;
+    }
+    const turnRetry = event.target.closest('[data-turn-retry]');
+    if (turnRetry) {
+      if (assistantController) return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
+      let prev = turnRetry.closest('.assistant-message.bot')?.previousElementSibling;
+      while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
+      const q = prev?.querySelector('.assistant-bubble')?.textContent?.trim() || assistantLastQuestion;
+      if (q) askAssistant(q);
+    }
+  });
+  let pop = null, hideTimer = null;
+  const ensurePop = () => {
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'assistant-citation-popover';
+      pop.setAttribute('role', 'tooltip');
+      document.body.appendChild(pop);
+    }
+    return pop;
+  };
+  const showCitation = target => {
+    clearTimeout(hideTimer);
+    const subject = target.dataset.sourceSubject || target.title || '';
+    if (!subject) return;
+    const from = target.dataset.sourceFrom || '';
+    const date = target.dataset.sourceDate || '';
+    const reason = target.dataset.sourceReason || '';
+    const meta = [from, date].filter(Boolean).join(' · ');
+    const el = ensurePop();
+    el.innerHTML = `<div class="cite-pop-subject">${esc(subject)}</div>${meta ? `<div class="cite-pop-meta">${esc(meta)}</div>` : ''}${reason ? `<div class="cite-pop-reason">${esc(reason)}</div>` : ''}<div class="cite-pop-hint">${esc(mailaiText('点击查看原邮件 ↗'))}</div>`;
+    const rect = target.getBoundingClientRect();
+    el.style.left = '0px'; el.style.top = '0px';
+    el.classList.add('is-open');
+    const pw = el.offsetWidth || 260, ph = el.offsetHeight || 72;
+    const left = Math.max(10, Math.min(window.innerWidth - pw - 10, rect.left + rect.width / 2 - pw / 2));
+    const top = rect.top > ph + 14 ? rect.top - ph - 8 : rect.bottom + 8;
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(top)}px`;
+  };
+  const hideCitation = () => {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => pop?.classList.remove('is-open'), 90);
+  };
+  wrap.addEventListener('mouseover', e => { const t = e.target.closest('.assistant-source-link'); if (t) showCitation(t); });
+  wrap.addEventListener('mouseout', e => { if (e.target.closest('.assistant-source-link')) hideCitation(); });
+  wrap.addEventListener('focusin', e => { const t = e.target.closest('.assistant-source-link'); if (t) showCitation(t); });
+  wrap.addEventListener('focusout', e => { if (e.target.closest('.assistant-source-link')) hideCitation(); });
+  wrap.addEventListener('scroll', () => pop?.classList.remove('is-open'), {passive: true});
+
+  /* Vertical Turn-Rail Timeline & Hover Preview Card */
+  const panel = document.getElementById('assistant-panel');
+  if (panel) {
+    const rail = document.createElement('nav');
+    rail.id = 'assistant-turn-rail';
+    rail.className = 'assistant-turn-rail hidden';
+    rail.setAttribute('aria-label', mailaiText('对话轮次导航'));
+    panel.appendChild(rail);
+    let preview = null, previewHideTimer = null, rafSync = 0;
+    const ensurePreview = () => {
+      if (!preview) {
+        preview = document.createElement('div');
+        preview.id = 'assistant-turn-preview';
+        preview.className = 'assistant-turn-preview';
+        preview.setAttribute('role', 'tooltip');
+        document.body.appendChild(preview);
+      }
+      return preview;
+    };
+    const hidePreview = () => {
+      clearTimeout(previewHideTimer);
+      previewHideTimer = setTimeout(() => preview?.classList.remove('is-open'), 80);
+    };
+    const turnSummary = (userEl, botEl) => {
+      const q = (userEl.querySelector('.assistant-bubble')?.textContent || '').replace(/\s+/g, ' ').trim();
+      let a = '';
+      if (botEl) {
+        const raw = botEl.dataset.rawAnswer || botEl.querySelector('.assistant-answer')?.textContent || '';
+        a = raw
+          .replace(/\[email_id:\d+\]/g, '')
+          .replace(/```[\s\S]*?```/g, '')
+          .replace(/[#>*`|]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+      const stamp = userEl.dataset.turnAt || botEl?.dataset.turnAt || '';
+      let timeText = '';
+      if (stamp) {
+        const d = new Date(stamp);
+        if (!Number.isNaN(d.getTime())) {
+          const now = new Date();
+          const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+          const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          timeText = sameDay ? hhmm : `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${hhmm}`;
+        }
+      }
+      return {q, a, timeText};
+    };
+    const getUserTurns = () => [...wrap.querySelectorAll(':scope > .assistant-message.user')];
+    const updateActiveDot = () => {
+      const turns = getUserTurns();
+      const dots = [...rail.querySelectorAll('.assistant-turn-dot')];
+      if (!turns.length || turns.length !== dots.length) return;
+      const threshold = wrap.scrollTop + Math.min(120, wrap.clientHeight * 0.28);
+      let activeIdx = 0;
+      for (let i = 0; i < turns.length; i += 1) {
+        if (turns[i].offsetTop <= threshold) activeIdx = i;
+      }
+      dots.forEach((dot, idx) => dot.classList.toggle('is-active', idx === activeIdx));
+    };
+    const syncTurnRail = () => {
+      const inChat = !panel.classList.contains('hidden')
+        && !panel.classList.contains('secretary-show-briefing')
+        && !panel.classList.contains('secretary-show-tasks')
+        && !panel.classList.contains('secretary-show-skills')
+        && !panel.classList.contains('secretary-show-outcomes')
+        && document.getElementById('assistant-history-panel')?.classList.contains('hidden');
+      const turns = inChat ? getUserTurns() : [];
+      if (turns.length < 2) {
+        rail.classList.add('hidden');
+        rail.replaceChildren();
+        wrap.classList.remove('has-turn-rail');
+        hidePreview();
+        return;
+      }
+      wrap.classList.add('has-turn-rail');
+      rail.classList.remove('hidden');
+      const msgRect = wrap.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      if (msgRect.height > 80) {
+        rail.style.top = `${Math.round(msgRect.top - panelRect.top + msgRect.height / 2)}px`;
+        rail.style.maxHeight = `${Math.max(90, Math.round(msgRect.height - 24))}px`;
+      }
+      if (rail.childElementCount !== turns.length) {
+        rail.innerHTML = turns.map((_, i) => `<button type="button" class="assistant-turn-dot" data-turn-index="${i}" aria-label="${esc(mailaiText('跳转到第 {0} 轮对话').replace('{0}', i + 1))}"><i aria-hidden="true"></i></button>`).join('');
+      }
+      updateActiveDot();
+    };
+    const showPreview = dot => {
+      clearTimeout(previewHideTimer);
+      const idx = Number(dot.dataset.turnIndex);
+      const turns = getUserTurns();
+      const userEl = turns[idx];
+      if (!userEl) return;
+      let botEl = userEl.nextElementSibling;
+      while (botEl && !botEl.classList.contains('bot') && !botEl.classList.contains('user')) botEl = botEl.nextElementSibling;
+      if (botEl && !botEl.classList.contains('bot')) botEl = null;
+      const {q, a, timeText} = turnSummary(userEl, botEl);
+      const el = ensurePreview();
+      const countLabel = mailaiText('{0} / {1} 轮').replace('{0}', idx + 1).replace('{1}', turns.length);
+      el.innerHTML = `
+        <div class="turn-preview-q">${esc(q || mailaiText('（空提问）'))}</div>
+        ${a ? `<div class="turn-preview-a">${esc(a)}</div>` : ''}
+        <div class="turn-preview-foot"><span>${esc(countLabel)}</span>${timeText ? `<time>${esc(timeText)}</time>` : ''}</div>
+      `;
+      const rect = dot.getBoundingClientRect();
+      el.style.left = '0px'; el.style.top = '0px';
+      el.classList.add('is-open');
+      const pw = el.offsetWidth || 276, ph = el.offsetHeight || 110;
+      const left = Math.min(window.innerWidth - pw - 12, rect.right + 10);
+      const top = Math.max(12, Math.min(window.innerHeight - ph - 12, rect.top + rect.height / 2 - ph / 2));
+      el.style.left = `${Math.round(left)}px`;
+      el.style.top = `${Math.round(top)}px`;
+    };
+    rail.addEventListener('mouseover', e => { const d = e.target.closest('.assistant-turn-dot'); if (d) showPreview(d); });
+    rail.addEventListener('mouseout', e => { if (e.target.closest('.assistant-turn-dot')) hidePreview(); });
+    rail.addEventListener('focusin', e => { const d = e.target.closest('.assistant-turn-dot'); if (d) showPreview(d); });
+    rail.addEventListener('focusout', e => { if (e.target.closest('.assistant-turn-dot')) hidePreview(); });
+    rail.addEventListener('click', e => {
+      const d = e.target.closest('.assistant-turn-dot');
+      if (!d) return;
+      const target = getUserTurns()[Number(d.dataset.turnIndex)];
+      if (!target) return;
+      hidePreview();
+      wrap.scrollTo({top: Math.max(0, target.offsetTop - 12), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    });
+    const scheduleSync = () => {
+      cancelAnimationFrame(rafSync);
+      rafSync = requestAnimationFrame(syncTurnRail);
+    };
+    wrap.addEventListener('scroll', () => {
+      hidePreview();
+      cancelAnimationFrame(rafSync);
+      rafSync = requestAnimationFrame(updateActiveDot);
+    }, {passive: true});
+    new MutationObserver(scheduleSync).observe(wrap, {childList: true});
+    new MutationObserver(scheduleSync).observe(panel, {attributes: true, attributeFilter: ['class']});
+    const histPanel = document.getElementById('assistant-history-panel');
+    if (histPanel) new MutationObserver(scheduleSync).observe(histPanel, {attributes: true, attributeFilter: ['class']});
+    new ResizeObserver(scheduleSync).observe(wrap);
+    document.addEventListener('mailai:language-changed', () => {
+      rail.setAttribute('aria-label', mailaiText('对话轮次导航'));
+      rail.replaceChildren();
+      scheduleSync();
+    });
+    requestAnimationFrame(syncTurnRail);
+  }
+
+  /* AI-Native Context Pulse (empty reading pane), Welcome Context HUD, and /技能 count badge */
+  const readingEmpty = document.getElementById('reading-empty');
+  readingEmpty?.addEventListener('click', event => {
+    const card = event.target.closest('[data-reading-dispatch]');
+    if (!card) return;
+    if (typeof assistantController !== 'undefined' && assistantController) {
+      return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
+    }
+    openAssistant();
+    window.showSecretaryChat?.();
+    const label = card.querySelector('b')?.textContent?.trim() || card.dataset.readingDispatchLabel || '';
+    askAssistant(card.dataset.readingDispatch, null, [], [], false, label ? {displayQuestion: label} : {});
+  });
+
+  let hudAccount = '', hudSkills = null, hudTasks = null, hudFetching = false;
+  const currentMailCount = () => {
+    const raw = document.getElementById('nav-count-inbox')?.textContent || document.getElementById('nav-count-all')?.textContent || '';
+    const n = Number.parseInt(raw.replace(/[^\d]/g, ''), 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const renderHarnessHud = () => {
+    const mailCount = currentMailCount();
+    const skillCount = typeof hudSkills === 'number' ? hudSkills : null;
+    const taskCount = typeof hudTasks === 'number' ? hudTasks : null;
+    const badge = document.getElementById('assistant-skill-count');
+    if (badge) {
+      if (skillCount !== null && skillCount > 0) {
+        badge.textContent = String(skillCount);
+        badge.hidden = false;
+      } else {
+        badge.hidden = true;
+      }
+    }
+    const pulse = document.getElementById('reading-agent-pulse');
+    if (pulse) {
+      const parts = [];
+      if (mailCount > 0) parts.push(mailaiText('已同步 {0} 封邮件').replace('{0}', mailCount));
+      if (skillCount !== null && skillCount > 0) parts.push(mailaiText('{0} 个技能就绪').replace('{0}', skillCount));
+      if (taskCount !== null && taskCount > 0) parts.push(mailaiText('{0} 个持续任务').replace('{0}', taskCount));
+      if (parts.length) {
+        pulse.innerHTML = `<span class="reading-agent-pulse-dot" aria-hidden="true"></span>` + parts.map(p => `<span>${esc(p)}</span>`).join('<span class="reading-agent-pulse-sep" aria-hidden="true">·</span>');
+        pulse.hidden = false;
+      } else {
+        pulse.hidden = true;
+      }
+    }
+    const hud = wrap.querySelector('[data-context-hud]');
+    if (hud) {
+      const pills = [];
+      pills.push(`<span class="assistant-hud-pill is-static">${esc(mailCount > 0 ? mailaiText('当前邮箱 {0} 封').replace('{0}', mailCount) : mailaiText('当前邮箱'))}</span>`);
+      if (skillCount !== null) pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="skills">${esc(mailaiText('{0} 个技能').replace('{0}', skillCount))}</button>`);
+      if (taskCount !== null) pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="tasks">${esc(mailaiText('{0} 个持续任务').replace('{0}', taskCount))}</button>`);
+      pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="memory">${esc(mailaiText('工作记忆'))}</button>`);
+      hud.innerHTML = pills.join('');
+    }
+  };
+  wrap.addEventListener('click', event => {
+    const pill = event.target.closest('[data-hud-go]');
+    if (!pill) return;
+    const dest = pill.dataset.hudGo;
+    if (dest === 'skills') window.showSecretarySkills?.();
+    else if (dest === 'tasks') window.showSecretaryTasks?.();
+    else if (dest === 'memory') document.getElementById('assistant-work-context-pill')?.click() || window.openSystemView?.('xiaoyou');
+  });
+  const refreshHarnessHud = async (force = false) => {
+    const acct = typeof activeMailAccount === 'function' ? (activeMailAccount()?.id || '') : '';
+    renderHarnessHud();
+    if (!acct || (acct === hudAccount && !force) || hudFetching) return;
+    hudAccount = acct;
+    hudFetching = true;
+    try {
+      const [skillsRes, tasksRes] = await Promise.allSettled([
+        api('/api/assistant/skills', {accountId: acct}),
+        api('/api/assistant/tasks', {accountId: acct}),
+      ]);
+      if (acct !== (typeof activeMailAccount === 'function' ? (activeMailAccount()?.id || '') : '')) return;
+      if (skillsRes.status === 'fulfilled') {
+        const list = skillsRes.value?.skills || skillsRes.value?.items || (Array.isArray(skillsRes.value) ? skillsRes.value : []);
+        hudSkills = list.filter(s => s && s.enabled !== false).length;
+      }
+      if (tasksRes.status === 'fulfilled') {
+        const list = tasksRes.value?.tasks || tasksRes.value?.items || (Array.isArray(tasksRes.value) ? tasksRes.value : []);
+        hudTasks = list.filter(t => t && t.status !== 'completed' && t.status !== 'cancelled').length;
+      }
+      renderHarnessHud();
+    } catch (_) {}
+    finally { hudFetching = false; }
+  };
+  window.mailaiRefreshHarnessHud = refreshHarnessHud;
+  new MutationObserver(() => {
+    if (wrap.querySelector('[data-context-hud]')) refreshHarnessHud();
+  }).observe(wrap, {childList: true});
+  document.addEventListener('mailai:language-changed', () => renderHarnessHud());
+  document.addEventListener('mailai:assistant-finished', () => refreshHarnessHud(true));
+  setTimeout(() => refreshHarnessHud(), 1200);
+})();
+function updateHarnessPlan(node, items) {
+  if (!node || !Array.isArray(items) || !items.length) return;
+  const bubble = node.querySelector('.assistant-bubble');
+  if (!bubble) return;
+  let card = bubble.querySelector('.assistant-plan-card');
+  if (!card) {
+    card = document.createElement('div');
+    card.className = 'assistant-plan-card';
+    card.innerHTML = `<div class="assistant-plan-head"><b>${esc(mailaiText('执行计划'))}</b><small class="assistant-plan-count"></small></div><ol class="assistant-plan-list"></ol>`;
+    const stepsBox = bubble.querySelector('.assistant-harness-steps');
+    if (stepsBox) stepsBox.after(card);
+    else bubble.prepend(card);
+  }
+  const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
+  const doneCount = items.filter(it => it.status === 'done').length;
+  const countEl = card.querySelector('.assistant-plan-count');
+  if (countEl) countEl.textContent = `${doneCount} / ${items.length}`;
+  const list = card.querySelector('.assistant-plan-list');
+  if (list) {
+    list.innerHTML = items.map(it => {
+      const status = it.status || 'pending';
+      const mark = status === 'done' ? '✓' : status === 'error' ? '!' : status === 'running' ? '·' : '';
+      const label = isEn && it.title_en ? it.title_en : (it.title || '');
+      return `<li class="assistant-plan-item" data-status="${esc(status)}"><i class="assistant-plan-check" aria-hidden="true">${mark}</i><span>${esc(label)}</span></li>`;
+    }).join('');
+  }
+  window.mailaiAssistantScroll?.changed();
+}
 function updateHarnessToolStep(node, step) {
   if (!node || !step) return;
   const bubble = node.querySelector('.assistant-bubble');
@@ -8,7 +458,8 @@ function updateHarnessToolStep(node, step) {
     box = document.createElement('details');
     box.className = 'assistant-harness-steps';
     box.open = true;
-    box.innerHTML = '<summary><span class="assistant-harness-summary"></span></summary><ol class="assistant-harness-list"></ol>';
+    box.dataset.startedAt = String(Date.now());
+    box.innerHTML = '<summary><span class="assistant-harness-dot" aria-hidden="true"></span><span class="assistant-harness-summary"></span><span class="assistant-harness-elapsed"></span><svg class="assistant-harness-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></summary><ol class="assistant-harness-list"></ol>';
     box.querySelector('summary').addEventListener('click', () => { box.dataset.userToggled = '1'; });
     bubble.prepend(box);
   }
@@ -25,18 +476,29 @@ function updateHarnessToolStep(node, step) {
   row.dataset.status = status;
   const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
   const title = isEn && step.title_en ? step.title_en : (step.title || step.tool || '');
-  const mark = status === 'done' ? '✓' : status === 'error' ? '!' : '…';
-  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><b>${esc(title)}</b>${step.detail ? `<small>${esc(step.detail)}</small>` : ''}`;
+  const mark = status === 'done' ? '✓' : status === 'error' ? '!' : '·';
+  const stepLink = step.email_id && status === 'done'
+    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" title="${esc(mailaiText('查看原邮件'))}">${esc(mailaiText('原信'))} ↗</button>`
+    : '';
+  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><span class="assistant-harness-step-body"><b>${esc(title)}</b>${step.detail ? `<small>${esc(step.detail)}</small>` : ''}</span>${stepLink}`;
   const rows = [...list.children];
   const running = rows.some(r => r.dataset.status === 'running');
+  box.dataset.running = running ? 'true' : 'false';
   const summary = box.querySelector('.assistant-harness-summary');
+  const elapsed = box.querySelector('.assistant-harness-elapsed');
   if (summary) {
     if(step.tool==='load_skills'&&step.status!=='error')box.dataset.skills=step.detail||'';
     const prefix=box.dataset.skills?box.dataset.skills+' · ':'';
+    const activeRow = rows.find(r => r.dataset.status === 'running');
+    const activeTitle = activeRow?.querySelector('b')?.textContent || '';
     summary.textContent = prefix+(running
-      ? mailaiText('正在查证邮箱（第 {0} 步）…')
-      : mailaiText('已完成 {0} 步查证')
-    ).replace('{0}', rows.length);
+      ? (activeTitle ? `${activeTitle} (${rows.length})` : mailaiText('正在查证邮箱（第 {0} 步）…').replace('{0}', rows.length))
+      : mailaiText('已完成 {0} 步查证').replace('{0}', rows.length)
+    );
+  }
+  if (elapsed && box.dataset.startedAt) {
+    const sec = Math.max(0.1, (Date.now() - Number(box.dataset.startedAt)) / 1000);
+    if (sec >= 0.4) elapsed.textContent = `${sec.toFixed(1)}s`;
   }
   window.mailaiAssistantScroll?.changed();
 }
@@ -905,6 +1367,17 @@ function bindHarnessApproval(card, artifact, accountId) {
     update();
     button.disabled = true;
     button.textContent = boxes.length ? mailaiTemplate`已执行 ${result.count} 项，共选择 ${result.email_ids.length} 项` : mailaiText('规则已启用');
+    const toggleAll = card.querySelector('[data-harness-toggle-all]');
+    if (toggleAll) toggleAll.hidden = true;
+    if (!boxes.length && artifact.kind === 'triage_rule' && !card.querySelector('[data-harness-manage-rules]')) {
+      const manage = document.createElement('button');
+      manage.type = 'button';
+      manage.className = 'assistant-harness-secondary';
+      manage.dataset.harnessManageRules = '1';
+      manage.textContent = mailaiText('管理分流规则 →');
+      manage.onclick = () => window.openTriageCenter?.('rules');
+      card.querySelector('footer')?.prepend(manage);
+    }
   }
   if (artifact.receipt) return receipt(artifact.receipt);
   if (!artifact.proposal_id || Date.now() >= artifact.expires_at * 1000) {
@@ -954,7 +1427,15 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
         <dt>${esc(mailaiText('主题'))}</dt><dd>${esc(artifact.subject || '')}</dd>
       </dl>
       <pre class="assistant-draft-body">${esc(artifact.body_text || '')}</pre>
-      <footer><button type="button" class="assistant-harness-primary" data-harness-open-draft>${esc(mailaiText('在写信窗口打开'))}</button></footer>`;
+      <footer><button type="button" class="assistant-harness-secondary" data-harness-copy-draft>${esc(mailaiText('复制正文'))}</button><button type="button" class="assistant-harness-primary" data-harness-open-draft>${esc(mailaiText('在写信窗口打开'))}</button></footer>`;
+    card.querySelector('[data-harness-copy-draft]').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(artifact.body_text || '');
+        toast(mailaiText('已复制草稿正文'), 'success');
+      } catch (_) {
+        toast(mailaiText('复制失败，请手动选中复制'), 'warn');
+      }
+    };
     card.querySelector('[data-harness-open-draft]').onclick = () => {
       if (accountId === activeMailAccount()?.id && typeof openCompose === 'function') {
         openCompose({
@@ -972,19 +1453,51 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
   } else if (artifact.kind === 'action_batch') {
     const actionLabels = {mark_read: mailaiText('批量标为已读'), archive_batch: mailaiText('批量标记完成并已读'), create_todo: mailaiText('创建待办事项')};
     const items = Array.isArray(artifact.items) ? artifact.items : [];
-    const rows = items.map(item => `<label class="assistant-batch-item"><input type="checkbox" checked value="${Number(item.id)}"><span><b>${esc(item.subject || mailaiText('（无主题）'))}</b><small>${esc([item.from_name, item.date].filter(Boolean).join(' · '))}</small></span></label>`).join('');
-    card.innerHTML = `<header><b>${esc(actionLabels[artifact.action] || mailaiText('批量操作建议'))}</b><small>${esc(mailaiTemplate`已选 ${items.length} 封`)}</small></header>
+    const rows = items.map(item => `<div class="assistant-batch-row"><label class="assistant-batch-item"><input type="checkbox" checked value="${Number(item.id)}"><span><b>${esc(item.subject || mailaiText('（无主题）'))}</b><small>${esc([item.from_name, item.date].filter(Boolean).join(' · '))}</small></span></label><button type="button" class="assistant-batch-open" data-email-id="${Number(item.id)}" title="${esc(mailaiText('查看原邮件'))}">${esc(mailaiText('原信'))}</button></div>`).join('');
+    card.innerHTML = `<header><b>${esc(actionLabels[artifact.action] || mailaiText('批量操作建议'))}</b><div class="assistant-batch-head-right"><small>${esc(mailaiTemplate`已选 ${items.length} 封`)}</small>${items.length >= 2 ? `<button type="button" class="assistant-batch-toggle" data-harness-toggle-all>${esc(mailaiText('全不选'))}</button>` : ''}</div></header>
       ${artifact.title ? `<p class="assistant-batch-meta">${esc(mailaiText('待办标题：') + artifact.title + (artifact.deadline ? ' · ' + artifact.deadline : ''))}</p>` : ''}
       <div class="assistant-batch-list">${rows}</div>
       <footer><button type="button" class="assistant-harness-primary" data-harness-confirm-batch>${esc(mailaiText('确认执行'))}</button></footer>`;
+    const toggleAll = card.querySelector('[data-harness-toggle-all]');
+    if (toggleAll) {
+      const syncToggle = () => {
+        const boxes = [...card.querySelectorAll('input[type=checkbox]')];
+        const allChecked = boxes.length > 0 && boxes.every(b => b.checked);
+        toggleAll.textContent = allChecked ? mailaiText('全不选') : mailaiText('全选');
+      };
+      toggleAll.onclick = () => {
+        const boxes = [...card.querySelectorAll('input[type=checkbox]:not(:disabled)')];
+        if (!boxes.length) return;
+        const nextState = !boxes.every(b => b.checked);
+        boxes.forEach(b => { b.checked = nextState; });
+        card.dispatchEvent(new Event('change'));
+        syncToggle();
+      };
+      card.addEventListener('change', syncToggle);
+    }
     bindHarnessApproval(card, artifact, accountId);
   } else if (artifact.kind === 'triage_rule') {
     const conds = (artifact.conditions || []).map(c => `${c.field === 'sender' ? mailaiText('发件人包含') : mailaiText('主题包含')}「${c.value}」`).join(` ${mailaiText('且')} `);
     const acts = [artifact.actions?.mark_read ? mailaiText('自动标为已读') : '', artifact.actions?.handle_state === 'done' ? mailaiText('设为已完成') : artifact.actions?.handle_state === 'later' ? mailaiText('设为稍后处理') : artifact.actions?.handle_state === 'reply' ? mailaiText('设为待回复') : ''].filter(Boolean).join('、');
     card.innerHTML = `<header><b>${esc(mailaiText('自动分流规则建议'))}</b><small>${esc(mailaiText('确认后启用'))}</small></header>
       <p class="assistant-batch-meta"><b>${esc(artifact.name || '')}</b>：${esc(conds)} → ${esc(acts)}</p>
+      <p class="assistant-rule-preview-badge" hidden></p>
       <footer><button type="button" class="assistant-harness-primary" data-harness-confirm-rule>${esc(mailaiText('确认创建规则'))}</button></footer>`;
     bindHarnessApproval(card, artifact, accountId);
+    if (!artifact.receipt && artifact.proposal_id && accountId && (artifact.conditions || []).length) {
+      const badge = card.querySelector('.assistant-rule-preview-badge');
+      api('/api/productivity/triage/rules/preview', {
+        accountId, method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({match_mode:'all', conditions:artifact.conditions}),
+      }).then(res => {
+        if (!card.isConnected || accountId !== activeMailAccount()?.id || !badge) return;
+        const count = Number(res?.matched ?? res?.total ?? res?.count);
+        if (Number.isFinite(count)) {
+          badge.textContent = mailaiTemplate`当前收件箱预计命中 ${count} 封邮件`;
+          badge.hidden = false;
+        }
+      }).catch(() => {});
+    }
   } else if (artifact.kind === 'ui_preference') {
     const scales = ['0.92', '1', '1.12', '1.25'];
     let prevValue = artifact.previous ?? '';
@@ -1085,6 +1598,46 @@ document.getElementById('assistant-messages')?.addEventListener('click', async e
     }
     return;
   }
+  const expandBtn = event.target.closest('[data-table-expand]');
+  if (expandBtn) {
+    const next = !window.mailaiAssistantDivider?.isExpanded?.();
+    window.mailaiAssistantDivider?.setExpanded?.(next);
+    expandBtn.textContent = next ? mailaiText('恢复窄栏') : mailaiText('宽屏查看');
+    return;
+  }
+  const saveOutcomeBtn = event.target.closest('[data-table-save-outcome]');
+  if (saveOutcomeBtn) {
+    if (saveOutcomeBtn.dataset.saved === '1') {
+      window.showSecretaryOutcomes?.();
+      return;
+    }
+    const card = saveOutcomeBtn.closest('.assistant-table-card');
+    const data = extractAssistantTableData(card);
+    if (!data || !data.headers.length || !data.rows.length) return;
+    const accountId = activeMailAccount()?.id;
+    if (!accountId) return;
+    const heading = card?.previousElementSibling?.matches('h1,h2,h3,h4,p') ? card.previousElementSibling.textContent.trim().slice(0, 60) : '';
+    const title = heading || mailaiText('小邮汇总表');
+    const msg = card?.closest('.assistant-message');
+    const ids = [...new Set([...(msg?.querySelectorAll('[data-email-id]') || [])].map(n => Number(n.dataset.emailId)).filter(n => n > 0))];
+    saveOutcomeBtn.disabled = true;
+    saveOutcomeBtn.textContent = mailaiText('正在保存…');
+    try {
+      await api('/api/assistant/tasks/outcomes/save-table', {
+        accountId, method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({title, headers:data.headers, rows:data.rows, ids}),
+      });
+      saveOutcomeBtn.dataset.saved = '1';
+      saveOutcomeBtn.textContent = mailaiText('已存入成果 · 查看 →');
+      toast(mailaiText('已保存到「成果」页，可随时检索、固定或对比'), 'success');
+    } catch (err) {
+      saveOutcomeBtn.textContent = mailaiText('存入成果');
+      toast(mailaiSystemMessage(err.message), 'warn');
+    } finally {
+      saveOutcomeBtn.disabled = false;
+    }
+    return;
+  }
   const exportBtn = event.target.closest('[data-table-export]');
   if (exportBtn) {
     const data = extractAssistantTableData(exportBtn.closest('.assistant-table-card') || exportBtn.closest('.assistant-table-wrap'));
@@ -1119,5 +1672,5 @@ function assistantTableBlock(lines, start, inline) {
   const cell = (tag, value, index) => `<${tag} class="align-${alignments[index]}"${tag === 'th' ? ' scope="col"' : ''}>${inline(value)}</${tag}>`;
   const head = `<thead><tr>${headers.map((value, index) => cell('th', value, index)).join('')}</tr></thead>`;
   const body = rows.length ? `<tbody>${rows.map(row => `<tr>${row.map((value, index) => cell('td', value, index)).join('')}</tr>`).join('')}</tbody>` : '';
-  return {html:`<div class="assistant-table-card"><div class="assistant-table-wrap" role="region" tabindex="0" aria-label="表格，可横向滚动" data-i18n-aria="ui.fe9486a3216d"><table>${head}${body}</table></div><div class="assistant-table-actions"><button type="button" data-table-copy>${esc(mailaiText('复制表格'))}</button><button type="button" data-table-export>${esc(mailaiText('导出 Excel'))}</button></div></div>`, next:cursor};
+  return {html:`<div class="assistant-table-card"><div class="assistant-table-wrap" role="region" tabindex="0" aria-label="表格，可横向滚动" data-i18n-aria="ui.fe9486a3216d"><table>${head}${body}</table></div><div class="assistant-table-actions"><button type="button" data-table-expand>${esc(mailaiText('宽屏查看'))}</button><button type="button" data-table-save-outcome>${esc(mailaiText('存入成果'))}</button><button type="button" data-table-copy>${esc(mailaiText('复制表格'))}</button><button type="button" data-table-export>${esc(mailaiText('导出 Excel'))}</button></div></div>`, next:cursor};
 }
