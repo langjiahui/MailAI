@@ -231,6 +231,7 @@ TOOLS: list[dict[str, Any]] = [
 
 _TOOL_LABELS = {
     "read_skill_resource": ("读取技能资料", "Reading skill resources"),
+    "run_skill_script": ("运行技能脚本", "Running skill script"),
     "prepare_report": ("整理报告", "Preparing report"),
     "search_emails": ("检索相关邮件", "Searching emails"),
     "aggregate_emails": ("执行精确统计", "Aggregating mail counts"),

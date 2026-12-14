@@ -1,12 +1,16 @@
 """Explicit, account-bound imports, Skill controls and downloads."""
 
+import json
+import queue
+import threading
 from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from ...agent import skills, skill_runs, skill_chat, workiq
+from ...agent import community_skills, script_runner, skills, skill_runs, skill_chat, workiq
 
 router = APIRouter(prefix="/api/assistant/skills")
 
@@ -18,11 +22,16 @@ class File(BaseModel):
 
 class Control(BaseModel):
     digest: str = Field(max_length=64)
-    action: Literal["enable", "disable", "remove"]
+    action: Literal["enable", "disable", "remove", "allow_scripts", "revoke_scripts", "allow_network", "revoke_network"]
+
+
+class ScriptApprovalAction(BaseModel):
+    always: bool = False
 
 
 class CatalogInstall(BaseModel):
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    allow_scripts: bool = False
 
 
 class Run(BaseModel):
@@ -38,9 +47,9 @@ class Run(BaseModel):
     files: dict[str, File | None] = Field(default_factory=dict, max_length=5)
 
 
-def _call(fn, *args):
+def _call(fn, *args, **kwargs):
     try:
-        return fn(*args)
+        return fn(*args, **kwargs)
     except ValueError as e:
         raise HTTPException(
             409, str(e) if any("\u4e00" <= ch <= "\u9fff" for ch in str(e)) else skills.INVALID
@@ -64,8 +73,25 @@ def install_recommendation(name: str, data: CatalogInstall):
     return _call(skills.install, raw, data.digest, "")
 
 
+@router.get("/community")
+def community_catalog():
+    return community_skills.catalog()
+
+
+@router.post("/community/{name}")
+def install_community(name: str, data: CatalogInstall):
+    raw = _call(community_skills.package, name, data.digest)
+    return _call(skills.install, raw, data.digest, "", allow_scripts=data.allow_scripts)
+
+
 @router.post("/import")
-async def upload(request: Request, digest: str = "", previous: str = "", folder: bool = False):
+async def upload(
+    request: Request,
+    digest: str = "",
+    previous: str = "",
+    folder: bool = False,
+    allow_scripts: bool = False,
+):
     from starlette.concurrency import run_in_threadpool
 
     buf = bytearray()
@@ -78,7 +104,9 @@ async def upload(request: Request, digest: str = "", previous: str = "", folder:
         buf = await run_in_threadpool(_call, skills.pack_folder, bytes(buf))
     if not digest:
         return await run_in_threadpool(_call, skills.inspect_package, bytes(buf))
-    return await run_in_threadpool(_call, skills.install, bytes(buf), digest, previous)
+    return await run_in_threadpool(
+        lambda: _call(skills.install, bytes(buf), digest, previous, allow_scripts=allow_scripts)
+    )
 
 
 @router.post("/runs")
@@ -121,6 +149,63 @@ def download(key: str, role: Literal["xlsx", "pptx"]):
 @router.post("/manage/{name}")
 def manage(name: str, data: Control):
     return _call(skills.manage, name, data.digest, data.action)
+
+
+@router.get("/outputs/{output_id}")
+def download_script_output(output_id: str):
+    try:
+        filename, mime, body = script_runner.load_output(output_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+    return Response(
+        body,
+        media_type=mime,
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename, safe=""),
+        },
+    )
+
+
+@router.post("/approvals/{approval_id}/approve")
+def approve_script(approval_id: str, data: ScriptApprovalAction):
+    # Validate existence/state before starting NDJSON stream
+    req = _call(script_runner.get_approval, approval_id)
+    if req["state"] != "pending":
+        raise HTTPException(409, "该脚本确认请求已处理")
+
+    def _stream():
+        q: queue.Queue = queue.Queue()
+
+        def _worker():
+            try:
+                res = script_runner.approve_and_run(
+                    approval_id,
+                    always=data.always,
+                    on_log=lambda txt: q.put({"type": "log", "log": txt}),
+                )
+                q.put({"type": "done", "result": res})
+            except Exception as exc:
+                q.put({"type": "error", "detail": str(exc)})
+            finally:
+                q.put(None)
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+        while True:
+            item = q.get()
+            if item is None:
+                break
+            yield json.dumps(item, ensure_ascii=False) + "\n"
+        t.join()
+
+    return StreamingResponse(_stream(), media_type="application/x-ndjson")
+
+
+@router.post("/approvals/{approval_id}/deny")
+def deny_script(approval_id: str):
+    return _call(script_runner.deny_approval, approval_id)
 
 
 @router.get("/reports/{message_id}/{fmt}")

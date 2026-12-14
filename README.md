@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.12.19**
+当前版本：**v2026.12.20**
 
-本次更新：全面重构小邮工作台与 AI 原生阅读体验——空白阅读页与欢迎页新增环境脉搏条、Context HUD、技能数量角标及快捷派单卡；升级五标签无边框悬浮导航（滚动零偏移自动收起与宽视图双列网格）、左侧对话轮次时间轴圆点导航与悬浮预览、多步执行计划卡、结构化快捷下一步、成果差异对比与一键转持续任务/插入写邮件，并优化小邮欢迎入场动效、使用帮助与自我介绍。[发布说明](docs/发布-v2026.12.19-小邮工作台与阅读体验升级.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：全面开放小邮 Harness 技能生态与 Codex 级执行体验——支持导入任意带 `scripts/` 的标准 `SKILL.md` 技能包并将安全边界交还用户，新增默认断网、清洗凭据的隔离脚本执行器（自动导出选中邮件及附件并收集产出文件下载）、对话内「允许本次 / 始终允许 / 拒绝」运行前审批卡与实时日志流；上线 4 个基于 GitHub `anthropics/skills` 适配的一键安装文档与图表技能（PDF 合并与报告生成、16:9 演示 PPT、Excel 原生图表、SVG/HTML 可视化看板）；升级 Harness 为真流式正文输出、12 步工具预算与无边框琥珀提醒横幅，并新增营销周报 `v1.13.0` 原版包校验适配。[发布说明](docs/发布-v2026.12.20-技能脚本沙箱与Harness增强.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

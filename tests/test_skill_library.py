@@ -157,6 +157,120 @@ def check_weekly_update(tmp):
         assert not (Path(tmp) / "package.zip").exists()
 
 
+def check_script_skills(tmp):
+    from email.message import EmailMessage
+    from app.agent import script_runner
+    from app.web.routes.agent_skills import download_script_output
+
+    skill_md = (
+        "---\n"
+        "name: chart-builder\n"
+        "title: 附件图表生成\n"
+        "description: 读取邮件 CSV 附件并生成图表报告\n"
+        "---\n"
+        "使用 scripts/make_chart.py 处理附件并输出汇总文件。\n"
+    ).encode()
+    script_py = (
+        "import json, os, sys\n"
+        "from pathlib import Path\n"
+        "inp = Path(os.environ['MAILAI_INPUT_DIR'])\n"
+        "out = Path(os.environ['MAILAI_OUTPUT_DIR'])\n"
+        "emails = json.loads((inp / 'emails.json').read_text('utf-8'))\n"
+        "att_path = Path(emails[0]['attachments'][0]['path'])\n"
+        "csv_text = att_path.read_text('utf-8').strip()\n"
+        "assert 'OPENAI_API_KEY' not in os.environ\n"
+        "import socket\n"
+        "try:\n"
+        "    socket.create_connection(('127.0.0.1', 9), timeout=1)\n"
+        "    raise AssertionError('network should be blocked')\n"
+        "except PermissionError:\n"
+        "    pass\n"
+        "(out / 'summary.txt').write_text(f'args={sys.argv[1:]}|csv={csv_text}', encoding='utf-8')\n"
+        "print('chart_done')\n"
+    ).encode()
+    pkg = pack(
+        {
+            "chart-builder/SKILL.md": skill_md,
+            "chart-builder/scripts/make_chart.py": script_py,
+            "chart-builder/references/guide.md": b"# Guide\nUse CSV",
+            "chart-builder/assets/logo.png": b"\x89PNG\r\n\x1a\n",
+            "__MACOSX/chart-builder/._SKILL.md": b"junk",
+            "chart-builder/.DS_Store": b"junk",
+        }
+    )
+    info = skills.inspect_package(pkg)
+    assert info["name"] == "chart-builder"
+    assert info["scripts"] == ["scripts/make_chart.py"]
+    assert info["allow_scripts"] is False
+    assert info["assets_count"] == 1
+    assert "references/guide.md" in info["resources"]
+
+    with use(dict(ACCOUNT_ID="script-demo", DB_PATH=tmp + "/script.db", RAW_DIR=tmp)):
+        db.init_db()
+        msg = EmailMessage()
+        msg["From"] = "boss@example.test"
+        msg["To"] = "me@example.test"
+        msg["Subject"] = "销售数据"
+        msg.set_content("请把附件做成图表")
+        msg.add_attachment(b"month,val\n12,99\n", maintype="text", subtype="csv", filename="data.csv")
+        eml_path = Path(tmp) / "script_mail.eml"
+        eml_path.write_bytes(msg.as_bytes())
+        eid = db.upsert_email(
+            dict(
+                uid=10,
+                subject="销售数据",
+                date="2026-12-10T10:00:00+08:00",
+                body_text="请把附件做成图表",
+                raw_path=str(eml_path),
+                attachments=json.dumps([{"filename": "data.csv", "size": 16}]),
+                status="inbox",
+                from_addr="boss@example.test",
+            )
+        )
+        installed = skills.install(pkg, info["digest"], "")
+        assert installed["allow_scripts"] is False and installed["allow_network"] is False
+        reject(script_runner.run_script, "chart-builder", info["digest"], "scripts/make_chart.py")
+
+        # Test inline one-time approval + live log streaming without flipping persistent allow_scripts
+        aid = script_runner.create_approval(
+            "chart-builder", info["digest"], "scripts/make_chart.py", args=["--once"], email_ids=[eid]
+        )
+        seen_logs = []
+        once_res = script_runner.approve_and_run(aid, always=False, on_log=lambda txt: seen_logs.append(txt))
+        assert once_res["ok"] and any("chart_done" in s for s in seen_logs)
+        assert skills.listing()[0]["allow_scripts"] is False
+        reject(script_runner.approve_and_run, aid)
+
+        # Test deny approval
+        aid_deny = script_runner.create_approval("chart-builder", info["digest"], "scripts/make_chart.py")
+        assert script_runner.deny_approval(aid_deny)["state"] == "denied"
+
+        # Test approve with always=True
+        aid_always = script_runner.create_approval(
+            "chart-builder", info["digest"], "scripts/make_chart.py", args=["--fmt", "txt"], email_ids=[eid]
+        )
+        res = script_runner.approve_and_run(aid_always, always=True)
+        assert skills.listing()[0]["allow_scripts"] is True
+        assert res["ok"] and "chart_done" in res["stdout"]
+        assert res["exported_emails"] == 1 and res["exported_attachments"] == 1
+        assert len(res["outputs"]) == 1 and res["outputs"][0]["filename"] == "summary.txt"
+        oid = res["outputs"][0]["id"]
+        resp = download_script_output(oid)
+        assert b"args=['--fmt', 'txt']|csv=month,val" in resp.body
+
+        # Test network toggle
+        skills.manage("chart-builder", info["digest"], "allow_network")
+        assert skills.listing()[0]["allow_network"] is True
+        skills.manage("chart-builder", info["digest"], "revoke_network")
+        assert skills.listing()[0]["allow_network"] is False
+
+        skills.manage("chart-builder", info["digest"], "revoke_scripts")
+        reject(script_runner.run_script, "chart-builder", info["digest"], "scripts/make_chart.py")
+
+        skills.manage("chart-builder", info["digest"], "remove")
+        reject(script_runner.load_output, oid)
+
+
 def main():
     doc = "---\nname: review\ntitle: 项目复盘\nkeyword: 交期\nbase: project\n---\n仅列未确认的交期".encode()
     raw = pack({"project/SKILL.md": doc})
@@ -188,6 +302,7 @@ def main():
         db.init_db()
         check_weekly_update(tmp)
         check_catalog(tmp)
+        check_script_skills(tmp)
         p = Path(tmp)
         eml = p / "mail.eml"
         eml.write_bytes(b"Subject: Status\r\n\r\nHello")
