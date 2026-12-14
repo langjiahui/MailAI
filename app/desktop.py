@@ -517,7 +517,7 @@ class DesktopApi:
     def save_skill_output(self, account_id, source, key, fmt):
         """Resolve a saved result in the requesting mailbox, never a JS path or payload."""
         from .account_context import snapshot, use
-        from .agent import skill_exports, skill_runs
+        from .agent import script_runner, skill_exports, skill_runs
 
         if not account_id or not isinstance(account_id, str):
             raise ValueError("请先选择邮箱账号。")
@@ -533,6 +533,12 @@ class DesktopApi:
                     raise ValueError("报告不存在")
                 title = report['title']
                 data = report_response(report, fmt).body
+            elif source == 'outputs' and re.fullmatch(r'[a-f0-9]{16}', str(key)):
+                name, _mime, data = script_runner.load_output(str(key))
+                p = Path(name)
+                title = p.stem or 'output'
+                ext = p.suffix.lstrip('.').lower()
+                fmt = ext if re.fullmatch(r'[a-z0-9]{1,10}', ext) else 'bin'
             else:
                 raise ValueError("不支持的导出格式。")
         return self._save_generated(title, fmt, data)

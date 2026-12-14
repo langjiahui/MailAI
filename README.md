@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.12.20**
+当前版本：**v2026.12.21**
 
-本次更新：全面开放小邮 Harness 技能生态与 Codex 级执行体验——支持导入任意带 `scripts/` 的标准 `SKILL.md` 技能包并将安全边界交还用户，新增默认断网、清洗凭据的隔离脚本执行器（自动导出选中邮件及附件并收集产出文件下载）、对话内「允许本次 / 始终允许 / 拒绝」运行前审批卡与实时日志流；上线 4 个基于 GitHub `anthropics/skills` 适配的一键安装文档与图表技能（PDF 合并与报告生成、16:9 演示 PPT、Excel 原生图表、SVG/HTML 可视化看板）；升级 Harness 为真流式正文输出、12 步工具预算与无边框琥珀提醒横幅，并新增营销周报 `v1.13.0` 原版包校验适配。[发布说明](docs/发布-v2026.12.20-技能脚本沙箱与Harness增强.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：修复打包应用中技能 Python 脚本可能误启动第二个 MailAI 窗口、依赖缺失或无法执行的问题，完善默认断网隔离与 Windows 后台运行；桌面端脚本生成文件现可原生另存，首次引导与使用帮助同步补充技能、持续任务和成果对比说明。[发布说明](docs/发布-v2026.12.21-技能脚本打包与保存修复.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

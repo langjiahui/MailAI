@@ -19,7 +19,11 @@ def _open_diagnostic_stream():
     return path, path.open("a", encoding="utf-8", buffering=1)
 
 
-if sys.platform == "win32" and getattr(sys, "frozen", False):
+if (
+    sys.platform == "win32"
+    and getattr(sys, "frozen", False)
+    and not (len(sys.argv) >= 2 and sys.argv[1] == "--mailai-skill-python")
+):
     try:
         _diagnostic_path, _diagnostic_stream = _open_diagnostic_stream()
         if sys.stdout is None:

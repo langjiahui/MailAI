@@ -47,6 +47,10 @@ def check_skill_saves(root, bridge, *, windows=False):
                     for ext in ('pptx', 'xlsx'):
                         c.execute('INSERT INTO skill_files VALUES(?,?,?,?)',
                                   (run_id, ext, '营销周报.' + ext, (account + ext).encode()))
+                    c.execute(
+                        "INSERT INTO skill_script_outputs VALUES('0123456789abcdef','deck',?,'演示汇报.pptx','application/octet-stream',6,'2026-12-14',?)",
+                        ('0' * 64, (account + '-slides').encode()),
+                    )
                 cid = db.create_assistant_conversation('报表')
                 message_id = db.add_assistant_message(cid, 'assistant', '明细', harness_meta={'artifacts': [
                     dict(kind='skill_report', title='采购/汇总', headers=['项目'], rows=[['设备']])]})
@@ -72,6 +76,11 @@ def check_skill_saves(root, bridge, *, windows=False):
                 assert api.save_skill_output('second', 'reports', message_id, ext)['ok']
                 picker.assert_called_with(FileDialog.SAVE, save_filename='采购_汇总.' + ext)
                 assert target.read_bytes().startswith(b'%PDF' if ext == 'pdf' else b'PK')
+            script_target = root / '脚本产出.pptx'
+            picker.return_value = (str(script_target),) if windows else str(script_target)
+            assert api.save_skill_output('second', 'outputs', '0123456789abcdef', 'pptx')['ok']
+            picker.assert_called_with(FileDialog.SAVE, save_filename='演示汇报.pptx')
+            assert script_target.read_bytes() == b'second-slides'
             target = root / '普通表格.xlsx'
             picker.return_value = (str(target),) if windows else str(target)
             table = dict(title='CON',headers=['项目'],rows=[['=1+1']] * 520)

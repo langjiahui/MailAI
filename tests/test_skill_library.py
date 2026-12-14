@@ -270,6 +270,11 @@ def check_script_skills(tmp):
         skills.manage("chart-builder", info["digest"], "remove")
         reject(script_runner.load_output, oid)
 
+        # Frozen PyInstaller builds must dispatch via --mailai-skill-python, never raw sys.executable -u
+        with patch.object(sys, "frozen", True, create=True):
+            frozen_cmd = script_runner._command_for(Path("/tmp/demo.py"), ["--a", "1"])
+            assert frozen_cmd == [sys.executable, "--mailai-skill-python", "/tmp/demo.py", "--a", "1"]
+
 
 def main():
     doc = "---\nname: review\ntitle: 项目复盘\nkeyword: 交期\nbase: project\n---\n仅列未确认的交期".encode()
