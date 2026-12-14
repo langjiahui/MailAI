@@ -21,7 +21,7 @@
   (document.getElementById('app') || document.body).append(card);
   const modal = document.createElement('div');
   modal.id = 'start-model'; modal.className = 'start-model hidden';
-  modal.innerHTML = `<section class="start-model-panel" role="dialog" aria-modal="true" aria-labelledby="start-model-title"><div class="start-model-head"><header class="dialog-dismiss-heading"><span class="onboarding-step"><span data-i18n="ui.8b17d932e60d">设置小邮 · 可稍后完成</span></span><button id="start-model-close" type="button" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><h2 id="start-model-title"><span data-i18n="ui.aa3a10fddb9f">为小邮连接 AI 模型</span></h2><p><span data-i18n="ui.91b6c88a8772">邮箱和模型分别配置。启用后，小邮可以总结邮件、整理待办、辅助写信。</span></p></div><div class="start-model-body"><details><summary><span data-i18n="ui.6e48e41be7f4">没有 API Key？</span></summary><p><span data-i18n="ui.b04994f584b9">API Key 是模型服务的访问密钥，与邮箱授权码不同。请向企业管理员获取服务地址、模型名称和 API Key，或从所选模型服务商获取。</span></p></details><div id="start-model-form"></div><p class="start-model-privacy"><span data-i18n="learn.modelPrivacy">启用后，邮件自动分析、小邮问答和空闲记忆整理会按任务将所需内容发送至当前模型服务，可在设置中调整。验证连接会发送测试请求，可能产生服务费用。</span></p></div><footer class="start-model-footer"><div id="start-model-result" class="start-model-result" data-state="idle" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"><span class="start-model-result-icon" aria-hidden="true">i</span><div><strong id="start-model-result-title"></strong><p id="start-model-result-detail"></p><p id="start-model-result-help" hidden></p></div></div><div class="start-actions"><button id="start-enable" class="action-btn action-primary"><span data-i18n="ui.4e634e80bcff">验证并启用</span></button><button id="start-model-later" class="btn-ghost"><span data-i18n="ui.17c7b357d97f">稍后设置，进入邮箱</span></button></div></footer></section>`;
+  modal.innerHTML = `<section class="start-model-panel" role="dialog" aria-modal="true" aria-labelledby="start-model-title"><div class="start-model-head"><header class="dialog-dismiss-heading"><span class="onboarding-step"><span data-i18n="ui.8b17d932e60d">设置小邮 · 可稍后完成</span></span><button id="start-model-close" type="button" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><h2 id="start-model-title"><span data-i18n="ui.aa3a10fddb9f">为小邮连接 AI 模型</span></h2><p><span data-i18n="ui.91b6c88a8772">邮箱和模型分别配置。启用后，小邮可多步查证邮件与附件、调用技能生成 PPT/PDF/Excel 与图表、创建持续任务并辅助写信。</span></p></div><div class="start-model-body"><details><summary><span data-i18n="ui.6e48e41be7f4">没有 API Key？</span></summary><p><span data-i18n="ui.b04994f584b9">API Key 是模型服务的访问密钥，与邮箱授权码不同。请向企业管理员获取服务地址、模型名称和 API Key，或从所选模型服务商获取。</span></p></details><div id="start-model-form"></div><p class="start-model-privacy"><span data-i18n="learn.modelPrivacy">启用后，邮件自动分析、小邮问答和空闲记忆整理会按任务将所需内容发送至当前模型服务，可在设置中调整。验证连接会发送测试请求，可能产生服务费用。</span></p></div><footer class="start-model-footer"><div id="start-model-result" class="start-model-result" data-state="idle" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"><span class="start-model-result-icon" aria-hidden="true">i</span><div><strong id="start-model-result-title"></strong><p id="start-model-result-detail"></p><p id="start-model-result-help" hidden></p></div></div><div class="start-actions"><button id="start-enable" class="action-btn action-primary"><span data-i18n="ui.4e634e80bcff">验证并启用</span></button><button id="start-model-later" class="btn-ghost"><span data-i18n="ui.17c7b357d97f">稍后设置，进入邮箱</span></button></div></footer></section>`;
   document.body.append(modal);
 
   function modelResult(phase, message) {
@@ -72,7 +72,7 @@
       ? mailaiText('邮箱已连接，邮件正在陆续同步，分析结果随后补充。你可以先开始阅读。')
       : interrupted
         ? mailaiTemplate`邮箱已连接，上次同步未完成。${account?.sync_error || account?.sync_message || mailaiText('可点击顶部“同步”重试。')}`
-        : mailaiText('邮箱已连接。你可以开始阅读，也可以跟小邮了解工作台。');
+        : mailaiText('邮箱已连接。你可以先直接阅读邮件，也可以跟着引导快速认识三栏阅读区与小邮 Agent 工作台。');
     show(mailaiText('邮箱已连接'), text, state.mailboxStep ? mailaiText('继续引导') : mailaiText('开始引导'), () => {
       hideSystemView(); mailboxRunning = true; state.deferred = false; mailboxStep();
     });
@@ -80,14 +80,14 @@
   function finishMailbox() {
     state.mailboxDone = true; state.mailboxStep = 0; mailboxRunning = false; save(); hideCard();
     if (ready()) inviteAi();
-    else show(mailaiText('邮箱引导已完成'), mailaiText('现在可以正常阅读和管理邮件。配置并验证模型后，还可以体验小邮总结与待办整理。'), mailaiText('配置模型'), openModel, mailaiText('完成'));
+    else show(mailaiText('邮箱引导已完成'), mailaiText('现在可以正常阅读邮件，或使用小邮免模型本机技能。配置并验证模型后，还能解锁多步查证、PDF/PPT/图表技能与持续任务。'), mailaiText('配置模型'), openModel, mailaiText('完成'));
   }
   function mailboxStep() {
     clearHighlight();
     const n = state.mailboxStep || 0;
     if (n === 0) {
       el('folder-nav')?.classList.add('start-highlight');
-      show(mailaiText('1 / 3 · 认识工作台'), mailaiText('左侧选择文件夹，中间浏览邮件，右侧阅读内容。后台同步的真实进度会单独显示。'), mailaiText('下一步'), () => { state.mailboxStep = 1; save(); mailboxStep(); });
+      show(mailaiText('1 / 3 · 认识工作台'), mailaiText('左侧切文件夹、中间看列表，未选邮件时阅读区提供小邮快捷派单卡；也可点右下角小邮或按 ⌘K / Ctrl+K 打开五标签工作台。'), mailaiText('下一步'), () => { state.mailboxStep = 1; save(); mailboxStep(); });
     } else if (n === 1) {
       el('email-list')?.classList.add('start-highlight');
       const hasMail = !!el('email-list')?.querySelector('.email-item');
@@ -104,7 +104,7 @@
       });
     } else {
       el('reading-pane')?.classList.add('start-highlight');
-      show(mailaiText('3 / 3 · 看懂邮件内容'), ready() ? mailaiText('阅读区展示正文与已生成的摘要；风险提示可展开查看依据。摘要尚未生成时，你仍可阅读正文。') : mailaiText('正文可以正常阅读。AI 摘要需要配置并验证模型；规则检测与 AI 分析是两项不同能力。'), mailaiText('完成邮箱引导'), finishMailbox);
+      show(mailaiText('3 / 3 · 看懂邮件内容'), ready() ? mailaiText('阅读区展示正文、AI 摘要与风险依据；点「问小邮」可连同附件多步追问、左右分屏核对原信，或一键转持续任务与填表回复。') : mailaiText('正文与四层安全检测无需模型即可使用；配置并验证模型后，可启用 AI 摘要、多步查证、技能脚本与成果对比。'), mailaiText('完成邮箱引导'), finishMailbox);
     }
   }
   function inviteAi() {
@@ -178,7 +178,7 @@
     const enabled = ready(); let note = el('start-assistant');
     if (!note) {
       note = document.createElement('section'); note.id = 'start-assistant'; note.className = 'start-assistant';
-      note.innerHTML = "<h3><span data-i18n=\"ui.7bbf58d3389f\">再完成一步，启用小邮</span></h3><p><span data-i18n=\"ui.4675edf1c688\">配置并验证模型服务，启用邮件总结、待办整理和写信辅助。不影响你继续使用邮箱。</span></p><button class=\"action-btn action-primary\"><span data-i18n=\"ui.dbd3596e4a86\">配置模型</span></button>";
+      note.innerHTML = "<h3><span data-i18n=\"ui.7bbf58d3389f\">再完成一步，启用小邮</span></h3><p><span data-i18n=\"ui.4675edf1c688\">配置并验证模型服务，启用多步查证、技能脚本（PPT / PDF / Excel / 图表）、持续任务与写信辅助；顶部「简报」与免模型本机技能仍可直接使用。</span></p><button class=\"action-btn action-primary\"><span data-i18n=\"ui.dbd3596e4a86\">配置模型</span></button>";
       note.querySelector('button').onclick = openModel; el('assistant-messages').before(note);
     }
     note.classList.toggle('hidden', enabled); el('assistant-form').classList.toggle('hidden', !enabled);
@@ -205,7 +205,7 @@
   }
   el('onboarding-later').onclick = () => {
     state.browsed = true; save(); el('onboarding-overlay').classList.add('hidden');
-    show(mailaiText('尚未连接邮箱'), mailaiText('连接邮箱后开始同步邮件。小邮需要另外配置模型服务，你可以先在设置中了解功能。'), mailaiText('连接邮箱'), () => { el('onboarding-overlay').classList.remove('hidden'); hideCard(); });
+    show(mailaiText('尚未连接邮箱'), mailaiText('连接邮箱后即可同步邮件并启用四层安全检测；小邮 Agent 工作台与模型服务可稍后按需配置，你也可以先在设置中浏览功能。'), mailaiText('连接邮箱'), () => { el('onboarding-overlay').classList.remove('hidden'); hideCard(); });
   };
   const replay = document.createElement('button'); replay.className = 'guide-replay-action'; replay.type = 'button';
   replay.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 7.5A6 6 0 1 0 16 12M15.5 3.5v4h-4"/></svg><span data-i18n="guide.replay">重新体验引导</span>`;

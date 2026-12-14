@@ -25,6 +25,7 @@ MAX_OUTPUT_FILES = 10
 MAX_OUTPUT_BYTES = 20 * 1024 * 1024
 MAX_STDIO_CHARS = 12000
 MAX_STORED_OUTPUTS = 60
+ROOT = Path(__file__).resolve().parents[2]
 
 SAFE_ENV_KEYS = {
     "PATH",
@@ -127,7 +128,9 @@ def _export_emails(input_dir, email_ids):
 def _command_for(script_file, args):
     ext = script_file.suffix.lower()
     if ext == ".py":
-        return [sys.executable, "-u", str(script_file), *args]
+        if getattr(sys, "frozen", False):
+            return [sys.executable, "--mailai-skill-python", str(script_file), *args]
+        return [sys.executable, "-u", str(ROOT / "run.py"), "--mailai-skill-python", str(script_file), *args]
     if ext in (".sh", ".bash", ".zsh"):
         shell_bin = (
             "/bin/zsh"
@@ -171,8 +174,9 @@ def _build_env(tmp_dir, skill_dir, input_dir, output_dir, *, allow_network=False
         MAILAI_OUTPUT_DIR=str(output_dir),
         WORKSPACE_ARTIFACTS_DIR=str(output_dir),
         WORKSPACE_SCRATCH_DIR=str(tmp_dir),
+        MAILAI_OFFLINE_SANDBOX="0" if allow_network else "1",
     )
-    if not allow_network:
+    if not allow_network and not getattr(sys, "frozen", False):
         guard_dir = tmp_dir / "py_guard"
         guard_dir.mkdir(exist_ok=True)
         (guard_dir / "sitecustomize.py").write_text(_OFFLINE_SITECUSTOMIZE, encoding="utf-8")
@@ -389,6 +393,7 @@ def run_script(
         env = _build_env(tmp_dir, skill_dir, input_dir, output_dir, allow_network=allow_network)
         secs = min(max(int(timeout or 90), 5), 120)
 
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
         proc = subprocess.Popen(
             cmd,
             cwd=str(skill_dir),
@@ -399,6 +404,7 @@ def run_script(
             encoding="utf-8",
             errors="replace",
             bufsize=1,
+            creationflags=creationflags,
         )
         chunks = []
         total_chars = 0

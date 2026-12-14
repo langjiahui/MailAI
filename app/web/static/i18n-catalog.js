@@ -77,6 +77,12 @@ const MAILAI_UI_COPY = {
   "harnessUx.scriptPermissionRequired": ["该技能尚未开启脚本运行权限，请在「技能 → 详情」中开启后再试。", "Script execution is not enabled for this skill. Enable it in Skill Details and try again."],
   "harnessUx.scriptNotInManifest": ["请求运行的脚本不在该技能包清单中", "The requested script is not listed in this skill package"],
   "harnessUx.invalidScriptArgs": ["脚本参数无效", "Invalid script arguments"],
+  "harnessUx.obConnectedReady": ["邮箱已连接。你可以先直接阅读邮件，也可以跟着引导快速认识三栏阅读区与小邮 Agent 工作台。", "Mailbox connected. Start reading right away, or take a quick guided tour of the three-pane reader and Xiaoyou Agent workspace."],
+  "harnessUx.obFinishedNoModel": ["现在可以正常阅读邮件，或使用小邮免模型本机技能。配置并验证模型后，还能解锁多步查证、PDF/PPT/图表技能与持续任务。", "You can now read mail and use Xiaoyou's local model-free skills. Connect and verify a model to unlock multi-step verification, PDF/PPT/chart skills, and ongoing tasks."],
+  "harnessUx.obStep1Copy": ["左侧切文件夹、中间看列表，未选邮件时阅读区提供小邮快捷派单卡；也可点右下角小邮或按 ⌘K / Ctrl+K 打开五标签工作台。", "Folders on the left, list in the middle, and quick Agent dispatch cards when no message is selected; click Xiaoyou or press ⌘K / Ctrl+K anytime to open the 5-tab workspace."],
+  "harnessUx.obStep3Ready": ["阅读区展示正文、AI 摘要与风险依据；点「问小邮」可连同附件多步追问、左右分屏核对原信，或一键转持续任务与填表回复。", "The reading pane shows the body, AI summary, and risk evidence. Click Ask Xiaoyou for multi-step follow-ups with attachments, split-screen source checks, ongoing tasks, or form-filled replies."],
+  "harnessUx.obStep3NoModel": ["正文与四层安全检测无需模型即可使用；配置并验证模型后，可启用 AI 摘要、多步查证、技能脚本与成果对比。", "Reading and 4-layer security checks work without an AI model. Configure and verify a model to enable AI summaries, multi-step verification, skill scripts, and outcome diffs."],
+  "harnessUx.obNotConnected": ["连接邮箱后即可同步邮件并启用四层安全检测；小邮 Agent 工作台与模型服务可稍后按需配置，你也可以先在设置中浏览功能。", "Connect your mailbox to sync messages and enable 4-layer security checks. Xiaoyou Agent workspace and model services can be configured anytime, or explore features in Settings first."],
   "harnessUx.createWatch": ["创建持续 / 定时任务", "Create ongoing / scheduled task"],
   "harnessUx.turnIntoWatch": ["转为持续跟进", "Track as ongoing task"],
   "harnessUx.fillAndReply": ["小邮帮填附件并回信", "Fill attachment & reply"],
@@ -168,7 +174,7 @@ const MAILAI_UI_COPY = {
   "harnessUx.helpLocation": ["右下角小邮 → 对话 / 简报 / 任务 / 技能 / 成果；⌘K 快捷命令", "Bottom-right Xiaoyou → Chat / Brief / Tasks / Skills / Results; ⌘K Command Palette"],
   "harnessUx.helpStep1": ["在「对话」中输入问题或 / 调用技能，小邮会按执行计划多步查证邮箱与附件；回答支持悬浮预览引用角标、左右分屏核对原信、一键复制代码块，以及点击底部快捷下一步继续生成分流规则、批量标已读或回复草稿。", "In Chat, ask a question or type / to invoke skills. Xiaoyou investigates emails and attachments step by step with live plans, hover citation previews, split-view source opening, code copy, and one-click next-step chips."],
   "harnessUx.helpStep2": ["在「简报」中按执行或决策视角查看今日重点与逾期事项，宽屏自动双列排布；在「任务」中一键从模板创建持续跟进或定时任务，按周期自动汇总变化。", "In Brief, review today's priorities and overdue items in a responsive 2-column layout; in Tasks, create ongoing follow-ups or scheduled summaries from one-click templates."],
-  "harnessUx.helpStep3": ["在「技能」中管理本机与模型技能并导入自定义技能；对话表格、分析结论与周报可一键存入「成果」，支持按时间并排对比差异、让小邮总结变化或直接插入写邮件。", "In Skills, manage local/model skills and import custom ones. Save tables, conclusions, or reports to Results to compare versions side by side, ask Xiaoyou to summarize diffs, or insert directly into Compose."],
+  "harnessUx.helpStep3": ["在「技能」中可一键安装精选本机统计或 PDF / PPT / Excel / 可视化图表技能，也支持导入带 scripts/ 的自定义 SKILL.md 包（默认断网隔离，支持对话内逐次运行审批与实时日志）；产出表格与报告可存入「成果」并排对比差异或直接插入写邮件。", "In Skills, install curated local analytics or PDF/PPT/Excel/chart skills in one click, or import custom SKILL.md packs with scripts/ (offline sandbox by default with inline run approvals and live logs). Save outputs to Results to compare diffs side by side or insert into Compose."],
   "harnessUx.helpStep4": ["宽屏阅读时可点击右上角展开宽视图，向下滚动时顶部标签栏自动收起以扩大阅读区、轻滑向上即恢复；历史会话支持按时间分组搜索与安全删除。", "Use the top-right Expand button for wide reading; scrolling down auto-hides the tab bar to maximize reading space and scrolling up reveals it. History supports search, time grouping, and safe deletion."],
   "harnessUx.turnRailAria": ["对话轮次导航", "Conversation turn timeline"],
   "harnessUx.turnRailJump": ["跳转到第 {0} 轮对话", "Jump to turn {0}"],
@@ -680,7 +686,7 @@ const MAILAI_UI_COPY = {
   "learn.readCopy": ["打开正文，查看来源、风险提示与附件。", "Open a message and check its source, risk details and attachments."],
   "learn.readAction": ["去阅读邮件", "Read mail"],
   "learn.aiTitle": ["试试小邮 · 可选", "Try Xiaoyou · optional"],
-  "learn.aiCopy": ["连接并验证模型后，选一封邮件提问；收到回答即完成体验。", "Connect and verify a model, then ask about a message. A successful answer completes this step."],
+  "learn.aiCopy": ["连接并验证模型后，向小邮提问或去「技能 → 发现技能」一键安装 PDF / PPT / Excel / 图表技能；收到回答即完成体验。", "Connect and verify a model, then ask Xiaoyou a question or install one-click PDF/PPT/Excel/chart skills in Skills → Discover. Getting an answer completes this step."],
   "learn.openAssistant": ["打开小邮", "Open Xiaoyou"],
   "learn.done": ["已完成", "Completed"],
   "learn.pending": ["待完成", "Not yet"],
@@ -709,7 +715,7 @@ const MAILAI_UI_COPY = {
   "learn.composeStep": ["从草稿箱继续编辑未发送的邮件；已发送邮件可再次编辑为新邮件；已删除中可恢复或永久删除。先确认账号和文件夹，最终发送或永久删除前核对内容。", "Continue unsent mail from Drafts; edit a sent message as a new message; restore or permanently delete messages from Trash. Check the account and folder, and review the content before sending or permanently deleting."],
   "learn.summarizeOpenMail": ["让小邮总结这封信", "Summarize this email"],
   "learn.dismissReadingTip": ["稍后体验小邮", "Try Xiaoyou later"],
-  "learn.welcome": ["先连接邮箱并阅读邮件，再按需要连接 AI。邮箱授权码与模型 API Key 分别配置；可以随时跳过，并从使用帮助继续。", "Connect your mailbox and read mail first, then connect AI when needed. Mail authorization codes and model API keys are configured separately. Skip any time and continue from Help."],
+  "learn.welcome": ["先连接邮箱阅读邮件，再按需连接 AI 启用小邮工作台（多步查证、技能脚本、持续任务与成果对比）。邮箱授权码与模型 API Key 分别配置；可随时跳过并从使用帮助继续。", "Connect your mailbox and read mail first, then connect AI when needed to unlock the Xiaoyou workspace (multi-step verification, skill scripts, ongoing tasks, and outcome diffs). Mail app passwords and model API keys are configured separately; skip anytime and continue from Help."],
 
   "about.viewChanges": ["查看更新内容", "View changes"],
   "files.count": ["{count} 个附件", "{count} files"],
@@ -8626,8 +8632,8 @@ const MAILAI_UI_COPY = {
     "Connect an AI model for your assistant"
   ],
   "ui.91b6c88a8772": [
-    "邮箱和模型分别配置。启用后，小邮可以总结邮件、整理待办、辅助写信。",
-    "Email and model settings are separate. Once enabled, the assistant can summarize mail, organize to-dos, and help compose."
+    "邮箱和模型分别配置。启用后，小邮可多步查证邮件与附件、调用技能生成 PPT/PDF/Excel 与图表、创建持续任务并辅助写信。",
+    "Email and model settings are separate. Once enabled, Xiaoyou can run multi-step mail & attachment checks, generate PPT/PDF/Excel/charts via skills, track ongoing tasks, and help compose."
   ],
   "ui.6e48e41be7f4": [
     "没有 API Key？",
@@ -8654,8 +8660,8 @@ const MAILAI_UI_COPY = {
     "One more step to enable your assistant"
   ],
   "ui.4675edf1c688": [
-    "配置并验证模型服务，启用邮件总结、待办整理和写信辅助。不影响你继续使用邮箱。",
-    "Configure and verify a model service for summaries, to-dos, and writing assistance. You can continue using email meanwhile."
+    "配置并验证模型服务，启用多步查证、技能脚本（PPT / PDF / Excel / 图表）、持续任务与写信辅助；顶部「简报」与免模型本机技能仍可直接使用。",
+    "Configure and verify a model service to enable multi-step checks, skill scripts (PPT/PDF/Excel/charts), ongoing tasks, and writing help; Briefing and local model-free skills work right away."
   ],
   "ui.264ea94fd32f": [
     "已记录 {0} Tokens；{1} 次调用未报告用量",
@@ -18494,14 +18500,14 @@ const MAILAI_I18N_CHINESE = {
   "guide.replay": "重新体验引导",
   "ui.8b17d932e60d": "设置小邮 · 可稍后完成",
   "ui.aa3a10fddb9f": "为小邮连接 AI 模型",
-  "ui.91b6c88a8772": "邮箱和模型分别配置。启用后，小邮可以总结邮件、整理待办、辅助写信。",
+  "ui.91b6c88a8772": "邮箱和模型分别配置。启用后，小邮可多步查证邮件与附件、调用技能生成 PPT/PDF/Excel 与图表、创建持续任务并辅助写信。",
   "ui.6e48e41be7f4": "没有 API Key？",
   "ui.b04994f584b9": "API Key 是模型服务的访问密钥，与邮箱授权码不同。请向企业管理员获取服务地址、模型名称和 API Key，或从所选模型服务商获取。",
   "ui.5c9947093207": "使用 AI 时，相关邮件内容会发送至配置的模型服务。验证连接会发送简短请求，可能产生服务费用。",
   "ui.4e634e80bcff": "验证并启用",
   "ui.17c7b357d97f": "稍后设置，进入邮箱",
   "ui.7bbf58d3389f": "再完成一步，启用小邮",
-  "ui.4675edf1c688": "配置并验证模型服务，启用邮件总结、待办整理和写信辅助。不影响你继续使用邮箱。",
+  "ui.4675edf1c688": "配置并验证模型服务，启用多步查证、技能脚本（PPT / PDF / Excel / 图表）、持续任务与写信辅助；顶部「简报」与免模型本机技能仍可直接使用。",
   "ui.dbd3596e4a86": "配置模型",
   "ui.ab149d081faa": "MailAI 用量统计",
   "ui.dd3ee0b1ba86": "仅统计本机 MailAI 的模型调用，不代表订阅额度或账单",

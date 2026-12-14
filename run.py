@@ -4,11 +4,16 @@ import socket
 import multiprocessing
 import os
 
+import sys
+
 # PyInstaller workers must dispatch before loading configuration or starting UI.
 if __name__ == "__main__":
     multiprocessing.freeze_support()
+    if len(sys.argv) >= 3 and sys.argv[1] == "--mailai-skill-python":
+        from app.skill_python_worker import run_entry
 
-import sys
+        raise SystemExit(run_entry(sys.argv[2:]))
+
 import threading
 import time
 import webbrowser

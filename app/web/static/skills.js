@@ -316,7 +316,8 @@
     if(running)timer=setTimeout(()=>run(()=>runs(row.id)),1600);
   }
   function saveOutput(button,accountId,active,source,key,ext,name){
-    return saveMailaiExport({button,accountId,active,name,path:url+'/'+source+'/'+key+'/'+ext,
+    const path=source==='outputs'?url+'/outputs/'+encodeURIComponent(key):url+'/'+source+'/'+key+'/'+ext;
+    return saveMailaiExport({button,accountId,active,name,path,
       nativeSave:bridge=>bridge.save_skill_output(accountId,source,key,ext)});
   }
   panel.addEventListener('click',event=>{
@@ -541,7 +542,8 @@
               for(const f of finalRes.outputs){
                 const b=document.createElement('button');b.type='button';b.className='skill-file-btn';
                 b.innerHTML=`<span>${esc(f.filename)}</span><small>${esc(fmtSize(f.size||0))}</small>`;
-                b.onclick=()=>saveMailaiExport({button:b,accountId,active:alive,name:f.filename,path:url+'/outputs/'+encodeURIComponent(f.id)});
+                const ext=(f.filename.split('.').pop()||'bin').toLowerCase();
+                b.onclick=()=>saveOutput(b,accountId,alive,'outputs',f.id,ext,f.filename);
                 fileBox.append(b);
               }
             }
@@ -569,7 +571,8 @@
         b.type='button';
         b.className='skill-file-btn';
         b.innerHTML=`<span>${esc(f.filename)}</span><small>${esc(fmtSize(f.size||0))}</small>`;
-        b.onclick=()=>saveMailaiExport({button:b,accountId,active:alive,name:f.filename,path:url+'/outputs/'+encodeURIComponent(f.id)});
+        const ext=(f.filename.split('.').pop()||'bin').toLowerCase();
+        b.onclick=()=>saveOutput(b,accountId,alive,'outputs',f.id,ext,f.filename);
         box.append(b);
       }
       return;

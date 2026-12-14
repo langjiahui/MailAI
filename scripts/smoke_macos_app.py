@@ -24,6 +24,33 @@ def main():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
     with tempfile.TemporaryDirectory(prefix='mailai-package-smoke-') as root:
+        smoke_script = Path(root) / 'skill_smoke.py'
+        smoke_script.write_text(
+            "import socket, sys\n"
+            "from pptx import Presentation\n"
+            "from pptx.chart.data import CategoryChartData\n"
+            "from openpyxl import Workbook\n"
+            "from openpyxl.chart import BarChart\n"
+            "from reportlab.platypus import SimpleDocTemplate\n"
+            "from pypdf import PdfWriter\n"
+            "try:\n"
+            "    socket.create_connection(('127.0.0.1', 9), timeout=1)\n"
+            "    raise SystemExit('offline guard missing')\n"
+            "except PermissionError:\n"
+            "    pass\n"
+            "Presentation(); Workbook(); BarChart(); PdfWriter()\n"
+            "print('SKILL_WORKER_OK', sys.argv[1:])\n",
+            encoding='utf-8',
+        )
+        skill_res = subprocess.run(
+            [str(executable), '--mailai-skill-python', str(smoke_script), '--ping'],
+            env=dict(os.environ, MAILAI_HOME=root, MAILAI_OFFLINE_SANDBOX='1'),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        )
+        assert "SKILL_WORKER_OK ['--ping']" in skill_res.stdout, skill_res.stdout + skill_res.stderr
         if args.verify_keychain_query:
             data = Path(root) / 'data'
             data.mkdir()
