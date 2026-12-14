@@ -1,6 +1,5 @@
 #assistant-panel.secretary-show-outcomes :is(#assistant-messages,.assistant-scroll-actions,.assistant-composer,.assistant-run-actions,.assistant-privacy,#assistant-image-stage,#assistant-attachment-stage){display:none!important}
 #assistant-panel.secretary-show-outcomes .assistant-head .assistant-mini{display:block!important}
-#assistant-panel .assistant-navigation .secretary-tabs:has(#assistant-outcomes){max-width:100%;flex-wrap:wrap;row-gap:0}
 #outcome-library{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;container-type:inline-size;color:var(--desk-ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 #outcome-library [hidden]{display:none!important}
 #outcome-library .result-body{max-width:770px;margin:0 auto;padding:20px 24px}

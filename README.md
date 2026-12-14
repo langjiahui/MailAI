@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.12.18**
+当前版本：**v2026.12.19**
 
-本次更新：小邮新增「成果」标签页，支持报告按版本归组、分类筛选、固定与单张卡片删除及对比差异高亮；营销周报专业包扩展支持 v1.7.6–v1.10.0，修复多版本摘要透传与未适配包导入提示。[发布说明](docs/发布-v2026.12.18-成果版本管理与周报包升级.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：全面重构小邮工作台与对话阅读体验——升级五标签悬浮导航与下滑自动收起（Headroom）、宽视图自适应与双列简报/任务网格、历史会话搜索与删除；新增多步执行计划卡、极简查证时间线、左侧对话轮次圆点时间轴与悬浮预览、语义提示块与代码块复制、引用角标悬浮预览与左右分屏核对、基于真实查证邮件的结构化快捷下一步、成果并排差异对比与一键插入写邮件，并同步更新设置使用帮助与小邮内置自我介绍。[发布说明](docs/发布-v2026.12.19-小邮工作台与阅读体验升级.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

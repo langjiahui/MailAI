@@ -42,6 +42,7 @@
     }finally{if(valid(t)){busy=false;panel.removeAttribute('aria-busy');}}
   }
   const paths={
+    down:'M6 9l6 6 6-6',
     folder:'M3 19V5h7l2 3h9v11H3ZM12 16v-5m-2 2 2-2 2 2',
     instruction:'M5 21V3h10l4 4v14H5ZM14 3v5h5M9 12h6m-6 4h4',
     discover:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM16 8l-2.5 5.5L8 16l2.5-5.5L16 8Z',
@@ -71,8 +72,15 @@
   const switchFor=s=>`<button type="button" role="switch" class="skill-switch" aria-checked="${s.enabled}" aria-label="${esc(skillText(s,'title'))}" data-skill="toggle" data-value="${esc(s.name)}"><span></span></button>`;
   const accountFoot=()=>`<div class="skill-scope">${icon('mail')}<span>${esc(activeMailAccount()?.user)}</span><small>${esc(mailaiText('仅当前邮箱'))}</small></div>`;
   const subtitle=s=>s.base==='native'?'v'+s.version+' · '+mailaiText('核对走访和出差，生成 Excel 和 PPT'):skillText(s,'description')||s.keyword||labels()[s.base];
+  const canSchedule = s => s.base==='native' || !['workiq','instruction'].includes(s.base);
+  const badges = s => {
+    const local = ['workiq','native','cleanup'].includes(s.base);
+    const list = [`<i class="skill-cap-tag ${local?'is-local':''}">${esc(local?mailaiText('免模型 · 本机'):mailaiText('需 AI 模型'))}</i>`];
+    if (canSchedule(s)) list.push(`<i class="skill-cap-tag">${esc(mailaiText('支持定时任务'))}</i>`);
+    return `<span class="skill-cap-tags">${list.join('')}</span>`;
+  };
   function row(s,i){
-    const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small></span>`;
+    const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small>${badges(s)}</span>`;
     return `<div class="skill-row">
       ${action('manage',title,s.name,'skill-info')}${switchFor(s)}
       <div class="skill-more">
@@ -137,7 +145,15 @@
       <footer>${active?esc(mailaiText('名称已占用')):button('get',mailaiText('安装并启用'),s.name,true)}</footer>`,'discover');
   }
   function library(){
-    const add=`<span class="skill-import">${action('import',icon('plus')+esc(mailaiText('导入技能')),'','skill-primary')}<button class="skill-primary" type="button" data-skill="folder" aria-label="${esc(mailaiText('导入文件夹'))}" title="${esc(mailaiText('导入文件夹'))}">${icon('folder')}</button></span>`;
+    const add=`<div class="skill-import skill-more">
+      <button class="skill-primary" type="button" data-skill="import-menu" aria-expanded="false" aria-controls="skill-import-options">
+        ${icon('plus')}${esc(mailaiText('导入技能'))}${icon('down')}
+      </button>
+      <div class="skill-menu" id="skill-import-options" hidden>
+        ${action('import',icon('instruction')+esc(mailaiText('从文件导入')))}
+        ${action('folder',icon('folder')+esc(mailaiText('从文件夹导入')))}
+      </div>
+    </div>`;
     const explore=action('discover',icon('discover')+esc(mailaiText('发现技能')),'','skill-explore');
     shell('',list.length
       ? `<div class="skill-tools"><h2>${esc(mailaiText('我的技能'))}</h2>${explore}${add}</div>${list.map(row).join('')}`
@@ -155,8 +171,12 @@
   }
   function manage(s,back='home'){
     current=s;
+    const footerActions = [
+      s.enabled && canSchedule(s) ? button('watch', mailaiText('创建持续 / 定时任务'), s.name, true) : '',
+      s.base==='native' ? button('records', mailaiText('使用记录')) : '',
+    ].filter(Boolean).join('');
     shell('',`${details(s,true)}
-      ${s.base==='native'?`<footer>${button('records',mailaiText('使用记录'))}</footer>`:''}
+      ${footerActions ? `<footer>${footerActions}</footer>` : ''}
       ${s.base==='workiq'?'':`<small>${esc(mailaiText('停用会中止运行并暂停关联任务。重新启用后，需手动恢复任务。'))}</small>`}`,back);
   }
   async function toggle(s,confirmed=false){
@@ -273,7 +293,7 @@
     const el=event.target.closest('[data-skill]');
     if(!el||!valid(ticket))return;
     const {skill:a,value:v}=el.dataset;
-    if(a==='menu'){
+    if(a==='menu'||a==='import-menu'){
       const menu=el.nextElementSibling,opening=menu.hidden;
       hideMenu();
       if(opening){
@@ -311,6 +331,11 @@
         return;
       }
       if(a==='talk')return window.mailaiSkillPicker.select(current,examples(current)[Number(v)]);
+      if(a==='watch'){
+        const s=current;
+        if(!s)return;
+        return window.mailaiWatches?.open('new',{skill:s.base==='native'?'weekly':s.base,keyword:s.keyword||'',recipe:s.name,recipe_digest:s.digest,recipe_title:s.title});
+      }
       if(a==='manage')return manage(list.find(s=>s.name===v),el.closest('.skill-curated')?'discover':'home');
       if(a==='toggle'||a==='pauseLinked')return toggle(list.find(s=>s.name===v),a==='pauseLinked');
       if(a==='install'){
@@ -345,7 +370,7 @@
     });
   });
   function hideMenu(){
-    const trigger=panel.querySelector('[data-skill=menu][aria-expanded=true]');
+    const trigger=panel.querySelector('.skill-more > [aria-expanded=true]');
     if(trigger){
       trigger.nextElementSibling.hidden=true;
       trigger.setAttribute('aria-expanded','false');
@@ -405,7 +430,7 @@
       b.type='button';b.textContent=text;b.onclick=()=>follow(q);card.append(b);
     };
     if(art.kind==='skill_report'){
-      const links=value=>value.split(', ').filter(Boolean).map(id=>`<button type="button" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}">#${Number(id)}</button>`).join(' ');
+      const links=value=>value.split(', ').filter(Boolean).map(id=>`<button type="button" class="skill-source-pill" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}" title="${esc(mailaiText('查看原邮件'))}">${esc(mailaiText('原信'))} #${Number(id)}</button>`).join(' ');
       const row=cells=>`<tr>${cells.slice(0,-1).map(value=>`<td>${esc(value)}</td>`).join('')}${showSources?`<td>${links(cells.at(-1))}</td>`:''}</tr>`;
       const headers=[...art.headers.slice(0,-1),mailaiText('原信')];
       const showSources=art.rows.some(cells=>cells.at(-1));
@@ -420,6 +445,13 @@
         details.append(card.querySelector('.skill-table'));
         card.querySelector('.skill-export').before(details);
       }
+      const expandBtn=document.createElement('button');expandBtn.type='button';expandBtn.textContent=mailaiText('宽屏查看');
+      expandBtn.onclick=()=>{
+        const next=!window.mailaiAssistantDivider?.isExpanded?.();
+        window.mailaiAssistantDivider?.setExpanded?.(next);
+        expandBtn.textContent=next?mailaiText('恢复窄栏'):mailaiText('宽屏查看');
+      };
+      card.querySelector('.skill-export').append(expandBtn);
       for(const [ext,label] of Object.entries({xlsx:'Excel',docx:'Word',pptx:'PPT',pdf:'PDF'})){
         const b=document.createElement('button');b.type='button';b.textContent=label;
         b.onclick=()=>saveOutput(b,accountId,alive,'reports',art.message_id,ext,

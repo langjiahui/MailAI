@@ -823,9 +823,84 @@ def try_direct_ui_preference(question: str):
     return {"artifact": art, "answer": answer}
 
 
-def _step_payload(step_id: str, tool: str, status: str, detail: str = "") -> dict:
+def _build_suggested_actions(
+    final_answer: str,
+    sources: list[dict],
+    artifacts: list[dict],
+    shown_files: dict[int, int],
+) -> list[dict]:
+    """Build grounded, actionable next-step suggestions backed by real inspected email IDs."""
+    answer = str(final_answer or "")
+    tail = answer[-500:]
+    artifact_kinds = {a.get("kind") for a in (artifacts or []) if isinstance(a, dict)}
+    source_ids = [int(s["id"]) for s in (sources or []) if isinstance(s, dict) and _safe_int(s.get("id"))]
+    actions: list[dict] = []
+
+    def _add(label: str, label_en: str, prompt: str, email_ids: list[int] | None = None) -> None:
+        if any(a["label"] == label for a in actions):
+            return
+        item: dict = {"label": label, "label_en": label_en, "prompt": prompt}
+        if email_ids:
+            item["email_ids"] = email_ids[:20]
+        actions.append(item)
+
+    if "triage_rule_proposal" not in artifact_kinds and re.search(
+        r"(?:分流规则|自动归档|自动规则|订阅推送|系统通知)", tail
+    ):
+        quoted = re.search(r"[“\"「]([^”\"」]{2,24})[”\"」]", tail)
+        topic = quoted.group(1) if quoted else ""
+        _add(
+            f"生成「{topic}」分流规则" if topic else "生成自动分流规则",
+            f"Create \"{topic}\" triage rule" if topic else "Create triage rule",
+            f"请基于这些邮件帮我生成“{topic}”的自动分流规则确认卡" if topic else "请基于这些邮件帮我生成自动分流规则确认卡",
+            source_ids or None,
+        )
+
+    if "batch_action_proposal" not in artifact_kinds and source_ids and re.search(
+        r"(?:批量|标为已读|标记为已读|归档|清理|已读)", tail
+    ):
+        is_archive = "归档" in tail and "已读" not in tail
+        cnt = len(source_ids)
+        _add(
+            f"批量归档（{cnt} 封）" if is_archive else f"批量标为已读（{cnt} 封）",
+            f"Batch archive ({cnt})" if is_archive else f"Mark {cnt} as read",
+            "请把这些相关邮件生成批量归档确认卡" if is_archive else "请把这些相关邮件生成批量标记为已读确认卡",
+            source_ids,
+        )
+
+    if "draft_proposal" not in artifact_kinds and re.search(
+        r"(?:起草|写一封|回复草稿|帮你回复|核实邮件|催交|询问)", tail
+    ):
+        _add(
+            "起草回复 / 核实草稿",
+            "Draft reply / verification",
+            "请按刚才的建议帮我起草一封简短得体的邮件草稿",
+            source_ids[:5] or None,
+        )
+
+    if sum(shown_files.values()) > 0 and "|---" not in answer:
+        att_ids = [eid for eid, cnt in shown_files.items() if cnt > 0][:20]
+        _add(
+            "汇总附件成对比表",
+            "Summarize attachments as table",
+            "请把这些邮件及关键附件内容汇总成一张清晰的对比表格，方便导出 Excel",
+            att_ids or source_ids or None,
+        )
+
+    if re.search(r"(?:待办|跟进|截止|持续任务|定时)", tail) and len(actions) < 3:
+        _add(
+            "转为待办 / 持续跟进",
+            "Turn into task / follow-up",
+            "请帮我把上面需要跟进的事项整理成待办或持续任务建议",
+            source_ids[:10] or None,
+        )
+
+    return actions[:3]
+
+
+def _step_payload(step_id: str, tool: str, status: str, detail: str = "", email_id: int | None = None) -> dict:
     zh, en = _TOOL_LABELS.get(tool, (tool, tool))
-    return {
+    payload = {
         "id": step_id,
         "tool": tool,
         "status": status,
@@ -833,6 +908,9 @@ def _step_payload(step_id: str, tool: str, status: str, detail: str = "") -> dic
         "title_en": en,
         "detail": str(detail or "")[:160],
     }
+    if isinstance(email_id, int) and email_id > 0:
+        payload["email_id"] = email_id
+    return payload
 
 
 def run_stream(
@@ -948,6 +1026,13 @@ def run_stream(
                 "tool_calls": tool_calls,
             }
         )
+        if len(tool_calls) >= 2:
+            init_plan = []
+            for idx_c, tc in enumerate(tool_calls[:4]):
+                tc_name = str((tc.get("function") or {}).get("name") or "").strip()
+                tc_meta = _step_payload(f"plan-{idx_c}", tc_name, "pending")
+                init_plan.append({"id": f"r{step_idx}-{idx_c}", "title": tc_meta["title"], "title_en": tc_meta["title_en"], "status": "running" if idx_c == 0 else "pending"})
+            yield "plan", init_plan
         for call_idx, call in enumerate(tool_calls):
             fn = call.get("function") or {}
             tool_name = str(fn.get("name") or "").strip()
@@ -1009,7 +1094,16 @@ def run_stream(
                 read_files.add((shown["email_id"], shown["attachment_index"]))
             if partial_files or shown.get("truncated") or shown.get("body_truncated"):
                 detail += " · 部分内容"
-            yield "tool_step", _step_payload(step_id, tool_name, status, detail)
+            step_eid = _safe_int(parsed_args.get("email_id")) if isinstance(parsed_args, dict) else None
+            yield "tool_step", _step_payload(step_id, tool_name, status, detail, email_id=step_eid)
+            if len(tool_calls) >= 2:
+                plan_items = []
+                for idx_c, tc in enumerate(tool_calls[:4]):
+                    tc_name = str((tc.get("function") or {}).get("name") or "").strip()
+                    tc_meta = _step_payload(f"plan-{idx_c}", tc_name, "pending")
+                    tc_status = "done" if idx_c < call_idx else (status if idx_c == call_idx else ("running" if idx_c == call_idx + 1 else "pending"))
+                    plan_items.append({"id": f"r{step_idx}-{idx_c}", "title": tc_meta["title"], "title_en": tc_meta["title_en"], "status": tc_status})
+                yield "plan", plan_items
             if partial_files or status == "error" or any(
                 shown.get(k) for k in ("truncated", "has_more", "body_truncated", "sync_earliest_date")
             ):
@@ -1039,4 +1133,7 @@ def run_stream(
     for artifact in session.artifacts:
         yield "artifact", artifact
     yield "sources", citations
+    suggested = _build_suggested_actions(final_answer, sources, session.artifacts, shown_files)
+    if suggested:
+        yield "suggested_actions", suggested
     yield "delta", mail_assistant.validated_citations(final_answer, citations)

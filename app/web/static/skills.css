@@ -11,15 +11,18 @@
 #skill-library :is(.skill-tools,.skill-scope,.skill-caption,.skill-row,article,footer){display:flex;align-items:center;gap:9px}
 #skill-library .skill-tools{position:relative;margin:0 0 8px}
 #skill-library .skill-import{margin-left:auto;display:inline-flex;align-items:stretch}
-#skill-library .skill-import button:first-child{border-radius:8px 0 0 8px}
-#skill-library .skill-import button:last-child{border-radius:0 8px 8px 0;border-left:1px solid #ffffff52;padding-inline:9px}
+#skill-library .skill-import .skill-menu{width:max-content}
+#skill-library .skill-import [aria-expanded=true] svg:last-child{transform:rotate(180deg)}
 #assistant-messages .assistant-harness-steps[data-skills] .assistant-harness-summary{overflow-wrap:anywhere}
 #assistant-messages .skill-report{grid-template-columns:minmax(0,1fr)}
 #assistant-messages .skill-report .skill-export{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 #assistant-messages .skill-report .skill-export button{margin:0;padding:4px 9px;font-size:12px}
 #assistant-messages .skill-report .skill-export small{margin-right:4px}
-#assistant-messages .skill-report .skill-table button{padding:1px 2px;background:transparent;margin:0;font-variant-numeric:tabular-nums;border:0}
-#assistant-messages .skill-report .skill-table button:hover{text-decoration:underline}
+#assistant-messages .skill-report .skill-table button.skill-source-pill{padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--desk-accent) 10%,transparent);color:var(--desk-accent);font-size:11px;font-weight:600;border:0;white-space:nowrap}
+#assistant-messages .skill-report .skill-table button.skill-source-pill:hover{background:color-mix(in srgb,var(--desk-accent) 18%,transparent);text-decoration:none}
+#skill-library .skill-cap-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+#skill-library .skill-cap-tag{font-style:normal;font-size:10.5px;line-height:1.35;padding:1px 6px;border-radius:999px;background:var(--desk-muted-surface);color:var(--desk-muted);border:1px solid var(--desk-line)}
+#skill-library .skill-cap-tag.is-local{background:color-mix(in srgb,var(--desk-accent) 10%,transparent);color:var(--desk-accent);border-color:transparent;font-weight:550}
 #assistant-messages .skill-table{margin:8px 0;overflow:auto;max-height:260px}
 #assistant-messages .skill-table table{font-size:13px;width:100%;border-collapse:collapse;white-space:pre-line}
 #assistant-messages .skill-table :is(th,td){min-width:6em;text-align:left;padding:6px;border-bottom:1px solid var(--desk-line)}
@@ -121,7 +124,6 @@ html[data-reward-theme="theme_monochrome"] #skill-library .skill-tile{color:var(
 #skill-library pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0}
 #skill-library progress {display:block;width:100%;accent-color:var(--desk-accent)}
 #skill-library [data-skill=source] {margin:3px 0;color:var(--desk-accent)}
-html[data-theme] body #assistant-panel .secretary-tabs:has(#assistant-skills) {gap:12px}
 
 #assistant-messages .skill-chat {font-size:13px;overflow-wrap:anywhere;line-height:1.6;min-width:0}
 #assistant-messages .skill-chat p {margin:.55em 0;white-space:pre-line}

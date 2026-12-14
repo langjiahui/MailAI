@@ -22,7 +22,7 @@ const {chromium,webkit}=require('playwright');
     const click=key=>d.locator('[data-skill='+key+']').first().click();
     const tab=page.locator('#assistant-skills'),chatTab=page.locator('[data-secretary-view=chat]');
     const input=page.locator('#assistant-input');
-    const waitList=()=>d.locator('[data-skill=import]').waitFor();
+    const waitList=()=>d.locator('[data-skill=import-menu]').waitFor();
     async function checkPrimaryButtons(...actions){
       const host=actions.includes('download')?page.locator('#test-weekly'):d;
       const samples=await host.evaluate((panel,actions)=>{
@@ -60,6 +60,7 @@ const {chromium,webkit}=require('playwright');
     const jsonFile=spec=>({name:'mailai.skill.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(spec))});
     const remove=async()=>{await click('menu');await click('remove');await click('confirm');await waitList();};
     async function choose(file,action='import'){
+      if(action==='import'||action==='folder')await click('import-menu');
       const ready=page.waitForEvent('filechooser');
       await click(action);
       await (await ready).setFiles(file);
@@ -78,7 +79,12 @@ const {chromium,webkit}=require('playwright');
     assert.equal(await d.evaluate(n=>n.tagName),'SECTION');
     assert.equal(await input.isVisible(),false);
     await d.locator('.skill-empty').waitFor();
-    await checkPrimaryButtons('import','folder');
+    await checkPrimaryButtons('import-menu');
+    await click('import-menu');
+    assert.deepEqual(await d.locator('#skill-import-options button:visible').allTextContents(),['从文件导入','从文件夹导入']);
+    await page.keyboard.press('Escape');
+    assert.equal(await d.locator('[data-skill=import-menu]:focus').getAttribute('aria-expanded'),'false');
+    assert.equal(await d.locator('#skill-import-options').isVisible(),false);
     await chatTab.click();
     await page.evaluate(async()=>{resetAssistantConversation();await askAssistant('帮我对比上周的供应商报价');});
     await page.waitForFunction(()=>document.querySelector('#assistant-messages').textContent.includes('供应商报价对比'));

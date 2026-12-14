@@ -13,11 +13,11 @@
     panel.replaceChildren();
     panel.removeAttribute('aria-busy');
   }
-  function show(){
+  function show(opts = {}){
     reset();
     owner=activeMailAccount()?.id;
     if(!owner){ panel.textContent=mailaiText('请先选择邮箱账号'); return; }
-    filter={q:'',category:'all',offset:0};
+    filter={q:String(opts?.keyword||'').trim(),category:opts?.category||'all',offset:0};
     load();
   }
   async function request(path,post=false){
@@ -124,6 +124,7 @@
         ${sources.map(s=>btn('source',s.subject||'#'+s.id,s.id)).join('')}
         ${count>sources.length?'<small>'+esc(mailaiText('仅展示前 100 条来源'))+'</small>':''}</details>`:''}
       <div class="result-actions">${btn('open',mailaiText('继续追问'))}
+      ${btn('compose',mailaiText('插入写邮件'))}
       ${formats.map(ext=>btn('save',mailaiText('下载')+' '+ext.toUpperCase(),ext)).join('')}
       ${item.state==='ready'?btn('pin',item.pinned?mailaiText('取消固定'):mailaiText('固定结果')):''}
       ${btn('delete',mailaiText('删除'))}</div>
@@ -155,22 +156,49 @@
     return saveMailaiExport({button,accountId,active:()=>current(ticket),name:item.title+'.'+ext,
       path:skills+'/'+source+'/'+id+'/'+ext,nativeSave:bridge=>bridge.save_skill_output(accountId,source,id,ext)});
   }
+  async function composeOutcome(item){
+    const preview=await request(base+'/preview?key='+encodeURIComponent(item.key));
+    if(typeof openCompose==='function'){
+      await openCompose({subject:item.title,body:preview?.text||''});
+    }
+  }
+  let lastCompareData=null;
   async function compare(){
     if(chosen.size!==2)return;
-    const pair=[...chosen.values()];
+    const pair=[...chosen.values()].sort((a,b)=>String(a.at||'').localeCompare(String(b.at||'')));
     const parts=await Promise.all(pair.map(r=>request(base+'/preview?key='+encodeURIComponent(r.key))));
     const lines=parts.map(p=>p.text.split('\n').filter(Boolean));
     const sets=lines.map(list=>new Set(list));
-    panel.innerHTML=`<div class="result-body">${btn('list',mailaiText('返回成果列表'))}
+    const removedCount=lines[0].filter(l=>!sets[1].has(l)).length;
+    const addedCount=lines[1].filter(l=>!sets[0].has(l)).length;
+    lastCompareData={pair,parts};
+    if(panel.clientWidth<560 && !window.mailaiAssistantDivider?.isExpanded?.()) {
+      window.mailaiAssistantDivider?.setExpanded?.(true);
+    }
+    const diffSummary=`<div class="result-diff-summary">
+      <span class="result-diff-pill is-added">+${addedCount} ${esc(mailaiText('新增'))}</span>
+      <span class="result-diff-pill is-removed">-${removedCount} ${esc(mailaiText('已移除'))}</span>
+      ${btn('aiDiff',mailaiText('让小邮总结两份差异'))}
+    </div>`;
+    panel.innerHTML=`<div class="result-body"><div class="result-compare-nav">${btn('list',mailaiText('返回成果列表'))}</div>
       <h2>${esc(mailaiText('对比成果'))}</h2>
-      <p>${esc(mailaiText('以下是两份已保存成果的节选。打开原报告可查看完整内容和来源。'))}</p>
-      <small>${esc(mailaiText('高亮显示仅在一份节选中出现的行。'))}</small>
+      <p>${esc(mailaiText('按时间先后并排对比两份成果节选：左侧为较早版本，右侧为较新版本。'))}</p>
+      ${diffSummary}
       <div class="result-pair">${pair.map((item,i)=>`<section>
-        <b>${esc(item.title)}</b><small>${esc(time(item))}</small>
+        <b>${esc(item.title)}</b><small>${esc(i===0?mailaiText('较早版本'):mailaiText('较新版本'))} · ${esc(time(item))}</small>
         ${btn('visit',mailaiText('打开原报告'),i)}
-        ${lines[i].map(line=>sets[1-i].has(line)?`<p>${esc(line)}</p>`:`<p class="result-diff">${esc(line)}</p>`).join('')||esc(mailaiText('待补充材料'))}
+        ${lines[i].map(line=>sets[1-i].has(line)?`<p>${esc(line)}</p>`:`<p class="${i===0?'diff-removed':'diff-added'}">${esc(line)}</p>`).join('')||esc(mailaiText('待补充材料'))}
       </section>`).join('')}</div></div>`;
     panel.scrollTop=0;
+  }
+  function askAiDiff(){
+    if(!lastCompareData)return;
+    if(assistantController)return toast(mailaiText('请先等待当前回答完成，或停止生成'),'warn');
+    const {pair,parts}=lastCompareData;
+    const header = mailaiText('请对比以下两份成果报告的差异，重点列出：① 较新版本新增的事项/变化；② 已消除或减少的内容；③ 需要我跟进的下一步建议。');
+    const prompt = `${header}\n\n[${mailaiText('较早版本')}: ${pair[0].title} (${time(pair[0])})]\n${String(parts[0]?.text||'').slice(0,2200)}\n\n[${mailaiText('较新版本')}: ${pair[1].title} (${time(pair[1])})]\n${String(parts[1]?.text||'').slice(0,2200)}`;
+    window.showSecretaryChat();
+    askAssistant(prompt,null,[],[],false,{displayQuestion:mailaiText('总结「{0}」两份成果的差异').replace('{0}',pair[1].title)});
   }
   panel.addEventListener('submit',event=>{
     event.preventDefault();
@@ -203,9 +231,11 @@
         case 'pin':case 'remove': return change(item,action);
         case 'delete':case 'cancel': article.querySelector('.result-confirm').hidden=action==='cancel';return;
         case 'open': return open(item);
+        case 'compose': return composeOutcome(item);
         case 'source': window.showSecretaryChat();return goToAssistantEmail(Number(value));
-        case 'visit': return open([...chosen.values()][Number(value)]);
+        case 'visit': return open((lastCompareData?.pair||[...chosen.values()])[Number(value)]);
         case 'compare': return compare();
+        case 'aiDiff': return askAiDiff();
         case 'clear': chosen.clear();sync();return;
       }
     });
