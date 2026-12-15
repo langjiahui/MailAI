@@ -65,9 +65,31 @@ def _worker(output, attachment, _page):
         output.close()
 
 
-def extract_local(email_id, index, *, cache=False):
+def extract_sent(record_id, index):
+    """Read a visible local sent file without sharing the synced mail cache namespace."""
+    with db.conn() as c:
+        visible = c.execute("""
+            SELECT 1 FROM sent_messages s WHERE id=? AND status='sent' AND local_deleted_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM emails e WHERE trim(e.message_id)<>''
+                AND lower(trim(e.message_id))=lower(trim(s.message_id))
+                AND (e.status='trash' OR e.pending_action LIKE 'trash%'))
+        """, (record_id,)).fetchone()
+    attachment = db.get_sent_attachment(record_id, index) if visible else None
+    if not attachment or not 0 < attachment["size"] <= 10 * 1024 * 1024:
+        raise ValueError("附件不存在、为空或超过 10 MB")
+    return _extract_text(attachment)
+
+
+def _extract_text(attachment):
     from .preview_worker import preview_isolated
 
+    result = preview_isolated(attachment, worker=_worker)
+    if result.get("kind") != "text":
+        raise ValueError(result.get("message") or "文字提取未完成，请稍后重试")
+    return result
+
+
+def extract_local(email_id, index, *, cache=False):
     row = db.get_email(email_id)
     if (
         not row
@@ -95,9 +117,7 @@ def extract_local(email_id, index, *, cache=False):
         if cached and cached['digest'] == digest and cached['name'] == attachment['name']:
             return dict(kind='text', digest=digest, name=cached['name'],
                         text=cached['body'], note=cached['note'])
-    result = preview_isolated(attachment, worker=_worker)
-    if result.get("kind") != "text":
-        raise ValueError(result.get("message") or "文字提取未完成，请稍后重试")
+    result = _extract_text(attachment)
     if cache:
         save_cache(email_id, index, result['digest'], result['name'], result['text'], result['note'])
     return result

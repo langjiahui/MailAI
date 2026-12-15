@@ -47,6 +47,22 @@ def main():
                     priority='高' if n%3==0 else '中',score=40 if n==1 else 0,verdict='suspicious' if n==1 else 'clean',
                     summary='请确认采购合同交期，并在周五前反馈项目排期。附件资料将由项目组另行提供。',
                     body_text='您好：\n\n请协助确认本次采购合同的交付时间。项目组计划本周完成评审，请反馈您的意见。\n\n谢谢！'))
+            if os.environ.get('MAILAI_INSIGHTS_FIXTURE') == '1':
+                from email.message import EmailMessage
+                msg=EmailMessage()
+                msg.set_content('Meeting')
+                stamp=(datetime.now()+timedelta(days=1)).strftime('%Y%m%dT103000')
+                msg.add_attachment(('BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:qa1\r\n'
+                    f'DTSTART:{stamp}\r\nSUMMARY:联调会议\r\nEND:VEVENT\r\nEND:VCALENDAR').encode(),
+                    maintype='text',subtype='calendar',filename='meet.ics')
+                path=Path(account['raw_dir'])/'meet.eml'
+                path.write_bytes(msg.as_bytes())
+                db.upsert_email(dict(uid=401,subject='会议邀请',from_addr='pm@example.test',date=datetime.now().isoformat(),
+                    raw_path=str(path),message_id='<meeting@example.test>',attachments=[{'name':'meet.ics'}]))
+                db.upsert_email(dict(uid=402,subject='登录验证码',body_text='验证码：867219，有效期 5 分钟',
+                    from_addr='auth@example.test',arrival_kind='new',date=datetime.now().isoformat()))
+                db.upsert_email(dict(uid=403,subject='顺丰快递',body_text='运单号：SF123456789123',
+                    from_addr='delivery@example.test',date=datetime.now().isoformat()))
             if os.environ.get('MAILAI_PROGRESS_FIXTURE') == '1':
                 with db.conn() as connection:
                     connection.execute("UPDATE emails SET message_id=?,thread_id=? WHERE id=1", ('<progress-root@example.test>', '<progress-root@example.test>'))
@@ -76,6 +92,10 @@ def main():
             sent_id = db.create_sent_message(dict(from_addr=user, to_addr='customer@example.test',
                 subject='项目交付时间确认', body_html='<p>您好，项目交付时间已经确认，请查收。</p>', attachments=[]))
             db.finish_sent_message(sent_id, ok=True, sent_folder='Sent', message_id=f'fixture-{label}@example.test')
+            if os.environ.get('MAILAI_AGENT_FIXTURE') == '1' and os.environ.get('MAILAI_SKILL_PACKAGE'):
+                from verify_weekly_skill import seed_mail
+                seed_mail(Path(account['raw_dir']), user, uid_offset=2000)
+                seed_mail(Path(account['raw_dir']), user, include_bsms=True, uid_offset=2000)
             if os.environ.get('MAILAI_SEARCH_FIXTURE') == '1':
                 for n in range(40):
                     db.upsert_email(dict(uid=100+n,from_addr='search@example.test',from_name='检索同事',to_addr=user,

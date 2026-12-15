@@ -31,6 +31,7 @@ class ScriptApprovalAction(BaseModel):
 
 class CatalogInstall(BaseModel):
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    previous: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
     allow_scripts: bool = False
 
 
@@ -69,8 +70,7 @@ def recommendations():
 @router.post("/catalog/{name}")
 def install_recommendation(name: str, data: CatalogInstall):
     raw = _call(workiq.package, name, data.digest)
-    # A recommendation cannot replace an existing install or turn it back on.
-    return _call(skills.install, raw, data.digest, "")
+    return _call(skills.install, raw, data.digest, data.previous, catalog_base="workiq")
 
 
 @router.get("/community")
@@ -81,7 +81,10 @@ def community_catalog():
 @router.post("/community/{name}")
 def install_community(name: str, data: CatalogInstall):
     raw = _call(community_skills.package, name, data.digest)
-    return _call(skills.install, raw, data.digest, "", allow_scripts=data.allow_scripts)
+    return _call(
+        skills.install, raw, data.digest, data.previous,
+        allow_scripts=data.allow_scripts, catalog_base="instruction",
+    )
 
 
 @router.post("/import")

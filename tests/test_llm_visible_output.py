@@ -55,6 +55,32 @@ class VisibleOutputTests(unittest.TestCase):
         self.assertEqual(content_text([{'type':'reasoning', 'text':'internal notes'},
                                        {'type':'text', 'text':'正文'}]), '正文')
 
+    def test_tool_markup_never_reaches_visible_streams(self):
+        for markup in ('<｜｜DSML｜｜calls><｜｜DSML｜｜invoke name="search_emails">secret',
+                       '<|DSML|function_calls>secret', '< | | DSML | | parameter name="input">secret',
+                       '<tool_call>{"name":"secret"}</tool_call>', '<function_calls>secret',
+                       '<｜tool▁calls▁begin｜>secret', '<｜｜DSM'):
+            text = '已核对。' + markup
+            self.assertEqual(visible_text(text), '已核对。')
+            for width in (1, 2, 5, 31, 1000):
+                stream = VisibleTextStream()
+                chunks = [stream.feed(text[i:i+width]) for i in range(0, len(text), width)]
+                self.assertEqual(''.join(chunks) + stream.finish(), '已核对。')
+        self.assertEqual(visible_text("1 < 2，DSML 是缩写"), "1 < 2，DSML 是缩写")
+
+    def test_tool_stream_preserves_native_calls(self):
+        native = dict(index=0, id="call", function=dict(name="search_emails", arguments="{}"))
+        parts = [dict(content="<｜｜DS"), dict(content="ML｜｜calls>secret"), dict(tool_calls=[native])]
+        sse = ''.join('data: ' + json.dumps({'choices':[{'delta':part}]}) + '\n\n' for part in parts)
+        with patch.object(config, 'LLM_API_KEY', 'fixture-only'), patch.object(client.usage, 'record'), \
+                patch.object(client.urllib.request, 'urlopen', return_value=io.BytesIO(sse.encode())):
+            events = list(client.chat_completion_tools_stream([]))
+        self.assertEqual([kind for kind, _ in events], ['result'])
+        msg = events[0][1]["choices"][0]["message"]
+        self.assertTrue(msg["tool_markup"])
+        self.assertEqual(msg["content"], "")
+        self.assertEqual(msg["tool_calls"][0]["function"], native["function"])
+
     def test_json_and_sse_clients_expose_only_final_content(self):
         reply = {'choices': [{'message': {'content': '<think>internal notes</think>正文'}}]}
         sse = ''.join('data: ' + json.dumps({'choices':[{'delta':{'content':part}}]}) + '\n\n'

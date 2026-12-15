@@ -7,7 +7,7 @@ TOOLS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "search_emails",
-            "description": "在当前账号已同步邮件中按结构化条件和关键词检索邮件，返回匹配总数和最多20封邮件元数据与摘要。",
+            "description": "按结构化条件检索当前账号，按时间从新到旧返回。查发给某人的邮件用 mailbox=sent 和 recipient。email_id 可读原信和附件，record_id 仅供本地记录工具使用。",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -262,6 +262,14 @@ def register(name, labels, description, properties, required=()):
 
 
 register(
+    "read_sent_attachment",
+    ("读取本地发件附件", "Reading a local sent attachment"),
+    "仅限 search_emails 返回的 kind=sent 本地发件附件。使用 record_id 和附件 index，不可用作 email_id。",
+    {"record_id": {"type": "integer"}, "attachment_index": {"type": "integer", "minimum": 0},
+     "offset": {"type": "integer", "minimum": 0}},
+    ("record_id", "attachment_index"),
+)
+register(
     "read_local",
     ("核对本地发件和草稿", "Checking local sent mail and drafts"),
     "读取 search_emails 返回的本地发件或草稿。record_id 与 email_id 独立，不能作为邮件引用或操作目标。",
@@ -293,6 +301,7 @@ ACCOUNT_ONLY = {
     "task_progress",
     "lookup_contact",
     "read_local",
+    "read_sent_attachment",
     "timeline",
     "followups",
     "semantic_search",

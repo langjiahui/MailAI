@@ -147,6 +147,25 @@ def finish_sent_message(record_id: int, *, ok: bool, error: str = "",
             safe_record('sent', key=f'sent:{record_id}', connection=c)
 
 
+def synced_sent_ids(c, record_ids):
+    """Map visible receipts to unique, visible sent copies in this account only."""
+    if not record_ids:
+        return {}
+    return dict(c.execute("""
+        WITH receipts AS (
+            SELECT id, lower(trim(message_id)) AS mid FROM sent_messages
+            WHERE id IN (SELECT value FROM json_each(?)) AND status='sent'
+              AND local_deleted_at IS NULL AND trim(message_id)<>''
+        ), copies AS (
+            SELECT lower(trim(message_id)) AS mid, min(id) AS email_id FROM emails
+            WHERE status='sent' AND remote_missing=0 AND coalesce(pending_action,'') NOT LIKE 'trash%'
+              AND lower(trim(message_id)) IN (SELECT mid FROM receipts)
+            GROUP BY lower(trim(message_id)) HAVING count(*)=1
+        )
+        SELECT receipts.id, copies.email_id FROM receipts JOIN copies USING (mid)
+    """, (json.dumps(record_ids),)))
+
+
 def list_sent_messages(limit: int = 500):
     with conn() as c:
         rows = [dict(r) for r in c.execute(

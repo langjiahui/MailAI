@@ -73,11 +73,13 @@ def _render(root, info):
     ids = _archive(archive, info)
     out = root / "out"
     out.mkdir()
-    os.environ.update(WORKSPACE_ARTIFACTS_DIR=str(out), WORKSPACE_SCRATCH_DIR=str(root))
+    delivery = (root / "delivery").resolve()
+    delivery.mkdir()
+    os.environ.update(WORKSPACE_ARTIFACTS_DIR=str(delivery), WORKSPACE_SCRATCH_DIR=str(root))
     options = info["options"]
-    sys.argv = ["weekly.py", "report", "--week", options["week"], "--output", str(out / "report.pptx")]
+    sys.argv = ["weekly.py", "report", "--week", options["week"], "--output", str(delivery / "report.pptx")]
     if options["mode"] == "excel":
-        sys.argv[-1] = str(out / "report.xlsx")
+        sys.argv[-1] = str(delivery / "report.xlsx")
         sys.argv.append("--excel-only")
     for role in ROLES:
         if role in options["uploads"]:
@@ -85,6 +87,9 @@ def _render(root, info):
     if "bsms" in options["uploads"] and options.get("bsms_from") and options.get("bsms_to"):
         sys.argv.extend(["--bsms-from", options["bsms_from"], "--bsms-to", options["bsms_to"]])
     args = weekly.parse()
+    # Recent xAgent releases default to staged model review. MailAI uses the local rules.
+    if getattr(args, "stage_review", False):
+        args.stage_review = False
     start, end, since = weekly.period(args, {})
     if since.isoformat() != info["since"]:
         raise ValueError("Invalid coverage")
@@ -96,6 +101,16 @@ def _render(root, info):
     with contextlib.redirect_stdout(stdout):
         weekly.report(args, archive, start, end, since, inputs, None)
     response = json.loads(stdout.getvalue())
+    # Newer renderers can also emit a separate follow-up workbook.
+    for role in ("xlsx", "pptx"):
+        if response.get(role):
+            artifact = Path(response[role])
+            if (
+                artifact.parent != delivery or artifact.suffix.lower() != f".{role}"
+                or not artifact.is_file() or artifact.is_symlink()
+            ):
+                raise ValueError("Invalid report output")
+            artifact.replace(out / f"report.{role}")
     result = {
         k: response[k]
         for k in ("status", "message", "revision", "pages", "input_receipts", "blockers")

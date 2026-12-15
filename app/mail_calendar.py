@@ -22,10 +22,11 @@ def parse_ics(text, *, limit=30):
         raise ValueError("日历文件过大")
     text = re.sub(r"\r?\n[ \t]", "", text)
     items = []
+    method = re.search(r"(?im)^METHOD:([A-Z]+)", text)
     for block in re.findall(r"BEGIN:VEVENT\s*\n(.*?)END:VEVENT", text, re.S | re.I)[
         :limit
     ]:
-        event = {}
+        event = {"method": method[1].upper()} if method else {}
         for line in block.splitlines():
             prop, sep, value = line.partition(":")
             key = prop.split(";")[0].upper()
@@ -52,7 +53,9 @@ def parse_ics(text, *, limit=30):
                     match = re.search(r'TZID=(?:"([^"]+)"|([^;:]+))', prop, re.I)
                     if match:
                         event[key.lower() + "_tzid"] = (match.group(1) or match.group(2) or "").strip()
-        if event.get("dtstart"):
+        if event.get("method") == "CANCEL":
+            event["status"] = "CANCELLED"
+        if event.get("dtstart") or event.get("status", "").upper() == "CANCELLED":
             # Retain source timezone. Do not reinterpret ambiguous floating time.
             event["time_note"] = (
                 "Z 表示 UTC；TZID 为原始时区；无时区按导入日历的本地时区处理"
@@ -130,11 +133,13 @@ def export_event(payload):
     return "\r\n".join(lines) + "\r\n"
 
 
-def response_draft(email_id, uid, response):
+def response_draft(email_id, uid, response, recurrence_id=None):
     if response not in ("accepted", "declined", "tentative"):
         raise ValueError("请选择接受、拒绝或待定")
     events = invitations(email_id)["items"]
-    event = next((e for e in events if e.get("uid") == uid and uid), None)
+    event = next((e for e in events if e.get("uid") == uid and uid
+                  and (recurrence_id is None or e.get("recurrence-id", "") == recurrence_id)
+                  and e.get("status", "").upper() != "CANCELLED"), None)
     if not event:
         raise ValueError("邀请已变化或缺少 UID，请重新核对")
     row = db.get_email(email_id)
@@ -405,6 +410,14 @@ def create_custom_event(payload: dict) -> dict:
 
     now = datetime.now().isoformat(timespec="seconds")
     with db.conn() as c:
+        if source_email_id:
+            c.execute("BEGIN IMMEDIATE")
+            if not c.execute("SELECT 1 FROM emails WHERE id=? AND remote_missing=0", (source_email_id,)).fetchone():
+                raise ValueError("邮件不存在")
+            existing = c.execute("SELECT * FROM calendar_events WHERE source_email_id=? AND start_at=? AND title=?",
+                                 (source_email_id, start_at, title)).fetchone()
+            if existing:
+                return dict(existing)
         cur = c.execute(
             "INSERT INTO calendar_events(title,start_at,end_at,all_day,location,description,source_email_id,created_at) "
             "VALUES(?,?,?,?,?,?,?,?)",
@@ -442,16 +455,40 @@ def _invitation_events(path, mtime_ns, size, inode):
     return tuple(events)
 
 
-def _collect_ics_timeline_items(c: sqlite3.Connection, start_d: date, end_d: date) -> list[dict]:
+def _sent_responses(c):
+    """Use the actual sent attachment. A draft or a normal reply is not an RSVP."""
+    from email.utils import getaddresses
+    answers = {}
+    for row in c.execute("""SELECT reply_to_email_id, attachments_json, to_addr FROM sent_messages
+        WHERE status='sent' AND reply_to_email_id IS NOT NULL AND coalesce(smtp_response,'')!='partially accepted'
+        AND length(attachments_json)<2000000 AND attachments_json LIKE '%meeting-response.ics%'
+        ORDER BY id"""):
+        try:
+            for attachment in json.loads(row["attachments_json"]):
+                if attachment.get("filename") != "meeting-response.ics":
+                    continue
+                text = base64.b64decode(attachment["data_base64"], validate=True).decode()
+                match = re.search(r"(?im)^ATTENDEE;PARTSTAT=(ACCEPTED|DECLINED|TENTATIVE):", text)
+                if match:
+                    for event in parse_ics(text):
+                        if event.get("method") == "REPLY":
+                            answers[row["reply_to_email_id"], event.get("uid"), event.get("recurrence-id", "")] = (
+                                match[1].lower(), {a.casefold() for _,a in getaddresses([row["to_addr"] or ""])})
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return answers
+
+
+def _current_invitations(c):
     rows = _safe_rows(
         c,
         "SELECT id, subject, from_name, from_addr, date, raw_path FROM emails "
         "WHERE remote_missing=0 AND status='inbox' AND (verdict='clean' OR feedback='fp') "
+        "AND processing_complete=1 AND pending_action='' AND coalesce(feedback,'')<>'fn' "
         "AND (lower(attachments) LIKE '%.ics%' OR lower(attachments) LIKE '%text/calendar%') "
         "ORDER BY id DESC",
     )
-    items = []
-    seen_keys: set[tuple[str, str]] = set()
+    current = {}
     for row in rows:
         path = Path(row.get("raw_path") or "")
         try:
@@ -462,62 +499,84 @@ def _collect_ics_timeline_items(c: sqlite3.Connection, start_d: date, end_d: dat
         except Exception:
             continue
         for ev in events:
-            st = _parse_ics_dt(
-                ev.get("dtstart"),
-                ev.get("dtstart_value"),
-                ev.get("dtstart_tzid"),
-            )
-            if not st:
+            if ev.get("method") in ("REPLY", "COUNTER"):
                 continue
-            ev_date = date.fromisoformat(st["date"])
-            en = _parse_ics_dt(
-                ev.get("dtend"),
-                ev.get("dtend_value"),
-                ev.get("dtend_tzid") or ev.get("dtstart_tzid"),
-            )
-            if st["all_day"]:
-                ev_end_d = ev_date
-                if en and en.get("date"):
-                    en_d = date.fromisoformat(en["date"])
-                    if en["all_day"]:
-                        if en_d > ev_date:
-                            ev_end_d = en_d - timedelta(days=1)
-                    elif en_d >= ev_date:
-                        ev_end_d = en_d
-                end_iso = ev_end_d.isoformat()
-                end_time = ""
-            else:
-                end_dt = (en or {}).get("_dt") or (st["_dt"] + timedelta(hours=1))
-                if end_dt <= st["_dt"]:
-                    end_dt = st["_dt"] + timedelta(hours=1)
-                ev_end_d = end_dt.date()
-                end_iso = end_dt.isoformat(timespec="minutes")
-                end_time = end_dt.strftime("%H:%M")
-            if ev_end_d < start_d or ev_date > end_d:
-                continue
-            dedupe_key = (str(ev.get("uid") or ev.get("title") or ""), st["iso"])
-            if dedupe_key in seen_keys:
-                continue
-            seen_keys.add(dedupe_key)
-            items.append({
-                "item_id": f"ics:{row['id']}:{len(items)}",
-                "kind": "ics",
-                "kind_label": "会议邀请",
-                "title": ev.get("title") or row.get("subject") or "会议",
-                "date": st["date"],
-                "start_time": st["time"],
-                "end_time": end_time,
-                "start_at": st["iso"],
-                "end_at": end_iso,
-                "all_day": st["all_day"],
-                "location": (ev.get("location") or "").strip(),
-                "description": (ev.get("description") or "").strip()[:400],
-                "status": "scheduled",
-                "overdue": False,
-                "email_id": int(row["id"]),
-                "source_label": row.get("from_name") or row.get("from_addr") or row.get("subject") or "",
-                "ics_uid": ev.get("uid") or "",
-            })
+            key = ((row.get("from_addr") or "").casefold(), ev.get("uid") or (row["id"], ev.get("dtstart")),
+                   ev.get("recurrence-id", ""))
+            seq = ev.get("sequence", "")
+            rank = (int(seq) if seq.isascii() and seq.isdigit() and len(seq)<12 else 0,
+                    str(row.get("date") or ""), row["id"])
+            if key not in current or rank > current[key][0]:
+                current[key] = (rank, row, ev)
+    answers = _sent_responses(c)
+    for key, (rank, row, ev) in current.items():
+        if ev.get("status", "").upper() == "CANCELLED" or not ev.get("dtstart"):
+            continue
+        response, recipients = answers.get((row["id"], ev.get("uid"), key[2]), ("", set()))
+        organizer = ev.get("organizer", "").casefold()
+        if (organizer[7:] if organizer.startswith("mailto:") else key[0]) not in recipients:
+            response = ""
+        if response != "declined":
+            yield row, ev, response
+
+
+def _collect_ics_timeline_items(c: sqlite3.Connection, start_d: date, end_d: date) -> list[dict]:
+    items = []
+    for row, ev, response in _current_invitations(c):
+        st = _parse_ics_dt(
+            ev.get("dtstart"),
+            ev.get("dtstart_value"),
+            ev.get("dtstart_tzid"),
+        )
+        if not st:
+            continue
+        ev_date = date.fromisoformat(st["date"])
+        en = _parse_ics_dt(
+            ev.get("dtend"),
+            ev.get("dtend_value"),
+            ev.get("dtend_tzid") or ev.get("dtstart_tzid"),
+        )
+        if st["all_day"]:
+            ev_end_d = ev_date
+            if en and en.get("date"):
+                en_d = date.fromisoformat(en["date"])
+                if en["all_day"]:
+                    if en_d > ev_date:
+                        ev_end_d = en_d - timedelta(days=1)
+                elif en_d >= ev_date:
+                    ev_end_d = en_d
+            end_iso = ev_end_d.isoformat()
+            end_time = ""
+        else:
+            end_dt = (en or {}).get("_dt") or (st["_dt"] + timedelta(hours=1))
+            if end_dt <= st["_dt"]:
+                end_dt = st["_dt"] + timedelta(hours=1)
+            ev_end_d = end_dt.date()
+            end_iso = end_dt.isoformat(timespec="minutes")
+            end_time = end_dt.strftime("%H:%M")
+        if ev_end_d < start_d or ev_date > end_d:
+            continue
+        items.append({
+            "item_id": f"ics:{row['id']}:{len(items)}",
+            "kind": "ics",
+            "kind_label": "会议邀请",
+            "title": ev.get("title") or row.get("subject") or "会议",
+            "date": st["date"],
+            "start_time": st["time"],
+            "end_time": end_time,
+            "start_at": st["iso"],
+            "end_at": end_iso,
+            "all_day": st["all_day"],
+            "location": (ev.get("location") or "").strip(),
+            "description": (ev.get("description") or "").strip()[:400],
+            "status": "scheduled",
+            "overdue": False,
+            "email_id": int(row["id"]),
+            "source_label": row.get("from_name") or row.get("from_addr") or row.get("subject") or "",
+            "ics_uid": ev.get("uid") or "",
+            "recurrence_id": ev.get("recurrence-id", ""),
+            "rsvp": response,
+        })
     return items
 
 

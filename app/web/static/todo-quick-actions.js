@@ -36,7 +36,7 @@
 
   window.mailaiFocusQuickTodo = () => {
     if (center.classList.contains('hidden')) return;
-    if (center.dataset.todoView === 'reminders' || center.dataset.todoView === 'followups') {
+    if (['reminders','followups','insights'].includes(center.dataset.todoView)) {
       window.mailaiTodoTab?.('all');
     }
     requestAnimationFrame(() => titleInput?.focus());

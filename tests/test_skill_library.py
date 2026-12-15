@@ -110,7 +110,20 @@ def check_catalog(tmp):
             raise AssertionError("Must not overwrite a disabled installation")
         assert chat(first["examples"][0]) is None
         assert "停用" in chat("今天", skill_ref=dict(name=first["name"], digest=first["digest"]))["answer"]
-        skills.manage(first["name"], first["digest"], "remove")
+        newer = workiq.package(first["name"], first["digest"]) + b"\nupdated release\n"
+        digest = hashlib.sha256(newer).hexdigest()
+        (Path(tmp) / (first["name"] + ".md")).write_bytes(newer)
+        entry = dict(workiq.CATALOG[first["name"]], digest=digest, version="1.1.0")
+        with patch.dict(workiq.CATALOG, {first["name"]: entry}), patch.object(workiq, "ROOT", Path(tmp)):
+            updated = install_recommendation(first["name"], CatalogInstall(digest=digest, previous=first["digest"]))
+            assert updated["version"] == "1.1.0" and not updated["enabled"]
+            try:
+                install_recommendation(first["name"], CatalogInstall(digest=digest, previous=first["digest"]))
+            except HTTPException as exc:
+                assert exc.status_code == 409 and exc.detail == skills.STALE
+            else:
+                raise AssertionError("Stale catalog update accepted")
+        skills.manage(first["name"], digest, "remove")
         assert len(skills.listing()) == 2
     assert not skills.listing()
 

@@ -26,6 +26,7 @@ WEEKLY_RELEASES = {
     "a600d8d8571bfcd8b2e28997d59b9f5e27033872cfad267fd343f78a9b2b156c": "1.9.0",
     "b3944245d4f263642d6bd0246367622e1ee05cca752c60a9025715be3dd151af": "1.10.0",
     "81a3f94e5c4887b4ff7bf117f82b99c78d5ebb5586009087fdd1be9f1ba93271": "1.13.0",
+    "2a28974fb11bb42e6415b2393259da5832b0d8c418528daaf8d7b79b6e50efc9": "2.7.0",
 }
 WEEKLY_UNSUPPORTED = "营销周报技能包未通过版本校验。请选择已适配的原版 ZIP，不要解压或重新打包。新版技能可能需要更新 MailAI。"
 BASES = ("collection", "weekly", "quotes", "project", "cleanup")
@@ -362,16 +363,20 @@ def _pause(c, name):
     c.execute("UPDATE skill_runs SET state='canceled' WHERE name=? AND state='running'", (name,))
 
 
-def install(raw, digest, previous, *, allow_scripts=False):
+def install(raw, digest, previous, *, allow_scripts=False, catalog_base=None):
     manifest = inspect_package(raw)
     if manifest.get("scripts") and allow_scripts:
         manifest["allow_scripts"] = True
     name = manifest["name"]
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
-        row = c.execute("SELECT digest,enabled FROM agent_skills WHERE name=?", (name,)).fetchone()
+        row = c.execute(
+            "SELECT digest,enabled,json_extract(manifest,'$.base') FROM agent_skills WHERE name=?", (name,)
+        ).fetchone()
         if manifest["digest"] != digest or (row[0] if row else "") != previous:
             raise ValueError(STALE)
+        if catalog_base and (manifest["base"] != catalog_base or (row and row[2] != catalog_base)):
+            raise ValueError("名称已占用")
         if row and row[0] == digest:
             raise ValueError("已经安装相同内容的技能")
         enabled = bool(row[1]) if row else True

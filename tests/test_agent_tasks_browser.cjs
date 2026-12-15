@@ -8,12 +8,19 @@ const {chromium, webkit} = require('playwright');
     const page = await browser.newPage({viewport:{width:1350,height:960},reducedMotion:'reduce'});
     const errors = [], requests = [];
     page.setDefaultTimeout(10000);
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => {
+      // WebKit can emit a browser-level observer notification during dense CI resizes.
+      if (engine === webkit && error.message === 'ResizeObserver loop completed with undelivered notifications.') return;
+      errors.push(error.message);
+    });
     page.on('request', req => {
       if (req.url().endsWith('/actions/confirm')) requests.push(req.postDataJSON());
       if (req.url().endsWith('/api/mail/send')) errors.push('unexpected send');
     });
     await page.addInitScript(()=>localStorage.setItem('mailai.onboarding.v2',JSON.stringify({deferred:true,mailboxDone:true,aiDone:true})));
+    let updateChecks=0;
+    await page.route('**/api/system/update',route=>{updateChecks++;return route.fulfill({json:{current_version:'2026.12.22',latest_version:'2026.12.22',device:'agent-test',supported:true,available:false}});});
+    await page.route('**/api/system/update/install/status',route=>route.fulfill({json:{status:'idle',phase:'idle',running:false}}));
     const user=engine===webkit?'personal@example.test':'work@example.test';
     await page.goto(process.env.MAILAI_FIXTURE_URL || 'http://127.0.0.1:19742');
     await page.locator('#app-preloader').waitFor({state:'hidden'});
@@ -32,7 +39,9 @@ const {chromium, webkit} = require('playwright');
     await page.evaluate(()=>loadAssistantConversation(assistantConversationId));
     assert.equal(await page.locator('.assistant-harness-card').count(),2);
     assert(await confirm.isDisabled());
+    let personaReady=page.waitForResponse(response=>response.url().endsWith('/api/mail/contacts/resolve-persona'));
     await page.locator('[data-harness-open-draft]').click();
+    await personaReady;
     assert.equal(await page.locator('#compose-message').innerText(),'请于周五前提交周报。');
     await page.reload();
     await page.locator('#app-preloader').waitFor({state:'hidden'});
@@ -52,7 +61,9 @@ const {chromium, webkit} = require('playwright');
     await dialog.locator('[data-watch=draft]').waitFor();
     await page.setViewportSize({width:390,height:830});
     assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+    personaReady=page.waitForResponse(response=>response.url().endsWith('/api/mail/contacts/resolve-persona'));
     await dialog.locator('[data-watch=draft]').click();
+    await personaReady;
     await page.waitForFunction(()=>document.getElementById('compose-to').value==='missing@example.test');
     assert.match(await page.locator('#compose-message').innerText(),/项目周报/);
     await page.reload();
@@ -231,6 +242,7 @@ const {chromium, webkit} = require('playwright');
     assert.equal(await page.evaluate(()=>assistantReportId),null);
     await page.locator('#assistant-new').click();
     assert.equal(await page.evaluate(()=>assistantPinnedScope),null);
+    assert(updateChecks>0,'Startup update discovery remains connected');
     assert.deepEqual(errors,[]);
     console.log('PASS',engine.name(),'live cards, receipt, selected mail, composer, local tasks, mobile layout');
   } finally { await browser.close(); }

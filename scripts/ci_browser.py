@@ -24,7 +24,7 @@ TEST_TIMEOUTS = {
 def stop(process):
     try:
         os.killpg(process.pid, signal.SIGTERM)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         pass
     if process.poll() is None:
         try:
@@ -35,7 +35,7 @@ def stop(process):
     # Always clear the group, even when the leader has already been reaped.
     try:
         os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         pass
     process.wait(timeout=5)
 

@@ -214,3 +214,32 @@ def api_test_task_notice():
     except Exception:
         log.warning('测试待办通知失败', exc_info=True)
         return {'ok':False,'message':'无法提交系统通知，请检查通知设置。'}
+
+
+@router.get('/api/todo-insights')
+def todo_insights():
+    from ...mail_actions_todo import overview
+    return overview()
+
+
+@router.get('/api/todo-insights/codes')
+def verification_notices():
+    from fastapi.responses import JSONResponse
+    from ...verification_codes import recent
+    return JSONResponse(recent(), headers={'Cache-Control':'no-store'})
+
+
+@router.post('/api/todo-insights/{key}')
+def todo_insight_action(key: str, payload: dict):
+    from ... import mail_actions_todo as actions
+    action = payload.get('action')
+    try:
+        if action == 'contract':
+            return actions.contract(key, str(payload.get('current') or ''), str(payload.get('previous') or ''))
+        if action == 'rsvp':
+            return actions.response(key, str(payload.get('choice') or ''))
+        if action == 'check':
+            return actions.selected(key)
+        return actions.decide(key, action)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc

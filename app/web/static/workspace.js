@@ -909,6 +909,7 @@ function addReadingActions() {
 
 function updateAssistantScopeControl() {
   const mode = document.getElementById('assistant-scope').value;
+  const selectedEmailId = assistantReadingEmailId();
   const ids = assistantPinnedScope || (mode === 'selected' && selectedEmailId ? [selectedEmailId] : null);
   const scopeLabel = () => {
     let label = mode === 'filtered' ? mailaiText('当前列表 · 本邮箱') : mode === 'selected' ? mailaiText('正在阅读的邮件') : mailaiText('当前邮箱');
@@ -934,6 +935,19 @@ function updateAssistantScopeControl() {
     button.disabled = button.dataset.assistantScope === 'selected' && !selectedEmailId && !assistantPinnedScope;
   });
   window.mailaiWorkGuide?.refresh();
+}
+
+// Sent and draft list keys belong to their own tables. Only server copies
+// have an email id suitable for a pinned assistant scope or attachment API.
+function assistantReadingEmailId(id = selectedEmailId) {
+  if (!id) return null;
+  if (!specialMailbox) return Number(id) > 0 ? Number(id) : null;
+  if (Number(id) < 0) return -Number(id);
+  if (specialMailbox !== 'sent') return null;
+  const detail = document.querySelector('#reading-content > .special-mail-detail');
+  if (detail?.dataset?.receiptId === String(id)) return Number(detail.dataset.assistantEmailId) || null;
+  const rows = currentFilter.search && searchResults ? searchResults : sentMessages;
+  return rows.find(row => String(row.id) === String(id))?.assistant_email_id || null;
 }
 
 let assistantListScroll = null;
@@ -1013,6 +1027,7 @@ async function returnToMailFromAssistant() {
 function initializeAssistantPolish() {
   const scope = document.getElementById('assistant-scope');
   scope.onchange = () => {
+    const selectedEmailId = assistantReadingEmailId();
     assistantPinnedScope = scope.value === 'selected' && selectedEmailId ? [selectedEmailId] : null;
     assistantScopeKey = '';
     resetAssistantConversation();

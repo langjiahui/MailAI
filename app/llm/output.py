@@ -2,6 +2,12 @@
 import re
 
 _TAG = re.compile(r'<\s*(/?)\s*(think|analysis|reasoning)\s*>', re.I)
+# Some gateways serialize private tool calls into the ordinary content channel.
+# Treat these as an invalid answer, never as instructions to execute.
+_TOOL_MARKER = re.compile(
+    r'<\s*/?\s*(?:(?:[|｜│∣]\s*)+DSML|(?:function_calls?|tool_calls?)(?=[\s>])|'
+    r'(?:[|｜]\s*)+tool[_▁]calls?[_▁]begin)', re.I,
+)
 _PREFACES = ("here's a thinking process:", 'here is a thinking process:',
              'thinking process:', '思考过程：', '思考过程:')
 
@@ -23,9 +29,16 @@ class VisibleTextStream:
         self.pending = ''
         self.hidden = []
         self.initial = True
+        self.tool_markup = False
 
     def feed(self, text: str) -> str:
+        if self.tool_markup:
+            return ''
         self.pending += text
+        marker = _TOOL_MARKER.search(self.pending)
+        if marker:
+            self.tool_markup = True
+            self.pending = self.pending[:marker.start()]
         if self.initial:
             start = self.pending.lstrip().casefold()
             if not start or any(prefix.startswith(start) for prefix in _PREFACES):
@@ -61,10 +74,10 @@ class VisibleTextStream:
 
     def finish(self) -> str:
         tail, self.pending = self.pending, ''
-        if self.hidden or any(tail.lstrip().casefold().startswith(p) for p in _PREFACES):
+        if self.tool_markup or self.hidden or any(tail.lstrip().casefold().startswith(p) for p in _PREFACES):
             return ''
         # Never show an unfinished reserved reasoning tag.
-        if re.match(r'^<\s*/?\s*(?:thi|analys|reason)', tail, re.I):
+        if re.match(r'^<\s*/?\s*(?:thi|analys|reason|[|｜│∣]|tool_call|function_call)', tail, re.I):
             return ''
         return tail
 
@@ -78,3 +91,7 @@ def visible_text(content) -> str:
         text = text[matches[0].end():]
     stream = VisibleTextStream()
     return stream.feed(text) + stream.finish()
+
+
+def has_tool_markup(content) -> bool:
+    return bool(_TOOL_MARKER.search(content_text(content)))

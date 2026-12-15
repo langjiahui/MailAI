@@ -3,9 +3,8 @@
   flex: none;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 8px 28px 10px;
-  background: var(--desk-surface);
-  border-bottom: 1px solid color-mix(in srgb, var(--desk-line) 42%, transparent);
+  padding: 0 24px 3px;
+  background: var(--todo-paper);
 }
 #todo-center[data-todo-view=reminders] .todo-quick-add,
 #todo-center[data-todo-view=followups] .todo-quick-add {
@@ -19,7 +18,7 @@
   min-width: 0;
   box-sizing: border-box;
   gap: 6px;
-  padding: 5px 6px 5px 12px;
+  padding: 7px 9px 7px 14px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--desk-muted-surface) 88%, var(--desk-surface));
   transition: box-shadow .16s ease, background-color .16s ease;
@@ -45,7 +44,7 @@ html[data-theme] body #todo-center #todo-quick-title {
   border: 0 !important;
   background: transparent !important;
   color: var(--desk-ink) !important;
-  font-size: 13px;
+  font-size: var(--todo-action);
   box-shadow: none !important;
 }
 #todo-center #todo-quick-title:focus {
@@ -114,17 +113,17 @@ html[data-theme] body #todo-center #todo-quick-submit {
   padding: 4px 14px;
   border: 0 !important;
   border-radius: 8px;
-  background: var(--desk-accent) !important;
-  color: var(--reward-on-accent, #fff) !important;
-  font-size: 12px;
+  background: color-mix(in srgb, var(--desk-accent) 10%, var(--desk-selected)) !important;
+  color: var(--todo-emphasis) !important;
+  font-size: var(--todo-action);
   font-weight: 600;
   white-space: nowrap;
 }
 html[data-theme="dark"] body #todo-center #todo-quick-submit {
-  color: var(--desk-surface, #142d20) !important;
+  --todo-emphasis: var(--desk-ink);
 }
 html[data-theme] body #todo-center #todo-quick-submit:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: color-mix(in srgb, var(--desk-accent) 18%, var(--desk-selected)) !important;
 }
 html[data-theme] body #todo-center #todo-quick-submit:disabled {
   opacity: .55;
@@ -247,7 +246,7 @@ html[data-theme] body #todo-center .todo-snooze-popover button small {
 
 @container todo-center-card (max-width:650px) {
   #todo-center .todo-quick-add {
-    padding: 8px 18px 10px;
+    padding: 0 14px 3px;
   }
   #todo-center .todo-quick-form {
     flex-wrap: wrap;

@@ -30,6 +30,7 @@ secretary.js
 writing-memory.js
 work-assistant.js
 task-planner.js
+todo-icons.js
 todo-groups.js
 task-notices.js
 energy-reminders.js
@@ -68,6 +69,7 @@ calendar-timeline.js
 triage-rules.js
 compose-guard.js
 todo-quick-actions.js
+todo-insights.js
 mail-import.js
 mail-recovery.js
 task-activity.js

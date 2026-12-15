@@ -10,7 +10,8 @@
   const inputPlaceholder = () => target() ? w('talkPlaceholder') : mailaiT('asst.inputPh') || MAILAI_I18N_CHINESE['asst.inputPh'];
   function target() {
     const account = activeMailAccount()?.id;
-    const ids = assistantPinnedScope || (document.getElementById('assistant-scope').value === 'selected' && selectedEmailId ? [selectedEmailId] : null);
+    const readingId = assistantReadingEmailId();
+    const ids = assistantPinnedScope || (document.getElementById('assistant-scope').value === 'selected' && readingId ? [readingId] : null);
     if (!account || document.getElementById('assistant-scope').value !== 'selected' || assistantSearchMode || ids?.length !== 1) return null;
     if (assistantScopeKey) {
       try { if (JSON.parse(assistantScopeKey)[0] !== account) return null; } catch (_) { return null; }

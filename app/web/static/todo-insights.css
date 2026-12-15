@@ -1,0 +1,797 @@
+#todo-center[data-todo-view='insights'] :is(.todo-quick-add, .todo-batch-actions, .todo-view-switch) {
+  display: none !important;
+}
+#todo-center[data-todo-view='insights'] #todo-list {
+  display: block;
+  padding-top: 16px;
+}
+.ia-view,
+#mail-action-bubble {
+  color: var(--desk-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ia-view {
+  font-size: var(--todo-body);
+  line-height: 1.5;
+}
+.ia-toolbar,
+.ia-controls,
+.ia-bubble-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ia-toolbar,
+.ia-bubble-head {
+  justify-content: space-between;
+}
+.ia-view small,
+.ia-empty {
+  color: var(--desk-muted);
+  font-size: 12px;
+}
+.ia-empty {
+  text-align: center;
+  padding: 30px 12px;
+}
+.ia-view h3 {
+  margin: 0;
+  font-size: var(--todo-title);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--desk-ink);
+}
+.ia-view p,
+#mail-action-bubble p {
+  margin: 5px 0;
+  white-space: pre-wrap;
+}
+.ia-warn {
+  color: var(--todo-alert);
+}
+.ia-bubble-head b {
+  color: var(--desk-accent);
+}
+.ia-versions > *,
+#mail-action-bubble .ia-controls {
+  margin: 9px 0 2px;
+}
+html[data-theme] body :is(.ia-view, #mail-action-bubble) :is(button, select, input[type='time']) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--desk-line);
+  border-radius: 9px;
+  background: var(--desk-surface);
+  color: var(--desk-ink);
+  font: inherit;
+  line-height: 1.4;
+}
+html[data-theme] body #mail-action-bubble button.ia-primary {
+  background: var(--desk-accent);
+  color: white;
+  border-color: transparent;
+  font-weight: 600;
+}
+html[data-theme='dark'] body #mail-action-bubble button.ia-primary {
+  color: var(--desk-surface);
+}
+html[data-theme] body #mail-action-bubble button:hover {
+  box-shadow: inset 0 0 0 1px var(--desk-accent);
+}
+
+html[data-theme] body #todo-center .ia-view button,
+#todo-center .ia-view summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  padding: 4px 9px;
+  font-size: var(--todo-action);
+  min-height: 32px;
+  border: 0;
+  box-shadow: none;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+html[data-theme] body #todo-center .ia-view button:hover,
+#todo-center .ia-view summary:hover,
+#todo-center .ia-extra[open] > summary {
+  background: var(--desk-hover);
+  color: var(--todo-emphasis);
+}
+html[data-theme] body #todo-center .ia-view button.ia-primary {
+  background: var(--desk-selected);
+  color: var(--todo-emphasis);
+  font-weight: 600;
+  padding: 4px 14px;
+}
+html[data-theme] body #todo-center .ia-view button.ia-primary:hover {
+  background: color-mix(in srgb, var(--desk-selected) 85%, var(--desk-accent));
+}
+#todo-center .ia-view svg {
+  width: 18px;
+  height: 18px;
+}
+.ia-view :is(button, summary):focus-visible {
+  outline: 2px solid var(--desk-accent);
+  outline-offset: 1px;
+}
+.ia-toolbar {
+  margin-bottom: 6px;
+}
+.ia-toolbar h3 {
+  font-size: var(--todo-section);
+}
+.ia-toolbar .ia-controls {
+  gap: 10px;
+}
+html[data-theme] body #todo-center .ia-toolbar button {
+  border: 1px solid color-mix(in srgb, var(--desk-muted) 26%, transparent);
+  padding: 5px 11px;
+}
+
+/* A single item opens directly. Multiple entries expand in place. */
+.ia-plan {
+  background: color-mix(in srgb, var(--desk-selected) 64%, var(--todo-paper));
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+html[data-theme] body #todo-center .ia-plan button,
+#todo-center .ia-plan summary {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 42px;
+  font-size: var(--todo-body);
+  gap: 16px;
+  padding: 9px 16px;
+}
+.ia-plan strong {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--todo-emphasis);
+  font-weight: 600;
+}
+.ia-plan strong::after {
+  content: '';
+  height: 17px;
+  width: 1px;
+  background: color-mix(in srgb, var(--desk-accent) 27%, transparent);
+  margin: 0 8px;
+}
+#todo-center .ia-plan strong svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.9;
+}
+.ia-plan time {
+  font-variant-numeric: tabular-nums;
+}
+.ia-plan-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ia-plan-title::before {
+  display: inline-block;
+  content: '';
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  margin-right: 11px;
+}
+.ia-plan b {
+  color: var(--todo-alert);
+}
+.ia-plan[open] summary > svg {
+  transform: rotate(90deg);
+  margin-left: auto;
+}
+.ia-plan[open] summary :is(time, span, b) {
+  display: none;
+}
+.ia-plan[open] strong::after {
+  display: none;
+}
+
+.ia-plan[open] .ia-plan-title {
+  white-space: normal;
+}
+
+/* Flat list with one shared, fading hairline between successive items. */
+.ia-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 0 18px;
+  padding: 12px 3px;
+  align-items: start;
+  --glyph: #1268b5;
+  --tile: #e5f0ff;
+}
+.ia-card[data-kind='parcel'] {
+  --glyph: #a45c00;
+  --tile: #fff4e2;
+}
+.ia-card[data-kind='meeting'] {
+  --glyph: #7051b5;
+  --tile: #f0ebff;
+}
+.ia-card[data-kind='contract']:has(.ia-linked) {
+  --glyph: #08776f;
+  --tile: #d9f5f1;
+}
+.ia-card[data-kind='reply'] {
+  --glyph: #405ec1;
+  --tile: #e9edff;
+}
+.ia-card[data-kind='project'] {
+  --glyph: #087761;
+  --tile: #dcf7ef;
+}
+.ia-card[data-kind='review'] {
+  --glyph: #b34b39;
+  --tile: #ffebe5;
+}
+.ia-icon,
+.ia-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tile);
+  color: var(--glyph);
+}
+html[data-theme='dark'] :is(.ia-icon, .ia-badge) {
+  background: color-mix(in srgb, var(--glyph) 30%, var(--todo-paper));
+  color: color-mix(in srgb, var(--glyph) 36%, white);
+}
+html[data-reward-theme] #todo-center :is(.ia-icon, .ia-badge) {
+  background: var(--desk-selected);
+  color: var(--todo-emphasis);
+}
+html[data-reward-theme='theme_monochrome'] #todo-center .ia-badge:not(.ia-linked) {
+  background: var(--desk-muted-surface);
+  color: var(--desk-ink);
+}
+.ia-icon {
+  grid-row: 1/3;
+  height: 46px;
+  margin-top: 5px;
+  border-radius: 12px;
+}
+#todo-center .ia-icon svg {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.4;
+}
+.ia-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+.ia-heading h3 {
+  font-size: var(--todo-title);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ia-badge {
+  gap: 5px;
+  flex: none;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 1px 10px;
+}
+#todo-center .ia-badge svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.9;
+}
+#todo-center :is([data-kind='contract'] .ia-badge, .ia-linked) {
+  background: color-mix(in srgb, var(--desk-selected) 84%, var(--todo-paper));
+  color: var(--todo-emphasis);
+}
+.ia-sender {
+  display: flex;
+  align-items: center;
+  flex: none;
+  max-width: 38%;
+  margin-left: auto;
+  color: var(--desk-muted);
+  font-size: 12px;
+}
+.ia-sender span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ia-sender time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ia-sender span:not(:empty) + time::before {
+  content: '·';
+  margin: 0 7px;
+}
+.ia-body {
+  min-width: 0;
+}
+.ia-body p {
+  margin: 4px 0;
+}
+.ia-body > .ia-controls {
+  margin-top: 6px;
+  gap: 5px 8px;
+}
+.ia-tracking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.ia-tracking span {
+  user-select: text;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+html[data-theme] body #todo-center .ia-tracking button {
+  min-height: 28px;
+  padding: 4px;
+  color: var(--desk-muted);
+}
+#todo-center .ia-extra summary svg {
+  stroke-width: 3.1;
+  width: 22px;
+}
+.ia-extra[open] {
+  display: contents;
+}
+.ia-extra[open] .ia-controls {
+  flex-basis: 100%;
+  gap: 4px;
+}
+.ia-detail:not(:empty) {
+  background: var(--desk-muted-surface);
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+/* Bubble preferences. Keep the shared time picker's full-width wrapper inside its row. */
+.ia-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.61fr) minmax(330px, 1.12fr);
+  gap: 12px 0;
+  margin-bottom: 18px;
+  padding: 13px 18px 7px;
+  font-size: var(--todo-action);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--desk-muted-surface) 74%, var(--todo-paper));
+}
+.ia-settings > section {
+  min-width: 0;
+  position: relative;
+}
+.ia-settings > section + section {
+  padding-left: 22px;
+}
+.ia-settings > section + section::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(transparent, var(--desk-line) 12%, var(--desk-line) 88%, transparent);
+}
+.ia-settings h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 7px;
+  color: var(--todo-emphasis);
+  font-size: var(--todo-action);
+  line-height: 1.5;
+  font-weight: 600;
+}
+.ia-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-right: 10px;
+}
+.ia-settings > section:first-child .ia-choices {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 0 8px;
+}
+.ia-choice,
+.ia-switch,
+.ia-preference,
+.ia-dependent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ia-preference,
+.ia-choices .ia-choice {
+  min-height: 35px;
+}
+.ia-choice,
+.ia-switch {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 30px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.ia-choice:hover,
+.ia-switch:hover {
+  color: var(--todo-emphasis);
+}
+#todo-center .ia-settings input[type='checkbox'] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  color: var(--todo-paper);
+  background: var(--todo-paper);
+  border: 1.5px solid color-mix(in srgb, var(--desk-muted) 58%, transparent);
+  border-radius: 5px;
+  box-shadow: none;
+}
+#todo-center .ia-settings input[type='checkbox']:checked {
+  background: var(--desk-accent);
+  border-color: transparent;
+}
+.ia-choice input:checked::after {
+  content: '';
+  width: 4px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+#todo-center .ia-settings input[role='switch'] {
+  width: 32px;
+  height: 18px;
+  border: 0;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--desk-muted) 44%, var(--todo-paper));
+}
+.ia-switch input::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--todo-paper);
+  transform: translateX(-7px);
+}
+.ia-switch input:checked::after {
+  transform: translateX(7px);
+}
+.ia-settings input:focus-visible {
+  outline: 2px solid var(--desk-accent);
+  outline-offset: 3px;
+}
+.ia-preference {
+  justify-content: space-between;
+}
+.ia-dependent {
+  color: var(--desk-muted);
+  font-size: 13px;
+  gap: 6px;
+}
+.ia-preference:has(.ia-switch input:not(:checked)) .ia-dependent {
+  display: none;
+}
+html[data-theme] body #todo-center .ia-dependent > :is(.datetime-control, input[type='time']) {
+  width: 88px;
+  flex: none;
+}
+html[data-theme] body #todo-center .ia-dependent .datetime-trigger {
+  min-height: 30px;
+  justify-content: space-between;
+  padding: 4px 9px;
+  gap: 6px;
+  background: var(--todo-paper) !important;
+  border: 0 !important;
+  border-radius: 7px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#todo-center .ia-dependent .datetime-trigger svg {
+  width: 15px;
+  height: 15px;
+  flex-basis: 15px;
+  color: var(--desk-muted);
+}
+.ia-settings-note {
+  grid-column: 1/-1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 7px;
+}
+.ia-settings-note::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--todo-rule);
+}
+html[data-theme] body #todo-center .ia-settings-note button {
+  flex: none;
+  padding-inline: 4px;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--todo-emphasis);
+}
+#todo-center .ia-settings-note button svg {
+  transform: rotate(-90deg);
+  width: 15px;
+  height: 15px;
+}
+@container todo-center-card (min-width:871px) {
+  .ia-settings:lang(en) {
+    font-size: 13px;
+    grid-template-columns: minmax(0, 1fr) 202px minmax(330px, 1.12fr);
+  }
+  .ia-settings:lang(en) > section + section {
+    padding-left: 16px;
+  }
+  .ia-settings:lang(en) > section:first-child .ia-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container todo-center-card (max-width:870px) {
+  .ia-settings {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .ia-settings > .ia-preferences {
+    grid-column: 1/-1;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--desk-line);
+  }
+  .ia-settings > .ia-preferences::before {
+    display: none;
+  }
+}
+@container todo-center-card (max-width:610px) {
+  .ia-settings {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 14px 9px;
+    font-size: 13px;
+  }
+  .ia-settings > section + section {
+    padding: 10px 0 0;
+    border-top: 1px solid var(--desk-line);
+  }
+  .ia-settings > section + section::before {
+    display: none;
+  }
+  .ia-choices,
+  .ia-settings > section:first-child .ia-choices {
+    padding: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 8px;
+  }
+  .ia-preference {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .ia-dependent {
+    margin-left: auto;
+  }
+  .ia-settings-note {
+    align-items: start;
+  }
+}
+@media (forced-colors: active) {
+  #todo-center .ia-settings input[type='checkbox'] {
+    appearance: auto;
+  }
+  .ia-settings input::after {
+    display: none;
+  }
+}
+.ia-detail {
+  grid-column: 2;
+  min-width: 0;
+}
+.ia-detail:not(:empty) {
+  margin-top: 12px;
+}
+.ia-versions label,
+.ia-versions select {
+  display: block;
+  width: 100%;
+}
+.ia-result pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  max-height: 300px;
+  overflow: auto;
+}
+
+.ia-number {
+  display: block;
+  font:
+    600 17px/1.6 ui-monospace,
+    monospace;
+  letter-spacing: 1px;
+  user-select: text;
+}
+#mail-action-bubble:not([hidden]) {
+  position: absolute;
+  right: 0;
+  bottom: 90px;
+  pointer-events: auto;
+  display: block;
+  box-sizing: border-box;
+  width: min(308px, calc(100vw - 28px));
+  padding: 12px 15px 14px;
+  border: 1px solid var(--desk-line);
+  background: var(--desk-surface);
+  border-radius: 18px;
+  box-shadow: 0 8px 28px #15263d21;
+  z-index: 6;
+}
+#mail-action-bubble [data-user-content] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+#mail-action-bubble .ia-bubble-head button {
+  background: none;
+  border: none;
+  font-size: 17px;
+  padding: 1px 7px;
+}
+.mail-assistant:has(#mail-action-bubble:not([hidden])) :is(.companion-caption, .companion-life-bubble) {
+  visibility: hidden;
+}
+
+@container todo-center-card (max-width:760px) {
+  .ia-card {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 0 14px;
+  }
+  .ia-icon {
+    height: 44px;
+    margin-top: 2px;
+    grid-row: 1;
+  }
+  #todo-center .ia-icon svg {
+    width: 27px;
+    height: 27px;
+  }
+  .ia-heading {
+    flex-wrap: wrap;
+    gap: 3px 8px;
+  }
+  .ia-sender {
+    flex: 1 0 100%;
+    max-width: 100%;
+    font-size: 12px;
+  }
+  .ia-body {
+    grid-column: 2;
+  }
+  .ia-view {
+    font-size: 14px;
+  }
+  .ia-body > .ia-controls {
+    gap: 4px;
+  }
+  .ia-plan strong::after {
+    display: none;
+  }
+  html[data-theme] body #todo-center .ia-plan button,
+  #todo-center .ia-plan summary {
+    gap: 10px;
+  }
+}
+@container todo-center-card (max-width:560px) {
+  #todo-center[data-todo-view='insights'] #todo-list {
+    padding-top: 12px;
+  }
+  .ia-plan {
+    margin-bottom: 12px;
+  }
+  html[data-theme] body #todo-center .ia-plan button,
+  #todo-center .ia-plan summary {
+    flex-wrap: wrap;
+    gap: 5px 10px;
+    padding: 10px 12px;
+    position: relative;
+  }
+  .ia-plan strong {
+    gap: 6px;
+  }
+  .ia-plan :is(button, summary) time {
+    margin-right: 14px;
+  }
+  .ia-plan time {
+    font-size: 12px;
+    color: var(--desk-muted);
+  }
+  .ia-plan-title {
+    flex-basis: 100%;
+    padding-right: 18px;
+  }
+  .ia-plan-title::before {
+    width: 12px;
+    height: 12px;
+    margin: 0 9px 0 3px;
+  }
+  .ia-plan :is(button, summary) > svg {
+    position: absolute;
+    right: 8px;
+    top: calc(50% - 9px);
+  }
+  .ia-toolbar {
+    gap: 4px;
+    margin-bottom: 0;
+  }
+  .ia-toolbar .ia-controls {
+    gap: 3px;
+  }
+  html[data-theme] body #todo-center .ia-toolbar button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 5px 6px;
+  }
+  .ia-card {
+    padding: 12px 0;
+    gap: 6px 10px;
+    grid-template-columns: 42px minmax(0, 1fr);
+  }
+  .ia-icon {
+    height: 42px;
+  }
+  .ia-badge {
+    padding: 1px 7px;
+    font-size: 11px;
+  }
+  .ia-body,
+  .ia-detail {
+    grid-column: 1/-1;
+  }
+  .ia-detail:not(:empty) {
+    padding: 10px;
+  }
+  html[data-theme] body #todo-center .ia-view .ia-card button,
+  #todo-center .ia-extra summary {
+    min-height: 38px;
+    padding: 5px 7px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  #todo-center .ia-view :is(.ia-controls, .ia-tracking) svg {
+    width: 16px;
+    height: 16px;
+  }
+}

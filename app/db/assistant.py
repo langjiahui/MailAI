@@ -117,6 +117,7 @@ def delete_assistant_conversation(conversation_id: int) -> bool:
 
 
 def get_assistant_messages(conversation_id: int):
+    from ..llm.output import has_tool_markup, visible_text
     with conn() as c:
         rows = [dict(r) for r in c.execute(
             "SELECT * FROM assistant_messages WHERE conversation_id=? ORDER BY id", (conversation_id,)
@@ -128,6 +129,8 @@ def get_assistant_messages(conversation_id: int):
         path = f"/api/assistant/images/{image['id']}"
         by_message.setdefault(image['message_id'], []).append({'url': path, 'thumbnail_url': path + '?thumbnail=true'})
     for row in rows:
+        if row["role"] == "assistant" and has_tool_markup(row["content"]):
+            row["content"] = visible_text(row["content"]).strip() or "这次查证未生成有效答复，请重新提问。"
         row['images'] = by_message.get(row['id'], [])
         try:
             row["sources"] = json.loads(row.get("sources") or "[]")

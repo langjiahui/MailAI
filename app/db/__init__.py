@@ -83,6 +83,7 @@ from .drafts import (
     create_sent_message,
     finish_sent_message,
     list_sent_messages,
+    synced_sent_ids,
     get_sent_message,
     get_sent_attachment,
 )

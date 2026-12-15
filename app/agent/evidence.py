@@ -63,6 +63,27 @@ def safe_result(value, budget):
     return encode(data)
 
 
+def _resolve_sent_page(c, rows):
+    """Keep local deduplication/order, but expose the readable IMAP id when unambiguous."""
+    local = {r["id"]: r for r in rows if r["kind"] == "sent"}
+    if not local:
+        return
+    for record_id, email_id in db.synced_sent_ids(c, list(local)).items():
+        local.pop(record_id).update(kind="email", id=email_id)
+    # Never put attachments_json (which contains the file bytes) into tool results.
+    for record_id, item in local.items():
+        files = c.execute("""
+            SELECT a.key, coalesce(json_extract(a.value,'$.filename'),json_extract(a.value,'$.name'),'附件'),
+                   count(*) OVER ()
+            FROM sent_messages s, json_each(CASE WHEN json_valid(s.attachments_json)
+                THEN s.attachments_json ELSE '[]' END) a
+            WHERE s.id=? AND a.type='object' AND typeof(a.key)='integer' ORDER BY a.key LIMIT 12
+        """, (record_id,)).fetchall()
+        count = files[0][2] if files else 0
+        item.update(attachments=[dict(index=i, name=str(name)[:120]) for i, name, _ in files],
+                    attachment_count=count, attachments_truncated=count > len(files))
+
+
 def query(criteria, scope, *, group=None, limit=12, offset=0):
     """Share advanced search predicates and local/IMAP deduplication without workflow writes."""
     parts, params = [], []
@@ -119,11 +140,13 @@ def query(criteria, scope, *, group=None, limit=12, offset=0):
             f"""SELECT * FROM ({sql}) ORDER BY {local_timestamp("stamp")} DESC,id DESC,kind LIMIT ? OFFSET ?""",
             [*params, limit, offset],
         ).fetchall()
+        emails = [dict(r) for r in rows]
+        _resolve_sent_page(c, emails)
         return dict(
             total_matches=total,
             returned=len(rows),
             has_more=offset + len(rows) < total,
-            emails=[dict(r) for r in rows],
+            emails=emails,
         )
 
 

@@ -14,7 +14,7 @@ import certifi
 from .. import config
 from .providers import completion_url, adapt_body
 from . import usage
-from .output import content_text, visible_text, VisibleTextStream
+from .output import content_text, has_tool_markup, visible_text, VisibleTextStream
 
 log = logging.getLogger(__name__)
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -80,8 +80,7 @@ class ToolCallingUnsupportedError(RuntimeError):
 
 def outbound_messages(messages):
     """Mask textual fields on both streaming and non-streaming transports."""
-    if not config.REDACT_BEFORE_LLM:
-        return messages
+    from ..verification_codes import mask
     from ..parser import redact
 
     def clean(value):
@@ -91,7 +90,7 @@ def outbound_messages(messages):
             return {k: v if k in ('tool_call_id', 'id', 'image_url', 'file_data') else clean(v)
                     for k, v in value.items()}
         if isinstance(value, str):
-            return redact(value)
+            return redact(mask(value))
         return value
     return clean(messages)
 
@@ -168,6 +167,8 @@ def chat_completion(messages: list[dict[str, Any]], *, response_format: dict | N
                     continue
                 message = choice.get('message') or {}
                 if isinstance(message, dict) and message.get('content') is not None:
+                    if has_tool_markup(message['content']):
+                        message['tool_markup'] = True
                     message['content'] = visible_text(message['content'])
         return result
     except json.JSONDecodeError:
@@ -373,6 +374,8 @@ def chat_completion_tools_stream(
 
     assembled_calls = [tool_acc[i] for i in sorted(tool_acc)]
     msg: dict[str, Any] = {"content": "".join(text_parts)}
+    if visible.tool_markup:
+        msg["tool_markup"] = True
     if assembled_calls:
         msg["tool_calls"] = assembled_calls
     yield "result", {"choices": [{"message": msg}]}
