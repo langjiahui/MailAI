@@ -71,6 +71,8 @@
     return `<span class="skill-tile skill-${esc(key)}">${icon(key)}</span>`;
   };
   const skillText=(s,key)=>s.base==='workiq'?mailaiText(s[key]):s[key];
+  const curated=name=>catalog.find(s=>s.name===name)||community.find(s=>s.name===name);
+  const hasUpdate=(s,source)=>s&&source&&s.base===source.base&&s.digest!==source.digest;
   const examples=s=>s.examples?.length?s.examples.map(t=>mailaiText(t)):s.base==='native'?[mailaiText('帮我生成上周的营销周报'),mailaiText('上周还有谁没交周报？')]:
     [mailaiTemplate`用「${s.title}」分析本周邮件`,mailaiTemplate`用「${s.title}」整理上周邮件`];
   const switchFor=s=>`<button type="button" role="switch" class="skill-switch" aria-checked="${s.enabled}" aria-label="${esc(skillText(s,'title'))}" data-skill="toggle" data-value="${esc(s.name)}"><span></span></button>`;
@@ -88,12 +90,16 @@
   };
   function row(s,i){
     const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small>${badges(s)}</span>`;
+    const update=hasUpdate(s,curated(s.name));
+    const fileUpdate=update?mailaiText('从文件更新'):mailaiText('更新技能');
     return `<div class="skill-row">
       ${action('manage',title,s.name,'skill-info')}${switchFor(s)}
       <div class="skill-more">
         <button type="button" data-skill="menu" aria-expanded="false" aria-controls="skill-menu-${i}" aria-label="${esc(mailaiText('更多操作')+' · '+skillText(s,'title'))}">${icon('more')}</button>
         <div class="skill-menu" id="skill-menu-${i}" hidden>
-          ${s.base==='workiq'?button('manage',mailaiText('技能详情'),s.name):button('update',mailaiText('更新技能'),s.name)}
+          ${update?button('curated-update',mailaiText('更新技能'),s.name):''}
+          ${s.base==='workiq'?button('manage',mailaiText('技能详情'),s.name):button('update',fileUpdate,s.name)}
+          ${['workiq','native'].includes(s.base)?'':button('update-folder',mailaiText('从文件夹更新'),s.name)}
           ${button('remove',mailaiText('卸载技能'),s.name)}
         </div>
       </div></div>`;
@@ -109,7 +115,7 @@
     return `<div class="skill-caption">${tile(s)}<div><h2>${esc(skillText(s,'title'))}</h2><small>${esc(labels()[s.base])} · v${esc(s.version)}</small></div>${installed?switchFor(s):''}</div>
       <p class="skill-desc">${esc(skillText(s,'description')||s.keyword||s.name)}</p>`;
   }
-  function details(s,installed=false){
+  function details(s,installed=false,updating=false){
     const fact=(k,v)=>`<div class="skill-fact"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
     const general=s.base==='instruction';
     const native=s.base==='native',clean=s.base==='cleanup',local=s.base==='workiq';
@@ -134,7 +140,7 @@
               <button type="button" role="switch" class="skill-switch" aria-checked="${Boolean(s.allow_network)}" aria-label="${esc(mailaiText('允许脚本联网'))}" data-skill="toggle-network" data-value="${esc(s.name)}"><span></span></button>
             </div>
             <small>${esc(s.allow_scripts?mailaiText('已授权：小邮可按技能说明运行上述脚本并输出下载文件。'):mailaiText('未授权：调用脚本时会在对话中弹出确认卡，由你逐次决定是否运行。'))} ${esc(s.allow_network?mailaiText('当前已放行联网。'):mailaiText('默认断网隔离。'))}</small>`
-          : `<label class="skill-check"><input type="checkbox" data-skill-allow-scripts ${s.community?'checked':''}> ${esc(mailaiText('我信任此技能来源，允许运行上述脚本'))}</label>`}
+          : `<label class="skill-check"><input type="checkbox" data-skill-allow-scripts ${s.community&&!updating?'checked':''}> ${esc(mailaiText('我信任此技能来源，允许运行上述脚本'))}</label>`}
       </section>`:''}
       ${Object.keys(s.resources||{}).length?`<details><summary>${esc(mailaiText('配套资料'))} · ${Object.keys(s.resources).length}</summary>${Object.keys(s.resources).map(k=>`<small>${esc(k)}</small>`).join('')}</details>`:''}
       ${s.keyword?fact(mailaiText('邮件主题包含'),s.keyword):''}
@@ -143,16 +149,16 @@
       <details><summary>${esc(mailaiText('版本与文件信息'))}</summary><small>${esc(s.name)} · SHA-256 ${esc(s.digest)}</small></details>`;
   }
   function suggestions(){
-    const renderRows=(items,isCommunity=false)=>items.map(s=>{
+    const renderRows=items=>items.map(s=>{
       const active=list.find(item=>item.name===s.name);
       const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small></span>`;
-      const mismatch=isCommunity?active?.base!=='instruction':active?.base!=='workiq';
-      const state=mismatch?mailaiText('名称已占用'):active.enabled?mailaiText('已安装'):mailaiText('已停用');
+      const state=active?.base!==s.base?mailaiText('名称已占用'):active.enabled?mailaiText('已安装'):mailaiText('已停用');
       return `<div class="skill-row">${action('inspect',title,s.name,'skill-info')}
-        ${active?action('manage',esc(state),s.name,'skill-installed'):action('get',esc(mailaiText('安装')),s.name,'skill-get')}</div>`;
+        ${hasUpdate(active,s)?action('curated-update',esc(mailaiText('更新技能')),s.name,'skill-get'):
+          active?action('manage',esc(state),s.name,'skill-installed'):action('get',esc(mailaiText('安装')),s.name,'skill-get')}</div>`;
     }).join('');
     const rows=renderRows(catalog,false);
-    const commRows=renderRows(community,true);
+    const commRows=renderRows(community);
     return `<div class="skill-curated">
       <small>${esc(mailaiText('GitHub 精选 · Microsoft Work IQ'))}</small>
       <p>${esc(mailaiText('小邮适配版，仅在本机读取当前收件箱。点击安装后启用，不会自动运行。'))}</p>
@@ -169,7 +175,8 @@
   function inspect(s){
     if(!s)return;
     const active=list.find(item=>item.name===s.name);
-    if(active && (active.base==='workiq' || (s.community && active.base==='instruction')))return manage(active,'discover');
+    if(hasUpdate(active,s))return confirmInstall(s,active,{source:s},'discover');
+    if(active?.base===s.base)return manage(active,'discover');
     shell('',`${details(s)}<h3>${esc(mailaiText('试着这样问'))}</h3>
       ${examples(s).map(t=>`<p class="skill-sample">${esc(t)}</p>`).join('')}
       <footer>${active?esc(mailaiText('名称已占用')):button('get',mailaiText('安装并启用'),s.name,true)}</footer>`,'discover');
@@ -255,10 +262,13 @@
     if(target&&target.name!==info.name)throw Error(mailaiText('文件中的技能标识不匹配，请选择同一技能的新版本'));
     const old=list.find(s=>s.name===info.name);
     if(old?.digest===info.digest)throw Error(mailaiText('已经安装相同内容的技能'));
-    pending={file,folder,info,previous:old?.digest||''};
-    shell(old?mailaiText('更新技能'):mailaiText('确认导入'),`${details(info)}
-      ${old?`<p class="skill-note">${esc(old.title)} · v${esc(old.version)} → v${esc(info.version)}<br>${esc(mailaiText('更新会保留启用状态，停止当前分析并暂停关联任务。'))}</p>`:''}
-      <footer>${button('home',mailaiText('取消'))}${button('install',old?mailaiText('确认更新'):mailaiText('导入并启用'),'',true)}</footer>`);
+    confirmInstall(info,old,{file,folder});
+  }
+  function confirmInstall(info,old,payload,back='home'){
+    pending={...payload,info,previous:old?.digest||''};
+    shell(old?mailaiText('更新技能'):mailaiText('确认导入'),`${details(info,false,Boolean(old))}
+      ${old?`<p class="skill-note">${esc(skillText(old,'title'))} · v${esc(old.version)} → v${esc(info.version)}<br>${esc(mailaiText('更新会保留启用状态，停止当前分析并暂停关联任务。'))}</p>`:''}
+      <footer>${button(back,mailaiText('取消'))}${button('install',old?mailaiText('确认更新'):mailaiText('导入并启用'),'',true)}</footer>`,back);
   }
   async function runs(id='',showAll=false){
     history=await request('/runs?name='+encodeURIComponent(current.name));
@@ -342,18 +352,23 @@
       return;
     }
     hideMenu();
-    if(a==='import'||a==='folder'||a==='update'){
+    if(['import','folder','update','update-folder'].includes(a)){
       const file=document.createElement('input'),t=ticket;
-      const target=a==='update'?list.find(s=>s.name===v):null;
-      file.type='file';if(a==='folder')file.webkitdirectory=true;else file.accept='.zip,.json,.md';
-      file.onchange=()=>{if(valid(t))run(()=>preview(file.files,target,a==='folder'));};
+      const target=v?list.find(s=>s.name===v):null;
+      const folder=a==='folder'||a==='update-folder';
+      file.type='file';if(folder)file.webkitdirectory=true;else file.accept='.zip,.json,.md';
+      file.onchange=()=>{if(valid(t))run(()=>preview(file.files,target,folder));};
       file.click();return;
     }
     run(async t=>{
       if(a==='home')return home();
       if(a==='refresh'){await home();if(list.length)discover();return;}
       if(a==='discover')return list.length?discover():library();
-      if(a==='inspect')return inspect(catalog.find(s=>s.name===v)||community.find(s=>s.name===v));
+      if(a==='inspect')return inspect(curated(v));
+      if(a==='curated-update'){
+        const source=curated(v),old=list.find(s=>s.name===v);
+        if(hasUpdate(old,source))return confirmInstall(source,old,{source},el.closest('.skill-curated')?'discover':'home');
+      }
       if(a==='get'){
         const commSource=community.find(s=>s.name===v);
         const source=commSource||catalog.find(s=>s.name===v);
@@ -396,8 +411,14 @@
         return manage(s,panel.querySelector('.skill-back')?.dataset.skill||'home');
       }
       if(a==='install'){
-        const allow=panel.querySelector('[data-skill-allow-scripts]')?.checked?'&allow_scripts=true':'';
-        await request('/import?digest='+pending.info.digest+'&previous='+pending.previous+(pending.folder?'&folder=true':'')+allow,pending.file);
+        const {source,info,previous,folder,file}=pending;
+        const allow=Boolean(panel.querySelector('[data-skill-allow-scripts]')?.checked);
+        if(source){
+          await request((source.community?'/community/':'/catalog/')+encodeURIComponent(info.name),
+            {digest:info.digest,previous,allow_scripts:allow});
+        }else{
+          await request('/import?digest='+info.digest+'&previous='+previous+(folder?'&folder=true':'')+(allow?'&allow_scripts=true':''),file);
+        }
         window.mailaiSkillPicker?.disabled(pending.info.name);
         window.reloadSecretaryWatches?.();return home();
       }

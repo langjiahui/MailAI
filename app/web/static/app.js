@@ -934,6 +934,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   const searchMode = !options.skill && !images.length && !attachments.length && Boolean(options.searchMode || (assistantSearchMode && !explicitIds?.length && document.getElementById('assistant-scope').value === 'account'));
   if(attachments.length)explicitIds=[...new Set(attachments.map(r=>r.email_id))];
   let mode = document.getElementById('assistant-scope').value;
+  const selectedEmailId = assistantReadingEmailId();
   if (searchMode) {
     explicitIds = null; assistantPinnedScope = null;
     mode = document.getElementById('assistant-scope').value = 'account';
@@ -962,7 +963,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     assistantPinnedScope = [selectedEmailId];
     emailIds = [...assistantPinnedScope];
   } else if (!emailIds && mode === 'filtered') {
-    emailIds = [...document.querySelectorAll('#email-list .email-item')].filter(node => !node.dataset.accountId || node.dataset.accountId === account?.id).map(node => Number(node.dataset.id));
+    emailIds = [...document.querySelectorAll('#email-list .email-item')].filter(node => !node.dataset.accountId || node.dataset.accountId === account?.id).map(node => assistantReadingEmailId(node.dataset.id)).filter(Boolean);
   }
   if(images.length && !emailIds) emailIds=[];
   let inlineImageCount = 0;
@@ -1201,6 +1202,7 @@ async function loadAssistantAlerts() {
     const accountId = activeMailAccount()?.id;
     const data = await api('/api/assistant/alerts', {accountId});
     if (revision !== assistantAlertRevision || accountId !== activeMailAccount()?.id) return;
+    globalThis.todoInsights?.arrival(accountId, data.latest_mail_id);
     assistantAlerts = data; if (!assistantController) setAssistantState(assistantNotificationState(data));
     reconcileAssistantRiskAnalysis(data.pending_risk_ids);
     const previousMail = assistantMailNoticeCursor.get(accountId);
@@ -4052,6 +4054,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
   readingLoadController?.abort();
   readingLoadController = null;
   selectedEmailId = id;
+  selectedEmailAccountId = '';
   selectedEmailDetail = null;
   syncSelectedEmailVisual(id);
   const readingPane = document.querySelector('.reading-pane');
@@ -4117,7 +4120,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
   const date = row.sent_at || row.updated_at || row.created_at;
   const subject = `<h1>${esc(String(row.subject ?? '').trim() || mailaiText('（无主题）'))}</h1>`;
   const meta = `<dl class="special-mail-meta">${recipientMeta}<div class="special-mail-meta-row"><dt data-i18n="read.timeShort">时间</dt><dd class="special-mail-date">${esc(fmtDate(date))}</dd></div></dl>`;
-  pane.innerHTML = `<div class="special-mail-detail" data-mailbox="${kind}">
+  pane.innerHTML = `<div class="special-mail-detail" data-mailbox="${kind}" data-receipt-id="${esc(String(id))}" data-assistant-email-id="${Number(row.assistant_email_id) || ''}">
     <header class="special-mail-header">
       <div class="special-mail-toolbar">
         <span class="eyebrow">${esc(originLabel())}</span>
@@ -5371,6 +5374,7 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     document.getElementById('assistant-retry').classList.add('hidden');
     mailaiBindUI(document.getElementById('assistant-scope-note'), "textContent", () => (account.user + mailaiText(' · 全部已同步邮件')));
     assistantHistory = []; assistantConversationId = null; assistantHistoryLoaded = false; assistantAlertContextIds = [];
+    globalThis.todoInsights?.reset();
     assistantAlerts = null; assistantNoticeKey = ''; assistantScopeKey = ''; assistantSearchMode = false;
     ++assistantAlertRevision;
     setAssistantState('calm');
@@ -8442,9 +8446,9 @@ function renderTodoFollowups(host) {
       const formattedAt = fmtDate(row.at);
       const timeLabel = row.due ? mailaiTemplate`跟进到期 · ${formattedAt}` : mailaiTemplate`计划跟进 · ${formattedAt}`;
       return `<article class="todo-followup-item ${statusClass}" data-followup-sent-id="${row.sent_id}">
-        <span class="todo-followup-badge ${statusClass}">${esc(statusLabel)}</span>
+        <span class="todo-symbol">${todoIcon(scheduled ? 'sent' : row.state === 'replied' ? 'reply' : 'check')}</span>
         <div class="todo-followup-main">
-          <button type="button" class="todo-followup-subject" data-followup-open="${row.sent_id}" data-user-content>${esc(row.subject || mailaiText('无主题'))}</button>
+          <div class="todo-followup-heading"><button type="button" class="todo-followup-subject" data-followup-open="${row.sent_id}" data-user-content>${esc(row.subject || mailaiText('无主题'))}</button><span class="todo-followup-badge ${statusClass}">${esc(statusLabel)}</span></div>
           <div class="todo-time-meta">
             <span class="todo-time-chip">${esc(ageLabel)}</span>
             ${scheduled ? `<span class="todo-time-chip ${row.due ? 'overdue' : ''}">${esc(timeLabel)}</span>` : ''}
@@ -8453,8 +8457,8 @@ function renderTodoFollowups(host) {
           ${row.snippet ? `<p class="todo-followup-snippet" data-user-content>${esc(row.snippet)}</p>` : ''}
         </div>
         <div class="todo-followup-actions">
-          ${scheduled ? `<button type="button" class="todo-followup-ai-btn" data-followup-ai-draft="${row.sent_id}">${esc(mailaiText('AI 催办'))}</button>
-          <details class="todo-followup-reschedule"><summary>${esc(mailaiText('改期'))}</summary><div>
+          ${scheduled ? `<button type="button" class="todo-followup-ai-btn" data-followup-ai-draft="${row.sent_id}">${todoIcon('draft')}${esc(mailaiText('AI 催办'))}</button>
+          <details class="todo-followup-reschedule"><summary>${todoIcon('calendar')}${esc(mailaiText('改期'))}</summary><div>
             <button type="button" data-followup-preset="1d" data-sent-id="${row.sent_id}">${esc(mailaiText('明天 9 点'))}</button>
             <button type="button" data-followup-preset="3d" data-sent-id="${row.sent_id}">${esc(mailaiText('3 天后'))}</button>
             <div class="todo-followup-custom-time"><input type="datetime-local" value="${esc(String(row.at || '').slice(0, 16))}" aria-label="新的跟进时间" data-i18n-aria="ui.6da097eb22f3"><button type="button" data-followup-save-time="${row.sent_id}">${esc(mailaiText('保存'))}</button></div>
@@ -8493,6 +8497,10 @@ function renderTodoCenter() {
   if (todoCenterLoading) return;
   const host = document.getElementById('todo-list');
   const activeView = window.mailaiTodoCurrentView?.() || 'all';
+  if (activeView === 'reminders') {
+    document.getElementById('todo-center-summary').textContent = document.querySelector('#task-notices header small').textContent;
+    return;
+  }
   const showDone = document.getElementById('todo-show-done').checked;
   const now = localDateKey();
   const allOpen = todoCenterRows.filter(item => item.status !== 'done');
@@ -8516,8 +8524,9 @@ function renderTodoCenter() {
       : mailaiTemplate`${activeFollowups.length} 封跟进中`;
     document.getElementById('todo-center-summary').textContent = mailaiTemplate`${baseSummary} · ${fSuffix}`;
   }
-  if (activeView === 'followups') {
-    renderTodoFollowups(host);
+  if (activeView === 'insights' || activeView === 'followups') {
+    if (activeView === 'insights') globalThis.todoInsights?.render(host);
+    else renderTodoFollowups(host);
     updateTodoBatchToolbar([]);
     window.mailaiTodoCounts?.();
     return;
@@ -8659,6 +8668,7 @@ async function loadTodoCenter() {
     if (revision !== todoCenterRevision) return;
     todoCenterLoading = false;
     todoCenterRows = rows;
+    globalThis.todoInsights?.load(accountId);
     todoFollowupRows = Array.isArray(followups) ? followups : [];
     window.mailaiFollowupRows = todoFollowupRows;
     globalThis.MailAIState?.set('todos', {count:rows.length, loading:false, accountId:accountId || ''});

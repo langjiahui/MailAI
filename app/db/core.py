@@ -114,6 +114,12 @@ CREATE TABLE IF NOT EXISTS trash_notice_ack (
     acknowledged_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_seen_sync_jobs_due ON seen_sync_jobs(due_at);
+CREATE TABLE IF NOT EXISTS mail_action_decisions (
+    action_key TEXT PRIMARY KEY,
+    email_id INTEGER NOT NULL REFERENCES emails(id) ON DELETE CASCADE,
+    state TEXT NOT NULL,
+    until_at TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS todos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email_id INTEGER REFERENCES emails(id),

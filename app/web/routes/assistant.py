@@ -238,6 +238,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                     harness_events = assistant_harness.run_stream(
                         payload.question, payload.history,
                         open_email_id=payload.open_email_id, email_ids=payload.email_ids,
+                        include_files=payload.include_mail_attachments,
                         excluded={mail_context["email_id"]:mail_context["excluded"]} if mail_context else {},
                     )
                     first_event = next(harness_events)

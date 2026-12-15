@@ -1610,6 +1610,87 @@ if (typeof document !== 'undefined') {
 /* ---- i18n-catalog.js ---- */
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
+  "todoInsights.mailAlerts": ["邮件动态", "Mail activity"],
+  "todoInsights.scheduleAlerts": ["日程与跟进", "Schedule & follow-ups"],
+  "todoInsights.timings": ["时间与隐私", "Time & privacy"],
+  "todoInsights.planTime": ["今日安排提醒时间", "Daily plan time"],
+  "todoInsights.quietStart": ["免打扰开始时间", "Quiet hours start"],
+  "todoInsights.quietEnd": ["免打扰结束时间", "Quiet hours end"],
+  "todoInsights.suggestions": ["待处理建议", "Suggested actions"],
+  "todoInsights.tracking": ["运单号", "Tracking number"],
+  "todoInsights.70": ["已确认处理", "Handled"],
+
+  "todoInsights.65": ["确认时间并加入日程", "Review time and schedule"],
+  "todoInsights.66": ["签收并完成待办", "Mark received and complete task"],
+  "todoInsights.67": ["完成关联待办", "Complete linked task"],
+  "todoInsights.68": ["确认完成这项待办？", "Complete this task?"],
+  "todoInsights.69": ["已完成关联待办", "Linked task completed"],
+
+  "todoInsights.1": ["合同确认", "Contract review"],
+  "todoInsights.2": ["进度反馈", "Progress update"],
+  "todoInsights.3": ["项目回信待核实", "Verify project reply"],
+  "todoInsights.4": ["快递通知", "Delivery"],
+  "todoInsights.5": ["验证码", "Verification code"],
+  "todoInsights.6": ["到期催办", "Follow-up due"],
+  "todoInsights.7": ["会前 15 分钟", "15 min before meetings"],
+  "todoInsights.8": ["待办即将到期", "Upcoming deadlines"],
+  "todoInsights.9": ["隐藏验证码数字", "Mask codes"],
+  "todoInsights.10": ["免打扰", "Quiet hours"],
+  "todoInsights.11": ["按邮箱自动保存。小邮在窗口可见时提醒，免打扰对所有上述气泡生效。", "Saved per account. These notices appear in the visible app and respect quiet hours."],
+  "todoInsights.12": ["时间冲突", "Conflict"],
+  "todoInsights.13": ["接受", "Accept"],
+  "todoInsights.14": ["暂定", "Tentative"],
+  "todoInsights.15": ["复制单号", "Copy number"],
+  "todoInsights.16": ["查询物流", "Track parcel"],
+  "todoInsights.17": ["条款与版本对比", "Terms and versions"],
+  "todoInsights.18": ["起草催办", "Draft follow-up"],
+  "todoInsights.19": ["小邮拟回复", "Draft with AI"],
+  "todoInsights.20": ["查看日程", "Calendar"],
+  "todoInsights.21": ["管理待办", "Manage task"],
+  "todoInsights.22": ["加入待办", "Add task"],
+  "todoInsights.23": ["1 小时后提醒", "Remind in 1 hour"],
+  "todoInsights.24": ["无需回复", "No reply needed"],
+  "todoInsights.25": ["已签收", "Received"],
+  "todoInsights.26": ["收起建议", "Dismiss suggestion"],
+  "todoInsights.27": ["恢复提醒", "Restore"],
+  "todoInsights.28": ["相关来信", "Related messages"],
+  "todoInsights.29": ["已回复，仍需核实", "Replied · verify outcome"],
+  "todoInsights.30": ["已关联待办", "Linked task"],
+  "todoInsights.31": ["待办已完成", "Task completed"],
+  "todoInsights.32": ["选择后打开回执草稿，发送成功才记录回复。", "Choose to review an RSVP draft. Only sent responses count."],
+  "todoInsights.33": ["小邮根据本邮箱的邮件与日程整理。收起建议不会完成待办。", "Based on this account’s mail and calendar. Dismissing a suggestion keeps tasks open."],
+  "todoInsights.34": ["返回待处理", "Back to pending"],
+  "todoInsights.35": ["稍后与已收起", "Deferred and dismissed"],
+  "todoInsights.36": ["收起设置", "Hide settings"],
+  "todoInsights.37": ["气泡设置", "Bubble settings"],
+  "todoInsights.38": ["暂无相关事项", "No matching items"],
+  "todoInsights.39": ["正在整理本地邮件与日程…", "Reading local mail and calendar…"],
+  "todoInsights.40": ["查看近 30 天最多 400 封来信、已跟踪事项及未来 60 天日程。", "Up to 400 messages from the past 30 days, tracked items and the next 60 days of events."],
+  "todoInsights.41": ["邮件正文", "Message body"],
+  "todoInsights.42": ["当前版本", "Current version"],
+  "todoInsights.43": ["选择同一发件人的历史版本", "Choose a prior version from this sender"],
+  "todoInsights.44": ["只看当前条款", "Current terms only"],
+  "todoInsights.45": ["没有可用旧版", "No previous version available"],
+  "todoInsights.46": ["提取并核对", "Extract and review"],
+  "todoInsights.47": ["正在本机读取…", "Reading locally…"],
+  "todoInsights.48": ["关键原文摘录 · 请核对完整文件", "Key excerpts · check the full documents"],
+  "todoInsights.49": ["未匹配到关键条款", "No key terms matched"],
+  "todoInsights.50": ["查看旧版原邮件", "Open previous message"],
+  "todoInsights.51": ["文字差异（− 旧版 / + 新版）", "Text changes (− previous / + current)"],
+  "todoInsights.52": ["已提取文字中未发现差异", "No differences in extracted text"],
+  "todoInsights.53": ["仅展示部分差异", "Partial differences shown"],
+  "todoInsights.54": ["已复制", "Copied"],
+  "todoInsights.55": ["未识别承运商，请到物流官网粘贴单号查询", "Unknown carrier. Paste the copied number on the carrier site."],
+  "todoInsights.56": ["根据往来梳理项目进展、尚未解决的问题和承诺时间，起草回复草稿。未核实的进度不要编造。", "Review progress, outstanding issues and commitments in this thread. Draft a reply without inventing progress."],
+  "todoInsights.57": ["请结合往来起草回复草稿，不替我确认未核实的事项。", "Draft a reply from the thread without making unverified commitments."],
+  "todoInsights.58": ["日程", "Events"],
+  "todoInsights.59": ["待催办", "Due follow-ups"],
+  "todoInsights.60": ["优先查看", "Start with"],
+  "todoInsights.61": ["复制验证码", "Copy code"],
+  "todoInsights.62": ["查看今日安排", "View plan"],
+  "todoInsights.63": ["来源邮件或事项已变化，请刷新后重试", "The source or action changed. Refresh and try again."],
+  "todoInsights.64": ["不支持的操作", "Unsupported action"],
+
   "instruction.13": ["当前模型不支持工具调用。已暂停自动匹配通用技能 5 分钟，可更换模型或直接使用本地技能。", "This model does not support tools. Automatic instruction matching is paused for five minutes. Switch models or use local skills."],
   "instruction.14": ["技能未完成。请检查模型连接后重试。", "Skill interrupted. Check the model connection and retry."],
   "instruction.15": ["请在小邮的「技能」页点击名称查看用途和权限。用右侧开关启用或停用，点「⋯」可更新或卸载。", "Open Skills and click a skill to view its purpose and permissions. Use the switch to enable or disable it, or the menu to update or remove it."],
@@ -1853,6 +1934,8 @@ const MAILAI_UI_COPY = {
   "skillTab.import": ["选择或拖入 SKILL.md、JSON 或 ZIP，最大 8 MB。", "Select or drop a SKILL.md, JSON or supported ZIP file up to 8 MB."],
   "skillTab.one": ["请一次导入一个技能文件", "Import one skill file at a time"],
   "skillTab.update": ["更新技能", "Update skill"],
+  "skillTab.updateFile": ["从文件更新", "Update from file"],
+  "skillTab.updateFolder": ["从文件夹更新", "Update from folder"],
   "skillTab.confirmUpdate": ["确认更新", "Confirm update"],
   "skillTab.target": ["文件中的技能标识不匹配，请选择同一技能的新版本", "The skill ID does not match. Select a new version of the same skill."],
   "skillTab.replace": ["更新会保留启用状态，停止当前分析并暂停关联任务。", "Updating preserves the switch setting, stops current analysis and pauses linked tasks."],
@@ -22257,6 +22340,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   const searchMode = !options.skill && !images.length && !attachments.length && Boolean(options.searchMode || (assistantSearchMode && !explicitIds?.length && document.getElementById('assistant-scope').value === 'account'));
   if(attachments.length)explicitIds=[...new Set(attachments.map(r=>r.email_id))];
   let mode = document.getElementById('assistant-scope').value;
+  const selectedEmailId = assistantReadingEmailId();
   if (searchMode) {
     explicitIds = null; assistantPinnedScope = null;
     mode = document.getElementById('assistant-scope').value = 'account';
@@ -22285,7 +22369,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     assistantPinnedScope = [selectedEmailId];
     emailIds = [...assistantPinnedScope];
   } else if (!emailIds && mode === 'filtered') {
-    emailIds = [...document.querySelectorAll('#email-list .email-item')].filter(node => !node.dataset.accountId || node.dataset.accountId === account?.id).map(node => Number(node.dataset.id));
+    emailIds = [...document.querySelectorAll('#email-list .email-item')].filter(node => !node.dataset.accountId || node.dataset.accountId === account?.id).map(node => assistantReadingEmailId(node.dataset.id)).filter(Boolean);
   }
   if(images.length && !emailIds) emailIds=[];
   let inlineImageCount = 0;
@@ -22524,6 +22608,7 @@ async function loadAssistantAlerts() {
     const accountId = activeMailAccount()?.id;
     const data = await api('/api/assistant/alerts', {accountId});
     if (revision !== assistantAlertRevision || accountId !== activeMailAccount()?.id) return;
+    globalThis.todoInsights?.arrival(accountId, data.latest_mail_id);
     assistantAlerts = data; if (!assistantController) setAssistantState(assistantNotificationState(data));
     reconcileAssistantRiskAnalysis(data.pending_risk_ids);
     const previousMail = assistantMailNoticeCursor.get(accountId);
@@ -25375,6 +25460,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
   readingLoadController?.abort();
   readingLoadController = null;
   selectedEmailId = id;
+  selectedEmailAccountId = '';
   selectedEmailDetail = null;
   syncSelectedEmailVisual(id);
   const readingPane = document.querySelector('.reading-pane');
@@ -25440,7 +25526,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {  const kind = spec
   const date = row.sent_at || row.updated_at || row.created_at;
   const subject = `<h1>${esc(String(row.subject ?? '').trim() || mailaiText('（无主题）'))}</h1>`;
   const meta = `<dl class="special-mail-meta">${recipientMeta}<div class="special-mail-meta-row"><dt data-i18n="read.timeShort">时间</dt><dd class="special-mail-date">${esc(fmtDate(date))}</dd></div></dl>`;
-  pane.innerHTML = `<div class="special-mail-detail" data-mailbox="${kind}">
+  pane.innerHTML = `<div class="special-mail-detail" data-mailbox="${kind}" data-receipt-id="${esc(String(id))}" data-assistant-email-id="${Number(row.assistant_email_id) || ''}">
     <header class="special-mail-header">
       <div class="special-mail-toolbar">
         <span class="eyebrow">${esc(originLabel())}</span>
@@ -26694,6 +26780,7 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     document.getElementById('assistant-retry').classList.add('hidden');
     mailaiBindUI(document.getElementById('assistant-scope-note'), "textContent", () => (account.user + mailaiText(' · 全部已同步邮件')));
     assistantHistory = []; assistantConversationId = null; assistantHistoryLoaded = false; assistantAlertContextIds = [];
+    globalThis.todoInsights?.reset();
     assistantAlerts = null; assistantNoticeKey = ''; assistantScopeKey = ''; assistantSearchMode = false;
     ++assistantAlertRevision;
     setAssistantState('calm');
@@ -29765,9 +29852,9 @@ function renderTodoFollowups(host) {
       const formattedAt = fmtDate(row.at);
       const timeLabel = row.due ? mailaiTemplate`跟进到期 · ${formattedAt}` : mailaiTemplate`计划跟进 · ${formattedAt}`;
       return `<article class="todo-followup-item ${statusClass}" data-followup-sent-id="${row.sent_id}">
-        <span class="todo-followup-badge ${statusClass}">${esc(statusLabel)}</span>
+        <span class="todo-symbol">${todoIcon(scheduled ? 'sent' : row.state === 'replied' ? 'reply' : 'check')}</span>
         <div class="todo-followup-main">
-          <button type="button" class="todo-followup-subject" data-followup-open="${row.sent_id}" data-user-content>${esc(row.subject || mailaiText('无主题'))}</button>
+          <div class="todo-followup-heading"><button type="button" class="todo-followup-subject" data-followup-open="${row.sent_id}" data-user-content>${esc(row.subject || mailaiText('无主题'))}</button><span class="todo-followup-badge ${statusClass}">${esc(statusLabel)}</span></div>
           <div class="todo-time-meta">
             <span class="todo-time-chip">${esc(ageLabel)}</span>
             ${scheduled ? `<span class="todo-time-chip ${row.due ? 'overdue' : ''}">${esc(timeLabel)}</span>` : ''}
@@ -29776,8 +29863,8 @@ function renderTodoFollowups(host) {
           ${row.snippet ? `<p class="todo-followup-snippet" data-user-content>${esc(row.snippet)}</p>` : ''}
         </div>
         <div class="todo-followup-actions">
-          ${scheduled ? `<button type="button" class="todo-followup-ai-btn" data-followup-ai-draft="${row.sent_id}">${esc(mailaiText('AI 催办'))}</button>
-          <details class="todo-followup-reschedule"><summary>${esc(mailaiText('改期'))}</summary><div>
+          ${scheduled ? `<button type="button" class="todo-followup-ai-btn" data-followup-ai-draft="${row.sent_id}">${todoIcon('draft')}${esc(mailaiText('AI 催办'))}</button>
+          <details class="todo-followup-reschedule"><summary>${todoIcon('calendar')}${esc(mailaiText('改期'))}</summary><div>
             <button type="button" data-followup-preset="1d" data-sent-id="${row.sent_id}">${esc(mailaiText('明天 9 点'))}</button>
             <button type="button" data-followup-preset="3d" data-sent-id="${row.sent_id}">${esc(mailaiText('3 天后'))}</button>
             <div class="todo-followup-custom-time"><input type="datetime-local" value="${esc(String(row.at || '').slice(0, 16))}" aria-label="新的跟进时间" data-i18n-aria="ui.6da097eb22f3"><button type="button" data-followup-save-time="${row.sent_id}">${esc(mailaiText('保存'))}</button></div>
@@ -29816,6 +29903,10 @@ function renderTodoCenter() {
   if (todoCenterLoading) return;
   const host = document.getElementById('todo-list');
   const activeView = window.mailaiTodoCurrentView?.() || 'all';
+  if (activeView === 'reminders') {
+    document.getElementById('todo-center-summary').textContent = document.querySelector('#task-notices header small').textContent;
+    return;
+  }
   const showDone = document.getElementById('todo-show-done').checked;
   const now = localDateKey();
   const allOpen = todoCenterRows.filter(item => item.status !== 'done');
@@ -29839,8 +29930,9 @@ function renderTodoCenter() {
       : mailaiTemplate`${activeFollowups.length} 封跟进中`;
     document.getElementById('todo-center-summary').textContent = mailaiTemplate`${baseSummary} · ${fSuffix}`;
   }
-  if (activeView === 'followups') {
-    renderTodoFollowups(host);
+  if (activeView === 'insights' || activeView === 'followups') {
+    if (activeView === 'insights') globalThis.todoInsights?.render(host);
+    else renderTodoFollowups(host);
     updateTodoBatchToolbar([]);
     window.mailaiTodoCounts?.();
     return;
@@ -29982,6 +30074,7 @@ async function loadTodoCenter() {
     if (revision !== todoCenterRevision) return;
     todoCenterLoading = false;
     todoCenterRows = rows;
+    globalThis.todoInsights?.load(accountId);
     todoFollowupRows = Array.isArray(followups) ? followups : [];
     window.mailaiFollowupRows = todoFollowupRows;
     globalThis.MailAIState?.set('todos', {count:rows.length, loading:false, accountId:accountId || ''});
@@ -34176,6 +34269,7 @@ function addReadingActions() {
 
 function updateAssistantScopeControl() {
   const mode = document.getElementById('assistant-scope').value;
+  const selectedEmailId = assistantReadingEmailId();
   const ids = assistantPinnedScope || (mode === 'selected' && selectedEmailId ? [selectedEmailId] : null);
   const scopeLabel = () => {
     let label = mode === 'filtered' ? mailaiText('当前列表 · 本邮箱') : mode === 'selected' ? mailaiText('正在阅读的邮件') : mailaiText('当前邮箱');
@@ -34201,6 +34295,19 @@ function updateAssistantScopeControl() {
     button.disabled = button.dataset.assistantScope === 'selected' && !selectedEmailId && !assistantPinnedScope;
   });
   window.mailaiWorkGuide?.refresh();
+}
+
+// Sent and draft list keys belong to their own tables. Only server copies
+// have an email id suitable for a pinned assistant scope or attachment API.
+function assistantReadingEmailId(id = selectedEmailId) {
+  if (!id) return null;
+  if (!specialMailbox) return Number(id) > 0 ? Number(id) : null;
+  if (Number(id) < 0) return -Number(id);
+  if (specialMailbox !== 'sent') return null;
+  const detail = document.querySelector('#reading-content > .special-mail-detail');
+  if (detail?.dataset?.receiptId === String(id)) return Number(detail.dataset.assistantEmailId) || null;
+  const rows = currentFilter.search && searchResults ? searchResults : sentMessages;
+  return rows.find(row => String(row.id) === String(id))?.assistant_email_id || null;
 }
 
 let assistantListScroll = null;
@@ -34280,6 +34387,7 @@ async function returnToMailFromAssistant() {
 function initializeAssistantPolish() {
   const scope = document.getElementById('assistant-scope');
   scope.onchange = () => {
+    const selectedEmailId = assistantReadingEmailId();
     assistantPinnedScope = scope.value === 'selected' && selectedEmailId ? [selectedEmailId] : null;
     assistantScopeKey = '';
     resetAssistantConversation();
@@ -38220,6 +38328,8 @@ function assistantTableBlock(lines, start, inline) {
     return `<span class="skill-tile skill-${esc(key)}">${icon(key)}</span>`;
   };
   const skillText=(s,key)=>s.base==='workiq'?mailaiText(s[key]):s[key];
+  const curated=name=>catalog.find(s=>s.name===name)||community.find(s=>s.name===name);
+  const hasUpdate=(s,source)=>s&&source&&s.base===source.base&&s.digest!==source.digest;
   const examples=s=>s.examples?.length?s.examples.map(t=>mailaiText(t)):s.base==='native'?[mailaiText('帮我生成上周的营销周报'),mailaiText('上周还有谁没交周报？')]:
     [mailaiTemplate`用「${s.title}」分析本周邮件`,mailaiTemplate`用「${s.title}」整理上周邮件`];
   const switchFor=s=>`<button type="button" role="switch" class="skill-switch" aria-checked="${s.enabled}" aria-label="${esc(skillText(s,'title'))}" data-skill="toggle" data-value="${esc(s.name)}"><span></span></button>`;
@@ -38237,12 +38347,16 @@ function assistantTableBlock(lines, start, inline) {
   };
   function row(s,i){
     const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small>${badges(s)}</span>`;
+    const update=hasUpdate(s,curated(s.name));
+    const fileUpdate=update?mailaiText('从文件更新'):mailaiText('更新技能');
     return `<div class="skill-row">
       ${action('manage',title,s.name,'skill-info')}${switchFor(s)}
       <div class="skill-more">
         <button type="button" data-skill="menu" aria-expanded="false" aria-controls="skill-menu-${i}" aria-label="${esc(mailaiText('更多操作')+' · '+skillText(s,'title'))}">${icon('more')}</button>
         <div class="skill-menu" id="skill-menu-${i}" hidden>
-          ${s.base==='workiq'?button('manage',mailaiText('技能详情'),s.name):button('update',mailaiText('更新技能'),s.name)}
+          ${update?button('curated-update',mailaiText('更新技能'),s.name):''}
+          ${s.base==='workiq'?button('manage',mailaiText('技能详情'),s.name):button('update',fileUpdate,s.name)}
+          ${['workiq','native'].includes(s.base)?'':button('update-folder',mailaiText('从文件夹更新'),s.name)}
           ${button('remove',mailaiText('卸载技能'),s.name)}
         </div>
       </div></div>`;
@@ -38258,7 +38372,7 @@ function assistantTableBlock(lines, start, inline) {
     return `<div class="skill-caption">${tile(s)}<div><h2>${esc(skillText(s,'title'))}</h2><small>${esc(labels()[s.base])} · v${esc(s.version)}</small></div>${installed?switchFor(s):''}</div>
       <p class="skill-desc">${esc(skillText(s,'description')||s.keyword||s.name)}</p>`;
   }
-  function details(s,installed=false){
+  function details(s,installed=false,updating=false){
     const fact=(k,v)=>`<div class="skill-fact"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
     const general=s.base==='instruction';
     const native=s.base==='native',clean=s.base==='cleanup',local=s.base==='workiq';
@@ -38283,7 +38397,7 @@ function assistantTableBlock(lines, start, inline) {
               <button type="button" role="switch" class="skill-switch" aria-checked="${Boolean(s.allow_network)}" aria-label="${esc(mailaiText('允许脚本联网'))}" data-skill="toggle-network" data-value="${esc(s.name)}"><span></span></button>
             </div>
             <small>${esc(s.allow_scripts?mailaiText('已授权：小邮可按技能说明运行上述脚本并输出下载文件。'):mailaiText('未授权：调用脚本时会在对话中弹出确认卡，由你逐次决定是否运行。'))} ${esc(s.allow_network?mailaiText('当前已放行联网。'):mailaiText('默认断网隔离。'))}</small>`
-          : `<label class="skill-check"><input type="checkbox" data-skill-allow-scripts ${s.community?'checked':''}> ${esc(mailaiText('我信任此技能来源，允许运行上述脚本'))}</label>`}
+          : `<label class="skill-check"><input type="checkbox" data-skill-allow-scripts ${s.community&&!updating?'checked':''}> ${esc(mailaiText('我信任此技能来源，允许运行上述脚本'))}</label>`}
       </section>`:''}
       ${Object.keys(s.resources||{}).length?`<details><summary>${esc(mailaiText('配套资料'))} · ${Object.keys(s.resources).length}</summary>${Object.keys(s.resources).map(k=>`<small>${esc(k)}</small>`).join('')}</details>`:''}
       ${s.keyword?fact(mailaiText('邮件主题包含'),s.keyword):''}
@@ -38292,16 +38406,16 @@ function assistantTableBlock(lines, start, inline) {
       <details><summary>${esc(mailaiText('版本与文件信息'))}</summary><small>${esc(s.name)} · SHA-256 ${esc(s.digest)}</small></details>`;
   }
   function suggestions(){
-    const renderRows=(items,isCommunity=false)=>items.map(s=>{
+    const renderRows=items=>items.map(s=>{
       const active=list.find(item=>item.name===s.name);
       const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small></span>`;
-      const mismatch=isCommunity?active?.base!=='instruction':active?.base!=='workiq';
-      const state=mismatch?mailaiText('名称已占用'):active.enabled?mailaiText('已安装'):mailaiText('已停用');
+      const state=active?.base!==s.base?mailaiText('名称已占用'):active.enabled?mailaiText('已安装'):mailaiText('已停用');
       return `<div class="skill-row">${action('inspect',title,s.name,'skill-info')}
-        ${active?action('manage',esc(state),s.name,'skill-installed'):action('get',esc(mailaiText('安装')),s.name,'skill-get')}</div>`;
+        ${hasUpdate(active,s)?action('curated-update',esc(mailaiText('更新技能')),s.name,'skill-get'):
+          active?action('manage',esc(state),s.name,'skill-installed'):action('get',esc(mailaiText('安装')),s.name,'skill-get')}</div>`;
     }).join('');
     const rows=renderRows(catalog,false);
-    const commRows=renderRows(community,true);
+    const commRows=renderRows(community);
     return `<div class="skill-curated">
       <small>${esc(mailaiText('GitHub 精选 · Microsoft Work IQ'))}</small>
       <p>${esc(mailaiText('小邮适配版，仅在本机读取当前收件箱。点击安装后启用，不会自动运行。'))}</p>
@@ -38318,7 +38432,8 @@ function assistantTableBlock(lines, start, inline) {
   function inspect(s){
     if(!s)return;
     const active=list.find(item=>item.name===s.name);
-    if(active && (active.base==='workiq' || (s.community && active.base==='instruction')))return manage(active,'discover');
+    if(hasUpdate(active,s))return confirmInstall(s,active,{source:s},'discover');
+    if(active?.base===s.base)return manage(active,'discover');
     shell('',`${details(s)}<h3>${esc(mailaiText('试着这样问'))}</h3>
       ${examples(s).map(t=>`<p class="skill-sample">${esc(t)}</p>`).join('')}
       <footer>${active?esc(mailaiText('名称已占用')):button('get',mailaiText('安装并启用'),s.name,true)}</footer>`,'discover');
@@ -38404,10 +38519,13 @@ function assistantTableBlock(lines, start, inline) {
     if(target&&target.name!==info.name)throw Error(mailaiText('文件中的技能标识不匹配，请选择同一技能的新版本'));
     const old=list.find(s=>s.name===info.name);
     if(old?.digest===info.digest)throw Error(mailaiText('已经安装相同内容的技能'));
-    pending={file,folder,info,previous:old?.digest||''};
-    shell(old?mailaiText('更新技能'):mailaiText('确认导入'),`${details(info)}
-      ${old?`<p class="skill-note">${esc(old.title)} · v${esc(old.version)} → v${esc(info.version)}<br>${esc(mailaiText('更新会保留启用状态，停止当前分析并暂停关联任务。'))}</p>`:''}
-      <footer>${button('home',mailaiText('取消'))}${button('install',old?mailaiText('确认更新'):mailaiText('导入并启用'),'',true)}</footer>`);
+    confirmInstall(info,old,{file,folder});
+  }
+  function confirmInstall(info,old,payload,back='home'){
+    pending={...payload,info,previous:old?.digest||''};
+    shell(old?mailaiText('更新技能'):mailaiText('确认导入'),`${details(info,false,Boolean(old))}
+      ${old?`<p class="skill-note">${esc(skillText(old,'title'))} · v${esc(old.version)} → v${esc(info.version)}<br>${esc(mailaiText('更新会保留启用状态，停止当前分析并暂停关联任务。'))}</p>`:''}
+      <footer>${button(back,mailaiText('取消'))}${button('install',old?mailaiText('确认更新'):mailaiText('导入并启用'),'',true)}</footer>`,back);
   }
   async function runs(id='',showAll=false){
     history=await request('/runs?name='+encodeURIComponent(current.name));
@@ -38491,18 +38609,23 @@ function assistantTableBlock(lines, start, inline) {
       return;
     }
     hideMenu();
-    if(a==='import'||a==='folder'||a==='update'){
+    if(['import','folder','update','update-folder'].includes(a)){
       const file=document.createElement('input'),t=ticket;
-      const target=a==='update'?list.find(s=>s.name===v):null;
-      file.type='file';if(a==='folder')file.webkitdirectory=true;else file.accept='.zip,.json,.md';
-      file.onchange=()=>{if(valid(t))run(()=>preview(file.files,target,a==='folder'));};
+      const target=v?list.find(s=>s.name===v):null;
+      const folder=a==='folder'||a==='update-folder';
+      file.type='file';if(folder)file.webkitdirectory=true;else file.accept='.zip,.json,.md';
+      file.onchange=()=>{if(valid(t))run(()=>preview(file.files,target,folder));};
       file.click();return;
     }
     run(async t=>{
       if(a==='home')return home();
       if(a==='refresh'){await home();if(list.length)discover();return;}
       if(a==='discover')return list.length?discover():library();
-      if(a==='inspect')return inspect(catalog.find(s=>s.name===v)||community.find(s=>s.name===v));
+      if(a==='inspect')return inspect(curated(v));
+      if(a==='curated-update'){
+        const source=curated(v),old=list.find(s=>s.name===v);
+        if(hasUpdate(old,source))return confirmInstall(source,old,{source},el.closest('.skill-curated')?'discover':'home');
+      }
       if(a==='get'){
         const commSource=community.find(s=>s.name===v);
         const source=commSource||catalog.find(s=>s.name===v);
@@ -38545,8 +38668,14 @@ function assistantTableBlock(lines, start, inline) {
         return manage(s,panel.querySelector('.skill-back')?.dataset.skill||'home');
       }
       if(a==='install'){
-        const allow=panel.querySelector('[data-skill-allow-scripts]')?.checked?'&allow_scripts=true':'';
-        await request('/import?digest='+pending.info.digest+'&previous='+pending.previous+(pending.folder?'&folder=true':'')+allow,pending.file);
+        const {source,info,previous,folder,file}=pending;
+        const allow=Boolean(panel.querySelector('[data-skill-allow-scripts]')?.checked);
+        if(source){
+          await request((source.community?'/community/':'/catalog/')+encodeURIComponent(info.name),
+            {digest:info.digest,previous,allow_scripts:allow});
+        }else{
+          await request('/import?digest='+info.digest+'&previous='+previous+(folder?'&folder=true':'')+(allow?'&allow_scripts=true':''),file);
+        }
         window.mailaiSkillPicker?.disabled(pending.info.name);
         window.reloadSecretaryWatches?.();return home();
       }
@@ -39682,7 +39811,8 @@ function assistantTableBlock(lines, start, inline) {
   const inputPlaceholder = () => target() ? w('talkPlaceholder') : mailaiT('asst.inputPh') || MAILAI_I18N_CHINESE['asst.inputPh'];
   function target() {
     const account = activeMailAccount()?.id;
-    const ids = assistantPinnedScope || (document.getElementById('assistant-scope').value === 'selected' && selectedEmailId ? [selectedEmailId] : null);
+    const readingId = assistantReadingEmailId();
+    const ids = assistantPinnedScope || (document.getElementById('assistant-scope').value === 'selected' && readingId ? [readingId] : null);
     if (!account || document.getElementById('assistant-scope').value !== 'selected' || assistantSearchMode || ids?.length !== 1) return null;
     if (assistantScopeKey) {
       try { if (JSON.parse(assistantScopeKey)[0] !== account) return null; } catch (_) { return null; }
@@ -40191,6 +40321,39 @@ function assistantTableBlock(lines, start, inline) {
 })();
 
 ;
+/* ---- todo-icons.js ---- */
+const todoIcon = (() => {
+  // All glyphs share the same 24-unit grid and inherit the theme's stroke.
+  const paths = {
+    sent: 'm3 10 18-7-7 18-3-8-8-3Zm8 3L21 3',
+    bell: 'M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3Zm4 10a3.5 3.5 0 0 0 6 0M12 2v1',
+    check: 'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9Zm-13 0 3 3 5-6',
+    list: 'm2 6 2 2 4-5M11 6h10M3 13h4m4 0h10M3 19h4m4 0h10',
+    parcel: 'm12 2 9 4.8v10.4L12 22l-9-4.8V6.8L12 2Zm0 20V11.6L3 6.8m9 4.8 9-4.8M7.5 4.4l9 4.8',
+    contract: 'M14 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8l-7-6Zm0 0v6h7M8 13h8m-8 4h7',
+    signed:
+      'M10 21H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v7M7 7h9m-9 4h5m1.5 7.5 6-6a1.7 1.7 0 0 1 2.4 2.4l-6 6-3.4 1 1-3.4Z',
+    reply: 'M3 11V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-2M3 6l9 6 9-6M7 13l-4 4 4 4m-4-4h7q4 0 4 4',
+    project: 'M3 3v16a2 2 0 0 0 2 2h16M7 16v-3m5 3V9m5 7v-5M7 9l5-5 4 3 5-5m-4 0h4v4',
+    review:
+      'M9 18H7l-4 3V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M7 8h9m-9 4h3m10 4a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm-1 3 3 3',
+    meeting:
+      'M21 11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h6M7 2v4m10-4v4M3 9h18m1 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0Zm-5-2v2.5l2 1',
+    calendar: 'M7 2v4m10-4v4M3 9h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
+    arrow: 'm9 6 6 6-6 6',
+    link: 'M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7L11 6m3 5a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2.5',
+    mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM2 6l10 7L22 6',
+    back: 'm9 5-7 7 7 7m-7-7h12q7 0 7 7',
+    draft: 'M12 2q1 9 10 10-9 1-10 10Q11 13 2 12 11 11 12 2Z',
+    history: 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 6v6l4 2.5',
+    reload: 'M21 4v6h-6M3 20v-6h6M3 10a9.2 9.2 0 0 1 17.7-1M21 14a9.2 9.2 0 0 1-17.7 1',
+    copy: 'M9 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3M5 8h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z',
+    more: 'M4 12h.1M12 12h.1M20 12h.1',
+  };
+  return (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+})();
+
+;
 /* ---- todo-groups.js ---- */
 /* Group the reading stream without merging or deleting the original tasks. */
 (() => {
@@ -40239,7 +40402,7 @@ function assistantTableBlock(lines, start, inline) {
       <header class="todo-group-header"><span class="todo-group-progress" aria-label="${esc(mailaiTemplate`已完成 ${completed} / ${allRows.length} 项`)}" style="--todo-progress:${Math.round(completed/allRows.length*100)}%"><b>${allRows.length>99?Math.round(completed/allRows.length*100)+'%':completed}</b>${allRows.length>99?'':`<span>/${allRows.length}</span>`}</span><div class="todo-group-main"><h3 data-user-content>${esc(latest.group_title || latest.email_subject || latest.title)}</h3>
         <div class="todo-group-meta"><span>${esc(mailaiTemplate`${open.length} 项未完成 / 共 ${allRows.length} 项`)}</span>${date ? `<span class="todo-group-deadline ${overdue?'overdue':''}">${esc((overdue ? mailaiText('逾期 · ') : latest.stage === 'waiting' ? mailaiText('跟进 · ') : mailaiText('截止 · '))+dateLabel)}</span>` : ''}${reminderTimes.some(Boolean) ? `<span>${esc(reminder)}</span>` : ''}</div>
         <div class="todo-group-sources">${visibleSources[0] ? sourceButton(visibleSources[0],0) : ''}${visibleSources.length > 1 ? `<details class="todo-sources-more"><summary>${esc(mailaiTemplate`其他来源 ${sources.length-1}`)}</summary><div>${visibleSources.slice(1).map((item,index)=>sourceButton(item,index+1)).join('')}<p class="todo-group-review">${esc(mailaiText('相关通知已归集，时间和地点请核对最新邮件；原事项均已保留。'))}</p></div></details>` : ''}</div>
-      </div><div class="todo-group-actions">${open.length ? `<details class="todo-snooze-menu" data-todo-group-snooze-menu="${key}"><summary title="${esc(mailaiText('快速推迟本组待办'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v3.8l2.6 1.5"/></svg><span>${esc(mailaiText('推迟'))}</span></summary><div class="todo-snooze-popover" role="menu"><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="tomorrow">${esc(mailaiText('明天'))}</button><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="next_monday">${esc(mailaiText('下周一'))}</button><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="plus_3d">${esc(mailaiText('+3 天'))}</button></div></details><button type="button" data-todo-group-remind="${key}">${esc(mailaiText('统一提醒'))}</button><button type="button" data-todo-group-done="${key}">${esc(mailaiText('完成本组'))}</button>` : ''}</div></header>
+      </div><div class="todo-group-actions">${open.length ? `<details class="todo-snooze-menu" data-todo-group-snooze-menu="${key}"><summary title="${esc(mailaiText('快速推迟本组待办'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v3.8l2.6 1.5"/></svg><span>${esc(mailaiText('推迟'))}</span></summary><div class="todo-snooze-popover" role="menu"><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="tomorrow">${esc(mailaiText('明天'))}</button><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="next_monday">${esc(mailaiText('下周一'))}</button><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="plus_3d">${esc(mailaiText('+3 天'))}</button></div></details><button type="button" data-todo-group-remind="${key}">${todoIcon('bell')}${esc(mailaiText('统一提醒'))}</button><button type="button" data-todo-group-done="${key}">${todoIcon('check')}${esc(mailaiText('完成本组'))}</button>` : ''}</div></header>
       <details class="todo-group-details" ${isOpen ? 'open' : ''}><summary><span class="todo-group-preview" data-user-content>${esc(preview.slice(0,2).map(item=>item.title).join(' · '))}</span><span class="todo-group-expand">${esc(mailaiTemplate`查看 ${group.rows.length} 项`)}</span><span class="todo-group-collapse">${esc(mailaiText('收起子事项'))}</span></summary>${(group.visibleRows || group.rows).map(item=>renderRow(item,{grouped:true,latestEmailId:latest.email_id,sharedReminder:reminderTimes.length===1?reminderTimes[0]:''})).join('')}</details>
     </section>`;
   }).join('');
@@ -40355,8 +40518,7 @@ function assistantTableBlock(lines, start, inline) {
 /* ---- task-notices.js ---- */
 /* A durable, cross-platform entry point for reminders, independent of toasts. */
 (() => {
-  document.querySelector('.todo-batch-actions').insertAdjacentHTML('afterbegin',"<button type=\"button\" id=\"btn-task-notices\"><span data-i18n=\"ui.8a96f3933000\">提醒记录</span></button>");
-  document.querySelector('#todo-center .todo-center-card').insertAdjacentHTML('beforeend', `<dialog id="task-notices" aria-labelledby="task-notices-title"><header><div><small><span data-i18n="ui.8163e5cb3929">所有邮箱 · 每项任务最近一次提醒</span></small><h2 id="task-notices-title"><span data-i18n="ui.8a96f3933000">提醒记录</span></h2></div><button type="button" data-notice-close aria-label="返回待办" data-i18n-aria="ui.d3860ff78b74" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="notice-toolbar"><label><input id="notice-show-done" type="checkbox"> <span data-i18n="ui.7ce9e722f013">显示已处理</span></label><button type="button" id="notice-refresh"><span data-i18n="ui.aee887434131">刷新</span></button><button type="button" id="notice-test"><span data-i18n="ui.de045d1639a4">测试系统通知</span></button></div><p id="notice-capability" role="status"></p><div id="notice-records"></div><footer><span data-i18n="ui.ff1d171cb158">系统通知已提交不代表已显示或已读。关闭窗口后可后台提醒；完全退出后，下次启动补提醒。</span></footer></dialog>`);
+  document.querySelector('#todo-center .todo-center-card').insertAdjacentHTML('beforeend', `<dialog id="task-notices" aria-labelledby="task-notices-title"><header><div><small><span data-i18n="ui.8163e5cb3929">所有邮箱 · 每项任务最近一次提醒</span></small><h2 id="task-notices-title"><span data-i18n="ui.8a96f3933000">提醒记录</span></h2></div><button type="button" data-notice-close aria-label="返回待办" data-i18n-aria="ui.d3860ff78b74" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m6-6-6 6 6 6"/></svg></button></header><div class="notice-toolbar"><label><input id="notice-show-done" type="checkbox"> <span data-i18n="ui.7ce9e722f013">显示已处理</span></label><button type="button" id="notice-refresh">${todoIcon('reload')}<span data-i18n="ui.aee887434131">刷新</span></button><button type="button" id="notice-test"><span data-i18n="ui.de045d1639a4">测试系统通知</span></button></div><p id="notice-capability" role="status"></p><div id="notice-records"></div><footer><span data-i18n="ui.ff1d171cb158">系统通知已提交不代表已显示或已读。关闭窗口后可后台提醒；完全退出后，下次启动补提醒。</span></footer></dialog>`);
   const dialog=document.getElementById('task-notices'), host=document.getElementById('notice-records');
   let rows=[], revision=0, timer, lastFocus, busy=false;
   const labels={get scheduled() { return mailaiText('等待提醒'); },get due() { return mailaiText('已到期'); },get submitted() { return mailaiText('已提交系统'); },get retry() { return mailaiText('通知待重试'); },get done() { return mailaiText('已完成'); },get canceled() { return mailaiText('已取消提醒'); }};
@@ -40366,7 +40528,7 @@ function assistantTableBlock(lines, start, inline) {
       const rank=r=>['due','submitted','retry'].includes(r.state)?0:r.state==='scheduled'?1:2;
       return rank(a)-rank(b)||String(a.remind_at||a.last_reminder).localeCompare(String(b.remind_at||b.last_reminder));
     });
-    const html=visible.length?visible.map(r=>`<article class="notice-record" data-notice-key="${esc(r.account_id)}:${r.id}"><div><b data-user-content>${esc(r.title)}</b><small>${esc(r.account_user)} · ${esc((r.remind_at||r.last_reminder||'').replace('T',' ').slice(0,16))}</small><span class="notice-state" data-state="${r.state}">${labels[r.state]}</span>${r.state==='retry'?"<small><span data-i18n=\"ui.dd4c2ac94177\">系统暂未接受通知，稍后会自动重试；可先处理此任务。</span></small>":''}</div><div class="notice-actions"><button data-notice-action="open"><span data-i18n="ui.36550b9c5748">查看任务</span></button>${!['done','canceled'].includes(r.state)?"<button data-notice-action=\"later\"><span data-i18n=\"ui.c2a29a783b63\">10 分钟后</span></button><button data-notice-action=\"tomorrow\"><span data-i18n=\"ui.6a1e759cb774\">明天 9 点</span></button><button data-notice-action=\"done\"><span data-i18n=\"ui.c0b3fbff51cc\">完成</span></button>":''}</div></article>`).join(''):"<div class=\"notice-empty\"><span data-i18n=\"ui.7c2b43508cfb\">没有待处理的提醒</span><br><small><span data-i18n=\"ui.dab8da14396d\">在待办中设置提醒时间后，会显示在这里。</span></small></div>";
+    const html=visible.length?visible.map(r=>`<article class="notice-record" data-notice-key="${esc(r.account_id)}:${r.id}"><span class="todo-symbol">${todoIcon(r.state==='done'?'check':'bell')}</span><div class="notice-info"><b data-user-content>${esc(r.title)}</b><small>${esc(r.account_user)} · ${esc((r.remind_at||r.last_reminder||'').replace('T',' ').slice(0,16))}</small><span class="notice-state" data-state="${r.state}">${labels[r.state]}</span>${r.state==='retry'?"<small><span data-i18n=\"ui.dd4c2ac94177\">系统暂未接受通知，稍后会自动重试；可先处理此任务。</span></small>":''}</div><div class="notice-actions"><button data-notice-action="open">${todoIcon('list')}<span data-i18n="ui.36550b9c5748">查看任务</span></button>${!['done','canceled'].includes(r.state)?"<button data-notice-action=\"later\"><span data-i18n=\"ui.c2a29a783b63\">10 分钟后</span></button><button data-notice-action=\"tomorrow\"><span data-i18n=\"ui.6a1e759cb774\">明天 9 点</span></button><button data-notice-action=\"done\"><span data-i18n=\"ui.c0b3fbff51cc\">完成</span></button>":''}</div></article>`).join(''):"<div class=\"notice-empty\">"+todoIcon('bell')+"<span data-i18n=\"ui.7c2b43508cfb\">没有待处理的提醒</span><br><small><span data-i18n=\"ui.dab8da14396d\">在待办中设置提醒时间后，会显示在这里。</span></small></div>";
     mailaiPatchRows(host,html,'data-notice-key',()=>busy);
   }
   async function refresh() {
@@ -40510,10 +40672,10 @@ function assistantTableBlock(lines, start, inline) {
 
   const todo=document.getElementById('todo-center'), list=document.getElementById('todo-list');
   const tabs=document.createElement('nav');tabs.className='todo-view-tabs';mailaiBindUI(tabs, "@aria-label", () => (mailaiText('待办视图')));
-  const names={get all() { return mailaiText('全部待办'); },get today() { return mailaiText('今天'); },get overdue() { return mailaiText('已逾期'); },get later() { return mailaiText('以后'); },get unplanned() { return mailaiText('未安排'); },get followups() { return mailaiText('发信跟进'); }};
+  const names={get all() { return mailaiText('全部待办'); },get insights() { return mailaiText('待处理'); },get today() { return mailaiText('今天'); },get overdue() { return mailaiText('已逾期'); },get later() { return mailaiText('以后'); },get unplanned() { return mailaiText('未安排'); },get followups() { return mailaiText('发信跟进'); }};
   tabs.innerHTML=Object.entries(names).map(([key,label])=>`<button type="button" data-todo-view="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('');
   todo.querySelector('.todo-center-tools').before(tabs);
-  const noticeButton=document.getElementById('btn-task-notices');tabs.append(noticeButton);noticeButton.setAttribute('aria-pressed','false');
+  const noticeButton=document.getElementById('btn-task-notices');noticeButton.setAttribute('aria-pressed','false');
   let view='all';
   function group(item) {
     const dates=[item.deadline,item.remind_at].filter(Boolean).map(d=>String(d).slice(0,10)).sort();
@@ -40521,7 +40683,7 @@ function assistantTableBlock(lines, start, inline) {
   }
   window.mailaiTodoEmpty=()=>{
     const titles={get all() { return mailaiText('还没有待办事项'); },get today() { return mailaiText('今天没有待办'); },get overdue() { return mailaiText('没有逾期待办'); },get later() { return mailaiText('没有安排以后的待办'); },get unplanned() { return mailaiText('没有未安排的待办'); },get followups() { return mailaiText('暂无待跟进的已发送邮件'); }};
-    return `<div class="todo-empty-state"><b>${titles[view] || titles.all}</b><p>${view==='all'?mailaiText('可以从邮件中添加待办，再设置截止时间与提醒。'):view==='followups'?mailaiText('写信时在“发送安排”中设置未回复提醒，或打开已发送邮件点击“安排跟进”，这里会自动汇总并在到期时提示一键催办。'):mailaiText('其他任务可在全部待办中查看。')}</p>${view==='all'||view==='followups'?'':"<button type=\"button\" data-todo-empty-all><span data-i18n=\"ui.0f1f3c58fd43\">查看全部待办</span></button>"}</div>`;
+    return `<div class="todo-empty-state">${todoIcon(view==='followups'?'sent':'check')}<b>${titles[view] || titles.all}</b><p>${view==='all'?mailaiText('可以从邮件中添加待办，再设置截止时间与提醒。'):view==='followups'?mailaiText('写信时在“发送安排”中设置未回复提醒，或打开已发送邮件点击“安排跟进”，这里会自动汇总并在到期时提示一键催办。'):mailaiText('其他任务可在全部待办中查看。')}</p>${view==='all'||view==='followups'?'':"<button type=\"button\" data-todo-empty-all><span data-i18n=\"ui.0f1f3c58fd43\">查看全部待办</span></button>"}</div>`;
   };
   list.addEventListener('click',e=>{if(e.target.closest('[data-todo-empty-all]'))window.mailaiTodoTab('all')});
   window.mailaiTodoCurrentView=()=>view;
@@ -40529,20 +40691,29 @@ function assistantTableBlock(lines, start, inline) {
   window.mailaiTodoCounts=()=>{
     const followupRows=Array.isArray(window.mailaiFollowupRows)?window.mailaiFollowupRows:[];
     for(const [key,label] of Object.entries(names)){
-      const count=key==='followups'
+      const count=key==='insights' ? (window.todoInsights?.count() ?? '–') : key==='followups'
         ? followupRows.filter(r=>r.state==='scheduled').length
         : todoCenterRows.filter(r=>r.status!=='done'&&(key==='all'||group(r)===key)).length;
       tabs.querySelector(`[data-todo-view="${key}"]`).innerHTML=`<span>${label}</span><small>${count}</small>`;
     }
   };
+  function revealTodoTab() {
+    if(tabs.scrollWidth<=tabs.clientWidth)return;
+    const current=tabs.querySelector('[aria-pressed=true]');
+    if(current)current.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  new ResizeObserver(revealTodoTab).observe(tabs);
   window.mailaiTodoTab=next=>{
     const changed=next!==view&&!todo.classList.contains('hidden');
     view=next;const reminders=next==='reminders', followups=next==='followups';
     todo.dataset.todoView=next;
-    list.classList.toggle('hidden',reminders);todo.querySelector('.todo-center-tools').classList.toggle('hidden',reminders||followups);
+    if(next!=='insights')window.todoInsights?.closeSettings();
+    list.classList.toggle('hidden',reminders);todo.querySelector('.todo-center-tools').classList.toggle('hidden',reminders||followups||next==='insights');
     tabs.querySelectorAll('[data-todo-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.todoView===next)));
     noticeButton.setAttribute('aria-pressed',String(reminders));
-    if(!reminders){renderTodoCenter();if(changed)window.mailaiMotion?.reveal(list);}
+    renderTodoCenter();
+    revealTodoTab();
+    if(changed&&!reminders)window.mailaiMotion?.reveal(list);
   };
   tabs.addEventListener('click',e=>{const b=e.target.closest('button[data-todo-view]');if(!b)return;document.getElementById('task-notices').close();window.mailaiTodoTab(b.dataset.todoView)});
   const tools=todo.querySelector('.todo-center-tools');
@@ -42163,7 +42334,7 @@ function showPostUpdateWhatsNew(outcome) {
       if(document.body.classList.contains('assistant-visible'))resetVisit();
       scheduleNotices();
     });
-    for (const selector of ['#assistant-nudge', '#companion-update', '#reading-assistant-tip',
+    for (const selector of ['#mail-action-bubble', '#assistant-nudge', '#companion-update', '#reading-assistant-tip',
       '.companion-life-bubble', '#companion-caption', '#toast', '#workspace-notice']) {
       const notice = document.querySelector(selector);
       if (!notice) continue;
@@ -43784,9 +43955,9 @@ function showPostUpdateWhatsNew(outcome) {
   }
   let css='';
   for (const sheet of document.styleSheets) {
-    // Skills use adaptive tokens directly. Replaying the transparent button reset
+    // Skills and the todo center use adaptive tokens directly. Replaying the transparent button reset
     // as !important can erase a var()-based background shorthand in WebKit.
-    if (!sheet.href?.includes('/static/') || /(?:skills|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
+    if (!sheet.href?.includes('/static/') || /(?:skills|todo-(?:center|insights|quick-actions)|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
     try { css+=bridge(sheet.cssRules); } catch (_) { /* A non-local stylesheet is outside the workspace. */ }
   }
   const style=document.createElement('style');
@@ -51575,7 +51746,9 @@ window.mailaiPrepareReadingMarkup = doc => {
     }
   }
 
+  let invitation = null;
   function resetCreateDefaults() {
+    invitation = null;
     const now = new Date();
     now.setMinutes(0, 0, 0);
     now.setHours(now.getHours() + 1);
@@ -51591,7 +51764,7 @@ window.mailaiPrepareReadingMarkup = doc => {
     createAllDayCheck.checked = false;
   }
 
-  async function openModal() {
+  async function openModal(source) {
     if (typeof closeTodoCenter === 'function') closeTodoCenter();
     if (typeof closeContactCenter === 'function') closeContactCenter();
     if (typeof closeAttachmentCenter === 'function') closeAttachmentCenter();
@@ -51601,6 +51774,15 @@ window.mailaiPrepareReadingMarkup = doc => {
     modal.setAttribute('aria-hidden', 'false');
     createForm.classList.add('hidden');
     resetCreateDefaults();
+    if (source?.emailId && source.accountId === accountId()) {
+      invitation = source;
+      createTitleInput.value = source.title;
+      createDescInput.value = source.excerpt;
+      createStartInput.value = '';
+      createEndInput.value = '';
+      createForm.classList.remove('hidden');
+      createStartInput.focus();
+    }
     await Promise.all([loadTimeline(), loadSystemCalendars()]);
   }
 
@@ -51642,6 +51824,10 @@ window.mailaiPrepareReadingMarkup = doc => {
       toast(mailaiText('请填写日程标题与开始时间'), 'warn');
       return;
     }
+    if (invitation && invitation.accountId !== accountId()) {
+      toast(mailaiText('来源邮件或事项已变化，请刷新后重试'),'warn');
+      return;
+    }
     createSubmitBtn.disabled = true;
     try {
       await api('/api/productivity/calendar/events', {
@@ -51654,9 +51840,12 @@ window.mailaiPrepareReadingMarkup = doc => {
           location: createLocationInput.value.trim(),
           description: createDescInput.value.trim(),
           all_day: createAllDayCheck.checked,
+          source_email_id: invitation?.emailId,
         }),
       });
       createForm.classList.add('hidden');
+      if (invitation) window.todoInsights?.load(invitation.accountId,true);
+      invitation = null;
       toast(mailaiText('已添加自建日程'), 'success');
       await loadTimeline();
     } catch (e) {
@@ -52867,7 +53056,7 @@ window.mailaiPrepareReadingMarkup = doc => {
 
   window.mailaiFocusQuickTodo = () => {
     if (center.classList.contains('hidden')) return;
-    if (center.dataset.todoView === 'reminders' || center.dataset.todoView === 'followups') {
+    if (['reminders','followups','insights'].includes(center.dataset.todoView)) {
       window.mailaiTodoTab?.('all');
     }
     requestAnimationFrame(() => titleInput?.focus());
@@ -53038,6 +53227,695 @@ window.mailaiPrepareReadingMarkup = doc => {
     createTodo: () => form.requestSubmit(),
     snooze: applySnooze,
   });
+})();
+
+;
+/* ---- todo-insights.js ---- */
+/* The todo center and the companion read the same account-scoped projection. */
+(() => {
+  const center = document.getElementById('todo-center');
+  const list = document.getElementById('todo-list');
+  const bubble = document.getElementById('mail-action-bubble');
+  const account = () => activeMailAccount()?.id;
+  const visible = () => !center.classList.contains('hidden') && todoCenterAccountId === account();
+  const focused = () => visible() && center.dataset.todoView === 'insights';
+  const endpoint = '/api/todo-insights';
+  const labels = {
+    reply: () => mailaiText('待回复'),
+    contract: () => mailaiText('合同确认'),
+    project: () => mailaiText('进度反馈'),
+    review: () => mailaiText('项目回信待核实'),
+    meeting: () => mailaiText('会议邀请'),
+    parcel: () => mailaiText('快递通知'),
+    daily: () => mailaiText('今日安排'),
+    code: () => mailaiText('验证码'),
+    followup: () => mailaiText('到期催办'),
+    soon: () => mailaiText('会前 15 分钟'),
+    deadline: () => mailaiText('待办即将到期'),
+  };
+  const prefKey = () => 'mailai.action-notices.v1.' + account();
+  const read = (key) => {
+    try {
+      return JSON.parse(localStorage.getItem(key)) || {};
+    } catch {
+      return {};
+    }
+  };
+  const write = (key, value) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  };
+  const prefs = () => ({
+    time: '08:00',
+    quiet: false,
+    start: '22:00',
+    end: '07:00',
+    privacy: true,
+    ...read(prefKey()),
+  });
+  const icon = todoIcon;
+  const button = (action, label, primary = false, glyph = '') =>
+    `<button type="button" data-insight="${action}" class="${primary ? 'ia-primary' : ''}">${glyph ? icon(glyph) : ''}${esc(label)}</button>`;
+  const source = (id, label = mailaiText('原邮件')) =>
+    `<button type="button" data-todo-email="${Number(id)}">${icon('mail')}${esc(label)}</button>`;
+  const fmt = (value) =>
+    String(value || '')
+      .replace('T', ' ')
+      .slice(0, 16);
+  const title = (a) => a.title || a.subject || a.sender || mailaiText('无主题');
+  let data = null,
+    owner = '',
+    generation = 0,
+    error = '',
+    history = false,
+    settings = false,
+    lastMail,
+    selectedKey = '';
+  const current = () => (owner && owner === account() ? data : null);
+  const active = () => (current()?.cards || []).filter((a) => a.state === 'open');
+  function settingsView() {
+    const p = prefs();
+    const checkbox = (name, isSwitch = false) =>
+      `<input type="checkbox" name="${name}" ${isSwitch ? 'role="switch"' : ''} ${p[name] !== false ? 'checked' : ''}>`;
+    const choice = (key, label = labels[key]()) => `<label class="ia-choice">${checkbox(key)}${esc(label)}</label>`;
+    const group = (heading, glyph, keys) =>
+      `<section><h4>${icon(glyph)}${esc(heading)}</h4><div class="ia-choices">${keys.map((key) => choice(key)).join('')}</div></section>`;
+    const time = (name, label) =>
+      `<input type="time" name="${name}" required aria-label="${esc(label)}" value="${esc(p[name])}">`;
+    const preference = (key, label, controls) =>
+      `<div class="ia-preference">
+        <label class="ia-switch">${checkbox(key, true)}${esc(label)}</label>
+        <div class="ia-dependent">${controls}</div>
+      </div>`;
+    return `<section class="ia-settings" aria-label="${esc(mailaiText('气泡设置'))}">
+      ${group(mailaiText('邮件动态'), 'mail', ['reply', 'contract', 'project', 'review', 'meeting', 'parcel'])}
+      ${group(mailaiText('日程与跟进'), 'calendar', ['soon', 'deadline', 'followup'])}
+      <section class="ia-preferences">
+        <h4>${icon('history')}${esc(mailaiText('时间与隐私'))}</h4>
+        ${preference('daily', labels.daily(), time('time', mailaiText('今日安排提醒时间')))}
+        ${preference('code', labels.code(), choice('privacy', mailaiText('隐藏验证码数字')))}
+        ${preference('quiet', mailaiText('免打扰'), `${time('start', mailaiText('免打扰开始时间'))} – ${time('end', mailaiText('免打扰结束时间'))}`)}
+      </section>
+      <div class="ia-settings-note">
+        <small>${esc(mailaiText('按邮箱自动保存。小邮在窗口可见时提醒，免打扰对所有上述气泡生效。'))}</small>
+        ${button('collapse-settings', mailaiText('收起设置'), false, 'arrow')}
+      </div>
+    </section>`;
+  }
+  const dateFormats = new Map();
+  function dateLabel(value, plan = false) {
+    if (!value) return '';
+    const raw = String(value);
+    const dayOnly = raw.length === 10;
+    const date = new Date(dayOnly ? raw + 'T00:00:00' : raw.replace(' ', 'T'));
+    if (Number.isNaN(date.getTime())) return esc(fmt(value));
+    const showDay = plan || dayOnly || localDateKey(date) !== localDateKey();
+    const language = currentI18nLanguage();
+    const key = [language, showDay, plan, dayOnly].join('/');
+    if (!dateFormats.has(key))
+      dateFormats.set(
+        key,
+        new Intl.DateTimeFormat(language, {
+          ...(showDay ? { month: 'short', day: 'numeric' } : {}),
+          ...(plan ? { weekday: 'short' } : {}),
+          ...(dayOnly ? {} : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+        }),
+      );
+    const display = dateFormats.get(key);
+    const label =
+      plan && language === 'zh-CN'
+        ? display
+            .formatToParts(date)
+            .map((part) => (part.type === 'weekday' ? ' ' : '') + part.value)
+            .join('')
+        : display.format(date);
+    return `<time datetime="${date.toISOString()}" title="${esc(fmt(value))}">${esc(label)}</time>`;
+  }
+  function plan(d) {
+    const rows = [
+      ...d.due.map((t) => [t.at, t.title, 'task:' + t.id]),
+      ...d.events.map((e) => [e.start, e.title, 'calendar', e.conflict]),
+      ...d.followups.map((f) => [f.at, f.title, 'followups']),
+    ].sort((a, b) => a[0].localeCompare(b[0]));
+    if (!rows.length) return '';
+    const preview = ([at, name, , conflict]) =>
+      `${dateLabel(at, true)}<span class="ia-plan-title" data-user-content>${esc(name)}</span>${conflict ? `<b>${mailaiText('时间冲突')}</b>` : ''}`;
+    const heading = `<strong>${icon('calendar')}${labels.daily()} · ${rows.length}</strong>${preview(rows[0])}${icon('arrow')}`;
+    if (rows.length === 1)
+      return `<div class="ia-plan"><button type="button" data-insight="${rows[0][2]}">${heading}</button></div>`;
+    return `<details class="ia-plan"><summary>${heading}</summary>${rows
+      .map((row) => `<button type="button" data-insight="${row[2]}">${preview(row)}</button>`)
+      .join('')}</details>`;
+  }
+  function card(a) {
+    const act = [];
+    if (a.state === 'open') {
+      if (a.uid) {
+        for (const [v, label] of [
+          ['accepted', mailaiText('接受')],
+          ['tentative', mailaiText('暂定')],
+          ['declined', mailaiText('拒绝')],
+        ])
+          act.push(button('rsvp:' + v, label, v === 'accepted'));
+      } else if (a.kind === 'parcel') {
+        act.push(button('track', mailaiText('查询物流'), true), source(a.email_id));
+      } else {
+        if (a.kind === 'contract') act.push(button('contract', mailaiText('条款与版本对比'), true));
+        if (a.kind === 'review') act.push(button('chase', mailaiText('起草催办'), true));
+        act.push(
+          button('draft', mailaiText('小邮拟回复'), !act.length, 'draft'),
+          button('reply', mailaiText('回复'), false, 'back'),
+        );
+      }
+      if (a.kind === 'meeting')
+        act.push(
+          a.start
+            ? button('calendar', mailaiText('查看日程'))
+            : button('schedule', mailaiText('确认时间并加入日程')),
+        );
+      if (!a.todo_id && ['contract', 'review', 'parcel'].includes(a.kind))
+        act.push(button('resolved', a.kind === 'parcel' ? mailaiText('已签收') : mailaiText('确认已处理')));
+      if (a.single_task && !a.todo_done)
+        act.push(
+          button('complete', a.kind === 'parcel' ? mailaiText('签收并完成待办') : mailaiText('完成关联待办')),
+        );
+      if (a.kind !== 'parcel') act.push(source(a.email_id));
+      act.push(
+        button('plan', a.todo_id ? mailaiText('管理待办') : mailaiText('加入待办')),
+        button('later', mailaiText('1 小时后提醒')),
+        button('dismiss', a.kind === 'reply' ? mailaiText('无需回复') : mailaiText('收起建议')),
+      );
+    } else {
+      act.push(source(a.email_id));
+      if (a.state === 'completed') act.push(button('plan', mailaiText('管理待办')));
+      else act.push(button('restore', mailaiText('恢复提醒')));
+    }
+    const detail = [
+      a.related?.length ? mailaiText('相关来信') + ' ' + (a.related.length + 1) : '',
+      a.answered ? mailaiText('已回复，仍需核实') : '',
+      a.state === 'later' ? fmt(a.until) : '',
+      a.state === 'resolved' ? (a.kind === 'parcel' ? mailaiText('已签收') : mailaiText('已确认处理')) : '',
+      a.todo_done ? mailaiText('待办已完成') : '',
+    ].filter(Boolean);
+    const glyph = a.todo_id && a.kind === 'contract' ? 'signed' : a.kind;
+    const limit = a.kind === 'parcel' ? 2 : 3;
+    const more = mailaiText('更多');
+    const copyLabel = mailaiText('复制单号');
+    const badge = a.todo_id ? icon('link') + mailaiText('已关联待办') : labels[a.kind]();
+    return `<article class="ia-card" data-ia-key="${esc(a.key)}" data-kind="${esc(a.kind)}">
+      <div class="ia-icon" ${a.todo_id ? `role="img" aria-label="${esc(labels[a.kind]())}" title="${esc(labels[a.kind]())}"` : 'aria-hidden="true"'}>${icon(glyph)}</div>
+      <div class="ia-heading">
+        <h3 data-user-content>${esc(title(a))}</h3>
+        <span class="ia-badge${a.todo_id ? ' ia-linked' : ''}">${badge}</span>
+        <div class="ia-sender"><span data-user-content title="${esc(a.sender || '')}">${esc(a.sender || '')}</span>${dateLabel(a.date)}</div>
+      </div>
+      <div class="ia-body">
+      ${detail.length ? `<small>${esc(detail.join(' · '))}</small>` : ''}
+      ${a.start ? `<p data-user-content>${esc([fmt(a.start), fmt(a.end), a.location].filter(Boolean).join(' · '))}</p>` : ''}
+      ${a.conflicts?.length ? `<strong class="ia-warn">${mailaiText('时间冲突')} · ${esc(a.conflicts.join(' / '))}</strong>` : ''}
+      ${a.number ? `<div class="ia-tracking">${mailaiText('运单号')}<span data-user-content>${esc(a.number)}</span><button type="button" data-insight="copy" aria-label="${esc(copyLabel)}" title="${esc(copyLabel)}">${icon('copy')}</button></div>` : ''}
+      ${a.excerpt && !a.number ? `<p data-user-content>${esc(a.excerpt)}</p>` : ''}
+      ${a.uid ? `<small>${mailaiText('选择后打开回执草稿，发送成功才记录回复。')}</small>` : ''}
+      <div class="ia-controls">${act.slice(0, limit).join('')}${act.length > limit ? `<details class="ia-extra"><summary title="${esc(more)}" aria-label="${esc(more)}">${icon('more')}</summary><div class="ia-controls">${act.slice(limit).join('')}</div></details>` : ''}</div>
+      </div>
+      <div class="ia-detail" aria-live="polite"></div>
+    </article>`;
+  }
+  function render(host = list) {
+    if (!focused()) return;
+    const d = current();
+    const items = (d?.cards || []).filter((a) => (history ? a.state !== 'open' : a.state === 'open'));
+    document.getElementById('todo-center-summary').textContent =
+      mailaiText('小邮根据本邮箱的邮件与日程整理。收起建议不会完成待办。');
+    host.innerHTML = `<section class="ia-view">
+      ${settings ? settingsView() : ''}
+      ${error ? `<p role="alert">${esc(error)}</p>` : ''}
+      ${d && !history ? plan(d) : ''}
+      <div class="ia-toolbar">
+        <h3>${history ? mailaiText('稍后与已收起') : mailaiText('待处理建议')} ${d ? items.length : ''}</h3>
+        <div class="ia-controls">
+          ${button('history', history ? mailaiText('返回待处理') : mailaiText('稍后与已收起'), false, history ? 'back' : 'history')}
+          ${button('reload', mailaiText('刷新'), false, 'reload')}
+        </div>
+      </div>
+      <div class="ia-cards">${items.map(card).join('')}</div>
+      ${items.length || error ? '' : `<div class="ia-empty">${d ? todoIcon('check') : ''}${d ? mailaiText('暂无相关事项') : mailaiText('正在整理本地邮件与日程…')}</div>`}
+      <small>${mailaiText('查看近 30 天最多 400 封来信、已跟踪事项及未来 60 天日程。')}</small></section>`;
+    if (selectedKey) {
+      const target = host.querySelector(`[data-ia-key="${selectedKey}"]`);
+      if (target) {
+        target.scrollIntoView({ block: 'nearest' });
+        target.querySelector('button')?.focus({ preventScroll: true });
+        selectedKey = '';
+      }
+    }
+  }
+  async function load(id = account(), silent = false) {
+    if (!id || id !== account()) return;
+    const ticket = ++generation;
+    try {
+      const next = await api(endpoint, { accountId: id });
+      if (ticket !== generation || id !== account()) return;
+      const changed = JSON.stringify(data) !== JSON.stringify(next);
+      data = next;
+      owner = id;
+      error = '';
+      if (visible()) {
+        window.mailaiTodoCounts?.();
+        if (!silent || (changed && !list.querySelector('.ia-detail:not(:empty)') && !settings)) render();
+      }
+      schedule();
+    } catch (err) {
+      if (ticket === generation && id === account()) {
+        error = mailaiSystemMessage(err.message);
+        if (!silent) render();
+      }
+    }
+  }
+  const request = (id, key, action, params = {}) =>
+    api(endpoint + '/' + key, {
+      accountId: id,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...params }),
+    });
+  async function contract(article, id, a, run) {
+    const detail = article.querySelector('.ia-detail');
+    if (!run && detail.childElementCount) {
+      detail.replaceChildren();
+      return;
+    }
+    if (!run) {
+      const { versions } = await request(id, a.key, 'contract');
+      if (id !== account() || !article.isConnected) return;
+      const option = (v) =>
+        `<option value="${v.token}">${esc([fmt(v.date), v.name || mailaiText('邮件正文'), v.subject].filter(Boolean).join(' · '))}</option>`;
+      const previous = versions.filter((v) => v.email_id !== a.email_id);
+      detail.innerHTML = `<div class="ia-versions"><label>${mailaiText('当前版本')}<select>${versions
+        .filter((v) => v.email_id === a.email_id)
+        .map(option)
+        .join('')}</select></label>
+        <label>${mailaiText('选择同一发件人的历史版本')}<select><option value="">${previous.length ? mailaiText('只看当前条款') : mailaiText('没有可用旧版')}</option>${previous.map(option).join('')}</select></label>
+        <div class="ia-controls">${button('compare', mailaiText('提取并核对'), true)}</div><div class="ia-result"></div></div>`;
+      return;
+    }
+    const [cur, prior] = detail.querySelectorAll('select');
+    const view = detail.querySelector('.ia-result');
+    const current = cur.value,
+      previous = prior.value;
+    view.textContent = mailaiText('正在本机读取…');
+    let result;
+    try {
+      result = await request(id, a.key, 'contract', { current, previous });
+    } catch (err) {
+      view.textContent = mailaiSystemMessage(err.message);
+      return;
+    }
+    if (id !== account() || current !== cur.value || previous !== prior.value) return;
+    const { terms, diff, note, old_note, truncated } = result;
+    view.innerHTML = `<b>${mailaiText('关键原文摘录 · 请核对完整文件')}</b>
+      <p>${terms.map(esc).join('<br>') || mailaiText('未匹配到关键条款')}</p>
+      ${
+        previous
+          ? `<div class="ia-controls">${source(previous.split('.')[0], mailaiText('查看旧版原邮件'))}</div><b>${mailaiText('文字差异（− 旧版 / + 新版）')}</b>
+      <pre data-user-content>${esc(diff || mailaiText('已提取文字中未发现差异'))}</pre>${truncated ? mailaiText('仅展示部分差异') : ''}`
+          : ''
+      }
+      <small>${esc([note, old_note].filter(Boolean).join(' · '))}</small>`;
+  }
+  const tracking = {
+    SF: 'https://www.sf-express.com/chn/sc/waybill/list',
+    JD: 'https://www.jdl.com/',
+    YT: 'https://www.yto.net.cn/',
+    ZTO: 'https://www.zto.com/',
+    STO: 'https://www.sto.cn/',
+    YUNDA: 'https://www.yundaex.com/',
+    EMS: 'https://www.ems.com.cn/',
+    FEDEX: 'https://www.fedex.com/',
+    UPS: 'https://www.ups.com/',
+    DHL: 'https://www.dhl.com/',
+  };
+  async function copy(value) {
+    await navigator.clipboard.writeText(value);
+    toast(mailaiText('已复制'), 'success');
+  }
+  list.addEventListener('change', (e) => {
+    if (e.target.closest('.ia-versions'))
+      e.target.closest('.ia-versions').querySelector('.ia-result').replaceChildren();
+    if (!e.target.matches('.ia-settings input[name]')) return;
+    const input = e.target;
+    if (input.type === 'time' && !input.value) {
+      input.value = prefs()[input.name];
+      return;
+    }
+    write(prefKey(), { ...prefs(), [input.name]: input.type === 'checkbox' ? input.checked : input.value });
+    hideBubble();
+    if (input.name === 'code' && !input.checked) codes = [];
+  });
+  const settingsButton = center.querySelector('[data-insight="settings"]');
+  function closeSettings() {
+    settings = false;
+    settingsButton.setAttribute('aria-expanded', 'false');
+    list.querySelector('.ia-settings')?.remove();
+  }
+  settingsButton.addEventListener('click', () => {
+    if (settings && focused()) return closeSettings();
+    document.getElementById('task-notices').close();
+    if (!focused()) window.mailaiTodoTab('insights');
+    settings = true;
+    settingsButton.setAttribute('aria-expanded', 'true');
+    list.querySelector('.ia-view')?.insertAdjacentHTML('afterbegin', settingsView());
+    list.scrollTop = 0;
+  });
+  list.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-insight]');
+    if (!btn || btn.disabled || !focused()) return;
+    const id = account(),
+      article = btn.closest('[data-ia-key]');
+    const [action, arg] = btn.dataset.insight.split(':');
+    const a = current()?.cards.find((x) => x.key === article?.dataset.iaKey);
+    btn.disabled = true;
+    try {
+      if (action === 'collapse-settings') {
+        closeSettings();
+        settingsButton.focus({ preventScroll: true });
+        return;
+      }
+      if (action === 'history') {
+        history = !history;
+        render();
+        list.scrollTop = 0;
+        return;
+      }
+      if (action === 'reload') return await load(id);
+      if (action === 'task') return await window.openTaskPlanner({ todoId: Number(arg), accountId: id });
+      if (action === 'calendar') return window.openCalendarTimeline();
+      if (action === 'followups') {
+        window.mailaiTodoTab('followups');
+        return;
+      }
+      if (!a) return await load(id);
+      if (action === 'schedule') {
+        return window.openCalendarTimeline({
+          emailId: a.email_id,
+          accountId: id,
+          title: title(a),
+          excerpt: a.excerpt,
+        });
+      }
+      if (action === 'complete') {
+        const task = todoCenterRows.find((t) => t.id === a.todo_id);
+        if (!task || task.status === 'done' || !a.single_task) return await load(id);
+        if (!confirm(mailaiText('确认完成这项待办？') + ' ' + task.title)) return;
+        if (id !== account()) return;
+        await api('/api/todos/' + a.todo_id + '/done', { accountId: id, method: 'POST' });
+        window.mailaiTasksChanged(id);
+        taskNotice(mailaiText('已完成关联待办'), mailaiText('撤销'), async () => {
+          await api('/api/todos/' + a.todo_id + '/reopen', { accountId: id, method: 'POST' });
+          window.mailaiTasksChanged(id);
+        });
+        return;
+      }
+      if (action === 'plan')
+        return await window.openTaskPlanner({
+          emailId: a.email_id,
+          todoId: a.todo_id,
+          title: title(a),
+          kind: a.kind === 'contract' ? 'decision' : 'execution',
+          accountId: id,
+        });
+      if (action === 'contract' || action === 'compare')
+        return await contract(article, id, a, action === 'compare');
+      if (action === 'copy') return await copy(a.number);
+      if (action === 'track') {
+        if (!tracking[a.carrier]) {
+          await copy(a.number);
+          toast(mailaiText('未识别承运商，请到物流官网粘贴单号查询'), 'warn');
+          return;
+        }
+        const opening = openExternalLink(tracking[a.carrier]);
+        await Promise.all([opening, copy(a.number)]);
+        return;
+      }
+      if (action === 'rsvp') {
+        const draft = await request(id, a.key, 'rsvp', { choice: arg });
+        if (id !== account() || !article.isConnected || !focused()) return;
+        closeTodoCenter();
+        await openCompose({ ...draft, body_html: esc(draft.body).replace(/\n/g, '<br>'), account_id: id });
+        return;
+      }
+      if (['reply', 'draft', 'chase'].includes(action)) {
+        const item = await request(id, a.key, 'check');
+        if (id !== account() || !article.isConnected || !focused() || item.state !== 'open') return;
+        if (action === 'chase') return await window.mailaiDraftFollowup(a.sent_id, id, { tone: 'polite' });
+        if (action === 'draft' && assistantController)
+          return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
+        closeTodoCenter();
+        if (action === 'reply') {
+          await goToAssistantEmail(a.email_id);
+          if (id === account() && Number(selectedEmailDetail?.id) === a.email_id) await composeFromEmail('reply');
+        } else {
+          openAssistant();
+          window.showSecretaryChat?.();
+          const prompt = ['project', 'review'].includes(a.kind)
+            ? mailaiText('根据往来梳理项目进展、尚未解决的问题和承诺时间，起草回复草稿。未核实的进度不要编造。')
+            : mailaiText('请结合往来起草回复草稿，不替我确认未核实的事项。');
+          askAssistant(prompt, [a.email_id, ...(a.related || []).slice(0, 5)]);
+        }
+        return;
+      }
+      await request(id, a.key, action);
+      if (id !== account()) return;
+      if (['later', 'restore'].includes(action)) forget('item:' + a.key);
+      await load(id);
+    } catch (err) {
+      if (id === account()) toast(mailaiSystemMessage(err.message), 'warn');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  // Store delivery receipts, never message text or codes. All times are local.
+  let shown = null,
+    timer,
+    nextTimer,
+    codes = [],
+    codeTicket = 0,
+    nextAllowed = 0;
+  const noticeKey = () => prefKey() + '.delivered';
+  const forget = (k) => {
+    const seen = read(noticeKey());
+    delete seen[k];
+    write(noticeKey(), seen);
+  };
+  function remember(key, until) {
+    const seen = read(noticeKey());
+    for (const k of Object.keys(seen)) if (seen[k] <= Date.now()) delete seen[k];
+    seen[key] = until;
+    write(noticeKey(), seen);
+  }
+  function hideBubble() {
+    clearTimeout(timer);
+    shown = null;
+    bubble.hidden = true;
+    bubble.replaceChildren();
+  }
+  function reset() {
+    ++generation;
+    ++codeTicket;
+    owner = '';
+    data = null;
+    lastMail = undefined;
+    codes = [];
+    error = '';
+    history = false;
+    closeSettings();
+    selectedKey = '';
+    nextAllowed = 0;
+    hideBubble();
+    if (list.querySelector('.ia-view')) list.replaceChildren();
+  }
+  function allowed(p) {
+    const now = new Date(),
+      hour = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    return !p.quiet || !(p.start < p.end ? hour >= p.start && hour < p.end : hour >= p.start || hour < p.end);
+  }
+  function blocked() {
+    return (
+      document.hidden ||
+      document.body.matches('.assistant-visible,.modal-open,.companion-paused') ||
+      document.querySelector('dialog[open]') ||
+      !document.getElementById('assistant-orb')?.getClientRects().length
+    );
+  }
+  function options() {
+    const d = current(),
+      p = prefs(),
+      now = Date.now(),
+      items = [];
+    const add = (kind, key, text, extra = {}) => {
+      if (p[kind] !== false) items.push({ kind, key, text, ...extra });
+    };
+    for (const c of codes)
+      if (c.expires > now) add('code', 'otp:' + c.email_id, c.sender, { code: c.code, expires: c.expires });
+    if (!d || !d.notify || d.today !== localDateKey()) return items;
+    for (const a of active()) {
+      if ((a.until && Date.parse(a.until) <= now) || (a.fresh && now - Date.parse(a.received) < 3600000))
+        add(a.kind, 'item:' + a.key, title(a), { card: a });
+    }
+    for (const e of d.events) {
+      const diff = Date.parse(e.start) - now;
+      if (diff > 0 && diff <= 900000)
+        add('soon', 'soon:' + e.id + ':' + e.start, fmt(e.start) + ' · ' + e.title, { calendar: true });
+    }
+    for (const task of d.due) {
+      const at = Date.parse(task.reminder || task.deadline + 'T23:59:59');
+      if (at > now && at - now <= 3600000)
+        add('deadline', 'due:' + task.id + ':' + at, task.title, { task: task.id });
+    }
+    for (const f of d.followups) add('followup', 'follow:' + f.id + ':' + f.at, f.title, { followup: true });
+    const first =
+      d.due[0]?.title || d.events[0]?.title || d.followups[0]?.title || (active()[0] && title(active()[0]));
+    if (first && now >= Date.parse(d.today + 'T' + p.time)) {
+      const counts = [
+        mailaiText('待办') + ' ' + d.due.length,
+        mailaiText('日程') + ' ' + d.events.length,
+        mailaiText('待催办') + ' ' + d.followups.length,
+        mailaiText('待处理') + ' ' + active().length,
+      ];
+      add('daily', 'daily:' + d.today, counts.join(' · '), { first });
+    }
+    return items;
+  }
+  function schedule() {
+    clearTimeout(nextTimer);
+    const p = prefs(),
+      now = Date.now();
+    if (blocked() || !allowed(p) || !account()) {
+      hideBubble();
+      return;
+    }
+    const seen = read(noticeKey()),
+      queue = options();
+    const priority = { code: 0, soon: 1, deadline: 2, daily: 3 };
+    queue.sort((a, b) => (priority[a.kind] ?? 4) - (priority[b.kind] ?? 4));
+    codes = codes.filter((c) => c.expires > now);
+    if (shown && !queue.some((x) => x.key === shown.key)) hideBubble();
+    const item = queue.find((x) => !(seen[x.key] > now));
+    if (!item) return;
+    if (shown && (shown.kind === 'code' || item.kind !== 'code')) return;
+    if (item.kind !== 'code' && now < nextAllowed) {
+      nextTimer = setTimeout(schedule, nextAllowed - now + 10);
+      return;
+    }
+    hideBubble();
+    shown = { ...item, id: account() };
+    const otp = item.kind === 'code',
+      parcel = item.kind === 'parcel';
+    const duration = otp ? Math.min(45000, item.expires - now) : 16000;
+    const identity = activeMailAccount()?.user || '';
+    bubble.innerHTML = `<div class="ia-bubble-head"><b>${labels[item.kind]()}</b>${button('close', '×')}</div>
+      <small data-user-content>${esc(identity)}</small><div data-user-content>${esc(item.text)}</div>
+      ${item.first ? `<p data-user-content>${mailaiText('优先查看')} · ${esc(item.first)}</p>` : ''}
+      ${otp ? `<strong class="ia-number">${p.privacy ? '••••••' : esc(item.code)}</strong>` : ''}
+      ${parcel ? `<strong class="ia-number">${esc(item.card.number)}</strong>` : ''}
+      <div class="ia-controls">${otp || parcel ? button('copy', otp ? mailaiText('复制验证码') : mailaiText('复制单号'), true) : ''}
+        ${otp ? (p.privacy ? button('show', mailaiText('显示')) : '') : button('open', item.first ? mailaiText('查看今日安排') : mailaiText('查看'), !parcel)}
+        ${otp ? '' : button('delay', mailaiText('稍后提醒'))}</div>`;
+    bubble.querySelector('[data-insight=close]').setAttribute('aria-label', mailaiText('关闭'));
+    bubble.hidden = false;
+    remember(item.key, item.expires || now + 32 * 86400000);
+    nextAllowed = now + 60000;
+    timer = setTimeout(() => {
+      hideBubble();
+      schedule();
+    }, duration);
+  }
+  bubble.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-insight]'),
+      item = shown;
+    if (!btn || !item || item.id !== account() || item.expires <= Date.now()) {
+      hideBubble();
+      return;
+    }
+    try {
+      const op = btn.dataset.insight;
+      if (op === 'show') {
+        bubble.querySelector('.ia-number').textContent = item.code;
+        btn.remove();
+        return;
+      }
+      if (op === 'copy') {
+        await copy(item.code || item.card.number);
+        if (item !== shown) return;
+      }
+      hideBubble();
+      if (op === 'delay') remember(item.key, Date.now() + (item.kind === 'soon' ? 300000 : 600000));
+      if (op === 'open') {
+        if (item.calendar) return window.openCalendarTimeline();
+        if (item.task) return window.openTaskPlanner({ todoId: item.task, accountId: item.id });
+        history = false;
+        closeSettings();
+        selectedKey = item.card?.key || '';
+        return await openTodoCenter({ view: item.followup ? 'followups' : 'insights' });
+      }
+      schedule();
+    } catch (err) {
+      toast(mailaiSystemMessage(err.message), 'warn');
+    }
+  });
+  async function fetchCodes(id) {
+    const ticket = ++codeTicket;
+    if (!id || id !== account() || document.hidden || prefs().code === false || !allowed(prefs())) return;
+    try {
+      const rows = await api(endpoint + '/codes', { accountId: id, cache: 'no-store' });
+      if (ticket !== codeTicket || id !== account() || document.hidden) return;
+      codes = Array.isArray(rows) ? rows : [];
+      schedule();
+    } catch {
+      if (ticket === codeTicket) {
+        codes = [];
+        if (shown?.kind === 'code') hideBubble();
+      }
+    }
+  }
+  function arrival(id, latest) {
+    if (!id || id !== account() || document.hidden) return;
+    if (owner && owner !== id) reset();
+    if (lastMail !== latest || !current() || codes.length) {
+      lastMail = latest;
+      void fetchCodes(id);
+    }
+    void load(id, true);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hideBubble();
+      codes = [];
+      ++codeTicket;
+    } else {
+      void fetchCodes(account());
+      void load(account(), true);
+    }
+  });
+  document.addEventListener('mailai:language-changed', () => {
+    hideBubble();
+    render();
+  });
+  new MutationObserver(() => {
+    if (shown && blocked()) hideBubble();
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('mailai-tasks-changed', () => {
+    if (!visible()) void load(account(), true);
+  });
+  window.todoInsights = {
+    load,
+    render,
+    closeSettings,
+    arrival,
+    reset,
+    count: () => (current() ? active().length : null),
+  };
 })();
 
 ;

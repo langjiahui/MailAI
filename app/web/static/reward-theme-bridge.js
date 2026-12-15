@@ -101,9 +101,9 @@
   }
   let css='';
   for (const sheet of document.styleSheets) {
-    // Skills use adaptive tokens directly. Replaying the transparent button reset
+    // Skills and the todo center use adaptive tokens directly. Replaying the transparent button reset
     // as !important can erase a var()-based background shorthand in WebKit.
-    if (!sheet.href?.includes('/static/') || /(?:skills|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
+    if (!sheet.href?.includes('/static/') || /(?:skills|todo-(?:center|insights|quick-actions)|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
     try { css+=bridge(sheet.cssRules); } catch (_) { /* A non-local stylesheet is outside the workspace. */ }
   }
   const style=document.createElement('style');

@@ -298,6 +298,11 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
             else:
                 sql=prefix+f'SELECT {columns},{sort_expr} AS _sort_key FROM emails WHERE {where}'+(' AND '+page_where if page_where else '')+f' ORDER BY {sort_expr} {direction},id {direction} LIMIT ?'
             rows=db._decode_rows(c.execute(sql,[*args,*page_args,limit+1]).fetchall(),connection=c)
+            if q['special'] == 'sent':
+                receipts = [r for r in rows if not r.get('_remote') and not r.get('_outbox')]
+                synced = db.synced_sent_ids(c, [r['id'] for r in receipts])
+                for receipt in receipts:
+                    receipt['assistant_email_id'] = synced.get(receipt['id'])
             names=db.contact_display_names([v for r in rows for v in (r.get('from_addr'),r.get('to_addr')) if v],connection=c,allow_raw=False)
             from .web.helpers import annotate_list_identity
             for row in rows:

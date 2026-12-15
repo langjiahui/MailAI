@@ -135,7 +135,7 @@ function assistantCases() {
   let resets = 0, opens = 0, chatOpens = 0, account = 'a';
   const context = vm.createContext(i18nContext({JSON, Number, assistantScopeKey:'',assistantPinnedScope:[11],assistantHistoryLoaded:false,
     window:{showSecretaryChat(){chatOpens++;}},
-    selectedEmailId:22, selectedEmailDetail:{id:22,subject:'邮件 B'},allEmails:[{id:11,subject:'邮件 A'}],
+    selectedEmailId:22, specialMailbox:'', selectedEmailDetail:{id:22,subject:'邮件 B'},allEmails:[{id:11,subject:'邮件 A'}],
     activeMailAccount:() => ({id:account,user:account + '@example.test'}),
     resetAssistantConversation(){resets++;context.assistantRevision++;},assistantRevision:0,
     openAssistant(){opens++;assert.equal(context.assistantHistoryLoaded,true);},
@@ -177,6 +177,15 @@ function assistantCases() {
   assert.deepEqual(plain(vm.runInContext(select, context)), [22]);
   context.selectedEmailId = 11;
   assert.deepEqual(plain(vm.runInContext(select, context)), [22], 'An ordinary follow-up retains the pinned mail');
+  context.assistantPinnedScope = null;
+  context.specialMailbox = 'sent';
+  context.currentFilter = {};
+  context.sentMessages = [{id:11, assistant_email_id:95}, {id:12}];
+  assert.deepEqual(plain(vm.runInContext(select, context)), [95], 'Resolve a receipt before pinning');
+  assert.equal(context.assistantReadingEmailId(12), null);
+  assert.equal(context.assistantReadingEmailId(-92), 92);
+  context.specialMailbox = 'drafts';
+  assert.equal(context.assistantReadingEmailId(11), null);
 }
 
 (async () => {

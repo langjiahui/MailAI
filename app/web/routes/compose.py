@@ -202,6 +202,9 @@ def api_sent_messages(limit: int = 500):
         row.update(smtp_client.recipient_fields_for_display(row))
     # Keep the local SMTP receipt, but hide it when its server copy was deleted.
     with db.conn() as c:
+        synced = db.synced_sent_ids(c, [item["id"] for item in local])
+        for item in local:
+            item["assistant_email_id"] = synced.get(item["id"])
         removed = {str(r[0]).strip().casefold() for r in c.execute(
             "SELECT message_id FROM emails WHERE message_id != '' AND "
             "(status='trash' OR pending_action LIKE 'trash%')").fetchall()}
@@ -238,6 +241,8 @@ def api_sent_message(record_id: int):
     row = db.get_sent_message(record_id)
     if not row or row.get('local_deleted_at'):
         raise HTTPException(404, "发送记录不存在")
+    with db.conn() as c:
+        row['assistant_email_id'] = db.synced_sent_ids(c, [record_id]).get(record_id)
     row.update(smtp_client.recipient_fields_for_display(row))
     annotate_list_identities([row])
     return row

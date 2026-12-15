@@ -48,7 +48,7 @@ def manifest(name):
     return dict(
         CATALOG[name],
         name=name,
-        version="1.0.0",
+        version=CATALOG[name].get("version", "1.0.0"),
         base="workiq",
         keyword="",
         instructions="",

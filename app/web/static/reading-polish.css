@@ -578,7 +578,10 @@ html[data-theme] body .reading-header .reading-header-inner .reading-actions :is
 html[data-theme] body #reading-empty {
   gap:0; min-height:340px; padding:32px 22px; box-sizing:border-box;
 }
-#reading-empty .reading-start { display:flex; flex-direction:column; align-items:center; width:100%; max-width:420px; }
+#reading-empty .reading-start {
+  display:flex; flex-direction:column; align-items:center; width:100%; max-width:768px;
+  container:reading-start / inline-size;
+}
 #reading-empty .reading-start-illustration {
   position:relative; display:grid; place-items:end center; width:340px; max-width:90%; aspect-ratio:34/15;
   flex:none; margin-bottom:18px; pointer-events:none;

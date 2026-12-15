@@ -197,6 +197,18 @@ def _visible_attachments(raw: bytes, mail=None) -> list[dict]:
         if disposition == "inline" or (cid and cid in referenced):
             continue
         visible.append(item)
+    # Some meeting clients use multipart/alternative without a filename. Keep
+    # existing attachment positions stable, exposing actual downloadable bytes.
+    if b"text/calendar" in raw.lower() and not any(
+        str(a.get("mail_content_type", "")).lower().startswith("text/calendar")
+        or str(a.get("filename", "")).lower().endswith(".ics") for a in visible
+    ):
+        message = BytesParser(policy=policy.default).parsebytes(raw)
+        for part in message.walk():
+            if part.get_content_type() == "text/calendar":
+                payload = part.get_payload(decode=True)
+                if payload:
+                    visible.append({"filename": "invitation.ics", "mail_content_type": "text/calendar", "payload": payload})
     return visible
 
 

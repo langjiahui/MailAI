@@ -183,8 +183,28 @@ const {chromium,webkit}=require('playwright');
       assert(Number.isInteger(saved[2][2])&&saved[2][2]>0);
       assert.deepEqual(saved[2],[account,'reports',saved[2][2],'pdf']);
       await page.unroute(runPath);
-      await tab.click();await waitList();await remove();await d.locator('.skill-empty').waitFor();
+      await tab.click();await waitList();
+      const skillFile=path.join(folder,'SKILL.md');
+      fs.writeFileSync(skillFile,fs.readFileSync(skillFile,'utf8').replace('name: inbox-check','name: inbox-check\nversion: 1.1.0'));
+      await click('menu');
+      await upload(folder,'update-folder');
+      await click('manage');
+      assert.match(await d.innerText(),/v1\.1\.0/);
+      await click('home');await waitList();await remove();await d.locator('.skill-empty').waitFor();
     }finally{fs.rmSync(folder,{recursive:true,force:true});}
+    await upload({name:'SKILL.md',mimeType:'text/markdown',buffer:Buffer.from('---\nname: attachment-pdf-studio\nversion: 0.9.0\ndescription: 处理 PDF 附件\n---\n汇总 PDF 内容。')});
+    await click('toggle');
+    await d.locator('[role=switch][aria-checked=false]').waitFor();
+    await click('discover');
+    await click('curated-update');
+    assert.match(await d.locator('.skill-note').last().innerText(),/v0\.9\.0 → v1\.0\.0/);
+    assert.equal(await d.locator('[data-skill-allow-scripts]').isChecked(),false);
+    await click('install');await waitList();
+    await d.locator('[role=switch][aria-checked=false]').waitFor();
+    await click('manage');
+    assert.match(await d.innerText(),/v1\.0\.0/);
+    assert.equal(await d.locator('[data-skill=toggle-scripts]').getAttribute('aria-checked'),'false');
+    await click('home');await waitList();await remove();await d.locator('.skill-empty').waitFor();
     const drag=await page.evaluateHandle(()=>{
       const transfer=new DataTransfer();
       transfer.items.add(new File([JSON.stringify({name:'quotes',title:'报价核对',base:'quotes',keyword:'报价'})],'mailai.skill.json'));
@@ -320,9 +340,11 @@ const {chromium,webkit}=require('playwright');
       await tab.click();await click('manage');await click('records');await click('detail');
       await d.locator('[data-skill=download][data-value=pptx]').waitFor({timeout:30000});
       await d.screenshot({path:'build/skill-result.png'});
-      const dl=page.waitForEvent('download');
-      await d.locator('[data-skill=download][data-value=xlsx]').click();
-      assert.match((await dl).suggestedFilename(),/\.xlsx$/);
+      for(const type of ['xlsx','pptx']){
+        const dl=page.waitForEvent('download');
+        await d.locator(`[data-skill=download][data-value=${type}]`).click();
+        assert.equal(path.extname((await dl).suggestedFilename()),'.'+type);
+      }
       await chatTab.click();
       await page.evaluate(async()=>{resetAssistantConversation();await askAssistant('请帮我生成 2026-11-30 的营销周报');});
       const deck=page.locator('#assistant-messages [data-skill=download][data-value=pptx]');
@@ -343,7 +365,8 @@ const {chromium,webkit}=require('playwright');
       assert.match(await plan.locator('.watch-plan').innerText(),/Excel.*PPT/);
       await plan.locator('[data-watch=close]').click();
       assert((await page.locator('#assistant-messages .bot').last().innerText()).includes('未核验服务器'));
-      await page.locator('#assistant-skills').click();
+      // The conversation hides the tabs while scrolling down. Focusing a tab reveals them.
+      await tab.focus();await tab.click();
     }
     await waitList();
     await page.evaluate(()=>document.dispatchEvent(new Event('pointerdown')));

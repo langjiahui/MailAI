@@ -49,7 +49,9 @@ def analyze(email_id, progress=None):
         progress('model')
         if score >= config.LLM_REVIEW_SCORE:
             review = pipeline.llm_analyze.security_review(email, pipeline._rule_summary(scan), threads.get_thread_summary(email.get('thread_id')))
-        analysis = pipeline.llm_analyze.work_analysis(email)
+        from .verification_codes import extract
+        if not extract(email):
+            analysis = pipeline.llm_analyze.work_analysis(email)
     if review:
         if review['phishing'] and review['confidence'] >= .6:
             verdict = 'phishing'

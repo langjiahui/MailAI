@@ -226,7 +226,9 @@
     }
   }
 
+  let invitation = null;
   function resetCreateDefaults() {
+    invitation = null;
     const now = new Date();
     now.setMinutes(0, 0, 0);
     now.setHours(now.getHours() + 1);
@@ -242,7 +244,7 @@
     createAllDayCheck.checked = false;
   }
 
-  async function openModal() {
+  async function openModal(source) {
     if (typeof closeTodoCenter === 'function') closeTodoCenter();
     if (typeof closeContactCenter === 'function') closeContactCenter();
     if (typeof closeAttachmentCenter === 'function') closeAttachmentCenter();
@@ -252,6 +254,15 @@
     modal.setAttribute('aria-hidden', 'false');
     createForm.classList.add('hidden');
     resetCreateDefaults();
+    if (source?.emailId && source.accountId === accountId()) {
+      invitation = source;
+      createTitleInput.value = source.title;
+      createDescInput.value = source.excerpt;
+      createStartInput.value = '';
+      createEndInput.value = '';
+      createForm.classList.remove('hidden');
+      createStartInput.focus();
+    }
     await Promise.all([loadTimeline(), loadSystemCalendars()]);
   }
 
@@ -293,6 +304,10 @@
       toast(mailaiText('请填写日程标题与开始时间'), 'warn');
       return;
     }
+    if (invitation && invitation.accountId !== accountId()) {
+      toast(mailaiText('来源邮件或事项已变化，请刷新后重试'),'warn');
+      return;
+    }
     createSubmitBtn.disabled = true;
     try {
       await api('/api/productivity/calendar/events', {
@@ -305,9 +320,12 @@
           location: createLocationInput.value.trim(),
           description: createDescInput.value.trim(),
           all_day: createAllDayCheck.checked,
+          source_email_id: invitation?.emailId,
         }),
       });
       createForm.classList.add('hidden');
+      if (invitation) window.todoInsights?.load(invitation.accountId,true);
+      invitation = null;
       toast(mailaiText('已添加自建日程'), 'success');
       await loadTimeline();
     } catch (e) {

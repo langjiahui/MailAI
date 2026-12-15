@@ -334,7 +334,9 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
         from . import mail_assistant
         mail_assistant.alerts()
     email = parser.parse_message(uid, raw)
-    allow_history_ai = _history_ai_allowed(email, history_rank)
+    from .verification_codes import extract
+    is_code = bool(extract(email))
+    allow_history_ai = not is_code and _history_ai_allowed(email, history_rank)
     thread_history = db.list_thread_emails(email.get("thread_id"), limit=8) if email.get("thread_id") else []
 
     # 1) 发件人画像更新（必须在规则扫描前，因为规则会用到 profile 异常）
@@ -495,7 +497,7 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
         # Historical thread context remains available through local summaries;
         # model-generated thread summaries are reserved for newly arriving mail.
         threads.update_thread(email_id, {**email, "id": email_id},
-                              allow_ai=history_rank is None)
+                              allow_ai=history_rank is None and not is_code)
     except Exception:
         log.exception("更新 thread 失败 email_id=%s", email_id)
 

@@ -5,9 +5,9 @@ MailAI 是一款**本地优先（Local-First）、AI 驱动**的开源跨平台�
 [![最新版本](https://img.shields.io/github/v/release/langjiahui/MailAI?label=最新版本)](https://github.com/langjiahui/MailAI/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-当前版本：**v2026.12.21**
+当前版本：**v2026.12.22**
 
-本次更新：修复打包应用中技能 Python 脚本可能误启动第二个 MailAI 窗口、依赖缺失或无法执行的问题，完善默认断网隔离与 Windows 后台运行；桌面端脚本生成文件现可原生另存，首次引导与使用帮助同步补充技能、持续任务和成果对比说明。[发布说明](docs/发布-v2026.12.21-技能脚本打包与保存修复.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+本次更新：新增「待处理」邮件建议，集中整理回复、项目、会议、合同与快递事项；验证码默认隐藏数字并保留最新有效码，支持会议回执与合同版本差异核对。同步完善小邮发件证据链、附件读取、技能交互及待办界面。[发布说明](docs/发布-v2026.12.22-待处理与邮件证据链.md) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 ---
 

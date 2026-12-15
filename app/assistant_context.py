@@ -56,6 +56,17 @@ def asks_for_count(question):
     return bool(re.search(r'多少(?:封|份|条)|(?<![哪这那])几封|数量|总数|数一数|数一下|howmany', normalized(question)))
 
 
+def latest_detail(question):
+    """A fact inside one recent message/document, rather than a list or mailbox count."""
+    text = normalized(question)
+    return bool(
+        re.search(r'最新|最近的?(?:那)?一(?:封|份|次)|最后一(?:封|份|次)|latest|mostrecent', text)
+        and re.search(r'多少|几[号日月年天点]|什么|哪天|何时|什么时候|是谁|多久|哪些条款|'
+                      r'详情|明细|内容|金额|价格|日期|期限|截止|核对|提取|总结|what|when|howmuch|who', text)
+        and not re.search(r'多少封|几封|多少邮件|统计|排行|列出|全部邮件|对比|比较|每封|分别|howmanyemails', text)
+    )
+
+
 def aggregation_kind(question):
     text = normalized(question)
     if re.search(
@@ -508,6 +519,9 @@ def resolve(payload):
     if explicit and refining and (explicit_refinement or elliptic_filter):
         return payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':True,
                                           'search_action':'refine_filters'}), {'intent':'search', 'email_ids':None}
+    if not all_accounts and not payload.search_mode and latest_detail(payload.question):
+        return payload, {'intent': 'context' if payload.email_ids is not None else 'mailbox',
+                         'email_ids': payload.email_ids}
     if explicit or all_accounts or needs_person_clarification(query) or aggregation_kind(payload.question):
         return payload.model_copy(update={**update, 'search_mode':True, 'email_ids':None, 'history':[]}), {'intent':'search', 'email_ids':None}
     # A named summary starts a new analysis, never a refinement of an old search.

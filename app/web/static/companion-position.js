@@ -70,7 +70,7 @@
       if(document.body.classList.contains('assistant-visible'))resetVisit();
       scheduleNotices();
     });
-    for (const selector of ['#assistant-nudge', '#companion-update', '#reading-assistant-tip',
+    for (const selector of ['#mail-action-bubble', '#assistant-nudge', '#companion-update', '#reading-assistant-tip',
       '.companion-life-bubble', '#companion-caption', '#toast', '#workspace-notice']) {
       const notice = document.querySelector(selector);
       if (!notice) continue;
