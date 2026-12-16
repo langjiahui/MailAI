@@ -56,12 +56,12 @@ iOS 原生客户端正在首版 **1.0.0** 测试验收，支持 iOS 18+（iPhone
 - **联系人沟通画像与写作习惯**：可记录线程背景，按联系人或角色配置语气、称呼与签名。连接 AI 模型后自动按邮箱在后台从已发送邮件学习稳定写法，可在「管理记忆」查看习惯及依据、调整范围或停用。稳定习惯会根据收件人和写信场景自动用于小邮帮写。
 - **附件表格与文档智能填表**：打开带有 `.xlsx`、`.xls`（兼容保留旧版 BIFF 打印排版）、`.docx` 或可填写 `.pdf`（AcroForm）附件的邮件，可调用「帮我填写附件并回复」。系统会预先做安全检查（拦截宏、外部对象与压缩炸弹），提取空白单元格候选位置，仅填入邮件正文或用户指令中有明确依据的内容，生成经 HMAC 签名的填表计划供预览核对，确认后自动生成新附件与回复草稿。
 
-### 3. 小邮 Harness、技能库与自动化工作流
-- **五标签 AI 原生工作台**：对话、简报、任务、技能、成果统一在一处，支持 `⌘K` / `Ctrl+K` 快捷命令、历史会话搜索与删除、左侧轮次时间轴与引用预览、空白阅读页 Context Pulse 环境脉搏条、多步执行计划与快捷下一步、桌面端原信分屏核对和成果一键转为写信或持续任务。
-- **Harness 多步查证与可确认操作**：把邮件检索、精确统计、正文/附件阅读、会话脉络、待办与联系人查询等注册为统一只读工具；小邮按问题最多执行 12 步、读取 8 个附件，流式输出执行计划、步骤耗时与正文，引用可回到原信或接力到邮件列表。草稿、批量已读/完成/新建待办和自动分流规则等写操作只生成可勾选的确认卡，用户明确确认后才调用业务接口并写入审计；未配置模型或不支持工具调用的接口自动回退原流程。所有邮件与附件均按不可信数据处理。
-- **按邮箱隔离的技能库**：支持安装随应用提供的本地精选技能，也支持导入 `SKILL.md`、文件夹或 ZIP 的通用指令技能，以及带 `scripts/`、`references/`、`assets/` 的完整技能包。技能详情展示来源、许可、数据范围和示例，每个邮箱可独立启停、更新、回退一版或卸载；导入时检查运行环境、模型能力和权限变化，停用或更新会暂停关联任务并保留历史。通用指令技能可多选组合，共享本轮证据与工具预算；安装和启用本身不读取邮件、不调用模型。详见 [小邮技能库](docs/小邮技能库.md)。
-- **技能脚本隔离与运行审批**：自导入脚本默认未授权。支持按 `mailai.runtime.json` 声明本地入口，无需模型即可逐次确认运行；常规脚本首次调用需在对话中确认「允许本次 / 始终允许 / 拒绝」，或在技能详情中授权。执行在清洗邮箱凭据与主数据库路径的临时工作区中进行，自动导出选中邮件及真实附件并收集 `$MAILAI_OUTPUT_DIR` 中生成的文件，实时展示 stdout/stderr 日志；审批回执与生成文件按邮箱落库并受账号隔离保护。发现技能可一键安装经离线适配的精选文档与图表类技能。
-- **持续任务、定时执行与成果中心**：从工作简报或对话创建持续任务，支持材料收集、报价对比、项目进展、工作周报、未读通知整理及已启用的专业包技能，核对账号、主题、日期、范围与执行时间后确认。支持每天、每周某天和周一至周五定时生成，可选本机统计、AI 分析报告或已启用的专业包技能；邮件按每批 300 封核对全部匹配项，AI 报告按每批 20 封逐层合并，保留最近 30 次执行记录、失败重试、模型变更重新确认与系统通知。成果中心支持按标题、类型与版本归组，提供搜索、固定、单张删除、差异高亮对比、回查原信，以及一键转为写信或持续任务。定时执行依赖 MailAI 桌面程序或 Web 服务运行，休眠或退出后只补最近一次，任务不会自动发信。详见 [小邮持续任务](docs/小邮持续任务.md)。
+### 3. 小邮 Harness、技能库与自动化
+- **五标签工作台**：对话、简报、任务、技能、成果统一入口，支持 `⌘K` / `Ctrl+K` 命令面板、历史会话、轮次时间轴、原信分屏核对与成果二次流转。
+- **Harness 多步查证**：通过统一工具注册表组合邮件检索、统计、正文/附件阅读、会话脉络、待办与联系人查询，受步数与附件读取预算约束，流式展示执行计划与来源。草稿、批量整理与自动分流规则只生成可确认的卡片，用户确认后才执行并记录审计；未配置模型或不支持工具调用时自动回退原有流程。
+- **按邮箱隔离的技能库**：支持随应用提供的精选技能，以及导入的 `SKILL.md` 指令技能、文件夹/ZIP 技能包和带脚本的完整技能包。每个邮箱独立启停、更新、回退一版或卸载；可多技能组合、在对话中手动指定；导入与更新会检查环境、模型能力和权限变化。详见 [小邮技能库](docs/小邮技能库.md)。
+- **技能脚本隔离与运行审批**：脚本默认未授权，首次运行需在对话或技能详情中确认；可通过 `mailai.runtime.json` 声明本地入口以离线运行。脚本在清洗凭据的临时工作区中执行，联网需单独授权，stdout/stderr 实时可见，审批回执和生成文件按邮箱保存。发现技能可一键安装精选的文档与图表类技能。
+- **持续任务、定时执行与成果中心**：支持邮件持续跟进，以及按天、每周和工作日定时生成本机统计、AI 报告或专业包结果；支持暂停恢复、失败重试、执行记录和通知。成果按标题、类型与版本归组，支持搜索、固定、对比高亮，并可回查原信或转为写信/持续任务。详见 [小邮持续任务](docs/小邮持续任务.md)。定时执行依赖 MailAI 桌面程序或 Web 服务运行，休眠或退出后只补最近一次，任务不会自动发信。
 
 ### 4. 四层反社工钓鱼引擎与发件防呆
 - **四层入站风险检测**：
@@ -125,78 +125,25 @@ iOS 原生客户端正在首版 **1.0.0** 测试验收，支持 iOS 18+（iPhone
 
 ### 目录结构
 
-以下为核心入口与主要模块（节选）。
+以下只列核心入口与顶层模块，避免把维护中的文件清单固化在 README 中。
 
 ```text
-run.py                         桌面与本地 Web 服务启动入口、后台调度器与单实例锁
-VERSION                        桌面与 Web 端版本号
+run.py / VERSION               本地 Web／桌面服务入口与 Web／桌面版本号
 app/
-  config.py                    动态多账号作用域配置加载
-  account_context.py           基于 ContextVar 的多账号运行时快照隔离
-  pipeline.py                  邮件拉取、四层安全检测、自动处置与审计主管道
-  mailbox_jobs.py              多账号并发同步、发件箱后台工作线程与优雅停机
-  imap_client.py / smtp_client.py  IMAP 增量同步、IDLE 监听与 SMTP 发信封装
-  oauth_mail.py                Google OAuth 2.0 桌面授权与令牌刷新
-  outbox.py / outgoing_guard.py    持久化发件队列与发送前本地防呆检查
-  parser.py                    MIME 解析、正文净化、敏感信息脱敏与附件提取
-  profiles.py                  发件人历史行为基线画像与异常评分
+  pipeline.py                  邮件同步、解析、安全检测与自动处置主管道
   mail_assistant.py            小邮问答、来源引用编排与防注入控制
-  assistant_harness.py         小邮 Harness：多步工具查证、流式输出、执行计划与安全回退
-  assistant_search.py          自然语言邮件检索、精确统计与列表接力
-  assistant_actions.py         可确认操作卡：草稿、批量整理与自动分流的校验和执行
-  verification_codes.py        验证码本地识别、隐藏显示与短期保留
-  work_assistant.py / work_memory.py  事项背景记录、长期写作偏好与记忆管理
-  secretary.py                 只读工作简报（今天先做 / 等待反馈 / 待确认 / 安全关注）
-  document_fill.py             Word (DOCX) 与 PDF (AcroForm) 空白字段识别与安全回填
-  assistant_document_reply.py  Excel (XLS/XLSX)/Word/PDF 填表计划签名与回复草稿生成
-  agent/                       小邮 Agent 运行时
-    registry.py                只读工具声明、参数校验与账号范围控制
-    evidence.py                来源引用、邮件与附件证据边界
-    instruction.py             通用指令技能解析、工具范围与多技能组合
-    skill_chat.py / skills.py / skill_runs.py  技能路由、包校验、安装与运行记录
-    skill_runtime.py           mailai.runtime.json 本地入口、运行环境与依赖检查
-    weekly_adapter.py / weekly_review.py  专业包子进程适配与可选 AI 深度复核
-    weekly_trust.py            专业包发布者签名与兼容更新校验
-    community_skills.py        离线适配的 GitHub 精选文档与图表技能
-    script_runner.py           技能脚本隔离执行、运行审批与实时日志
-    tasks.py / recurring.py    持续任务核对、状态与本地定时调度
-    outcomes.py / outcome_library.py / reports.py  成果索引与版本管理、分批 AI 报告
-    approvals.py               用户确认后的操作落库与幂等回执
-  semantic.py                  基于 fastembed (ONNX) 的可选本地向量语义检索（含附件切片）
-  productivity.py / sent_followups.py  邮件工作流状态、已发送跟进追踪与 AI 催办草稿
-  mail_calendar.py             多源日程时间线聚合、冲突检测、批量 ICS 导出与 macOS 日历同步
-  periodic_briefing.py         周报/月报多维工作数据聚合与流式生成
-  recipient_profiles.py        联系人沟通画像与分角色写作签名预设
-  triage_rules.py              订阅推送扫描、批量降噪与多条件自动分流规则引擎
-  remote_control.py            手机远程控制会话管理、权限校验与幂等回执
-  weixin_remote.py / dingtalk_remote.py  个人微信 iLink 协议与钉钉 Stream 远程通道
-  companion_growth.py          小邮桌宠养成、经验邮票与装扮衣橱
-  macos_credential_vault.py    macOS AES-256-GCM 加密凭据库与钥匙串主密钥管理
-  release_update.py / update_routing.py  GitHub 与 AtomGit 双源竞速更新与断点续传
-  desktop.py / windows_desktop.py  macOS 与 Windows 原生窗口、托盘、菜单与系统通知
-  db/                          SQLite Schema、自动迁移与领域数据访问层
-  security/                    认证头、域名相似度、URL、短链追踪、威胁聚类与附件静态分析
-  llm/                         OpenAI 兼容客户端、多模态视觉分析、厂商预设与提示词
-  web/
-    server.py                  FastAPI 应用组装、本地 Origin 防护中间件与路由挂载
-    routes/                    按邮件、写信、助手、技能、任务、安全、联系人、远程控制等域拆分的 API
-    static/                    原生 JS/CSS 单页前端、小邮动画、中英词典与打包产物 bundle.js
-native/
-  macos_credential_agent.c     校验父进程代码签名的 macOS Keychain 原生读取守护程序
-  macos_credential_migration.swift  本地加密凭据库平滑迁移工具
-mobile/
-  android/                     Android 独立原生客户端（Kotlin + Jetpack Compose + JavaMail）
-  ios/                         iOS 独立原生客户端（Swift + SwiftUI + SwiftMail）
-scripts/
-  build_frontend.py            确定性拼接生成 bundle.js 并更新 index.html 缓存哈希
-  check_release.py             完整离线发布门禁（Python 单测 + Node/Playwright 语法与UI检查）
-  release_desktop.py           桌面端候选构建、CI 证据核验与多源发布自动化脚本
-  sign_weekly_skill.py         周报专业包发布者密钥生成与离线签名工具
-tests/
-  datasets/                    合成正常/钓鱼/垃圾邮件测试样本
-  evaluate.py                  安全检测准确率、召回率与误报率离线评估脚本
-  test_*.py / test_*.cjs       200+ Python 测试脚本与 190+ 前端/Node 回归测试（含 Playwright 浏览器套件）
+  assistant_harness.py         Harness 多步工具查证、流式输出与安全回退
+  agent/                       技能、脚本运行、持续任务、定时调度与成果管理
+  db/ security/ llm/           账号数据层、安全检测管道、模型客户端与提示词
+  web/                         FastAPI 路由、原生 JS/CSS 单页前端与打包产物
+native/                        macOS Keychain 凭据代理与迁移工具
+mobile/                        Android（Jetpack Compose）与 iOS（SwiftUI）独立客户端
+scripts/                       前端构建、离线发布门禁与桌面端发布自动化
+docs/                          功能说明、发布记录与设计文档
+tests/                         Python 与前端／浏览器回归测试
 ```
+
+更细的模块分工、测试门禁与发布约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ---
 
