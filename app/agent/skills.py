@@ -1,4 +1,4 @@
-"""Account-local Skill library. Documents are data. Only a pinned adapter can execute code."""
+"""Account-local Skill library. Documents are data. Verify code separately from package metadata."""
 
 import base64
 import hashlib
@@ -13,12 +13,12 @@ from pathlib import PurePosixPath
 import yaml
 
 from .. import db
-from . import workiq
+from . import skill_runtime, workiq, weekly_trust
 
 LIMIT = 8 * 1024 * 1024
-WEEKLY = "marketing-weekly-analysis"
+WEEKLY = weekly_trust.NAME
 WEEKLY_SHA = "f36bce7e271f897f28c3dc12815eeb666b018aa70a9c4c2a2ad0e4bbcbdddfcd"
-# Only reviewed, byte-identical distributions can reach the offline renderer.
+# Legacy pins remain valid independently of the publisher signing protocol.
 # WEEKLY_SHA remains the original 1.7.6 pin for existing installations.
 WEEKLY_RELEASES = {
     WEEKLY_SHA: "1.7.6",
@@ -27,17 +27,44 @@ WEEKLY_RELEASES = {
     "b3944245d4f263642d6bd0246367622e1ee05cca752c60a9025715be3dd151af": "1.10.0",
     "81a3f94e5c4887b4ff7bf117f82b99c78d5ebb5586009087fdd1be9f1ba93271": "1.13.0",
     "2a28974fb11bb42e6415b2393259da5832b0d8c418528daaf8d7b79b6e50efc9": "2.7.0",
+    "34c4af89bd959bab390d58bd5b43b71d8e08d0a4bebead7687e332233aa4da97": "2.8.0",
 }
-WEEKLY_UNSUPPORTED = "营销周报技能包未通过版本校验。请选择已适配的原版 ZIP，不要解压或重新打包。新版技能可能需要更新 MailAI。"
+WEEKLY_UNSUPPORTED = weekly_trust.UNSUPPORTED
 BASES = ("collection", "weekly", "quotes", "project", "cleanup")
 INVALID = "技能包格式无效，请检查名称、版本及文件内容"
 STALE = "技能已停用、移除或更新，请重新打开技能库"
+
+
+def supports_review(digest, manifest=None):
+    # Each staged protocol needs explicit validation against the pinned renderer.
+    return WEEKLY_RELEASES.get(digest) in ("2.7.0", "2.8.0") or bool(
+        manifest and manifest.get("protocol") == weekly_trust.PROTOCOL
+        and manifest.get("name") == WEEKLY and manifest.get("digest") == digest
+        and manifest.get("base") == "native"
+    )
+
+
+def weekly_metadata(files):
+    raw = files.get("SKILL.md", b"")
+    if len(raw) > 64000:
+        raise ValueError(WEEKLY_UNSUPPORTED)
+    try:
+        return _markdown(raw.decode("utf-8-sig").strip())
+    except ValueError as exc:
+        raise ValueError(WEEKLY_UNSUPPORTED) from exc
+
+
+def _weekly(info):
+    return dict(name=WEEKLY, title="营销周报智能分析", base="native", keyword="", instructions="",
+                description="核对人员、走访、出差计划及重点客户，生成同版 Excel 和可编辑 PPT。", **info)
 
 
 def initialize(c):
     c.execute("""CREATE TABLE IF NOT EXISTS agent_skills(
         name TEXT PRIMARY KEY, digest TEXT NOT NULL, manifest TEXT NOT NULL,
         enabled INTEGER NOT NULL, package BLOB NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS skill_previous(
+        name TEXT PRIMARY KEY, digest TEXT NOT NULL, version TEXT NOT NULL, package BLOB NOT NULL)""")
     c.execute("""CREATE TABLE IF NOT EXISTS skill_runs(
         id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT NOT NULL,
         created TEXT NOT NULL, state TEXT NOT NULL, options TEXT NOT NULL, result TEXT NOT NULL)""")
@@ -54,6 +81,8 @@ def initialize(c):
         id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT NOT NULL,
         script TEXT NOT NULL, args TEXT NOT NULL, email_ids TEXT NOT NULL,
         input_json TEXT, state TEXT NOT NULL, created TEXT NOT NULL)""")
+    if "include_attachments" not in {r[1] for r in c.execute("PRAGMA table_info(skill_script_approvals)")}:
+        c.execute("ALTER TABLE skill_script_approvals ADD COLUMN include_attachments INTEGER NOT NULL DEFAULT 0")
 
 
 def unpack(raw):
@@ -88,7 +117,7 @@ def unpack(raw):
     return files
 
 
-UNSUPPORTED = "仅支持 SKILL.md 和 references、assets 下的文本资料，不能导入脚本或其他文件"
+UNSUPPORTED = "请将可执行脚本放入通用技能的 scripts 目录，并检查文件类型及路径。"
 TEXT_EXTS = {".txt", ".md", ".json", ".csv", ".tsv", ".yaml", ".yml"}
 SCRIPT_EXTS = {".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".cjs", ".rb", ".pl", ".ps1", ".bat", ".cmd"}
 
@@ -146,6 +175,8 @@ def _documents(files):
         if len(key) > 180 or not key.isprintable() or any(part.startswith(".") for part in parts):
             raise ValueError(UNSUPPORTED)
         suffix = PurePosixPath(key).suffix.lower()
+        if key == "mailai.runtime.json":
+            continue
         if key.startswith("scripts/") and suffix in SCRIPT_EXTS:
             if len(scripts) >= 60 or len(content) > 2 * 1024 * 1024:
                 raise ValueError(INVALID)
@@ -165,7 +196,7 @@ def _documents(files):
                 assets_count += 1
         else:
             assets_count += 1
-    return cleaned[main], extras, sorted(scripts), assets_count
+    return cleaned[main], extras, sorted(scripts), assets_count, skill_runtime.describe(cleaned, prefix, scripts)
 
 
 def read_resource(name, digest, path, offset):
@@ -233,26 +264,21 @@ def _manifest(raw, digest):
     if curated:
         return workiq.manifest(curated)
     if digest in WEEKLY_RELEASES:
-        return dict(
-            name=WEEKLY,
-            title="营销周报智能分析",
-            version=WEEKLY_RELEASES[digest],
-            base="native",
-            keyword="",
-            description="核对人员、走访、出差计划及重点客户，生成同版 Excel 和可编辑 PPT。",
-            instructions="",
-        )
+        return _weekly(dict(version=WEEKLY_RELEASES[digest], supports_review=supports_review(digest),
+                            provenance="pinned"))
     resources = {}
     scripts = []
     assets_count = 0
+    runtime = {}
     if raw.startswith(b"PK"):
         files = unpack(raw)
         # A matching path is a diagnostic hint only, never permission to run code.
         if f"{WEEKLY}/scripts/weekly.py" in files or (
             "scripts/weekly.py" in files and WEEKLY.encode() in files.get("SKILL.md", b"")[:4096]
         ):
-            raise ValueError(WEEKLY_UNSUPPORTED)
-        raw, resources, scripts, assets_count = _documents(files)
+            engine = weekly_trust.relative_files(files)
+            return _weekly(weekly_trust.verify(engine, weekly_metadata(engine)))
+        raw, resources, scripts, assets_count, runtime = _documents(files)
     if len(raw) > 64000:
         raise ValueError(INVALID)
     text = raw.decode("utf-8-sig").strip()
@@ -270,7 +296,7 @@ def _manifest(raw, digest):
     }:
         raise ValueError(INVALID)
     general = text.startswith("---") and data.get("base") == "instruction"
-    if (resources or scripts or assets_count) and not general:
+    if (resources or scripts or assets_count or runtime) and not general:
         raise ValueError(UNSUPPORTED)
     result = {}
     for key, limit, default in [
@@ -299,6 +325,8 @@ def _manifest(raw, digest):
     ):
         raise ValueError(INVALID)
     if general:
+        if runtime:
+            result["runtime"] = runtime
         result["resources"] = {key: len(value) for key, value in resources.items()}
         if scripts:
             result["scripts"] = scripts
@@ -337,10 +365,18 @@ def listing(*, summaries=False):
             if summaries
             else "manifest"
         )
-        return [
+        installed = [
             dict(json.loads(r[0]), enabled=bool(r[1]))
             for r in c.execute(f"SELECT {fields},enabled FROM agent_skills ORDER BY rowid DESC")
         ]
+
+        # Installed before host review support was available.
+        for item in installed:
+            if item["base"] == "native":
+                if item["digest"] in WEEKLY_RELEASES:
+                    item["provenance"] = "pinned"
+                item["supports_review"] = supports_review(item["digest"], item)
+        return installed
 
 
 def check(c, name, digest, *, enabled=True):
@@ -361,11 +397,34 @@ def _pause(c, name):
     c.execute("""DELETE FROM agent_schedules WHERE task_id IN
                  (SELECT id FROM agent_tasks WHERE json_extract(spec,'$.recipe')=?)""", (name,))
     c.execute("UPDATE skill_runs SET state='canceled' WHERE name=? AND state='running'", (name,))
+    c.execute("DELETE FROM skill_script_approvals WHERE name=? AND state='pending'", (name,))
 
 
-def install(raw, digest, previous, *, allow_scripts=False, catalog_base=None):
+def previous_versions():
+    with db.conn(notify=False) as c:
+        return {r[0]: dict(digest=r[1], version=r[2]) for r in c.execute(
+            "SELECT name,digest,version FROM skill_previous"
+        )}
+
+
+def restore(name, current, digest, *, preview=False):
+    with db.conn(notify=False) as c:
+        check(c, name, current, enabled=False)
+        row = c.execute("SELECT package FROM skill_previous WHERE name=? AND digest=?", (name, digest)).fetchone()
+    if not row:
+        raise ValueError(STALE)
+    raw = row[0]
+    info = inspect_package(raw)
+    if info["name"] != name or info["digest"] != digest:
+        raise ValueError(INVALID)
+    if preview:
+        return info
+    return install(raw, digest, current, restoring=True)
+
+
+def install(raw, digest, previous, *, allow_scripts=False, catalog_base=None, restoring=False):
     manifest = inspect_package(raw)
-    if manifest.get("scripts") and allow_scripts:
+    if manifest.get("scripts") and allow_scripts and manifest.get("runtime", {}).get("model") != "none":
         manifest["allow_scripts"] = True
     name = manifest["name"]
     with db.conn() as c:
@@ -380,7 +439,15 @@ def install(raw, digest, previous, *, allow_scripts=False, catalog_base=None):
         if row and row[0] == digest:
             raise ValueError("已经安装相同内容的技能")
         enabled = bool(row[1]) if row else True
+        if restoring and not c.execute("SELECT 1 FROM skill_previous WHERE name=? AND digest=?",
+                                      (name, digest)).fetchone():
+            raise ValueError(STALE)
         if row:
+            if not restoring and skill_runtime.dependencies(manifest)[1]:
+                raise ValueError(skill_runtime.MISSING)
+            c.execute("""INSERT OR REPLACE INTO skill_previous(name,digest,version,package)
+                         SELECT name,digest,coalesce(json_extract(manifest,'$.version'),''),package
+                         FROM agent_skills WHERE name=?""", (name,))
             _pause(c, name)
         c.execute(
             "INSERT OR REPLACE INTO agent_skills VALUES(?,?,?,?,?)",
@@ -389,7 +456,7 @@ def install(raw, digest, previous, *, allow_scripts=False, catalog_base=None):
     return dict(manifest, enabled=enabled)
 
 
-def manage(name, digest, action):
+def manage(name, digest, action, review_candidate=None):
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
         manifest = check(c, name, digest, enabled=False)
@@ -399,11 +466,27 @@ def manage(name, digest, action):
             c.execute("DELETE FROM skill_runs WHERE name=?", (name,))
             c.execute("DELETE FROM skill_script_outputs WHERE name=?", (name,))
             c.execute("DELETE FROM skill_script_approvals WHERE name=?", (name,))
+            c.execute("DELETE FROM skill_previous WHERE name=?", (name,))
             c.execute("DELETE FROM agent_skills WHERE name=?", (name,))
         elif action in ("disable", "enable"):
             c.execute("UPDATE agent_skills SET enabled=? WHERE name=?", (action == "enable", name))
+        elif action in ("allow_review", "revoke_review"):
+            from . import weekly_review
+            if name != WEEKLY or not supports_review(digest, manifest):
+                raise ValueError(INVALID)
+            if action == "allow_review":
+                target = weekly_review.target()
+                if review_candidate is not None and review_candidate != target:
+                    raise ValueError(weekly_review.CHANGED)
+                manifest["review_target"] = target
+            else:
+                manifest.pop("review_target", None)
+                c.execute("""UPDATE skill_runs SET state='canceled' WHERE name=? AND state='running'
+                             AND json_extract(options,'$.ai_review')=1""", (name,))
+            c.execute("UPDATE agent_skills SET manifest=? WHERE name=?", (json.dumps(manifest), name))
         elif action in ("allow_scripts", "revoke_scripts"):
-            if not manifest.get("scripts"):
+            if (not manifest.get("scripts") or
+                    (action == "allow_scripts" and manifest.get("runtime", {}).get("model") == "none")):
                 raise ValueError(INVALID)
             manifest["allow_scripts"] = action == "allow_scripts"
             c.execute("UPDATE agent_skills SET manifest=? WHERE name=?", (json.dumps(manifest), name))
@@ -411,6 +494,7 @@ def manage(name, digest, action):
             if not manifest.get("scripts"):
                 raise ValueError(INVALID)
             manifest["allow_network"] = action == "allow_network"
+            c.execute("DELETE FROM skill_script_approvals WHERE name=? AND state='pending'", (name,))
             c.execute("UPDATE agent_skills SET manifest=? WHERE name=?", (json.dumps(manifest), name))
         else:
             raise ValueError(INVALID)
@@ -422,7 +506,8 @@ def recipe(c, spec):
         return None
     manifest = check(c, spec["recipe"], spec["recipe_digest"])
     if (spec.get("schedule") or {}).get("mode") == "native":
-        if spec["recipe"] != WEEKLY or spec["recipe_digest"] not in WEEKLY_RELEASES or manifest["base"] != "native":
+        if spec["recipe"] != WEEKLY or manifest["base"] != "native" or (
+                spec["recipe_digest"] not in WEEKLY_RELEASES and not supports_review(spec["recipe_digest"], manifest)):
             raise ValueError(STALE)
         return manifest
     if manifest["base"] != spec["skill"] or manifest["base"] not in BASES:

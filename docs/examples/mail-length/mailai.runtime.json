@@ -1,0 +1,8 @@
+{
+  "protocol": 1,
+  "model": "none",
+  "entrypoint": "scripts/count.py",
+  "input": "selected",
+  "network": false,
+  "outputs": ["csv"]
+}

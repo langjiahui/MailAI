@@ -11,13 +11,13 @@ from . import outcomes, skills
 _INDEX = outcomes._CARDS + """
     , versions AS (
         SELECT 'report-'||mid AS key, 'report' AS kind, mid, cid, NULL AS run_id,
-               at, mid AS seq, NULL AS digest, json_extract(card,'$.title') AS title,
+               at, mid AS seq, NULL AS digest, NULL AS version, json_extract(card,'$.title') AS title,
                coalesce(json_extract(card,'$.pinned'),0) AS pinned, 'ready' AS state,
                json_array('report', coalesce(json_extract(card,'$.watch_id'),cid),
                           json_extract(card,'$.title')) AS family
         FROM cards WHERE json_extract(card,'$.kind')='skill_report'
         UNION ALL
-        SELECT 'weekly-'||s.id, 'weekly', NULL, NULL, s.id, s.created, s.rowid, s.digest,
+        SELECT 'weekly-'||s.id, 'weekly', NULL, NULL, s.id, s.created, s.rowid, s.digest, json_extract(s.options,'$.skill_version'),
                '营销周报 · '||json_extract(s.options,'$.week'),
                coalesce(json_extract(s.options,'$.pinned'),0), s.state,
                json_array('weekly',json_extract(s.options,'$.week'))
@@ -46,7 +46,7 @@ def listing(keyword="", category="all", anchor="", offset=0):
             SELECT *, row_number() OVER (PARTITION BY family ORDER BY position) AS visible
             FROM ranked WHERE {where}
         )
-        SELECT key,kind,mid,cid,run_id,at,title,pinned,state,total,position,digest FROM filtered
+        SELECT key,kind,mid,cid,run_id,at,title,pinned,state,total,position,digest,version FROM filtered
         WHERE (? OR visible=1)
         ORDER BY at DESC,seq DESC,key DESC LIMIT 31 OFFSET ?"""
     with db.conn(notify=False) as c:
@@ -54,7 +54,7 @@ def listing(keyword="", category="all", anchor="", offset=0):
     items = []
     for row in rows[:30]:
         item = dict(row)
-        item["version"] = skills.WEEKLY_RELEASES.get(item.pop("digest"))
+        item["version"] = skills.WEEKLY_RELEASES.get(item.pop("digest"), item["version"])
         items.append(item)
     return dict(items=items, more=len(rows) > 30)
 

@@ -1,12 +1,12 @@
 """Isolated subprocess runner for user-trusted skill scripts with offline guard, approvals & live logs."""
 
 from datetime import datetime, timezone
+import hashlib
 import json
 import mimetypes
 import os
 from pathlib import Path, PurePosixPath
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +15,7 @@ import time
 import uuid
 
 from .. import db, parser
-from . import skills
+from . import skills, skill_runtime
 
 MAX_ARGS = 30
 MAX_ARG_LEN = 2000
@@ -53,7 +53,7 @@ def _safe_filename(name, fallback="file.bin"):
     return base[:140] or fallback
 
 
-def _export_emails(input_dir, email_ids):
+def _export_emails(input_dir, email_ids, include_attachments):
     if not email_ids:
         return 0, 0
     records = []
@@ -66,7 +66,7 @@ def _export_emails(input_dir, email_ids):
             continue
         exported_atts = []
         raw_path = row.get("raw_path") or ""
-        atts = row.get("attachments") or []
+        atts = (row.get("attachments") or []) if include_attachments else []
         if isinstance(atts, str):
             try:
                 atts = json.loads(atts)
@@ -131,31 +131,40 @@ def _command_for(script_file, args):
         if getattr(sys, "frozen", False):
             return [sys.executable, "--mailai-skill-python", str(script_file), *args]
         return [sys.executable, "-u", str(ROOT / "run.py"), "--mailai-skill-python", str(script_file), *args]
-    if ext in (".sh", ".bash", ".zsh"):
-        shell_bin = (
-            "/bin/zsh"
-            if ext == ".zsh" and Path("/bin/zsh").exists()
-            else "/bin/bash"
-            if ext == ".bash" and Path("/bin/bash").exists()
-            else "/bin/sh"
-        )
-        return [shell_bin, str(script_file), *args]
-    if ext in (".js", ".mjs", ".cjs"):
-        node = shutil.which("node")
-        if not node:
-            raise ValueError("当前环境未安装 Node.js，无法运行 JavaScript 脚本")
-        return [node, str(script_file), *args]
-    if ext == ".rb":
-        ruby = shutil.which("ruby")
-        if not ruby:
-            raise ValueError("当前环境未安装 Ruby，无法运行该脚本")
-        return [ruby, str(script_file), *args]
-    if ext == ".pl":
-        perl = shutil.which("perl")
-        if not perl:
-            raise ValueError("当前环境未安装 Perl，无法运行该脚本")
-        return [perl, str(script_file), *args]
-    raise ValueError("暂不支持运行该类型脚本")
+    executable = skill_runtime.executable(skill_runtime.interpreter(script_file))
+    if not executable:
+        raise ValueError(skill_runtime.MISSING)
+    return [executable, str(script_file), *args]
+
+
+def _restricted_command(cmd, tmp_dir, allow_network):
+    if sys.platform != "darwin":
+        return cmd
+    # Keep user data outside the readable set even when the process discovers
+    # the owner's real home directory. No archive-supplied text enters the profile.
+    rules = [
+        "(version 1)", "(allow default)", "(deny file-read-data)", "(deny file-write*)",
+        "(deny mach-lookup)", "(deny process-fork)",
+        '(allow file-write* (subpath (param "JOB")) (literal "/dev/null"))',
+        '(allow file-read-data (subpath (param "JOB")) (literal "/") (subpath "/System") (subpath "/usr")'
+        ' (subpath "/bin") (subpath "/dev") (subpath "/opt/homebrew") (subpath "/private/var/db/timezone")'
+        ' (literal "/private/etc/apache2/mime.types") (literal "/private/etc/localtime") (literal "/private/etc/hosts") (literal "/private/etc/resolv.conf"))',
+    ]
+    if not allow_network:
+        rules.append("(deny network*)")
+    args = ["/usr/bin/sandbox-exec", "-D", "JOB=" + str(tmp_dir.resolve())]
+    paths = [Path(cmd[0]).resolve(), Path(sys.executable), Path(sys.prefix), Path(sys.base_prefix)]
+    if getattr(sys, "frozen", False):
+        paths.append(Path(sys._MEIPASS))
+    else:
+        args.extend(["-D", "ROOT=" + str(ROOT), "-D", "APP=" + str(ROOT / "app")])
+        rules.append('(allow file-read-data (literal (param "ROOT")) (literal (param "APP")))')
+        paths.extend([ROOT / "run.py", ROOT / "app/__init__.py", ROOT / "app/skill_python_worker.py"])
+    for i, path in enumerate(paths):
+        key = "LIB" + str(i)
+        args.extend(["-D", key + "=" + str(path.resolve())])
+        rules.append(f'(allow file-read-data (subpath (param "{key}")))')
+    return [*args, "-p", " ".join(rules), *cmd]
 
 
 def _build_env(tmp_dir, skill_dir, input_dir, output_dir, *, allow_network=False):
@@ -185,8 +194,11 @@ def _build_env(tmp_dir, skill_dir, input_dir, output_dir, *, allow_network=False
 
 
 def _store_outputs(skill_name, digest, output_dir):
+    if output_dir.is_symlink() or output_dir.resolve() != output_dir.parent.resolve() / output_dir.name:
+        raise ValueError(skills.INVALID)
     files = sorted(
-        (p for p in output_dir.rglob("*") if p.is_file() and not p.name.startswith(".")),
+        (p for p in output_dir.rglob("*") if p.is_file() and not p.is_symlink() and not p.name.startswith(".")
+         and p.resolve().is_relative_to(output_dir.resolve()) and p.stat().st_nlink == 1),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
@@ -195,6 +207,7 @@ def _store_outputs(skill_name, digest, output_dir):
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
+        skills.check(c, skill_name, digest)
         for path in files[:MAX_OUTPUT_FILES]:
             size = path.stat().st_size
             if size <= 0 or total + size > MAX_OUTPUT_BYTES:
@@ -232,13 +245,18 @@ def load_output(output_id):
     return row[0], row[1], bytes(row[2])
 
 
-def create_approval(skill_name, digest, script_path, args=None, email_ids=None, input_json=None):
+def create_approval(skill_name, digest, script_path, args=None, email_ids=None, input_json=None,
+                    *, include_attachments=True):
     aid = uuid.uuid4().hex[:16]
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
+        item = skills.check(c, skill_name, digest)
+        if script_path not in item.get("scripts", []):
+            raise ValueError(skills.INVALID)
+        skill_runtime.check_script(item, script_path)
         c.execute(
-            "INSERT INTO skill_script_approvals VALUES(?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO skill_script_approvals VALUES(?,?,?,?,?,?,?,?,?,?)",
             (
                 aid,
                 skill_name,
@@ -249,6 +267,7 @@ def create_approval(skill_name, digest, script_path, args=None, email_ids=None, 
                 input_json if isinstance(input_json, str) else None,
                 "pending",
                 now,
+                int(include_attachments),
             ),
         )
         c.execute(
@@ -264,7 +283,7 @@ def get_approval(aid):
         raise ValueError("确认请求不存在或已过期")
     with db.conn() as c:
         row = c.execute(
-            "SELECT id,name,digest,script,args,email_ids,input_json,state,created FROM skill_script_approvals WHERE id=?",
+            "SELECT id,name,digest,script,args,email_ids,input_json,state,created,include_attachments FROM skill_script_approvals WHERE id=?",
             (aid,),
         ).fetchone()
     if not row:
@@ -279,6 +298,7 @@ def get_approval(aid):
         input_json=row[6],
         state=row[7],
         created=row[8],
+        include_attachments=bool(row[9]),
     )
 
 
@@ -304,6 +324,7 @@ def approve_and_run(aid, *, always=False, on_log=None):
         email_ids=req["email_ids"],
         input_json=req["input_json"],
         override_allow=True,
+        include_attachments=req["include_attachments"],
         on_log=on_log,
     )
 
@@ -327,6 +348,7 @@ def run_script(
     timeout=90,
     *,
     override_allow=False,
+    include_attachments=True,
     on_log=None,
 ):
     with db.conn() as c:
@@ -348,6 +370,9 @@ def run_script(
         raise ValueError("脚本参数无效")
 
     raw_pkg = bytes(row[0])
+    if hashlib.sha256(raw_pkg).hexdigest() != digest:
+        raise ValueError(skills.INVALID)
+    skill_runtime.check_script(manifest, script_path)
     files = skills.unpack(raw_pkg)
     roots = [p for p in files if PurePosixPath(p).name == "SKILL.md"]
     if len(roots) != 1:
@@ -381,7 +406,7 @@ def run_script(
         if not target_script.is_file() or skill_dir.resolve() not in target_script.parents:
             raise ValueError(skills.INVALID)
 
-        exported_emails, exported_atts = _export_emails(input_dir, email_ids or [])
+        exported_emails, exported_atts = _export_emails(input_dir, email_ids or [], include_attachments)
         if input_json is not None:
             payload_text = (
                 input_json if isinstance(input_json, str) else json.dumps(input_json, ensure_ascii=False, indent=2)
@@ -389,7 +414,7 @@ def run_script(
             (input_dir / "payload.json").write_text(payload_text[: 2 * 1024 * 1024], encoding="utf-8")
 
         allow_network = bool(manifest.get("allow_network"))
-        cmd = _command_for(target_script, raw_args)
+        cmd = _restricted_command(_command_for(target_script, raw_args), tmp_dir, allow_network)
         env = _build_env(tmp_dir, skill_dir, input_dir, output_dir, allow_network=allow_network)
         secs = min(max(int(timeout or 90), 5), 120)
 
@@ -440,6 +465,8 @@ def run_script(
             proc.wait()
         finally:
             timer.cancel()
+            if proc.stdout:
+                proc.stdout.close()
 
         combined = "".join(chunks)
         exit_code = -1 if timed_out else (proc.returncode or 0)

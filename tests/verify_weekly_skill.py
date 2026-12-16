@@ -3,6 +3,7 @@
 import sys
 import base64
 import io
+import json
 import time
 import tempfile
 import zipfile
@@ -16,7 +17,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import assistant_search, db, companion_growth, mail_assistant
 from app.account_context import use
-from app.agent import skills, skill_runs, skill_chat
+from app.agent import skills, skill_runs, skill_chat, weekly_review
 from app.web.schemas import AssistantRequest
 from app.web.routes.agent_skills import Run, submit, download
 
@@ -66,11 +67,30 @@ def seed_mail(root, recipient, *, include_bsms=False, uid_offset=0):
         ["A1", "测试甲", "", "测试甲", START, END, "北京", "审批通过"],
     ])
     add(4, "【更正版】营销人员周报-测试甲（11.30-12.06）", "营销人员周报-测试甲.xlsx", [
-        VISIT_HEADER, ["测试甲", START + timedelta(days=1), "新客户", "北区", "北京"],
+        VISIT_HEADER + ["走访交流主要内容"],
+        ["测试甲", START + timedelta(days=1), "新客户", "北区", "北京", "客户要求下周沟通项目报价，需要协调报价流程"],
     ])
     add(5, "重点项目跟踪－最终客户清单更新", "重点项目跟踪--最终客户20261208.xlsx", [
         ["项目名称", "责任人", "最终客户名称"], ["测试项目一", "测试甲", "新客户"],
     ])
+
+
+def review_reply(messages, **kwargs):
+    """Deterministic fake for the synthetic workbook only."""
+    data = json.loads(messages[-1]["content"])
+    if "tasks" in data:
+        rows = []
+        for task in data["tasks"]:
+            row = dict(id=task["id"], decision="维持", quote=task["details"][:80])
+            if task["status"] == "入口复核":
+                row["finding"] = "无异常"
+            rows.append(row)
+        obj = dict(results=rows)
+    else:
+        record = data["records"][0]
+        obj = dict(items=[dict(id=record["id"], topic="需协调", headline="客户要求沟通项目报价",
+                               action="协调报价流程", quote=record["text"])])
+    return dict(choices=[dict(message=dict(content=json.dumps(obj, ensure_ascii=False)))])
 
 
 def main():
@@ -90,16 +110,24 @@ def main():
         db.init_db()
         package = Path(sys.argv[1]).read_bytes()
         digest = skills.inspect_package(package)["digest"]
-        assert digest in skills.WEEKLY_RELEASES
+        candidate = skills.inspect_package(package)
+        assert candidate["base"] == "native"
         previous = ""
         if len(sys.argv) == 3:
             old_package = Path(sys.argv[2]).read_bytes()
             previous = skills.inspect_package(old_package)["digest"]
             assert previous != digest
             old = skills.install(old_package, previous, "")
-            print(f"Updating {old['version']} → {skills.WEEKLY_RELEASES[digest]}")
+            if old["supports_review"]:
+                with patch.object(weekly_review.system_settings, "_current_model_verified", return_value=True):
+                    skills.manage(skills.WEEKLY, previous, "allow_review")
+                assert skills.listing()[0]["review_target"]
+            print(f"Updating {old['version']} → {candidate['version']}")
         installed = skills.install(package, digest, previous)
         assert skills.listing() == [installed] and installed["enabled"]
+        assert "review_target" not in installed
+        if installed["version"] in ("2.7.0", "2.8.0"):
+            assert installed["supports_review"]
         seed_mail(p, "team@example.test")
 
         def report(**kw):
@@ -184,6 +212,46 @@ def main():
         )
         assert run["result"]["sources"]
         assert report(mode="excel")["outputs"][0]["role"] == "xlsx"
+
+        if skills.supports_review(digest, installed):
+            with patch.object(weekly_review.system_settings, "_current_model_verified", return_value=True), \
+                    patch.object(weekly_review.client, "chat_completion", side_effect=review_reply) as model:
+                skills.manage(skills.WEEKLY, digest, "allow_review")
+                reviewed = report(ai_review=True)
+                result = reviewed["result"]
+                assert result["management_reviewed"] and result["review_calls"] == model.call_count == 2
+                progress = result["review_progress"]
+                assert progress["checked"] == progress["total"] > 0 and not progress["remaining"]
+                if installed["version"] == "2.8.0":
+                    assert progress["quick"] + progress["deep"] + progress["reused"] == progress["total"]
+                    assert progress["deep"] > 0
+                assert result["pages"] == run["result"]["pages"] + 1
+                with zipfile.ZipFile(io.BytesIO(download(reviewed["id"], "pptx").body)) as ppt:
+                    assert any("协调报价流程" in ppt.read(n).decode("utf8") for n in ppt.namelist()
+                               if n.startswith("ppt/slides/slide") and n.endswith(".xml"))
+                # Reject an invented quote without discarding valid entries in the same batch.
+                batches = []
+
+                def corrected(messages, **kwargs):
+                    data = json.loads(messages[-1]["content"])
+                    if "records" in data:
+                        content = '{"items":[],"insufficient":true}'
+                    else:
+                        batches.append([r["id"] for r in data["tasks"]])
+                        response = review_reply(messages, **kwargs)["choices"][0]["message"]["content"]
+                        obj = json.loads(response)
+                        if len(batches) == 1:
+                            obj["results"][-1]["quote"] = "不存在的原文"
+                        content = json.dumps(obj)
+                    return dict(choices=[dict(message=dict(content=content))])
+
+                model.side_effect = corrected
+                retried = report(ai_review=True)["result"]
+                assert len(batches) == 2 and batches[1] == batches[0][-1:]
+                assert retried["review_progress"]["remaining"] == 0 and not retried["management_reviewed"]
+                assert retried["pages"] == run["result"]["pages"]
+                skills.manage(skills.WEEKLY, digest, "revoke_review")
+                print("PASS staged review, partial receipt retry and evidence-based management page")
 
         # Push the corrected workbook beyond the first page of a real search.
         for uid in range(6, 27):

@@ -49,7 +49,7 @@ def validate(data, kind):
     if (type(day) is not int or not -1 <= day <= 6 or mode not in ("local", "ai", "native")
             or plan.get("confirmed") is not True or (mode == "ai" and kind not in reports.PROMPTS)
             or (mode == "native" and (day < 0 or kind != "weekly"
-                or data.get("recipe") != skills.WEEKLY or data.get("recipe_digest") not in skills.WEEKLY_RELEASES))):
+                or data.get("recipe") != skills.WEEKLY or not data.get("recipe_digest")))):
         raise ValueError("请确认定时任务的执行方式和时间")
     if plan.get("weekdays") and day != -1:
         raise ValueError("请确认定时任务的执行方式和时间")

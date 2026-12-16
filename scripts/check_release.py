@@ -107,6 +107,8 @@ TESTS = (
     'test_agent_tasks.py',
     'test_agent_recurring.py',
     'test_skill_library.py',
+    'test_weekly_review.py',
+    'test_skill_runtime.py',
     'test_assistant_routing.py',
     'test_assistant_context.py',
     'test_send_outcome.py',

@@ -16,7 +16,7 @@ from pathlib import Path
 from .. import config, db, mail_assistant
 from ..account_guard import start_account_thread
 from ..mail_time import LOCAL_DAY
-from . import skills, weekly_adapter
+from . import skills, weekly_adapter, weekly_review
 
 log = logging.getLogger(__name__)
 MAX_UPLOAD = 12 * 1024 * 1024
@@ -145,11 +145,11 @@ def download(run_id, role):
     return tuple(row)
 
 
-def _progress(key, stage):
+def _progress(key, stage, **extra):
     with db.conn(notify=False) as c:
         if not c.execute(
             "UPDATE skill_runs SET result=? WHERE id=? AND state='running'",
-            (json.dumps(dict(stage=stage)), key),
+            (json.dumps(dict(stage=stage, **extra)), key),
         ).rowcount:
             raise InterruptedError
 
@@ -252,25 +252,59 @@ def _snapshot(root, options, key=None):
     return dict(scanned=len(messages), skipped=skipped, since=info["since"], checked=checked)
 
 
-def _render(key, root):
-    process = multiprocessing.get_context("spawn").Process(
-        target=weekly_adapter.worker, args=(str(root),), daemon=True
-    )
-    process.start()
+def _review_params(key, expected):
+    with db.conn(notify=False) as c:
+        row = c.execute("""SELECT digest FROM skill_runs WHERE id=? AND state='running'""", (key,)).fetchone()
+        if not row:
+            raise InterruptedError
+        manifest = skills.check(c, skills.WEEKLY, row[0])
+    # Pin all transport arguments before checking the authorized destination again.
+    params = dict(provider=config.LLM_PROVIDER, base_url=config.LLM_BASE_URL, model=config.LLM_MODEL,
+                  verify_ssl=config.LLM_VERIFY_SSL, extra_params=dict(config.LLM_EXTRA_PARAMS),
+                  api_key=config.LLM_API_KEY)
+    if (not expected or expected != manifest.get("review_target")
+            or weekly_review.target() != expected or weekly_review.destination(params) != expected):
+        raise ValueError(weekly_review.CHANGED)
+    return params
+
+
+def _render(key, root, target=None):
+    context = multiprocessing.get_context("spawn")
+    parent, child = context.Pipe() if target else (None, None)
+    process = context.Process(target=weekly_adapter.worker, args=(str(root), child), daemon=True)
     try:
-        deadline = time.monotonic() + 300
+        process.start()
+        if child:
+            child.close()
+        deadline = time.monotonic() + (1800 if target else 300)
+        reviewer = weekly_review.Reviewer(lambda: _review_params(key, target), deadline)
         while process.is_alive():
-            process.join(1)
             if time.monotonic() > deadline:
-                raise ValueError(TIMEOUT)
-            with db.conn(notify=False) as c:
-                if not c.execute(
-                    "SELECT 1 FROM skill_runs WHERE state='running' AND id=?", (key,)
-                ).fetchone():
-                    raise InterruptedError
+                raise ValueError(weekly_review.LIMIT if target else TIMEOUT)
+            _check_running(key)
+            if not parent:
+                process.join(1)
+            elif parent.poll(0.5):
+                try:
+                    request = json.loads(parent.recv_bytes(16 * 1024**2))
+                except EOFError:
+                    parent.close()
+                    parent = None
+                    continue
+                if request.get("kind") not in ("activity", "management"):
+                    raise ValueError(weekly_review.INVALID)
+                _progress(key, request["kind"], review_progress=request["progress"])
+                receipt = reviewer.review(request)
+                _check_running(key)
+                parent.send_bytes(json.dumps(receipt, ensure_ascii=False).encode())
         if process.exitcode:
             raise ValueError(FAILED)
+        return reviewer.calls
     finally:
+        if parent:
+            parent.close()
+        if child:
+            child.close()
         if process.is_alive():
             process.terminate()
             process.join(3)
@@ -286,7 +320,8 @@ def _execute(key, root):
         options = run["options"]
         skills.check(c, run["name"], run["digest"])
         package = c.execute("SELECT package FROM agent_skills WHERE name=?", (run["name"],)).fetchone()[0]
-        if run["digest"] not in skills.WEEKLY_RELEASES or hashlib.sha256(package).hexdigest() != run["digest"]:
+        if (hashlib.sha256(package).hexdigest() != run["digest"]
+                or skills.inspect_package(package)["base"] != "native"):
             raise ValueError(skills.INVALID)
         (root / "package.zip").write_bytes(package)
         files = _inputs(dict(run, resume=key, files={}), options, c)
@@ -297,9 +332,17 @@ def _execute(key, root):
     _progress(key, "verify" if options["verify"] else "local")
     scope = _snapshot(root, options, key)
     _progress(key, "analyze")
-    _render(key, root)
+    calls = _render(key, root, options.get("review_target"))
     result = json.loads((root / "result.json").read_text("utf-8"))
     result.update(scope)
+    if options.get("ai_review"):
+        result["review_calls"] = calls
+        result["management_reviewed"] = result.get("management_mode") == "模型复核 · 周报原文"
+        progress = result.get("review_progress") or {}
+        if result["status"] in ("report_generated", "report_reused") and (
+            not progress or progress["remaining"] or progress["checked"] != progress["total"]
+        ):
+            raise ValueError(weekly_review.INVALID)
     ready = result["status"] in ("report_generated", "report_reused", "workbook_generated")
     files = {}
     for path in (root / "out").iterdir():
@@ -334,6 +377,8 @@ def _background(key, account):
             if type(exc) is ValueError
             and str(exc)
             in (
+                *weekly_review.ERRORS,
+                skills.weekly_trust.UNTRUSTED, skills.WEEKLY_UNSUPPORTED,
                 INCOMPLETE,
                 FAILED,
                 TIMEOUT,
@@ -346,8 +391,8 @@ def _background(key, account):
         )
         with db.conn() as c:
             c.execute(
-                "UPDATE skill_runs SET state='failed',result=? WHERE id=? AND state='running'",
-                (json.dumps(dict(message=message)), key),
+                "UPDATE skill_runs SET state='failed',result=json_set(result,'$.message',?) WHERE id=? AND state='running'",
+                (message, key),
             )
     finally:
         with _lock:
@@ -372,9 +417,18 @@ def submit(data, *, schedule_token=None):
             raise ValueError("当前账号已有技能运行中")
         with db.conn() as c:
             c.execute("BEGIN IMMEDIATE")
-            if data["name"] != skills.WEEKLY or data["digest"] not in skills.WEEKLY_RELEASES:
+            if data["name"] != skills.WEEKLY:
                 raise ValueError(skills.INVALID)
-            skills.check(c, data["name"], data["digest"])
+            manifest = skills.check(c, data["name"], data["digest"])
+            reviewable = skills.supports_review(data["digest"], manifest)
+            if manifest["base"] != "native" or (not reviewable and data["digest"] not in skills.WEEKLY_RELEASES):
+                raise ValueError(skills.INVALID)
+            options["skill_version"] = manifest.get("version")
+            if data.get("ai_review"):
+                if (schedule_token or not reviewable or options["mode"] != "both"
+                        or not manifest.get("review_target") or manifest["review_target"] != weekly_review.target()):
+                    raise ValueError(weekly_review.CHANGED)
+                options.update(ai_review=True, review_target=manifest["review_target"])
             files = _inputs(data, options, c)
             c.execute(
                 "INSERT INTO skill_runs VALUES(?,?,?,?, 'running',?, '{}')",

@@ -172,7 +172,7 @@ def chat_completion(messages: list[dict[str, Any]], *, response_format: dict | N
                     message['content'] = visible_text(message['content'])
         return result
     except json.JSONDecodeError:
-        log.warning("LLM 返回非 JSON: %s", raw[:200])
+        log.warning("LLM 返回非 JSON，响应长度 %d", len(raw))
         return None
 
 

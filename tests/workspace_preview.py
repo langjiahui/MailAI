@@ -176,6 +176,11 @@ def main():
         from app.llm import client as agent_client
         import json
         def agent_turn(messages, **kwargs):
+            if os.environ.get('MAILAI_SKILL_PACKAGE'):
+                from app.agent import weekly_review
+                if messages[0]["content"].startswith(weekly_review.SYSTEM):
+                    from verify_weekly_skill import review_reply
+                    return review_reply(messages, **kwargs)
             def tool(key, name, **args):
                 return dict(id=key,type='function',function=dict(name=name,arguments=json.dumps(args)))
             if any(t["function"]["name"]=="prepare_report" for t in (kwargs.get("tools") or [])):

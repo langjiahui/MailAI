@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 from .. import assistant_context, db, mail_assistant
 from ..llm import client
-from . import instruction, skills, skill_runs, reports, tasks, workiq
+from . import script_runner, skill_runtime, weekly_review, instruction, skills, skill_runs, reports, tasks, workiq
 
 TOPICS = {
     "travel": r"出差|差旅|BSMS",
@@ -139,7 +139,7 @@ def _card(skill, **kw):
     return dict(kind="skill_chat", name=skill["name"], digest=skill["digest"], title=skill["title"], **kw)
 
 
-def _native(skill, question, week, previous, topic):
+def _native(skill, question, week, previous, topic, offline=False):
     prior = previous.get("run_id")
     if (
         prior
@@ -174,6 +174,11 @@ def _native(skill, question, week, previous, topic):
         bsms_from=old.get("bsms_from", ""),
         bsms_to=old.get("bsms_to", ""),
     )
+    local = re.search(r"本地|本机|离线|免模型|不(?:用|要|调用|使用)(?:AI|模型|大模型)", question, re.I)
+    if skill.get("review_target") and data["mode"] == "both" and not local:
+        if offline:
+            raise ValueError(weekly_review.CHANGED)
+        data["ai_review"] = True
     key = skill_runs.submit(data)["id"]
     return f"正在按「{skill['title']}」核对 {data['week']} 开始的一周。结果和文件会显示在这里。", _card(
         skill, run_id=key, topic=topic
@@ -249,14 +254,38 @@ def _instruction(payload, selected):
         or payload.email_ids == []
     ):
         return "请移除附加材料，并选择要分析的邮件或切换到全部邮件。", None
+    local_request = re.search(r"(?:本地|本机|离线)(?!\s*(?:AI|模型))|免模型|不用\s*(?:AI|模型)", payload.question, re.I)
     if re.search(
-        rf"{NEGATED}|{OUTBOUND}|停止|取消|do not|don't|delete|forward|send\b", payload.question, re.I
+        rf"{NEGATED}|{OUTBOUND}|停止|取消|do not|don't|delete|forward|send\b",
+        re.sub(r"不用\s*(?:AI|模型)", "", payload.question, flags=re.I), re.I
     ):
         return "本次未启动技能。", None
-    if payload.skill_only or not client.available():
-        return "此技能需要支持工具调用的模型，请先配置并验证模型。", None
     with db.conn() as c:
         selected = [skills.check(c, s["name"], s["digest"]) for s in selected]
+    from .. import assistant_harness
+    offline = payload.skill_only or local_request or not client.available() or assistant_harness.tools_unavailable()
+    for skill in selected:
+        spec = skill.get("runtime", {})
+        if spec.get("model") == "none" or (spec.get("model") == "optional" and offline):
+            if len(selected) != 1:
+                return "请单独选择本地脚本技能。", None
+            ids = payload.email_ids if spec.get("input") == "selected" else []
+            if ids is None or len(ids) > script_runner.MAX_EMAILS:
+                return "请先选择 1 至 30 封邮件再使用此技能。", None
+            context = instruction.mail_context(payload)
+            attachments = bool(payload.include_mail_attachments and not (context and context["excluded"]))
+            entry = spec["entrypoint"]
+            aid = script_runner.create_approval(
+                skill["name"], skill["digest"], entry, email_ids=ids,
+                input_json=json.dumps({"question": payload.question}, ensure_ascii=False),
+                include_attachments=attachments,
+            )
+            return "将按本地入口处理，不调用模型。请确认本次脚本和数据范围。", dict(
+                kind="script_approval", id=aid, skill=skill["title"], name=skill["name"],
+                digest=skill["digest"], script=entry, args=[], email_count=len(ids), local=True,
+                include_attachments=attachments, allow_network=bool(skill.get("allow_network")))
+    if offline:
+        return "此技能需要支持工具调用的模型，请先配置并验证模型。", None
     return instruction.Run(payload, selected)
 
 
@@ -563,7 +592,7 @@ def _invoke(payload, q, skill, previous):
         return "一次只能核对一周，请回复一个日期或周次。", _card(skill, waiting=True)
     if skill["base"] == "native":
         topic = next((k for k, v in TOPICS.items() if re.search(v, request, re.I)), "")
-        return _native(skill, request, week, previous, topic)
+        return _native(skill, request, week, previous, topic, payload.skill_only)
     if previous.get("week") and not week:
         week = date.fromisoformat(previous["week"])
     return _analyze(skill, week, request, payload.skill_only)
@@ -606,7 +635,7 @@ def respond(payload, *, streaming=False):
             (
                 str(exc)
                 if str(exc)
-                in (skills.STALE, skill_runs.MISSING, "当前账号已有技能运行中", "请选择统计周的周一")
+                in (skill_runtime.NETWORK, skill_runtime.MISSING, weekly_review.CHANGED, skills.STALE, skill_runs.MISSING, "当前账号已有技能运行中", "请选择统计周的周一")
                 else "技能未完成，请检查日期和材料。"
             ),
             None,

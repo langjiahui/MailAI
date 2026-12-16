@@ -9,6 +9,7 @@
   const labels=()=>({instruction:mailaiText('通用指令技能'),workiq:mailaiText('小邮适配版'),project:mailaiText('项目进展跟踪'),collection:mailaiText('材料收集与催交'),weekly:mailaiText('工作周报'),
     cleanup:mailaiText('未读通知整理'),quotes:mailaiText('供应商报价对比'),native:mailaiText('本地专业包'),
     running:mailaiText('正在运行'),ready:mailaiText('已生成'),waiting:mailaiText('待补材料'),canceled:mailaiText('已取消'),failed:mailaiText('未完成'),
+    activity:mailaiText('AI 正在逐条复核周报与走访记录'),management:mailaiText('AI 正在核对跨周进展与经营洞察'),
     verify:mailaiText('正在核对服务器收件时间'),local:mailaiText('正在整理本机原信'),analyze:mailaiText('正在分析材料并生成文件'),
     briefing:mailaiText('管理简报'),readiness:mailaiText('资料完整性'),response:mailaiText('反馈统计'),travel:mailaiText('出差核对'),
     focus:mailaiText('重点客户覆盖'),sources:mailaiText('取数依据')});
@@ -79,11 +80,22 @@
   const accountFoot=()=>`<div class="skill-scope">${icon('mail')}<span>${esc(activeMailAccount()?.user)}</span><small>${esc(mailaiText('仅当前邮箱'))}</small></div>`;
   const subtitle=s=>s.base==='native'?'v'+s.version+' · '+mailaiText('核对走访和出差，生成 Excel 和 PPT'):skillText(s,'description')||s.keyword||labels()[s.base];
   const canSchedule = s => s.base==='native' || !['workiq','instruction'].includes(s.base);
+  const reviewChanged=s=>s.review_target && s.review_target!==s.review_candidate;
   const badges = s => {
-    const local = ['workiq','native','cleanup'].includes(s.base);
-    const list = [`<i class="skill-cap-tag ${local?'is-local':''}">${esc(local?mailaiText('免模型 · 本机'):mailaiText('需 AI 模型'))}</i>`];
+    const c=s.compatibility;
+    const local = c?.model==='none'||['workiq','native','cleanup'].includes(s.base);
+    const analysis = s.supports_review
+      ? (reviewChanged(s)?mailaiText('AI 模型待确认'):s.review_target?mailaiText('AI 深度分析已开启'):mailaiText('本地分析 · 可选 AI'))
+      : c?.model==='optional'?mailaiText('本地分析 · 可选 AI')
+      : c?.local_entry?mailaiText('本地脚本')
+      : (local?mailaiText('免模型 · 本机'):mailaiText('需 AI 模型'));
+    const list = [`<i class="skill-cap-tag ${local?'is-local':''}">${esc(analysis)}</i>`];
+    if((c?.model==='required'&&['unconfigured','unverified'].includes(c.model_state))||c?.missing?.length||c?.uncertain?.length||c?.model_state==='unsupported'||(c?.network&&!s.allow_network))
+      list.push(`<i class="skill-cap-tag">${esc(mailaiText('待检查'))}</i>`);
+    if(c?.runtimes?.length&&s.scripts?.length)
+      list.push(`<i class="skill-cap-tag">${esc(c.runtimes.join(' · '))}</i>`);
     if (s.scripts?.length) {
-      list.push(`<i class="skill-cap-tag ${s.allow_scripts?'is-local':''}">${esc(s.allow_scripts?mailaiText('含脚本 · 已授权'):mailaiText('含脚本 · 仅文档'))}</i>`);
+      list.push(`<i class="skill-cap-tag ${s.allow_scripts?'is-local':''}">${esc(s.allow_scripts?mailaiText('含脚本 · 已授权'):mailaiText('脚本需确认'))}</i>`);
     }
     if (canSchedule(s)) list.push(`<i class="skill-cap-tag">${esc(mailaiText('支持定时任务'))}</i>`);
     return `<span class="skill-cap-tags">${list.join('')}</span>`;
@@ -100,6 +112,7 @@
           ${update?button('curated-update',mailaiText('更新技能'),s.name):''}
           ${s.base==='workiq'?button('manage',mailaiText('技能详情'),s.name):button('update',fileUpdate,s.name)}
           ${['workiq','native'].includes(s.base)?'':button('update-folder',mailaiText('从文件夹更新'),s.name)}
+          ${s.previous?button('restore',mailaiText('回退到上一版'),s.name):''}
           ${button('remove',mailaiText('卸载技能'),s.name)}
         </div>
       </div></div>`;
@@ -115,32 +128,74 @@
     return `<div class="skill-caption">${tile(s)}<div><h2>${esc(skillText(s,'title'))}</h2><small>${esc(labels()[s.base])} · v${esc(s.version)}</small></div>${installed?switchFor(s):''}</div>
       <p class="skill-desc">${esc(skillText(s,'description')||s.keyword||s.name)}</p>`;
   }
-  function details(s,installed=false,updating=false){
+  function compatibility(s,fact){
+    const c=s.compatibility;
+    if(!c)return '';
+    const model={local:mailaiText('不调用模型'),unconfigured:mailaiText('未配置模型'),unverified:mailaiText('模型待验证'),
+      verified:mailaiText('模型已验证'),unsupported:mailaiText('当前模型不支持工具调用'),
+      tools_confirmed:mailaiText('已验证工具调用'),tools_pending:mailaiText('模型已验证，工具调用需运行时确认')};
+    const origin={pinned:mailaiText('已核验原版包'),verified_engine:mailaiText('执行文件与已核验版本一致'),signed:mailaiText('发布者签名已验证')};
+    const rows=[
+      c.staged&&fact(mailaiText('复核流程'),mailaiText('走访记录 · 经营洞察')),
+      s.provenance&&fact(mailaiText('来源校验'),origin[s.provenance]),
+      c.runtimes.length&&fact(mailaiText('运行环境'),c.runtimes.join(' · ')),
+      c.model!=='none'&&fact(mailaiText('模型状态'),model[c.model_state]),
+      c.local_entry&&fact(mailaiText('本地入口'),s.runtime.entrypoint),
+      c.network&&fact(mailaiText('联网要求'),s.allow_network?mailaiText('当前已放行联网。'):mailaiText('需要单独授权')),
+      c.outputs.length&&fact(mailaiText('输出格式'),c.outputs.join(' · ').toUpperCase()),
+      c.missing.length&&fact(mailaiText('缺少运行环境或依赖'),c.missing.join(', ')),
+      c.uncertain.length&&fact(mailaiText('可能缺少的模块'),c.uncertain.join(', ')),
+    ].filter(Boolean);
+    return rows.length?`<h3>${esc(mailaiText('兼容性检查'))}</h3>${rows.join('')}`:'';
+  }
+  function changes(info,old){
+    const added=[],a=info.compatibility,b=old.compatibility;
+    if(info.scripts?.length&&!old.scripts?.length)added.push(mailaiText('运行脚本'));
+    if(a?.network&&!b?.network)added.push(mailaiText('允许脚本联网'));
+    if(a?.model==='required'&&b?.model!=='required')added.push(mailaiText('需 AI 模型'));
+    if(a?.tools&&!b?.tools)added.push(mailaiText('工具调用'));
+    if(info.runtime?.input==='selected'&&old.runtime?.input!=='selected')added.push(mailaiText('读取所选邮件'));
+    if(info.supports_review&&!old.supports_review)added.push(mailaiText('AI 深度分析'));
+    const warning=added.length?mailaiTemplate`新增要求或权限：${added.join(' · ')}`:'';
+    const reset=(info.scripts?.length||info.supports_review)?mailaiText('脚本、联网及 AI 复核授权不沿用。'):'';
+    return [warning,reset].filter(Boolean).map(t=>`<br>${esc(t)}`).join('');
+  }
+  function details(s,installed=false,updating=false,restoring=false){
     const fact=(k,v)=>`<div class="skill-fact"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
     const general=s.base==='instruction';
     const native=s.base==='native',clean=s.base==='cleanup',local=s.base==='workiq';
     const example=installed&&s.enabled?`<h3>${esc(mailaiText('试着这样问'))}</h3>${examples(s).map((text,i)=>action('talk',esc(text)+icon('arrow'),i,'skill-example')).join('')}`:'';
     return `${caption(s,installed)}${local?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">microsoft/work-iq ${icon('arrow')}</a><a href="/static/assets/workiq/LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT</a></div>
       <small>${esc(mailaiText('仅使用本机收件箱，不连接 Outlook 日历或 Teams。'))}</small>`:s.community&&s.source?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">anthropics/skills ${icon('arrow')}</a><span>${esc(s.license||'Apache-2.0')}</span></div>`:''}${example}
+      ${compatibility(s,fact)}
       <h3>${esc(mailaiText('数据与权限'))}</h3>
-      ${fact(mailaiText('读取范围'),general?mailaiText('当前范围的邮件与附件，按要求查询联系人、日程和待办'):local?skillText(s,'scope'):native?mailaiText('当前邮箱的原信和补充表格'):clean?mailaiText('当前邮箱的未读通知'):mailaiText('当前邮箱匹配的邮件节选'))}
-      ${fact(mailaiText('处理方式'),native||clean||local?mailaiText('本机处理，不调用模型'):mailaiText('使用已配置的 AI 模型'))}
+      ${fact(mailaiText('读取范围'),s.compatibility?.local_entry&&s.compatibility.model==='none'?(s.runtime.input==='selected'?mailaiText('仅读取所选邮件'):mailaiText('仅本次问题')):general?mailaiText('当前范围的邮件与附件，按要求查询联系人、日程和待办'):local?skillText(s,'scope'):native?mailaiText('当前邮箱的原信和补充表格'):clean?mailaiText('当前邮箱的未读通知'):mailaiText('当前邮箱匹配的邮件节选'))}
+      ${fact(mailaiText('处理方式'),s.supports_review?mailaiText('本地生成文件，可选 AI 复核'):s.compatibility?.model==='optional'?mailaiText('本地分析 · 可选 AI'):s.compatibility?.model==='none'||native||clean||local?mailaiText('本机处理，不调用模型'):mailaiText('使用已配置的 AI 模型'))}
       ${fact(mailaiText('邮件操作'),general?mailaiText('仅提出草稿和待办建议，不发送邮件'):clean?mailaiText('标为已读前需确认'):mailaiText('只读，不发送邮件'))}
+      ${s.supports_review?`<section class="skill-script-trust">
+        <div class="skill-script-trust-head">
+          <strong>${esc(mailaiText('对话中使用 AI 深度分析'))}</strong>
+          ${installed?`<button type="button" role="switch" class="skill-switch" aria-label="${esc(mailaiText('对话中使用 AI 深度分析'))}" aria-checked="${Boolean(s.review_target)}" data-skill="toggle-review" data-value="${esc(s.name)}"><span></span></button>`:''}
+        </div>
+        <p>${esc(mailaiText('开启后，完整周报会将人员、客户、走访、出差及历史记录节选分批发送给当前模型，可能产生多次调用费用。仅生成 Excel 和定时任务仍在本机处理。'))}</p>
+        ${installed?`<small>${esc(s.review_model||mailaiText('请先配置并验证模型'))}</small>`:''}
+        ${reviewChanged(s)?`<p>${esc(mailaiText('请验证当前模型，并在营销周报技能详情中重新开启 AI 深度分析。'))}</p>`:''}
+      </section>`:''}
       ${general && !s.scripts?.length?`<p class="skill-note">${esc(mailaiText('启用后，已配置的模型会根据技能描述自动匹配。仅在选用后读取指令和所需资料，不运行脚本。'))}</p>`:''}
       ${s.scripts?.length?`<section class="skill-script-trust">
         <div class="skill-script-trust-head">
           <strong>${esc(mailaiText('包含可执行脚本'))} · ${s.scripts.length}</strong>
-          ${installed?`<button type="button" role="switch" class="skill-switch" aria-checked="${Boolean(s.allow_scripts)}" aria-label="${esc(mailaiText('允许运行技能自带脚本'))}" data-skill="toggle-scripts" data-value="${esc(s.name)}"><span></span></button>`:''}
+          ${installed&&s.compatibility?.model!=='none'?`<button type="button" role="switch" class="skill-switch" aria-checked="${Boolean(s.allow_scripts)}" aria-label="${esc(mailaiText('允许运行技能自带脚本'))}" data-skill="toggle-scripts" data-value="${esc(s.name)}"><span></span></button>`:''}
         </div>
-        <p>${esc(mailaiText('脚本仅在隔离临时目录运行，接收本轮邮件与附件副本，不会获得邮箱密码或主数据库路径。安全边界由你决定。'))}</p>
+        <p>${esc(mailaiText('脚本在临时目录运行，小邮不传递邮箱密码或模型密钥。不同系统的文件和网络限制不同，请只运行可信脚本。'))}</p>
         <div class="skill-script-list">${s.scripts.map(p=>`<code>${esc(p)}</code>`).join('')}</div>
         ${installed
           ? `<div class="skill-script-trust-head skill-script-net-row">
               <span>${esc(mailaiText('允许脚本联网'))}</span>
               <button type="button" role="switch" class="skill-switch" aria-checked="${Boolean(s.allow_network)}" aria-label="${esc(mailaiText('允许脚本联网'))}" data-skill="toggle-network" data-value="${esc(s.name)}"><span></span></button>
             </div>
-            <small>${esc(s.allow_scripts?mailaiText('已授权：小邮可按技能说明运行上述脚本并输出下载文件。'):mailaiText('未授权：调用脚本时会在对话中弹出确认卡，由你逐次决定是否运行。'))} ${esc(s.allow_network?mailaiText('当前已放行联网。'):mailaiText('默认断网隔离。'))}</small>`
-          : `<label class="skill-check"><input type="checkbox" data-skill-allow-scripts ${s.community&&!updating?'checked':''}> ${esc(mailaiText('我信任此技能来源，允许运行上述脚本'))}</label>`}
+            <small>${esc(s.compatibility?.local_entry?mailaiText('本地入口每次运行前都会请求确认。'):s.allow_scripts?mailaiText('已授权：小邮可按技能说明运行上述脚本并输出下载文件。'):mailaiText('未授权：调用脚本时会在对话中弹出确认卡，由你逐次决定是否运行。'))} ${esc(s.allow_network?mailaiText('当前已放行联网。'):mailaiText('未授予联网权限。'))}</small>`
+          : restoring||s.compatibility?.model==='none'?'':`<label class="skill-check"><input type="checkbox" data-skill-allow-scripts ${s.community&&!updating?'checked':''}> ${esc(mailaiText('我信任此技能来源，允许运行上述脚本'))}</label>`}
       </section>`:''}
       ${Object.keys(s.resources||{}).length?`<details><summary>${esc(mailaiText('配套资料'))} · ${Object.keys(s.resources).length}</summary>${Object.keys(s.resources).map(k=>`<small>${esc(k)}</small>`).join('')}</details>`:''}
       ${s.keyword?fact(mailaiText('邮件主题包含'),s.keyword):''}
@@ -266,9 +321,11 @@
   }
   function confirmInstall(info,old,payload,back='home'){
     pending={...payload,info,previous:old?.digest||''};
-    shell(old?mailaiText('更新技能'):mailaiText('确认导入'),`${details(info,false,Boolean(old))}
-      ${old?`<p class="skill-note">${esc(skillText(old,'title'))} · v${esc(old.version)} → v${esc(info.version)}<br>${esc(mailaiText('更新会保留启用状态，停止当前分析并暂停关联任务。'))}</p>`:''}
-      <footer>${button(back,mailaiText('取消'))}${button('install',old?mailaiText('确认更新'):mailaiText('导入并启用'),'',true)}</footer>`,back);
+    const blocked=Boolean(old&&!payload.restore&&info.compatibility?.missing.length);
+    shell(payload.restore?mailaiText('回退到上一版'):old?mailaiText('更新技能'):mailaiText('确认导入'),`${details(info,false,Boolean(old),payload.restore)}
+      ${old?`<p class="skill-note">${esc(skillText(old,'title'))} · v${esc(old.version)} → v${esc(info.version)}<br>${esc(mailaiText('更新会保留启用状态，停止当前分析并暂停关联任务。'))}${changes(info,old)}</p>`:''}
+      ${blocked?`<p class="skill-note">${esc(mailaiText('依赖不完整，已保留原版。请补齐后重新导入。'))}</p>`:''}
+      <footer>${button(back,mailaiText('取消'))}${blocked?'':button('install',payload.restore?mailaiText('确认回退'):old?mailaiText('确认更新'):mailaiText('导入并启用'),'',true)}</footer>`,back);
   }
   async function runs(id='',showAll=false){
     history=await request('/runs?name='+encodeURIComponent(current.name));
@@ -278,7 +335,19 @@
     }
     shell(current.title,`<h3>${esc(mailaiText('使用记录'))}</h3>
       <small>${esc(mailaiText('保留最近 10 条未固定的记录。固定后，记录、补充材料和生成文件将保留至手动删除或卸载技能。'))}</small>
-      ${history.map((r,i)=>`<article><div><b>${esc(r.options.week)} · ${esc(labels()[r.state])}${r.pinned?' · '+esc(mailaiText('已固定')):''}</b><small>${esc(r.created.replace('T',' '))} · ${esc(r.options.verify?mailaiText('服务器核验'):mailaiText('本机预览'))}</small></div>${button('detail',mailaiText('查看'),i)}</article>`).join('')||`<p>${esc(mailaiText('暂无运行记录'))}</p>`}`);
+      ${history.map((r,i)=>`<article><div><b>${esc(r.options.week)} · ${esc(labels()[r.state])}${r.pinned?' · '+esc(mailaiText('已固定')):''}</b><small>${esc(r.created.replace('T',' '))} · ${esc(r.options.verify?mailaiText('服务器核验'):mailaiText('本机预览'))} · ${esc(r.options.ai_review?mailaiText('AI 深度分析'):mailaiText('本地分析'))}</small></div>${button('detail',mailaiText('查看'),i)}</article>`).join('')||`<p>${esc(mailaiText('暂无运行记录'))}</p>`}`);
+  }
+  function reviewSummary(row){
+    if(!row.options.ai_review)return '';
+    const r=row.result,p=r.review_progress;
+    let note=mailaiText('AI 深度分析');
+    if(p)note+=' · '+mailaiTemplate`已复核 ${p.checked} / ${p.total}，剩余 ${p.remaining}，待人工复核 ${p.manual}，复用 ${p.reused}`;
+    if(p?.quick!=null&&p.deep!=null)note+=' · '+mailaiTemplate`快核 ${p.quick}，深核 ${p.deep}`;
+    if(row.state==='ready'){
+      if(!r.review_calls)note=mailaiText('没有待复核记录，本次未调用模型。');
+      else note+=' · '+(r.management_reviewed?mailaiText('已生成经营洞察'):mailaiText('缺少可靠依据，未生成经营洞察'));
+    }else if(row.state==='waiting')note=mailaiText('待补齐材料后再进行 AI 复核。');
+    return `<p class="skill-note">${esc(note)}</p>`;
   }
   function summary(row,topic=''){
     const r=row.result, running=row.state==='running', info=labels();
@@ -286,6 +355,7 @@
       <b>${esc(row.options.week)} · ${esc(info[row.state])}</b>
       <small>${esc(row.created.replace('T',' '))} · ${esc(row.options.verify?mailaiText('服务器核验'):mailaiText('本机预览'))} ${r.revision?' · '+esc(r.revision):''}</small>
       ${running?`<progress></progress><p role="status">${esc(info[r.stage]||info.running)}</p>`:''}
+      ${reviewSummary(row)}
       ${r.scanned?`<p>${esc(mailaiText('已检查原信'))} ${r.scanned} · ${esc(mailaiText('相关邮件'))} ${r.matched||0} · ${esc(mailaiText('跳过'))} ${r.skipped||0}</p>`:''}
       ${!row.options.verify?`<p class="skill-note">${esc(mailaiText('未核验服务器，按本机邮件日期统计。请勿据此认定未提交或直接催交。'))}</p>`:''}
       <p>${esc(mailaiSystemMessage(r.message||''))}</p>
@@ -394,6 +464,17 @@
       }
       if(a==='manage')return manage(list.find(s=>s.name===v),el.closest('.skill-curated')?'discover':'home');
       if(a==='toggle'||a==='pauseLinked')return toggle(list.find(s=>s.name===v),a==='pauseLinked');
+      if(a==='toggle-review'){
+        const s=list.find(item=>item.name===v);
+        if(!s?.supports_review)return;
+        await request('/manage/'+encodeURIComponent(s.name),{digest:s.digest,review_candidate:s.review_candidate,action:s.review_target?'revoke_review':'allow_review'});
+        list=await request();
+        const updated=list.find(item=>item.name===v);
+        if(!updated)return home();
+        manage(updated,panel.querySelector('.skill-back')?.dataset.skill||'home');
+        panel.querySelector('[data-skill=toggle-review]')?.focus();
+        return;
+      }
       if(a==='toggle-scripts'){
         const s=list.find(item=>item.name===v);
         if(!s)return;
@@ -410,10 +491,18 @@
         s.allow_network=next;
         return manage(s,panel.querySelector('.skill-back')?.dataset.skill||'home');
       }
+      if(a==='restore'){
+        const old=list.find(s=>s.name===v);
+        if(!old?.previous)return;
+        const info=await request('/restore/'+encodeURIComponent(v),{digest:old.previous.digest,previous:old.digest});
+        return confirmInstall(info,old,{restore:true});
+      }
       if(a==='install'){
         const {source,info,previous,folder,file}=pending;
         const allow=Boolean(panel.querySelector('[data-skill-allow-scripts]')?.checked);
-        if(source){
+        if(pending.restore){
+          await request('/restore/'+encodeURIComponent(info.name)+'?preview=false',{digest:info.digest,previous});
+        }else if(source){
           await request((source.community?'/community/':'/catalog/')+encodeURIComponent(info.name),
             {digest:info.digest,previous,allow_scripts:allow});
         }else{
@@ -514,13 +603,13 @@
       card.classList.add('skill-approval-card');
       card.innerHTML=`<div class="skill-approval-head">
           <strong>${esc(mailaiText('请求运行技能脚本'))} · ${esc(art.skill||art.name||'')}</strong>
-          <span class="skill-approval-tag">${esc(art.allow_network?mailaiText('允许联网'):mailaiText('断网隔离'))}</span>
+          <span class="skill-approval-tag">${esc(art.allow_network?mailaiText('允许联网'):mailaiText('未授权联网'))}</span>
         </div>
         <code class="skill-approval-cmd">${esc(cmdLine)}</code>
-        <small>${art.email_count?esc(mailaiTemplate`将向隔离目录导出 ${art.email_count} 封邮件及附件副本`):esc(mailaiText('在隔离临时目录运行，不包含邮箱密码或主数据库'))}</small>
+        <small>${art.email_count&&art.include_attachments===false?esc(mailaiTemplate`仅导出 ${art.email_count} 封邮件正文，不含附件`):art.email_count?esc(mailaiTemplate`将向隔离目录导出 ${art.email_count} 封邮件及附件副本`):esc(mailaiText('在隔离临时目录运行，不包含邮箱密码或主数据库'))}</small>
         <div class="skill-approval-actions">
           <button type="button" class="skill-primary" data-approve="once">${esc(mailaiText('允许本次运行'))}</button>
-          <button type="button" data-approve="always">${esc(mailaiText('始终允许此技能'))}</button>
+          ${art.local?'':`<button type="button" data-approve="always">${esc(mailaiText('始终允许此技能'))}</button>`}
           <button type="button" data-approve="deny">${esc(mailaiText('拒绝'))}</button>
         </div>
         <pre class="skill-live-log" hidden></pre>
@@ -529,12 +618,13 @@
       const logBox=card.querySelector('.skill-live-log');
       const fileBox=card.querySelector('.skill-file-list');
       const runApprove=async always=>{
+        if(!alive())return;
         actions.querySelectorAll('button').forEach(b=>b.disabled=true);
         logBox.hidden=false;
         logBox.textContent=mailaiText('正在隔离目录运行脚本…');
         try{
           const resp=await fetch(url+'/approvals/'+encodeURIComponent(art.id)+'/approve',{
-            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({always})
+            method:'POST',headers:{'Content-Type':'application/json','X-MailAI-Account':accountId},body:JSON.stringify({always})
           });
           if(!resp.ok||!resp.body){
             const err=await resp.json().catch(()=>({}));
@@ -574,10 +664,10 @@
         }
       };
       actions.querySelector('[data-approve="once"]').onclick=()=>runApprove(false);
-      actions.querySelector('[data-approve="always"]').onclick=()=>runApprove(true);
+      if(!art.local)actions.querySelector('[data-approve="always"]').onclick=()=>runApprove(true);
       actions.querySelector('[data-approve="deny"]').onclick=async()=>{
         actions.querySelectorAll('button').forEach(b=>b.disabled=true);
-        await fetch(url+'/approvals/'+encodeURIComponent(art.id)+'/deny',{method:'POST'}).catch(()=>{});
+        await fetch(url+'/approvals/'+encodeURIComponent(art.id)+'/deny',{method:'POST',headers:{'X-MailAI-Account':accountId}}).catch(()=>{});
         actions.innerHTML=`<span class="skill-approval-status">${esc(mailaiText('已拒绝运行'))}</span>`;
       };
       return;
@@ -677,6 +767,7 @@
           (running?button('cancel',mailaiText('停止运行')):`<details class="skill-add"><summary>${esc(mailaiText('补件或重新核对'))}</summary>
             <form><small>${esc(mailaiText('优先使用所选文件，未选时从邮件识别。每份最大 12 MB，合计 24 MB。'))}</small>
             ${inputs(row.options)}
+            ${row.options.ai_review?`<label><input name="ai_review" type="checkbox" checked>${esc(mailaiText('再次使用 AI 深度分析'))}</label>`:''}
             <label><input name="verify" type="checkbox">${esc(mailaiText('只读核对服务器收件记录'))}</label>
             <small>${esc(mailaiText('默认仅预览本机已同步邮件。核验会联网检查邮件编号、时间和大小，原信不齐时暂停。'))}</small>
             <button type="submit">${esc(mailaiText('开始核对'))}</button></form></details>`);
@@ -690,7 +781,7 @@
           try{
             const files=await uploads(form.elements,alive);
             if(!alive()||!files)return;
-            const data={...row.options,files,verify:form.elements.verify.checked,conversation_id:conversation,
+            const data={...row.options,files,ai_review:Boolean(form.elements.ai_review?.checked),verify:form.elements.verify.checked,conversation_id:conversation,
               bsms_from:form.elements.bsms_from.value,bsms_to:form.elements.bsms_to.value,
               name:art.name,digest:art.digest,resume:row.id};
             await api(url+'/runs',{accountId,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});

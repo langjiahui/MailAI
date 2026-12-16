@@ -28,6 +28,8 @@
     const el = event.target;
     if (!(el instanceof HTMLElement)) return;
     if (el.closest('#assistant-history-panel') || el.closest('.assistant-composer') || el.closest('.assistant-navigation')) return;
+    // Replacing a long skill detail with a short list can leave the tabs hidden.
+    if (el.id === 'skill-library' && el.scrollTop <= 16) return resetNavScroll();
     if (el.scrollHeight - el.clientHeight < 80) return;
     const top = el.scrollTop;
     if (el !== lastScrollEl) {

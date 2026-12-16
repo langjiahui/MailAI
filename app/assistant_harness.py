@@ -40,6 +40,7 @@ MAX_ATTACHMENT_CHARS = 6000
 MAX_TOOL_RESULT_CHARS = 7000
 
 _unsupported_endpoints: dict[tuple[str, str], float] = {}
+_last_tool_success = None
 
 
 class HarnessFallback(Exception):
@@ -75,7 +76,14 @@ def endpoint_key() -> tuple[str, str]:
 
 
 def clear_unsupported_cache() -> None:
+    global _last_tool_success
     _unsupported_endpoints.clear()
+    _last_tool_success = None
+
+
+def tools_confirmed():
+    return bool(_last_tool_success and _last_tool_success[0] == endpoint_key()
+                and _last_tool_success[1] > time.monotonic())
 
 
 def tools_unavailable():
@@ -1050,7 +1058,8 @@ def run_stream(
         round_streamed = False
         visible = VisibleTextStream()
         try:
-            if allow_tools and pending_reads:
+            generated_locally = bool(allow_tools and pending_reads)
+            if generated_locally:
                 # Use the same validated, budgeted tool loop and progress events as model-selected reads.
                 calls = [
                     dict(id=f"latest_{step_idx}_{i}", type="function",
@@ -1214,7 +1223,8 @@ def run_stream(
                         finally:
                             log_q.put(None)
 
-                    worker = threading.Thread(target=_run_tool, daemon=True)
+                    from contextvars import copy_context
+                    worker = threading.Thread(target=copy_context().run, args=(_run_tool,), daemon=True)
                     worker.start()
                     while True:
                         item = log_q.get()
@@ -1239,6 +1249,9 @@ def run_stream(
                 log.exception("Harness 工具 %s 执行异常", tool_name)
                 result_obj, detail, status = {"error": "Tool execution failed"}, "执行异常", "error"
             serialized = evidence.safe_result(result_obj, MAX_TOOL_RESULT_CHARS)
+            if status == "done" and not generated_locally:
+                global _last_tool_success
+                _last_tool_success = (endpoint_key(), time.monotonic() + 300)
             shown = json.loads(serialized)
             if check_latest and tool_name == "search_emails" and status == "done":
                 pending_reads = _latest_reads(question, parsed_args, shown)

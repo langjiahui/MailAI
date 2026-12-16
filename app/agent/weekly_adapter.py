@@ -1,6 +1,6 @@
 """Bridge for the independently distributed marketing-weekly-analysis package.
 
-Only digest-pinned releases may be imported. No xAgent setup, login or sync entry
+Recheck the authenticated runtime in the child before importing code. No xAgent setup, login or sync entry
 point is called. The child receives a temporary snapshot, never an account object.
 """
 
@@ -15,7 +15,7 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import skills
+from . import skills, weekly_trust
 
 ROLES = ("roster", "bsms", "history", "focus", "review")
 
@@ -27,10 +27,14 @@ def opening(week):
 
 def _load(root):
     package = (root / "package.zip").read_bytes()
-    if hashlib.sha256(package).hexdigest() not in skills.WEEKLY_RELEASES:
+    manifest = skills.inspect_package(package)
+    if manifest["base"] != "native" or manifest["name"] != skills.WEEKLY:
         raise ValueError(skills.INVALID)
-    for name, data in skills.unpack(package).items():
-        target = root / "engine" / name
+    files = weekly_trust.relative_files(skills.unpack(package))
+    if manifest["digest"] not in skills.WEEKLY_RELEASES:
+        files = weekly_trust.runtime(files)
+    for name, data in files.items():
+        target = root / "engine" / skills.WEEKLY / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
     sys.path.insert(0, str(root / "engine" / skills.WEEKLY / "scripts"))
@@ -67,7 +71,94 @@ def _archive(root, info):
     return ids
 
 
-def _render(root, info):
+def _deferred_history(packet, folder, read):
+    """Bind v2.8 history to the exact snapshot, batch and pending task IDs."""
+    pending = {t["id"]: t for t in packet["tasks"] if "history_count" in t}
+    name = packet.pop("history_file", None)
+    if not pending and name is None:
+        return {}
+    batch = packet["batch"]
+    if not re.fullmatch("[a-f0-9]{16}", batch) or name != f"history-{batch}.json":
+        raise ValueError(skills.INVALID)
+    doc = read(folder / name)
+    rows = doc.get("tasks")
+    if (doc.get("revision") != packet["revision"] or doc.get("batch") != batch
+            or not isinstance(rows, dict) or rows.keys() != pending.keys()):
+        raise ValueError(skills.INVALID)
+    for key, task in pending.items():
+        shown = task.get("history", [])
+        if (not isinstance(rows[key], list) or len(rows[key]) != task["history_count"]
+                or rows[key][:len(shown)] != shown):
+            raise ValueError(skills.INVALID)
+    return rows
+
+
+def _review(weekly, archive, state, output, response, channel):
+    """Keep snapshots and receipts inside the offline child. Only JSON crosses the pipe."""
+    revision = response["revision"]
+    if not re.fullmatch("[a-f0-9]{12}", revision):
+        raise ValueError(skills.INVALID)
+    folder = state / revision
+
+    def read(path):
+        source = Path(path)
+        if (source.resolve().parent != folder.resolve() or source.is_symlink()
+                or source.suffix != ".json" or source.stat().st_size > 8 * 1024**2):
+            raise ValueError(skills.INVALID)
+        return json.loads(source.read_text("utf-8"))
+
+    attempts = {}
+    error = ""
+    while response.get("status") == "analysis_ready":
+        if response.get("revision") != revision:
+            raise ValueError(skills.INVALID)
+        sys.argv = ["weekly.py", "render", "--revision", revision, "--week", state.name, "--output", str(output)]
+        kind = "activity" if response.get("activity_review") else "management"
+        path = response.get(kind + "_review")
+        if path:
+            packet = read(path)
+            if packet["revision"] != revision:
+                raise ValueError(skills.INVALID)
+            token = "batch" if kind == "activity" else "digest"
+            key = (kind, packet[token], len(packet.get("tasks", [])))
+            attempts[key] = attempts.get(key, 0) + 1
+            if attempts[key] > 3:
+                channel.send_bytes(b'{"kind":"invalid"}')
+                raise ValueError(skills.INVALID)
+            request = dict(kind=kind, progress=response.get("review_progress") or {})
+            if kind == "management":
+                request["index"] = read(response["management_index"])
+            else:
+                request["history"] = _deferred_history(packet, folder, read)
+            # Identifiers are supplied by the host, never guessed by the model.
+            identity = {k: packet.pop(k) for k in ("revision", token)}
+            if error or response.get("invalid_items"):
+                packet["validation"] = error or str(response["invalid_items"])[:500]
+            request["packet"] = packet
+            channel.send_bytes(json.dumps(request, ensure_ascii=False).encode())
+            receipt = json.loads(channel.recv_bytes(512 * 1024))
+            if kind == "management" and receipt.get("items") == []:
+                # Explicit no-evidence verdict. Keep validated activity reviews.
+                sys.argv.append("--local-only")
+            else:
+                file = archive / "receipt.json"
+                file.write_text(json.dumps(dict(receipt, **identity), ensure_ascii=False), "utf-8")
+                sys.argv.extend(["--" + kind + "-review", str(file)])
+        elif error:
+            raise ValueError(skills.INVALID)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            weekly.render_snapshot(weekly.parse(), archive, weekly.load_chat())
+        updated = json.loads(stdout.getvalue())
+        if updated.get("status") in ("activity_review_invalid", "management_review_invalid"):
+            error = str(updated.get("message", ""))[:300]
+        else:
+            error = ""
+            response = updated
+    return response
+
+
+def _render(root, info, channel=None):
     weekly = _load(root)
     archive = root / "archive"
     ids = _archive(archive, info)
@@ -87,9 +178,8 @@ def _render(root, info):
     if "bsms" in options["uploads"] and options.get("bsms_from") and options.get("bsms_to"):
         sys.argv.extend(["--bsms-from", options["bsms_from"], "--bsms-to", options["bsms_to"]])
     args = weekly.parse()
-    # Recent xAgent releases default to staged model review. MailAI uses the local rules.
-    if getattr(args, "stage_review", False):
-        args.stage_review = False
+    if hasattr(args, "stage_review"):
+        args.stage_review = channel is not None
     start, end, since = weekly.period(args, {})
     if since.isoformat() != info["since"]:
         raise ValueError("Invalid coverage")
@@ -101,6 +191,8 @@ def _render(root, info):
     with contextlib.redirect_stdout(stdout):
         weekly.report(args, archive, start, end, since, inputs, None)
     response = json.loads(stdout.getvalue())
+    if channel is not None and response.get("status") == "analysis_ready":
+        response = _review(weekly, archive, state, delivery / "report.pptx", response, channel)
     # Newer renderers can also emit a separate follow-up workbook.
     for role in ("xlsx", "pptx"):
         if response.get(role):
@@ -113,7 +205,8 @@ def _render(root, info):
             artifact.replace(out / f"report.{role}")
     result = {
         k: response[k]
-        for k in ("status", "message", "revision", "pages", "input_receipts", "blockers")
+        for k in ("status", "message", "revision", "pages", "input_receipts", "blockers",
+                  "review_progress", "management_mode")
         if k in response
     }
     result["matched"] = len(ids)
@@ -149,7 +242,7 @@ def _render(root, info):
     return result
 
 
-def worker(directory):
+def worker(directory, channel=None):
     """Spawn-only entry point. Return JSON and Office files, not Python objects."""
     root = Path(directory)
     os.chdir(root)
@@ -161,5 +254,5 @@ def worker(directory):
     socket.create_connection = _offline
     sys.dont_write_bytecode = True
     info = json.loads((root / "snapshot.json").read_text("utf-8"))
-    result = _render(root, info)
+    result = _render(root, info, channel)
     (root / "result.json").write_text(json.dumps(result, ensure_ascii=False), "utf-8")

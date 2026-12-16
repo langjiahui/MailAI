@@ -1,6 +1,7 @@
 """Explicit, account-bound imports, Skill controls and downloads."""
 
 import json
+from contextvars import copy_context
 import queue
 import threading
 from typing import Literal
@@ -10,7 +11,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from ...agent import community_skills, script_runner, skills, skill_runs, skill_chat, workiq
+from ... import config
+from ...agent import skill_runtime, weekly_review, community_skills, script_runner, skills, skill_runs, skill_chat, workiq
 
 router = APIRouter(prefix="/api/assistant/skills")
 
@@ -21,8 +23,10 @@ class File(BaseModel):
 
 
 class Control(BaseModel):
+    review_candidate: str = Field(default="", max_length=64)
     digest: str = Field(max_length=64)
-    action: Literal["enable", "disable", "remove", "allow_scripts", "revoke_scripts", "allow_network", "revoke_network"]
+    action: Literal["enable", "disable", "remove", "allow_scripts", "revoke_scripts", "allow_network", "revoke_network",
+                    "allow_review", "revoke_review"]
 
 
 class ScriptApprovalAction(BaseModel):
@@ -41,6 +45,7 @@ class Run(BaseModel):
     week: str = Field(max_length=10)
     mode: Literal["both", "excel"] = "both"
     verify: bool = False
+    ai_review: bool = Field(default=False, strict=True)
     conversation_id: int | None = Field(default=None, gt=0)
     resume: str = Field(default="", max_length=32)
     bsms_from: str = Field(default="", max_length=10)
@@ -57,9 +62,25 @@ def _call(fn, *args, **kwargs):
         ) from e
 
 
+def _describe(item):
+    return dict(item, compatibility=skill_runtime.report(item))
+
+
 @router.get("")
 def catalog():
-    return skills.listing()
+    items = skills.listing()
+    previous = skills.previous_versions()
+    for item in items:
+        item["compatibility"] = skill_runtime.report(item)
+        if item["name"] in previous:
+            item["previous"] = previous[item["name"]]
+        if item.get("supports_review"):
+            try:
+                item["review_candidate"] = weekly_review.target()
+                item["review_model"] = config.LLM_MODEL
+            except ValueError:
+                item["review_candidate"] = ""
+    return items
 
 
 @router.get("/catalog")
@@ -75,7 +96,7 @@ def install_recommendation(name: str, data: CatalogInstall):
 
 @router.get("/community")
 def community_catalog():
-    return community_skills.catalog()
+    return [_describe(item) for item in community_skills.catalog()]
 
 
 @router.post("/community/{name}")
@@ -106,10 +127,16 @@ async def upload(
     if folder:
         buf = await run_in_threadpool(_call, skills.pack_folder, bytes(buf))
     if not digest:
-        return await run_in_threadpool(_call, skills.inspect_package, bytes(buf))
+        return await run_in_threadpool(lambda: _describe(_call(skills.inspect_package, bytes(buf))))
     return await run_in_threadpool(
         lambda: _call(skills.install, bytes(buf), digest, previous, allow_scripts=allow_scripts)
     )
+
+
+@router.post("/restore/{name}")
+def restore(name: str, data: CatalogInstall, preview: bool = True):
+    item = _call(skills.restore, name, data.previous, data.digest, preview=preview)
+    return _describe(item)
 
 
 @router.post("/runs")
@@ -151,7 +178,7 @@ def download(key: str, role: Literal["xlsx", "pptx"]):
 
 @router.post("/manage/{name}")
 def manage(name: str, data: Control):
-    return _call(skills.manage, name, data.digest, data.action)
+    return _call(skills.manage, name, data.digest, data.action, data.review_candidate)
 
 
 @router.get("/outputs/{output_id}")
@@ -178,6 +205,8 @@ def approve_script(approval_id: str, data: ScriptApprovalAction):
     if req["state"] != "pending":
         raise HTTPException(409, "该脚本确认请求已处理")
 
+    context = copy_context()
+
     def _stream():
         q: queue.Queue = queue.Queue()
 
@@ -194,7 +223,7 @@ def approve_script(approval_id: str, data: ScriptApprovalAction):
             finally:
                 q.put(None)
 
-        t = threading.Thread(target=_worker, daemon=True)
+        t = threading.Thread(target=context.run, args=(_worker,), daemon=True)
         t.start()
         while True:
             item = q.get()
