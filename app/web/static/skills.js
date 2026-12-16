@@ -146,7 +146,7 @@
       c.missing.length&&fact(mailaiText('缺少运行环境或依赖'),c.missing.join(', ')),
       c.uncertain.length&&fact(mailaiText('可能缺少的模块'),c.uncertain.join(', ')),
     ].filter(Boolean);
-    return rows.length?`<h3>${esc(mailaiText('兼容性检查'))}</h3>${rows.join('')}`:'';
+    return rows.length?`<div><h3>${esc(mailaiText('兼容性检查'))}</h3>${rows.join('')}</div>`:'';
   }
   function changes(info,old){
     const added=[],a=info.compatibility,b=old.compatibility;
@@ -167,11 +167,13 @@
     const example=installed&&s.enabled?`<h3>${esc(mailaiText('试着这样问'))}</h3>${examples(s).map((text,i)=>action('talk',esc(text)+icon('arrow'),i,'skill-example')).join('')}`:'';
     return `${caption(s,installed)}${local?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">microsoft/work-iq ${icon('arrow')}</a><a href="/static/assets/workiq/LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT</a></div>
       <small>${esc(mailaiText('仅使用本机收件箱，不连接 Outlook 日历或 Teams。'))}</small>`:s.community&&s.source?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">anthropics/skills ${icon('arrow')}</a><span>${esc(s.license||'Apache-2.0')}</span></div>`:''}${example}
+      <div class="skill-properties">
       ${compatibility(s,fact)}
-      <h3>${esc(mailaiText('数据与权限'))}</h3>
+      <div><h3>${esc(mailaiText('数据与权限'))}</h3>
       ${fact(mailaiText('读取范围'),s.compatibility?.local_entry&&s.compatibility.model==='none'?(s.runtime.input==='selected'?mailaiText('仅读取所选邮件'):mailaiText('仅本次问题')):general?mailaiText('当前范围的邮件与附件，按要求查询联系人、日程和待办'):local?skillText(s,'scope'):native?mailaiText('当前邮箱的原信和补充表格'):clean?mailaiText('当前邮箱的未读通知'):mailaiText('当前邮箱匹配的邮件节选'))}
       ${fact(mailaiText('处理方式'),s.supports_review?mailaiText('本地生成文件，可选 AI 复核'):s.compatibility?.model==='optional'?mailaiText('本地分析 · 可选 AI'):s.compatibility?.model==='none'||native||clean||local?mailaiText('本机处理，不调用模型'):mailaiText('使用已配置的 AI 模型'))}
       ${fact(mailaiText('邮件操作'),general?mailaiText('仅提出草稿和待办建议，不发送邮件'):clean?mailaiText('标为已读前需确认'):mailaiText('只读，不发送邮件'))}
+      </div></div>
       ${s.supports_review?`<section class="skill-script-trust">
         <div class="skill-script-trust-head">
           <strong>${esc(mailaiText('对话中使用 AI 深度分析'))}</strong>
@@ -214,14 +216,14 @@
     }).join('');
     const rows=renderRows(catalog,false);
     const commRows=renderRows(community);
-    return `<div class="skill-curated">
+    return `<div class="skill-catalog"><div class="skill-curated">
       <small>${esc(mailaiText('GitHub 精选 · Microsoft Work IQ'))}</small>
       <p>${esc(mailaiText('小邮适配版，仅在本机读取当前收件箱。点击安装后启用，不会自动运行。'))}</p>
       ${rows||`<p>${esc(mailaiText('暂时无法加载精选技能'))} ${button('refresh',mailaiText('重试'))}</p>`}</div>
       ${commRows?`<div class="skill-curated">
       <small>${esc(mailaiText('GitHub 精选 · 文档与图表技能（Anthropic Skills 开源适配）'))}</small>
       <p>${esc(mailaiText('内置隔离脚本运行能力，一键安装即可处理邮件附件并生成自定义 PDF、PPT、Excel 与可视化图表。'))}</p>
-      ${commRows}</div>`:''}`;
+      ${commRows}</div>`:''}</div>`;
   }
   function discover(){
     current=null;
@@ -248,7 +250,7 @@
     </div>`;
     const explore=action('discover',icon('discover')+esc(mailaiText('发现技能')),'','skill-explore');
     shell('',list.length
-      ? `<div class="skill-tools"><h2>${esc(mailaiText('我的技能'))}</h2>${explore}${add}</div>${list.map(row).join('')}`
+      ? `<div class="skill-tools"><h2>${esc(mailaiText('我的技能'))}</h2>${explore}${add}</div><div class="skill-list">${list.map(row).join('')}</div>`
       : `<div class="skill-tools skill-empty"><h2>${esc(mailaiText('发现技能'))}</h2>${add}</div>${suggestions()}`,false);
     panel.querySelector('[data-skill=import]').title=mailaiText('选择或拖入 SKILL.md、JSON 或 ZIP，最大 8 MB。');
   }

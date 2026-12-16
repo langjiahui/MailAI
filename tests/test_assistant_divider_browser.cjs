@@ -112,6 +112,41 @@ async function run(engine){
   }
   assert.equal(await p.locator('#assistant-input').inputValue(),'Synthetic draft survives resize');
   await p.locator('#assistant-input').fill('');
+  // Measure the usable content box, since several views keep the scrollbar at the pane edge.
+  await p.setViewportSize({width:1920,height:1080});
+  await p.evaluate(()=>{
+   document.body.style.zoom='1';
+   document.documentElement.style.setProperty('--fz','1');
+   document.getElementById('reading-content').classList.add('hidden');
+   updateAssistantPlacement();
+  });
+  await settle();
+  assert(await p.locator('body.assistant-home').count());
+  const toggle=async id=>{await p.locator('#assistant-'+id).click();await settle();};
+  const composerWidth=async()=> (await panel.locator('.assistant-composer').boundingBox()).width;
+  const normal=await composerWidth();
+  for(const [view,selector] of [['briefing','#secretary-content'],['tasks','.task-lib-body'],['skills','.skill-body'],['outcomes','.result-body'],['chat','.assistant-welcome']]){
+   const tab=p.locator('[data-secretary-view="'+view+'"]');
+   await tab.focus();await tab.click();
+   const content=panel.locator(selector);
+   await content.waitFor();await settle();
+   const box=await content.evaluate(el=>{
+    const outer=el.closest('#assistant-panel').getBoundingClientRect(),r=el.getBoundingClientRect(),s=getComputedStyle(el);
+    const left=r.left-outer.left+parseFloat(s.paddingLeft),right=outer.right-r.right+parseFloat(s.paddingRight);
+    return {left,right,width:outer.width-left-right,panel:outer.width,overflow:el.scrollWidth-el.clientWidth};
+   });
+   const message=JSON.stringify({view,box,normal});
+   assert(box.width>box.panel*.85&&Math.abs(box.width-normal)<20,message);
+   assert(Math.min(box.left,box.right)>=30&&Math.abs(box.left-box.right)<20&&box.overflow<=1,message);
+  }
+  await toggle('expand');assert(await composerWidth()>normal+20);
+  await toggle('expand');assert.equal(await composerWidth(),normal);
+  await toggle('float');
+  const floating=await panel.boundingBox();
+  await toggle('expand');assert((await panel.boundingBox()).width>900);
+  await toggle('float');await toggle('expand');await toggle('float');
+  assert.deepEqual(await panel.boundingBox(),floating,'Leaving wide mode restores the saved floating layout');
+  await toggle('float');
   await p.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');closeAssistant();});
   await p.setViewportSize({width:1440,height:1000});await settle();
 
@@ -203,6 +238,14 @@ async function run(engine){
    assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),preferred);
   }
   assert.equal(await value(),Number(preferred));
+  await toggle('expand');await geometry();
+  const expanded=await value();
+  assert(expanded>920,'Wide docks use the available space on large screens');
+  await handle.focus();await p.keyboard.press('ArrowRight');await settle();
+  assert.equal(await value(),expanded-16);
+  await toggle('expand');await geometry();
+  assert.equal(await value(),Number(preferred));
+  assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),preferred);
   await p.evaluate(()=>setI18nLanguage('en'));assert.match(await handle.getAttribute('aria-label'),/Resize/);assert.match(await handle.getAttribute('aria-valuetext'),/pixels/);
   await p.setViewportSize({width:390,height:800});await settle();assert.equal(await handle.isVisible(),false);
   await p.setViewportSize({width:1440,height:1000});await settle();await handle.waitFor();

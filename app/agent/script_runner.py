@@ -169,6 +169,13 @@ def _restricted_command(cmd, tmp_dir, allow_network):
 
 def _build_env(tmp_dir, skill_dir, input_dir, output_dir, *, allow_network=False):
     env = {k: v for k, v in os.environ.items() if k.upper() in SAFE_ENV_KEYS}
+    # setup-python and some source installations dynamically link libpython.
+    # Preserve only the interpreter's own library directory, never the caller's
+    # arbitrary loader path, so isolation does not make its executable unusable.
+    if sys.platform.startswith("linux") and not getattr(sys, "frozen", False):
+        python_lib = Path(sys.base_prefix) / "lib"
+        if python_lib.is_dir():
+            env["LD_LIBRARY_PATH"] = str(python_lib)
     env.update(
         HOME=str(tmp_dir),
         USERPROFILE=str(tmp_dir),

@@ -35557,6 +35557,7 @@ function mailCardDate(value, now = new Date()) {
   const messages=document.getElementById('assistant-messages');
   const widthTargets=[layout,panel,handle];
   let preferred=defaultWidth,drag=null,limits={min:320,max:720},effective=defaultWidth,expanded=false;
+  let wideWidth=null,wideFloat=null;
   const expandBtn=()=>document.getElementById('assistant-expand');
   try { const value=Number(localStorage.getItem(key));if(Number.isFinite(value)&&value>=240&&value<=720)preferred=value; } catch (_) {}
   const scale=()=>Number.parseFloat(getComputedStyle(document.body).zoom)||1;
@@ -35574,14 +35575,16 @@ function mailCardDate(value, now = new Date()) {
     const value=Boolean(next);
     if(expanded===value)return;
     expanded=value;
+    wideWidth=wideFloat=null;
     syncExpandButton();
-    if(document.body.classList.contains('assistant-floating')){
-      const current=readAssistantLayout();
-      const targetWidth=expanded?Math.min(860,Math.floor(innerWidth/scale()-48)):defaultWidth;
-      applyAssistantLayout({...current,width:targetWidth},false);
-    }else{
-      update();
-    }
+    if(!expanded)applyAssistantLayout(readAssistantLayout());
+    update();
+  }
+  function floatingLayout(){
+    const current=readAssistantLayout();
+    if(!expanded)return current;
+    const width=Math.max(current.width,Math.min(1320,Math.max(860,Math.round(innerWidth/scale()*.62))));
+    return clampAssistantLayout(wideFloat??{...current,width});
   }
   function saveImmediately(){
     pendingPanePreferences.set(key, preferred===defaultWidth ? null : String(preferred));
@@ -35605,6 +35608,9 @@ function mailCardDate(value, now = new Date()) {
   }
   function update(){
     handle.hidden=!enabled();
+    if(expanded&&document.body.matches('.assistant-visible.assistant-floating:not(.assistant-adjusting)')){
+      applyAssistantLayout(floatingLayout());
+    }
     if(handle.hidden){if(drag)finish(false);return;}
     if(layout.classList.contains('pane-resize-preview'))return;
     const zoom=scale(),style=getComputedStyle(layout),box=layout.getBoundingClientRect();
@@ -35612,7 +35618,8 @@ function mailCardDate(value, now = new Date()) {
       !node.matches('.rail-flyout,.sidebar-resize-preview > #mailbox-rail'));
     const reserved=fixed.reduce((sum,node)=>sum+node.getBoundingClientRect().width/zoom,0)
       +(parseFloat(style.columnGap)||0)*fixed.length+(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
-    limits.max=Math.max(240,Math.min(expanded?920:720,Math.floor(innerWidth/zoom-box.left/zoom-reserved-(expanded?300:440))));
+    const available=innerWidth/zoom-box.left/zoom-reserved;
+    limits.max=Math.max(240,Math.min(expanded?1440:720,Math.floor(available-(expanded?300:440))));
     limits.min=Math.min(320,limits.max);
     const readingTop=pane.scrollTop;
     const heldTop=window.mailaiAssistantScroll?.isFollowing()===false?messages.scrollTop:null;
@@ -35620,7 +35627,8 @@ function mailCardDate(value, now = new Date()) {
     handle.style.setProperty('--assistant-divider-top',rect.top/zoom+'px');
     handle.style.setProperty('--assistant-divider-height',rect.height/zoom+'px');
     handle.setAttribute('aria-valuemin',String(limits.min));handle.setAttribute('aria-valuemax',String(limits.max));
-    applyWidth(expanded?Math.max(preferred,Math.min(800,limits.max)):preferred);
+    // Expand into the space shared with the reading pane, never the mailbox list.
+    applyWidth(expanded?(wideWidth??Math.max(800,available*.6)):preferred);
     pane.scrollTop=readingTop;if(heldTop!==null)messages.scrollTop=heldTop;
   }
   function flushDrag(){
@@ -35631,15 +35639,18 @@ function mailCardDate(value, now = new Date()) {
     if(!drag)return;
     const previous=drag;
     cancelAnimationFrame(previous.frame);
-    if(commit&&enabled()&&Math.abs(previous.latestX-previous.x)>2){
+    const moved=commit&&enabled()&&Math.abs(previous.latestX-previous.x)>2;
+    if(moved){
       flushDrag();
       if(effective!==previous.width){
-        if(expanded&&effective<560){expanded=false;syncExpandButton();}
-        preferred=Math.min(720,effective);
-        pendingPanePreferences.set(key, preferred===defaultWidth ? null : String(preferred));
+        if(expanded)wideWidth=effective;
+        else{
+          preferred=effective;
+          pendingPanePreferences.set(key, preferred===defaultWidth ? null : String(preferred));
+        }
       }
     }
-    applyWidth(expanded?Math.max(preferred,effective):preferred);
+    if(!moved)applyWidth(previous.width);
     drag=null;
     handle.classList.remove('is-dragging');document.body.classList.remove('assistant-width-adjusting');
     if(handle.hasPointerCapture(previous.pointerId))handle.releasePointerCapture(previous.pointerId);
@@ -35648,7 +35659,7 @@ function mailCardDate(value, now = new Date()) {
     else window.mailaiAssistantScroll?.follow();
     endPaneResizePreview(layout);
   }
-  function reset(){expanded=false;syncExpandButton();preferred=defaultWidth;update();saveImmediately();}
+  function reset(){setExpanded(false);preferred=defaultWidth;update();saveImmediately();}
   handle.addEventListener('pointerdown',event=>{
     if(!enabled()||event.button!==0||!event.isPrimary||drag||layout.classList.contains('pane-resize-preview'))return;
     event.preventDefault();handle.focus({preventScroll:true});
@@ -35680,17 +35691,20 @@ function mailCardDate(value, now = new Date()) {
     event.preventDefault();event.stopPropagation();
     if(event.key==='Enter'){reset();return;}
     const step=event.shiftKey?48:16;
-    preferred=event.key==='Home'?limits.min:event.key==='End'?limits.max:effective+(event.key==='ArrowLeft'?step:-step);
-    preferred=Math.max(limits.min,Math.min(limits.max,preferred));update();saveImmediately();
+    const requested=event.key==='Home'?limits.min:event.key==='End'?limits.max:effective+(event.key==='ArrowLeft'?step:-step);
+    const width=Math.max(limits.min,Math.min(limits.max,requested));
+    if(expanded){wideWidth=width;update();return;}
+    preferred=width;update();saveImmediately();
   });
   window.addEventListener('blur',()=>finish(false));
-  window.addEventListener('resize',()=>{finish(false);update();});
+  window.addEventListener('resize',()=>{finish(false);schedule();});
   document.addEventListener('mailai:language-changed',()=>{updateWidthLabel();syncExpandButton();});
   expandBtn()?.addEventListener('click',()=>setExpanded(!expanded));
   let layoutFrame=0;
   const schedule=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;update();});};
   window.addEventListener('mailai:pane-resize-end',schedule);
-  window.mailaiAssistantDivider={update:schedule,setExpanded,toggleExpanded:()=>setExpanded(!expanded),isExpanded:()=>expanded};
+  window.mailaiAssistantDivider={update:schedule,setExpanded,toggleExpanded:()=>setExpanded(!expanded),isExpanded:()=>expanded,
+    floatingLayout,rememberWideFloat:value=>{wideFloat=value;}};
   syncExpandButton();
   update();
 })();
@@ -38474,7 +38488,7 @@ function assistantTableBlock(lines, start, inline) {
       c.missing.length&&fact(mailaiText('缺少运行环境或依赖'),c.missing.join(', ')),
       c.uncertain.length&&fact(mailaiText('可能缺少的模块'),c.uncertain.join(', ')),
     ].filter(Boolean);
-    return rows.length?`<h3>${esc(mailaiText('兼容性检查'))}</h3>${rows.join('')}`:'';
+    return rows.length?`<div><h3>${esc(mailaiText('兼容性检查'))}</h3>${rows.join('')}</div>`:'';
   }
   function changes(info,old){
     const added=[],a=info.compatibility,b=old.compatibility;
@@ -38495,11 +38509,13 @@ function assistantTableBlock(lines, start, inline) {
     const example=installed&&s.enabled?`<h3>${esc(mailaiText('试着这样问'))}</h3>${examples(s).map((text,i)=>action('talk',esc(text)+icon('arrow'),i,'skill-example')).join('')}`:'';
     return `${caption(s,installed)}${local?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">microsoft/work-iq ${icon('arrow')}</a><a href="/static/assets/workiq/LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT</a></div>
       <small>${esc(mailaiText('仅使用本机收件箱，不连接 Outlook 日历或 Teams。'))}</small>`:s.community&&s.source?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">anthropics/skills ${icon('arrow')}</a><span>${esc(s.license||'Apache-2.0')}</span></div>`:''}${example}
+      <div class="skill-properties">
       ${compatibility(s,fact)}
-      <h3>${esc(mailaiText('数据与权限'))}</h3>
+      <div><h3>${esc(mailaiText('数据与权限'))}</h3>
       ${fact(mailaiText('读取范围'),s.compatibility?.local_entry&&s.compatibility.model==='none'?(s.runtime.input==='selected'?mailaiText('仅读取所选邮件'):mailaiText('仅本次问题')):general?mailaiText('当前范围的邮件与附件，按要求查询联系人、日程和待办'):local?skillText(s,'scope'):native?mailaiText('当前邮箱的原信和补充表格'):clean?mailaiText('当前邮箱的未读通知'):mailaiText('当前邮箱匹配的邮件节选'))}
       ${fact(mailaiText('处理方式'),s.supports_review?mailaiText('本地生成文件，可选 AI 复核'):s.compatibility?.model==='optional'?mailaiText('本地分析 · 可选 AI'):s.compatibility?.model==='none'||native||clean||local?mailaiText('本机处理，不调用模型'):mailaiText('使用已配置的 AI 模型'))}
       ${fact(mailaiText('邮件操作'),general?mailaiText('仅提出草稿和待办建议，不发送邮件'):clean?mailaiText('标为已读前需确认'):mailaiText('只读，不发送邮件'))}
+      </div></div>
       ${s.supports_review?`<section class="skill-script-trust">
         <div class="skill-script-trust-head">
           <strong>${esc(mailaiText('对话中使用 AI 深度分析'))}</strong>
@@ -38542,14 +38558,14 @@ function assistantTableBlock(lines, start, inline) {
     }).join('');
     const rows=renderRows(catalog,false);
     const commRows=renderRows(community);
-    return `<div class="skill-curated">
+    return `<div class="skill-catalog"><div class="skill-curated">
       <small>${esc(mailaiText('GitHub 精选 · Microsoft Work IQ'))}</small>
       <p>${esc(mailaiText('小邮适配版，仅在本机读取当前收件箱。点击安装后启用，不会自动运行。'))}</p>
       ${rows||`<p>${esc(mailaiText('暂时无法加载精选技能'))} ${button('refresh',mailaiText('重试'))}</p>`}</div>
       ${commRows?`<div class="skill-curated">
       <small>${esc(mailaiText('GitHub 精选 · 文档与图表技能（Anthropic Skills 开源适配）'))}</small>
       <p>${esc(mailaiText('内置隔离脚本运行能力，一键安装即可处理邮件附件并生成自定义 PDF、PPT、Excel 与可视化图表。'))}</p>
-      ${commRows}</div>`:''}`;
+      ${commRows}</div>`:''}</div>`;
   }
   function discover(){
     current=null;
@@ -38576,7 +38592,7 @@ function assistantTableBlock(lines, start, inline) {
     </div>`;
     const explore=action('discover',icon('discover')+esc(mailaiText('发现技能')),'','skill-explore');
     shell('',list.length
-      ? `<div class="skill-tools"><h2>${esc(mailaiText('我的技能'))}</h2>${explore}${add}</div>${list.map(row).join('')}`
+      ? `<div class="skill-tools"><h2>${esc(mailaiText('我的技能'))}</h2>${explore}${add}</div><div class="skill-list">${list.map(row).join('')}</div>`
       : `<div class="skill-tools skill-empty"><h2>${esc(mailaiText('发现技能'))}</h2>${add}</div>${suggestions()}`,false);
     panel.querySelector('[data-skill=import]').title=mailaiText('选择或拖入 SKILL.md、JSON 或 ZIP，最大 8 MB。');
   }
@@ -57093,7 +57109,10 @@ function initAssistantLayout() {
         !event.isPrimary || document.body.classList.contains('assistant-adjusting')) return;
     if (mode === 'move' && event.target.closest('button, details')) return;
     event.preventDefault();
-    const start = {...readAssistantLayout(), pointerX: event.clientX, pointerY: event.clientY};
+    const divider = window.mailaiAssistantDivider;
+    const wide = divider?.isExpanded();
+    layout = wide ? divider.floatingLayout() : readAssistantLayout();
+    const start = {...layout, pointerX: event.clientX, pointerY: event.clientY};
     const target = mode === 'move' ? header : resizeHandle;
     target.setPointerCapture(event.pointerId);
     panel.classList.add('layout-stable', mode === 'move' ? 'is-moving' : 'is-resizing');
@@ -57115,7 +57134,8 @@ function initAssistantLayout() {
       panel.classList.remove('is-moving', 'is-resizing');
       document.body.classList.remove('assistant-adjusting');
       const commit = endEvent.type === 'pointerup';
-      layout = applyAssistantLayout(commit ? layout : start, commit);
+      layout = applyAssistantLayout(commit ? layout : start, commit && !wide);
+      if (wide && commit) divider.rememberWideFloat(layout);
     };
     window.addEventListener('pointermove', move);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(type, finish);
@@ -57125,6 +57145,7 @@ function initAssistantLayout() {
   resizeHandle.addEventListener('pointerdown', event => startInteraction(event, 'resize'));
   header.addEventListener('dblclick', event => {
     if (event.target.closest('button') || !assistantDesktopLayout()) return;
+    window.mailaiAssistantDivider?.setExpanded(false);
     localStorage.removeItem(ASSISTANT_LAYOUT_KEY); layout = applyAssistantLayout(defaultAssistantLayout());
   });
   window.addEventListener('resize', () => { layout = applyAssistantLayout(readAssistantLayout()); });

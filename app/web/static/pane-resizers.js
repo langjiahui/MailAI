@@ -586,7 +586,10 @@ function initAssistantLayout() {
         !event.isPrimary || document.body.classList.contains('assistant-adjusting')) return;
     if (mode === 'move' && event.target.closest('button, details')) return;
     event.preventDefault();
-    const start = {...readAssistantLayout(), pointerX: event.clientX, pointerY: event.clientY};
+    const divider = window.mailaiAssistantDivider;
+    const wide = divider?.isExpanded();
+    layout = wide ? divider.floatingLayout() : readAssistantLayout();
+    const start = {...layout, pointerX: event.clientX, pointerY: event.clientY};
     const target = mode === 'move' ? header : resizeHandle;
     target.setPointerCapture(event.pointerId);
     panel.classList.add('layout-stable', mode === 'move' ? 'is-moving' : 'is-resizing');
@@ -608,7 +611,8 @@ function initAssistantLayout() {
       panel.classList.remove('is-moving', 'is-resizing');
       document.body.classList.remove('assistant-adjusting');
       const commit = endEvent.type === 'pointerup';
-      layout = applyAssistantLayout(commit ? layout : start, commit);
+      layout = applyAssistantLayout(commit ? layout : start, commit && !wide);
+      if (wide && commit) divider.rememberWideFloat(layout);
     };
     window.addEventListener('pointermove', move);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(type, finish);
@@ -618,6 +622,7 @@ function initAssistantLayout() {
   resizeHandle.addEventListener('pointerdown', event => startInteraction(event, 'resize'));
   header.addEventListener('dblclick', event => {
     if (event.target.closest('button') || !assistantDesktopLayout()) return;
+    window.mailaiAssistantDivider?.setExpanded(false);
     localStorage.removeItem(ASSISTANT_LAYOUT_KEY); layout = applyAssistantLayout(defaultAssistantLayout());
   });
   window.addEventListener('resize', () => { layout = applyAssistantLayout(readAssistantLayout()); });

@@ -2,7 +2,7 @@
 #assistant-panel.secretary-show-skills :is(#assistant-messages,.assistant-scroll-actions,.assistant-composer,.assistant-run-actions,.assistant-privacy,#assistant-image-stage,#assistant-attachment-stage){display:none!important}
 #assistant-panel.secretary-show-skills .assistant-head .assistant-mini{display:block!important}
 #skill-library{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;container-type:inline-size;color:var(--desk-ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
-#skill-library .skill-body{max-width:720px;min-height:100%;padding:18px 21px 15px;display:flex;flex-direction:column;margin:auto;box-sizing:border-box}
+#skill-library .skill-body{min-height:100%;padding:18px 21px 15px;display:flex;flex-direction:column;margin:auto;box-sizing:border-box}
 #skill-library .skill-body>*{flex-shrink:0}
 #skill-library h2,#skill-library h3{margin:0;font-size:17px;line-height:1.5;font-weight:600;color:var(--desk-ink)}
 #skill-library h3{font-size:15px}
@@ -89,10 +89,22 @@ html[data-reward-theme="theme_monochrome"] #skill-library .skill-tile{color:var(
 #skill-library .skill-caption+.skill-desc,#skill-library .skill-desc{margin:12px 0 16px;color:var(--desk-muted);font-size:13px}
 #skill-library h2+.skill-caption{margin-top:16px}
 #skill-library .skill-example{color:var(--desk-accent);background:var(--desk-muted-surface);text-align:left;justify-content:space-between;gap:10px;padding:10px 12px;margin-top:10px}
-#skill-library .skill-example+h3{margin-top:20px}
+#skill-library .skill-example+.skill-properties{margin-top:20px}
+#skill-library .skill-properties{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 #skill-library .skill-fact{display:flex;align-items:baseline;gap:18px;justify-content:space-between;padding:10px 0;font-size:13px;border-bottom:1px solid var(--desk-line)}
 #skill-library .skill-fact>span:first-child{color:var(--desk-muted);flex:none}
 #skill-library .skill-fact>span:last-child{text-align:right}
+@container (min-width:900px){
+ #skill-library :is(.skill-catalog,.skill-properties,.skill-list):has(> :nth-child(2)){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(28px,4%,64px);
+ }
+ #skill-library .skill-catalog>.skill-curated+.skill-curated{margin-top:10px;padding-top:0;border-top:0}
+ #skill-library .skill-curated>p{min-height:3.1em}
+ #skill-library .skill-curated .skill-row{min-height:96px}
+ #skill-library .skill-curated>small{font-size:13px}
+ #skill-library .skill-list>.skill-row:nth-child(2){border-top:0}
+ #skill-library .skill-fact>span:first-child{flex:0 1 auto;min-width:7em}
+}
 #skill-library .skill-note{font-size:13px;padding:12px 14px;color:var(--desk-muted);background:var(--desk-muted-surface);border-radius:10px;margin:10px 0}
 #skill-library p{margin:10px 0 14px;white-space:pre-line}
 #skill-library .skill-body>small{margin-bottom:18px}

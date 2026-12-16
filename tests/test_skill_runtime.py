@@ -1,6 +1,7 @@
 """Offline protocol, trust, permissions and recovery regressions with synthetic packages."""
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -202,6 +203,18 @@ print(json.loads((root/"payload.json").read_text())["question"])
             skills.manage(item["name"], item["digest"], "revoke_network")
             with self.assertRaises(ValueError):
                 script_runner.approve_and_run(card["id"])
+
+    def test_linux_python_library_path_is_trusted(self):
+        python_home = Path(self.tmp.name) / "python"
+        (python_home / "lib").mkdir(parents=True)
+        with patch.object(script_runner.sys, "platform", "linux"), \
+                patch.object(script_runner.sys, "base_prefix", str(python_home)), \
+                patch.dict(os.environ, {"LD_LIBRARY_PATH": "/untrusted"}):
+            job = Path(self.tmp.name) / "job"
+            job.mkdir()
+            env = script_runner._build_env(job, Path(self.tmp.name) / "skill",
+                                           Path(self.tmp.name) / "input", Path(self.tmp.name) / "output")
+        self.assertEqual(env["LD_LIBRARY_PATH"], str(python_home / "lib"))
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS file access profile")
     def test_macos_script_outside_job(self):
