@@ -218,9 +218,19 @@ const {chromium,webkit}=require('playwright');
       const approval=page.locator('#assistant-messages .skill-approval-card').last();
       await approval.waitFor();
       assert.equal(await approval.locator('[data-approve=always]').count(),0);
+      const approvalResponse=page.waitForResponse(r=>r.url().includes('/approvals/')&&r.url().endsWith('/approve'));
       await approval.locator('[data-approve=once]').click();
-      await approval.getByText('已运行完成').waitFor();
-      assert.match(await approval.innerText(),/local fixture complete/);
+      assert.equal((await approvalResponse).status(),200);
+      // Surface the runner's actual error instead of hiding it behind a text timeout.
+      const status=approval.locator('.skill-approval-status');
+      try{
+        await status.waitFor({timeout:45000});
+        assert.equal(await status.innerText(),'已运行完成');
+        assert.match(await approval.innerText(),/local fixture complete/);
+      }catch(error){
+        await approval.screenshot({path:`build/skill-runtime-${engine.name()}-failure.png`});
+        throw Error(`${engine.name()} skill approval state: ${JSON.stringify(await approval.innerText())}`,{cause:error});
+      }
       await tab.click();await waitList();await click('manage');
       await click('home');await waitList();await remove();await d.locator('.skill-empty').waitFor();
     }finally{fs.rmSync(folder,{recursive:true,force:true});}

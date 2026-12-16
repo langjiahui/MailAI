@@ -2,7 +2,7 @@
 #assistant-panel.secretary-show-outcomes .assistant-head .assistant-mini{display:block!important}
 #outcome-library{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;container-type:inline-size;color:var(--desk-ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 #outcome-library [hidden]{display:none!important}
-#outcome-library .result-body{max-width:770px;margin:0 auto;padding:20px 24px}
+#outcome-library .result-body{margin:0 auto;padding:20px 24px}
 #outcome-library :is(header,form,nav,footer,.result-links,.result-actions,.result-picks){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #outcome-library header{justify-content:space-between;margin-bottom:16px}
 #outcome-library :is(h2,h3){font-size:17px;line-height:1.4;margin:0}
@@ -43,6 +43,12 @@
 #outcome-library .result-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
 #outcome-library .result-pair section{min-width:0;padding:14px;border:1px solid var(--desk-line);border-radius:12px}
 #outcome-library .result-pair p{margin:4px 0;padding:6px;border-radius:5px;color:var(--desk-ink);white-space:pre-wrap}
+@container (min-width:900px){
+ #outcome-library .result-body:has(>form){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:22px}
+ #outcome-library .result-body>:not(form,nav){grid-column:1/-1}
+ #outcome-library nav{margin:0}
+ #outcome-library .result-picks{margin-top:12px}
+}
 @container (max-width:520px){
  #outcome-library .result-body{padding:12px}
  #outcome-library .result-row{grid-template-columns:auto auto minmax(0,1fr);gap:3px 6px}

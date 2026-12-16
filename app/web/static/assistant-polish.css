@@ -1,8 +1,13 @@
 /* One quiet assistant surface, with compact tools and a single composer. */
 html[data-theme] body #assistant-panel {
  --assistant-tool-size:32px;
+ /* Resolve against the workspace, including floating windows and dragged docks. */
+ --assistant-inset:max(30px, min(5%, 80px), (100% - 1560px) / 2);
  background:var(--desk-surface)!important; border-color:var(--desk-line)!important;
  border-radius:16px; box-shadow:0 12px 36px #00000012!important;
+}
+html[data-theme] body.assistant-expanded #assistant-panel {
+ --assistant-inset:max(30px, min(2.5%, 56px), (100% - 1840px) / 2);
 }
 html[data-theme] body #assistant-panel .assistant-head {
  position:relative; z-index:4; min-height:52px; padding:6px 14px 4px; gap:8px; flex-shrink:0;
@@ -470,15 +475,15 @@ html.integrated-workspace body:is(.assistant-split,.assistant-docked) #assistant
  html[data-theme] body #assistant-panel #assistant-reading-back { max-width:78px; }
 }
 
-/* Codex / Antigravity-grade Harness Reading Surface */
+/* Chat and composer share the same edges as the four workspace views. */
 html[data-theme] body #assistant-panel .assistant-messages {
  padding-top:52px;
 }
 html[data-theme] body #assistant-panel .assistant-message {
- width:100%; max-width:min(920px,100%); margin-inline:auto; box-sizing:border-box;
+ width:100%; min-width:0; margin-inline:auto; box-sizing:border-box;
 }
 html[data-theme] body #assistant-panel .assistant-composer {
- width:calc(100% - 28px); max-width:min(920px,calc(100% - 28px)); margin-inline:auto; box-sizing:border-box;
+ width:calc(100% - 28px); margin-inline:auto; box-sizing:border-box;
 }
 html[data-theme] body #assistant-panel .assistant-message.user .assistant-bubble {
  border-radius:14px; padding:9px 14px; font-size:13px; line-height:1.6;
@@ -689,14 +694,14 @@ html[data-theme="dark"] .assistant-harness-step[data-status="error"] .assistant-
  html[data-theme] body #assistant-panel .assistant-message.is-streaming .assistant-answer > :last-child::after { animation:none; }
 }
 
-/* Unified Minimalist Design System across Briefing, Tasks, Skills, and Outcomes */
+/* Briefing, tasks, skills and outcomes */
 #secretary-briefing { container-type:inline-size; container-name:briefing-pane; padding-top:50px!important; }
 #secretary-briefing .secretary-focus,
 #secretary-briefing #secretary-content,
 #task-library .task-lib-body,
 #skill-library .skill-body,
 #outcome-library .result-body {
- width:100%; max-width:min(1080px,100%); margin-inline:auto; box-sizing:border-box;
+ width:100%; margin-inline:auto; box-sizing:border-box;
 }
 #skill-library .skill-body { padding-top:58px!important; }
 #outcome-library .result-body { padding-top:60px!important; }
@@ -905,21 +910,75 @@ html[data-theme="dark"] #secretary-content .sec-reason-pill.is-danger { color:#f
 #task-library .task-lib-body {
  padding:54px clamp(14px,2.5vw,28px) 28px!important;
 }
-#task-library .task-lib-list,
-#task-library .task-lib-templates {
- display:grid; grid-template-columns:minmax(0,1fr); gap:10px;
-}
-@container tasks-pane (min-width:660px) {
- #task-library .task-lib-list,
- #task-library .task-lib-templates {
-  grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
- }
-}
-#task-library .task-lib-card,
-#task-library .task-lib-tpl {
+#task-library .task-lib-card {
  border:0!important; border-radius:12px!important;
  background:color-mix(in srgb,var(--desk-ink) 3.8%,var(--desk-surface))!important;
  transition:background-color 150ms ease,transform 130ms cubic-bezier(.22,1,.36,1);
+}
+/* Keep scrolling on the whole pane. Only its contents are inset, so a scrollbar
+   or the conversation timeline does not push a single view off centre. */
+@container assistant-pane (min-width:600px) {
+ #task-library .task-lib-template:not(:hover) {
+  border-color:transparent;
+  background:color-mix(in srgb,var(--desk-ink) 3.8%,var(--desk-surface));
+ }
+ html[data-theme] body #assistant-panel :is(.assistant-messages,.assistant-run-actions,.assistant-privacy,#assistant-history-panel) {
+  padding-inline:var(--assistant-inset);
+ }
+ html[data-theme] body #assistant-panel .assistant-composer {
+  width:calc(100% - 2 * var(--assistant-inset));
+ }
+ html[data-theme] body #assistant-panel #assistant-alert-strip { margin-inline:var(--assistant-inset); }
+ #assistant-panel #assistant-jump-latest { right:var(--assistant-inset); }
+ #assistant-panel .assistant-turn-rail { left:max(6px,calc(var(--assistant-inset) - 32px)); }
+ #assistant-panel .assistant-welcome { max-width:none; }
+ #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-quick,
+ #assistant-panel #task-library .task-lib-templates {
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+ }
+ html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation-guide .assistant-quick {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ #assistant-panel #secretary-briefing { padding-inline:0; }
+ #assistant-panel :is(#secretary-content,.secretary-focus,.task-lib-body,.skill-body,.result-body) {
+  padding-inline:var(--assistant-inset)!important;
+ }
+ #assistant-panel #task-library :is(.task-lib-body,.task-lib-section,.task-lib-zero) {
+  grid-template-columns:minmax(0,1fr);
+ }
+ #assistant-panel #task-library .task-lib-grid,
+ #assistant-panel #secretary-content .secretary-card-grid {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,326px),1fr)); gap:14px;
+ }
+ #assistant-panel .secretary-tabs { max-width:clamp(440px,48%,600px); }
+}
+@container assistant-pane (min-width:900px) {
+ #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) { margin-block:auto; }
+ html[data-theme] body #assistant-panel .assistant-welcome .assistant-quick button { padding:16px 14px; }
+ #assistant-panel .assistant-welcome .assistant-quick { margin-top:10px; }
+ #assistant-panel .assistant-bubble :is(.assistant-table-wrap,.skill-table) { min-width:0; max-width:100%; }
+ #assistant-panel .assistant-bubble .assistant-harness-card { grid-template-columns:minmax(0,1fr); }
+ #assistant-panel .assistant-batch-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:10px; }
+ html[data-theme] body #assistant-panel .assistant-answer :is(p,ul,ol,blockquote) {
+  font-size:14.5px; line-height:1.75;
+ }
+ html[data-theme] body #assistant-panel .assistant-answer :is(h3,h4) { font-size:16px; }
+ /* Long prose needs a reading limit. Tables, reports and tool results use the full row. */
+ #assistant-panel .assistant-answer > :is(p,ul,ol,blockquote) { max-width:76em; }
+ html[data-theme] body #assistant-panel .assistant-message.user .assistant-bubble { max-width:min(80%,64em); }
+ #assistant-panel #task-library :is(.task-lib-card,.task-lib-template) {
+  padding:16px 18px; gap:8px; align-content:start; min-width:0; overflow-wrap:anywhere;
+ }
+ #assistant-panel #task-library .task-lib-template small,
+ #assistant-panel .assistant-welcome .assistant-quick small { font-size:12px; line-height:1.55; }
+ #assistant-panel #task-library .task-lib-template b,
+ #assistant-panel .assistant-welcome .assistant-quick-head { font-size:14px; }
+}
+@container assistant-pane (min-width:1170px) {
+ #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-quick,
+ #assistant-panel #task-library .task-lib-templates {
+  grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px;
+ }
 }
 /* Vertical Turn-Rail Timeline & Hover Preview Popover */
 #assistant-panel .assistant-messages.has-turn-rail {

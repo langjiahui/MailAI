@@ -15,6 +15,14 @@ html[data-theme] body #assistant-attachment-picker .attachment-picker-item small
 #assistant-attachment-picker input { flex:none; accent-color:var(--desk-accent); }
 #assistant-attachment-picker #attachment-picker-preview:empty { display:none; }
 #assistant-attachment-picker #attachment-picker-preview { padding:0; min-height:0; overflow:visible; background:transparent!important; }
+@media (min-width:1100px) {
+ html[data-theme] body #assistant-attachment-picker { width:clamp(760px,65vw,1160px); }
+ html[data-theme] body #assistant-attachment-picker .attachment-picker-grid {
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:22px; align-items:start;
+ }
+ #assistant-attachment-picker #attachment-picker-preview { min-width:0; overflow-wrap:anywhere; }
+ #assistant-attachment-picker .attachment-reading-card>div { min-width:0; }
+}
 .attachment-reading-card { display:flex; align-items:center; gap:12px; padding:8px 10px; }
 .attachment-reading-card h4 { font-size:12px; margin:0; overflow-wrap:anywhere; }
 .attachment-reading-card p { margin:4px 0; font-size:12px; }
