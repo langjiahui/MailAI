@@ -5840,7 +5840,7 @@ function renderCompanionUpdate() {
   mailaiBindUI(document.getElementById('companion-update-copy'), 'textContent', label);
   mailaiBindUI(chip, '@aria-label', () => `${label()} · ${updateFlowText('openUpdate')}`);
   mailaiBindUI(chip, 'title', () => updateFlowText(ready ? (restarts ? 'restartHint' : 'readyHint')
-    : phase === 'restarting' ? 'restarting' : ['installer_opened','launched'].includes(phase) ? 'openedHint' : 'downloadHint'));
+    : phase === 'restarting' ? 'restarting' : ['installer_opened','launched'].includes(phase) ? (availableAppUpdate?.install_method === 'mac-dmg' ? 'dmgOpened' : 'openedHint') : 'downloadHint'));
   const meter = document.getElementById('companion-update-fill');
   if (meter) meter.style.width = `${ready ? 100 : Math.min(100, Math.max(0, Number(appUpdateTask.percent) || 0))}%`;
   document.getElementById('app-update-indicator')?.classList.toggle('hidden', !pending || phase === 'idle');
@@ -5917,7 +5917,7 @@ function renderUpdateProgress(state) {
     get queued() { return mailaiText('正在准备更新'); }, get checking() { return mailaiText('正在确认版本'); }, get downloading() { return mailaiText('正在下载安装包'); },
     get verifying() { return mailaiText('正在校验安装包'); }, get verified() { return mailaiText('校验完成'); }, get launching() { return mailaiText('正在启动安装程序'); },
     get installing() { return mailaiText('等待授权并安装'); }, get installed() { return mailaiText('安装完成'); }, get launched() { return mailaiText('安装程序已启动'); }, get failed() { return mailaiText('更新未完成'); },
-    get installer_opened() { return mailaiText('macOS 安装器已打开'); },
+    get installer_opened() { return availableAppUpdate?.install_method === 'mac-dmg' ? updateFlowText('dmgTitle') : mailaiText('macOS 安装器已打开'); },
     get restarting() { return updateFlowText('restarting'); },
     get ready() { return updateFlowText('ready'); },
   };
@@ -5942,7 +5942,7 @@ function renderUpdateProgress(state) {
     else if (phase === 'installing') detail = mailaiText('请在 macOS 弹出的授权窗口中确认；安装完成后 MailAI 会重新打开。');
     else if (phase === 'installed') detail = mailaiText('安装完成，正在重新打开 MailAI。');
     else if (phase === 'launched') detail = mailaiText('请按系统提示完成安装；完成后将尝试自动打开 MailAI。');
-    else if (phase === 'installer_opened') detail = mailaiText('安装包已下载并校验。请在 macOS 安装器中继续安装；取消安装不会更改当前版本。');
+    else if (phase === 'installer_opened') detail = availableAppUpdate?.install_method === 'mac-dmg' ? updateFlowText('dmgOpened') : mailaiText('安装包已下载并校验。请在 macOS 安装器中继续安装；取消安装不会更改当前版本。');
     return appUpdateMessage(detail);
   });
 }

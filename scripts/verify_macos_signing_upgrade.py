@@ -18,9 +18,9 @@ def main():
     parser.add_argument('--reference-app', type=Path)
     args=parser.parse_args()
     if args.reference_app:
-        verify(args.reference_app,mode='self-signed')
+        verify(args.reference_app,mode=os.environ['MAILAI_SIGNING_MODE'])
     if sys.platform!='darwin':raise RuntimeError('Requires macOS')
-    if os.environ.get('MAILAI_SIGNING_MODE')!='self-signed':raise ValueError('Requires pinned self-signed identity')
+    if os.environ.get('MAILAI_SIGNING_MODE') not in ('self-signed', 'developer-id'):raise ValueError('Requires fixed signing identity')
     with tempfile.TemporaryDirectory(prefix='mailai-signing-upgrade-') as directory:
         root=Path(directory)
         keychain=root/'fixture.keychain-db'

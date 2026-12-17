@@ -76,7 +76,7 @@ def _normalize(manifest, source):
     if not isinstance(original_assets, dict):
         raise ValueError('Official update assets are missing')
     assets = {}
-    for device, name in update_mirror.RELEASE_ASSETS.items():
+    for device, name in update_mirror.release_assets(version).items():
         item = original_assets.get(device)
         if item is None:
             continue

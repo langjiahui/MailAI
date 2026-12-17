@@ -15,7 +15,16 @@ if [[ -n "${MAILAI_NOTARY_PROFILE:-}${MAILAI_NOTARY_KEY_BASE64:-}${MAILAI_NOTARY
     exit 1
   fi
   NOTARIZE_ENABLED=1
+  # Keep API credentials out of build tools, dependency installers and tests.
+  typeset +x MAILAI_NOTARY_KEY_BASE64 MAILAI_NOTARY_KEY_ID MAILAI_NOTARY_ISSUER MAILAI_NOTARY_PROFILE
 fi
+
+notarize() {
+  (
+    export MAILAI_NOTARY_KEY_BASE64 MAILAI_NOTARY_KEY_ID MAILAI_NOTARY_ISSUER MAILAI_NOTARY_PROFILE
+    .venv-build/bin/python scripts/notarize_macos.py "$@"
+  )
+}
 
 PYTHON_BIN="${MAILAI_BUILD_PYTHON:-}"
 if [[ -z "$PYTHON_BIN" ]]; then
@@ -82,7 +91,7 @@ fi
 
 ditto -c -k --sequesterRsrc --keepParent dist/MailAI.app "$app_zip"
 if [[ "$NOTARIZE_ENABLED" == 1 ]]; then
-  .venv-build/bin/python scripts/notarize_macos.py "$app_zip" dist/MailAI.app
+  notarize "$app_zip" dist/MailAI.app
   # Include the stapled application in both the portable archive and installer.
   rm -f "$app_zip"
   ditto -c -k --sequesterRsrc --keepParent dist/MailAI.app "$app_zip"
@@ -94,7 +103,7 @@ if [[ -n "${MAILAI_SIGN_IDENTITY:-}" && "${MAILAI_SIGNING_MODE:-developer-id}" !
   codesign --force --timestamp --sign "$MAILAI_SIGN_IDENTITY" "$dmg"
   codesign --verify --strict "$dmg"
 fi
-.venv-build/bin/python scripts/notarize_macos.py "$dmg" "$dmg"
+notarize "$dmg" "$dmg"
 .venv-build/bin/python scripts/verify_macos_dmg.py "$dmg"
 rm -rf "dist/MailAI" "dist/MailAI.app"
 echo "构建完成：$dmg、$app_zip"

@@ -185,6 +185,8 @@ jobs:
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
         run: python3 scripts/import_macos_self_signing.py --developer-id
+      - name: Verify real keychain access across signed upgrades
+        run: python3 scripts/verify_macos_signing_upgrade.py
       - name: Build native macOS installer
         shell: bash
         env:

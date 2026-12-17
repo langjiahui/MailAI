@@ -17,13 +17,13 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 | 平台 | 适用设备 | 下载与说明 |
 | --- | --- | --- |
 | Windows | Windows 10 / 11 · x64 | [EXE 安装程序][windows] |
-| macOS | Apple 芯片（M 系列） | [PKG 安装程序][mac-arm-pkg] · [DMG 镜像][mac-arm-dmg] |
-| macOS | Intel 芯片 | [PKG 安装程序][mac-intel-pkg] · [DMG 镜像][mac-intel-dmg] |
+| macOS | Apple 芯片（M 系列） | [DMG 镜像][mac-arm-dmg] |
+| macOS | Intel 芯片 | [DMG 镜像][mac-intel-dmg] |
 | Linux | x64 | [AppImage][linux]，添加执行权限后运行 |
 | Android | Android 10 及以上 · 正式版 **1.5.0** | [下载 APK][android] · [国内 APK][android-cn] · [使用说明](mobile/android/README.md) |
 | iPhone / iPad | iOS 18 及以上 · 首版测试中 | [测试安装](mobile/ios/INSTALL.md)需自行签名，详见 [iOS 说明](mobile/ios/README.md) |
 
-**桌面安装与升级**　可从 [GitHub 发布页][latest] 或 [AtomGit 国内镜像][mirror] 下载安装包，按发布页提供的 SHA-256 校验值核对文件。macOS 应用使用固定自签名证书，未经 Apple 公证。Windows 和 macOS 首次打开时可能提示核实来源。已有用户可在「设置 → 关于与隐私 → 检查更新」升级。
+**桌面安装与升级**　可从 [GitHub 发布页][latest] 或 [AtomGit 国内镜像][mirror] 下载安装包，按发布页提供的 SHA-256 校验值核对文件。macOS 请打开 DMG，把 MailAI 拖入「应用程序」。从旧版自签名应用升级时，请先完全退出 MailAI，手动拖入并选择「替换」，再从「应用程序」启动。首次访问钥匙串时系统可能要求重新授权。Windows 首次打开时可能提示核实来源。已有用户可在「设置 → 关于与隐私 → 检查更新」升级。
 
 **手机独立使用**　Android 和 iOS 客户端直接连接邮箱，电脑关机后也能收发邮件。各端独立发布，功能以对应平台说明为准。下文介绍 Web 和桌面端。
 
@@ -142,9 +142,7 @@ py -m venv .venv
 [history]: https://github.com/langjiahui/MailAI/releases
 [mirror]: https://atomgit.com/langjiahui2011/MailAI/releases
 [windows]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-Windows-x64-Setup.exe
-[mac-arm-pkg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-arm64.pkg
 [mac-arm-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-arm64.dmg
-[mac-intel-pkg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-x64.pkg
 [mac-intel-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-x64.dmg
 [linux]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-Linux-x64.AppImage
 [android]: https://github.com/langjiahui/MailAI/releases/download/android-v1.5.0/MailAI-Android-1.5.0.apk
