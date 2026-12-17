@@ -1,7 +1,7 @@
 """Finder layout in points. dmgbuild combines the two PNGs for Retina."""
 files = ["dist/MailAI.app"]
 symlinks = {"Applications": "/Applications"}
-window_rect = ((160, 120), (720, 450))
+window_rect = ((160, 120), (720, 540))
 background = "scripts/dmg/background.png"
 icon_locations = {"MailAI.app": (185, 225), "Applications": (535, 225)}
 icon_size = 108

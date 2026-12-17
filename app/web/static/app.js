@@ -5778,6 +5778,7 @@ function renderAppUpdateControls() {
   const phase = appUpdateTask.phase, running = appUpdateTask.running || appUpdateInstalling;
   const ready = phase === 'ready', opened = ['installer_opened','launched'].includes(phase);
   const restarts = availableAppUpdate?.install_method === 'mac-app';
+  const diskImage = availableAppUpdate?.install_method === 'mac-dmg';
   const install = document.getElementById('btn-install-update');
   const later = document.getElementById('btn-defer-update');
   if (install) {
@@ -5786,6 +5787,7 @@ function renderAppUpdateControls() {
     mailaiBindUI(install, 'textContent', () => running
       ? phase === 'downloading' ? updateFlowText('downloading', appUpdateTask.percent || 0) : updateFlowText('working')
       : phase === 'restarting' ? updateFlowText('restarting')
+      : diskImage && (ready || opened) ? updateFlowText(opened ? 'dmgReopen' : 'dmgOpen')
       : ready ? updateFlowText(restarts ? 'restart' : 'install') : opened ? mailaiText('重新打开安装器')
       : phase === 'failed' ? updateFlowText(restarts ? 'restartRetry' : 'retry') : updateFlowText('download'));
   }
@@ -5795,10 +5797,10 @@ function renderAppUpdateControls() {
       : ready ? updateFlowText('laterInstall') : opened || running ? updateFlowText('return') : updateFlowText('later'));
   }
   const hint = document.getElementById('update-dialog-next-step');
-  if (hint) mailaiBindUI(hint, 'textContent', () => ready ? updateFlowText(restarts ? 'restartHint' : 'readyHint')
+  if (hint) mailaiBindUI(hint, 'textContent', () => ready ? updateFlowText(restarts ? 'restartHint' : diskImage ? 'dmgReady' : 'readyHint')
     : phase === 'restarting' ? updateFlowText('restarting')
     : restarts && running && appUpdateTask.action === 'install' ? updateFlowText('restartHint')
-    : opened ? updateFlowText('openedHint') : running && appUpdateTask.action === 'install' ? updateFlowText('installHint') : updateFlowText('downloadHint'));
+    : opened ? updateFlowText(diskImage ? 'dmgOpened' : 'openedHint') : running && appUpdateTask.action === 'install' ? updateFlowText('installHint') : updateFlowText('downloadHint'));
   const resume = document.getElementById('btn-continue-update');
   const pending = !!availableAppUpdate?.available;
   if (resume) {
@@ -5826,6 +5828,7 @@ function renderCompanionUpdate() {
   const phase = appUpdateTask.phase;
   const running = !!appUpdateTask.running;
   const restarts = availableAppUpdate?.install_method === 'mac-app';
+  const diskImage = availableAppUpdate?.install_method === 'mac-dmg';
   const ready = phase === 'ready', failed = phase === 'failed';
   const pending = !!availableAppUpdate?.available;
   const shown = pending && phase !== 'idle' && !document.getElementById('update-dialog')?.open;
@@ -5839,8 +5842,8 @@ function renderCompanionUpdate() {
     : running ? updateFlowText('petInstalling') : updateFlowText('petOpened');
   mailaiBindUI(document.getElementById('companion-update-copy'), 'textContent', label);
   mailaiBindUI(chip, '@aria-label', () => `${label()} · ${updateFlowText('openUpdate')}`);
-  mailaiBindUI(chip, 'title', () => updateFlowText(ready ? (restarts ? 'restartHint' : 'readyHint')
-    : phase === 'restarting' ? 'restarting' : ['installer_opened','launched'].includes(phase) ? (availableAppUpdate?.install_method === 'mac-dmg' ? 'dmgOpened' : 'openedHint') : 'downloadHint'));
+  mailaiBindUI(chip, 'title', () => updateFlowText(ready ? (restarts ? 'restartHint' : diskImage ? 'dmgReady' : 'readyHint')
+    : phase === 'restarting' ? 'restarting' : ['installer_opened','launched'].includes(phase) ? (diskImage ? 'dmgOpened' : 'openedHint') : 'downloadHint'));
   const meter = document.getElementById('companion-update-fill');
   if (meter) meter.style.width = `${ready ? 100 : Math.min(100, Math.max(0, Number(appUpdateTask.percent) || 0))}%`;
   document.getElementById('app-update-indicator')?.classList.toggle('hidden', !pending || phase === 'idle');

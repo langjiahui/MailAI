@@ -1646,6 +1646,8 @@ const MAILAI_UI_COPY = {
   "updateFlow.bundleVersion": ["应用更新包与目标版本不一致。", "The app update doesn’t match the target version."],
   "updateFlow.bundleIdentity": ["无法确认当前应用的签名身份。", "Couldn’t verify the installed app’s signing identity."],
   "updateFlow.dmgTitle": ["安装镜像已打开", "Disk image opened"],
+  "updateFlow.dmgOpen": ["打开安装镜像", "Open disk image"],
+  "updateFlow.dmgReopen": ["重新打开安装镜像", "Reopen disk image"],
   "updateFlow.dmgReady": ["镜像已就绪。打开后请退出 MailAI，再拖入应用程序文件夹并选择替换。", "Open the disk image, quit MailAI, then drag it to Applications and choose Replace."],
   "updateFlow.dmgOpened": ["已打开安装镜像。请退出 MailAI，将图标拖入应用程序文件夹并选择替换，然后重新打开。", "Quit MailAI, drag its icon to Applications, choose Replace, then reopen MailAI."],
   "updateFlow.bundleLocation": ["当前安装位置无法自动更新，请从发布页下载 DMG 并拖入应用程序文件夹。", "This installation location cannot be updated automatically. Download the DMG and drag MailAI to Applications."],
