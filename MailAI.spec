@@ -13,12 +13,20 @@ icon_hash = hashlib.sha256(Path('app/web/static/assets/mailai-app-icon-1024.png'
 macos_icon = f'build/mailai-{icon_hash}.icns'
 
 
+native = [('app/native', 'app/native')]
+reader_paths = []
+if os.environ.get('MAILAI_SIGNING_MODE') == 'developer-id':
+    reader_paths = ['build/credential-agent-v1']
+    archive = 'credential-agent-v1-x86_64.zip' if os.environ['MAILAI_MACOS_BUILD_ARCH'] == 'x86_64' else 'credential-agent-v1.zip'
+    native = [('app/native/apply_macos_update.zsh', 'app/native'),
+              (str(Path(reader_paths[0]) / archive), 'app/native')]
+
 a = Analysis(
     ['run.py'],
-    pathex=[],
+    pathex=reader_paths,
     binaries=[],
-    datas=[('app/web/static', 'app/web/static'), ('app/native', 'app/native'), ('mailai.defaults.env', '.'), ('VERSION', '.')],
-    hiddenimports=['webview.platforms.cocoa', 'UserNotifications', 'fastembed', 'onnxruntime', 'qcloud_cos', 'dingtalk_stream', 'qrcode.image.pil', 'xlutils.filter', 'xlwt', 'xlrd', 'olefile', 'lxml.etree'],
+    datas=[('app/web/static', 'app/web/static'), *native, ('mailai.defaults.env', '.'), ('VERSION', '.')],
+    hiddenimports=(['mailai_reader_pin'] if reader_paths else []) + ['webview.platforms.cocoa', 'UserNotifications', 'fastembed', 'onnxruntime', 'qcloud_cos', 'dingtalk_stream', 'qrcode.image.pil', 'xlutils.filter', 'xlwt', 'xlrd', 'olefile', 'lxml.etree'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

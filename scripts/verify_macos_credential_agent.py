@@ -20,7 +20,7 @@ def main():
             for name,path in [('MailAICredentialAgent',agent),('MailAICredentialMigration',migration)]:
                 payload=archive.read(name);assert hashlib.sha256(payload).hexdigest()==manifest['files'][name]['sha256']
                 path.write_bytes(payload);path.chmod(0o700)
-                verify(path,mode='self-signed',identifier=manifest['files'][name]['identifier'])
+                verify(path,mode=os.environ.get('MAILAI_SIGNING_MODE','self-signed'),identifier=manifest['files'][name]['identifier'])
         with zipfile.ZipFile(probes) as archive:archive.extractall(root/'callers')
         keychain=root/'fixture.keychain-db';password=secrets.token_urlsafe(32)
         def security(*values):

@@ -70,6 +70,11 @@ npm ci --ignore-scripts --no-audit --no-fund
 .venv-build/bin/python scripts/check_release.py
 .venv-build/bin/python scripts/prepare_bundle_config.py "$@"
 zsh scripts/prepare_macos_icon.command
+if [[ -n "${MAILAI_SIGN_IDENTITY:-}" && "${MAILAI_SIGNING_MODE:-developer-id}" == "developer-id" ]]; then
+  export MAILAI_SIGNING_MODE=developer-id
+  .venv-build/bin/python scripts/build_macos_credential_agent.py
+  .venv-build/bin/python scripts/verify_macos_credential_agent.py
+fi
 .venv-build/bin/pyinstaller --noconfirm --clean MailAI.spec
 test "$(lipo -archs dist/MailAI.app/Contents/MacOS/MailAI)" = "$build_arch"
 .venv-build/bin/python scripts/smoke_macos_app.py dist/MailAI.app
