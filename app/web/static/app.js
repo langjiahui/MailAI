@@ -5777,8 +5777,7 @@ function renderAppUpdateDialog() {
 function renderAppUpdateControls() {
   const phase = appUpdateTask.phase, running = appUpdateTask.running || appUpdateInstalling;
   const ready = phase === 'ready', opened = ['installer_opened','launched'].includes(phase);
-  const restarts = availableAppUpdate?.install_method === 'mac-app';
-  const diskImage = availableAppUpdate?.install_method === 'mac-dmg';
+  const [restarts, diskImage] = ['mac-app', 'mac-dmg'].map(method => availableAppUpdate?.install_method === method);
   const install = document.getElementById('btn-install-update');
   const later = document.getElementById('btn-defer-update');
   if (install) {
@@ -5801,34 +5800,31 @@ function renderAppUpdateControls() {
     : phase === 'restarting' ? updateFlowText('restarting')
     : restarts && running && appUpdateTask.action === 'install' ? updateFlowText('restartHint')
     : opened ? updateFlowText(diskImage ? 'dmgOpened' : 'openedHint') : running && appUpdateTask.action === 'install' ? updateFlowText('installHint') : updateFlowText('downloadHint'));
-  const resume = document.getElementById('btn-continue-update');
-  const pending = !!availableAppUpdate?.available;
+  const resume = document.getElementById('btn-continue-update'), pending = !!availableAppUpdate?.available;
   if (resume) {
     resume.classList.toggle('hidden', !pending);
     resume.removeAttribute('data-i18n');
     mailaiBindUI(resume, 'textContent', () => appUpdateTask.running ? updateFlowText('viewProgress')
       : ready && restarts ? updateFlowText('restart') : ready || opened ? updateFlowText('continueInstall') : updateFlowText('continue'));
   }
-  const check = document.getElementById('btn-check-update');
-  check?.classList.toggle('action-primary', !pending);
-  check?.classList.toggle('action-secondary', pending);
+  const check = document.getElementById('btn-check-update')?.classList;
+  check?.toggle('action-primary', !pending);
+  check?.toggle('action-secondary', pending);
   renderCompanionUpdate();
   const status = document.getElementById('app-update-status');
   if (status && pending && phase !== 'idle') {
     status.dataset.updateState = phase === 'failed' ? 'error' : 'available';
     mailaiBindUI(status, 'textContent', () => ready ? updateFlowText('readyStatus', availableAppUpdate.latest_version)
       : appUpdateTask.running && appUpdateTask.action === 'download' ? updateFlowText('downloadStatus', appUpdateTask.percent || 0)
-      : opened ? updateFlowText('openedStatus') : appUpdateMessage(appUpdateTask.error || appUpdateTask.message) || updateFlowText('working'));
+      : opened ? updateFlowText(diskImage ? 'dmgTitle' : 'openedStatus') : appUpdateMessage(appUpdateTask.error || appUpdateTask.message) || updateFlowText('working'));
   }
 }
 
 function renderCompanionUpdate() {
   const chip = document.getElementById('companion-update');
   if (!chip) return;
-  const phase = appUpdateTask.phase;
-  const running = !!appUpdateTask.running;
-  const restarts = availableAppUpdate?.install_method === 'mac-app';
-  const diskImage = availableAppUpdate?.install_method === 'mac-dmg';
+  const {phase, running} = appUpdateTask;
+  const [restarts, diskImage] = ['mac-app', 'mac-dmg'].map(method => availableAppUpdate?.install_method === method);
   const ready = phase === 'ready', failed = phase === 'failed';
   const pending = !!availableAppUpdate?.available;
   const shown = pending && phase !== 'idle' && !document.getElementById('update-dialog')?.open;
