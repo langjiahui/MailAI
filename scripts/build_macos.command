@@ -10,8 +10,8 @@ export MAILAI_RELEASE_VERSION="${MAILAI_RELEASE_VERSION:-1.$(date +%Y%m%d).$(dat
 export MAILAI_BUILD_VERSION="${MAILAI_BUILD_VERSION:-$(date +%Y%m%d).$(date +%H%M%S)}"
 NOTARIZE_ENABLED=0
 if [[ -n "${MAILAI_NOTARY_PROFILE:-}${MAILAI_NOTARY_KEY_BASE64:-}${MAILAI_NOTARY_KEY_ID:-}${MAILAI_NOTARY_ISSUER:-}" ]]; then
-  if [[ -z "${MAILAI_SIGN_IDENTITY:-}" || -z "${MAILAI_INSTALLER_IDENTITY:-}" ]]; then
-    echo "公证需要同时配置应用与安装器的 Developer ID 签名身份。" >&2
+  if [[ -z "${MAILAI_SIGN_IDENTITY:-}" ]]; then
+    echo "公证需要配置应用的 Developer ID 签名身份。" >&2
     exit 1
   fi
   NOTARIZE_ENABLED=1
@@ -47,12 +47,12 @@ if [[ "$build_arch" != "$(uname -m)" || "$build_arch" != "${MAILAI_MACOS_BUILD_A
   exit 1
 fi
 export MAILAI_MACOS_BUILD_ARCH="$build_arch"
-pkg="dist/MailAI-macOS-${mac_suffix}.pkg"
+
 dmg="dist/MailAI-macOS-${mac_suffix}.dmg"
 
 # 避免旧 App 和中间产物混入本次打包，保留另外一种架构的安装包。
 rm -rf "dist/MailAI" "dist/MailAI.app" "dist/MailAI 2.app"
-rm -f "dist/.DS_Store" "$app_zip" "$dmg" "$pkg"
+rm -f "dist/.DS_Store" "$app_zip" "$dmg"
 rm -rf .venv-build
 "$PYTHON_BIN" -m venv .venv-build
 .venv-build/bin/python -m pip install -q --upgrade pip
@@ -89,101 +89,12 @@ if [[ "$NOTARIZE_ENABLED" == 1 ]]; then
 fi
 echo "打包 zip 完成"
 
-# 标准安装器固定写入 /Applications，并主动刷新系统应用索引。
-PKG_SCRIPTS="$(mktemp -d)"
-PKG_ROOT="$(mktemp -d)"
-DMG_STAGE=""
-cleanup_pkg_temp() {
-  [[ -z "$DMG_STAGE" ]] || rm -rf "$DMG_STAGE"
-  rm -rf "$PKG_ROOT" "$PKG_SCRIPTS"
-}
-trap cleanup_pkg_temp EXIT
-cat > "$PKG_SCRIPTS/preinstall" <<'PREINSTALL'
-#!/bin/zsh
-# pkgbuild runs this script as root. Stop every running copy before Installer
-# replaces the application bundle, including a copy hidden in the menu bar.
-running_mailai() {
-  /usr/bin/pgrep -x MailAI 2>/dev/null || true
-}
-
-PIDS="$(running_mailai)"
-if [[ -n "$PIDS" ]]; then
-  echo "正在退出运行中的 MailAI…"
-  /bin/kill -TERM ${(f)PIDS} 2>/dev/null || true
-
-  # Give the app a short chance to close its database and local mail service.
-  for _ in {1..12}; do
-    [[ -z "$(running_mailai)" ]] && break
-    /bin/sleep 0.25
-  done
-
-  PIDS="$(running_mailai)"
-  if [[ -n "$PIDS" ]]; then
-    echo "MailAI 仍在运行，正在强制退出…"
-    /bin/kill -KILL ${(f)PIDS} 2>/dev/null || true
-  fi
-
-  for _ in {1..12}; do
-    [[ -z "$(running_mailai)" ]] && break
-    /bin/sleep 0.25
-  done
-fi
-
-if [[ -n "$(running_mailai)" ]]; then
-  echo "无法退出旧版 MailAI，已停止安装以避免覆盖运行中的程序。" >&2
-  exit 1
-fi
-exit 0
-PREINSTALL
-cp scripts/macos_postinstall "$PKG_SCRIPTS/postinstall"
-chmod 755 "$PKG_SCRIPTS/preinstall" "$PKG_SCRIPTS/postinstall"
-ditto dist/MailAI.app "$PKG_ROOT/MailAI.app"
-echo "拷贝 pkg root 完成"
-pkgbuild \
-  --root "$PKG_ROOT" \
-  --component-plist scripts/macos-components.plist \
-  --install-location /Applications \
-  --identifier com.langjiahui.mailai.installer \
-  --version "$MAILAI_RELEASE_VERSION" \
-  --scripts "$PKG_SCRIPTS" \
-  "$pkg"
-echo "pkgbuild 完成"
-if [[ -n "${MAILAI_SIGN_IDENTITY:-}" ]]; then
-  .venv-build/bin/python scripts/verify_macos_package_signature.py "$pkg"
-fi
-
-if [[ -n "${MAILAI_INSTALLER_IDENTITY:-}" ]]; then
-  echo "使用开发者证书为安装器签名：$MAILAI_INSTALLER_IDENTITY"
-  productsign --timestamp --sign "$MAILAI_INSTALLER_IDENTITY" \
-    "$pkg" "$PKG_SCRIPTS/signed.pkg"
-  mv "$PKG_SCRIPTS/signed.pkg" "$pkg"
-  pkgutil --check-signature "$pkg"
-fi
-.venv-build/bin/python scripts/notarize_macos.py "$pkg" "$pkg"
-
-DMG_STAGE="$(mktemp -d)"
-ditto "$pkg" "$DMG_STAGE/安装 MailAI.pkg"
-# hdiutil 从文件夹估算 UDZO 镜像大小时可能偏小（CI 实测 66MB 的 pkg 报
-# "No space left on device"），显式按源目录大小 +100MB 余量指定镜像尺寸。
-dmg_mb=$(( $(du -sm "$DMG_STAGE" | cut -f1) + 100 ))
-for dmg_attempt in 1 2 3; do
-  if hdiutil create -volname MailAI -srcfolder "$DMG_STAGE" -ov -format UDZO \
-      -size "${dmg_mb}m" "$dmg"; then
-    break
-  fi
-  if [[ "$dmg_attempt" == 3 ]]; then
-    echo "DMG 创建连续三次失败，停止发布" >&2
-    exit 1
-  fi
-  echo "DMG 创建失败，等待后重试（$dmg_attempt/3）" >&2
-  sleep $((dmg_attempt * 2))
-done
-rm -rf "$DMG_STAGE"
+.venv-build/bin/dmgbuild -s scripts/dmg/settings.py MailAI "$dmg"
 if [[ -n "${MAILAI_SIGN_IDENTITY:-}" && "${MAILAI_SIGNING_MODE:-developer-id}" != "self-signed" ]]; then
   codesign --force --timestamp --sign "$MAILAI_SIGN_IDENTITY" "$dmg"
   codesign --verify --strict "$dmg"
 fi
 .venv-build/bin/python scripts/notarize_macos.py "$dmg" "$dmg"
-echo "dmg 完成"
+.venv-build/bin/python scripts/verify_macos_dmg.py "$dmg"
 rm -rf "dist/MailAI" "dist/MailAI.app"
-echo "构建完成：$dmg、$pkg、$app_zip"
+echo "构建完成：$dmg、$app_zip"

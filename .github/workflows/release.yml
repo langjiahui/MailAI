@@ -143,6 +143,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    environment: mailai-macos
     name: ${{ matrix.device }}
     needs: metadata
     if: ${{ needs.metadata.outputs.reuse != 'true' }}
@@ -182,47 +183,8 @@ jobs:
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          MACOS_SELF_SIGN_CERTIFICATE: ${{ secrets.MACOS_SELF_SIGN_CERTIFICATE }}
-          MACOS_SELF_SIGN_PASSWORD: ${{ secrets.MACOS_SELF_SIGN_PASSWORD }}
           MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
-          MACOS_SIGN_IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
-          MACOS_INSTALLER_IDENTITY: ${{ vars.MACOS_INSTALLER_IDENTITY }}
-        run: |
-          if [ -z "$MACOS_CERTIFICATE" ]; then
-            python3 scripts/import_macos_self_signing.py
-            exit 0
-          fi
-          CERT_PATH="$RUNNER_TEMP/mailai-cert.p12"
-          KEYCHAIN=mailai-signing.keychain-db
-          KEYCHAIN_PASSWORD="${MACOS_KEYCHAIN_PASSWORD:-mailai-ci}"
-          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$CERT_PATH"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security import "$CERT_PATH" -P "$MACOS_CERTIFICATE_PASSWORD" \
-            -A -t cert -f pkcs12 -k "$KEYCHAIN"
-          security set-key-partition-list -S apple-tool:,apple: -s \
-            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security list-keychain -d user -s "$KEYCHAIN" $(security list-keychain -d user | sed 's/[ "]//g')
-          # 身份可通过仓库变量覆盖；缺省时从导入的证书自动识别。
-          SIGN_IDENTITY="${MACOS_SIGN_IDENTITY:-}"
-          INSTALLER_IDENTITY="${MACOS_INSTALLER_IDENTITY:-}"
-          if [ -z "$SIGN_IDENTITY" ]; then
-            SIGN_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" \
-              | grep -o '"Developer ID Application:[^"]*"' | head -1 | tr -d '"' || true)
-          fi
-          if [ -z "$INSTALLER_IDENTITY" ]; then
-            INSTALLER_IDENTITY=$(security find-identity -v "$KEYCHAIN" \
-              | grep -o '"Developer ID Installer:[^"]*"' | head -1 | tr -d '"' || true)
-          fi
-          test -n "$SIGN_IDENTITY" || { echo "No codesigning identity found in certificate"; exit 1; }
-          {
-            echo "MAILAI_SIGN_IDENTITY=$SIGN_IDENTITY"
-            echo "MAILAI_INSTALLER_IDENTITY=$INSTALLER_IDENTITY"
-          } >> "$GITHUB_ENV"
-      - name: Verify real keychain access across signed upgrades
-        if: env.MAILAI_SIGNING_MODE == 'self-signed'
-        run: python3 scripts/verify_macos_signing_upgrade.py
+        run: python3 scripts/import_macos_self_signing.py --developer-id
       - name: Build native macOS installer
         shell: bash
         env:
@@ -230,6 +192,7 @@ jobs:
           MAILAI_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
           MAILAI_NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
         run: |
+          : "${MAILAI_NOTARY_KEY_BASE64:?}" "${MAILAI_NOTARY_KEY_ID:?}" "${MAILAI_NOTARY_ISSUER:?}"
           export MAILAI_BUILD_VERSION="${GITHUB_RUN_NUMBER}"
           printf '%s' "$MAILAI_RELEASE_VERSION" > VERSION
           zsh scripts/build_macos.command
@@ -238,12 +201,10 @@ jobs:
         env:
           RELEASE_DEVICE: ${{ matrix.device }}
         run: |
-          pkg="dist/MailAI-macOS-${RELEASE_DEVICE#macos-}.pkg"
-          shasum -a 256 "$pkg" > "$pkg.sha256"
+          dmg="dist/MailAI-macOS-${RELEASE_DEVICE#macos-}.dmg"
+          shasum -a 256 "$dmg" > "$dmg.sha256"
           if [ "$RELEASE_DEVICE" = 'macos-arm64' ]; then
             shasum -a 256 dist/MailAI-macOS.zip > dist/MailAI-macOS.zip.sha256
-          else
-            shasum -a 256 dist/MailAI-macOS-x64.dmg > dist/MailAI-macOS-x64.dmg.sha256
           fi
       - uses: actions/upload-artifact@v5
         if: matrix.arch == 'arm64'
@@ -251,8 +212,7 @@ jobs:
           name: release-macos-arm64
           compression-level: 0
           path: |
-            dist/MailAI-macOS-arm64.pkg
-            dist/MailAI-macOS-arm64.pkg.sha256
+            dist/MailAI-macOS-arm64.dmg.sha256
             dist/MailAI-macOS-arm64.dmg
             dist/MailAI-macOS.zip
             dist/MailAI-macOS.zip.sha256
@@ -263,12 +223,10 @@ jobs:
           name: release-macos-x64
           compression-level: 0
           path: |
-            dist/MailAI-macOS-x64.pkg
-            dist/MailAI-macOS-x64.pkg.sha256
             dist/MailAI-macOS-x64.dmg
             dist/MailAI-macOS-x64.dmg.sha256
           if-no-files-found: error
-      - name: Remove temporary self-signing keychain
+      - name: Remove temporary signing keychain
         if: always()
         shell: bash
         run: python3 scripts/cleanup_macos_self_signing.py

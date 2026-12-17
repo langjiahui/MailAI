@@ -38,3 +38,48 @@ jobs:
       - name: Restore build keychain state
         if: always()
         run: python3 scripts/cleanup_macos_self_signing.py
+
+  developer-id:
+    environment: mailai-macos
+    runs-on: macos-15
+    env:
+      CI: "1"
+      MAILAI_MACOS_BUILD_ARCH: arm64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Verify native macOS build architecture
+        shell: bash
+        run: |
+          test "$(uname -m)" = "$MAILAI_MACOS_BUILD_ARCH"
+          test "$(python -c 'import platform; print(platform.machine())')" = "$MAILAI_MACOS_BUILD_ARCH"
+      - name: Import macOS signing certificate
+        shell: bash
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+        run: python3 scripts/import_macos_self_signing.py --developer-id
+      - name: Build native macOS installer
+        shell: bash
+        env:
+          MAILAI_NOTARY_KEY_BASE64: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+          MAILAI_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MAILAI_NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
+        run: |
+          : "${MAILAI_NOTARY_KEY_BASE64:?}" "${MAILAI_NOTARY_KEY_ID:?}" "${MAILAI_NOTARY_ISSUER:?}"
+          export MAILAI_RELEASE_VERSION="$(cat VERSION)"
+          export MAILAI_BUILD_VERSION="${GITHUB_RUN_NUMBER}"
+          printf '%s' "$MAILAI_RELEASE_VERSION" > VERSION
+          zsh scripts/build_macos.command
+      - name: Remove temporary signing keychain
+        if: always()
+        run: python3 scripts/cleanup_macos_self_signing.py
