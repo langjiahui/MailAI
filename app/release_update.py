@@ -31,7 +31,6 @@ DEFAULT_MANIFEST_URL = (
 SIGNED_MANIFEST_URL = DEFAULT_MANIFEST_URL.replace('latest.json', 'latest.signed.json')
 GITHUB_API_URL = "https://api.github.com/repos/langjiahui/MailAI/releases"
 GITHUB_RELEASE_URL = "https://github.com/langjiahui/MailAI/releases"
-GITHUB_ASSET_NAMES = update_mirror.RELEASE_ASSETS
 MACOS_PACKAGE_DEVICES = {"macos-arm64", update_mirror.INTEL_DEVICE}
 _NETWORK_ERRORS = (OSError, http.client.HTTPException)
 MANIFEST_MAX_BYTES = 1024 * 1024
@@ -132,7 +131,7 @@ def _github_manifest(release: dict) -> dict:
     if release.get("html_url") != f"{GITHUB_RELEASE_URL}/tag/{tag}":
         raise ValueError("更新发布页与官方仓库不一致")
     assets = {}
-    names = {name:device for device,name in GITHUB_ASSET_NAMES.items()}
+    names = {name:device for device,name in update_mirror.release_assets(tag).items()}
     raw_assets = release.get("assets")
     if not isinstance(raw_assets, list) or any(not isinstance(item, dict) for item in raw_assets):
         raise ValueError("官方安装包列表无效")
@@ -181,7 +180,7 @@ def _read_manifest(url: str) -> dict:
 def _github_download_fallback(asset: dict) -> dict:
     url = str(asset.get("url") or "")
     match = re.fullmatch(re.escape(GITHUB_RELEASE_URL) + r"/download/(v?[0-9.]+)/([^/]+)", url)
-    if not match or match[2] not in GITHUB_ASSET_NAMES.values():
+    if not match or not re.fullmatch(r'v?\d+\.\d+\.\d+', match[1]) or match[2] not in update_mirror.release_assets(match[1]).values():
         return asset
     if asset.get("api_url"):
         return {**asset, "url": asset["api_url"]}
@@ -288,6 +287,8 @@ def evaluate_manifest(manifest: dict, *, device: str | None = None, allow_app=Fa
         if not re.fullmatch(r"[a-f0-9]{64}", digest):
             raise ValueError("安装包缺少有效 SHA-256")
         expected_suffix = ".zip" if app_update else ".exe" if device == "windows-x64" else ".pkg" if device in MACOS_PACKAGE_DEVICES else ""
+        if not app_update and device in MACOS_PACKAGE_DEVICES and latest_tuple[:3] > update_mirror.LAST_PKG:
+            expected_suffix = ".dmg"
         if expected_suffix and not urllib.parse.urlparse(url).path.lower().endswith(expected_suffix):
             raise ValueError(f"{device} 安装包格式不正确")
         asset = {"url": url, "sha256": digest, "size": int(raw_asset.get("size") or 0)}
@@ -325,6 +326,8 @@ def evaluate_manifest(manifest: dict, *, device: str | None = None, allow_app=Fa
     }
     if app_update:
         result.update(install_method="mac-app", unsigned_warning="")
+    elif device in MACOS_PACKAGE_DEVICES and latest_tuple[:3] > update_mirror.LAST_PKG:
+        result.update(install_method="mac-dmg", unsigned_warning="")
     return result
 
 
@@ -455,12 +458,16 @@ def _download_fresh(asset: dict, target: Path, progress=None) -> None:
 
 def _download_path(release: dict) -> Path:
     suffix = ".zip" if release.get("install_method") == "mac-app" else ".exe" if release["device"] == "windows-x64" else ".pkg"
+    if release.get("install_method") == "mac-dmg":
+        suffix = ".dmg"
     return USER_DIR / "updates" / f"MailAI-{release['latest_version']}-{release['device']}{suffix}"
 
 
 def _ready_message(release):
     if release.get("install_method") == "mac-app":
         return "更新已就绪，可重启并更新。"
+    if release.get("install_method") == "mac-dmg":
+        return "镜像已就绪。打开后请退出 MailAI，再拖入应用程序文件夹并选择替换。"
     return "安装包已就绪，点击立即安装后才会启动安装器。"
 
 
@@ -507,7 +514,7 @@ def download_and_launch(progress=None, *, download_only=False, prepared_only=Fal
     _remember_ready_update(result)
     # Old installers are never reusable — prune them so the folder cannot pile up.
     for stale in update_dir.glob("MailAI-*"):
-        if stale != target and stale.suffix.lower() in {".pkg", ".exe", ".zip"} and stale.is_file():
+        if stale != target and stale.suffix.lower() in {".pkg", ".dmg", ".exe", ".zip"} and stale.is_file():
             try:
                 stale.unlink()
             except OSError:
@@ -542,11 +549,12 @@ def download_and_launch(progress=None, *, download_only=False, prepared_only=Fal
             "notes": str(result.get("notes") or "").strip()[:800],
             "highlights": _normalize_highlights(result.get("highlights")),
         }, ensure_ascii=False), encoding="utf-8")
+        dmg = target.suffix == ".dmg"
+        message = ("已打开安装镜像。请退出 MailAI，将图标拖入应用程序文件夹并选择替换，然后重新打开。" if dmg
+                   else "已打开 macOS 安装器，请在安装器中继续；安装完成后将尝试重新打开 MailAI。")
         try:
-            # Let Apple's Installer own authorization and installation. Never
-            # request administrator access for an unsigned shell/AppleScript.
             subprocess.run(
-                ["/usr/bin/open", "-b", "com.apple.installer", str(target)],
+                ["/usr/bin/open", str(target)] if dmg else ["/usr/bin/open", "-b", "com.apple.installer", str(target)],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE, close_fds=True, check=True, timeout=15,
             )
@@ -556,11 +564,11 @@ def download_and_launch(progress=None, *, download_only=False, prepared_only=Fal
         if progress:
             progress(phase="installer_opened", downloaded=target.stat().st_size,
                      total=target.stat().st_size, speed_bps=0,
-                     message="已打开 macOS 安装器，请在安装器中继续；安装完成后将尝试重新打开 MailAI。")
+                     message=message)
         log.info("已打开 MailAI %s 的 macOS 安装器", result["latest_version"])
         return {"ok": True, "version": result["latest_version"],
                 "phase": "installer_opened",
-                "message": "已打开 macOS 安装器，请在安装器中继续；安装完成后将尝试重新打开 MailAI。"}
+                "message": message}
     else:
         raise ValueError("当前系统不支持启动安装器")
     log.info("已启动 MailAI %s 更新安装器", result["latest_version"])

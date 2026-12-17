@@ -26,7 +26,22 @@ INTEL_ARCHIVE_SHA256 = '0618f96557605fbec22b4865c5e4c37c3f3e08e51cf5a3e3a49ca9d1
 ERROR=-1
 _verified_path=None
 
+# Frozen Developer ID builds embed a per-architecture pin in their signed PYZ.
+_reader = None
+if getattr(sys, 'frozen', False) and sys.platform == 'darwin':
+    try:
+        import mailai_reader_pin as _reader
+    except ModuleNotFoundError:
+        pass
+    else:
+        CERTIFICATE = _reader.CERTIFICATE
+
+
 def archive_identity(architecture):
+    if _reader is not None:
+        if architecture != _reader.ARCH:
+            raise ValueError('Incorrect Developer ID reader architecture')
+        return ('v1-x86_64' if architecture == 'x86_64' else 'v1'), _reader.ARCHIVE_HASH
     if architecture == 'arm64':
         return 'v1', ARCHIVE_SHA256
     if architecture == 'x86_64':
@@ -42,6 +57,9 @@ def install():
     archive = (APP_DIR / 'app/native' / f'credential-agent-{reader_version}.zip').read_bytes()
     if hashlib.sha256(archive).hexdigest() != archive_hash:
         raise ValueError('Credential agent archive identity mismatch')
+    # Keep the old installation available to the legacy signed client.
+    if _reader is not None:
+        reader_version += '-developer-id'
     directory = USER_DIR / 'credential-agent' / reader_version
     directory.mkdir(parents=True,exist_ok=True,mode=0o700)
     for parent in (directory.parent,directory):

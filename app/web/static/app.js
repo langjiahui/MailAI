@@ -5777,7 +5777,7 @@ function renderAppUpdateDialog() {
 function renderAppUpdateControls() {
   const phase = appUpdateTask.phase, running = appUpdateTask.running || appUpdateInstalling;
   const ready = phase === 'ready', opened = ['installer_opened','launched'].includes(phase);
-  const restarts = availableAppUpdate?.install_method === 'mac-app';
+  const [restarts, diskImage] = ['mac-app', 'mac-dmg'].map(method => availableAppUpdate?.install_method === method);
   const install = document.getElementById('btn-install-update');
   const later = document.getElementById('btn-defer-update');
   if (install) {
@@ -5786,6 +5786,7 @@ function renderAppUpdateControls() {
     mailaiBindUI(install, 'textContent', () => running
       ? phase === 'downloading' ? updateFlowText('downloading', appUpdateTask.percent || 0) : updateFlowText('working')
       : phase === 'restarting' ? updateFlowText('restarting')
+      : diskImage && (ready || opened) ? updateFlowText(opened ? 'dmgReopen' : 'dmgOpen')
       : ready ? updateFlowText(restarts ? 'restart' : 'install') : opened ? mailaiText('重新打开安装器')
       : phase === 'failed' ? updateFlowText(restarts ? 'restartRetry' : 'retry') : updateFlowText('download'));
   }
@@ -5795,37 +5796,35 @@ function renderAppUpdateControls() {
       : ready ? updateFlowText('laterInstall') : opened || running ? updateFlowText('return') : updateFlowText('later'));
   }
   const hint = document.getElementById('update-dialog-next-step');
-  if (hint) mailaiBindUI(hint, 'textContent', () => ready ? updateFlowText(restarts ? 'restartHint' : 'readyHint')
+  if (hint) mailaiBindUI(hint, 'textContent', () => ready ? updateFlowText(restarts ? 'restartHint' : diskImage ? 'dmgReady' : 'readyHint')
     : phase === 'restarting' ? updateFlowText('restarting')
     : restarts && running && appUpdateTask.action === 'install' ? updateFlowText('restartHint')
-    : opened ? updateFlowText('openedHint') : running && appUpdateTask.action === 'install' ? updateFlowText('installHint') : updateFlowText('downloadHint'));
-  const resume = document.getElementById('btn-continue-update');
-  const pending = !!availableAppUpdate?.available;
+    : opened ? updateFlowText(diskImage ? 'dmgOpened' : 'openedHint') : running && appUpdateTask.action === 'install' ? updateFlowText('installHint') : updateFlowText('downloadHint'));
+  const resume = document.getElementById('btn-continue-update'), pending = !!availableAppUpdate?.available;
   if (resume) {
     resume.classList.toggle('hidden', !pending);
     resume.removeAttribute('data-i18n');
     mailaiBindUI(resume, 'textContent', () => appUpdateTask.running ? updateFlowText('viewProgress')
       : ready && restarts ? updateFlowText('restart') : ready || opened ? updateFlowText('continueInstall') : updateFlowText('continue'));
   }
-  const check = document.getElementById('btn-check-update');
-  check?.classList.toggle('action-primary', !pending);
-  check?.classList.toggle('action-secondary', pending);
+  const check = document.getElementById('btn-check-update')?.classList;
+  check?.toggle('action-primary', !pending);
+  check?.toggle('action-secondary', pending);
   renderCompanionUpdate();
   const status = document.getElementById('app-update-status');
   if (status && pending && phase !== 'idle') {
     status.dataset.updateState = phase === 'failed' ? 'error' : 'available';
     mailaiBindUI(status, 'textContent', () => ready ? updateFlowText('readyStatus', availableAppUpdate.latest_version)
       : appUpdateTask.running && appUpdateTask.action === 'download' ? updateFlowText('downloadStatus', appUpdateTask.percent || 0)
-      : opened ? updateFlowText('openedStatus') : appUpdateMessage(appUpdateTask.error || appUpdateTask.message) || updateFlowText('working'));
+      : opened ? updateFlowText(diskImage ? 'dmgTitle' : 'openedStatus') : appUpdateMessage(appUpdateTask.error || appUpdateTask.message) || updateFlowText('working'));
   }
 }
 
 function renderCompanionUpdate() {
   const chip = document.getElementById('companion-update');
   if (!chip) return;
-  const phase = appUpdateTask.phase;
-  const running = !!appUpdateTask.running;
-  const restarts = availableAppUpdate?.install_method === 'mac-app';
+  const {phase, running} = appUpdateTask;
+  const [restarts, diskImage] = ['mac-app', 'mac-dmg'].map(method => availableAppUpdate?.install_method === method);
   const ready = phase === 'ready', failed = phase === 'failed';
   const pending = !!availableAppUpdate?.available;
   const shown = pending && phase !== 'idle' && !document.getElementById('update-dialog')?.open;
@@ -5839,8 +5838,8 @@ function renderCompanionUpdate() {
     : running ? updateFlowText('petInstalling') : updateFlowText('petOpened');
   mailaiBindUI(document.getElementById('companion-update-copy'), 'textContent', label);
   mailaiBindUI(chip, '@aria-label', () => `${label()} · ${updateFlowText('openUpdate')}`);
-  mailaiBindUI(chip, 'title', () => updateFlowText(ready ? (restarts ? 'restartHint' : 'readyHint')
-    : phase === 'restarting' ? 'restarting' : ['installer_opened','launched'].includes(phase) ? 'openedHint' : 'downloadHint'));
+  mailaiBindUI(chip, 'title', () => updateFlowText(ready ? (restarts ? 'restartHint' : diskImage ? 'dmgReady' : 'readyHint')
+    : phase === 'restarting' ? 'restarting' : ['installer_opened','launched'].includes(phase) ? (diskImage ? 'dmgOpened' : 'openedHint') : 'downloadHint'));
   const meter = document.getElementById('companion-update-fill');
   if (meter) meter.style.width = `${ready ? 100 : Math.min(100, Math.max(0, Number(appUpdateTask.percent) || 0))}%`;
   document.getElementById('app-update-indicator')?.classList.toggle('hidden', !pending || phase === 'idle');
@@ -5917,7 +5916,7 @@ function renderUpdateProgress(state) {
     get queued() { return mailaiText('正在准备更新'); }, get checking() { return mailaiText('正在确认版本'); }, get downloading() { return mailaiText('正在下载安装包'); },
     get verifying() { return mailaiText('正在校验安装包'); }, get verified() { return mailaiText('校验完成'); }, get launching() { return mailaiText('正在启动安装程序'); },
     get installing() { return mailaiText('等待授权并安装'); }, get installed() { return mailaiText('安装完成'); }, get launched() { return mailaiText('安装程序已启动'); }, get failed() { return mailaiText('更新未完成'); },
-    get installer_opened() { return mailaiText('macOS 安装器已打开'); },
+    get installer_opened() { return availableAppUpdate?.install_method === 'mac-dmg' ? updateFlowText('dmgTitle') : mailaiText('macOS 安装器已打开'); },
     get restarting() { return updateFlowText('restarting'); },
     get ready() { return updateFlowText('ready'); },
   };
@@ -5942,7 +5941,7 @@ function renderUpdateProgress(state) {
     else if (phase === 'installing') detail = mailaiText('请在 macOS 弹出的授权窗口中确认；安装完成后 MailAI 会重新打开。');
     else if (phase === 'installed') detail = mailaiText('安装完成，正在重新打开 MailAI。');
     else if (phase === 'launched') detail = mailaiText('请按系统提示完成安装；完成后将尝试自动打开 MailAI。');
-    else if (phase === 'installer_opened') detail = mailaiText('安装包已下载并校验。请在 macOS 安装器中继续安装；取消安装不会更改当前版本。');
+    else if (phase === 'installer_opened') detail = availableAppUpdate?.install_method === 'mac-dmg' ? updateFlowText('dmgOpened') : mailaiText('安装包已下载并校验。请在 macOS 安装器中继续安装；取消安装不会更改当前版本。');
     return appUpdateMessage(detail);
   });
 }

@@ -1,6 +1,7 @@
 """Import the existing release identity into an isolated build keychain."""
 import base64
 import json
+import re
 import shlex
 import os
 from pathlib import Path
@@ -10,16 +11,19 @@ import tempfile
 from macos_signing import fingerprint
 
 
-def main():
+def main(developer=False):
     encoded=os.environ.get('MACOS_SELF_SIGN_CERTIFICATE','')
     password=os.environ.get('MACOS_SELF_SIGN_PASSWORD','')
+    if developer:
+        encoded = os.environ['MACOS_CERTIFICATE'].strip()
+        password = os.environ['MACOS_CERTIFICATE_PASSWORD']
     if not encoded or not password:
         raise ValueError('Fixed signing credentials are required; no unsigned release fallback')
     root=Path(os.environ['RUNNER_TEMP'])
     keychain=root/'mailai-self-signing.keychain-db'
     if keychain.exists():
         raise ValueError('Build keychain already exists')
-    key_password=secrets.token_urlsafe(40)
+    key_password = (os.environ.get('MACOS_KEYCHAIN_PASSWORD') if developer else None) or secrets.token_urlsafe(40)
     previous=shlex.split(subprocess.run(['security','list-keychains','-d','user'],check=True,capture_output=True,text=True).stdout)
     snapshot=root/'mailai-signing-search-list.json'
     snapshot.write_text(json.dumps(previous))
@@ -40,9 +44,16 @@ def main():
         # macOS 14 also resolves private keys via the user search list, even
         # when codesign is given --keychain. Restore it during cleanup.
         security('list-keychains','-d','user','-s',keychain,*previous)
+        mode, identity = 'self-signed', fingerprint()
+        if developer:
+            listing = subprocess.check_output(['security', 'find-identity', '-v', '-p', 'codesigning', keychain], text=True)
+            matches = re.findall(r'([A-Fa-f0-9]{40}) "Developer ID Application:', listing)
+            if len(matches) != 1:
+                raise ValueError('Expected one valid Developer ID Application identity')
+            mode, identity = 'developer-id', matches[0]
         with open(os.environ['GITHUB_ENV'],'a') as output:
-            output.write(f'MAILAI_SIGNING_MODE=self-signed\nMAILAI_SIGN_IDENTITY={fingerprint()}\nMAILAI_SIGNING_KEYCHAIN={keychain}\n')
-        print('Imported fixed self-signed identity into isolated build keychain')
+            output.write(f'MAILAI_SIGNING_MODE={mode}\nMAILAI_SIGN_IDENTITY={identity}\nMAILAI_SIGNING_KEYCHAIN={keychain}\n')
+        print('Imported signing identity into isolated build keychain:', mode)
     except BaseException:
         subprocess.run(['security','list-keychains','-d','user','-s',*previous],capture_output=True)
         snapshot.unlink(missing_ok=True)
@@ -50,4 +61,8 @@ def main():
             subprocess.run(['security','delete-keychain',str(keychain)],capture_output=True)
         raise
 
-if __name__=='__main__':main()
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--developer-id', action='store_true')
+    main(parser.parse_args().developer_id)

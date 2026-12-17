@@ -73,7 +73,7 @@ def install(archive, version):
 
     current = _installed_bundle()
     if not current:
-        raise ValueError('当前安装位置无法自动更新，请从发布页运行 PKG 安装包。')
+        raise ValueError('当前安装位置无法自动更新，请从发布页下载 DMG 并拖入应用程序文件夹。')
     runtime = desktop._runtime
     stage = Path(tempfile.mkdtemp(prefix='.mailai-update-', dir=current.parent))
     update_dir = USER_DIR / 'updates'
@@ -88,7 +88,7 @@ def install(archive, version):
             _run('/usr/bin/ditto', '-x', '-k', str(archive), str(stage), timeout=180)
             _verify_bundle(current, stage / 'MailAI.app', version)
         except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException) as exc:
-            raise ValueError('应用更新包校验失败，请从发布页下载 PKG 安装包。') from exc
+            raise ValueError('应用更新包校验失败，请从发布页下载 DMG 并拖入应用程序文件夹。') from exc
         helper = stage / 'apply.zsh'
         shutil.copyfile(APP_DIR / 'app' / 'native' / 'apply_macos_update.zsh', helper)
         # Wait before closing editors. The final lease is taken immediately

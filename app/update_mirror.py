@@ -19,12 +19,23 @@ INTEL_PACKAGE = 'MailAI-macOS-x64.pkg'
 FIRST_INTEL_RELEASE = (4, 9, 0)
 MAC_APP_DEVICE = 'macos-arm64-app'
 MAC_APP_NAME = 'MailAI-macOS.zip'
-RELEASE_ASSETS = {**NAMES, INTEL_DEVICE: INTEL_PACKAGE, MAC_APP_DEVICE: MAC_APP_NAME}
+# Published versions through 2026.12.23 use PKG in their signed update manifests.
+LAST_PKG = (2026, 12, 23)
+DMGS = {f'macos-{arch}': f'MailAI-macOS-{arch}.dmg' for arch in ('arm64', 'x64')}
+RELEASE_ASSETS = {**NAMES, **DMGS, MAC_APP_DEVICE: MAC_APP_NAME}
+
+
+def release_assets(version):
+    if tuple(map(int, version.lstrip('v').split('.'))) <= LAST_PKG:
+        return {**NAMES, INTEL_DEVICE: INTEL_PACKAGE, MAC_APP_DEVICE: MAC_APP_NAME}
+    return RELEASE_ASSETS
 log = logging.getLogger(__name__)
 
 
 
 def installer_names(version: str) -> dict[str, str]:
+    if tuple(map(int, version.split('.'))) > LAST_PKG:
+        return {**NAMES, **DMGS}
     if tuple(map(int, version.split('.'))) >= FIRST_INTEL_RELEASE:
         return {**NAMES, INTEL_DEVICE: INTEL_PACKAGE}
     return dict(NAMES)
@@ -90,7 +101,7 @@ def discover() -> dict:
 
 def valid_mirror(url: str, original: str) -> bool:
     match = re.fullmatch(re.escape(GITHUB_RELEASES) + r'/download/(v\d+\.\d+\.\d+)/([^/]+)', original)
-    if not match or match[2] not in RELEASE_ASSETS.values():
+    if not match or match[2] not in release_assets(match[1]).values():
         return False
     legacy = f'{ATOM_API}/releases/{quote(match[1], safe="")}/attach_files/{quote(match[2], safe="")}/download'
     return url in {attachment(match[1], match[2]), legacy}

@@ -177,10 +177,12 @@ def main():
     with patch('app.desktop.sys.platform', 'win32'):
         assert refresh_macos_dock_icon() is False
     build_source = (ROOT / "scripts" / "build_macos.command").read_text(encoding="utf-8")
-    assert 'cat > "$PKG_SCRIPTS/preinstall"' in build_source
-    assert "/usr/bin/pgrep -x MailAI" in build_source
-    assert "/bin/kill -TERM" in build_source and "/bin/kill -KILL" in build_source
-    assert "无法退出旧版 MailAI，已停止安装" in build_source
+    assert "dmgbuild -s scripts/dmg/settings.py" in build_source
+    assert "pkgbuild" not in build_source and "productsign" not in build_source
+    assert "scripts/verify_macos_dmg.py" in build_source
+    layout = (ROOT / "scripts/dmg/settings.py").read_text()
+    assert '"/Applications"' in layout and '"dist/MailAI.app"' in layout
+    assert "/bin/kill" not in build_source
     occupied = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     occupied.bind(("127.0.0.1", 0))
     occupied.listen(1)

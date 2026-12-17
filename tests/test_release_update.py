@@ -439,6 +439,25 @@ def test_intel_mac_uses_its_pkg_and_never_selects_the_arm_app():
         else:
             raise AssertionError("Intel updater accepted an app ZIP as a PKG")
 
+def test_drag_images_for_both_macs():
+    for device in ("macos-arm64", "macos-x64"):
+        names = release_update.update_mirror.installer_names("2026.12.24")
+        assert names[device] == f"MailAI-macOS-{device.split('-')[1]}.dmg"
+        asset = {"url": "https://example.test/" + names[device], "sha256": "a" * 64}
+        manifest = {"version": "2026.12.24", "assets": {device: asset}}
+        state = release_update.evaluate_manifest(manifest, device=device)
+        assert state["install_method"] == "mac-dmg"
+        assert release_update._download_path(state).suffix == ".dmg"
+        assert not state["unsigned_warning"]
+        asset["url"] = asset["url"].replace(".dmg", ".pkg")
+        try:
+            release_update.evaluate_manifest(manifest, device=device)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("New release accepted a PKG")
+
+
 def test_spanned_release_history_filters_versions_and_marks_truncation():
     docs = Path(__file__).resolve().parents[1] / "docs"
     readme_notes = release_notes_from_readme(Path(__file__).resolve().parents[1] / "README.md")
@@ -477,4 +496,5 @@ def test_spanned_release_history_filters_versions_and_marks_truncation():
 if __name__ == "__main__":
     test_spanned_release_history_filters_versions_and_marks_truncation()
     test_intel_mac_uses_its_pkg_and_never_selects_the_arm_app()
+    test_drag_images_for_both_macs()
     main()

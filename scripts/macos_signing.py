@@ -41,7 +41,7 @@ def sign(bundle, *, identifier=IDENTIFIER):
         # validation would reject bundled Python extensions without that ID.
         options += ['--timestamp=none']
     elif mode == 'developer-id':
-        options += ['--options','runtime','--timestamp']
+        options += ['--options','runtime','--timestamp','--identifier',identifier]
     else:
         raise ValueError('Unsupported signing mode')
     run('codesign','--force','--deep','--sign',identity,*options,bundle)
@@ -54,6 +54,12 @@ def sign(bundle, *, identifier=IDENTIFIER):
 
 def verify(bundle, *, mode, identifier=IDENTIFIER):
     run('codesign','--verify','--deep','--strict',bundle)
+    if mode == 'developer-id':
+        leaf = os.environ.get('MAILAI_SIGN_IDENTITY', '')
+        if not re.fullmatch(r'[a-fA-F0-9]{40}', leaf) or not re.fullmatch(r'[A-Za-z0-9.-]+', identifier):
+            raise ValueError('Developer ID requires a certificate fingerprint and a valid identifier')
+        run('codesign', '--verify', '--strict', '-R',
+            f'=anchor apple generic and identifier "{identifier}" and certificate leaf = H"{leaf}"', bundle)
     if mode == 'self-signed':
         run('codesign','--verify','--strict','-R','='+requirement(identifier).removeprefix('designated => '),bundle)
         with tempfile.TemporaryDirectory(prefix='mailai-public-cert-') as directory:

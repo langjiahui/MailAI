@@ -44,8 +44,10 @@ def main():
     assert "macos-x64" not in installer_names("4.8.4")
     assert "runner: macos-15-intel" in workflow and "name: release-macos-x64" in workflow
 
-    # 签名挂钩保持可选：未配置密钥时不得失败
+    # Windows 签名可选，macOS 缺少证书时必须中止
     assert 'if [ -z "$MACOS_CERTIFICATE" ]' in workflow
+    assert "Developer ID Application certificate required" in workflow
+    assert "scripts/import_macos_self_signing.py --developer-id" in workflow
     assert "steps.windows-cert.outputs.enabled == 'true'" in workflow
 
     print("✅ Linux AppImage 打包链路与可选签名挂钩守卫通过")

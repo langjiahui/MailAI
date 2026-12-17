@@ -4,9 +4,9 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 
 [下载安装](#下载安装) · [国内镜像][mirror] · [首次使用](#首次使用) · [小邮](#使用小邮) · [隐私](#数据与隐私) · [源码](#从源码运行)
 
-当前版本：**v2026.12.23** [发布说明](docs/发布-v2026.12.23-本地技能运行与周报智能复核.md) · [完整版本历史][history]
+当前版本：**v2026.12.24** [发布说明](docs/发布-v2026.12.24-macOS签名与拖拽安装.md) · [完整版本历史][history]
 
-本次更新：通用技能支持声明本地脚本入口，营销周报新增签名发布与可选 AI 深度复核，并支持技能版本回退。小邮宽屏布局和扩展窗口同步优化。
+本次更新：Apple 芯片和 Intel 版均采用 Developer ID 签名、Apple 公证和拖拽式 DMG 安装。旧版 Mac 用户请手动下载镜像并替换应用。
 
 ![MailAI 工作台，左侧是邮箱和邮件列表，中间是采购合同原信，右侧是小邮提取的两项待确认事项和回复草稿](docs/screenshots/mailai-workspace.png)
 
@@ -17,13 +17,15 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 | 平台 | 适用设备 | 下载与说明 |
 | --- | --- | --- |
 | Windows | Windows 10 / 11 · x64 | [EXE 安装程序][windows] |
-| macOS | Apple 芯片（M 系列） | [PKG 安装程序][mac-arm-pkg] · [DMG 镜像][mac-arm-dmg] |
-| macOS | Intel 芯片 | [PKG 安装程序][mac-intel-pkg] · [DMG 镜像][mac-intel-dmg] |
+| macOS | Apple 芯片（M 系列） | [DMG 镜像][mac-arm-dmg] |
+| macOS | Intel 芯片 | [DMG 镜像][mac-intel-dmg] |
 | Linux | x64 | [AppImage][linux]，添加执行权限后运行 |
 | Android | Android 10 及以上 · 正式版 **1.5.0** | [下载 APK][android] · [国内 APK][android-cn] · [使用说明](mobile/android/README.md) |
 | iPhone / iPad | iOS 18 及以上 · 首版测试中 | [测试安装](mobile/ios/INSTALL.md)需自行签名，详见 [iOS 说明](mobile/ios/README.md) |
 
-**桌面安装与升级**　可从 [GitHub 发布页][latest] 或 [AtomGit 国内镜像][mirror] 下载安装包，按发布页提供的 SHA-256 校验值核对文件。macOS 应用使用固定自签名证书，未经 Apple 公证。Windows 和 macOS 首次打开时可能提示核实来源。已有用户可在「设置 → 关于与隐私 → 检查更新」升级。
+**macOS 安装与升级**　打开对应芯片的 DMG，把 MailAI 拖入右侧的「应用程序」。从旧版升级请先完全退出 MailAI（⌘Q），拖入后选择「替换」，再从「应用程序」打开。签名身份变更后，系统可能要求重新授权钥匙串。
+
+**其他桌面平台**　可从 [GitHub 发布页][latest] 或 [AtomGit 国内镜像][mirror] 下载安装包，按发布页提供的 SHA-256 校验值核对文件。Windows 首次打开时可能提示核实来源。
 
 **手机独立使用**　Android 和 iOS 客户端直接连接邮箱，电脑关机后也能收发邮件。各端独立发布，功能以对应平台说明为准。下文介绍 Web 和桌面端。
 
@@ -142,9 +144,7 @@ py -m venv .venv
 [history]: https://github.com/langjiahui/MailAI/releases
 [mirror]: https://atomgit.com/langjiahui2011/MailAI/releases
 [windows]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-Windows-x64-Setup.exe
-[mac-arm-pkg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-arm64.pkg
 [mac-arm-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-arm64.dmg
-[mac-intel-pkg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-x64.pkg
 [mac-intel-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-x64.dmg
 [linux]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-Linux-x64.AppImage
 [android]: https://github.com/langjiahui/MailAI/releases/download/android-v1.5.0/MailAI-Android-1.5.0.apk
