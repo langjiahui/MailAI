@@ -135,7 +135,7 @@
     const model={local:mailaiText('不调用模型'),unconfigured:mailaiText('未配置模型'),unverified:mailaiText('模型待验证'),
       verified:mailaiText('模型已验证'),unsupported:mailaiText('当前模型不支持工具调用'),
       tools_confirmed:mailaiText('已验证工具调用'),tools_pending:mailaiText('模型已验证，工具调用需运行时确认')};
-    const origin={pinned:mailaiText('已核验原版包'),verified_engine:mailaiText('执行文件与已核验版本一致'),signed:mailaiText('发布者签名已验证')};
+    const origin={pinned:mailaiText('已核验原版包'),verified_engine:mailaiText('执行文件与已核验版本一致'),signed:mailaiText('发布者签名已验证'),unsigned:mailaiText('未签名本地包（请核对来源后确认）')};
     const rows=[
       c.staged&&fact(mailaiText('复核流程'),mailaiText('走访记录 · 经营洞察')),
       s.provenance&&fact(mailaiText('来源校验'),origin[s.provenance]),

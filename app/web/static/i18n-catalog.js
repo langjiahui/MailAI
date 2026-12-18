@@ -17621,7 +17621,8 @@ const MAILAI_UI_COPY = {
   "searchLoop.legacyNoMatches": ["没有匹配结果。", "No matches."],
   "searchLoop.legacyMissingAction": ["请指定操作。", "Specify an action."],
   "searchLoop.legacyParseFailed": ["旧记录未保留具体原因，请重新读取原信附件。", "Details were not saved in this older record; read the attachment again."],
-  "reading.backToChat": ["← 返回对话", "← Back to chat"]
+  "reading.backToChat": ["← 返回对话", "← Back to chat"],
+  "skills.unsignedWeekly": ["未签名本地包（请核对来源后确认）", "Unsigned local package (verify source before confirming)"]
 };
 const MAILAI_I18N_CHINESE = {
   "app.tagline": "邮件安全与效率助手",

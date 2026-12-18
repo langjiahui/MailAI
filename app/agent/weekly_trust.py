@@ -119,6 +119,6 @@ def verify(files, metadata):
     elif engine_hash(files) in ENGINES:
         source = "verified_engine"
     else:
-        raise ValueError(UNTRUSTED)
+        source = "unsigned"
     check_interface(files)
     return dict(version=version, supports_review=True, protocol=PROTOCOL, provenance=source)
