@@ -109,7 +109,15 @@ def _review(weekly, archive, state, output, response, channel):
 
     attempts = {}
     error = ""
-    while response.get("status") == "analysis_ready":
+    checkpoints = 0
+    while response.get("status") in ("analysis_ready", "first_release_ready", "review_update_ready"):
+        # Newer engines pause for delivery. Only an already authorized review
+        # channel may resume the same snapshot, never execute package commands.
+        if response["status"] != "analysis_ready":
+            checkpoints += 1
+            if checkpoints > 3:
+                raise ValueError(skills.INVALID)
+            response = dict(status="analysis_ready", revision=response.get("revision"))
         if response.get("revision") != revision:
             raise ValueError(skills.INVALID)
         sys.argv = ["weekly.py", "render", "--revision", revision, "--week", state.name, "--output", str(output)]
@@ -119,6 +127,15 @@ def _review(weekly, archive, state, output, response, channel):
             packet = read(path)
             if packet["revision"] != revision:
                 raise ValueError(skills.INVALID)
+            if kind == "activity" and "tasks" not in packet:
+                batch = packet.get("batch")
+                if not isinstance(batch, str) or not re.fullmatch("[a-f0-9]{16}", batch):
+                    raise ValueError(skills.INVALID)
+                detail = read(folder / f"detail-{batch}.json")
+                if (detail.get("revision") != revision or detail.get("batch") != batch
+                        or not isinstance(detail.get("tasks"), list) or not detail["tasks"]):
+                    raise ValueError(skills.INVALID)
+                packet = detail
             token = "batch" if kind == "activity" else "digest"
             key = (kind, packet[token], len(packet.get("tasks", [])))
             attempts[key] = attempts.get(key, 0) + 1
@@ -191,7 +208,7 @@ def _render(root, info, channel=None):
     with contextlib.redirect_stdout(stdout):
         weekly.report(args, archive, start, end, since, inputs, None)
     response = json.loads(stdout.getvalue())
-    if channel is not None and response.get("status") == "analysis_ready":
+    if channel is not None and response.get("status") in ("analysis_ready", "first_release_ready"):
         response = _review(weekly, archive, state, delivery / "report.pptx", response, channel)
     # Newer renderers can also emit a separate follow-up workbook.
     for role in ("xlsx", "pptx"):

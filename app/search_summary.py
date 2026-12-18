@@ -91,7 +91,7 @@ def summarize(question, scope, *, selected_ids=None):
                     model_ok = False
                 batch.clear()
             if model_ok or read == total:
-                yield 'status', {'state':'analyzing','summary_progress':True,'message':f'正在汇总邮件（{read}/{total}）',
+                yield 'status', {'state':'analyzing','summary_progress':True,'progress':dict(completed=read,total=total),'message':f'正在汇总邮件（{read}/{total}）',
                                  'message_en':f'Summarizing messages ({read}/{total})'}
     refs = []
     if model_ok and total:

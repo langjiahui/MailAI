@@ -20,6 +20,46 @@ CREATE TABLE IF NOT EXISTS outbox (
     result TEXT DEFAULT '{}', error TEXT DEFAULT '', warning_acknowledged INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_outbox_status_due ON outbox(status,due_at);
+CREATE TABLE IF NOT EXISTS assistant_desk (
+    token TEXT PRIMARY KEY, created INTEGER NOT NULL, data TEXT NOT NULL, result TEXT
+);
+CREATE TABLE IF NOT EXISTS collaboration_styles (address TEXT PRIMARY KEY, style TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS assistant_reviews (
+    token TEXT PRIMARY KEY, created INTEGER NOT NULL, data TEXT NOT NULL, result TEXT
+);
+CREATE TABLE IF NOT EXISTS assistant_versions (
+    family TEXT PRIMARY KEY, data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistant_meetings (
+    event_id INTEGER PRIMARY KEY, data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistant_cases (
+    id INTEGER PRIMARY KEY, data TEXT NOT NULL, revision INTEGER NOT NULL, updated TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistant_case_cards (
+    token TEXT PRIMARY KEY, data TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL,
+    updated INTEGER NOT NULL, result TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_case_queue ON assistant_case_cards(state, updated);
+CREATE TABLE IF NOT EXISTS assistant_followups (
+    email_id INTEGER PRIMARY KEY, subject TEXT NOT NULL, sender TEXT NOT NULL, identity TEXT NOT NULL,
+    goal TEXT NOT NULL, deadline TEXT NOT NULL, interval_days INTEGER NOT NULL, state TEXT NOT NULL,
+    revision INTEGER NOT NULL, cursor INTEGER NOT NULL, notified TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistant_follow_events (
+    email_id INTEGER NOT NULL, reply_id INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(email_id,reply_id)
+);
+CREATE TABLE IF NOT EXISTS assistant_work_cards (
+    token TEXT PRIMARY KEY, created INTEGER NOT NULL, data TEXT NOT NULL, used INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistant_mail_plans (
+    token TEXT PRIMARY KEY, state TEXT NOT NULL, data TEXT NOT NULL, updated REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistant_folder_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT NOT NULL, keyword TEXT NOT NULL,
+    target TEXT NOT NULL, enabled INTEGER DEFAULT 1, hits INTEGER DEFAULT 0,
+    UNIQUE(sender,keyword,target)
+);
 CREATE TABLE IF NOT EXISTS undo_operations (
     token TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL, used INTEGER DEFAULT 0
@@ -360,6 +400,19 @@ CREATE TABLE IF NOT EXISTS assistant_conversations (
     created_at TEXT,
     updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS assistant_checkpoint (
+    cid INTEGER PRIMARY KEY REFERENCES assistant_conversations(id) ON DELETE CASCADE,
+    mid INTEGER NOT NULL, snapshot TEXT NOT NULL, updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistant_digest (
+    cid INTEGER PRIMARY KEY REFERENCES assistant_conversations(id) ON DELETE CASCADE,
+    notes TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS assistant_continuity_cleanup AFTER DELETE ON assistant_conversations
+BEGIN
+    DELETE FROM assistant_checkpoint WHERE cid=OLD.id;
+    DELETE FROM assistant_digest WHERE cid=OLD.id;
+END;
 CREATE TABLE IF NOT EXISTS assistant_mail_context (
     conversation_id INTEGER PRIMARY KEY REFERENCES assistant_conversations(id) ON DELETE CASCADE,
     email_id INTEGER NOT NULL,
@@ -601,6 +654,8 @@ def _run_migrations(c):
                 c.execute('UPDATE emails SET notification_sent=1')
     c.execute('CREATE INDEX IF NOT EXISTS idx_email_notification_retry ON emails(notification_retry_at,id) '
               'WHERE notification_sent=0 AND notification_retry_at>0')
+    if 'branch_root' not in _columns_of(c, 'assistant_conversations'):
+        c.execute('ALTER TABLE assistant_conversations ADD COLUMN branch_root INTEGER')
     if 'alert_email_ids' not in _columns_of(c, 'assistant_conversations'):
         c.execute("ALTER TABLE assistant_conversations ADD COLUMN alert_email_ids TEXT DEFAULT '[]'")
     if 'open_email_id' not in _columns_of(c, 'assistant_conversations'):

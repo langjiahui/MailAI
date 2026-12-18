@@ -367,6 +367,11 @@ def resolve(payload):
     from .search_query import InvalidMailPeriod, followup_query, interpret_query, needs_person_clarification, search_prefix, split_all_accounts, without_topic_prefix
     if payload.images or payload.attachments or payload.alert_context or payload.search_action:
         return payload, None
+    from .assistant_actions import is_mail_command
+    if not payload.search_mode and is_mail_command(payload.question):
+        if payload.email_ids is None and payload.open_email_id:
+            payload = payload.model_copy(update={'email_ids': [payload.open_email_id]})
+        return payload, None
     if _direct_answer(payload.question):
         return payload.model_copy(update={'search_mode':False, 'search_run_id':'', 'history':[]}), None
     text = normalized(payload.question)

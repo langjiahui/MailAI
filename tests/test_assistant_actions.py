@@ -30,6 +30,94 @@ def _audit_rows(action=None):
         return [dict(r) for r in c.execute("SELECT * FROM audit_logs").fetchall()]
 
 
+def check_mail_operations(email_id):
+    from app import assistant_context, mail_undo
+    from app.web.schemas import AssistantRequest
+
+    def card(question, ids=None):
+        payload, _ = assistant_context.resolve(AssistantRequest(
+            question=question, email_ids=ids, open_email_id=email_id))
+        reply = mail_assistant.ask(question, email_ids=payload.email_ids)
+        action = reply['action']
+        assert action['type'] == 'mail_operation' and action['requires_confirmation'], reply
+        return action['params']
+
+    def confirm(params):
+        result = assistant_actions.execute_action('mail_operation', params)
+        assert result['ok']
+        return result
+
+    def reject(params):
+        try:
+            confirm(params)
+        except ValueError:
+            return
+        raise AssertionError(params)
+
+    for question in ('不要收藏', '可以帮我标记为未读吗', '如何取消星标', '是否要重新分析', '不要移到合同文件夹', '撤销刚才的处理？'):
+        assert not assistant_actions.detect_proposal(question, [email_id]), question
+    assert not assistant_actions.detect_proposal('收藏', [email_id, email_id + 1])
+    assert not assistant_actions.detect_proposal('把这封放到垃圾箱', [email_id])
+    action = card('这封我晚点看')
+    assert db.get_email(email_id)['is_read']
+    confirm(action)
+    assert not db.get_email(email_id)['is_read']
+    reject(action)
+    undo = card('撤销刚才的处理')
+    assert '已读' in mail_undo.latest_single()['label']
+    confirm(undo)
+    assert db.get_email(email_id)['is_read']
+    reject(undo)
+
+    action = card('这封邮件很重要，帮我收藏')
+    assert not db.get_email(email_id)['is_favorite']
+    confirm(action)
+    assert db.get_email(email_id)['is_favorite']
+    undo = card('撤销上一步')
+    confirm(card('取消收藏'))
+    reject(undo)
+    confirm(card('撤销'))
+    assert db.get_email(email_id)['is_favorite']
+    confirm(card('取消收藏'))
+    undo = card('撤销')
+    with db.conn() as c:
+        c.execute("UPDATE undo_operations SET expires_at='2000-01-01' WHERE token=?", (undo['token'],))
+    reject(undo)
+    assert not assistant_actions.detect_proposal('撤销', [email_id])
+
+    with patch('app.assistant_mail_actions.MailClient') as client, patch('app.mail_undo.MailClient', client):
+        mail = client.return_value.__enter__.return_value
+        mail.list_mailboxes.return_value = [{'name': '合同'}, {'name': config.INBOX_FOLDER},
+                                            {'name': 'BinAlias', 'flags': ['\\Trash']}]
+        mail.move.side_effect = [101, 102, 103, 104]
+        action = card('帮我给这封邮件加星标')
+        client.assert_not_called()
+        confirm(action)
+        assert db.get_email(email_id)['is_starred']
+        confirm(card('取消星标'))
+        assert not db.get_email(email_id)['is_starred']
+        confirm(card('撤销刚才的操作'))
+        assert db.get_email(email_id)['is_starred']
+        action = card('把这封放到合同文件夹')
+        assert action['target'] == '合同'
+        reject(dict(action, target='不存在'))
+        reject(dict(action, target='BinAlias'))
+        mail.move.assert_not_called()
+        confirm(action)
+        assert db.get_email(email_id)['folder'] == '合同'
+        reject(action)
+        confirm(card('撤销'))
+        assert db.get_email(email_id)['folder'] == config.INBOX_FOLDER
+        confirm(card('移到「合同」'))
+        confirm(card('帮我恢复到收件箱'))
+        assert db.get_email(email_id)['folder'] == config.INBOX_FOLDER
+    with patch('app.mail_analysis.start', return_value={'state': 'running'}) as start:
+        action = card('重新检查这封邮件的风险')
+        start.assert_not_called()
+        assert confirm(action)['task']['state'] == 'running'
+        start.assert_called_once_with(email_id, force=True, actor='assistant_confirmed')
+
+
 def main():
     with tempfile.TemporaryDirectory() as root, \
             patch.object(config, "DB_PATH", os.path.join(root, "mail.db")), \
@@ -115,6 +203,58 @@ def main():
         events = list(mail_assistant.ask_stream("把这几封标记已读", [], [email_id]))
         kinds = [k for k, _ in events]
         assert "action" in kinds and kinds.index("action") < kinds.index("sources"), kinds
+
+        # 单封安全反馈只提议，确认时才写入。使用与聊天窗口相同的整封邮件上下文。
+        import asyncio
+        import json
+        from app.web.routes import assistant
+        from app.web.schemas import AssistantRequest
+
+        async def stream_feedback():
+            request = AssistantRequest(question="这是正常订阅", email_ids=[email_id],
+                                       open_email_id=email_id, include_mail_attachments=True)
+            stream = assistant.api_assistant_ask_stream(request)
+            return [json.loads(chunk) async for chunk in stream.body_iterator]
+
+        with patch("app.assistant_mail_context.prepare", side_effect=AssertionError("不应重读附件")), \
+                patch("app.companion_growth.safe_record"):
+            events = asyncio.run(stream_feedback())
+        proposals = [event["action"] for event in events if event["type"] == "action"]
+        assert len(proposals) == 1, events
+        action = proposals[0]
+        params = action["params"]
+        assert action["type"] == "mail_feedback" and action["requires_confirmation"]
+        assert params["sender"] == "boss@example.com" and not params.get("trust_sender")
+        assert not db.get_email(email_id)["feedback"] and not db.list_security_allowlist()
+        for question in ("这是正常订阅吗？", "不要标记为正常", "如果这是正常订阅怎么办", "邮件说：这是正常订阅"):
+            assert not assistant_actions.detect_proposal(question, [email_id])
+        assert not assistant_actions.detect_proposal("标记为正常", [email_id, 999])
+        assert not assistant_actions.detect_proposal("标记为正常", [])
+        result = assistant.api_assistant_action_execute(action)
+        assert not result["trusted_sender"] and not db.list_security_allowlist()
+        assert db.get_email(email_id)["verdict"] == "clean"
+        assert _audit_rows("feedback_fp")[-1]["actor"] == "assistant_confirmed"
+        risk = mail_assistant.ask("帮我把这封邮件标记为风险", email_ids=[email_id])["action"]
+        for invalid in (params, dict(risk["params"], trust_sender=True),
+                        dict(risk["params"], trust_sender="false"), dict(risk["params"], sender="x@y.com")):
+            try:
+                assistant_actions.execute_action("mail_feedback", invalid)
+                raise AssertionError("应拒绝失效卡片或非法参数")
+            except ValueError:
+                pass
+        with patch("app.pipeline.MailClient") as client:
+            move = client.return_value.__enter__.return_value.move
+            move.return_value = 71
+            assistant.api_assistant_action_execute(risk)
+            assert db.get_email(email_id)["status"] == "quarantine"
+            safe = mail_assistant.ask("标记为正常", email_ids=[email_id])["action"]
+            safe["params"]["trust_sender"] = True
+            move.return_value = 72
+            assert assistant.api_assistant_action_execute(safe)["trusted_sender"] == "boss@example.com"
+            assert db.get_email(email_id)["status"] == "inbox"
+            assert _audit_rows("allowlist_change")[-1]["actor"] == "assistant_confirmed"
+
+        check_mail_operations(email_id)
 
     print("✅ 助手受控操作：意图识别、白名单、执行与审计测试通过")
 

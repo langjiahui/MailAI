@@ -65,6 +65,11 @@
   document.addEventListener('mailai:language-changed',render);window.addEventListener('resize',()=>close());
   new MutationObserver(()=>{if(active())render();}).observe(document.getElementById('reading-content'),{childList:true});
   window.assistantMail={bind,clear,restore,request,snapshot,refresh:render,
+    items:()=>active()?(context.items||[]):[],
+    select(index,checked){
+      const field=stage.querySelector('[data-mail-include="'+index+'"]');
+      if(field&&!field.disabled){field.checked=checked;field.dispatchEvent(new Event('change',{bubbles:true}));}
+    },
     id:()=>active()?context.email_id:null,subject:id=>active()&&context.email_id===Number(id)?context.subject:'',
     filesOnly:()=>{clear();fileMode=true;},include:()=>!fileMode,
     conversation:id=>{conversation=id;},coverage:items=>{if(active()){context.items=(context.items||[]).map(item=>({...item,...items.find(r=>r.index===item.index)}));render();}}};

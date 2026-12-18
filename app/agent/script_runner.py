@@ -134,6 +134,8 @@ def _command_for(script_file, args):
     executable = skill_runtime.executable(skill_runtime.interpreter(script_file))
     if not executable:
         raise ValueError(skill_runtime.MISSING)
+    if ext == ".ps1":
+        return [executable, "-NoProfile", "-NonInteractive", "-File", str(script_file), *args]
     return [executable, str(script_file), *args]
 
 

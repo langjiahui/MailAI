@@ -17,6 +17,10 @@ const path=require('node:path');
     await page.locator('#assistant-orb').click();
     await page.locator('.assistant-welcome').waitFor();
     assert.equal(await page.locator('#assistant-quick button').count(),4);
+    assert(await page.locator('#assistant-quick button').evaluateAll(nodes=>nodes.every(n=>{
+      const css=getComputedStyle(n);
+      return parseFloat(css.borderTopWidth)>0 && css.borderTopColor!=='transparent' && css.borderTopColor!==css.backgroundColor;
+    })), 'Each shortcut has a visible resting boundary');
     await page.screenshot({path:path.join(__dirname,'../build/composer-welcome.png')});
     let sentQuestion;
     await page.route('**/api/assistant/ask-stream',async route=>{
@@ -33,8 +37,9 @@ const path=require('node:path');
     assert.equal(await page.locator('.assistant-welcome').count(),0);
     await page.locator('#assistant-close').click();await page.locator('#assistant-orb').click();
     await page.waitForFunction(()=>document.getElementById('assistant-panel').classList.contains('layout-stable'));
-    const seam=await page.locator('#assistant-panel').evaluate(n=>{
-      const s=getComputedStyle(n,'::before'); return {background:s.backgroundImage,pointerEvents:s.pointerEvents};
+    assert.equal(await page.locator('#assistant-panel').evaluate(n=>getComputedStyle(n,'::before').content),'none');
+    const seam=await page.locator('#assistant-dock-divider').evaluate(n=>{
+      const s=getComputedStyle(n,'::before'); return {background:s.maskImage,pointerEvents:s.pointerEvents};
     });
     assert.match(seam.background,/linear-gradient/,'Docked assistant has one fading workspace separator');
     assert.equal(seam.pointerEvents,'none','The separator must never intercept interactions');

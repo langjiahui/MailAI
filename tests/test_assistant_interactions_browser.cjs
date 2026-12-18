@@ -30,8 +30,58 @@ const {chromium,webkit}=require('playwright');
    askAssistant('请汇总项目安排');
   });
   await page.locator('.assistant-progress-copy b').filter({hasText:'正在检索邮件'}).waitFor();
+  const root=page.locator('#mail-assistant');
+  const state=()=>root.getAttribute('data-work-state');
+  const panel=page.locator('#assistant-panel');
+  const photo=async name=>panel.screenshot({path:'build/lifecycle-'+name+'-'+(process.env.MAILAI_BROWSER||'chromium')+'.png',animations:'disabled'});
+  const pushStatus=async n=>page.evaluate(n=>fixtureAssistantStream.emit({
+    type:'status',state:'analyzing',message:'正在汇总邮件（'+n+'/36）',
+    summary_progress:true,progress:{completed:n,total:36}
+  }),n);
+  await pushStatus(6);
+  const meter=page.locator('progress.turn-meter[value="6"]');
+  await meter.waitFor();
+  assert(await meter.evaluate(n=>{
+    const bar=n.getBoundingClientRect(), row=n.closest('summary'), label=row.querySelector('b').getBoundingClientRect();
+    return bar.width>0 && bar.width<=120 && bar.left>=label.right-1 &&
+      bar.top>=label.top && bar.bottom<=label.bottom && row.scrollWidth<=row.clientWidth+1;
+  }),'Progress stays beside the expandable phase label');
+  await page.locator('.turn-flow > summary').click();
+  await pushStatus(12);
+  await page.locator('progress.turn-meter[value="12"]').waitFor();
+  assert.equal(await page.locator('.turn-stage[data-phase=analyzing]').count(),1);
+  assert.equal(await state(),'analyzing');
+  await page.evaluate(()=>{
+   window.savedAlertState=assistantAlerts;
+   assistantAlerts={new_risk_count:1,alert_level:'danger'};
+   mailaiLifecycle.sync();
+  });
+  assert.equal(await root.getAttribute('data-mail-risk'),'danger');
+  assert.equal(await state(),'analyzing');
+  await page.evaluate(()=>{assistantAlerts=savedAlertState;mailaiLifecycle.sync();});
+  assert.equal(await page.evaluate(()=>{
+   const probe=document.createElement('li');probe.className='assistant-plan-item';probe.dataset.status='running';
+   probe.innerHTML='<i class="assistant-plan-check"></i>';
+   document.querySelector('#assistant-panel').append(probe);
+   document.body.classList.add('companion-still');
+   const animation=getComputedStyle(probe.firstChild).animationName;
+   probe.remove();document.body.classList.remove('companion-still');return animation;
+  }),'none');
+  await page.evaluate(()=>{const now=Date.now;window.restoreClock=()=>{Date.now=now;};Date.now=()=>now()+20000;});
+  await page.locator('.turn-wait').waitFor({timeout:3500});
+  assert.equal(await page.locator('.assistant-head .assistant-mini').getAttribute('data-follow-mood'),'linking');
+  await photo('progress');
+  await page.evaluate(()=>restoreClock());
+  await page.evaluate(()=>fixtureAssistantStream.emit({type:'delta',content:'正在核对。'}));
+  await page.locator('.turn-flow[data-state=writing]').waitFor();
+  await pushStatus(24);
+  await page.locator('progress.turn-meter[value="24"]').waitFor();
+  await page.locator('.turn-wait').waitFor({state:'detached'});
+  await page.locator('.turn-flow > summary').click();
   await page.evaluate(()=>fixtureAssistantStream.emit({type:'delta',content:Array.from({length:45},(_,i)=>`第 ${i+1} 项：确认项目交付安排，并保留采购评审记录。`).join('\n\n')}));
   await page.waitForFunction(()=>{const h=document.getElementById('assistant-messages');return h.scrollHeight>h.clientHeight*2;});
+  assert.equal(await state(),'writing');
+  assert.equal(await page.locator('.turn-meter').count(),0);
   const distance=()=>page.locator('#assistant-messages').evaluate(h=>h.scrollHeight-h.clientHeight-h.scrollTop);
   await page.waitForFunction(()=>mailaiAssistantScroll.isFollowing());
   assert(await distance()<25,'Live output follows to the end');
@@ -70,10 +120,164 @@ const {chromium,webkit}=require('playwright');
   await page.locator('#assistant-stop').click();
   await page.waitForFunction(()=>!assistantController);
   assert.match(await page.locator('.assistant-bubble').last().innerText(),/这部分已完成核对[\s\S]*已停止/);
+  assert.equal(await state(),'stopped');
+  assert.equal(await root.getAttribute('data-work-count'),'0');
+  await page.locator('.turn-retry').click();
+  await page.waitForFunction(()=>!!assistantController);
+  await page.evaluate(()=>{
+    fixtureAssistantStream.emit({type:'delta',content:'重新核对完成。'});
+    fixtureAssistantStream.finish();
+  });
+  await page.waitForFunction(()=>!assistantController);
+  assert.equal(await page.locator('.assistant-message.user').count(),1);
+  assert.match(await page.locator('.turn-previous').textContent(),/这部分已完成核对/);
+  assert.equal(await page.locator('.assistant-bubble > .assistant-answer').innerText(),'重新核对完成。');
   await page.locator('#assistant-new').click();
   assert.equal(await page.locator('#assistant-jump-latest').isVisible(),false);
   // Action notices keep their controls available while focused or hovered.
   await page.setViewportSize({width:1440,height:1000});
+  await page.evaluate(()=>{document.body.style.zoom=1;document.documentElement.style.setProperty('--fz','1');applyTheme('light');});
+  const turns=page.locator('#assistant-messages .turn-flow');
+  await page.evaluate(()=>{resetAssistantConversation();askAssistant('核对附件内容');});
+  await page.waitForFunction(()=>document.querySelector('.turn-flow[data-state=searching]'));
+  await page.evaluate(()=>{
+   const {emit}=fixtureAssistantStream;
+   for (const id of ['first','second']) {
+    const step={id,tool:'read_attachment',title:'读取附件内容',email_id:1};
+    emit({type:'tool_step',step:{...step,status:'running'}});
+    emit({type:'tool_step',step:{...step,status:'error',filename:'纪要<测试>.doc',detail:'不支持旧版格式。请另存为 DOCX 后上传。'}});
+   }
+   emit({type:'tool_step',step:{id:'third',tool:'read_local',title:'核对发件',status:'error',detail:'Unavailable'}});
+   emit({type:'delta',content:'仅依据正文。'});
+   fixtureAssistantStream.finish();
+  });
+  await page.waitForFunction(()=>!assistantController);
+  assert.match(await turns.locator('.assistant-harness-summary').innerText(),/查看处理过程 · 3 次未完成/);
+  await turns.locator('summary').first().click();
+  const group=turns.locator('.turn-tool-group');
+  assert.equal(await group.count(),1);
+  assert.match(await group.locator('summary').innerText(),/2 次未完成/);
+  assert(!/Unavailable/.test(await turns.innerText()));
+  await group.locator('summary').press('Enter');
+  assert.equal(await group.locator('.turn-filename:visible').count(),2);
+  assert.equal(await group.locator('.turn-filename').first().textContent(),'纪要<测试>.doc');
+  assert.match(await group.innerText(),/DOCX/);
+  assert.equal(await group.locator('[data-email-id="1"]').count(),2);
+  await photo('grouped');
+  await page.locator('#assistant-new').click();
+  let writes=0;
+  await page.route('**/api/assistant/actions/execute', async route=>{
+   writes++;
+   assert.equal(route.request().postDataJSON().params.trust_sender,false);
+   await route.fulfill(writes===1?{status:409,json:{detail:'未执行'}}:{json:{ok:true}});
+  });
+  for(const outcome of ['cancelled','failed','applied']){
+   const before=writes,confirm=outcome!=='cancelled';
+   await page.evaluate(()=>{resetAssistantConversation();askAssistant('这是正常订阅，请帮我核对。');});
+   await turns.locator('summary').first().click();
+   await page.evaluate(()=>{
+    const {emit}=fixtureAssistantStream;
+    const plan=[{title:'核对邮件来源',status:'running'},{title:'检查链接',status:'pending'}];
+    emit({type:'plan',plan});
+    emit({type:'tool_step',step:{id:'a',title:plan[0].title,status:'running'}});
+    emit({type:'status',state:'checking',message:'正在核对订阅信息…'});
+    emit({type:'tool_step',step:{id:'a',title:plan[0].title,status:'done',detail:'发件地址与订阅记录一致'}});
+    emit({type:'tool_step',step:{id:'b',title:plan[1].title,status:'done',detail:'链接包含 @，建议通过官网查询'}});
+    emit({type:'plan',plan:plan.map(item=>({...item,status:'done'}))});
+    emit({type:'delta',content:'你确认了订阅来源。可以将本封邮件标记为正常，仍建议从官网查看报价。'});
+    emit({type:'action',action:{type:'mail_feedback',summary:'仅将这封邮件标记为正常',params:{email_id:1,feedback:'fp',sender:'news@example.test'}}});
+    fixtureAssistantStream.finish();
+   });
+   await page.waitForFunction(()=>!assistantController);
+   assert.equal(await turns.count(),1);
+   assert.equal(await turns.evaluate(el=>el.open),true);
+   assert.equal(await turns.getAttribute('data-state'),'review');
+   assert.notEqual(await page.locator('#mail-assistant').getAttribute('data-work-state'),'review');
+   assert.equal(await page.locator('.assistant-mini .run-badge:visible,.run-strip:visible').count(),0);
+   assert.equal(await page.locator('#assistant-input').evaluate(n=>n.placeholder===n.dataset.originalHint),true);
+   assert.equal(await turns.locator('[data-step-id]').count(),2);
+   assert.equal(await page.locator('[data-trust-sender]').isChecked(),false);
+   const shot=async name=>page.locator('#assistant-panel').screenshot({path:'build/turn-'+name+'-'+(process.env.MAILAI_BROWSER||'chromium')+'.png',animations:'disabled'});
+   if(confirm)await shot('expanded');
+   await turns.locator('summary').first().click();
+   assert.equal(writes,before);
+   await page.locator(confirm?'[data-action-confirm]':'[data-action-dismiss]').click();
+   await page.locator('.assistant-action-result').waitFor();
+   assert.equal(await turns.getAttribute('data-state'),outcome);
+   assert.equal(await root.getAttribute('data-work-count'),'0');
+   assert.equal(writes,before+Number(confirm));
+   if(confirm)await shot('receipt');
+  }
+  await page.unroute('**/api/assistant/actions/execute');
+  await page.evaluate(()=>{resetAssistantConversation();localStorage.setItem('mailai-theme','light');askAssistant('切换成深色模式');});
+  await turns.waitFor();
+  await page.evaluate(()=>{
+    fixtureAssistantStream.emit({type:'artifact',artifact:{kind:'ui_preference',setting:'theme_mode',value:'dark',label:'深色模式',auto_apply:true}});
+    fixtureAssistantStream.emit({type:'delta',content:'确认后生效。'});
+    fixtureAssistantStream.finish();
+  });
+  await page.waitForFunction(()=>!assistantController);
+  const theme=()=>page.evaluate(()=>localStorage.getItem('mailai-theme'));
+  assert.equal(await theme(),'light');
+  await page.locator('[data-action-confirm]').click();
+  assert.equal(await theme(),'dark');
+  await page.locator('[data-harness-undo-pref]').click();
+  assert.equal(await theme(),'light');
+  await page.evaluate(()=>{
+    resetAssistantConversation();
+    askAssistant('请标记为正常并移至资料。');
+  });
+  await turns.waitFor();
+  const proposal=await page.evaluate(()=>{
+    const plan={state:'pending',token:'fixture-status',subject:'合同报价',created:Date.now()/1000,
+      email_id:1,snapshot:{folder:'INBOX'},steps:[{op:'fp',label:'标记为正常',state:'pending',checked:true},{op:'move',label:'移至资料',state:'pending',checked:true}]};
+    fixtureAssistantStream.emit({type:'delta',content:'请核对本次操作。'});
+    fixtureAssistantStream.emit({type:'action',action:{type:'mail_feedback',plan}});
+    fixtureAssistantStream.finish();
+    return plan;
+  });
+  let sent=0,checks=0;
+  const path='**/api/assistant/mail-plans/fixture-status';
+  const result={...proposal,state:'failed',steps:proposal.steps.map((s,i)=>({...s,state:i?'failed':'done'}))};
+  await page.route(path+'/check',route=>route.fulfill({json:{stale:false,changed:[]}}));
+  await page.route(path,async route=>{
+    sent++;
+    if(sent===1)return route.fulfill({status:503,json:{detail:'offline'}});
+    await route.fulfill({json:{...result,state:'done',steps:result.steps.map(s=>({...s,state:'done'}))}});
+  });
+  await page.route(path+'/status',async route=>{
+    assert.equal(route.request().method(),'GET');
+    checks++;
+    await route.fulfill({json:{state:'failed',completed:1,total:2,failed:1,plan:result}});
+  });
+  await page.locator('.tool-launch').click();
+  await page.locator('[data-plan=confirm]').click();
+  await page.locator('[data-plan=retry]').waitFor();
+  assert.equal(await turns.getAttribute('data-state'),'partial');
+  assert.equal(await state(),'partial');
+  assert.equal(await page.locator('.tool-launch').textContent(),'查看未完成项');
+  await page.locator('dialog.tool-sheet[open]').screenshot({path:'build/lifecycle-recovered-'+(process.env.MAILAI_BROWSER||'chromium')+'.png',animations:'disabled'});
+  assert.equal(sent,1);
+  assert.equal(checks,1);
+  await page.evaluate(()=>{
+    const original=loadMailboxFolders;
+    window.failedRefreshCount=0;
+    loadMailboxFolders=async options=>{
+      if(options?.force){failedRefreshCount++;loadMailboxFolders=original;throw Error('fixture refresh failed');}
+      return original(options);
+    };
+  });
+  await page.locator('[data-plan=retry]').click();
+  await page.locator('.mail-plan[data-state=done]').waitFor();
+  await page.waitForFunction(()=>failedRefreshCount===1);
+  assert.equal(sent,2);
+  await page.keyboard.press('Escape');
+  await page.locator('.tool-sheet').waitFor({state:'hidden'});
+  assert.equal(await turns.getAttribute('data-state'),'applied');
+  assert.equal(await page.locator('.tool-launch').textContent(),'查看操作记录');
+  await photo('completed');
+  await page.unroute(path);await page.unroute(path+'/status');
+  await page.evaluate(()=>resetAssistantConversation());
   await page.evaluate(()=>{document.body.style.zoom=1;document.documentElement.style.setProperty('--fz','1');closeAssistant();
    window.fixtureActionCalls=0;
    taskNotice('Fixture action','Run',()=>{fixtureActionCalls++;return new Promise(resolve=>{window.fixtureActionFinish=()=>{taskNotice('Fixture completed','',null,1500);resolve();};});},250);

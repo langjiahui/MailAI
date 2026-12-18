@@ -197,10 +197,12 @@ def main():
         if listener is not None:
             listener.close()
         occupied.close()
-    assert notification_text({"ok": True, "fetched": 2, "quarantined": 1, "errors": 0}) == (
-        "收到 2 封新邮件", "其中 1 封需要安全关注"
-    )
-    assert notification_text({"ok": True, "fetched": 0}) is None
+    with tempfile.TemporaryDirectory() as pref_dir, \
+         patch('app.ui_preferences.PREFERENCE_PATH', Path(pref_dir) / 'preferences.sqlite3'):
+        assert notification_text({"ok": True, "fetched": 2, "quarantined": 1, "errors": 0}) == (
+            "收到 2 封新邮件", "其中 1 封需要安全关注"
+        )
+        assert notification_text({"ok": True, "fetched": 0}) is None
 
     class FakeWindow:
         hidden = False

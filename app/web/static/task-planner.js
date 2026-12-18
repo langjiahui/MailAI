@@ -49,12 +49,12 @@
       paint(selected);dialog.showModal();get('title').focus();
     } catch(e) {toast(mailaiText('无法打开任务：')+mailaiSystemMessage(e.message),'warn');}
   };
-  window.mailaiTasksChanged = (accountId=activeMailAccount()?.id) => window.dispatchEvent(new CustomEvent('mailai-tasks-changed',{detail:{accountId}}));
+  window.mailaiTasksChanged = (accountId=activeMailAccount()?.id,{keepView=false}={}) => window.dispatchEvent(new CustomEvent('mailai-tasks-changed',{detail:{accountId,keepView}}));
   window.addEventListener('mailai-tasks-changed',async event=>{
     const accountId=event.detail.accountId;
     if(accountId===todoCenterAccountId && !document.getElementById('todo-center').classList.contains('hidden')) loadTodoCenter();
     if(accountId!==activeMailAccount()?.id)return;
-    window.refreshSecretaryAccount?.();
+    if (!event.detail.keepView) window.refreshSecretaryAccount?.();
     try {const rows=await api('/api/todos?include_done=true',{accountId});if(accountId!==activeMailAccount()?.id)return;allTodos=rows;updateSidebar();}catch(_){}
   });
   dialog.addEventListener('close', restoreDialogFocus);

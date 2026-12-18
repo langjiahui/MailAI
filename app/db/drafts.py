@@ -8,7 +8,7 @@ from .trash import queue_trash
 
 
 def save_draft(data: dict, draft_id: int | None = None, *, document_reply_key: str | None = None,
-               expected_revision=None, strict=False, return_revision=False):
+               expected_revision=None, strict=False, return_revision=False, connection=None):
     now = datetime.now().isoformat(timespec="seconds")
     fields = ("to_addr", "cc_addr", "bcc_addr", "subject", "body_html", "attachments_json",
               "reply_to_email_id", "mode", "in_reply_to", "references_header", "source_draft_email_id", "send_at", "followup_days", "followup_at",
@@ -19,8 +19,10 @@ def save_draft(data: dict, draft_id: int | None = None, *, document_reply_key: s
     data['send_at'] = data.get('send_at') or ''
     data['followup_days'] = data.get('followup_days') or 0
     data['followup_at'] = data.get('followup_at') or ''
-    with conn() as c:
-        c.execute('BEGIN IMMEDIATE')
+    from contextlib import nullcontext
+    with (nullcontext(connection) if connection is not None else conn()) as c:
+        if connection is None:
+            c.execute('BEGIN IMMEDIATE')
         from ..writing_memory import encode_baseline
         data['writing_sample'] = encode_baseline(c, data.get('writing_sample'))
         values = [data.get(k) for k in fields]

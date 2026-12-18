@@ -200,3 +200,6 @@ html[data-theme="dark"] #assistant-messages .skill-approval-card {background:col
 #assistant-messages .skill-live-log,#assistant-messages .assistant-harness-log pre {margin:4px 0 0;padding:8px 10px;border-radius:8px;font-size:11.5px;line-height:1.5;max-height:180px;overflow:auto;background:color-mix(in srgb,var(--desk-ink) 5%,var(--desk-surface));color:var(--desk-ink);white-space:pre-wrap;word-break:break-word}
 #assistant-messages .assistant-harness-log {margin-top:4px}
 #assistant-messages .assistant-harness-log summary {cursor:pointer;font-size:11.5px;color:var(--desk-muted);user-select:none}
+#skill-library .skill-github{display:grid;gap:10px;font-size:14px;margin-block:16px}
+#skill-library .skill-github input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-surface);color:inherit}
+#skill-library .skill-list [data-skill=directory]{justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;text-align:left}

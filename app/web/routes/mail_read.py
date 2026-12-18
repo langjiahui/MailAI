@@ -138,6 +138,13 @@ def api_search_emails(q: str = "", limit: int = 1000, offset: int = 0, folder: s
     return emails
 
 
+@router.get('/api/mailbox/reference-status')
+def api_reference_status(ids: list[int] = Query(min_length=1, max_length=100)):
+    from app.reference_status import resolve
+    with db.conn() as connection:
+        return resolve(connection, ids)
+
+
 @router.get('/api/mailbox/references')
 def api_mailbox_references(ids: list[int] = Query(min_length=1, max_length=100)):
     with db.conn() as connection:

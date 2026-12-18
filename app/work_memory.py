@@ -196,7 +196,12 @@ def clear(revision):
         c.execute('BEGIN IMMEDIATE')
         if c.execute('SELECT revision FROM work_learning_state WHERE id=1').fetchone()[0] != revision:
             raise ValueError('记忆设置已变化，请重新读取后保存')
+        c.execute('DELETE FROM collaboration_styles')
+        c.execute("DELETE FROM assistant_desk WHERE json_extract(data,'$.kind')='style'")
         c.execute('DELETE FROM work_preference_candidates')
+        c.execute("DELETE FROM runtime_settings WHERE key='assistant_follow_habit'")
+        c.execute('UPDATE assistant_followups SET interval_days=0')
+        c.execute("DELETE FROM assistant_work_cards WHERE json_extract(data,'$.kind') IN ('habit','forget')")
         c.execute('DELETE FROM work_memory_forget')
         c.execute('DELETE FROM work_memory_cursors')
         c.execute('INSERT INTO work_memory_cursors SELECT conversation_id,MAX(id) FROM assistant_messages GROUP BY conversation_id')

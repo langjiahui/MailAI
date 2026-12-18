@@ -28,6 +28,16 @@ class FakeTray:
 
 
 def main():
+    import tempfile
+    from unittest.mock import patch
+    from app import ui_preferences
+
+    with tempfile.TemporaryDirectory() as pref_dir, \
+         patch.object(ui_preferences, "PREFERENCE_PATH", Path(pref_dir) / "preferences.sqlite3"):
+        _run_main()
+
+
+def _run_main():
     assert _asset_path().name == "mailai-icon-256.png"
     assert _asset_path().exists()
     assert configure_windows_app_identity() is (sys.platform == "win32")

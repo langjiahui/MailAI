@@ -541,6 +541,9 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
         )
 
     db.finish_email_processing(email_id)
+    if arrival_kind == 'new' and not is_code and recommended_status == 'inbox' and verdict == 'clean':
+        from .assistant_plans import route_new
+        route_new(mail, email_id)
     if arrival_kind == 'new':
         try:
             from .mailbox_jobs import notify_new_message
@@ -1388,7 +1391,7 @@ def confirm_email(email_id: int) -> dict | bool:
     return {"ok": True, "moved": False, "status": row["status"], "folder": row["folder"]}
 
 
-def record_feedback(email_id: int, feedback: str, note: str = "", trust_sender: bool = False) -> dict | bool:
+def record_feedback(email_id: int, feedback: str, note: str = "", trust_sender: bool = False, *, actor: str = "user") -> dict | bool:
     """用户反馈误报(fp)或漏报(fn)。"""
     if feedback not in ("fp", "fn"):
         return False
@@ -1444,13 +1447,13 @@ def record_feedback(email_id: int, feedback: str, note: str = "", trust_sender: 
             )
     db.add_audit_log(
         email_id, action=f"feedback_{feedback}", old_status=old_status, new_status=new_status,
-        actor="user", reason=note or "用户反馈",
+        actor=actor, reason=note or "用户反馈",
         meta={"feedback": feedback, "scope": "current_email_only",
               "trusted_sender": trusted_address or None},
     )
     if allowlist_entry:
         db.add_audit_log(
-            email_id, action="allowlist_change", actor="user",
+            email_id, action="allowlist_change", actor=actor,
             reason=f"由误报反馈启用可信邮箱 {trusted_address}",
             meta={"kind": "address", "value": trusted_address, "enabled": True,
                   "source": "false_positive_feedback"},

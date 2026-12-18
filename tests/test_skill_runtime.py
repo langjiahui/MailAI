@@ -64,6 +64,143 @@ class RuntimeTests(unittest.TestCase):
         self.addCleanup(context.__exit__, None, None, None)
         db.init_db()
 
+    def test_repository_preview_update_and_rollback(self):
+        from app.agent import github_skills as gh
+        url = "https://github.com/sample/team/tree/main/skills"
+        for invalid in ("https://github.com.evil/x/y", "http://github.com/x/y",
+                        "https://github.com/x/y/tree/main/../secret", "https://localhost/x/y"):
+            with self.assertRaises(ValueError):
+                gh.source(invalid)
+        self.assertEqual(gh.source(url + "/a/")[1], "skills/a")
+        self.assertEqual(gh.source(url.replace("tree", "blob") + "/a/SKILL.md")[1], "skills/a")
+        files = {"team-main/skills/a/SKILL.md": skills.unpack(fixture())["SKILL.md"],
+                 "team-main/skills/b/SKILL.md": b"not selected", "team-main/README.md": b"ignored"}
+        with patch.object(gh, "archive_for", side_effect=lambda path, **kw: pack(files)):
+            data = api.GitHubImport(url=url, auto=True)
+            self.assertEqual(api.github(data)["choices"], ["skills/a", "skills/b"])
+            data.directory = "skills/a"
+            first = api.github(data)
+            files["team-main/skills/a/outside.py"] = b"raise AssertionError"
+            with self.assertRaises(api.HTTPException):
+                api.github(data)
+            data.instructions_only = True
+            reduced = api.github(data)
+            self.assertTrue(reduced["github"]["instructions_only"])
+            self.assertNotIn("scripts", reduced)
+            data.instructions_only = False
+            del files["team-main/skills/a/outside.py"]
+            data.digest = first["digest"]
+            api.github(data)
+            self.assertEqual(skills.listing()[0]["github"], first["github"])
+            files["team-main/README.md"] = b"unrelated change"
+            self.assertEqual(gh.extract(pack(files), choice="skills/a")[1],
+                             gh.extract(pack(dict(reversed(list(files.items())))), choice="skills/a")[1])
+            data.previous, data.digest = data.digest, ""
+            self.assertEqual(api.github(data)["digest"], data.previous)
+            files["team-main/skills/a/SKILL.md"] += b" new"
+            data.digest = api.github(data)["digest"]
+            files["team-main/skills/a/SKILL.md"] += b" changed after preview"
+            with self.assertRaises(api.HTTPException):
+                api.github(data)
+            self.assertEqual(skills.listing()[0]["digest"], data.previous)
+            data.digest = ""
+            data.digest = api.github(data)["digest"]
+            api.github(data)
+            skills.restore("sample", data.digest, data.previous)
+            self.assertEqual(skills.listing()[0]["github"], first["github"])
+        with self.assertRaises(ValueError):
+            gh.extract(pack({"root/../SKILL.md": "invalid"}))
+
+    def test_local_repository_zip(self):
+        import asyncio
+
+        doc = skills.unpack(fixture())["SKILL.md"]
+        raw = pack({"repo-main/a/SKILL.md": doc, "repo-main/b/SKILL.md": doc.replace(b"sample", b"other")})
+
+        class Upload:
+            async def stream(self):
+                yield raw
+
+        self.assertEqual(asyncio.run(api.upload(Upload()))["choices"], ["a", "b"])
+        preview = asyncio.run(api.upload(Upload(), directory="b"))
+        self.assertEqual(preview["name"], "other")
+        asyncio.run(api.upload(Upload(), directory="b", digest=preview["digest"]))
+        self.assertEqual([s["name"] for s in skills.listing()], ["other"])
+
+        # A repository with one nested skill and unrelated files also works.
+        raw = pack({"repo/README.md": "ignored", "repo/sub/SKILL.md":
+                    doc.replace(b"sample", b"other") + b" updated"})
+        self.assertEqual(asyncio.run(api.upload(Upload()))["choices"], ["sub"])
+        newer = asyncio.run(api.upload(Upload(), directory="sub"))
+        asyncio.run(api.upload(Upload(), directory="sub", digest=newer["digest"], previous=preview["digest"]))
+        self.assertEqual(skills.listing()[0]["digest"], newer["digest"])
+
+        raw = pack({"repo/SKILL.md": doc, "repo/examples/demo.py": "print(1)"})
+        self.assertEqual(asyncio.run(api.upload(Upload()))["choices"], [""])
+        with self.assertRaises(api.HTTPException):
+            asyncio.run(api.upload(Upload(), directory=""))
+        reduced = asyncio.run(api.upload(Upload(), directory="", instructions_only=True))
+        self.assertNotIn("scripts", reduced)
+        asyncio.run(api.upload(Upload(), directory="", instructions_only=True, digest=reduced["digest"]))
+
+    def test_script_packages_and_powershell(self):
+        files = skills.unpack(fixture())
+        files.update({"scripts/requirements.txt": b"missing-mailai-test>=1",
+                      "scripts/package.json": b'{"dependencies":{"some-lib":"1"}}',
+                      "scripts/extra.ps1": b"exit 0"})
+        item = skills.inspect_package(pack(files))
+        hints = skill_runtime.report(item)["uncertain"]
+        self.assertIn("PyPI: missing-mailai-test", hints)
+        self.assertIn("npm: some-lib", hints)
+        with patch.object(skill_runtime.shutil, "which", return_value="/bin/pwsh"):
+            self.assertEqual(script_runner._command_for(Path("a.ps1"), ["hello"]),
+                             ["/bin/pwsh", "-NoProfile", "-NonInteractive", "-File", "a.ps1", "hello"])
+
+    def test_instruction_schedule(self):
+        from datetime import datetime
+        from app.agent import recurring, reports, tasks
+        files = skills.unpack(fixture())
+        del files["mailai.runtime.json"]
+        item = install(pack(files))
+        plan = dict(day=-1, time="17:30", mode="ai", confirmed=True)
+        spec = dict(skill="weekly", keyword="合同", start="2020-01-01", recipe=item["name"],
+                    recipe_digest=item["digest"], schedule=plan)
+        with patch.object(recurring, "_model", return_value="verified"), patch(
+                "app.task_notifications.deliver"), patch.object(reports.client, "chat_json") as model, patch.object(
+                script_runner, "run_script") as runner:
+            for invalid in [dict(keyword=""), dict(schedule=None), dict(schedule=dict(plan, mode="local"))]:
+                with self.assertRaises(ValueError):
+                    tasks.create(dict(spec, **invalid))
+            task = tasks.create(spec)
+            when = datetime.fromisoformat(task["plan"]["slot"])
+            with db.conn() as c:
+                c.execute("INSERT INTO emails(uid,subject,date,status,body_text) VALUES(1,'合同',?,'inbox','进展')",
+                          (str(when.date()),))
+            model.return_value = {"points": [{"text": "进展", "sources": [1]}]}
+            recurring.run_one(task["id"], when)
+            self.assertTrue(tasks.get(task["id"])["plan"]["conversation_id"])
+            self.assertIn("Read records", model.call_args.args[1])
+            runner.assert_not_called()
+            files["SKILL.md"] += b" changed"
+            install(pack(files), item["digest"])
+            self.assertEqual(tasks.get(task["id"])["state"], "paused")
+
+    def test_builtin_publisher_without_user_setup(self):
+        key = Ed25519PrivateKey.generate()
+        public = Path(self.tmp.name) / "absent.pub"
+        with patch.object(trust, "PUBLIC_KEY", public), patch.object(
+                trust, "BUILTIN_KEY", key.public_key().public_bytes_raw().hex()):
+            signed = signed_package(pack(weekly()), key)
+            first = install(signed)
+            self.assertEqual(first["provenance"], "signed")
+            files = trust.relative_files(skills.unpack(signed))
+            files["scripts/weekly.py"] += b"\n# changed"
+            for raw in (pack(files), signed_package(pack(weekly()), Ed25519PrivateKey.generate())):
+                with self.assertRaisesRegex(ValueError, trust.UNTRUSTED):
+                    install(raw, first["digest"])
+            self.assertFalse(public.exists())
+            self.assertEqual(skills.listing()[0]["digest"], first["digest"])
+
     def test_compatible_release_and_signature(self):
         files = weekly()
         key = Ed25519PrivateKey.generate()

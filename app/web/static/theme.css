@@ -86,7 +86,7 @@ html[data-theme="dark"] .document-reply-natural textarea,html[data-theme="dark"]
 html[data-theme="dark"] .document-reply-correction textarea,html[data-theme="dark"] .document-reply-correction button { background:#243c2e; color:#e4eee7; border-color:#486452; }
 html[data-theme="dark"] .document-reply-foot button { background:#2b4434; color:#e4eee7; border-color:#486452; }
 html[data-theme="dark"] .document-reply-foot [data-document-next] { background:#347b59; border-color:#347b59; }
-html[data-theme="dark"] .assistant-prepared-note { background:#294334; color:#d9eadc; }
+
 html[data-theme="dark"] .facet-nav-title .facet-scope-label { color:#91aa9d; }
 html[data-theme="dark"] .dot.muted { background:#91a69b; box-shadow:0 0 0 2px rgba(145,166,155,.18); }
 html[data-theme="dark"] .group-header, html[data-theme="dark"] .list-header, html[data-theme="dark"] .list-footer, html[data-theme="dark"] .reading-header { background:rgba(31,46,39,.72) !important; border-color:var(--border) !important; }

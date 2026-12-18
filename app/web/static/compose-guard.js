@@ -458,6 +458,7 @@
           subject: payload.subject,
           body_text: composeMessageText(),
           attachment_count: composeAttachments.length,
+          attachment_digests:composeAttachments.map(item=>item.sha256||''),
           attachment_names: composeAttachments.map(item => item.filename || item.name || ''),
           mode: composeContext.mode,
           reply_to_email_id: composeContext.reply_to_email_id,
@@ -474,7 +475,9 @@
       ) {
         return;
       }
+      globalThis.mailaiReview?.preflight(result,true);
       applyInlineHighlights(result);
+      globalThis.mailaiReview?.compose(result.checks);
     } catch (error) {
       toast(mailaiText('发送前检查失败：') + mailaiSystemMessage(error.message), 'error');
     } finally {

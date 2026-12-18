@@ -713,11 +713,12 @@
     const label = root.classList.contains('companion-finished') ? mailaiText('整理好了，来看看') : {
       get calm() { return mailaiText('小邮在这里'); }, get thinking() { return mailaiText('正在帮你整理'); }, get warn() { return mailaiText('有邮件需要留意'); }, get danger() { return mailaiText('有高风险邮件待核实'); },
     }[state];
-    mailaiBindUI(caption, 'textContent', () => label);
-    mailaiBindUI(orb, "@aria-label", () => (mailaiTemplate`${label}，打开 MailAI 邮件助手`));
+    const workLabel = root.dataset.workLabel || label;
+    mailaiBindUI(caption, 'textContent', () => workLabel);
+    mailaiBindUI(orb, "@aria-label", () => (mailaiTemplate`${workLabel}，打开 MailAI 邮件助手`));
     orb.setAttribute('aria-expanded', String(document.body.classList.contains('assistant-visible')));
   };
-  new MutationObserver(sync).observe(root, {attributes:true, attributeFilter:['class']});
+  new MutationObserver(sync).observe(root, {attributes:true, attributeFilter:['class','data-work-label']});
   new MutationObserver(sync).observe(document.body, {attributes:true, attributeFilter:['class']});
   document.addEventListener('mailai:language-changed', sync);
   let nativeHidden = false, focused = document.hasFocus();

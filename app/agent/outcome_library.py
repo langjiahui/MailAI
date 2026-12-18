@@ -1,6 +1,7 @@
 """Versioned, mailbox-local views over saved report cards and weekly runs."""
 
 import json
+from collections import Counter
 
 from .. import db
 from . import outcomes, skills
@@ -13,8 +14,8 @@ _INDEX = outcomes._CARDS + """
         SELECT 'report-'||mid AS key, 'report' AS kind, mid, cid, NULL AS run_id,
                at, mid AS seq, NULL AS digest, NULL AS version, json_extract(card,'$.title') AS title,
                coalesce(json_extract(card,'$.pinned'),0) AS pinned, 'ready' AS state,
-               json_array('report', coalesce(json_extract(card,'$.watch_id'),cid),
-                          json_extract(card,'$.title')) AS family
+               coalesce(json_extract(card,'$.series'),json_array('report', coalesce(json_extract(card,'$.watch_id'),cid),
+                          json_extract(card,'$.title'))) AS family
         FROM cards WHERE json_extract(card,'$.kind')='skill_report'
         UNION ALL
         SELECT 'weekly-'||s.id, 'weekly', NULL, NULL, s.id, s.created, s.rowid, s.digest, json_extract(s.options,'$.skill_version'),
@@ -51,10 +52,23 @@ def listing(keyword="", category="all", anchor="", offset=0):
         ORDER BY at DESC,seq DESC,key DESC LIMIT 31 OFFSET ?"""
     with db.conn(notify=False) as c:
         rows = c.execute(query, (skills.WEEKLY, *params, bool(anchor), offset)).fetchall()
+        # Only compare saved Markdown on the requested page, including its next row.
+        texts = {}
+        if anchor and len(rows) > 1 and rows[0]["kind"] == "report":
+            ids = json.dumps([row["mid"] for row in rows])
+            for mid, meta in c.execute("""SELECT id,harness_meta FROM assistant_messages
+                                          WHERE id IN (SELECT value FROM json_each(?))""", (ids,)):
+                card = next((a for a in json.loads(meta or "{}").get("artifacts", [])
+                             if a.get("kind") == "skill_report"), {})
+                if card.get("markdown"):
+                    texts[mid] = card["markdown"]
     items = []
-    for row in rows[:30]:
+    for i, row in enumerate(rows[:30]):
         item = dict(row)
         item["version"] = skills.WEEKLY_RELEASES.get(item.pop("digest"), item["version"])
+        if item["mid"] in texts and i + 1 < len(rows) and rows[i + 1]["mid"] in texts:
+            newer, older = (Counter(filter(None, texts[r["mid"]].split("\n"))) for r in rows[i:i + 2])
+            item["delta"] = dict(added=sum((newer - older).values()), removed=sum((older - newer).values()))
         items.append(item)
     return dict(items=items, more=len(rows) > 30)
 

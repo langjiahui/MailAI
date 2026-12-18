@@ -144,6 +144,9 @@ def check_due_tasks():
                         plans.append((account_id,account))
                 # Local tasks remain available even when mailbox login has expired.
                 dispatch_account(account_id, account)
+                from . import assistant_follow
+                with use({'ACCOUNT_ID': account_id, 'DB_PATH': account['db_path']}):
+                    assistant_follow.dispatch(account_id, deliver)
                 from .productivity import dispatch_workflow
                 dispatch_workflow(account_id, account)
                 from .sent_followups import dispatch as dispatch_sent_followups

@@ -15,7 +15,7 @@ html[data-theme] body:is(.assistant-split,.assistant-docked) #assistant-panel { 
 #assistant-dock-divider[hidden],body:not(.assistant-visible) #assistant-dock-divider { display:none; }
 #assistant-divider-help { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0; }
 #assistant-dock-divider::before {
- content:"";position:absolute;left:6px;top:14px;bottom:14px;width:1px;border-radius:2px;
+ pointer-events:none;content:"";position:absolute;left:6px;top:14px;bottom:14px;width:1px;border-radius:2px;
  background:var(--desk-line);transition:background-color 120ms ease;
  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 20%,#000 80%,transparent);
  mask-image:linear-gradient(to bottom,transparent,#000 20%,#000 80%,transparent);

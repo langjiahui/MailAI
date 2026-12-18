@@ -60,7 +60,7 @@ const {chromium,webkit}=require('playwright');
     const jsonFile=spec=>({name:'mailai.skill.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(spec))});
     const remove=async()=>{await click('menu');await click('remove');await click('confirm');await waitList();};
     async function choose(file,action='import'){
-      if(action==='import'||action==='folder')await click('import-menu');
+      if(action==='zip'||action==='import'||action==='folder')await click('import-menu');
       const ready=page.waitForEvent('filechooser');
       await click(action);
       await (await ready).setFiles(file);
@@ -81,10 +81,15 @@ const {chromium,webkit}=require('playwright');
     await d.locator('.skill-empty').waitFor();
     await checkPrimaryButtons('import-menu');
     await click('import-menu');
-    assert.deepEqual(await d.locator('#skill-import-options button:visible').allTextContents(),['从文件导入','从文件夹导入']);
+    assert.deepEqual(await d.locator('#skill-import-options button:visible').allTextContents(),['直接导入 ZIP','从文件导入','从 GitHub 导入','从文件夹导入']);
     await page.keyboard.press('Escape');
     assert.equal(await d.locator('[data-skill=import-menu]:focus').getAttribute('aria-expanded'),'false');
     assert.equal(await d.locator('#skill-import-options').isVisible(),false);
+    await click('import-menu');await click('github');
+    await d.locator('input[type=url]').fill('https://localhost/private');
+    await click('fetch');await d.locator('[role=alert]').waitFor();
+    assert.match(await d.locator('[role=alert]').innerText(),/GitHub/);
+    await click('home');await waitList();
     await chatTab.click();
     await page.evaluate(async()=>{resetAssistantConversation();await askAssistant('帮我对比上周的供应商报价');});
     await page.waitForFunction(()=>document.querySelector('#assistant-messages').textContent.includes('供应商报价对比'));
@@ -125,6 +130,13 @@ const {chromium,webkit}=require('playwright');
       await upload(folder,'folder');
       await click('manage');
       assert.match(await d.innerText(),/配套资料/);
+      await click('watch');
+      const scheduled=page.locator('#agent-tasks');
+      await scheduled.locator('.watch-plan').waitFor();
+      assert.equal(await scheduled.locator('[name=mode]').inputValue(),'ai');
+      assert.equal(await scheduled.locator('[name=keyword]').evaluate(n=>n.required),true);
+      assert.match(await scheduled.locator('.watch-plan').innerText(),/不执行脚本/);
+      await scheduled.locator('[data-watch=close]').click();
       await chatTab.click();
       await page.evaluate(async()=>{
         resetAssistantConversation();
@@ -361,7 +373,7 @@ const {chromium,webkit}=require('playwright');
     await tab.click();await remove();
     if(process.env.MAILAI_SKILL_PACKAGE){
       if(process.env.MAILAI_SKILL_PREVIOUS){
-        await upload(process.env.MAILAI_SKILL_PREVIOUS);
+        await upload(process.env.MAILAI_SKILL_PREVIOUS,'zip');
         await click('menu');
         await choose(process.env.MAILAI_SKILL_PACKAGE,'update');
         await d.locator('[data-skill=install]').waitFor();

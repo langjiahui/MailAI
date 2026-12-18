@@ -157,6 +157,11 @@ document.addEventListener('submit', event => {
 
   let banner, checking = false, dismissedIssue = '', currentIssue = '', targetAccount = '';
   let leavingPage = false;
+  const activeGetControllers = new Set();
+  window.mailaiTrackGetRequest = (controller, active) => {
+    if (active) activeGetControllers.add(controller);
+    else activeGetControllers.delete(controller);
+  };
   window.addEventListener('beforeunload', event => {
     leavingPage = true;
     // Draft protection may cancel navigation in a later event listener.
@@ -166,7 +171,11 @@ document.addEventListener('submit', event => {
   });
   // A fetch canceled by navigation can reject after pagehide. Do not start a
   // new recovery request in a document which is already being discarded.
-  window.addEventListener('pagehide', () => { leavingPage = true; });
+  window.addEventListener('pagehide', () => {
+    leavingPage = true;
+    for (const c of activeGetControllers) c.abort();
+    activeGetControllers.clear();
+  });
   window.addEventListener('pageshow', () => { leavingPage = false; });
   let recoveryAction = null;
   function getBanner() {

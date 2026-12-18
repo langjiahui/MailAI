@@ -6,6 +6,7 @@ const i18nContext = require('./helpers/i18n.cjs');
 
 const root = path.join(__dirname, '..');
 const appSource = fs.readFileSync(path.join(root, 'app/web/static/app.js'), 'utf8');
+const readingSource = fs.readFileSync(path.join(root, 'app/web/static/assistant-reading.js'), 'utf8');
 const searchSource = fs.readFileSync(path.join(root, 'app/web/static/assistant-search.js'), 'utf8');
 const secretarySource = fs.readFileSync(path.join(root, 'app/web/static/secretary.js'), 'utf8');
 const outcomeSource = fs.readFileSync(path.join(root, 'app/web/static/outcome-library.js'), 'utf8');
@@ -61,7 +62,8 @@ assert.ok(followups.some(f => f.label.includes('已读')), 'Should capture batch
 
 // 3. Headroom auto-hide, split-view evidence, and Outcomes diff wiring
 assert.match(secretarySource, /is-nav-hidden/, 'Headroom scroll auto-hide must be wired in secretary.js');
-assert.match(appSource, /keepSplit[\s\S]*revealEmailFromSource/, 'Desktop split-view evidence navigation must keep Xiaoyou open');
+assert.match(appSource, /goToAssistantEmail[\s\S]*mailaiSourceVisit\.open/, 'Evidence navigation must delegate to mailaiSourceVisit');
+assert.match(readingSource, /if\(!body\.matches\('\.assistant-visible'\)\)return revealEmailFromSource[\s\S]*body\.classList\.add\('source-reading'\)/, 'Desktop split-view evidence navigation must keep Xiaoyou open');
 assert.match(outcomeSource, /diff-added[\s\S]*diff-removed|diff-removed[\s\S]*diff-added/, 'Outcomes compare must render semantic added/removed diffs');
 assert.match(outcomeSource, /case 'compose':/, 'Outcomes details must support inserting into Compose');
 assert.match(searchSource, /assistant-turn-rail/, 'Turn timeline rail must be wired in assistant-search.js');
@@ -71,3 +73,15 @@ assert.match(searchSource, /reading-agent-pulse/, 'Empty reading pane must wire 
 assert.match(searchSource, /data-context-hud/, 'Xiaoyou welcome stage must render Context HUD');
 
 console.log('Assistant Harness UX: callouts, code blocks, risk pills, citations, follow-ups, headroom and outcomes diff passed');
+
+const read = text => ctx.assistantAnswerHtml(text, sources, 'acct-1');
+assert.match(read('**结论：**正文'), /<p>正文<\/p>/);
+assert.match(read('**结论：正文**'), /<p>正文<\/p>/);
+assert.match(read('下一步我们需要确认。'), /<p>下一步我们需要确认。<\/p>/);
+assert.doesNotMatch(read('12.5 万元'), /<ol>/);
+assert.match(read('## 风险提示：**风险等级：中高**（需留意）'), /is-warn">中高<\/span><\/strong>/);
+assert.match(read('风险等级：高危'), /is-high">高危/);
+assert.match(read('字段|内容\n---|---\n标记|`a|b`'), /<code>a\|b<\/code>/);
+const quoted = read('> [email_id:393] [email_id:393] `[email_id:393]` <img>');
+assert.equal(quoted.match(/data-email-id/g).length, 1);
+assert.match(quoted, /<code>\[email_id:393\]<\/code> &lt;img&gt;/);

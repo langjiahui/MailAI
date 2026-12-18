@@ -65,6 +65,10 @@ def report_preferences():
 
 
 class SaveTableOutcome(BaseModel):
+    markdown: str = Field(default='',max_length=100000)
+    restore: bool = False
+    parent_mid: int | None = Field(default=None,gt=0,lt=2**63)
+
     title: str = Field(default="小邮汇总表", max_length=120)
     headers: list[str] = Field(default_factory=list, max_length=12)
     rows: list[list[str]] = Field(default_factory=list, max_length=80)
@@ -74,14 +78,45 @@ class SaveTableOutcome(BaseModel):
 @router.post("/outcomes/save-table")
 def save_table_outcome(payload: SaveTableOutcome):
     title = payload.title.strip()[:80] or "小邮汇总表"
-    headers = [str(h or "").strip()[:80] for h in payload.headers[:10]]
-    rows = [[str(c or "").strip()[:400] for c in r[:len(headers)]] for r in payload.rows[:60] if any(str(c or "").strip() for c in r)]
+    if payload.markdown.strip() or (payload.parent_mid and payload.restore):
+        text=payload.markdown.strip()
+        with db.conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            series=None
+            if payload.parent_mid:
+                try:
+                    _,parent=outcome_library._report(c,payload.parent_mid)
+                except ValueError as exc:
+                    raise HTTPException(409,str(exc))
+                title=parent['title']
+                series=parent.get('series') or c.execute(
+                    "SELECT json_array('report',coalesce(?,conversation_id),?) FROM assistant_messages WHERE id=?",
+                    (parent.get('watch_id'),title,payload.parent_mid)).fetchone()[0]
+            ids=list(dict.fromkeys(i for i in payload.ids if 0<i<2**63))
+            rows=[[str(i+1),text[i:i+400],""] for i in range(0,len(text),400)]
+            card=dict(kind='skill_report',inline=True,title=title,headers=['位置','内容','原信 ID'],rows=rows,
+                      ids=ids,scope=ids,markdown=text,series=series,parent_mid=payload.parent_mid)
+            if payload.restore and payload.parent_mid:
+                card={k:parent[k] for k in ('title','kind','headers','rows','scope','ids','markdown','inline','saved_table') if k in parent}
+                card.update(series=series,parent_mid=payload.parent_mid)
+                text=c.execute('SELECT content FROM assistant_messages WHERE id=?',(payload.parent_mid,)).fetchone()[0]
+            cid=outcomes.save(c,card,text)
+            mid=c.execute('SELECT id FROM assistant_messages WHERE conversation_id=?',(cid,)).fetchone()[0]
+        return dict(ok=True,conversation_id=cid,mid=mid,title=title)
+    headers = payload.headers
+    rows = payload.rows
+    if any(len(row) != len(headers) for row in rows):
+        raise HTTPException(400, "表格格式无效")
+    cells = [*headers, *(value for row in rows for value in row)]
+    if any(len(value) > 32766 for value in cells) or sum(map(len, cells)) > 400000:
+        raise HTTPException(400, "表格过大，请缩小范围后重试")
     if not headers or not rows:
         raise HTTPException(400, "表格内容为空")
     ids = list(dict.fromkeys(int(i) for i in payload.ids if isinstance(i, int) and i > 0))[:60]
     card = dict(
         kind="skill_report",
         title=title,
+        saved_table=True,
         headers=[*headers, "原信 ID"],
         rows=[[*r, ""] for r in rows],
         ids=ids,
