@@ -214,10 +214,11 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(compatible["provenance"], "verified_engine")
             self.assertTrue(skills.listing()[0]["supports_review"])
             newer["scripts/weekly.py"] += b"\n# new code"
-            with self.assertRaisesRegex(ValueError, trust.UNTRUSTED):
-                install(pack(newer), compatible["digest"])
+            unsigned = install(pack(newer), compatible["digest"])
+            self.assertEqual(unsigned["provenance"], "unsigned")
+            self.assertTrue(skills.listing()[0]["supports_review"])
             signed = signed_package(pack(newer), key)
-            upgraded = install(signed, compatible["digest"])
+            upgraded = install(signed, unsigned["digest"])
             self.assertEqual(upgraded["provenance"], "signed")
             self.assertEqual(upgraded["version"], "8.0.0")
             invalid = dict(newer)
@@ -239,8 +240,8 @@ class RuntimeTests(unittest.TestCase):
             public.write_text(Ed25519PrivateKey.generate().public_key().public_bytes_raw().hex())
             with self.assertRaises(ValueError):
                 skills.inspect_package(signed)
-            self.assertEqual(skills.restore(skills.WEEKLY, upgraded["digest"], compatible["digest"])["digest"],
-                             compatible["digest"])
+            self.assertEqual(skills.restore(skills.WEEKLY, upgraded["digest"], unsigned["digest"])["digest"],
+                             unsigned["digest"])
 
     def test_bad_contracts(self):
         for spec in (dict(protocol=True), dict(protocol=2), dict(model="auto"), dict(unknown=True),
