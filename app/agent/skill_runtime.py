@@ -1,4 +1,5 @@
 """Data-only skill compatibility checks. Never import uploaded code, probe an API or install packages."""
+import importlib.metadata
 import importlib.util
 import json
 from pathlib import PurePosixPath
@@ -10,8 +11,8 @@ INVALID = "运行声明无效或需要新版小邮，请检查 mailai.runtime.js
 MISSING = "缺少脚本运行环境或声明的依赖，请查看技能详情。"
 NETWORK = "此技能声明需要联网。请先在技能详情中确认联网权限。"
 RUNTIMES = {".py": "Python", ".sh": "sh", ".bash": "bash", ".zsh": "zsh", ".js": "Node.js",
-            ".cjs": "Node.js", ".mjs": "Node.js", ".pl": "Perl", ".rb": "Ruby"}
-PROGRAMS = {"Node.js": "node", "Perl": "perl", "Ruby": "ruby"}
+            ".cjs": "Node.js", ".mjs": "Node.js", ".ps1": "PowerShell", ".pl": "Perl", ".rb": "Ruby"}
+PROGRAMS = {"PowerShell": "pwsh", "Node.js": "node", "Perl": "perl", "Ruby": "ruby"}
 
 
 def interpreter(path):
@@ -34,6 +35,24 @@ def _unique(pairs):
 def _names(values):
     return (isinstance(values, list) and len(values) <= 40
             and all(isinstance(v, str) and re.fullmatch(r"[A-Za-z_][a-zA-Z0-9_]{0,63}", v) for v in values))
+
+
+def _packages(files, prefix):
+    # Treat declarations as hints. Never resolve URLs or run a package manager.
+    python, node = set(), set()
+    for root in (prefix, prefix + "scripts/"):
+        raw = files.get(root + "requirements.txt", b"")
+        for line in raw[:64000].decode("utf-8", "ignore").splitlines():
+            match = re.fullmatch(r"([a-zA-Z0-9][a-zA-Z0-9_.-]{0,80})(?:[<>=!~][^;#]*)?", line.strip())
+            if match:
+                python.add(match[1])
+        try:
+            meta = json.loads(files.get(root + "package.json", b"{}")[:64000])
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(meta, dict) and isinstance(meta.get("dependencies"), dict):
+            node.update(k for k in meta["dependencies"] if re.fullmatch(r"[@a-zA-Z0-9_./-]{1,100}", k))
+    return sorted(python)[:40], sorted(node)[:40]
 
 
 def describe(files, prefix, scripts):
@@ -67,7 +86,8 @@ def describe(files, prefix, scripts):
             text = files[prefix + path][:128000].decode("utf-8", "ignore")
             imports.update(re.findall(r"(?m)^(?:import|from)[ \t]+([a-zA-Z_]\w{0,63})", text))
     hints = imports - bundled - set(spec.get("python_modules", [])) - sys.stdlib_module_names
-    return dict(spec, inferred_modules=sorted(hints)[:40])
+    python, node = _packages(files, prefix)
+    return dict(spec, inferred_modules=sorted(hints)[:40], python_packages=python, node_packages=node)
 
 
 def _available(name):
@@ -119,6 +139,12 @@ def report(item):
             state = ("tools_confirmed" if assistant_harness.tools_confirmed() else "tools_pending") if tools else "verified"
     runtimes, missing = dependencies(item)
     uncertain = [m for m in spec.get("inferred_modules", []) if not _available(m)]
+    for package in spec.get("python_packages", []):
+        try:
+            importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            uncertain.append("PyPI: " + package)
+    uncertain.extend("npm: " + package for package in spec.get("node_packages", []))
     if base == "native":
         runtimes = ["Python"]
     return dict(model=model, model_state=state, tools=tools, runtimes=runtimes, missing=missing,

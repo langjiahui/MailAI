@@ -4,6 +4,7 @@ Only scripts and assets reach the renderer. The offline publisher's verification
 key comes from the host, never from the uploaded archive or the mailbox database.
 """
 import ast
+import base64
 import hashlib
 import json
 import re
@@ -16,9 +17,11 @@ from ..paths import USER_DIR
 NAME = "marketing-weekly-analysis"
 PROTOCOL = "mailai-weekly-review-v1"
 SIGNATURE = "mailai.signature.json"
+PUBLISHER_PUBLIC_ED25519 = "y0DJM0JTkVlaOvtfRdN1ntQIhJcRoSo5FqbbyDqz98c="
+BUILTIN_KEY = base64.b64decode(PUBLISHER_PUBLIC_ED25519).hex()
 PUBLIC_KEY = USER_DIR / "weekly-publisher.pub"
 UNSUPPORTED = "营销周报包不完整或接口不兼容。请检查原版 ZIP 和周报复核协议，已安装的技能保持不变。"
-UNTRUSTED = "周报执行文件有变化，需要受信任发布者的签名。请核对签名包与本机公钥，已安装的技能保持不变。"
+UNTRUSTED = "无法验证周报技能来源。请向发布者获取已签名的 MailAI 版 ZIP，直接选择原文件更新。当前技能未更改。"
 # SHA-256 of the complete runtime tree of the audited 2.7 and 2.8 engines.
 ENGINES = {
     "cd19787d42f0366894726a0c806101a6f141b9616bbb2781583cf564ea3989e6",
@@ -102,8 +105,14 @@ def verify(files, metadata):
             record = json.loads(signature)
             if not isinstance(record, dict) or record.get("protocol") != PROTOCOL:
                 raise ValueError
-            key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(PUBLIC_KEY.read_text("ascii").strip()))
-            key.verify(bytes.fromhex(record["signature"]), signing_bytes(signed))
+            payload = signing_bytes(signed)
+            signature_bytes = bytes.fromhex(record["signature"])
+            try:
+                Ed25519PublicKey.from_public_bytes(bytes.fromhex(BUILTIN_KEY)).verify(signature_bytes, payload)
+            except InvalidSignature:
+                # Existing managed installations may also trust a private publisher.
+                local = bytes.fromhex(PUBLIC_KEY.read_text("ascii").strip())
+                Ed25519PublicKey.from_public_bytes(local).verify(signature_bytes, payload)
         except (OSError, ValueError, KeyError, TypeError, InvalidSignature) as exc:
             raise ValueError(UNTRUSTED) from exc
         source = "signed"

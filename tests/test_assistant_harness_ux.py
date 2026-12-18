@@ -7,6 +7,12 @@ from app import assistant_harness
 
 
 class TestAssistantHarnessUx(unittest.TestCase):
+    def test_deadline_intent_ignores_incidental_mail_status(self):
+        actions = assistant_harness._build_suggested_actions(
+            "已逾期，截止日期见系统通知。未读为0，可批量标记为待办提醒。", [{"id": 1}], [], {}, "还有什么需要抓紧处理")
+        self.assertEqual([a["label"] for a in actions], ["起草催办邮件", "整理截止提醒"])
+        self.assertTrue(all("email_ids" not in a for a in actions))
+
     def test_build_suggested_actions_extracts_grounded_actions(self):
         sources = [
             {"id": 393, "subject": "IAI: 订阅推送"},

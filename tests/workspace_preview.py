@@ -41,12 +41,18 @@ def main():
         with use(dict(ACCOUNT_ID=key, DB_PATH=account['db_path'], RAW_DIR=account['raw_dir'], IMAP_USER=user)):
             db.init_db()
             for n in range(325 if os.environ.get('MAILAI_TAG_FIXTURE') == '1' else 12):
+                sample = {}
+                if os.environ.get('MAILAI_INTERACTIVE_PREVIEW') == '1':
+                    text = ['采购合同交期尚未确认，请在周五前反馈项目排期。',
+                            '请补充本周完成情况和下周安排，汇总后发给项目组。',
+                            '部门培训安排在下周二上午，请提前登记参训名单。'][n%3]
+                    sample = dict(summary=text, body_text=text)
                 db.upsert_email(dict(uid=n+1,subject=['采购合同交期确认','项目周报与下周安排','部门培训通知'][n%3],
                     from_addr='colleague@example.test',from_name='项目同事',to_addr=user,
                     date=(datetime.now()-timedelta(days=n//3)).isoformat(),status='inbox',category=['项目工作','系统通知'][n%2],
                     priority='高' if n%3==0 else '中',score=40 if n==1 else 0,verdict='suspicious' if n==1 else 'clean',
-                    summary='请确认采购合同交期，并在周五前反馈项目排期。附件资料将由项目组另行提供。',
-                    body_text='您好：\n\n请协助确认本次采购合同的交付时间。项目组计划本周完成评审，请反馈您的意见。\n\n谢谢！'))
+                    summary=sample.get('summary', '请确认采购合同交期，并在周五前反馈项目排期。附件资料将由项目组另行提供。'),
+                    body_text=sample.get('body_text', '您好：\n\n请协助确认本次采购合同的交付时间。项目组计划本周完成评审，请反馈您的意见。\n\n谢谢！')))
             if os.environ.get('MAILAI_INSIGHTS_FIXTURE') == '1':
                 from email.message import EmailMessage
                 msg=EmailMessage()
@@ -204,6 +210,9 @@ def main():
             return dict(choices=[dict(message=message)])
         agent_client.chat_completion=agent_turn
         agent_client.available=lambda: True
+    if os.environ.get('MAILAI_INTERACTIVE_PREVIEW') == '1':
+        from interactive_preview import install
+        install()
     if os.environ.get('MAILAI_DIGEST_FIXTURE') == '1':
         import time
         def digest_stream():
@@ -337,6 +346,8 @@ def main():
     trash_purge.MailClient = FakeMail
     from app import mail_undo
     mail_undo.MailClient = FakeMail
+    from app import assistant_mail_actions
+    assistant_mail_actions.MailClient = FakeMail
     smtp_client.send = lambda payload: {'message_id':'fixture@example.test','recipients':1,'sent_folder':'Sent','warning':''}
     # Optional fault injection belongs only to this isolated preview server.
     # The file lists failing API paths, one per line; clearing it restores service.

@@ -655,6 +655,20 @@
     }
   },
   {
+    "file": "tests/test_assistant_runs_browser.cjs",
+    "env": {
+      "MAILAI_FIXTURE_URL": "http://127.0.0.1:19742",
+      "MAILAI_BROWSER": "chromium"
+    }
+  },
+  {
+    "file": "tests/test_assistant_runs_browser.cjs",
+    "env": {
+      "MAILAI_FIXTURE_URL": "http://127.0.0.1:19742",
+      "MAILAI_BROWSER": "webkit"
+    }
+  },
+  {
     "file": "tests/test_agent_tasks_browser.cjs",
     "env": {
       "MAILAI_FIXTURE_URL": "http://127.0.0.1:19742",

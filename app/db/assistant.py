@@ -141,6 +141,8 @@ def get_assistant_messages(conversation_id: int):
             try:
                 parsed_meta = json.loads(raw_meta)
                 if isinstance(parsed_meta, dict):
+                    if parsed_meta.get("mail_plan_token"):
+                        row["mail_plan_token"] = parsed_meta["mail_plan_token"]
                     if parsed_meta.get("tool_steps"):
                         row["tool_steps"] = parsed_meta["tool_steps"]
                     if parsed_meta.get("artifacts"):

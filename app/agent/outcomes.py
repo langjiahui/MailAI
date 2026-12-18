@@ -107,13 +107,22 @@ def preview(key):
             if row:
                 data = json.loads(row[0])
                 notes = data.get("notes", {})
-                return dict(text=(notes.get("briefing") or notes.get("readiness") or data.get("message", ""))[:4000])
+                return dict(excerpt=True, text=(notes.get("briefing") or notes.get("readiness") or data.get("message", ""))[:4000])
         if kind == "report" and ref.isdecimal() and 0 < int(ref) < 2**63:
-            row = c.execute("""SELECT harness_meta FROM assistant_messages
+            row = c.execute("""SELECT harness_meta,content FROM assistant_messages
                                WHERE id=? AND role='assistant'""", (int(ref),)).fetchone()
             if row:
                 for card in json.loads(row[0] or "{}").get("artifacts", []):
                     if card.get("kind") == "skill_report":
-                        return dict(text="\n".join(" · ".join(cell for cell in cells[:-1] if cell)
+                        if card.get('markdown'):
+                            return dict(text=card['markdown'])
+                        # Older table saves only carried the generated receipt.
+                        if card.get("saved_table") or ((row[1] or "").startswith("已保存汇总表「")
+                                                       and card.get("headers", [])[-1:] == ["原信 ID"]):
+                            headers = card["headers"][:-1]
+                            rows = [cells[:-1] for cells in card["rows"]]
+                            text = "\n".join("\t".join(values) for values in [headers, *rows])
+                            return dict(text=text, table=dict(headers=headers, rows=rows))
+                        return dict(excerpt=True, text="\n".join(" · ".join(cell for cell in cells[:-1] if cell)
                                                    for cells in card["rows"])[:4000])
     raise ValueError("报告不存在")

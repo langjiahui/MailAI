@@ -144,6 +144,8 @@ function renderMailSearchStatus(count) {
   if (current && mailSearchState.phase === 'done' && Number.isInteger(count)) mailSearchState.matchCount = count;
   const host = document.getElementById('search-progress');
   host.classList.toggle('hidden', !current);
+  const references=current && !!mailSearchState.projection?.ids?.length;
+  host.classList.toggle('is-source-list',references);
   const busy = current && mailSearchState.phase === 'loading';
   document.getElementById('global-search').setAttribute('aria-busy', String(busy));
   document.getElementById('email-list').setAttribute('aria-busy', String(busy));
@@ -152,7 +154,7 @@ function renderMailSearchStatus(count) {
     const projection = mailSearchState.projection;
     mailaiBindUI(document.getElementById('search-result-heading'), 'textContent', () =>
       phase === 'error' ? mailaiText('搜索未完成') : phase === 'done' && Number.isInteger(matchCount)
-        ? mailaiTemplate`${matchCount} 封匹配` : mailaiText('正在搜索…'));
+        ? references ? mailaiText(MAILAI_UI_COPY['searchLoop.sourcesHeading'][0]).replace('{0}',matchCount) : mailaiTemplate`${matchCount} 封匹配` : mailaiText('正在搜索…'));
     mailaiBindUI(document.getElementById('search-result-scope'), 'textContent', () =>
       [projection && mailaiText(MAILAI_UI_COPY['searchLoop.filteredByAssistant'][0]), !unifiedMailbox && activeMailAccount()?.user, currentMailboxScopeLabel(), mailaiText('仅已同步邮件'),
        projection?.excluded?.length ? mailaiText(MAILAI_UI_COPY['searchLoop.skipped'][0]).replace('{0}',projection.excluded.length) : '']

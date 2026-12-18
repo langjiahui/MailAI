@@ -10,7 +10,9 @@
   // Only retain unsent questions in this window. Never persist them in browser storage.
   const drafts=new Map();
   const query=()=>input.value.match(/^\/([^\s/]*)$/u)?.[1];
+  let releaseMenu;
   const dismiss=()=>{
+    releaseMenu?.();releaseMenu=null;
     ++ticket;fetching=false;browsing=false;trigger.setAttribute('aria-expanded','false');items=[];matches=[];
     menu.hidden=true;menu.replaceChildren();
     input.removeAttribute('aria-activedescendant');
@@ -68,6 +70,8 @@
     input.removeAttribute('aria-activedescendant');
     menu.innerHTML=matches.map((s,i)=>`<button type="button" role="option" id="skill-option-${i}" data-index="${i}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><small>${esc(s.name)}</small></button>`).join('')||
       `<button type="button" data-library>${esc(mailaiText('未找到启用的技能，前往技能页'))}</button>`;
+    for(const option of menu.querySelectorAll('button'))option.prepend(mailaiMenuIcon('skill'));
+    releaseMenu??=anchorComposerSurface(menu,trigger);
     highlight(0);
   }
   async function update(){

@@ -5,7 +5,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from ... import assistant_actions, config, db, mail_assistant
+from ... import assistant_actions, assistant_plans, assistant_runs, assistant_continuity, config, db, mail_assistant
 from ...agent import approvals, instruction, reports, skill_chat
 from ..helpers import prepare_assistant_images, prepare_assistant_materials
 from ..schemas import AssistantRequest, DocumentReplyPlanRequest, DocumentReplyPrepareRequest, DocumentReplyValuesRequest
@@ -107,11 +107,16 @@ def api_assistant_alerts_seen(payload: dict | None = None):
     return {"ok": True, "seen_at": mail_assistant.mark_risk_alerts_seen((payload or {}).get('ids', []))}
 
 
+def _skip_mail_reading(payload):
+    return bool(mail_assistant._direct_answer(payload.question) or
+                (not payload.images and assistant_actions.is_mail_command(payload.question)))
+
+
 def _materials(payload, images, defer=False):
     from ... import assistant_mail_context
     try:
         context = assistant_mail_context.resolve(payload)
-        skip_reading = bool(mail_assistant._direct_answer(payload.question))
+        skip_reading = _skip_mail_reading(payload)
         return ([] if defer or skip_reading else assistant_mail_context.prepare(context, images), context) if context else (prepare_assistant_materials(payload, images), None)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -149,6 +154,11 @@ def api_assistant_ask(payload: AssistantRequest):
         db.add_assistant_message(conversation_id, "user", assistant_attachments.history_text(assistant_vision.history_text(payload.question, images),materials), images=images, harness_meta=report_meta)
         db.set_assistant_alert_context(conversation_id, payload.email_ids if payload.alert_context else [])
         result = mail_assistant.ask(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':materials} if materials else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
+        if result.get('action'):
+            result['action'] = assistant_plans.attach(result['action'])
+            plan = result['action'].get('plan')
+            if plan and plan.get('token'):
+                report_meta = {**(report_meta or {}), 'mail_plan_token': plan['token']}
         snapshot = result.pop('search',None)
         message_id = db.add_assistant_message(conversation_id, "assistant", result["answer"], result.get("sources") or [], harness_meta=report_meta)
         if snapshot:
@@ -167,6 +177,58 @@ def api_assistant_ask(payload: AssistantRequest):
 
 @router.post("/api/assistant/ask-stream")
 def api_assistant_ask_stream(payload: AssistantRequest):
+    return assistant_runs.dispatch(payload, _prepare_stream)
+
+
+@router.get("/api/assistant/runs")
+def assistant_run_list():
+    return JSONResponse(assistant_runs.listing(), headers={'Cache-Control':'no-store'})
+
+
+@router.post("/api/assistant/runs/{key}/stop")
+def stop_assistant_run(key: str):
+    return assistant_runs.stop(key)
+
+
+@router.post("/api/assistant/runs/{key}/control")
+def control_run(key: str, command: dict):
+    return assistant_runs.control(key, command)
+
+
+@router.get('/api/assistant/checkpoints')
+def checkpoints():
+    return JSONResponse(assistant_continuity.checkpoints(),headers={'Cache-Control':'no-store'})
+
+
+@router.delete('/api/assistant/checkpoints/{cid}/{mid}')
+def discard_checkpoint(cid:int,mid:int):
+    if assistant_runs.active(cid):
+        raise HTTPException(409,'请先停止当前对话中的任务。')
+    assistant_continuity.forget(cid,mid)
+    return {'ok':True}
+
+
+@router.get('/api/assistant/conversations/{cid}/notes')
+def conversation_notes(cid:int):
+    return JSONResponse(assistant_continuity.notes(cid),headers={'Cache-Control':'no-store'})
+
+
+@router.put('/api/assistant/conversations/{cid}/notes')
+def edit_notes(cid:int,items:dict):
+    if not db.assistant_conversation_exists(cid):
+        raise HTTPException(404,'会话不存在')
+    try:
+        return assistant_continuity.edit_notes(cid,items)
+    except ValueError as exc:
+        raise HTTPException(409,str(exc))
+
+
+def _prepare_stream(payload, run):
+    def stream(source):
+        if run:
+            return run.response(source)
+        return StreamingResponse(source, media_type='application/x-ndjson')
+
     from ... import assistant_vision, assistant_attachments, assistant_context
     ref = payload.task_ref
     if ref and (not payload.email_ids or payload.skill_ref or payload.images or payload.attachments
@@ -175,7 +237,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
     reply = None if ref else skill_chat.respond(payload, streaming=True)
     if reply is not None:
         events = reply.stream() if isinstance(reply,instruction.Run) else skill_chat.stream(reply)
-        return StreamingResponse(events, media_type='application/x-ndjson')
+        return stream(events)
     if payload.skill_only:
         raise HTTPException(412, '请先配置并验证模型')
     if ref:
@@ -196,17 +258,25 @@ def api_assistant_ask_stream(payload: AssistantRequest):
     db.set_assistant_mail_context(conversation_id, mail_context)
     assistant_context.remember_open_email(conversation_id, payload.open_email_id)
     report_meta = _report_link(context)
-    db.add_assistant_message(conversation_id, "user", assistant_attachments.history_text(assistant_vision.history_text(payload.question, images),materials), images=images, harness_meta=report_meta)
+    assistant_continuity.compact(payload)
+    user_id = db.add_assistant_message(conversation_id, "user", assistant_attachments.history_text(assistant_vision.history_text(payload.question, images),materials), images=images, harness_meta=report_meta)
     db.set_assistant_alert_context(conversation_id, payload.email_ids if payload.alert_context else [])
+
+    point = assistant_continuity.Checkpoint(conversation_id,user_id,payload) if run else None
+    if run:
+        run.editable = not (ref or payload.search_action or payload.report_message_id)
 
     def generate():
         answer_parts, sources = [], []
         tool_steps_by_id, artifacts, suggested_actions = {}, [], []
+        plan_token = None
         search_run = None
         fallback = False
         try:
             yield json.dumps({"type": "meta", "conversation_id": conversation_id}, ensure_ascii=False) + "\n"
             yield json.dumps({'type': 'scope', 'label': payload.scope_label or config.IMAP_USER}, ensure_ascii=False) + '\n'
+            if run and run.editable:
+                yield json.dumps(dict(type="controllable", user_id=user_id))+"\n"
             if mail_context:
                 yield json.dumps({'type':'mail-context','context':mail_context}, ensure_ascii=False)+'\n'
             if context:
@@ -217,7 +287,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
             from ... import assistant_harness
             investigate = bool(mail_context and (cross_mail(payload.question) or wants_draft(payload.question))
                                and assistant_harness.should_use_harness(payload, context))
-            if mail_context and not investigate and not mail_assistant._direct_answer(payload.question):
+            if mail_context and not investigate and not _skip_mail_reading(payload):
                 from ... import assistant_mail_context
                 prepared = assistant_mail_context.prepare(mail_context, images)
             direct_pref = (None if (images or prepared or mail_context or payload.search_action or payload.search_mode or payload.email_ids is not None)
@@ -239,6 +309,7 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                         payload.question, payload.history,
                         open_email_id=payload.open_email_id, email_ids=payload.email_ids,
                         include_files=payload.include_mail_attachments,
+                        **({"control":run} if run and run.editable else {}),
                         excluded={mail_context["email_id"]:mail_context["excluded"]} if mail_context else {},
                     )
                     first_event = next(harness_events)
@@ -256,6 +327,8 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                     prepared = assistant_mail_context.prepare(mail_context, images)
                 stream_iter = mail_assistant.ask_stream(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':prepared} if prepared else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
             for event, value in stream_iter:
+                if point and not run.amendment and not run.stop.is_set():
+                    point.observe(event,value)
                 if event == 'tool_step':
                     if isinstance(value, dict) and value.get('id'):
                         tool_steps_by_id[value['id']] = value
@@ -280,6 +353,8 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                     sources = value
                     yield json.dumps({"type": "sources", "sources": value}, ensure_ascii=False) + "\n"
                 elif event == "action":
+                    value = assistant_plans.attach(value)
+                    plan_token = ((value or {}).get("plan") or {}).get("token")
                     yield json.dumps({"type": "action", "action": value}, ensure_ascii=False) + "\n"
                 elif event == "status":
                     fallback = fallback or value.get("state") == "fallback"
@@ -287,6 +362,8 @@ def api_assistant_ask_stream(payload: AssistantRequest):
                 else:
                     answer_parts.append(value)
                     yield json.dumps({"type": "delta", "content": value}, ensure_ascii=False) + "\n"
+            if run and not run.seal():
+                return
             answer = "".join(answer_parts).strip()
             answer = mail_assistant.validated_citations(answer, sources)
             if not answer:
@@ -296,7 +373,11 @@ def api_assistant_ask_stream(payload: AssistantRequest):
             harness_meta = report_meta
             if tool_steps_by_id or artifacts or suggested_actions:
                 harness_meta = {**(report_meta or {}), 'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts, **({'suggested_actions': suggested_actions} if suggested_actions else {})}
+            if plan_token:
+                harness_meta = {**(harness_meta or {}), 'mail_plan_token': plan_token}
             message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
+            if point:
+                assistant_continuity.forget(conversation_id,point.mid)
             for artifact in artifacts:
                 yield json.dumps(dict(type='artifact',artifact=dict(artifact,message_id=message_id)),ensure_ascii=False)+'\n'
             if search_run:
@@ -304,8 +385,10 @@ def api_assistant_ask_stream(payload: AssistantRequest):
             from ...companion_growth import safe_record
             safe_record('tool', key=f'assistant:{message_id}')
             auto_filter = assistant_context.should_project_answer(payload, context, search_run, sources, answer, fallback)
-            yield json.dumps({"type": "done", "auto_filter": auto_filter}, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "done", "auto_filter": auto_filter, **({"message_id":message_id} if run else {})}, ensure_ascii=False) + "\n"
         except Exception as exc:
+            if run and not run.seal():
+                return
             log.exception("助手流式回答失败")
             message = str(exc) if isinstance(exc, assistant_vision.ImageAnalysisError) else '分析中断，已生成的内容保留，可重试。'
             if ref:
@@ -315,10 +398,35 @@ def api_assistant_ask_stream(payload: AssistantRequest):
             if tool_steps_by_id or artifacts:
                 harness_meta = {'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
             message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
+            if point:
+                point.fail(message_id)
             if search_run:
                 assistant_search.finish(search_run['id'],message_id,'error')
             yield json.dumps({"type": "error", "message": message}, ensure_ascii=False) + "\n"
-    return StreamingResponse(generate(), media_type="application/x-ndjson")
+    def controlled():
+        nonlocal point
+        source = generate()
+        try:
+            while run.checkpoint():
+                text = run.changes()
+                if text:
+                    source.close()
+                    payload.question += '\n补充要求：'+text
+                    mid=db.add_assistant_message(conversation_id, 'user', text)
+                    point=assistant_continuity.Checkpoint(conversation_id,mid,payload)
+                    source = generate()
+                    yield json.dumps(dict(type='amended', text=text, question=payload.question))+'\n'
+                try:
+                    line = next(source)
+                except StopIteration:
+                    if run.editable and (run.amendment or not run.gate.is_set()):
+                        continue
+                    break
+                if run.checkpoint() and not run.amendment:
+                    yield line
+        finally:
+            source.close()
+    return stream(controlled() if run and run.editable else generate())
 
 
 def table_xlsx(payload):
@@ -419,6 +527,123 @@ def api_assistant_confirm(payload: dict):
         raise HTTPException(409, "操作已失效或选择发生变化，请重新生成建议") from exc
 
 
+@router.get("/api/assistant/follow/alerts")
+def follow_alerts():
+    from ... import assistant_follow
+    return assistant_follow.alerts()
+
+
+@router.get("/api/assistant/follow")
+def follow_list():
+    from ... import assistant_follow
+    return {**assistant_follow.listing(), 'suggested':assistant_follow.pattern()}
+
+
+@router.post("/api/assistant/follow")
+def follow_proposal(data: dict):
+    from ... import assistant_follow
+    try:
+        kind=data.get('kind')
+        if not isinstance(kind,str) or kind=='files':
+            raise ValueError(assistant_follow.STALE)
+        return assistant_follow.propose(kind,[data.get('email_id')],suggested=data.get('suggested') is True)
+    except ValueError as exc:
+        raise HTTPException(400,str(exc))
+
+
+@router.post("/api/assistant/follow/{token}")
+def follow_confirm(token: str, data: dict):
+    from ... import assistant_follow
+    try:
+        result=assistant_follow.confirm(token,data)
+    except ValueError as exc:
+        raise HTTPException(409,str(exc))
+    if isinstance(result,bytes):
+        return Response(content=result,media_type='application/zip',headers={
+            'Content-Disposition':'attachment; filename="MailAI-attachments.zip"','Cache-Control':'no-store'})
+    return result
+
+
+@router.get("/api/assistant/organize/suggestion")
+def organize_suggestion():
+    from ...assistant_organize import suggestion
+    return suggestion()
+
+
+@router.post("/api/assistant/organize")
+def organize_request(data: dict):
+    from ... import assistant_organize
+    try:
+        return {'plan':assistant_organize.request(data)}
+    except ValueError as exc:
+        raise HTTPException(409,str(exc))
+
+
+@router.post("/api/assistant/organize/{token}")
+def organize_confirm(token: str, data: dict):
+    from ... import assistant_organize
+    try:
+        if 'undo' in data:
+            return assistant_organize.undo(token,data['undo'])
+        return assistant_organize.execute(token,data)
+    except ValueError as exc:
+        raise HTTPException(409,str(exc))
+
+
+@router.get("/api/assistant/mail-plans")
+def mail_plan_history():
+    return assistant_plans.history()
+
+
+@router.get("/api/assistant/mail-plans/{token}/check")
+def check_mail_selection(token: str, keyword: str | None = Query(None,max_length=100)):
+    try:
+        return JSONResponse(assistant_plans.check_selection(token, keyword), headers={'Cache-Control':'no-store'})
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.get("/api/assistant/mail-plans/{token}/status")
+def mail_plan_status(token: str, review: bool = False):
+    try:
+        return assistant_plans.status(token, review=review)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.get("/api/assistant/mail-plans/{token}")
+def mail_plan_preview(token: str, keyword: str = Query('', max_length=100)):
+    try:
+        return assistant_plans.preview(token, keyword)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.post("/api/assistant/mail-plans/{token}/undo-proposal")
+def propose_mail_undo(token: str):
+    try:
+        return assistant_plans.propose_undo(token)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.post("/api/assistant/mail-plans/{token}")
+def confirm_mail_plan(token: str, data: dict):
+    try:
+        return assistant_plans.confirm(token, data)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.post("/api/assistant/folder-rules/{rule_id}/disable")
+def disable_folder_rule(rule_id: int):
+    with db.conn() as c:
+        if not c.execute("UPDATE assistant_folder_rules SET enabled=0 WHERE id=? AND enabled=1",(rule_id,)).rowcount:
+            raise HTTPException(409, assistant_plans.STALE)
+        db.add_audit_log(None,'disable_folder_rule',actor='user',reason=str(rule_id),connection=c)
+    return {"ok":True}
+
+
 @router.post("/api/assistant/actions/execute")
 def api_assistant_action_execute(payload: dict):
     """执行用户已确认的助手建议操作，包括背景／偏好保存。
@@ -466,10 +691,40 @@ def api_assistant_conversations(limit: int = 50):
     return db.list_assistant_conversations(limit)
 
 
+@router.post('/api/assistant/conversations/{conversation_id}/branch')
+def branch_conversation(conversation_id: int, message_id: int):
+    # Copy only the visible prefix. Never clone approvals, action tokens or executable artifacts.
+    from datetime import datetime
+    now = datetime.now().isoformat(timespec='seconds')
+    with db.conn() as c:
+        row = c.execute("""SELECT a.title,coalesce(a.branch_root,a.id) root,m.role
+            FROM assistant_conversations a JOIN assistant_messages m ON m.conversation_id=a.id
+            WHERE a.id=? AND m.id=?""",(conversation_id,message_id)).fetchone()
+        if not row:
+            raise HTTPException(404, '会话不存在')
+        c.execute('UPDATE assistant_conversations SET branch_root=? WHERE id=?',(row['root'],conversation_id))
+        cid = c.execute("""INSERT INTO assistant_conversations(title,created_at,updated_at,branch_root)
+            VALUES(?,?,?,?)""",('↳ '+row['title'][:56],now,now,row['root'])).lastrowid
+        end = message_id if row['role']=='assistant' else message_id-1
+        c.execute("""INSERT INTO assistant_messages(conversation_id,role,content,sources,created_at)
+            SELECT ?,role,content,sources,created_at FROM assistant_messages
+            WHERE conversation_id=? AND id<=? ORDER BY id""",(cid,conversation_id,end))
+        return dict(id=cid)
+
+
+def branch_ids(cid):
+    with db.conn() as c:
+        return [r[0] for r in c.execute("""SELECT id FROM assistant_conversations WHERE branch_root=
+            (SELECT branch_root FROM assistant_conversations WHERE id=?) ORDER BY id""",(cid,))]
+
+
 @router.delete("/api/assistant/conversations/{conversation_id}")
 def api_assistant_conversation_delete(conversation_id: int):
+    if assistant_runs.active(conversation_id):
+        raise HTTPException(409, '请先停止当前对话中的任务。')
     if not db.delete_assistant_conversation(conversation_id):
         raise HTTPException(404, "会话不存在")
+    assistant_runs.forget(conversation_id)
     return {"ok": True}
 
 
@@ -489,6 +744,7 @@ def api_assistant_conversation(conversation_id: int):
     messages = db.get_assistant_messages(conversation_id)
     from ... import assistant_search
     assistant_search.restore(messages,conversation_id)
+    assistant_plans.restore(messages)
     from ... import assistant_documents
     attachments = []
     for ref in db.get_assistant_attachment_refs(conversation_id):
@@ -503,7 +759,7 @@ def api_assistant_conversation(conversation_id: int):
             context = assistant_mail_context.describe(context['email_id'], context['excluded'], context.get('pinned',False))
         except ValueError:
             context = {**context, 'unavailable':True, 'subject':'', 'items':[]}
-    return {"id": conversation_id, "messages": messages, 'attachments':attachments, 'mail_context':context,
+    return {"id": conversation_id, "branches":branch_ids(conversation_id), "messages": messages, 'attachments':attachments, 'mail_context':context,
             **db.assistant_alert_context(conversation_id, messages)}
 
 
@@ -596,8 +852,110 @@ def api_assistant_mail_context_update(conversation_id:int, payload:dict):
         previous = db.get_assistant_mail_context(conversation_id)
         if not previous or previous['email_id'] != chosen.email_id:
             raise ValueError('会话邮件已变化，请重新打开邮件对话')
+        if payload.get('remove') is True:
+            db.set_assistant_mail_context(conversation_id,None)
+            return {'ok': True}
         context = assistant_mail_context.describe(chosen.email_id, chosen.excluded, previous.get('pinned',False))
         db.set_assistant_mail_context(conversation_id,context)
         return {'ok':True}
     except ValueError as exc:
         raise HTTPException(400,str(exc)) from exc
+
+
+@router.get('/api/assistant/cases')
+def case_center():
+    from ... import assistant_cases
+    return assistant_cases.center()
+
+
+@router.post('/api/assistant/cases')
+def case_proposal(data: dict):
+    from ... import assistant_cases
+    try:
+        return assistant_cases.propose(data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post('/api/assistant/cases/{token}')
+def case_confirmation(token: str, data: dict):
+    from ... import assistant_cases
+    try:
+        return assistant_cases.confirm(token, data)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.get('/api/assistant/cases/signals')
+def case_signals():
+    from ... import assistant_cases
+    return assistant_cases.signals()
+
+
+
+@router.post('/api/assistant/cases/{case_id}/attachments')
+def case_attachments(case_id: int):
+    from ... import assistant_cases, assistant_follow
+    try:
+        with db.conn() as c:
+            item=assistant_cases.case(c,case_id)
+            rows=assistant_cases.sources(c,item['ids'])
+            ids=[i for i in item['ids'] if i>0 and i in rows and rows[i]['files']
+                 and rows[i]['stamp']==item['stamps'][str(i)]]
+        return assistant_follow.propose('files',ids)
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+
+
+@router.post('/api/assistant/reviews')
+def quality_proposal(data: dict):
+    from ... import assistant_review
+    try:
+        return assistant_review.propose(data.get('ids'),data.get('mode','check'))
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+
+
+@router.get('/api/assistant/reviews/{token}')
+def quality_card(token: str):
+    from ... import assistant_review
+    try:
+        return assistant_review.read(token)
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+
+
+@router.post('/api/assistant/reviews/{token}')
+def quality_confirm(token: str, data: dict):
+    from ... import assistant_review
+    try:
+        return assistant_review.act(token,data)
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+
+
+@router.get('/api/assistant/desk')
+def desk_overview():
+    from ... import assistant_desk
+    return assistant_desk.overview()
+
+
+@router.post('/api/assistant/desk')
+def desk_propose(data: dict):
+    from ... import assistant_desk
+    try:
+        return assistant_desk.proposal(data)
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+
+
+@router.post('/api/assistant/desk/{token}')
+def desk_confirm(token: str,data: dict):
+    from ... import assistant_desk
+    try:
+        value,result=assistant_desk.confirm(token,data)
+        if isinstance(value,bytes):
+            return Response(value,media_type='application/zip',headers={'X-Draft':str(result.get('draft',''))})
+        return value
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc

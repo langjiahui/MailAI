@@ -146,11 +146,12 @@ def _spawn_next_recurring_todos(c, ids: list[int], status: str, now: datetime) -
     ]
 
 
-def set_todo_status(todo_id: int, status: str):
+def set_todo_status(todo_id: int, status: str, *, connection=None):
     now = datetime.now()
     completed_at = now.isoformat(timespec="seconds") if status == "done" else None
-    with conn() as c:
-        c.execute('BEGIN IMMEDIATE')
+    with (nullcontext(connection) if connection is not None else conn()) as c:
+        if connection is None:
+            c.execute('BEGIN IMMEDIATE')
         _reward_completed(c, [todo_id], status)
         spawned = _spawn_next_recurring_todos(c, [todo_id], status, now)
         c.execute(

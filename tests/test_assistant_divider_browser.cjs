@@ -122,7 +122,15 @@ async function run(engine){
   });
   await settle();
   assert(await p.locator('body.assistant-home').count());
-  const toggle=async id=>{await p.locator('#assistant-'+id).click();await settle();};
+  const toggle=async id=>{
+    const direct=p.locator('#assistant-'+id);
+    if(await direct.isVisible())await direct.click();
+    else{
+      await p.locator('#assistant-overflow').click();
+      await p.locator('#assistant-overflow-list button').filter({hasText:await direct.getAttribute('title')}).click();
+    }
+    await settle();
+  };
   const composerWidth=async()=> (await panel.locator('.assistant-composer').boundingBox()).width;
   const normal=await composerWidth();
   for(const [view,selector] of [['briefing','#secretary-content'],['tasks','.task-lib-body'],['skills','.skill-body'],['outcomes','.result-body'],['chat','.assistant-welcome']]){
@@ -249,8 +257,8 @@ async function run(engine){
   await p.evaluate(()=>setI18nLanguage('en'));assert.match(await handle.getAttribute('aria-label'),/Resize/);assert.match(await handle.getAttribute('aria-valuetext'),/pixels/);
   await p.setViewportSize({width:390,height:800});await settle();assert.equal(await handle.isVisible(),false);
   await p.setViewportSize({width:1440,height:1000});await settle();await handle.waitFor();
-  await p.locator('#assistant-float').click();await settle();assert.equal(await handle.isVisible(),false);
-  await p.locator('#assistant-float').click();await handle.waitFor();await geometry();
+  await toggle('float');await settle();assert.equal(await handle.isVisible(),false);
+  await toggle('float');await handle.waitFor();await geometry();
   await p.evaluate(()=>{setI18nLanguage(I18N_DEFAULT_LANG);applyTheme('dark');});
   await p.screenshot({path:`build/assistant-divider-${engine.name()}.png`});
   await p.evaluate(()=>closeAssistant());await settle();assert.equal(await handle.isVisible(),false);

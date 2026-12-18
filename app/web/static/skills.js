@@ -79,7 +79,7 @@
   const switchFor=s=>`<button type="button" role="switch" class="skill-switch" aria-checked="${s.enabled}" aria-label="${esc(skillText(s,'title'))}" data-skill="toggle" data-value="${esc(s.name)}"><span></span></button>`;
   const accountFoot=()=>`<div class="skill-scope">${icon('mail')}<span>${esc(activeMailAccount()?.user)}</span><small>${esc(mailaiText('仅当前邮箱'))}</small></div>`;
   const subtitle=s=>s.base==='native'?'v'+s.version+' · '+mailaiText('核对走访和出差，生成 Excel 和 PPT'):skillText(s,'description')||s.keyword||labels()[s.base];
-  const canSchedule = s => s.base==='native' || !['workiq','instruction'].includes(s.base);
+  const canSchedule = s => s.base!=='workiq' && s.runtime?.model!=='none';
   const reviewChanged=s=>s.review_target && s.review_target!==s.review_candidate;
   const badges = s => {
     const c=s.compatibility;
@@ -101,7 +101,7 @@
     return `<span class="skill-cap-tags">${list.join('')}</span>`;
   };
   function row(s,i){
-    const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small>${badges(s)}</span>`;
+    const title=`${tile(s)}<span><b>${esc(skillText(s,'title'))}</b><small>${esc(subtitle(s))}</small>${badges(s)}${s.github?'<small data-remote></small>':''}</span>`;
     const update=hasUpdate(s,curated(s.name));
     const fileUpdate=update?mailaiText('从文件更新'):mailaiText('更新技能');
     return `<div class="skill-row">
@@ -109,6 +109,7 @@
       <div class="skill-more">
         <button type="button" data-skill="menu" aria-expanded="false" aria-controls="skill-menu-${i}" aria-label="${esc(mailaiText('更多操作')+' · '+skillText(s,'title'))}">${icon('more')}</button>
         <div class="skill-menu" id="skill-menu-${i}" hidden>
+          ${s.github?button('remote',mailaiText('检查 GitHub 更新'),s.name):''}
           ${update?button('curated-update',mailaiText('更新技能'),s.name):''}
           ${s.base==='workiq'?button('manage',mailaiText('技能详情'),s.name):button('update',fileUpdate,s.name)}
           ${['workiq','native'].includes(s.base)?'':button('update-folder',mailaiText('从文件夹更新'),s.name)}
@@ -168,6 +169,8 @@
     return `${caption(s,installed)}${local?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">microsoft/work-iq ${icon('arrow')}</a><a href="/static/assets/workiq/LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT</a></div>
       <small>${esc(mailaiText('仅使用本机收件箱，不连接 Outlook 日历或 Teams。'))}</small>`:s.community&&s.source?`<div class="skill-origin"><a href="${esc(s.source)}" target="_blank" rel="noopener noreferrer">anthropics/skills ${icon('arrow')}</a><span>${esc(s.license||'Apache-2.0')}</span></div>`:''}${example}
       <div class="skill-properties">
+      ${s.github?fact('GitHub',s.github.url+' · /'+s.github.directory):''}
+      ${s.github?.instructions_only?`<p class="skill-note">${esc(mailaiText('仅导入 SKILL.md，不包含脚本、依赖声明和配套资料'))}</p>`:''}
       ${compatibility(s,fact)}
       <div><h3>${esc(mailaiText('数据与权限'))}</h3>
       ${fact(mailaiText('读取范围'),s.compatibility?.local_entry&&s.compatibility.model==='none'?(s.runtime.input==='selected'?mailaiText('仅读取所选邮件'):mailaiText('仅本次问题')):general?mailaiText('当前范围的邮件与附件，按要求查询联系人、日程和待办'):local?skillText(s,'scope'):native?mailaiText('当前邮箱的原信和补充表格'):clean?mailaiText('当前邮箱的未读通知'):mailaiText('当前邮箱匹配的邮件节选'))}
@@ -244,7 +247,9 @@
         ${icon('plus')}${esc(mailaiText('导入技能'))}${icon('down')}
       </button>
       <div class="skill-menu" id="skill-import-options" hidden>
+        ${action('zip',icon('folder')+esc(mailaiText('直接导入 ZIP')))}
         ${action('import',icon('instruction')+esc(mailaiText('从文件导入')))}
+        ${action('github',icon('discover')+esc(mailaiText('从 GitHub 导入')))}
         ${action('folder',icon('folder')+esc(mailaiText('从文件夹导入')))}
       </div>
     </div>`;
@@ -252,7 +257,43 @@
     shell('',list.length
       ? `<div class="skill-tools"><h2>${esc(mailaiText('我的技能'))}</h2>${explore}${add}</div><div class="skill-list">${list.map(row).join('')}</div>`
       : `<div class="skill-tools skill-empty"><h2>${esc(mailaiText('发现技能'))}</h2>${add}</div>${suggestions()}`,false);
-    panel.querySelector('[data-skill=import]').title=mailaiText('选择或拖入 SKILL.md、JSON 或 ZIP，最大 8 MB。');
+    panel.querySelector('[data-skill=import]').title=mailaiText('选择或拖入 SKILL.md、JSON 或 ZIP。ZIP 最大 24 MB，单个技能最大 8 MB。');
+  }
+  async function checkSources(items){
+    for(const s of items){
+      if(items!==list)return;
+      if(!s.github?.auto)continue;
+      const label=Array.from(panel.querySelectorAll('[data-skill=manage]')).find(b=>b.dataset.value===s.name)?.querySelector('[data-remote]');
+      if(!label)return;
+      label.textContent=mailaiText('正在检查更新…');
+      try{
+        const info=await request('/github',s.github);
+        label.textContent=info.name!==s.name?mailaiText('技能标识已变化'):info.digest===s.digest?
+          mailaiText('已是最新内容'):mailaiText('有新内容，点击查看')+' · v'+info.version;
+      }catch{label.textContent=mailaiText('检查失败，可手动重试');}
+    }
+  }
+  function zipQuery(payload){
+    return 'directory='+encodeURIComponent(payload.directory)+'&instructions_only='+Boolean(payload.instructionsOnly);
+  }
+  async function inspectSource(payload,target){
+    const status=document.createElement('p');
+    status.className='skill-note';
+    status.setAttribute('role','status');
+    status.textContent=mailaiText('正在读取技能包…');
+    panel.querySelector('.skill-body').prepend(status);
+    const info=await (payload.github?request('/github',payload.github):
+      request('/import?'+zipQuery(payload),payload.file)).finally(()=>status.remove());
+    if(info.choices)return chooseDirectory(info.choices,payload,target);
+    if(target&&info.name!==target.name)throw Error(mailaiText('技能标识已变化'));
+    const old=list.find(s=>s.name===info.name);
+    if(old?.digest===info.digest)throw Error(mailaiText('已是最新内容'));
+    confirmInstall(info,old,info.github?{github:info.github}:payload);
+  }
+  function chooseDirectory(choices,payload,target){
+    pending={choices,payload,target};
+    const option=payload.file?`<label class="skill-check"><input type="checkbox" data-doc-only>${esc(mailaiText('仅导入 SKILL.md，不包含脚本、依赖声明和配套资料'))}</label>`:'';
+    shell(mailaiText('选择技能目录'),`${option}<div class="skill-list">${choices.map((path,i)=>button('directory',path||'/',i)).join('')}</div>`);
   }
   async function home(){
     const t=ticket;
@@ -262,10 +303,13 @@
     current=pending=selected=null;
     history=[];
     library();
+    void checkSources(list);
   }
   function manage(s,back='home'){
     current=s;
     const footerActions = [
+      s.github ? button('auto',s.github.auto?mailaiText('关闭自动检查'):mailaiText('开启自动检查'),s.name) : '',
+      s.github ? button('remote',mailaiText('检查 GitHub 更新'),s.name) : '',
       s.enabled && canSchedule(s) ? button('watch', mailaiText('创建持续 / 定时任务'), s.name, true) : '',
       s.base==='native' ? button('records', mailaiText('使用记录')) : '',
     ].filter(Boolean).join('');
@@ -309,13 +353,16 @@
     if(!files.length)return;
     if(!folder&&files.length!==1)throw Error(mailaiText('请一次导入一个技能文件'));
     const entries=Array.from(files).filter(f=>!folder||f.name!=='.DS_Store');
-    if(entries.reduce((sum,f)=>sum+f.size,0)>8*1024*1024)throw Error(mailaiText('技能包不能超过 8 MB'));
+    const zip=!folder&&/\.zip$/i.test(files[0].name);
+    if(entries.reduce((sum,f)=>sum+f.size,0)>(zip?24:8)*1024*1024)
+      throw Error(zip?mailaiText('ZIP 文件不能超过 24 MB'):mailaiText('技能包不能超过 8 MB'));
     if(entries.length>160)throw Error(mailaiText('技能包格式无效，请检查名称、版本及文件内容'));
     const file=folder?await Promise.all(entries.sort((a,b)=>a.webkitRelativePath<b.webkitRelativePath?-1:1).map(async f=>({
       path:f.webkitRelativePath.split('/').slice(1).join('/'),content:await encodeFile(f)
     }))):files[0];
     if(!valid(t))return;
     const info=await request(folder?'/import?folder=true':'/import',file);
+    if(info.choices)return chooseDirectory(info.choices,{file},target);
     if(target&&target.name!==info.name)throw Error(mailaiText('文件中的技能标识不匹配，请选择同一技能的新版本'));
     const old=list.find(s=>s.name===info.name);
     if(old?.digest===info.digest)throw Error(mailaiText('已经安装相同内容的技能'));
@@ -326,6 +373,8 @@
     const blocked=Boolean(old&&!payload.restore&&info.compatibility?.missing.length);
     shell(payload.restore?mailaiText('回退到上一版'):old?mailaiText('更新技能'):mailaiText('确认导入'),`${details(info,false,Boolean(old),payload.restore)}
       ${old?`<p class="skill-note">${esc(skillText(old,'title'))} · v${esc(old.version)} → v${esc(info.version)}<br>${esc(mailaiText('更新会保留启用状态，停止当前分析并暂停关联任务。'))}${changes(info,old)}</p>`:''}
+      ${payload.instructionsOnly?`<p class="skill-note">${esc(mailaiText('仅导入 SKILL.md，不包含脚本、依赖声明和配套资料'))}</p>`:''}
+      ${payload.github?`<label class="skill-note"><input type="checkbox" data-auto ${payload.github.auto?'checked':''}> ${esc(mailaiText('打开技能库时自动访问 GitHub 检查更新，安装前仍需确认'))}</label>`:''}
       ${blocked?`<p class="skill-note">${esc(mailaiText('依赖不完整，已保留原版。请补齐后重新导入。'))}</p>`:''}
       <footer>${button(back,mailaiText('取消'))}${blocked?'':button('install',payload.restore?mailaiText('确认回退'):old?mailaiText('确认更新'):mailaiText('导入并启用'),'',true)}</footer>`,back);
   }
@@ -418,21 +467,51 @@
         el.focus({preventScroll:true});
         menu.hidden=false;
         el.setAttribute('aria-expanded','true');
-        const bottom=panel.getBoundingClientRect().bottom;
-        menu.classList.toggle('above',el.getBoundingClientRect().bottom+menu.offsetHeight+6>bottom);
+        for(const item of menu.querySelectorAll('button')){
+          if(!item.querySelector('svg'))item.prepend(mailaiMenuIcon(item.dataset.skill));
+        }
+        if(menu.showPopover){
+          menu.popover='manual';menu.classList.add('mailai-action-popup');
+          menu.showPopover();placeMailaiPopup(menu,el);
+        }else{
+          const bottom=panel.getBoundingClientRect().bottom;
+          menu.classList.toggle('above',el.getBoundingClientRect().bottom+menu.offsetHeight+6>bottom);
+        }
       }
       return;
     }
     hideMenu();
-    if(['import','folder','update','update-folder'].includes(a)){
+    if(['zip','import','folder','update','update-folder'].includes(a)){
       const file=document.createElement('input'),t=ticket;
       const target=v?list.find(s=>s.name===v):null;
       const folder=a==='folder'||a==='update-folder';
-      file.type='file';if(folder)file.webkitdirectory=true;else file.accept='.zip,.json,.md';
+      file.type='file';if(folder)file.webkitdirectory=true;else file.accept=a==='zip'?'.zip':'.zip,.json,.md';
       file.onchange=()=>{if(valid(t))run(()=>preview(file.files,target,folder));};
       file.click();return;
     }
     run(async t=>{
+      if(a==='github'){
+        shell(mailaiText('从 GitHub 导入'),`<label class="skill-github">${esc(mailaiText('公开仓库、技能目录或 SKILL.md 链接'))}
+          <input type="url" maxlength="1024" placeholder="https://github.com/owner/repo/tree/main/skills/example"></label>
+          <label class="skill-check"><input type="checkbox" data-doc-only>${esc(mailaiText('仅导入 SKILL.md，不包含脚本、依赖声明和配套资料'))}</label>
+          <footer>${button('fetch',mailaiText('读取并预览'),'',true)}</footer>`);
+        return panel.querySelector('input').focus();
+      }
+      if(a==='fetch')return inspectSource({github:{url:panel.querySelector('[type=url]').value.trim(),instructions_only:panel.querySelector('[data-doc-only]').checked}});
+      if(a==='auto'){
+        const s=list.find(item=>item.name===v);
+        await request('/manage/'+encodeURIComponent(v),{action:s.github.auto?'stop_check':'auto_check',digest:s.digest});
+        s.github.auto=!s.github.auto;
+        return manage(s);
+      }
+      if(a==='remote'){
+        const s=list.find(item=>item.name===v);
+        return inspectSource({github:{...s.github,refresh:true}},s);
+      }
+      if(a==='directory'){
+        const {choices,payload,target}=pending,directory=choices[Number(v)];
+        return inspectSource(payload.github?{github:{...payload.github,directory}}:{...payload,directory,instructionsOnly:panel.querySelector('[data-doc-only]').checked},target);
+      }
       if(a==='home')return home();
       if(a==='refresh'){await home();if(list.length)discover();return;}
       if(a==='discover')return list.length?discover():library();
@@ -462,7 +541,7 @@
       if(a==='watch'){
         const s=current;
         if(!s)return;
-        return window.mailaiWatches?.open('new',{skill:s.base==='native'?'weekly':s.base,keyword:s.keyword||'',recipe:s.name,recipe_digest:s.digest,recipe_title:s.title});
+        return window.mailaiWatches?.open('new',{instruction_only:s.base==='instruction',skill:['native','instruction'].includes(s.base)?'weekly':s.base,keyword:s.keyword||'',recipe:s.name,recipe_digest:s.digest,recipe_title:s.title});
       }
       if(a==='manage')return manage(list.find(s=>s.name===v),el.closest('.skill-curated')?'discover':'home');
       if(a==='toggle'||a==='pauseLinked')return toggle(list.find(s=>s.name===v),a==='pauseLinked');
@@ -502,13 +581,16 @@
       if(a==='install'){
         const {source,info,previous,folder,file}=pending;
         const allow=Boolean(panel.querySelector('[data-skill-allow-scripts]')?.checked);
-        if(pending.restore){
+        if(pending.github){
+          await request('/github',{...pending.github,digest:info.digest,previous,allow_scripts:allow,
+            auto:panel.querySelector('[data-auto]').checked});
+        }else if(pending.restore){
           await request('/restore/'+encodeURIComponent(info.name)+'?preview=false',{digest:info.digest,previous});
         }else if(source){
           await request((source.community?'/community/':'/catalog/')+encodeURIComponent(info.name),
             {digest:info.digest,previous,allow_scripts:allow});
         }else{
-          await request('/import?digest='+info.digest+'&previous='+previous+(folder?'&folder=true':'')+(allow?'&allow_scripts=true':''),file);
+          await request('/import?digest='+info.digest+'&previous='+previous+(pending.directory!=null?'&'+zipQuery(pending):'')+(folder?'&folder=true':'')+(allow?'&allow_scripts=true':''),file);
         }
         window.mailaiSkillPicker?.disabled(pending.info.name);
         window.reloadSecretaryWatches?.();return home();
@@ -542,7 +624,9 @@
   function hideMenu(){
     const trigger=panel.querySelector('.skill-more > [aria-expanded=true]');
     if(trigger){
-      trigger.nextElementSibling.hidden=true;
+      const menu=trigger.nextElementSibling;
+      if(menu.showPopover&&menu.matches(':popover-open'))menu.hidePopover();
+      menu.hidden=true;
       trigger.setAttribute('aria-expanded','false');
     }
     return trigger;
@@ -554,7 +638,26 @@
     const more=e.target.closest('.skill-more');
     if(more&&e.relatedTarget&&!more.contains(e.relatedTarget))hideMenu();
   });
+  function positionOpenMenu(event){
+    if(event.target.closest?.('.skill-menu'))return;
+    const trigger=panel.querySelector('.skill-more > [aria-expanded=true]');
+    if(!trigger)return;
+    const anchor=trigger.getBoundingClientRect(),bounds=panel.getBoundingClientRect();
+    if(!anchor.width||anchor.bottom<=bounds.top||anchor.top>=bounds.bottom){hideMenu();return;}
+    const menu=trigger.nextElementSibling;
+    if(menu.showPopover&&menu.matches(':popover-open'))placeMailaiPopup(menu,trigger);
+  }
+  window.addEventListener('resize',positionOpenMenu);
+  panel.addEventListener('scroll',positionOpenMenu,true);
   panel.addEventListener('keydown',e=>{
+    if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+      const items=[...(e.target.closest('.skill-more')?.querySelectorAll('.skill-menu:not([hidden]) button:enabled')||[])];
+      if(!items.length)return;
+      const i=items.indexOf(e.target);
+      e.preventDefault();e.stopPropagation();
+      items[e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowUp'?(i<=0?items.length-1:i-1):(i+1)%items.length].focus();
+      return;
+    }
     if(e.key!=='Escape')return;
     const trigger=hideMenu();
     if(trigger){e.stopPropagation();trigger.focus();}
@@ -622,6 +725,7 @@
       const runApprove=async always=>{
         if(!alive())return;
         actions.querySelectorAll('button').forEach(b=>b.disabled=true);
+        globalThis.turnAction?.(card,'executing');
         logBox.hidden=false;
         logBox.textContent=mailaiText('正在隔离目录运行脚本…');
         try{
@@ -647,7 +751,9 @@
               else if(ev.type==='error'){throw Error(ev.detail||mailaiText('运行失败'));}
             }
           }
+          if(!finalRes)throw Error(mailaiText('运行失败'));
           if(finalRes){
+            globalThis.turnAction?.(card,finalRes.ok?'applied':'failed');
             if(finalRes.log)logBox.textContent=finalRes.log;
             actions.innerHTML=`<span class="skill-approval-status">${esc(finalRes.ok?mailaiText('已运行完成'):mailaiText('脚本退出异常'))}</span>`;
             if(finalRes.outputs?.length){
@@ -662,6 +768,7 @@
             }
           }
         }catch(e){
+          globalThis.turnAction?.(card,'failed',e.message);
           actions.innerHTML=`<span class="skill-approval-status is-err">${esc(e.message||mailaiText('运行失败'))}</span>`;
         }
       };
@@ -669,7 +776,16 @@
       if(!art.local)actions.querySelector('[data-approve="always"]').onclick=()=>runApprove(true);
       actions.querySelector('[data-approve="deny"]').onclick=async()=>{
         actions.querySelectorAll('button').forEach(b=>b.disabled=true);
-        await fetch(url+'/approvals/'+encodeURIComponent(art.id)+'/deny',{method:'POST',headers:{'X-MailAI-Account':accountId}}).catch(()=>{});
+        if(!alive())return;
+        globalThis.turnAction?.(card,'executing');
+        const response=await fetch(url+'/approvals/'+encodeURIComponent(art.id)+'/deny',{method:'POST',headers:{'X-MailAI-Account':accountId}}).catch(()=>null);
+        if(!response?.ok){
+          globalThis.turnAction?.(card,'failed');
+          actions.querySelectorAll('button').forEach(b=>b.disabled=false);
+          toast(mailaiText('操作执行失败，请稍后重试。'),'error');
+          return;
+        }
+        globalThis.turnAction?.(card,'cancelled');
         actions.innerHTML=`<span class="skill-approval-status">${esc(mailaiText('已拒绝运行'))}</span>`;
       };
       return;

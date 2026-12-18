@@ -39,7 +39,10 @@ def main():
     actions.add_argument("--generate", action="store_true")
     actions.add_argument("--sign", type=Path)
     cli.add_argument("--output", type=Path, required=True)
+    cli.add_argument("--official", action="store_true", help="Require the embedded MailAI publisher key")
     args = cli.parse_args()
+    if args.official and args.generate:
+        cli.error("--official requires --sign")
     if args.generate:
         key = Ed25519PrivateKey.generate()
         with os.fdopen(os.open(args.key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
@@ -47,7 +50,11 @@ def main():
         data = key.public_key().public_bytes_raw().hex().encode() + b"\n"
     else:
         key = Ed25519PrivateKey.from_private_bytes(args.key.read_bytes())
+        if args.official and key.public_key().public_bytes_raw().hex() != trust.BUILTIN_KEY:
+            cli.error("Signing key does not match the MailAI publisher")
         data = signed_package(args.sign.read_bytes(), key)
+        if args.official and skills.inspect_package(data).get("provenance") != "signed":
+            cli.error("Could not verify the signed package")
     with args.output.open("xb") as out:
         out.write(data)
 

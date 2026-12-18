@@ -134,7 +134,7 @@ const assert=require('node:assert/strict');
  const request=await ask;
  assert.deepEqual(request.postDataJSON().email_ids,[message.id]);
  assert.equal(request.headers()['x-mailai-account'],message.account);
- await page.locator('#assistant-retry').waitFor({state:'visible'});
+ await page.locator('.turn-retry').waitFor({state:'visible'});
  await readingTip.waitFor({state:'hidden'});
  await page.evaluate(()=>closeAssistant());
  await readingTip.waitFor({state:'visible'});

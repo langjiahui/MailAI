@@ -181,7 +181,7 @@ def _documents(files):
             if len(scripts) >= 60 or len(content) > 2 * 1024 * 1024:
                 raise ValueError(INVALID)
             scripts.append(key)
-        elif suffix in SCRIPT_EXTS or key.startswith("scripts/"):
+        elif suffix in SCRIPT_EXTS or (key.startswith("scripts/") and suffix not in TEXT_EXTS | {".toml", ".xml", ".xsd"}):
             raise ValueError(UNSUPPORTED)
         elif (
             key.startswith(("references/", "assets/"))
@@ -409,7 +409,7 @@ def previous_versions():
 
 def restore(name, current, digest, *, preview=False):
     with db.conn(notify=False) as c:
-        check(c, name, current, enabled=False)
+        source = check(c, name, current, enabled=False).get("github")
         row = c.execute("SELECT package FROM skill_previous WHERE name=? AND digest=?", (name, digest)).fetchone()
     if not row:
         raise ValueError(STALE)
@@ -419,11 +419,13 @@ def restore(name, current, digest, *, preview=False):
         raise ValueError(INVALID)
     if preview:
         return info
-    return install(raw, digest, current, restoring=True)
+    return install(raw, digest, current, restoring=True, github=source)
 
 
-def install(raw, digest, previous, *, allow_scripts=False, catalog_base=None, restoring=False):
+def install(raw, digest, previous, *, allow_scripts=False, catalog_base=None, restoring=False, github=None):
     manifest = inspect_package(raw)
+    if github and manifest["base"] == "instruction":
+        manifest["github"] = github
     if manifest.get("scripts") and allow_scripts and manifest.get("runtime", {}).get("model") != "none":
         manifest["allow_scripts"] = True
     name = manifest["name"]
@@ -470,6 +472,11 @@ def manage(name, digest, action, review_candidate=None):
             c.execute("DELETE FROM agent_skills WHERE name=?", (name,))
         elif action in ("disable", "enable"):
             c.execute("UPDATE agent_skills SET enabled=? WHERE name=?", (action == "enable", name))
+        elif action in ("auto_check", "stop_check"):
+            if not manifest.get("github"):
+                raise ValueError(INVALID)
+            manifest["github"]["auto"] = action == "auto_check"
+            c.execute("UPDATE agent_skills SET manifest=? WHERE name=?", (json.dumps(manifest), name))
         elif action in ("allow_review", "revoke_review"):
             from . import weekly_review
             if name != WEEKLY or not supports_review(digest, manifest):
@@ -509,6 +516,12 @@ def recipe(c, spec):
         if spec["recipe"] != WEEKLY or manifest["base"] != "native" or (
                 spec["recipe_digest"] not in WEEKLY_RELEASES and not supports_review(spec["recipe_digest"], manifest)):
             raise ValueError(STALE)
+        return manifest
+    if manifest["base"] == "instruction":
+        if (spec["skill"] != "weekly" or not spec.get("keyword")
+                or (spec.get("schedule") or {}).get("mode") != "ai"
+                or manifest.get("runtime", {}).get("model") == "none"):
+            raise ValueError("通用技能需要指定主题并确认定时 AI 报告，仅使用指令，不执行脚本")
         return manifest
     if manifest["base"] != spec["skill"] or manifest["base"] not in BASES:
         raise ValueError(STALE)

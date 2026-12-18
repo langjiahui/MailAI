@@ -3,7 +3,7 @@ async function loadAssistantConversation(id, targetMessage=null) {
   window.mailaiSkillPicker?.dismiss(); assistantLastSkill=null; assistantLastTask=null;
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
   assistantSearchMode = false;
-  assistantController?.abort(); assistantController = null;
+  window.mailaiRuns?.leave(); assistantController?.abort(); assistantController = null; window.mailaiLifecycle?.reset();
   assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
   setAssistantState(assistantNotificationState(assistantAlerts));
   document.getElementById('assistant-send').disabled = false;
@@ -25,22 +25,30 @@ async function loadAssistantConversation(id, targetMessage=null) {
   window.mailaiAssistantScroll?.follow();
   (data.messages || []).forEach(message => {
     const element = appendAssistantMessage(message.role, message.content, message.sources || []);
+    if (message.id) element.dataset.messageId=message.id;
     if (message.created_at) element.dataset.turnAt = message.created_at;
     if(message.id===targetMessage)target=element;
     if (message.tool_steps?.length) {
       message.tool_steps.forEach(step => updateHarnessToolStep(element, step));
       const box = element.querySelector('.assistant-harness-steps');
-      if (box) box.open = false;
+      if (box) {
+        box.open = false;
+        box.dataset.running = 'false';
+        box.querySelector('.assistant-harness-summary').textContent = [box.dataset.skills, turnFlowText('history')].filter(Boolean).join(' · ');
+        turnActivitySummary(box);
+      }
     }
+    if (message.mail_plan) window.mailaiLifecycle?.restore(element.querySelector('.assistant-bubble'),owner,message.mail_plan);
     if (message.artifacts?.length) message.artifacts.forEach(art => renderHarnessArtifact(element, art));
-    if (message.suggested_actions?.length) decorateAssistantBotTurn(element, message.content, message.suggested_actions);
     if (message.search) window.mailaiAssistantSearch?.restore(element,message.search,message.sources || []);
+    if (message.role==='assistant' && (message.tool_steps?.length||message.artifacts?.length||message.suggested_actions?.length))
+      decorateAssistantBotTurn(element, message.content, message.suggested_actions);
     if (message.images?.length) window.assistantImages?.showSent(element, message.images);
     if(message.artifacts?.some(a=>a.kind==='skill_chat'&&a.run_id)){
       if(assistantHistory.at(-1)?.role==='user')assistantHistory.pop();
     }else assistantHistory.push({role:message.role, content:message.content});
   });
-  if (!data.messages?.length) resetAssistantConversation();
+  if (!data.messages?.length && !data.branches?.length) resetAssistantConversation();
   const selected=data.messages?.find(m=>m.id===targetMessage)?.artifacts?.find(a=>a.kind==='skill_report');
   const card=selected||data.messages?.flatMap(m=>m.artifacts||[]).reverse().find(a=>a.kind==='skill_report'||a.kind==='skill_chat');
   const ids=card?.kind==='skill_report'?(card.scope||card.ids):null;
@@ -73,6 +81,9 @@ async function loadAssistantConversation(id, targetMessage=null) {
     assistantScopeKey=JSON.stringify([activeMailAccount()?.id,'selected',assistantPinnedScope,false]);
     updateAssistantScopeControl();
   }
+  window.mailaiReading?.digestLink();
+  window.mailaiRuns?.versions(data.branches||[]);
+  window.mailaiRuns?.focus(Number(id),targetMessage);
   if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
   assistantAlertContextIds = selected?[]:data.alert_email_ids || [];
   reconcileAssistantRiskAnalysis(data.pending_alert_ids);
@@ -111,6 +122,7 @@ function renderAssistantHistoryList(query = '') {
   for (const item of filtered) groups[historyTimeBucket(item.updated_at)].push(item);
   const renderRow = item => {
     const active = item.id === assistantConversationId;
+    const runStatus = window.mailaiRuns?.status(item.id);
     const badge = item.has_report
       ? `<em class="assistant-history-tag is-report">${esc(mailaiText('报告'))}</em>`
       : item.has_mail
@@ -119,7 +131,7 @@ function renderAssistantHistoryList(query = '') {
     return `<div class="assistant-history-row ${active ? 'active' : ''}">
       <button type="button" class="assistant-history-item ${active ? 'active' : ''}" data-conversation-id="${item.id}">
         <span class="assistant-history-item-title">${esc(item.title)}</span>
-        <small class="assistant-history-item-meta"><span>${fmtDate(item.updated_at)} · ${item.message_count} ${esc(mailaiText('条消息'))}</span>${badge}</small>
+        <small class="assistant-history-item-meta"><span title="${esc(item.updated_at)}">${esc(fmtDate(item.updated_at))} · ${item.message_count} ${esc(mailaiText('条消息'))}</span>${badge}</small>${runStatus?`<small class="run-history">${esc(runStatus)}</small>`:''}
       </button>
       <button type="button" class="assistant-history-delete" data-history-delete="${item.id}" aria-label="${esc(mailaiText('删除历史对话'))}" title="${esc(mailaiText('删除对话'))}">×</button>
     </div>`;
@@ -138,6 +150,7 @@ document.getElementById('assistant-history-list')?.addEventListener('click', asy
   event.stopPropagation();
   const id = Number(del.dataset.historyDelete);
   if (!id) return;
+  if (window.mailaiRuns?.blocked(id)) return toast(mailaiT('runs.busy')||MAILAI_UI_COPY['runs.busy'][0],'warn');
   if (del.dataset.armed !== '1') {
     del.dataset.armed = '1';
     del.textContent = mailaiText('确认');
@@ -154,6 +167,7 @@ document.getElementById('assistant-history-list')?.addEventListener('click', asy
   del.disabled = true;
   try {
     await api(`/api/assistant/conversations/${id}`, {method: 'DELETE'});
+    window.mailaiRuns?.forget(id);
     assistantHistoryItems = assistantHistoryItems.filter(item => item.id !== id);
     if (assistantConversationId === id) resetAssistantConversation({focus: false});
     renderAssistantHistoryList(document.getElementById('assistant-history-search')?.value || '');

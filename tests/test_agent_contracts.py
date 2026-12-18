@@ -196,7 +196,7 @@ def check_instruction(temp, a, b):
         events = asyncio.run(collect(restricted))
         extract.assert_not_called()
         assert "writing_context" not in str(model.call_args.args)
-        assert any(e["type"] == "tool_step" and e["step"]["detail"] == "Excluded attachment" for e in events)
+        assert any(e["type"] == "tool_step" and e["step"]["detail"] == "附件未包含在本次范围内，请重新选择附件" for e in events)
     with patch.object(client, "chat_json", return_value={"ids": [0, 99]}):
         assert not instruction.choose(question, [doc])
     assert "instructions" not in skills.listing(summaries=True)[0]

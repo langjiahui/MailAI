@@ -37,6 +37,14 @@ def main():
             with patch.object(mail_analysis, 'start_account_thread') as start_thread:
                 assert mail_analysis.start(eid)['state'] == 'complete'
                 start_thread.assert_not_called()
+            # Only a confirmed request forces another scan of a completed mail.
+            with db.conn() as c:
+                c.execute("UPDATE emails SET feedback='fn', review_source='feedback_adjust', verdict='phishing' WHERE id=?", (eid,))
+            with patch.object(mail_analysis, 'start_account_thread', side_effect=lambda work, **kw: work()):
+                mail_analysis.start(eid, force=True, actor='assistant_confirmed')
+            assert mail_analysis.status(eid)['state'] == 'complete'
+            assert db.get_email(eid)['verdict'] == 'phishing'
+            assert any(item['actor'] == 'assistant_confirmed' for item in db.list_audit_logs(eid))
             # Simulate a separate pending message for duplicate-click handling.
             with db.conn() as c:
                 c.execute("UPDATE emails SET verdict='unreviewed' WHERE id=?", (eid,))

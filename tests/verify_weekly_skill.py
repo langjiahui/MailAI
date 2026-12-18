@@ -219,7 +219,9 @@ def main():
                 skills.manage(skills.WEEKLY, digest, "allow_review")
                 reviewed = report(ai_review=True)
                 result = reviewed["result"]
-                assert result["management_reviewed"] and result["review_calls"] == model.call_count == 2
+                # Priority delivery splits intake and visits into two batches.
+                expected_batches = 2 if result["review_progress"].get("priority_total") else 1
+                assert result["management_reviewed"] and result["review_calls"] == model.call_count == expected_batches + 1
                 progress = result["review_progress"]
                 assert progress["checked"] == progress["total"] > 0 and not progress["remaining"]
                 if installed["version"] == "2.8.0":
@@ -247,7 +249,7 @@ def main():
 
                 model.side_effect = corrected
                 retried = report(ai_review=True)["result"]
-                assert len(batches) == 2 and batches[1] == batches[0][-1:]
+                assert len(batches) == expected_batches + 1 and batches[1] == batches[0][-1:]
                 assert retried["review_progress"]["remaining"] == 0 and not retried["management_reviewed"]
                 assert retried["pages"] == run["result"]["pages"]
                 skills.manage(skills.WEEKLY, digest, "revoke_review")

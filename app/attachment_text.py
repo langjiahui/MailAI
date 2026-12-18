@@ -65,6 +65,12 @@ def _worker(output, attachment, _page):
         output.close()
 
 
+class AttachmentReadError(ValueError):
+    def __init__(self, message, name):
+        super().__init__(message)
+        self.name = name
+
+
 def extract_sent(record_id, index):
     """Read a visible local sent file without sharing the synced mail cache namespace."""
     with db.conn() as c:
@@ -75,8 +81,10 @@ def extract_sent(record_id, index):
                 AND (e.status='trash' OR e.pending_action LIKE 'trash%'))
         """, (record_id,)).fetchone()
     attachment = db.get_sent_attachment(record_id, index) if visible else None
-    if not attachment or not 0 < attachment["size"] <= 10 * 1024 * 1024:
-        raise ValueError("附件不存在、为空或超过 10 MB")
+    if not attachment:
+        raise ValueError("附件不存在或已变化")
+    if not 0 < attachment["size"] <= 10 * 1024 * 1024:
+        raise AttachmentReadError("附件为空" if not attachment["size"] else "附件超过 10 MB", attachment["name"])
     return _extract_text(attachment)
 
 
@@ -85,7 +93,7 @@ def _extract_text(attachment):
 
     result = preview_isolated(attachment, worker=_worker)
     if result.get("kind") != "text":
-        raise ValueError(result.get("message") or "文字提取未完成，请稍后重试")
+        raise AttachmentReadError(result.get("message") or "文字提取未完成，请稍后重试", attachment["name"])
     return result
 
 
@@ -98,15 +106,17 @@ def extract_local(email_id, index, *, cache=False):
     ):
         raise ValueError("请先恢复或核对来源邮件")
     path = Path(row.get("raw_path") or "")
-    if not path.is_file() or path.stat().st_size > 40 * 1024 * 1024:
-        raise ValueError("本地原始邮件未就绪或超过 40 MB，请单独处理文件")
+    if not path.is_file():
+        raise ValueError("本地原始邮件未就绪")
+    if path.stat().st_size > 40 * 1024 * 1024:
+        raise ValueError("原始邮件超过 40 MB")
     attachment = parser.extract_attachment(str(path), index)
-    if (
-        not attachment
-        or not attachment.get("payload")
-        or len(attachment["payload"]) > 10 * 1024 * 1024
-    ):
-        raise ValueError("附件不存在、为空或超过 10 MB")
+    if not attachment:
+        raise ValueError("附件不存在或已变化")
+    if not attachment.get("payload"):
+        raise AttachmentReadError("附件为空", attachment.get("name"))
+    if len(attachment["payload"]) > 10 * 1024 * 1024:
+        raise AttachmentReadError("附件超过 10 MB", attachment.get("name"))
     digest = hashlib.sha256(attachment['payload']).hexdigest()
     if cache:
         with db.conn() as c:

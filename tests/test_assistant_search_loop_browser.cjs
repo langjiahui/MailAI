@@ -134,7 +134,7 @@ const {chromium,webkit}=require('playwright');
   await page.evaluate(id=>loadAssistantConversation(id),conv);
   assert(await last().evaluate(n=>n.classList.contains('is-found')),'Completion survives reopening history');
   await last().locator('[data-search-loop-action=resume]').click();
-  await page.waitForFunction(()=>document.querySelector('.assistant-search-result:last-child')&&!document.querySelector('.assistant-search-result.is-found'));
+  await page.waitForFunction(()=>document.querySelector('.assistant-search-result:not(.is-found) [data-search-loop-action=exclude_results]')&&!document.querySelector('.assistant-search-result.is-found'));
   assert.equal(await last().locator('[data-search-loop-source]').count(),20);
   await page.evaluate(()=>setI18nLanguage('en'));
   assert.match(await last().locator('[data-search-loop-action=exclude_results]').innerText(),/Skip these/);

@@ -17,7 +17,7 @@ def status(email_id):
         return dict(task) if task.get('email_id') == email_id else {'email_id': email_id, 'state': 'idle'}
 
 
-def analyze(email_id, progress=None):
+def analyze(email_id, progress=None, *, actor='user'):
     progress = progress or (lambda stage: None)
     progress('rules')
     row = db.get_email(email_id)
@@ -66,31 +66,35 @@ def analyze(email_id, progress=None):
                   llm_reasons=json.dumps(review['reasons'] + review['evidence'] if review else []))
     if analysis:
         fields.update(category=analysis['category'], priority=analysis['priority'], summary=analysis['summary'])
+    if row.get('feedback') in ('fp', 'fn') and row.get('review_source') == 'feedback_adjust':
+        for field in ('verdict', 'review_source', 'llm_phishing'):
+            fields.pop(field)
     progress('saving')
     current_stat = path.stat()
     if (current_stat.st_size, current_stat.st_mtime_ns) != (original_stat.st_size, original_stat.st_mtime_ns):
         raise ValueError('邮件已变化，请刷新后重新分析')
     with db.conn() as c:
         cursor = c.execute('UPDATE emails SET ' + ','.join(name + '=?' for name in fields) +
-                           ' WHERE id=? AND raw_path=? AND message_id IS ?', [*fields.values(), email_id, row['raw_path'], row.get('message_id')])
+                           ' WHERE id=? AND raw_path=? AND message_id IS ? AND feedback IS ?',
+                           [*fields.values(), email_id, row['raw_path'], row.get('message_id'), row.get('feedback')])
         if not cursor.rowcount:
             raise ValueError('邮件已变化，请刷新后重新分析')
-    db.add_audit_log(email_id, 'manual_analysis', actor='user', reason='分析本地原件',
+    db.add_audit_log(email_id, 'manual_analysis', actor=actor, reason='分析本地原件',
                      meta={'verdict': verdict, 'score': score})
     return {'email_id': email_id, 'state': 'complete', 'work_analysis': bool(analysis)}
 
 
-def start(email_id):
+def start(email_id, *, force=False, actor='user', plan_token=None):
     key = config.DB_PATH
     with _lock:
         row = db.get_email(email_id)
         if not row:
             raise ValueError('邮件不存在，请刷新后重试')
-        if row['verdict'] != 'unreviewed':
+        if not force and row['verdict'] != 'unreviewed':
             return {'email_id': email_id, 'state': 'complete', 'work_analysis': bool(row.get('summary'))}
         task = _tasks.get(key, {})
         if task.get('state') == 'running':
-            if task['email_id'] == email_id:
+            if task['email_id'] == email_id and not plan_token:
                 return dict(task)
             raise ValueError('此邮箱正在分析其他邮件，请稍后重试')
         _tasks[key] = {'email_id': email_id, 'state': 'running', 'stage': 'queued'}
@@ -101,11 +105,14 @@ def start(email_id):
 
     def work():
         try:
-            result = analyze(email_id, progress)
+            result = analyze(email_id, progress, actor=actor)
         except Exception as exc:
             result = {'email_id': email_id, 'state': 'failed', 'error': str(exc)}
         with _lock:
             _tasks[key] = result
+        if plan_token:
+            from .assistant_plans import complete_analysis
+            complete_analysis(plan_token,result)
     try:
         start_account_thread(work, name='mail-analysis')
     except Exception:

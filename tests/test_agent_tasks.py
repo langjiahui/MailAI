@@ -142,6 +142,27 @@ def verify_outcome_versions(root):
         assert library.listing(anchor=group["key"])["items"][0]["total"] == 31
         rejected(library.change, old["mid"], "pin")
         rejected(outcomes.preview, old["key"])
+        from app.web.routes.agent_tasks import SaveTableOutcome, save_table_outcome
+        headers = [f"列{i}" for i in range(12)]
+        rows = [[f"行{i}列{j}" for j in range(12)] for i in range(80)]
+        rows[-1][-1] = "末尾 | **原文** " + "字" * 410
+        save_table_outcome(SaveTableOutcome(title="完整汇总表", headers=headers, rows=rows))
+        key = library.listing(keyword="完整汇总表")["items"][0]["key"]
+        table = outcomes.preview(key)["table"]
+        assert table == dict(headers=headers, rows=rows)
+        sheet = load_workbook(io.BytesIO(assistant.api_assistant_export_table(table).body)).active
+        assert sheet["L81"].value == rows[-1][-1]
+        one=save_table_outcome(SaveTableOutcome(title='版本回归',markdown='第一版',ids=[1]))
+        two=save_table_outcome(SaveTableOutcome(markdown='第二版',parent_mid=one['mid']))
+        restored=save_table_outcome(SaveTableOutcome(restore=True,parent_mid=one['mid']))
+        versions=library.listing(anchor='report-'+str(one['mid']))['items']
+        assert [r['mid'] for r in versions]==[restored['mid'],two['mid'],one['mid']]
+        assert versions[0]['delta']=={'added':1,'removed':1}
+        assert 'delta' not in versions[-1]
+        assert outcomes.preview(versions[0]['key'])['text']=='第一版'
+        assert library.details(restored['mid'])['sources'][0]['subject']=='会议纪要'
+        assert outcomes.preview(versions[1]['key'])['text']=='第二版'
+        assert skill_exports.load(restored['mid'])['rows']==skill_exports.load(one['mid'])['rows']
     assert not library.listing()["items"]
 
 

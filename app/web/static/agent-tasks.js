@@ -85,6 +85,8 @@
         </section>`}
         <p class="task-lib-note">${esc(mailaiText('任务仅在本机核对已同步邮件；发送催交与状态变更均需你手动确认。'))}</p>
       </div>`;
+      window.mailaiFollow?.list(host.querySelector('.task-lib-head'),panelOwner,true);
+      window.mailaiCases?.mount(host.querySelector('.task-lib-head'),panelOwner,null,true);
     } catch (err) {
       if (ticket === panelEpoch && panelOwner === activeMailAccount()?.id) {
         host.innerHTML = `<div class="task-lib-body"><p class="task-lib-empty">${esc(mailaiSystemMessage(err.message))}</p><button type="button" class="task-lib-primary" data-task-retry>${esc(mailaiText('重试'))}</button></div>`;
@@ -289,7 +291,7 @@
     if(!editing){
       try{
         const catalog=await api('/api/assistant/skills',{accountId});
-        available=catalog.filter(s=>s.enabled&&(s.name===weeklyName||!['native','workiq','instruction'].includes(s.base)));
+        available=catalog.filter(s=>s.enabled&&(s.name===weeklyName||(!['native','workiq'].includes(s.base)&&s.runtime?.model!=='none')));
       }catch(err){
         if(current()&&ticket===epoch)toast(mailaiSystemMessage(err.message),'warn');
       }
@@ -320,7 +322,7 @@
         <small>${esc(mailaiText('仅在生成 AI 报告时将选中的偏好交给模型。关闭记忆、修改或删除这条偏好后停止使用。'))}</small></label>`:''}
       <footer><button class="watch-primary" type="submit">${esc(editing?mailaiText('保存并重新核对'):mailaiText('开始跟进'))}</button></footer></form>`);
     const form=dialog.querySelector('form'), f=form.elements;
-    if(spec.recipe)f.skill.disabled=true;
+    if(spec.recipe){f.skill.disabled=true;if(f.binding)f.binding.parentElement.hidden=true;}
     if(spec.schedule&&f.binding&&!spec.recipe&&spec.skill!=='unread'){
       const topic=spec.keyword?.toLowerCase();
       const matches=available.filter(s=>s.name!==weeklyName&&topic&&
@@ -333,20 +335,32 @@
       }
     }
     const native=()=>(spec.recipe||f.binding?.value)===weeklyName;
-    const refreshPlan=()=>adjustPlan(form,native());
+    const general=()=>spec.instruction_only||available.some(s=>s.name===(spec.recipe||f.binding?.value)&&s.base==='instruction');
+    const refreshPlan=()=>{
+      const only=Boolean(general());
+      if(only){
+        if(!f.frequency.value)f.frequency.value='-1';
+        f.mode.value='ai';
+      }
+      adjustPlan(form,native());
+      f.frequency.options[0].disabled=native()||only;
+      f.mode.disabled=only;
+      f.skill.parentElement.hidden=only;
+      if(only)form.querySelector('.watch-plan p').textContent+=mailaiText('仅按技能指令分析邮件节选，不执行脚本或调用工具。');
+    };
     f.frequency.onchange=f.mode.onchange=f.keyword.oninput=refreshPlan;
     form.addEventListener('input',event=>{if(event.target!==f.confirmed)f.confirmed.checked=false;});
     function adjust() {
       form.querySelector('.watch-roster').hidden=f.skill.value!=='collection';
       refreshPlan();
-      f.keyword.required=!['weekly','cleanup','unread'].includes(f.skill.value);
+      f.keyword.required=general()||!['weekly','cleanup','unread'].includes(f.skill.value);
     }
     let manual;
     if(f.binding)f.binding.onchange=()=>{
       if(!f.skill.disabled)manual={skill:f.skill.value,keyword:f.keyword.value};
       const selected=available.find(s=>s.name===f.binding.value);
       f.skill.disabled=!!selected;
-      f.skill.value=native()?'weekly':selected?.base||manual.skill;
+      f.skill.value=native()||general()?'weekly':selected?.base||manual.skill;
       f.keyword.value=selected?.keyword??manual.keyword;
       adjust();
     };
@@ -553,6 +567,8 @@
     if(recent){open('compare',{queries:[recent[1]||(/报告|成果/.test(recent[2])?'':recent[2])]});return true;}
     const last=q.match(/^(?:请|帮我)?(?:打开|继续|查看)上次的?(?:[「“"]([^」”"]+)[」”"]|(营销周报|工作周报|项目进展|报价对比|报告|成果))[。！!]?$/u);
     if(last){open('outcomes',{keyword:last[1]||(/报告|成果/.test(last[2])?'':last[2]),latest:true});return true;}
+    if(/(?:持续跟进|帮我跟进)(?:这封|这件|此事|这个合同|$)|帮我盯(?:一下|住|着)/u.test(q))return false;
+    if(/多人协同|各部门.*提交情况|聚合事项|建立事项|行动中心|我的承诺/.test(q))return false;
     const draft=scheduledDraft(q);
     if(draft){open('new',draft);return true;}
     if (/^(?:小邮[，, ]*)?(?:请|帮我)?(?:打开|查看|管理)(?:我的)?持续任务[。！!]?$/u.test(q)) { open(); return true; }

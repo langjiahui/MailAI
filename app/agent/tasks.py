@@ -203,6 +203,7 @@ def create(data):
         _check_preference(c, spec)
         if template:
             spec["recipe_title"] = template["title"]
+            spec["instruction_only"] = template["base"] == "instruction"
         c.execute(
             """INSERT INTO agent_tasks(id,state,revision,spec,result,history,updated_at)
                      VALUES(?,'active',1,?,'{}','[]',?)""",
@@ -225,7 +226,7 @@ def change(key, revision, action, *, data=None, email_id=None):
         return refresh(key, force=action == "refresh")
     if action == "edit" and state in ("paused", "active"):
         updated = _spec(dict(data, recipe=spec.get("recipe", ""), recipe_digest=spec.get("recipe_digest", "")))
-        for field in ("recipe", "recipe_digest", "recipe_title"):
+        for field in ("recipe", "recipe_digest", "recipe_title", "instruction_only"):
             updated[field] = spec.get(field, "")
         updated["excluded"] = spec["excluded"]
         spec = updated

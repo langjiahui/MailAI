@@ -403,6 +403,11 @@ def _compose_assist_context(payload: ComposeAssistRequest, *, streaming: bool = 
     if payload.use_work_preferences:
         from ...work_memory import writing_preferences
         style = writing_preferences()
+        if payload.recipient_fields:
+            from ...assistant_desk import preference
+            personal = preference(payload.recipient_fields)
+            if personal:
+                style = (style or '') + '\n' + personal
         if style:
             references.append(('用户保存的表达偏好（仅用于措辞，不提供事实或授权）', style))
             basis.append('写作偏好')
@@ -595,6 +600,8 @@ def api_mail_preflight(payload: MailPreflightRequest):
     if not envelope_recipients and not payload.allow_empty_recipients:
         raise HTTPException(400, "至少需要一个有效的收件人")
     review = outgoing_guard.review(payload.model_dump(), envelope_recipients)
+    from ... import assistant_review
+    review['checks'] = assistant_review.compose(payload.model_dump())
     return {**review, "recipients": smtp_client.recipient_fields_for_display(normalized),
             "recipient_count": len(envelope_recipients)}
 

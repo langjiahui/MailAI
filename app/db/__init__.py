@@ -91,6 +91,7 @@ from .assistant import (
     get_ai_analysis_cache,
     save_ai_analysis_cache,
     create_assistant_conversation,
+    delete_assistant_conversation,
     set_assistant_alert_context,
     assistant_alert_context,
     add_assistant_message,

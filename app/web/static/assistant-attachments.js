@@ -126,5 +126,5 @@
   };
   document.addEventListener('mailai:language-changed',render);
   document.addEventListener('click',event=>{const button=event.target.closest('[data-assistant-file]');if(!button)return;closeAttachmentCenter();direct(Number(button.dataset.emailId),Number(button.dataset.attachmentIndex));});
-  window.assistantAttachments={clear,retain,open,direct,restore:retain,refresh:render,conversation:id=>{boundConversation=id;},snapshot:()=>boundAccount===activeMailAccount()?.id?pending.map(r=>({...r})):[]};
+  window.assistantAttachments={clear,retain,persist,open,direct,restore:retain,refresh:render,conversation:id=>{boundConversation=id;},snapshot:()=>boundAccount===activeMailAccount()?.id?pending.map(r=>({...r})):[]};
 })();

@@ -35,33 +35,11 @@
   contextPill.hidden = true;
   contextPill.innerHTML = `<span data-i18n="work.savedContext">${esc(w('savedContext'))}</span>`;
   document.getElementById('assistant-skill-trigger')?.before(contextPill);
-  function positionReferenceTools() {
-    if (!scopePicker.open) return;
-    const menu = scopePicker.querySelector('.assistant-scope-options');
-    const anchor = scopePicker.querySelector('summary').getBoundingClientRect();
-    const panelBounds = assistant.getBoundingClientRect();
-    const top = Math.max(8,panelBounds.top+8), bottom = Math.min(innerHeight-8,panelBounds.bottom-8);
-    const left = Math.max(8,panelBounds.left+8), right = Math.min(innerWidth-8,panelBounds.right-8);
-    menu.style.transform = 'none';
-    const scale = menu.getBoundingClientRect().width / menu.offsetWidth || 1;
-    const above = Math.max(0,anchor.top-top-8*scale), below = Math.max(0,bottom-anchor.bottom-8*scale);
-    const upward = above >= below;
-    menu.style.boxSizing = 'border-box';
-    menu.style.maxHeight = `${(upward ? above : below)/scale}px`;
-    menu.style.top = upward ? 'auto' : 'calc(100% + 8px)';
-    menu.style.bottom = upward ? 'calc(100% + 8px)' : 'auto';
-    const bounds = menu.getBoundingClientRect();
-    const x = Math.max(left,Math.min(bounds.left,right-bounds.width));
-    menu.style.transform = `translateX(${(x-bounds.left)/scale}px)`;
-  }
-  let positionFrame = 0;
-  const schedulePosition = () => {
-    if (positionFrame || !scopePicker.open) return;
-    positionFrame = requestAnimationFrame(() => { positionFrame=0; positionReferenceTools(); });
-  };
-  scopePicker.addEventListener('toggle',schedulePosition);
-  window.addEventListener('resize',schedulePosition);
-  new ResizeObserver(schedulePosition).observe(assistant);
+  let releaseScope;
+  scopePicker.addEventListener('toggle',()=>{
+    releaseScope?.();
+    releaseScope=scopePicker.open?anchorComposerSurface(scopePicker.querySelector('.assistant-scope-options'),scopePicker.querySelector('summary'),true):null;
+  });
   function refresh() {
     const account=activeMailAccount()?.id;
     if(account!==scheduledAccount){scheduledAccount=account;memoryScheduler?.();}
@@ -69,7 +47,7 @@
     mailaiBindUI(document.getElementById('assistant-input'),'@placeholder',inputPlaceholder);
     tools.hidden = !state;
     contextPill.hidden = !state;
-    schedulePosition();
+
     const welcome = document.querySelector('#assistant-messages .assistant-welcome');
     if (!welcome || (welcome.dataset.workScope || '') === (state?.key || '')) return;
     const title = welcome.querySelector('h3'), hint = welcome.querySelector(':scope>p'), quick = welcome.querySelector('.assistant-quick');

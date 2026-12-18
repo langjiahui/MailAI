@@ -10,7 +10,7 @@ def snapshot(row):
     return {key: row[key] for key in STATE_FIELDS}
 
 
-def move(ids, target):
+def move(ids, target, *, actor='user'):
     if target not in TARGETS:
         raise ValueError('本地邮件只能移入 MailAI 收件箱、已发送或本地归档，不会上传到服务器')
     before, after, failed = [], [], []
@@ -31,7 +31,7 @@ def move(ids, target):
     from .mail_undo import record
     token = record('local_move', before, after) if before else None
     for row in before:
-        db.add_audit_log(row['id'], 'local_move', actor='user', reason='仅在 MailAI 本地整理',
+        db.add_audit_log(row['id'], 'local_move', actor=actor, reason='仅在 MailAI 本地整理',
                          meta={'from': row['status'], 'to': TARGETS[target]})
     return {'ok': not failed, 'completed': len(set(ids)) - len(failed), 'failed': failed,
             'local_only': True, 'undo_token': token}

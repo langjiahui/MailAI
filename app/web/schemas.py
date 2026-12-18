@@ -125,6 +125,7 @@ class SignatureGenerateRequest(BaseModel):
 
 
 class MailPreflightRequest(BaseModel):
+    attachment_digests: list[str] = Field(default_factory=list)
     to_addr: str = ""
     cc_addr: str = ""
     bcc_addr: str = ""
@@ -265,6 +266,7 @@ class AssistantTaskRef(BaseModel):
 
 
 class AssistantRequest(BaseModel):
+    run_id: str = Field(default="", pattern=r"^[a-zA-Z0-9_-]{16,64}$")
     report_message_id: int | None = Field(default=None, ge=1, le=2**63 - 1)
     task_ref: AssistantTaskRef | None = None
     skill_ref: AssistantSkillRef | None = None

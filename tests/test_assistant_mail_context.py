@@ -93,6 +93,8 @@ def main():
             except ValueError:pass
             else:raise AssertionError('Read materials from a different account')
         assert 'fixture' not in json.dumps(db.get_assistant_mail_context(conversation))
+        assistant.api_assistant_mail_context_update(conversation,{'email_id':email_id,'remove':True})
+        assert assistant.api_assistant_conversation(conversation)['mail_context'] is None
     print('PASS whole email: six automatic files, local catalog, explicit gaps, exclusions, continuous history, memory and account isolation')
 
 

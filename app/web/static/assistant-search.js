@@ -29,6 +29,279 @@ function extractAssistantFollowups(text) {
   }
   return offers.slice(0, 3);
 }
+// Shared by answer menus, briefings, results and the compact toolbar.
+function mailaiMenuIcon(action,original){
+  if(action==='remove')action='delete';
+  if(action==='curated-update')action='update';
+  const paths={
+    filtered:'M3 5h2m3 0h9M3 10h2m3 0h9M3 15h2m3 0h9',
+    account:'M2 9l3-5h10l3 5v7H2zM2 9h5l1 3h4l1-3h5',
+    skill:'M11 2 4 11h5l-1 7 8-10h-6z',
+    manage:'M10 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16M10 9v5M10 6v.5',
+    restore:'M3 4v5h5M3 9a7 7 0 1 1 1 6',
+    update:'M10 14V3M6 7l4-4 4 4M3 13v4h14v-4',
+    'update-folder':'M2 5h6l2 2h8v10H2z',
+    remote:'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12.5 12.5 18 18',
+    new:'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12.5 12.5 18 18M5 8h6M8 5v6',
+    dismiss:'M5 5l10 10M15 5 5 15',
+    save:'M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4',
+    delete:'M3 5h14M7 5V3h6v2M5 5l1 12h8l1-12M8 8v6m4-6v6',
+    pin:'M7 3h6l-1 5 3 4H5l3-4zM10 12v6',
+    draft:'M3 13 14 2l4 4L7 17l-5 1zM12 4l4 4',
+    compose:'M2 4h16v12H2zM2 5l8 6 8-6',
+    reply:'M8 4 2 10l6 6v-4c5 0 8 1 10 5 0-7-3-10-10-10z',
+    progress:'M3 3h14v11H8l-5 4zM6 7h8m-8 3h5',
+    todo:'M3 4h14v13H3zM6 2v4m8-4v4M6 11l3 3 5-5',
+    context:'M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4'
+  };
+  const icon=original?.cloneNode(true)||document.createElementNS('http://www.w3.org/2000/svg','svg');
+  icon.removeAttribute('id');icon.setAttribute('aria-hidden','true');
+  if(!original){
+    icon.setAttribute('viewBox','0 0 20 20');
+    const path=document.createElementNS(icon.namespaceURI,'path');
+    path.setAttribute('d',paths[action]||'M3 10h14m-6-6 6 6-6 6');
+    icon.append(path);
+  }
+  return icon;
+}
+
+// Keep the three composer surfaces aligned in visual viewport coordinates.
+function anchorComposerSurface(box,trigger,start=false){
+  const modal=box.tagName==='DIALOG';
+  const controller=new AbortController();
+  const panel=trigger.closest('#assistant-panel');
+  box.classList.add('composer-surface');
+  if(!modal && box.showPopover){box.popover='manual';box.showPopover();}
+  trigger.setAttribute('aria-expanded','true');
+  function position(){
+    const a=trigger.getBoundingClientRect();
+    if(!a.width||!box.offsetWidth)return;
+    const vp=window.visualViewport,x=vp?.offsetLeft||0,y=vp?.offsetTop||0;
+    const w=vp?.width||innerWidth,h=vp?.height||innerHeight;
+    const z=box.getBoundingClientRect().width/box.offsetWidth||1;
+    const above=a.top-y-16,below=y+h-a.bottom-16,up=above>=below;
+    const style=box.style;
+    style.maxWidth=Math.max(1,w-16)/z+'px';
+    const limit=box.id==='skill-options'?348:modal?480:420;
+    style.setProperty('max-height',Math.max(1,Math.min(limit,Math.max(above,below)/z))+'px','important');
+    const width=box.offsetWidth*z;
+    const left=Math.max(x+8,Math.min(start?a.left:a.right-width,x+w-width-8));
+    style.left=left/z+'px';
+    style.top=(up?a.top-8-box.offsetHeight*z:a.bottom+8)/z+'px';
+    style.setProperty('--surface-offset',up?'5px':'-5px');
+    style.transformOrigin=(start?'left':'right')+(up?' bottom':' top');
+  }
+  position();
+  let frame;
+  const observer=new ResizeObserver(()=>{
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(position);
+  });
+  for(const el of [box,trigger,trigger.parentElement,panel])observer.observe(el);
+  for(const target of [window,window.visualViewport]){
+    for(const event of ['resize','scroll'])target?.addEventListener(event,position,{capture:true,signal:controller.signal});
+  }
+  return ()=>{
+    observer.disconnect();controller.abort();cancelAnimationFrame(frame);
+    box.style.removeProperty('--surface-offset');
+    if(!modal && box.hidePopover){
+      if(box.matches(':popover-open'))box.hidePopover();
+      box.removeAttribute('popover');
+    }
+    if(trigger.isConnected && !document.body.classList.contains('companion-still') &&
+       !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      trigger.animate([{backgroundColor:'var(--desk-hover)'},{backgroundColor:'transparent'}],{duration:150});
+    }
+    box.classList.remove('composer-surface');
+    trigger.setAttribute('aria-expanded','false');
+    for(const prop of ['top','left','max-height','max-width','transform-origin'])box.style.removeProperty(prop);
+  };
+}
+
+function placeMailaiPopup(panel,trigger,preferAbove=false){
+  const a=trigger.getBoundingClientRect(),vp=window.visualViewport;
+  const x=vp?.offsetLeft||0,y=vp?.offsetTop||0;
+  const width=vp?.width||innerWidth,height=vp?.height||innerHeight;
+  const z=panel.getBoundingClientRect().width/panel.offsetWidth||1;
+  const up=a.top-y-14,down=y+height-a.bottom-14;
+  panel.style.maxWidth=Math.min(preferAbove?300:320,Math.max(1,(width-16)/z))+'px';
+  panel.style.maxHeight=Math.min(380,Math.max(1,Math.max(up,down)/z))+'px';
+  const h=panel.offsetHeight*z,w=panel.offsetWidth*z;
+  const above=preferAbove?up>=h||up>down:down<h&&up>down;
+  const start=preferAbove?a.left+(a.width-w)/2:a.left+w>x+width-8?a.right-w:a.left;
+  panel.dataset.side=above?'above':'below';
+  panel.style.left=Math.max(x+8,Math.min(start,x+width-w-8))/z+'px';
+  panel.style.top=Math.max(y+8,Math.min(above?a.top-h-6:a.bottom+6,y+height-h-8))/z+'px';
+}
+
+function bindMailaiActionMenus(){
+  for(const option of document.querySelectorAll('.assistant-scope-options [data-assistant-scope]')){
+    const key=option.dataset.assistantScope;
+    option.prepend(mailaiMenuIcon(key==='selected'?'compose':key));
+  }
+  const selector='details.sec-act-more,details.result-more';
+  let current;
+  function close(){
+    if(!current)return;
+    const {details,box}=current;current=null;
+    details.open=false;
+    if(box.matches(':popover-open'))box.hidePopover();
+    box.removeAttribute('popover');box.classList.remove('mailai-action-popup');
+    for(const prop of ['left','top','max-height','max-width'])box.style.removeProperty(prop);
+  }
+  document.addEventListener('toggle',event=>{
+    const details=event.target;
+    if(!details.matches?.(selector))return;
+    if(!details.open){if(current?.details===details)close();return;}
+    if(current?.details===details)return;
+    close();
+    const box=details.querySelector(':scope > div'),summary=details.querySelector('summary');
+    if(!box||!details.isConnected)return;
+    for(const button of box.querySelectorAll('button')){
+      if(!button.querySelector('svg'))button.prepend(mailaiMenuIcon(button.dataset.outcome||button.dataset.secretaryAction));
+    }
+    if(!box.showPopover)return;
+    current={details,box,summary};
+    box.popover='manual';box.classList.add('mailai-action-popup');
+    box.showPopover();placeMailaiPopup(box,summary);
+  },true);
+  document.addEventListener('pointerdown',e=>{if(current&&!current.details.contains(e.target))close();},true);
+  document.addEventListener('click',e=>{if(current?.box.contains(e.target)&&e.target.closest('button'))close();});
+  document.addEventListener('keydown',e=>{
+    if(!current)return;
+    const {summary,box}=current;
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();summary.focus();return;}
+    if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+    const items=[...box.querySelectorAll('button:enabled')].filter(b=>b.getClientRects().length);
+    if(!items.length)return;
+    const index=items.indexOf(document.activeElement);
+    e.preventDefault();e.stopPropagation();
+    items[e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowUp'?(index<=0?items.length-1:index-1):(index+1)%items.length].focus();
+  },true);
+  document.addEventListener('focusin',e=>{if(current&&!current.details.contains(e.target))close();});
+  window.addEventListener('resize',close);
+  document.addEventListener('scroll',e=>{if(current&&!current.box.contains(e.target))close();},true);
+}
+if(typeof document!=='undefined'&&document.getElementById('assistant-panel'))bindMailaiActionMenus();
+
+function openTurnOptions(row,trigger) {
+  const panel=document.createElement('dialog');
+  panel.className='turn-options-menu';
+  panel.setAttribute('aria-label',trigger.title);
+  const add=(label,action,icon)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.append(typeof icon==='string'?mailaiMenuIcon(icon):mailaiMenuIcon('',icon));
+    b.append(document.createTextNode(label));
+    b.onclick=()=>{panel.close();if(row.isConnected)action();};
+    panel.append(b);
+  };
+  const bar=row.querySelector('.assistant-followup-bar:not([hidden])');
+  if(bar){
+    for(const chip of [...bar.querySelectorAll('[data-followup-prompt]')].slice(2))
+      add(chip.textContent,()=>chip.click());
+    add(runCopy('dismissOnce'),()=>bar.remove(),'dismiss');
+  }
+  const splitAt=panel.childElementCount;
+  const restart=row.querySelector('[data-search-loop-action="new"]');
+  if(restart&&!restart.disabled)add(runCopy('startSearch'),()=>restart.click(),'new');
+  for(const target of row.querySelectorAll('[data-turn-task],.branch-link,.digest-link')){
+    if(target.disabled)continue;
+    if(target.matches('[data-turn-task]')&&row.querySelector('.assistant-action-card,[data-approval=pending],.tool-launch'))continue;
+    add(target.matches('.branch-link')?runCopy('createBranch'):target.textContent.trim()||target.title,()=>target.click(),target.querySelector('svg'));
+  }
+  if(!panel.childElementCount)return;
+  if(splitAt)panel.children[splitAt]?.classList.add('menu-break');
+  const close=()=>panel.close();
+  panel.onclick=e=>{
+    if(e.target!==panel)return;
+    const r=panel.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
+  };
+  panel.onkeydown=e=>{
+    if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const items=[...panel.querySelectorAll('button')],i=items.indexOf(document.activeElement);
+    items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowUp'?-1:1)+items.length)%items.length]?.focus();
+  };
+  const watch=new MutationObserver(()=>{if(!trigger.isConnected)close();});
+  watch.observe(document.getElementById('assistant-messages'),{childList:true,subtree:true});
+  panel.onclose=()=>{
+    watch.disconnect();
+    trigger.setAttribute('aria-expanded','false');panel.remove();
+    window.removeEventListener('resize',close);
+  };
+  document.body.append(panel);trigger.setAttribute('aria-expanded','true');
+  trigger.focus({preventScroll:true});
+  panel.showModal();
+  placeMailaiPopup(panel,trigger);
+  window.addEventListener('resize',close);
+}
+function turnSourceIds(message) {
+  const sources=message?.querySelector('.turn-sources')?.dataset.listReferences;
+  const inline=Array.from(message?.querySelectorAll('[data-email-id]')||[],n=>Number(n.dataset.emailId));
+  return [...new Set([...(sources?JSON.parse(sources):[]),...inline].filter(n=>Number.isSafeInteger(n)&&n>0))];
+}
+
+function referenceLabel(link){
+  const count=JSON.parse(link.dataset.listReferences).length;
+  const base=mailaiText(MAILAI_UI_COPY['searchLoop.sourcesLink'][0]).replace('{0}',count);
+  return base+(link._history||[]).map(([key,n])=>' · '+mailaiText(MAILAI_UI_COPY['searchLoop.'+key][0]).replace('{0}',n)).join('');
+}
+
+async function checkTurnSources(link,ids,accountId){
+  const params=new URLSearchParams();
+  ids.forEach(id=>params.append('ids',id));
+  const states=await api('/api/mailbox/reference-status?'+params,{accountId});
+  if(!link.isConnected || link.dataset.sourceAccount!==accountId || !ids.every(id=>states[id]))return;
+  const live=[...new Set(ids.filter(id=>states[id].state==='available').map(id=>states[id].id))];
+  link._history=['trash','missing'].map(key=>['ref'+key,ids.filter(id=>states[id].state===key).length]).filter(([,n])=>n);
+  link.dataset.listReferences=JSON.stringify(live);
+  link.disabled=!live.length;
+  if(!link.dataset.delivery)mailaiBindUI(link,'textContent',()=>referenceLabel(link));
+  for(const b of link.closest('.assistant-bubble').querySelectorAll('.assistant-source-link')){
+    const ref=states[b.dataset.emailId];
+    if(!ref || ref.state==='available' && String(ref.id)===b.dataset.emailId)continue;
+    if(ref.id)b.dataset.emailId=ref.id;
+    else b.disabled=true;
+    if(ref.state!=='available'){
+      b.title=mailaiText(MAILAI_UI_COPY['searchLoop.ref'+ref.state][0]).replace('{0}','1');
+      b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+b.title);
+      b.textContent+=' '+b.title.replace(/^1 封|^1 /,'');
+    }
+  }
+}
+
+// A reference belongs to one answer. Never look up the most recent search on click.
+function compactTurnSources(node, sources, account, scope='') {
+  const bubble=node.querySelector('.assistant-bubble');
+  const answer=bubble?.querySelector('.assistant-answer');
+  if(!answer)return;
+  const fold=bubble.querySelector('details.assistant-sources');
+  const ids=assistantSourceItems(sources || [...(fold?.querySelectorAll('[data-email-id]')||[])].map(n=>({id:n.dataset.emailId}))).map(s=>Number(s.id));
+  if(!ids.length)return;
+  const old=bubble.querySelector('.turn-sources');
+  const link=old || document.createElement('button');
+  link.type='button';link.className='turn-sources';
+  link.dataset.sourceAccount=account || fold?.querySelector('[data-source-account]')?.dataset.sourceAccount || '';
+  if(!old)answer.after(link);
+  const key=JSON.stringify([link.dataset.sourceAccount,ids]);
+  if(link._key!==key){
+    link._key=key;
+    link.dataset.listReferences=JSON.stringify(ids);
+    link._history=[];
+    link.disabled=false;
+    mailaiBindUI(link,'textContent',()=>referenceLabel(link));
+    link._checked=checkTurnSources(link,ids,link.dataset.sourceAccount).catch(()=>{link._key=null;});
+  }
+  fold?.remove();
+  const list=bubble.querySelector('.turn-flow .assistant-harness-list');
+  if(scope && list && !list.querySelector('.turn-source-scope')){
+    const note=document.createElement('li');
+    note.className='turn-source-scope';note.textContent=scope;list.append(note);
+  }
+}
+
 function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) {
   if (!node || !node.classList.contains('bot')) return;
   const bubble = node.querySelector('.assistant-bubble');
@@ -39,29 +312,57 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
   bubble.querySelector('.assistant-turn-footer')?.remove();
   if (!clean) return;
   const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
-  const followups = Array.isArray(structuredActions) && structuredActions.length
+  let followups = Array.isArray(structuredActions) && structuredActions.length
     ? structuredActions.map(a => ({
         label: isEn && a.label_en ? a.label_en : a.label,
         prompt: a.prompt,
         emailIds: Array.isArray(a.email_ids) && a.email_ids.length ? a.email_ids : null,
       }))
     : extractAssistantFollowups(clean);
-  if (followups.length) {
+  const prev=node.previousElementSibling;
+  const question=prev?.matches('.assistant-message.user')?prev.querySelector('.assistant-bubble')?.textContent||'':'';
+  const executing=!!bubble.querySelector('.assistant-action-card,.tool-launch,[data-approval=pending],.assistant-harness-card,[data-approve]');
+  const search=!!bubble.querySelector('.assistant-search-result');
+  if(!search && (executing || bubble.querySelector('.assistant-harness-steps') ||
+      bubble.querySelectorAll('details.assistant-sources [data-email-id]').length>1))compactTurnSources(node);
+  if(search || executing || /仅分析|只看|只需总结|不要建议|无需操作|no suggestions/i.test(question))followups=[];
+  if(question){
+    followups=followups.filter(({prompt})=>{
+      if(/分流规则|自动归档/.test(prompt))return /分流|自动归档|自动规则|自动分类/.test(question);
+      if(/批量.*(?:已读|归档)/.test(prompt))return /标记?为?已读|批量归档|全部归档/.test(question);
+      if(/起草|拟一封|回复草稿|draft a reply/i.test(prompt))return /起草|回复|回信|催办|催交|提醒|draft|reply|remind/i.test(question);
+      if(/待办|持续跟进|持续任务|截止提醒/.test(prompt))return /待办|跟进|提醒|截止|任务|todo|follow.up|deadline/i.test(question);
+      if(/表格|Excel/i.test(prompt))return !bubble.querySelector('table') && /表格|汇总|整理|对比|清单|excel|table/i.test(question);
+      return true;
+    });
+  }
+  if (followups.length && !bubble.querySelector('.assistant-action-card,.tool-launch,[data-approval=pending]')) {
     const bar = document.createElement('div');
     bar.className = 'assistant-followup-bar';
     bar.innerHTML = followups.map(item => `<button type="button" class="assistant-followup-chip" data-followup-prompt="${esc(item.prompt)}"${item.emailIds ? ` data-followup-email-ids="${esc(JSON.stringify(item.emailIds))}"` : ''}>${esc(item.label)}</button>`).join('');
     bubble.appendChild(bar);
   }
-  const canSave = clean.length >= 120;
+  const canSave = clean.length >= 120||!!node.dataset.parentMid;
+  const trackable=!executing && (search || bubble.querySelector('.turn-sources,.assistant-sources,.assistant-source-link,.assistant-harness-steps') ||
+    /查找|跟进|追踪|定期|每天|每周|监控|monitor|weekly|daily|search/i.test(question));
   const footer = document.createElement('div');
   footer.className = 'assistant-turn-footer';
   footer.innerHTML = `
     <button type="button" class="assistant-turn-btn" data-turn-copy title="${esc(mailaiText('复制全文'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5"/></svg><span>${esc(mailaiText('复制'))}</span></button>
-    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span>${esc(mailaiText('存入成果'))}</span></button>` : ''}
-    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-task title="${esc(mailaiText('将本次查证设为持续任务'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.5V10l2.4 1.6"/></svg><span>${esc(mailaiText('设为持续任务'))}</span></button>` : ''}
+    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span>${esc(runCopy('saveAnswer'))}</span></button>` : ''}
+    ${trackable ? `<button type="button" class="assistant-turn-btn" data-turn-task title="${esc(mailaiText('将本次查证设为持续任务'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.5V10l2.4 1.6"/></svg><span>${esc(mailaiText('设为持续任务'))}</span></button>` : ''}
     <button type="button" class="assistant-turn-btn" data-turn-retry title="${esc(mailaiText('重新生成'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 5 13.5"/><path d="M4.5 3.8v3.7h3.7"/></svg><span>${esc(mailaiText('重新生成'))}</span></button>
   `;
+  const more=document.createElement('button');
+  more.type='button';more.className='assistant-turn-btn turn-options';
+  more.title=runCopy('more');more.setAttribute('aria-label',more.title);
+  more.setAttribute('aria-haspopup','dialog');more.setAttribute('aria-expanded','false');
+  more.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h.1M10 10h.1M16 10h.1" stroke-width="3"/></svg>';
+  more.onclick=()=>openTurnOptions(node,more);
+  footer.append(more);
+  if(node.dataset.parentMid)footer.querySelector('[data-turn-save] span').textContent=runCopy('saveVersion');
   bubble.appendChild(footer);
+  window.mailaiReading?.decorate(node);
 }
 (() => {
   const wrap = typeof document !== 'undefined' ? document.getElementById('assistant-messages') : null;
@@ -103,18 +404,28 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const turnSave = event.target.closest('[data-turn-save]');
     if (turnSave) {
       const msg = turnSave.closest('.assistant-message.bot');
+      const accountId=activeMailAccount()?.id;
+      if(!accountId)return;
       const raw = msg?.dataset.rawAnswer || '';
       if (!raw || turnSave.disabled) return;
       turnSave.disabled = true;
-      const firstLine = raw.split('\n').map(l => l.replace(/^[#*>\-\d.\s]+/, '').trim()).find(Boolean) || mailaiText('小邮分析结论');
+      turnAction(turnSave,'executing');
+      const firstLine = raw.split('\n').map(l => l.replace(/^[#*>\-\d.\s]+/, '').trim()).find(l=>l&&!/^(结论|摘要|分析|核心结论|summary|conclusion)[：:]?$/i.test(l)) || mailaiText('小邮分析结论');
       const title = firstLine.slice(0, 48);
       try {
-        await api('/api/assistant/tasks/outcomes/save-table', {method: 'POST', body: JSON.stringify({title, markdown: raw})});
+        const ids=turnSourceIds(msg).slice(0,60);
+        const parent=msg.dataset.parentMid;
+        const saved=await api('/api/assistant/tasks/outcomes/save-table',{accountId,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,markdown:raw,ids,parent_mid:parent?Number(parent):undefined})});
+        if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
+        if(saved.mid)msg.dataset.savedMid=saved.mid;
         const span = turnSave.querySelector('span');
+        turnAction(turnSave,'applied',mailaiText('已存入成果 ✓'));
         turnSave.classList.add('is-done');
         if (span) span.textContent = mailaiText('已存入成果 ✓');
         toast(mailaiText('已保存到成果中心'), 'success');
       } catch (err) {
+        if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
+        turnAction(turnSave,'failed',mailaiSystemMessage(err.message));
         turnSave.disabled = false;
         toast(err.message || mailaiText('保存失败'), 'error');
       }
@@ -149,6 +460,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     return pop;
   };
   const showCitation = target => {
+    if(target.matches(':focus')&&target.dataset.returnFocus)return;
     clearTimeout(hideTimer);
     const subject = target.dataset.sourceSubject || target.title || '';
     if (!subject) return;
@@ -158,14 +470,8 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const meta = [from, date].filter(Boolean).join(' · ');
     const el = ensurePop();
     el.innerHTML = `<div class="cite-pop-subject">${esc(subject)}</div>${meta ? `<div class="cite-pop-meta">${esc(meta)}</div>` : ''}${reason ? `<div class="cite-pop-reason">${esc(reason)}</div>` : ''}<div class="cite-pop-hint">${esc(mailaiText('点击查看原邮件 ↗'))}</div>`;
-    const rect = target.getBoundingClientRect();
-    el.style.left = '0px'; el.style.top = '0px';
     el.classList.add('is-open');
-    const pw = el.offsetWidth || 260, ph = el.offsetHeight || 72;
-    const left = Math.max(10, Math.min(window.innerWidth - pw - 10, rect.left + rect.width / 2 - pw / 2));
-    const top = rect.top > ph + 14 ? rect.top - ph - 8 : rect.bottom + 8;
-    el.style.left = `${Math.round(left)}px`;
-    el.style.top = `${Math.round(top)}px`;
+    placeMailaiPopup(el,target,true);
   };
   const hideCitation = () => {
     clearTimeout(hideTimer);
@@ -282,14 +588,8 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
         ${a ? `<div class="turn-preview-a">${esc(a)}</div>` : ''}
         <div class="turn-preview-foot"><span>${esc(countLabel)}</span>${timeText ? `<time>${esc(timeText)}</time>` : ''}</div>
       `;
-      const rect = dot.getBoundingClientRect();
-      el.style.left = '0px'; el.style.top = '0px';
       el.classList.add('is-open');
-      const pw = el.offsetWidth || 276, ph = el.offsetHeight || 110;
-      const left = Math.min(window.innerWidth - pw - 12, rect.right + 10);
-      const top = Math.max(12, Math.min(window.innerHeight - ph - 12, rect.top + rect.height / 2 - ph / 2));
-      el.style.left = `${Math.round(left)}px`;
-      el.style.top = `${Math.round(top)}px`;
+      placeMailaiPopup(el,dot,true);
     };
     rail.addEventListener('mouseover', e => { const d = e.target.closest('.assistant-turn-dot'); if (d) showPreview(d); });
     rail.addEventListener('mouseout', e => { if (e.target.closest('.assistant-turn-dot')) hidePreview(); });
@@ -301,7 +601,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       const target = getUserTurns()[Number(d.dataset.turnIndex)];
       if (!target) return;
       hidePreview();
-      wrap.scrollTo({top: Math.max(0, target.offsetTop - 12), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+      wrap.scrollTo({top: Math.max(0, target.offsetTop - 12), behavior: (document.body.classList.contains('companion-still') || matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth'});
     });
     const scheduleSync = () => {
       cancelAnimationFrame(rafSync);
@@ -421,6 +721,86 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
   document.addEventListener('mailai:assistant-finished', () => refreshHarnessHud(true));
   setTimeout(() => refreshHarnessHud(), 1200);
 })();
+// A turn owns its disclosure. Only public stream events and explicit receipts enter it.
+function turnFlowText(state) {
+  const key = 'flow.' + state;
+  return mailaiT(key) || MAILAI_UI_COPY[key][0];
+}
+function ensureTurnFlow(bubble) {
+  let flow = bubble.querySelector('.turn-flow');
+  if (flow) return flow;
+  flow = document.createElement('details');
+  flow.className = 'turn-flow';
+  flow.dataset.startedAt = String(Date.now());
+  flow.innerHTML = `<summary><i aria-hidden="true"></i>${assistantProgressHtml()}<small class="assistant-harness-elapsed"></small><svg class="assistant-harness-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></summary><ol class="assistant-harness-list"></ol>`;
+  flow.firstElementChild.onclick = () => { flow.dataset.userToggled = '1'; };
+  bubble.prepend(flow);
+  return flow;
+}
+function turnPhase(bubble, state, title = '', detail = '', counts = null, action = false) {
+  const flow = ensureTurnFlow(bubble);
+  const list = flow.querySelector('.assistant-harness-list');
+  const busy = ['understanding','reading','searching','analyzing','writing','executing'].includes(state);
+  const label = title || turnFlowText(state);
+  flow.dataset.state = state;
+  flow.dataset.running = String(busy);
+  const summary = flow.querySelector('.assistant-harness-summary');
+  const headline = state === 'answered' && flow.dataset.skills ? flow.dataset.skills + ' · ' + label : label;
+  if (summary.textContent !== headline) summary.textContent = headline;
+  if (!action) window.mailaiLifecycle?.stage(flow,state,counts);
+  const stage = label.replace(/^正在/, '').replace(/…$/, '');
+  const last = list.lastElementChild;
+  if (last?.dataset.phase === state && (counts || last.querySelector('b').textContent === stage)) {
+    last.querySelector('b').textContent = stage;
+    last.querySelector('small').textContent = detail;
+  } else {
+    const row = document.createElement('li');
+    row.className = 'turn-stage';
+    row.dataset.phase = state;
+    row.innerHTML = '<i class="assistant-harness-mark" aria-hidden="true"></i><span class="assistant-harness-step-body"><b></b><small></small></span>';
+    row.querySelector('b').textContent = stage;
+    row.querySelector('small').textContent = detail;
+    list.append(row);
+  }
+  if (!action && ['answered','stopped','interrupted','review','partial','proposal'].includes(state)) {
+    if (state==='answered' || (state==='partial' && flow.querySelector('.assistant-harness-step[data-status="error"]'))) turnActivitySummary(flow);
+    const plan = flow.querySelector('.assistant-plan-card');
+    if (plan && !plan.querySelector('[data-status]:not([data-status="done"])')) plan.remove();
+    const seconds = (Date.now() - Number(flow.dataset.startedAt)) / 1000;
+    if (seconds >= .4) flow.querySelector('.assistant-harness-elapsed').textContent = seconds.toFixed(1) + 's';
+    for (const el of flow.querySelectorAll('[data-status="running"]')) {
+      el.dataset.status = 'ended';
+      el.querySelector('i').textContent = '–';
+      if (el.closest('.turn-tool-group')) groupHarnessStep(list,el,el.querySelector('b').textContent,currentI18nLanguage().startsWith('en'));
+    }
+  }
+}
+function turnAction(node, state, detail = '') {
+  if (state === 'executing') node.dataset.turnBusy = '1';
+  else {
+    if (state === 'failed' && !node.dataset.turnBusy) return;
+    delete node.dataset.turnBusy;
+  }
+  const bubble = node.closest('.assistant-bubble');
+  const flow = node.matches('[data-turn-save],[data-table-save-outcome]') ? null : bubble?.querySelector('.turn-flow');
+  window.mailaiLifecycle?.action(node,state,flow || null);
+  node.dataset.turnResult = state;
+  if (!flow) return;
+  turnPhase(bubble, state, '', detail, null, true);
+  const launch = node.closest('.tool-sheet')?.previousElementSibling;
+  if (launch?.classList.contains('tool-launch')) {
+    if (state === 'applied') launch.dataset.settled = 'true';
+    else delete launch.dataset.settled;
+    if (node.matches('.mail-plan')) {
+      const dialog = node.closest('.tool-sheet');
+      const label = turnFlowText(['failed','partial'].includes(state) ? 'unfinished' :
+        ['applied','cancelled'].includes(state) ? 'record' : 'check');
+      launch.textContent = label;
+      dialog.setAttribute('aria-label',label);
+      dialog.querySelector('.tool-bar strong').textContent = label;
+    }
+  }
+}
 function updateHarnessPlan(node, items) {
   if (!node || !Array.isArray(items) || !items.length) return;
   const bubble = node.querySelector('.assistant-bubble');
@@ -430,13 +810,20 @@ function updateHarnessPlan(node, items) {
     card = document.createElement('div');
     card.className = 'assistant-plan-card';
     card.innerHTML = `<div class="assistant-plan-head"><b>${esc(mailaiText('执行计划'))}</b><small class="assistant-plan-count"></small></div><ol class="assistant-plan-list"></ol>`;
-    const stepsBox = bubble.querySelector('.assistant-harness-steps');
-    if (stepsBox) stepsBox.after(card);
-    else bubble.prepend(card);
+    ensureTurnFlow(bubble).querySelector('.assistant-harness-list').before(card);
   }
   const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
   const doneCount = items.filter(it => it.status === 'done').length;
+  const planFlow = ensureTurnFlow(bubble);
+  planFlow.dataset.state = 'analyzing';
+  planFlow.dataset.running = 'true';
+  window.mailaiLifecycle?.stage(planFlow,'analyzing',{completed:doneCount,total:items.length});
   const countEl = card.querySelector('.assistant-plan-count');
+  const active = items.find(item => item.status === 'running');
+  if (active) {
+    const flow = ensureTurnFlow(bubble);
+    flow.querySelector('.assistant-harness-summary').textContent = (isEn && active.title_en || active.title) + ' · ' + doneCount + '/' + items.length;
+  }
   if (countEl) countEl.textContent = `${doneCount} / ${items.length}`;
   const list = card.querySelector('.assistant-plan-list');
   if (list) {
@@ -449,26 +836,60 @@ function updateHarnessPlan(node, items) {
   }
   window.mailaiAssistantScroll?.changed();
 }
+// Keep the original step nodes (and their logs and links) when coalescing a run.
+function groupHarnessStep(list, row, title, english) {
+  let group = row.closest('.turn-tool-group');
+  const previous = row.previousElementSibling;
+  if (!group && row.dataset.tool && previous?.dataset.tool === row.dataset.tool) {
+    if (previous.classList.contains('turn-tool-group')) group = previous;
+    else {
+      group = document.createElement('li');
+      group.className = 'turn-tool-group';
+      group.dataset.tool = row.dataset.tool;
+      group.innerHTML = '<details><summary><i class="assistant-harness-mark" aria-hidden="true"></i><b></b><small></small></summary><ol></ol></details>';
+      list.insertBefore(group,previous);
+      group.querySelector('ol').append(previous);
+    }
+    group.querySelector('ol').append(row);
+  }
+  if (!group) return;
+  const calls = group.querySelector('ol').children;
+  const count = state => Array.from(calls).filter(n=>n.dataset.status===state).length;
+  const failed=count('error'), live=count('running'), ended=count('ended');
+  group.dataset.phaseStatus = live?'running':failed?'error':ended?'ended':'done';
+  const head = group.querySelector('summary');
+  head.querySelector('i').textContent = live?'·':failed?'!':ended?'–':'✓';
+  head.querySelector('b').textContent = title;
+  head.querySelector('small').textContent = [
+    failed===calls.length ? '' : mailaiTemplate`${calls.length} 次`,
+    live ? mailaiText('进行中') : '',
+    failed ? mailaiTemplate`${failed} 次未完成` : '',
+    ended ? mailaiText('已停止') : ''
+  ].filter(Boolean).join(' · ');
+}
+
+function turnActivitySummary(flow) {
+  const steps=flow.querySelectorAll('.assistant-harness-step');
+  if (!steps.length) return;
+  const failed=flow.querySelectorAll('.assistant-harness-step[data-status="error"]').length;
+  const text=[turnFlowText('answered'), failed===steps.length?'':mailaiTemplate`${steps.length} 次调用`,
+    failed?mailaiTemplate`${failed} 次未完成`:''].filter(Boolean).join(' · ');
+  flow.querySelector('.assistant-harness-summary').textContent=[flow.dataset.skills,text].filter(Boolean).join(' · ');
+}
+
 function updateHarnessToolStep(node, step) {
   if (!node || !step) return;
   const bubble = node.querySelector('.assistant-bubble');
   if (!bubble) return;
-  let box = bubble.querySelector('.assistant-harness-steps');
-  if (!box) {
-    box = document.createElement('details');
-    box.className = 'assistant-harness-steps';
-    box.open = true;
-    box.dataset.startedAt = String(Date.now());
-    box.innerHTML = '<summary><span class="assistant-harness-dot" aria-hidden="true"></span><span class="assistant-harness-summary"></span><span class="assistant-harness-elapsed"></span><svg class="assistant-harness-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></summary><ol class="assistant-harness-list"></ol>';
-    box.querySelector('summary').addEventListener('click', () => { box.dataset.userToggled = '1'; });
-    bubble.prepend(box);
-  }
+  const box = ensureTurnFlow(bubble);
+  box.classList.add('assistant-harness-steps');
   const list = box.querySelector('.assistant-harness-list');
   const id = String(step.id || '');
   let row = id ? list.querySelector(`[data-step-id="${CSS.escape(id)}"]`) : null;
   if (!row) {
     row = document.createElement('li');
     row.className = 'assistant-harness-step';
+    row.dataset.tool = step.tool || '';
     if (id) row.dataset.stepId = id;
     list.append(row);
   }
@@ -477,32 +898,34 @@ function updateHarnessToolStep(node, step) {
   const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
   const title = isEn && step.title_en ? step.title_en : (step.title || step.tool || '');
   const mark = status === 'done' ? '✓' : status === 'error' ? '!' : '·';
-  const stepLink = step.email_id && status === 'done'
-    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" title="${esc(mailaiText('查看原邮件'))}">${esc(mailaiText('原信'))} ↗</button>`
+  const legacy = {Unavailable:mailaiText('未能核对，请重新检索相关记录。'),'Invalid arguments':mailaiText('参数有误，请重新指定范围。'),
+    'Outside selected mail':mailaiText('超出所选邮件范围。'),'Excluded attachment':mailaiText('本次未选择该附件。'),
+    'No text':mailaiText('未提取到文字，请尝试上传截图。'),'No matches':mailaiText('没有匹配结果。'),'Missing action':mailaiText('请指定操作。'),
+    '附件解析失败':mailaiText('旧记录未保留具体原因，请重新读取原信附件。'),sent:mailaiText('已发送邮件'),draft:mailaiText('草稿')};
+  const detail = !isEn && Object.hasOwn(legacy,step.detail) ? legacy[step.detail] : step.detail;
+  const filename = step.filename ? '<span class="turn-filename">'+esc(step.filename)+'</span>' : '';
+  const previewIndex = step.tool==='read_attachment' && Number.isInteger(step.attachment_index) && step.attachment_index>=0;
+  const stepLink = step.email_id && (status === 'done' || step.filename)
+    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" ${previewIndex?'data-attachment-index="'+step.attachment_index+'"':''}>${esc(previewIndex?mailaiText('预览附件'):mailaiText('原信'))} ↗</button>`
     : '';
   const stepLog = step.log
     ? `<details class="assistant-harness-log" ${status === 'running' ? 'open' : ''}><summary>${esc(mailaiText('运行日志'))}</summary><pre>${esc(step.log)}</pre></details>`
     : '';
-  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><span class="assistant-harness-step-body"><b>${esc(title)}</b>${step.detail ? `<small>${esc(step.detail)}</small>` : ''}${stepLog}</span>${stepLink}`;
-  const rows = [...list.children];
-  const running = rows.some(r => r.dataset.status === 'running');
-  box.dataset.running = running ? 'true' : 'false';
-  const summary = box.querySelector('.assistant-harness-summary');
-  const elapsed = box.querySelector('.assistant-harness-elapsed');
-  if (summary) {
-    if(step.tool==='load_skills'&&step.status!=='error')box.dataset.skills=step.detail||'';
-    const prefix=box.dataset.skills?box.dataset.skills+' · ':'';
-    const activeRow = rows.find(r => r.dataset.status === 'running');
-    const activeTitle = activeRow?.querySelector('b')?.textContent || '';
-    summary.textContent = prefix+(running
-      ? (activeTitle ? `${activeTitle} (${rows.length})` : mailaiText('正在查证邮箱（第 {0} 步）…').replace('{0}', rows.length))
-      : mailaiText('已完成 {0} 步查证').replace('{0}', rows.length)
-    );
+  const logOpen = row.querySelector('.assistant-harness-log')?.open;
+  row.innerHTML = `<i class="assistant-harness-mark" aria-hidden="true">${mark}</i><span class="assistant-harness-step-body"><b>${esc(title)}</b>${filename}${detail ? `<small>${esc(detail)}</small>` : ''}${stepLog}</span>${stepLink}`;
+  groupHarnessStep(list,row,title,isEn);
+  const log = row.querySelector('.assistant-harness-log');
+  if (log && logOpen !== undefined) log.open = logOpen;
+  if (step.tool === 'load_skills' && status !== 'error') box.dataset.skills = step.detail || '';
+  const active = list.querySelector('[data-status="running"] b');
+  box.dataset.running = String(!!active || box.dataset.state === 'reading');
+  if (box.dataset.state && active) {
+    box.dataset.state = 'analyzing';
+    window.mailaiLifecycle?.stage(box,'analyzing');
   }
-  if (elapsed && box.dataset.startedAt) {
-    const sec = Math.max(0.1, (Date.now() - Number(box.dataset.startedAt)) / 1000);
-    if (sec >= 0.4) elapsed.textContent = `${sec.toFixed(1)}s`;
-  }
+  if (box.dataset.state) window.mailaiLifecycle?.heartbeat(bubble);
+  const count = box.querySelector('.assistant-plan-count')?.textContent;
+  box.querySelector('.assistant-harness-summary').textContent = (active?.textContent || title) + (count ? ' · ' + count : '');
   window.mailaiAssistantScroll?.changed();
 }
 
@@ -534,7 +957,24 @@ function startSearchInAssistant() {
 (() => {
   const runs=new Map(), messages=new Map();
   let latest='', reader=null, failedNode=null, opening=null;
-  let pendingDelivery=null;
+  let pendingDelivery=null,sourceReceipt=null;
+  function sourceFeedback(link,state,count){
+    if(!link)return;
+    clearTimeout(link._receiptTimer);
+    const total=JSON.parse(link.dataset.listReferences).length;
+    link.setAttribute('aria-live','polite');
+    if(state==='Busy')link.setAttribute('aria-busy','true');
+    else link.removeAttribute('aria-busy');
+    if(state==='Link'){
+      delete link.dataset.delivery;
+      if(sourceReceipt===link)sourceReceipt=null;
+    }else{
+      sourceReceipt=link;
+      link.dataset.delivery=state;
+      if(state!=='Busy')link._receiptTimer=setTimeout(()=>sourceFeedback(link,'Link'),state==='Done'?1800:4000);
+    }
+    mailaiBindUI(link,'textContent',()=>state==='Link'?referenceLabel(link):t('sources'+state).replace('{0}',count??total).replace('{1}',total));
+  }
   const owner=()=>activeMailAccount()?.id || '';
   const t=key=>mailaiText(MAILAI_UI_COPY['searchLoop.'+key][0]);
   const actionNames={exclude_results:'wrong',relax_dates:'dates',relax_keywords:'keywords',undo:'undo',retry:'retry'};
@@ -563,7 +1003,7 @@ function startSearchInAssistant() {
     return rect.width && rect.height && node.contains(document.elementFromPoint(x,y))?{x,y}:null;
   }
   function motionEnabled(){
-    return !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    return !document.hidden && !(document.body.classList.contains('companion-still') || matchMedia('(prefers-reduced-motion: reduce)').matches) &&
       !document.documentElement.hasAttribute('data-ui-motion-paused');
   }
   async function waitForMotion(animation,maxMs){
@@ -636,7 +1076,9 @@ function startSearchInAssistant() {
   };
   function clearFilterFeedback(ownerDelivery){
     if(pendingDelivery!==ownerDelivery)pendingDelivery?.cancel();
-    document.querySelector('#search-progress .assistant-filter-feedback')?.remove();
+    if(sourceReceipt && !pendingDelivery)sourceFeedback(sourceReceipt,'Link');
+    document.querySelector('#assistant-filter-bar .assistant-filter-feedback')?.remove();
+    document.getElementById('search-result-heading')?.classList.remove('assistant-filter-feedback');
     const bar=document.getElementById('assistant-filter-bar');
     if(bar){const restore=document.getElementById('assistant-restore-mail-list');bar.hidden=!restore||restore.hidden;}
   }
@@ -672,7 +1114,7 @@ function startSearchInAssistant() {
     updateActiveNav();renderSidebarAccounts();
     runGlobalSearch({projection,type:'assistant',delivery});
   }
-  async function showInList(run, ids, source){
+  async function showInList(run, ids, source, trigger){
     if(bulkOperationActive || (run && !current(run)))return;
     const handoff=run?.handoff;
     if(handoff?.all_accounts && handoff.criteria.mailbox!=='inbox')return;
@@ -687,6 +1129,8 @@ function startSearchInAssistant() {
     const before=filterChips();
     const message=source || messages.get(run?.id);
     pendingDelivery?.cancel();
+    if(sourceReceipt)sourceFeedback(sourceReceipt,'Link');
+    sourceFeedback(trigger,'Busy');
     const originalView=viewKey(), conversation=assistantConversationId;
     const selection=new Set(selectedMailIds);
     const portrait=document.querySelector('#assistant-panel .assistant-mini');
@@ -703,6 +1147,7 @@ function startSearchInAssistant() {
         card?.classList.remove('is-delivering');
         progress.remove();
         if(pendingDelivery===delivery){
+          if(trigger?.dataset.delivery==='Busy')sourceFeedback(trigger,'Link');
           list.classList.remove('assistant-list-loading');
           pendingDelivery=null;
         }
@@ -732,9 +1177,21 @@ function startSearchInAssistant() {
         }
       },
       captureChips(){return filterChips().map(chip=>({...chip,rect:chip.node.getBoundingClientRect()}));},
+      failed(){
+        if(pendingDelivery===delivery)sourceFeedback(trigger,'Error');
+      },
       applied(){
         if(pendingDelivery!==delivery)return;
-        showFilterFeedback(before);
+        if(trigger){
+          const count=mailSearchState.matchCount??searchResults.length;
+          sourceFeedback(trigger,count===ids.length?'Done':'Partial',count);
+        }
+        if(!ids)showFilterFeedback(before);
+        else {
+          const heading=document.getElementById('search-result-heading');
+          heading?.classList.add('assistant-filter-feedback');
+          if(heading && motionEnabled())heading.animate([{opacity:.45,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:220});
+        }
         list.classList.remove('assistant-list-loading');
         if(motionEnabled() && list.getClientRects().length)list.animate([
           {opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'},
@@ -894,6 +1351,7 @@ function startSearchInAssistant() {
     const run=runs.get(id),node=messages.get(id);if(!run||!node?.isConnected)return;
     node.dataset.searchRunId=id;
     if(run.presentation==='summary'){
+      compactTurnSources(node,run.sources,run.account);
       node.querySelector('[data-retry-summary]')?.remove();
       if(run.summary_retry && run.status==='complete'){
         const button=document.createElement('button');
@@ -905,6 +1363,16 @@ function startSearchInAssistant() {
     node.querySelector('.assistant-sources')?.remove();
     node.querySelector('.assistant-search-result')?.remove();
     if(run.clarification)return;
+    // A harness projection is supporting evidence; explicit searches retain their refinement tools.
+    const analysis=node.querySelector('.assistant-harness-steps') && !run.handoff && !run.presentation &&
+      !run.found_id && run.status==='complete' && run.sources?.length &&
+      (!/^(?:请|帮我|麻烦|能否|想要|我想|再|先){0,4}\s*(?:找|搜索|检索|查找|查一下|筛选|列出|显示|search|find|list)/i.test(run.question||'') ||
+       /总结|分析|梳理|归纳|汇报|进展|跟进|汇总|对比|起草|summari[sz]e|analy[sz]e/i.test(run.question||''));
+    if(analysis){
+      compactTurnSources(node,run.sources,run.account,[run.account_user,t('localScope')].filter(Boolean).join(' · '));
+      return;
+    }
+    node.querySelector('.turn-sources')?.remove();
     if(run.handoff){
       if(run.account_summary){
         if(run.status==='complete')node.querySelector('.assistant-answer')?.remove();
@@ -1031,7 +1499,9 @@ function startSearchInAssistant() {
       <div class="assistant-search-secondary">${!found&&run.actions?.includes('undo')?`<button type="button" data-search-loop-action="undo">${esc(t('undo'))}</button>`:''}<button type="button" data-search-loop-action="new">${esc(t('new'))}</button></div></div>`:
       run.status==='error'?`<button type="button" data-search-loop-action="retry">${esc(t('retry'))}</button>`:`<small>${esc(t('previous'))}</small>`}
     </section>`;
-    node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',html);
+    const footer=node.querySelector('.assistant-turn-footer');
+    if(footer)footer.insertAdjacentHTML('beforebegin',html);
+    else node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',html);
     if(!found){const controls=node.querySelector('.assistant-search-controls');if(controls)node.querySelector('.assistant-search-source-list').before(controls);}
     idle();
   }
@@ -1047,12 +1517,17 @@ function startSearchInAssistant() {
     const follow=window.mailaiAssistantScroll?.isFollowing()??true;
     remember(node,meta,sources);
     const run=runs.get(meta.id);
+    const evidence=node.querySelector('.turn-sources');
     if(autoFilter && run.status==='complete' && !run.clarification && canAutoApply(node)){
-      if(canProject(run))showInList(run);
+      if(evidence)evidence._checked.then(()=>{
+        if(node.isConnected && canAutoApply(node) && !evidence.disabled && evidence.dataset.sourceAccount===owner())
+          showInList(null,JSON.parse(evidence.dataset.listReferences),node);
+      });
+      else if(canProject(run))showInList(run);
       else if(!run.handoff && !run.clarification)showInList(run,run.sources.map(source=>source.id));
     }
     for(const id of runs.keys())if(id!==meta.id)render(id);
-    if(follow)queueMicrotask(focusLatest);
+    if(follow && !evidence && meta.presentation!=='summary')queueMicrotask(focusLatest);
   }
   function restore(node,meta,sources){const previous=latest;remember(node,meta,sources);if(previous&&previous!==latest)render(previous);}
   function begin(node,mode){pendingDelivery?.cancel();node._listViewKey=viewKey();failedNode=null;document.querySelectorAll('[data-search-loop-retry]').forEach(button=>button.remove());if(mode)node.dataset.searchPending='true';idle();}
@@ -1068,14 +1543,16 @@ function startSearchInAssistant() {
     const question=action==='set_sender'?t('senderQuestion').replace('{0}',value):action==='set_keywords'?t('keywordQuestion').replace('{0}',value):action==='remove_condition'?t('removeQuestion').replace('{0}',label||value):action==='refine_filters'?(label||value):t(actionNames[action]);
     askAssistant(question,null,[],[],false,{searchMode:true,searchRequest:{search_run_id:run.id,search_action:action,search_value:value}});
   }
-  async function mark(run,emailId){
+  async function mark(run,emailId,beforeRender){
     const account=owner();
     const meta=await api(`/api/assistant/search-runs/${run.id}/found`,{accountId:account,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email_id:emailId})});
     if(account!==owner()||!current(run))return;
+    beforeRender?.();
     runs.set(run.id,{...run,...meta});render(run.id);return true;
   }
   async function restorePosition(context){
-    await new Promise(resolve=>requestAnimationFrame(resolve));
+    window.mailaiAssistantScroll?.pause();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(context.account!==owner()||context.conversation!==assistantConversationId)return;
     const node=messages.get(context.runId),run=runs.get(context.runId);
     if(!node||!run)return;
@@ -1083,22 +1560,23 @@ function startSearchInAssistant() {
     if(context.expanded&&!run.expanded&&!run.found_id){run.expanded=true;changed=true;}
     if(context.detailsExpanded&&!run.details?.has(context.emailId)){if(!run.details)run.details=new Set();run.details.add(context.emailId);changed=true;}
     if(changed)render(run.id);
+    window.mailaiAssistantScroll?.restore(context.scrollTop);
     const source=node.querySelector(`[data-search-source-details="${context.emailId}"]`);
     source?.focus({preventScroll:true});
-    window.mailaiAssistantScroll?.restore(context.scrollTop);
   }
-  async function returnToResults(){
-    const context=reader;if(!context||context.account!==owner())return;
+  async function returnToResults(context=reader){
+    if(!context||context.account!==owner())return;
     if(assistantConversationId!==context.conversation)await loadAssistantConversation(context.conversation);
     if(context.account!==owner())return;
+    window.mailaiSourceVisit?.finish(document.body.classList.contains('source-single'));
     openAssistant();await restorePosition(context);
   }
-  async function openSource(run,emailId){
+  async function openSource(run,emailId,link){
     if(!current(run)||assistantController||opening)return;
     const account=owner(),conversation=assistantConversationId;
     const ticket={account,conversation,emailId,runId:run.id,expanded:Boolean(run.expanded),detailsExpanded:Boolean(run.details?.has(emailId)),scrollTop:host.scrollTop};opening=ticket;idle();
     try{
-      await goToAssistantEmail(emailId);
+      await goToAssistantEmail(emailId,{search:run.status==='complete',trigger:link});
       if(opening!==ticket||account!==owner()||conversation!==assistantConversationId||selectedEmailId!==emailId)return;
       if(!selectedEmailDetail){
         openAssistant();const node=messages.get(run.id);node?.querySelector('.assistant-search-open-error')?.remove();
@@ -1112,11 +1590,11 @@ function startSearchInAssistant() {
       const canConfirm=run.source_ids?.includes(emailId);
       bar.innerHTML=`<span>${esc(t('reviewing'))}</span><div><button type="button" data-search-return>${esc(t('back'))}</button>${canConfirm?`<button type="button" data-search-found>${esc(t('thisOne'))}</button>`:''}</div>`;
       document.getElementById('reading-content').before(bar);
-      bar.querySelector('[data-search-return]').onclick=returnToResults;
+      bar.querySelector('[data-search-return]').onclick=()=>returnToResults();
       bar.querySelector('[data-search-found]')?.addEventListener('click',async()=>{
         const context=reader;if(!context)return;
         bar.querySelectorAll('button').forEach(button=>button.disabled=true);
-        try{if(await mark(run,emailId) && reader===context){await returnToResults();clearReader();}}
+        try{if(await mark(run,emailId,()=>{if(reader===context)clearReader();}))await returnToResults(context);}
         catch(error){if(account===owner())toast(mailaiSystemMessage(error.message),'error');}
         finally{bar.querySelectorAll('button').forEach(button=>button.disabled=false);}
       });
@@ -1160,11 +1638,16 @@ function startSearchInAssistant() {
   host.addEventListener('click',async event=>{
     const references=event.target.closest('[data-list-references]');
     if(references){
-      if(references.dataset.sourceAccount===owner())showInList(null,[...references.closest('.assistant-sources').querySelectorAll('[data-email-id]')].map(button=>Number(button.dataset.emailId)),references.closest('.assistant-sources'));
+      if(references.dataset.sourceAccount!==owner() || references.dataset.delivery==='Busy')return;
+      await references._checked;
+      if(!references.isConnected || references.dataset.sourceAccount!==owner() || references.dataset.delivery==='Busy')return;
+      const ids=references.dataset.listReferences ? JSON.parse(references.dataset.listReferences) :
+        [...references.closest('.assistant-sources').querySelectorAll('[data-email-id]')].map(button=>Number(button.dataset.emailId));
+      if(ids.length)showInList(null,ids,references.closest('.assistant-message'),references.matches('.turn-sources')?references:null);
       return;
     }
     const node=event.target.closest('[data-search-run-id]'),run=runs.get(node?.dataset.searchRunId);
-    if(node&&!run&&assistantController&&event.target.closest('[data-email-id]')){event.preventDefault();event.stopImmediatePropagation();return;}
+
     if(event.target.closest('[data-search-loop-retry]')){event.stopImmediatePropagation();if(failedNode===event.target.closest('.assistant-message')&&!assistantController)document.getElementById('assistant-retry').click();return;}
     if(!run)return;
     if(event.target.closest('[data-retry-summary]')){
@@ -1220,7 +1703,7 @@ function startSearchInAssistant() {
       return;
     }
     const source=event.target.closest('[data-search-loop-source],[data-email-id]');
-    if(source){event.preventDefault();event.stopImmediatePropagation();openSource(run,Number(source.dataset.searchLoopSource || source.dataset.emailId));return;}
+    if(source){event.preventDefault();event.stopImmediatePropagation();openSource(run,Number(source.dataset.searchLoopSource || source.dataset.emailId),source);return;}
     if(event.target.closest('[data-search-loop-more]')){
       const button=event.target.closest('button'),expanded=button.dataset.expanded==='true';
       const sources=[...node.querySelectorAll('.assistant-search-source')];
@@ -1340,11 +1823,11 @@ function startSearchInAssistant() {
 
 function paintAssistantAnswer(bubble, html) {
   bubble.classList.remove('assistant-progress-bubble');
-  const steps = bubble.querySelector('.assistant-harness-steps');
-  const cards = bubble.querySelectorAll('.assistant-harness-card');
-  bubble.innerHTML = html;
-  if (steps) bubble.prepend(steps);
-  bubble.append(...cards);
+  const answer = bubble.querySelector(':scope > .assistant-answer');
+  if (answer && window.mailaiReading) window.mailaiReading.patch(answer,html);
+  else if (answer) answer.outerHTML = html;
+  else if (bubble.querySelector('.turn-flow')) bubble.querySelector('.turn-flow').insertAdjacentHTML('afterend', html);
+  else bubble.insertAdjacentHTML('afterbegin', html);
 }
 
 function bindHarnessApproval(card, artifact, accountId) {
@@ -1389,20 +1872,25 @@ function bindHarnessApproval(card, artifact, accountId) {
     boxes.forEach(el => el.disabled = true);
     return;
   }
+  card.dataset.approval = 'pending';
   card.addEventListener('change', update);
   button.onclick = async () => {
     if (accountId !== activeMailAccount()?.id || button.disabled) return;
     button.disabled = true;
     boxes.forEach(el => el.disabled = true);
+    turnAction(card, "executing");
     try {
       const result = await api('/api/assistant/actions/confirm', {method:'POST', accountId,
         headers:{'Content-Type':'application/json'}, body:JSON.stringify({message_id:artifact.message_id,
           proposal_id:artifact.proposal_id, email_ids:selected()})});
       receipt(result);
+      delete card.dataset.approval;
+      turnAction(card, result.skipped?.length ? "partial" : "applied", button.textContent);
       if (accountId !== activeMailAccount()?.id) return;
       if (artifact.action === 'create_todo') window.mailaiTasksChanged?.(accountId);
       if (typeof refreshCurrentView === 'function') refreshCurrentView();
     } catch (err) {
+      turnAction(card, "failed", mailaiSystemMessage(err.message));
       button.disabled = false;
       boxes.forEach(el => el.disabled = false);
       toast(mailaiSystemMessage(err.message), 'error');
@@ -1502,61 +1990,65 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
       }).catch(() => {});
     }
   } else if (artifact.kind === 'ui_preference') {
+    // History is read-only. A stored proposal is never proof of execution.
+    if (!live) return;
+    const {setting, value} = artifact;
     const scales = ['0.92', '1', '1.12', '1.25'];
-    let prevValue = artifact.previous ?? '';
-    let appliedValue = artifact.value;
-    if (live && artifact.auto_apply !== false) {
-      if (artifact.setting === 'theme_mode' && typeof applyTheme === 'function') {
-        prevValue = typeof savedThemeMode === 'function' ? savedThemeMode() : (localStorage.getItem('mailai-theme') || 'system');
-        localStorage.setItem('mailai-theme', appliedValue);
-        applyTheme(appliedValue);
-        if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
-      } else if (artifact.setting === 'font_scale' && typeof applyFontScale === 'function') {
-        prevValue = localStorage.getItem('mailai-font-scale') || '1';
-        if (appliedValue === 'larger' || appliedValue === 'smaller') {
-          const idx = Math.max(0, scales.indexOf(prevValue));
-          appliedValue = scales[Math.max(0, Math.min(scales.length - 1, idx + (appliedValue === 'larger' ? 1 : -1)))];
-        }
-        localStorage.setItem('mailai-font-scale', appliedValue);
-        applyFontScale(appliedValue);
-        const sel = document.getElementById('font-size');
-        if (sel) sel.value = appliedValue;
-        if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
-      } else if (artifact.setting === 'language' && typeof setI18nLanguage === 'function') {
-        prevValue = typeof currentI18nLanguage === 'function' ? currentI18nLanguage() : 'zh-CN';
-        setI18nLanguage(appliedValue);
-      } else if (artifact.setting === 'reward_theme') {
-        window.mailaiPet?.refresh?.();
-      }
-    }
-    card.innerHTML = `<header><b>${esc(mailaiText('界面偏好已调整'))}</b><small>${esc(artifact.label || '')}</small></header>
-      <footer><button type="button" class="assistant-harness-primary" data-harness-undo-pref>${esc(mailaiText('撤销'))}</button></footer>`;
-    const undoBtn = card.querySelector('[data-harness-undo-pref]');
-    if (!live && artifact.previous === undefined) undoBtn.hidden = true;
-    undoBtn.onclick = async () => {
-      undoBtn.disabled = true;
+    const options = {theme_mode:['light','dark','system'],font_scale:[...scales,'larger','smaller'],language:['zh-CN','en']};
+    if (setting !== 'reward_theme' && !options[setting]?.includes?.(value)) return;
+    card.dataset.approval = 'pending';
+    card.innerHTML = `<footer><button type="button" class="assistant-harness-primary" data-action-confirm>${esc(mailaiText('确认执行'))} · ${esc(artifact.label)}</button><button type="button" class="assistant-harness-secondary" data-action-dismiss>${esc(mailaiText('取消'))}</button></footer>`;
+    const [apply, cancel] = card.querySelectorAll('button');
+    let previous, undo = false;
+    cancel.onclick = () => {
+      turnAction(card, 'cancelled');
+      card.remove();
+    };
+    apply.onclick = async () => {
+      if (apply.disabled || !accountId || accountId !== activeMailAccount()?.id) return;
+      apply.disabled = cancel.disabled = true;
+      turnAction(card, 'executing');
       try {
-        if (artifact.setting === 'theme_mode' && typeof applyTheme === 'function') {
-          localStorage.setItem('mailai-theme', prevValue || 'system');
-          applyTheme(prevValue || 'system');
-          if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
-        } else if (artifact.setting === 'font_scale' && typeof applyFontScale === 'function') {
-          localStorage.setItem('mailai-font-scale', prevValue || '1');
-          applyFontScale(prevValue || '1');
-          const sel = document.getElementById('font-size');
-          if (sel) sel.value = prevValue || '1';
-          if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
-        } else if (artifact.setting === 'language' && typeof setI18nLanguage === 'function') {
-          setI18nLanguage(prevValue || 'zh-CN');
-        } else if (artifact.setting === 'reward_theme') {
-          await api('/api/companion/equip', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({slot:'theme', item: prevValue || ''})});
+        let next = undo ? previous : value;
+        if (setting === 'theme_mode') {
+          previous = localStorage.getItem('mailai-theme') || 'system';
+          localStorage.setItem('mailai-theme', next);
+          applyTheme(next);
+        } else if (setting === 'font_scale') {
+          previous = localStorage.getItem('mailai-font-scale') || '1';
+          if (next === 'larger' || next === 'smaller') {
+            const index = Math.max(0, scales.indexOf(previous));
+            next = scales[Math.max(0, Math.min(scales.length - 1, index + (next === 'larger' ? 1 : -1)))];
+          }
+          localStorage.setItem('mailai-font-scale', next);
+          applyFontScale(next);
+          const select = document.getElementById('font-size');
+          if (select) select.value = next;
+        } else if (setting === 'language') {
+          previous = currentI18nLanguage();
+          setI18nLanguage(next);
+        } else {
+          previous = artifact.previous || '';
+          await api('/api/companion/equip', {method:'POST', accountId, headers:{'Content-Type':'application/json'}, body:JSON.stringify({slot:'theme',item:next})});
           window.mailaiPet?.refresh?.();
         }
-        undoBtn.textContent = mailaiText('已撤销');
-        card.classList.add('is-done');
-        toast(mailaiText('已恢复之前的界面设置'), 'info');
+        if (typeof syncPreferenceChoices === 'function') syncPreferenceChoices();
+        delete card.dataset.approval;
+        cancel.hidden = true;
+        const receipt = undo ? mailaiText('已撤销') : mailaiText('界面偏好已调整');
+        turnAction(card, 'applied', receipt);
+        if (undo) card.textContent = receipt;
+        else {
+          undo = true;
+          apply.disabled = false;
+          apply.removeAttribute('data-action-confirm');
+          apply.dataset.harnessUndoPref = '';
+          apply.textContent = mailaiText('撤销');
+          apply.before(receipt);
+        }
       } catch (err) {
-        undoBtn.disabled = false;
+        apply.disabled = cancel.disabled = false;
+        turnAction(card, 'failed', mailaiSystemMessage(err.message));
         toast(mailaiSystemMessage(err.message), 'error');
       }
     };
@@ -1569,9 +2061,6 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
       <p class="assistant-batch-meta">${esc(detail)}</p>
       <footer><button type="button" class="assistant-harness-primary" data-harness-open-shop>${esc(mailaiText('打开主题商店'))}</button></footer>`;
     card.querySelector('[data-harness-open-shop]').onclick = () => window.mailaiPet?.openThemes?.();
-    if (live && artifact.auto_open) {
-      setTimeout(() => window.mailaiPet?.openThemes?.(), 150);
-    }
   } else {
     return;
   }
@@ -1587,10 +2076,47 @@ function extractAssistantTableData(wrap) {
   return {headers, rows};
 }
 
-document.getElementById('assistant-messages')?.addEventListener('click', async event => {
+function openAssistantTable(button){
+  const panel=document.getElementById('assistant-panel');
+  const source=button.closest('.assistant-table-card').querySelector('.assistant-table-wrap');
+  const dialog=document.createElement('dialog');
+  dialog.className='assistant-large-table';
+  dialog.setAttribute('aria-label',mailaiText('展开表格'));
+  const heading=document.createElement('header');
+  const label=document.createElement('b');
+  label.textContent=runCopy('tableView');
+  const close=document.createElement('button');
+  close.type='button';close.textContent=mailaiText('关闭');close.onclick=()=>dialog.close();
+  heading.append(label,close);
+  const view=source.cloneNode(true);
+  // Freeze the visible values; citations and links belong to the original answer.
+  view.querySelectorAll('td,th').forEach(cell=>{cell.textContent=cell.textContent;});
+  const actions=button.parentElement.cloneNode(true);
+  actions.querySelectorAll('[data-table-save-outcome],[data-table-expand]').forEach(el=>el.remove());
+  dialog.append(heading,view,actions);
+  panel.append(dialog);
+  const watch=new MutationObserver(()=>{
+    if(!source.isConnected||source.closest('.hidden'))dialog.close();
+  });
+  watch.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  dialog.addEventListener('close',()=>{
+    watch.disconnect();dialog.remove();
+    if(button.isConnected)button.focus({preventScroll:true});
+  },{once:true});
+  dialog.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.stopPropagation();e.preventDefault();dialog.close();}
+  });
+  dialog.showModal();
+  view.scrollLeft=source.scrollLeft;
+  view.focus();
+}
+
+document.getElementById('assistant-panel')?.addEventListener('click', async event => {
+  const tableRoot=event.target.closest('.assistant-table-card,.assistant-large-table');
+  if(!tableRoot)return;
   const copyBtn = event.target.closest('[data-table-copy]');
   if (copyBtn) {
-    const data = extractAssistantTableData(copyBtn.closest('.assistant-table-card') || copyBtn.closest('.assistant-table-wrap'));
+    const data = extractAssistantTableData(tableRoot);
     if (!data) return;
     const tsv = [data.headers, ...data.rows].filter(r => r.length).map(r => r.map(c => c.replace(/[\t\r\n]/g, ' ').replace(/^\s*[=+@-]/, "'$&")).join('\t')).join('\n');
     try {
@@ -1602,12 +2128,7 @@ document.getElementById('assistant-messages')?.addEventListener('click', async e
     return;
   }
   const expandBtn = event.target.closest('[data-table-expand]');
-  if (expandBtn) {
-    const next = !window.mailaiAssistantDivider?.isExpanded?.();
-    window.mailaiAssistantDivider?.setExpanded?.(next);
-    expandBtn.textContent = next ? mailaiText('恢复窄栏') : mailaiText('宽屏查看');
-    return;
-  }
+  if (expandBtn) return openAssistantTable(expandBtn);
   const saveOutcomeBtn = event.target.closest('[data-table-save-outcome]');
   if (saveOutcomeBtn) {
     if (saveOutcomeBtn.dataset.saved === '1') {
@@ -1620,21 +2141,26 @@ document.getElementById('assistant-messages')?.addEventListener('click', async e
     const accountId = activeMailAccount()?.id;
     if (!accountId) return;
     const heading = card?.previousElementSibling?.matches('h1,h2,h3,h4,p') ? card.previousElementSibling.textContent.trim().slice(0, 60) : '';
-    const title = heading || mailaiText('小邮汇总表');
+    const title = (heading || mailaiText('小邮汇总表')).slice(0,80);
     const msg = card?.closest('.assistant-message');
-    const ids = [...new Set([...(msg?.querySelectorAll('[data-email-id]') || [])].map(n => Number(n.dataset.emailId)).filter(n => n > 0))];
+    const ids = turnSourceIds(msg);
     saveOutcomeBtn.disabled = true;
+    turnAction(saveOutcomeBtn,'executing');
     saveOutcomeBtn.textContent = mailaiText('正在保存…');
     try {
       await api('/api/assistant/tasks/outcomes/save-table', {
         accountId, method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({title, headers:data.headers, rows:data.rows, ids}),
       });
+      if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
+      turnAction(saveOutcomeBtn,'applied',mailaiText('已存入成果 ✓'));
       saveOutcomeBtn.dataset.saved = '1';
       saveOutcomeBtn.textContent = mailaiText('已存入成果 · 查看 →');
       toast(mailaiText('已保存到「成果」页，可随时检索、固定或对比'), 'success');
     } catch (err) {
-      saveOutcomeBtn.textContent = mailaiText('存入成果');
+      if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
+      turnAction(saveOutcomeBtn,'failed',mailaiSystemMessage(err.message));
+      saveOutcomeBtn.textContent = mailaiText('保存表格');
       toast(mailaiSystemMessage(err.message), 'warn');
     } finally {
       saveOutcomeBtn.disabled = false;
@@ -1643,7 +2169,7 @@ document.getElementById('assistant-messages')?.addEventListener('click', async e
   }
   const exportBtn = event.target.closest('[data-table-export]');
   if (exportBtn) {
-    const data = extractAssistantTableData(exportBtn.closest('.assistant-table-card') || exportBtn.closest('.assistant-table-wrap'));
+    const data = extractAssistantTableData(tableRoot);
     if (!data) return;
     const accountId = activeMailAccount()?.id;
     await saveAssistantTable(exportBtn,accountId,{title:mailaiText('小邮汇总表'),...data},
@@ -1672,8 +2198,13 @@ function assistantTableBlock(lines, start, inline) {
     rows.push(headers.map((_, index) => index === headers.length - 1 ? cells.slice(index).join(' | ') : cells[index] || ''));
     cursor += 1;
   }
+  return {html:assistantTableHtml(headers,rows,inline,alignments),next:cursor};
+}
+
+// Stored cells are literal text, including any Markdown or pipes.
+function assistantTableHtml(headers,rows,inline=esc,alignments=headers.map(()=>'left')){
   const cell = (tag, value, index) => `<${tag} class="align-${alignments[index]}"${tag === 'th' ? ' scope="col"' : ''}>${inline(value)}</${tag}>`;
   const head = `<thead><tr>${headers.map((value, index) => cell('th', value, index)).join('')}</tr></thead>`;
   const body = rows.length ? `<tbody>${rows.map(row => `<tr>${row.map((value, index) => cell('td', value, index)).join('')}</tr>`).join('')}</tbody>` : '';
-  return {html:`<div class="assistant-table-card"><div class="assistant-table-wrap" role="region" tabindex="0" aria-label="表格，可横向滚动" data-i18n-aria="ui.fe9486a3216d"><table>${head}${body}</table></div><div class="assistant-table-actions"><button type="button" data-table-expand>${esc(mailaiText('宽屏查看'))}</button><button type="button" data-table-save-outcome>${esc(mailaiText('存入成果'))}</button><button type="button" data-table-copy>${esc(mailaiText('复制表格'))}</button><button type="button" data-table-export>${esc(mailaiText('导出 Excel'))}</button></div></div>`, next:cursor};
+  return `<div class="assistant-table-card"><div class="assistant-table-wrap" role="region" tabindex="0" aria-label="表格，可横向滚动" data-i18n-aria="ui.fe9486a3216d"><table>${head}${body}</table></div><div class="assistant-table-actions"><small hidden>${esc(mailaiText('左右滑动查看更多列'))}</small><button type="button" data-table-expand>${esc(mailaiText('展开表格'))}</button><button type="button" data-table-save-outcome>${esc(mailaiText('保存表格'))}</button><button type="button" data-table-copy>${esc(mailaiText('复制表格'))}</button><button type="button" data-table-export>${esc(mailaiText('导出 Excel'))}</button></div></div>`;
 }

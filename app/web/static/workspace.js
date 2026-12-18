@@ -618,10 +618,11 @@ function updateFilterChips() {
   if (!chipHost) return;
   const parsed = window.mailaiGetSearchInterpretation?.();
   const labels = {mailTags:currentFilter.mailTags?.length ? currentFilter.mailTags.join(currentFilter.mailTagMode === 'all' ? ' + ' : ' / ') : '', workflow:window.mailaiWorkflowFilterLabel?.() || '', unread:currentFilter.unread ? mailaiText('未读邮件') : '', days:currentFilter.days !== 9999 ? mailaiTemplate`近 ${currentFilter.days} 天` : '', priority:currentFilter.priority ? (mailaiT('filter.priorityChip') || '{value}优先级').replace('{value}', ({高:mailaiT('filter.high'),中:mailaiT('filter.medium'),低:mailaiT('filter.low')})[currentFilter.priority] || currentFilter.priority) : '', domain:currentFilter.domain, attachments:currentFilter.attachments ? mailaiText('含附件') : '', search:currentFilter.search, category:currentFilter.category, verdict:currentFilter.verdict ? ({get clean() { return mailaiText('正常'); }, get suspicious() { return mailaiText('可疑'); }, get phishing() { return mailaiText('高风险'); }, get unreviewed() { return mailaiT('risk.unreviewed'); }})[currentFilter.verdict] : ''};
-  if (parsed?.structured) labels.search = '';
+  const references=mailSearchState.revision===searchRevision && !!mailSearchState.projection?.ids?.length;
+  if (references || parsed?.structured) labels.search = '';
   const tokenNames = {correspondent:mailaiText('往来联系人'),sender:mailaiText('发件人'),recipient:mailaiText('收件人 / 抄送'),subject:mailaiText('主题'),filename:mailaiText('附件名称或类型'),after:mailaiText('开始日期'),before:mailaiText('结束日期'),mailbox:mailaiText('邮件范围'),state:mailaiText('处理状态'),category:mailaiText('AI 分类'),has_attachment:mailaiText('有附件'),unread:mailaiText('仅未读'),text:mailaiText('关键词')};
   const scopes = {all:mailaiText('全部正常邮件（含发件、草稿）'),inbox:mailaiText('收件箱'),sent:mailaiText('已发送'),drafts:mailaiText('草稿'),trash:mailaiText('已删除'),spam:mailaiText('垃圾邮件'),quarantine:mailaiText('隔离区')};
-  const conditions = parsed?.structured ? parsed.tokens.map(token => {
+  const conditions = !references && parsed?.structured ? parsed.tokens.map(token => {
     const value = token.field === 'mailbox' ? scopes[token.value] || token.value : token.value;
     const label = token.value === true ? tokenNames[token.field] : `${tokenNames[token.field]}: ${value}`;
     return `<button type="button" data-remove-search-token="${token.field}" title="${esc(label)}" aria-label="${esc((mailaiT('filter.remove') || '移除筛选：{value}').replace('{value}', label))}"><span class="filter-chip-label">${esc(label)}</span><span class="filter-chip-close" aria-hidden="true">×</span></button>`;
@@ -940,6 +941,7 @@ function updateAssistantScopeControl() {
 // Sent and draft list keys belong to their own tables. Only server copies
 // have an email id suitable for a pinned assistant scope or attachment API.
 function assistantReadingEmailId(id = selectedEmailId) {
+  if (!arguments.length && window.mailaiSourceVisit?.active()) return window.mailaiSourceVisit.context();
   if (!id) return null;
   if (!specialMailbox) return Number(id) > 0 ? Number(id) : null;
   if (Number(id) < 0) return -Number(id);
@@ -974,12 +976,14 @@ function updateAssistantPlacement() {
   panel.style.setProperty('--assistant-viewport-width', `${viewportRight / scale}px`);
   panel.style.setProperty('--assistant-viewport-height', `${viewportBottom / scale}px`);
   const width = (viewportRight - viewportLeft) / scale;
+  window.mailaiSourceVisit?.position(width);
   const automatic = visible && !floating && workspaceVisible;
   const rail = innerWidth > 1024 && layout.classList?.contains('sidebar-compact');
-  const railOverlay = automatic && rail && width < 1200;
+  const visiting = document.body.classList.contains('source-reading');
+  const railOverlay = automatic && rail && width < 1200 && !visiting;
   const home = automatic && !rail && !reading && width > 1024;
   const docked = automatic && (rail ? width >= 1200 : reading && width >= 1600);
-  const split = automatic && !rail && reading && width >= 1024 && width < 1600;
+  const split = automatic && (!rail || (visiting && width < 1200)) && reading && width >= 1024 && width < 1600;
   const compact = automatic && !rail && reading && width < 1024;
   const wasSplit = document.body.classList.contains('assistant-split');
   const list = document.getElementById('email-list');
@@ -1358,7 +1362,7 @@ function initializeWorkspace() {
   };
   document.getElementById('assistant-stop').onclick = () => assistantController?.abort();
   document.getElementById('assistant-retry').onclick = () => {
-    document.querySelector('#assistant-messages .assistant-message.bot:last-child')?.remove();
+    if (assistantController || !assistantLastQuestion) return;
     askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill,taskRef:assistantLastTask});
   };
   document.body.classList.toggle('assistant-floating', localStorage.getItem('mailai-assistant-floating') === 'true');

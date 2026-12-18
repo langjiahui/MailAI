@@ -16,7 +16,47 @@ def record(action, before, after, *, connection=None):
     return token
 
 
-def restore(token):
+def latest_single():
+    """Describe only the latest undo record. Never fall back to an earlier action."""
+    with db.conn() as c:
+        record = c.execute('SELECT * FROM undo_operations ORDER BY rowid DESC LIMIT 1').fetchone()
+    if not record or record['used'] or record['expires_at'] < datetime.now().isoformat():
+        return None
+    operation = json.loads(record['payload'])
+    if len(operation['before']) != 1 or len(operation['after']) != 1:
+        return None
+    before, after = operation['before'][0], operation['after'][0]
+    if before['id'] != after['id']:
+        return None
+    row = db.get_email(before['id'])
+    if not row:
+        return None
+    action = operation['action']
+    flags = {'read': ('is_read', '已读', '未读'), 'star': ('is_starred', '有星标', '无星标'),
+             'favorite': ('is_favorite', '已收藏', '未收藏')}
+    if action in flags:
+        key, yes, no = flags[action]
+        if row[key] != after[key] or before[key] == after[key]:
+            return None
+        label = '撤销上次操作，恢复为' + (yes if before[key] else no)
+    elif action == 'move':
+        if any(row[k] != after[k] for k in ('folder', 'uid', 'status')):
+            return None
+        label = f'撤销移动，移回「{before["folder"]}」'
+    elif action == 'local_move':
+        from .local_mail import snapshot
+        if snapshot(row) != after:
+            return None
+        name = {'inbox': '收件箱', 'local_archive': '本地归档', 'sent': '已发送'}.get(before['status'])
+        if not name:
+            return None
+        label = f'撤销本地移动，移回「{name}」'
+    else:
+        return None
+    return {'id': before['id'], 'token': record['token'], 'label': label}
+
+
+def restore(token, *, actor='user'):
     with db.conn() as c:
         row = c.execute('SELECT * FROM undo_operations WHERE token=?', (token,)).fetchone()
         if not row or row['used'] or row['expires_at'] < datetime.now().isoformat():
@@ -25,9 +65,20 @@ def restore(token):
         if not c.execute('SELECT changes()').fetchone()[0]:
             raise ValueError('撤销正在执行')
         operation = json.loads(row['payload'])
+        if operation['action'] == 'favorite':
+            before, after = operation['before'][0], operation['after'][0]
+            if not c.execute('UPDATE emails SET is_favorite=? WHERE id=? AND is_favorite=?',
+                             (before['is_favorite'], before['id'], after['is_favorite'])).rowcount:
+                raise ValueError('邮件已发生其他变化，请手动处理')
+            db.add_audit_log(before['id'], 'undo_favorite', actor=actor, connection=c)
+            return {'ok': True, 'failed': []}
     if operation['action'] == 'local_move':
         from .local_mail import restore as restore_local
-        return restore_local(operation['before'], operation['after'])
+        result = restore_local(operation['before'], operation['after'])
+        if result['ok']:
+            for item in operation['before']:
+                db.add_audit_log(item['id'], 'undo_local_move', actor=actor)
+        return result
     if operation['action'] == 'trash_pending':
         failed, before_retry, after_retry = [], [], []
         for before, after in zip(operation['before'], operation['after']):
@@ -39,7 +90,7 @@ def restore(token):
                             and int(row.get('remote_missing') or 0) == int(after.get('remote_missing') or 0)
                             and db.cancel_pending_trash(before['id']))
                 if restored:
-                    db.add_audit_log(before['id'], 'undo_trash_pending', actor='user')
+                    db.add_audit_log(before['id'], 'undo_trash_pending', actor=actor)
             if not restored:
                 failed.append({'id': before['id'], 'error': '邮件已开始同步服务器，不能再撤销本地任务'})
                 before_retry.append(before)
@@ -57,7 +108,7 @@ def restore(token):
             if not queued:
                 failed.append({'id': before['id'], 'error': '邮件当前无法更新'})
                 continue
-            db.add_audit_log(before['id'], 'undo_read', actor='user',
+            db.add_audit_log(before['id'], 'undo_read', actor=actor,
                              reason='本地立即撤销，后台同步邮箱服务器')
         failed_ids = {item['id'] for item in failed}
         retry = record(
@@ -92,7 +143,7 @@ def restore(token):
                 else:
                     mail.set_flagged(row['uid'], row['folder'], bool(before['is_starred']))
                     db.set_mail_state(row['id'], is_starred=bool(before['is_starred']))
-                db.add_audit_log(row['id'], 'undo_' + operation['action'], actor='user')
+                db.add_audit_log(row['id'], 'undo_' + operation['action'], actor=actor)
             except Exception as exc:
                 failed.append({'id': before['id'], 'error': str(exc)[:120]})
     failed_ids = {item['id'] for item in failed}

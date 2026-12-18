@@ -8,6 +8,8 @@ actor="assistant_confirmed" 写入审计日志，与真人操作(actor="user")�
 支持以下需明确确认的动作：
   - create_todo  创建待办
   - draft_reply  创建回复草稿（只是草稿，发送仍需用户在撰写器里手动完成）
+  - mail_operation  单封邮件标志、整理、撤销和重新分析
+  - mail_feedback  单封邮件误报／漏报反馈，可选择信任发件邮箱
   - mark_read    标记已读
   - save_work_context / save_work_preferences 保存用户明确补充的背景／偏好
 执行入口对每个动作的参数做服务端校验，客户端传入的白名单外动作一律拒绝。
@@ -18,11 +20,11 @@ import logging
 import re
 from datetime import datetime, timedelta
 
-from . import config, db
+from . import assistant_mail_actions, assistant_plans, assistant_organize, config, db
 
 log = logging.getLogger(__name__)
 
-ACTION_TYPES = ("create_todo", "draft_reply", "mark_read", "archive_batch", "create_triage_rule", "save_work_context", "save_work_preferences", "save_work_memory")
+ACTION_TYPES = ("mail_operation", "mail_feedback", "create_todo", "draft_reply", "mark_read", "archive_batch", "create_triage_rule", "save_work_context", "save_work_preferences", "save_work_memory")
 _MAX_MARK_READ = 200
 _MAX_TITLE = 200
 
@@ -80,6 +82,69 @@ def _todo_title(question: str) -> str:
     return title[:_MAX_TITLE]
 
 
+def is_mail_command(question):
+    from .assistant_follow import intent
+    from . import assistant_cases
+    from . import assistant_review
+    from . import assistant_desk
+    return bool(assistant_desk.intent(question) or assistant_review.intent(question) or assistant_cases.intent(question) or intent(question) or assistant_organize.intent(question) or feedback_intent(question) or assistant_mail_actions.intent(question) or assistant_plans.parse(question))
+
+
+def feedback_intent(question):
+    # Only complete user statements, never snippets quoted in an analysis request.
+    text = re.sub(r"\s+", "", question or "").rstrip("。！!.")
+    if re.fullmatch(r"(?:我(?:已)?确认[，,]?)?(?:这(?:封(?:邮件)?)?是)?"
+                    r"(?:我(?:自己)?订阅的(?:邮件|推送)?|正常的?(?:订阅(?:邮件|推送)?|邮件)|误报|正常的)", text):
+        return "fp"
+    match = re.fullmatch(
+        r"(?:请)?(?:帮我)?(?:把|将)?(?:这封邮件|这封|当前邮件|它)?(?:标记为?|标为|设为)(正常|风险|钓鱼)(?:邮件)?", text)
+    if match:
+        return "fp" if match[1] == "正常" else "fn"
+    if re.fullmatch(r"(?:请)?(?:帮我)?(?:隔离这封邮件|(?:把|将)?(?:这封邮件|这封|当前邮件|它)移入隔离区)", text):
+        return "fn"
+
+
+def _feedback_proposal(email_id, kind):
+    from .security.policy import normalize_address
+
+    row = db.get_email(email_id)
+    if (not row or row.get("status") not in ("inbox", "quarantine", "spam")
+            or any(row.get(k) for k in ("remote_missing", "cleanup_hold", "is_local_archive"))):
+        return None
+    sender = normalize_address(row.get("from_addr"))
+    restore = (row["status"] in ("spam", "quarantine")
+               or row["folder"] in (config.SPAM_FOLDER, config.QUARANTINE_FOLDER))
+    effect = "标记为风险邮件并移入隔离区"
+    if kind == "fp":
+        effect = "标记为正常并恢复到收件箱" if restore else "标记为正常，保留在当前文件夹"
+    return {
+        "type": "mail_feedback", "requires_confirmation": True,
+        "summary": f"《{row.get('subject') or '无主题'}》 · {sender or '无法识别发件地址'} · {effect}",
+        "params": {"email_id": email_id, "feedback": kind, "sender": sender,
+                   "uid": row["uid"], "folder": row["folder"], "status": row["status"],
+                   "previous_feedback": row.get("feedback"), "message_id": row.get("message_id")},
+    }
+
+
+def _execute_feedback(params):
+    from . import pipeline
+
+    email_id, kind = params.get("email_id"), params.get("feedback")
+    trust = params.get("trust_sender", False)
+    if type(email_id) is not int or email_id <= 0 or kind not in ("fp", "fn"):
+        raise ValueError("邮件或反馈类型无效")
+    if type(trust) is not bool or (trust and kind != "fp"):
+        raise ValueError("只有标记为正常时才能信任发件人")
+    current = _feedback_proposal(email_id, kind)
+    if not current or current["params"] != {k: v for k, v in params.items() if k != "trust_sender"}:
+        raise ValueError("邮件已变化或不可用，请重新选择邮件并确认")
+    result = pipeline.record_feedback(email_id, kind, "小邮确认卡片", trust_sender=trust,
+                                      actor="assistant_confirmed")
+    if not result:
+        raise ValueError("邮件不存在")
+    return result
+
+
 def detect_proposal(question: str, email_ids: list[int] | None = None) -> dict | None:
     """识别用户问题里的可操作意图，返回建议操作卡片；识别不到返回 None。
 
@@ -93,6 +158,17 @@ def detect_proposal(question: str, email_ids: list[int] | None = None) -> dict |
     if re.search(r'(?:是否|要不要|该不该|需不需要|需要|用不用|应该).{0,10}(?:回复|答复|创建|标记)|(?:怎么|如何)(?:创建|新建|添加|回复|答复|回信)|先(?:聊聊|讨论|沟通)', question):
         return None
     ids = [int(i) for i in (email_ids or []) if isinstance(i, int) or str(i).isdigit()]
+
+    commands = assistant_plans.parse(question)
+    if commands:
+        return assistant_plans.combo(commands, ids)
+    command = assistant_mail_actions.intent(question)
+    if command:
+        return assistant_mail_actions.propose(command, ids)
+
+    kind = feedback_intent(question)
+    if kind:
+        return _feedback_proposal(ids[0], kind) if len(ids) == 1 else None
 
     wants_document_reply = requests_document_reply(question)
     if wants_document_reply and len(ids) == 1:
@@ -184,7 +260,10 @@ def _execute_mark_read(params: dict) -> dict:
     existing = [i for i in ids if db.get_email(i)]
     if not existing:
         raise ValueError("邮件不存在")
-    db.queue_seen_sync(existing, True)
+    before, after = db.queue_seen_sync(existing, True)
+    if before:
+        from .mail_undo import record
+        record('read', before, after)
     db.add_audit_log(None, action="assistant_mark_read", actor="assistant_confirmed",
                      reason=f"用户确认助手建议：标记 {len(existing)} 封邮件已读",
                      meta={"email_ids": existing})
@@ -222,6 +301,10 @@ def _execute_draft_reply(params: dict) -> dict:
 def execute_action(action_type: str, params: dict | None) -> dict:
     """校验并执行用户已确认的白名单动作。"""
     params = params or {}
+    if action_type == 'mail_operation':
+        return assistant_mail_actions.execute(params)
+    if action_type == 'mail_feedback':
+        return _execute_feedback(params)
     if action_type == 'save_work_memory':
         from .work_memory import save_personal
         result = save_personal(params)

@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from ... import config
+from ...agent import github_skills
 from ...agent import skill_runtime, weekly_review, community_skills, script_runner, skills, skill_runs, skill_chat, workiq
 
 router = APIRouter(prefix="/api/assistant/skills")
@@ -26,7 +27,7 @@ class Control(BaseModel):
     review_candidate: str = Field(default="", max_length=64)
     digest: str = Field(max_length=64)
     action: Literal["enable", "disable", "remove", "allow_scripts", "revoke_scripts", "allow_network", "revoke_network",
-                    "allow_review", "revoke_review"]
+                    "allow_review", "revoke_review", "auto_check", "stop_check"]
 
 
 class ScriptApprovalAction(BaseModel):
@@ -108,24 +109,77 @@ def install_community(name: str, data: CatalogInstall):
     )
 
 
+class GitHubImport(BaseModel):
+    url: str = Field(max_length=1024)
+    directory: str | None = Field(default=None, max_length=512)
+    digest: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
+    previous: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
+    allow_scripts: bool = False
+    auto: bool = False
+    refresh: bool = False
+    instructions_only: bool = False
+
+
+@router.post("/github")
+def github(data: GitHubImport):
+    path, root = _call(github_skills.source, data.url)
+    raw = _call(github_skills.archive_for, path, refresh=data.refresh)
+    directory, package = _call(github_skills.extract, raw, root, data.directory,
+                               instructions_only=data.instructions_only)
+    if package is None:
+        if data.digest:
+            raise HTTPException(409, skills.STALE)
+        return {"choices": directory}
+    info = _call(skills.inspect_package, package)
+    if info["base"] != "instruction":
+        raise HTTPException(409, "GitHub 导入仅支持通用指令技能")
+    source = dict(url=data.url.strip(), directory=directory, auto=data.auto,
+                  instructions_only=data.instructions_only)
+    if not data.digest:
+        return _describe(dict(info, github=source))
+    return _call(skills.install, package, data.digest, data.previous,
+                 allow_scripts=data.allow_scripts, github=source, catalog_base="instruction")
+
+
 @router.post("/import")
 async def upload(
     request: Request,
     digest: str = "",
     previous: str = "",
     folder: bool = False,
+    directory: str | None = None,
+    instructions_only: bool = False,
     allow_scripts: bool = False,
 ):
     from starlette.concurrency import run_in_threadpool
 
     buf = bytearray()
-    limit = 12 * 1024 * 1024 if folder else skills.LIMIT
+    limit = 12 * 1024 * 1024 if folder else github_skills.MAX_ARCHIVE
     async for chunk in request.stream():
         if len(buf) + len(chunk) > limit:
-            raise HTTPException(413, "技能包不能超过 8 MB")
+            raise HTTPException(413, "技能包不能超过 8 MB" if folder else "ZIP 文件不能超过 24 MB")
         buf.extend(chunk)
     if folder:
         buf = await run_in_threadpool(_call, skills.pack_folder, bytes(buf))
+    elif directory is not None:
+        _, buf = await run_in_threadpool(_call, github_skills.extract, bytes(buf), "", directory,
+                                         instructions_only=instructions_only)
+        if buf is None:
+            raise HTTPException(409, skills.INVALID)
+    elif not digest and buf.startswith(b"PK"):
+        try:
+            return await run_in_threadpool(lambda: _describe(_call(skills.inspect_package, bytes(buf))))
+        except HTTPException as exc:
+            # Preserve signed and pinned packages byte-for-byte. Only offer
+            # directory selection when the original ZIP is not a valid skill.
+            if exc.detail not in (skills.INVALID, skills.UNSUPPORTED):
+                raise
+            try:
+                choices, _ = await run_in_threadpool(
+                    _call, github_skills.extract, bytes(buf), list_only=True)
+            except HTTPException:
+                raise exc
+            return {"choices": choices}
     if not digest:
         return await run_in_threadpool(lambda: _describe(_call(skills.inspect_package, bytes(buf))))
     return await run_in_threadpool(
