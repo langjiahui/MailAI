@@ -315,9 +315,35 @@ const {chromium,webkit}=require('playwright');
       assert(await avatar.evaluate(node=>node===document.activeElement));
       await avatar.click();
       await accountPicker.locator(`[data-rail-account-id="${other.id}"]`).click();
-      await page.waitForFunction(user=>document.querySelector('#mailbox-rail-account').dataset.tooltip===`当前邮箱 · ${user} · 切换邮箱`,other.user);
+      await page.waitForFunction(user=>document.querySelector('#mailbox-rail-account').dataset.tooltip.startsWith(`当前邮箱 · ${user} · `) && document.querySelector('#mailbox-rail-account').dataset.tooltip.endsWith('切换邮箱'),other.user);
+      const otherUnread=await page.evaluate(id=>_systemConfig.accounts.reduce((s,a)=>s+(a.id===id?0:Math.max(0,Number(a.unread)||0)),0),other.id);
+      if(otherUnread>0){
+        assert.equal(await avatar.locator('[data-rail-account-unread]').isVisible(),true);
+        assert.equal(await avatar.locator('[data-rail-account-unread]').textContent(),otherUnread>99?'99+':String(otherUnread));
+        assert.equal(await avatar.getAttribute('data-tooltip'),`当前邮箱 · ${other.user} · 其他邮箱 ${otherUnread} 封未读 · 切换邮箱`);
+      }else{
+        assert.equal(await avatar.locator('[data-rail-account-unread]').isHidden(),true);
+        assert.equal(await avatar.getAttribute('data-tooltip'),`当前邮箱 · ${other.user} · 切换邮箱`);
+      }
       assert(!await accountPicker.isVisible());
       assert(await avatar.locator('[data-rail-account-mark]').isVisible());
+      await avatar.click();
+      const totalUnread=await page.evaluate(()=>_systemConfig.accounts.reduce((s,a)=>s+Math.max(0,Number(a.unread)||0),0));
+      if(totalUnread>0)assert.equal(await allInboxes.locator('.rail-account-count').textContent(),totalUnread>99?'99+':String(totalUnread));
+      const snapUnread=await page.evaluate(()=>_systemConfig.accounts.map(a=>({id:a.id,unread:a.unread})));
+      await page.evaluate(id=>{
+        const target=_systemConfig.accounts.find(a=>a.id!==id);
+        if(target){target.unread=105;renderSidebarAccounts();}
+      },other.id);
+      assert(await accountPicker.isVisible(),'Updating unread counts must not close the open account picker');
+      assert.equal(await avatar.locator('[data-rail-account-unread]').textContent(),'99+');
+      assert.equal(await accountPicker.locator(`[data-rail-account-id]:not([data-rail-account-id="${other.id}"]) .rail-account-count`).first().textContent(),'99+');
+      await page.evaluate(snap=>{
+        for(const s of snap){const a=_systemConfig.accounts.find(x=>x.id===s.id);if(a)a.unread=s.unread;}
+        renderSidebarAccounts();
+      },snapUnread);
+      await page.keyboard.press('Escape');
+      assert(!await accountPicker.isVisible());
       assert.equal(await inbox.getAttribute('data-tooltip'),`收件箱 · ${other.user}`);
       assert.equal(await sent.getAttribute('data-tooltip'),`已发送 · ${other.user}`);
       assert.equal(await favorites.getAttribute('data-tooltip'),`我的收藏 · ${other.user}`);

@@ -83,6 +83,7 @@ window.mailaiCases=(()=>{
       setTimeout(()=>chip.remove(),1200);
     });
   }
+  let pendingFocus=false,panelFocus=null;
   function mount(host,owner,token,inPanel=false){
     const box=document.createElement('section');
     box.className='case-center';
@@ -96,23 +97,29 @@ window.mailaiCases=(()=>{
       const history=data.cards.filter(c=>!['pending','later'].includes(c.state));
       const plans=data.plans.filter(p=>['pending','failed','running'].includes(p.state));
       const automatic=data.items.filter(i=>!i.closed&&(i.proof||i.overdue||i.extra.length&&i.kind!=='promise'));
-      const counts={queue:(data.reviews||[]).length+pending.length+data.suggestions.length+data.work.length+plans.length+data.groups.length+automatic.length,
+      const urgentCount=pending.length+data.suggestions.length;
+      const optionalCount=(data.reviews||[]).length+data.work.length+plans.length+data.groups.length+automatic.length;
+      const counts={queue:urgentCount+optionalCount,
         active:data.items.filter(i=>!i.closed).length,later:later.length,log:history.length};
       const row=c=>`<article><b>${esc(c.title)}</b><small>${esc(t(c.kind))} · ${esc(t(c.state==='dismiss'?'dismissed':c.state))} · ${esc(new Date(c.updated*1000).toLocaleString())}</small>
-      ${['later','pending'].includes(c.state)?btn('open',c.token):drafts(c.result.drafts||[])}
+      ${['later','pending'].includes(c.state)?btn('open',c.token)+(c.state==='pending'?btn('quickDismissCard',c.token,'dismiss'):''):drafts(c.result.drafts||[])}
       ${c.result.id?btn('show',c.result.id,'timeline'):''}</article>`;
       let content='';
       if(card)content=form(card);
       else if(section==='active')content=data.items.map(r=>matter(r,r.id===expanded)).join('');
       else if(section==='later')content=later.map(row).join('');
       else if(section==='log')content=history.map(row).join('')+btn('plans');
-      else content=pending.map(row).join('')+data.suggestions.map(r=>`<article><strong>${esc(t('newPromise'))}</strong>
-        <p>${esc(r.title)}</p><small>${esc(r.people.join(' · '))} · ${when(r.date)}</small>${btn('promise',r.id,'open')}</article>`).join('')+
-        automatic.map(r=>`<article><b>${esc(r.title)}</b><small>${esc(t(r.proof?'proof':r.overdue?'due':'link'))}</small>${btn('show',r.id,'timeline')}</article>`).join('')+
-        data.groups.map((g,i)=>`<article><small>${esc(t('suggest'))} · ${g.ids.length}</small><b>${esc(g.title)}</b>${btn('create',i)}${btn('team',i)}</article>`).join('')+
-        (data.reviews||[]).map((r,i)=>`<article><b>${esc(r.title||'')}</b>${btn('quality',i,'open')}</article>`).join('')+
-        data.work.map((w,i)=>`<article><b>${esc(w.subject||t('old'))}</b>${btn('work',i,'open')}</article>`).join('')+
-        (plans.length?btn('plans')+' · '+plans.length:'');
+      else {
+        const urgentHtml=pending.map(row).join('')+data.suggestions.map(r=>`<article><strong>${esc(t('newPromise'))}</strong>
+          <p>${esc(r.title)}</p><small>${esc(r.people.join(' · '))} · ${when(r.date)}</small>${btn('promise',r.id,'open')}${btn('quickDismissPromise',r.id,'dismiss')}</article>`).join('');
+        const optionalHtml=automatic.map(r=>`<article><b>${esc(r.title)}</b><small>${esc(t(r.proof?'proof':r.overdue?'due':'link'))}</small>${btn('show',r.id,'timeline')}</article>`).join('')+
+          data.groups.map((g,i)=>`<article><small>${esc(t('suggest'))} · ${g.ids.length}</small><b>${esc(g.title)}</b>${btn('create',i)}${btn('team',i)}</article>`).join('')+
+          (data.reviews||[]).map((r,i)=>`<article><b>${esc(r.title||'')}</b>${btn('quality',i,'open')}</article>`).join('')+
+          data.work.map((w,i)=>`<article><b>${esc(w.subject||t('old'))}</b>${btn('work',i,'open')}</article>`).join('')+
+          (plans.length?btn('plans')+' · '+plans.length:'');
+        if(urgentHtml)content+=`<section class="case-group case-group-urgent"><div class="case-group-head"><h4>${esc(t('urgentGroup'))} · ${urgentCount}</h4><small>${esc(t('urgentHint'))}</small></div>${urgentHtml}</section>`;
+        if(optionalHtml)content+=`<section class="case-group case-group-optional"><div class="case-group-head"><h4>${esc(t('optionalGroup'))} · ${optionalCount}</h4><small>${esc(t('optionalHint'))}</small></div>${optionalHtml}</section>`;
+      }
       box.innerHTML=`<header><strong>${esc(t('center'))}</strong>${btn('refresh')}</header>
         <nav>${Object.entries(counts).map(([k,v])=>`<button type="button" data-case="tab" data-key="${k}" aria-pressed="${!card&&section===k}">${esc(t(k))} ${v}</button>`).join('')}</nav>
         ${receipt?`<div class="case-receipt" role="status">✓ ${esc(t(receipt.state==='dismiss'?'dismissed':receipt.state==='done'?'executed':receipt.state))} ${receipt.state==='done'?esc(t(receipt.kind))+' · ':''}${esc(receipt.title||'')}${drafts(receipt.drafts||[])}</div>`:''}
@@ -131,6 +138,22 @@ window.mailaiCases=(()=>{
       paint();
       if(card)markPlanRows(card.options?.map(r=>r.id)||[],owner);
       updateBadge(owner);
+      if(inPanel&&pendingFocus){
+        pendingFocus=false;
+        requestAnimationFrame(()=>{
+          const target=box.querySelector('.case-group-urgent')||box;
+          const behavior=matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.classList.contains('companion-still')?'instant':'smooth';
+          target.scrollIntoView({block:'start',behavior});
+        });
+      }
+    }
+    if(inPanel){
+      panelFocus=()=>{
+        if(!current())return false;
+        section='queue';card=null;pendingFocus=true;
+        void load();
+        return true;
+      };
     }
     function reveal(){
       if(!current())return;
@@ -181,6 +204,14 @@ window.mailaiCases=(()=>{
           section=k==='tab'?key:k==='show'?'active':section;
           expanded=k==='show'?Number(key):0;card=null;await load();
         }else if(k==='open'){card=data.cards.find(c=>c.token===key);paint();mood('waiting');}
+        else if(k==='quickDismissCard'||k==='quickDismissPromise'){
+          box.querySelector('.case-note').textContent=t('busy');
+          receipt=k==='quickDismissCard'
+            ?await post('/'+key,{decision:'dismiss'})
+            :await post('',{kind:'promise',ids:[Number(key)],decision:'dismiss'});
+          if(!current())return;
+          mood('reset');section='queue';card=null;await load();
+        }
         else if(['submit','later','dismiss'].includes(k)){
           const args=k==='submit'?payload(box,card):{decision:k};
           box.querySelector('.case-note').textContent=t('busy');mood('working');
@@ -236,7 +267,13 @@ window.mailaiCases=(()=>{
         const badge=document.createElement('button');
         badge.className='case-badge';badge.type='button';badge.textContent=data.count>99?'99+':data.count;
         badge.title=t('badge');badge.setAttribute('aria-label',t('badge')+' '+data.count);
-        badge.onclick=e=>{e.stopPropagation();document.getElementById('assistant-tasks').click();};
+        badge.onclick=e=>{
+          e.stopPropagation();
+          pendingFocus=true;
+          const tab=document.getElementById('assistant-tasks');
+          if(tab?.getAttribute('aria-pressed')==='true'&&panelFocus?.())return;
+          tab?.click();
+        };
         avatar.after(badge);
       }
       for(const d of data.due){

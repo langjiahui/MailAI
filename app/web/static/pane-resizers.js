@@ -113,6 +113,10 @@ function railFolderLabel(folder) {
   return mailboxRailText(folder === 'local_archive' ? 'list.localArchive' : `side.${folder}`);
 }
 
+let syncOpenRailAccounts = null;
+const railUnreadCount = account => Math.max(0, Number(account?.unread) || 0);
+const formatRailUnread = count => count > 99 ? '99+' : String(count);
+
 function syncMailboxRail() {
   const rail = document.getElementById('mailbox-rail');
   const accounts = _systemConfig?.accounts || [];
@@ -131,9 +135,24 @@ function syncMailboxRail() {
     avatar.querySelector('[data-rail-all-mark]').toggleAttribute('hidden', !showAllInboxes);
     const mark = accountMark(account);
     if (image.textContent !== mark) image.textContent = mark;
+    const otherUnread = accounts.length > 1 && !showAllInboxes
+      ? accounts.reduce((sum, item) => sum + (item.id === accountId ? 0 : railUnreadCount(item)), 0)
+      : 0;
+    const unreadBadge = avatar.querySelector('[data-rail-account-unread]');
+    if (unreadBadge) {
+      unreadBadge.hidden = otherUnread <= 0;
+      const badgeText = otherUnread > 0 ? formatRailUnread(otherUnread) : '';
+      if (unreadBadge.textContent !== badgeText) unreadBadge.textContent = badgeText;
+    }
     const label = showAllInboxes ? mailboxRailText('list.allInboxes') : `${mailaiText('当前邮箱')} · ${account.user}`;
     const switchLabel = mailaiT('command.switchAccount') || '切换邮箱';
-    setMailboxRailLabel(avatar, accounts.length > 1 ? `${label} · ${switchLabel}` : label);
+    const otherUnreadLabel = otherUnread > 0
+      ? (mailaiT('rail.otherUnread') || '其他邮箱 {n} 封未读').replace('{n}', otherUnread)
+      : '';
+    const parts = [label];
+    if (otherUnreadLabel) parts.push(otherUnreadLabel);
+    if (accounts.length > 1) parts.push(switchLabel);
+    setMailboxRailLabel(avatar, parts.join(' · '));
   }
   const activeFolder = currentServerFolder ? '' : showAllInboxes ? 'inbox' : specialMailbox || currentFilter.status;
   const activeShortcut = activeFolder === 'inbox' && currentFilter.unread ? 'unread' : activeFolder;
@@ -148,7 +167,7 @@ function syncMailboxRail() {
     else button.removeAttribute('aria-current');
   }
   rail.querySelector('[data-rail-folder="unread"] i').hidden = !accounts.some(account =>
-    (showAllInboxes || account.id === accountId) && Number(account.unread) > 0);
+    (showAllInboxes || account.id === accountId) && railUnreadCount(account) > 0);
   const serverFolders = rail.querySelector('[data-rail-facet="server-folder-group"]');
   const serverLabel = mailboxRailText('side.serverFolders');
   if (showAllInboxes) setMailboxRailLabel(serverFolders, `${serverLabel} · ${chooseRailMailboxLabel()}`);
@@ -159,6 +178,7 @@ function syncMailboxRail() {
   serverFolders.classList.toggle('active', Boolean(currentServerFolder));
   rail.querySelector('[data-rail-facet="ai-category-group"]').classList.toggle('active', Boolean(currentFilter.category));
   rail.querySelector('[data-rail-facet="mail-tag-group"]').classList.toggle('active', Boolean(currentFilter.mailTags?.length));
+  syncOpenRailAccounts?.();
 }
 
 function initPaneResizers() {
@@ -249,6 +269,47 @@ function initPaneResizers() {
       first?.focus({preventScroll:true});
     }
   };
+  const renderRailAccounts = ({focusSelected = false} = {}) => {
+    if (accountPicker.hidden) return;
+    const focused = document.activeElement?.closest?.('#mailbox-rail-account-list > button');
+    const focusedId = focused?.dataset.railAccountId || '';
+    const focusedAll = Boolean(focused?.hasAttribute('data-rail-all-inboxes'));
+    const accounts = orderedSidebarAccounts(_systemConfig?.accounts || []);
+    const showAllInboxes = railShowsAllInboxes(accounts);
+    const currentAccount = (selectedMailboxAccountId && accounts.find(item => item.id === selectedMailboxAccountId)) || activeMailAccount();
+    const showCounts = !accountAction || accountAction.folder === 'inbox' || accountAction.folder === 'unread';
+    const unreadPill = count => {
+      if (!showCounts || count <= 0) return '';
+      const label = (mailaiT('rail.unreadCount') || '{n} 封未读').replace('{n}', count);
+      return `<span class="rail-account-count" title="${esc(label)}" aria-label="${esc(label)}">${formatRailUnread(count)}</span>`;
+    };
+    const totalUnread = accounts.reduce((sum, item) => sum + railUnreadCount(item), 0);
+    const currentMark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-9"/></svg>';
+    const allInboxes = accounts.length > 1 && !accountAction ? `<button type="button" data-rail-all-inboxes${showAllInboxes ? ' aria-current="true"' : ''}>
+      <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#mailbox-icon-all-inboxes"/></svg></span>
+      <span class="rail-account-identity" data-i18n="list.allInboxes">${mailboxRailText('list.allInboxes')}</span>
+      ${unreadPill(totalUnread)}
+      ${showAllInboxes ? currentMark : ''}
+    </button>` : '';
+    accountList.innerHTML = allInboxes + accounts.map(account => {
+      const alias = localStorage.getItem('alias:' + account.id);
+      const isCurrent = account.id === currentAccount?.id && !showAllInboxes;
+      return `<button type="button" data-rail-account-id="${esc(account.id)}"${isCurrent ? ' aria-current="true"' : ''}>
+        <span class="rail-account-avatar sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}" aria-hidden="true">${esc(accountMark(account))}</span>
+        <span class="rail-account-identity">${alias ? `<strong>${esc(alias)}</strong>` : ''}<span>${esc(account.user)}</span></span>
+        ${unreadPill(railUnreadCount(account))}
+        ${isCurrent ? currentMark : ''}
+      </button>`;
+    }).join('');
+    if (focusSelected) {
+      (accountList.querySelector('[aria-current="true"]') || accountList.firstElementChild)?.focus({preventScroll:true});
+    } else if (focusedAll) {
+      accountList.querySelector('[data-rail-all-inboxes]')?.focus({preventScroll:true});
+    } else if (focusedId) {
+      [...accountList.querySelectorAll('[data-rail-account-id]')].find(btn => btn.dataset.railAccountId === focusedId)?.focus({preventScroll:true});
+    }
+  };
+  syncOpenRailAccounts = () => renderRailAccounts();
   const setAccountsOpen = (open, restoreFocus = false, action = null) => {
     const focusTarget = accountAction?.trigger || accountToggle;
     if (accountAction) {
@@ -270,30 +331,19 @@ function initPaneResizers() {
         action.trigger.setAttribute('aria-expanded', 'true');
         action.trigger.setAttribute('aria-controls', 'mailbox-rail-accounts');
       }
-      const accounts = orderedSidebarAccounts(_systemConfig?.accounts || []);
-      const showAllInboxes = railShowsAllInboxes(accounts);
-      const currentAccount = (selectedMailboxAccountId && accounts.find(item => item.id === selectedMailboxAccountId)) || activeMailAccount();
       mailaiBindUI(accountTitle, 'textContent', () => action
         ? `${railFolderLabel(action.folder)} · ${chooseRailMailboxLabel()}`
         : mailboxRailText('tabs.account'));
-      const currentMark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-9"/></svg>';
-      const allInboxes = accounts.length > 1 && !action ? `<button type="button" data-rail-all-inboxes${showAllInboxes ? ' aria-current="true"' : ''}>
-        <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#mailbox-icon-all-inboxes"/></svg></span>
-        <span class="rail-account-identity" data-i18n="list.allInboxes">${mailboxRailText('list.allInboxes')}</span>
-        ${showAllInboxes ? currentMark : ''}
-      </button>` : '';
-      accountList.innerHTML = allInboxes + accounts.map(account => {
-        const alias = localStorage.getItem('alias:' + account.id);
-        const isCurrent = account.id === currentAccount?.id && !showAllInboxes;
-        return `<button type="button" data-rail-account-id="${esc(account.id)}"${isCurrent ? ' aria-current="true"' : ''}>
-          <span class="rail-account-avatar sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}" aria-hidden="true">${esc(accountMark(account))}</span>
-          <span class="rail-account-identity">${alias ? `<strong>${esc(alias)}</strong>` : ''}<span>${esc(account.user)}</span></span>
-          ${isCurrent ? currentMark : ''}
-        </button>`;
-      }).join('');
+      renderRailAccounts({focusSelected:true});
       if (action) positionRailPopup(accountPicker, action.trigger);
       accountPicker.scrollTop = 0;
-      (accountList.querySelector('[aria-current="true"]') || accountList.firstElementChild)?.focus({preventScroll:true});
+      if (!action && (_systemConfig?.accounts?.length || 0) > 1 && typeof refreshMailboxAccountSummaries === 'function') {
+        const now = Date.now();
+        if (typeof mailboxConfigCheckedAt !== 'number' || now - mailboxConfigCheckedAt >= 15000) {
+          if (typeof mailboxConfigCheckedAt === 'number') mailboxConfigCheckedAt = now;
+          void refreshMailboxAccountSummaries().catch(() => {});
+        }
+      }
     } else if (restoreFocus) focusTarget.focus({preventScroll:true});
   };
   const openMailbox = action => action?.catch(error => toast(mailaiText('打开邮箱失败：') + mailaiSystemMessage(error.message), 'error'));
