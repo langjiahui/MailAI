@@ -2348,6 +2348,8 @@ const MAILAI_UI_COPY = {
   "searchLoop.rangeUnit": ["请用天数或周数指定时间范围。", "Enter a time range in days or weeks."],
   "searchLoop.selectSet": ["请先选择一组已筛选的邮件", "Select a filtered set of messages first."],
   "searchLoop.summaryProgress": ["正在汇总邮件（{1}/{3}）", "Summarizing messages ({1}/{3})"],
+  "rail.otherUnread": ["其他邮箱 {n} 封未读", "{n} unread in other accounts"],
+  "rail.unreadCount": ["{n} 封未读", "{n} unread"],
   "rail.navigation": ["邮箱快捷导航", "Mailbox shortcuts"],
   "rail.customCategories": ["自定义分类", "Custom categories"],
   "rail.labelsUnavailable": ["请在收件箱或其他邮件文件夹中使用自定义分类。", "Use custom categories from the inbox or another mail folder."],
@@ -2866,6 +2868,10 @@ const MAILAI_UI_COPY = {
   "case.document": ["同一收件人与材料名称", "Matching recipient and document"],
   "case.executed": ["已执行", "Action complete"],
   "case.badge": ["待确认的事项操作和新承诺", "Pending matter actions and new commitments"],
+  "case.urgentGroup": ["待你确认", "Needs your decision"],
+  "case.urgentHint": ["对应头像提示数，确认、稍后或忽略后消除", "Matches the avatar badge; confirm, snooze, or dismiss"],
+  "case.optionalGroup": ["可参考的关联线索", "Optional suggestions"],
+  "case.optionalHint": ["系统整理的参考建议，不计入提示数", "Background suggestions; not counted in the badge"],
   "quality.selection": ["让小邮核对", "Check with XiaoYou"],
   "quality.selectionBusy": ["请等当前回答结束后再核对。", "Wait for the current response to finish."],
   "quality.selectionLong": ["请选取不超过 2000 字的正文。", "Select up to 2,000 characters."],
@@ -26686,7 +26692,7 @@ async function runBulkAction(action, target = '') {
     selectionAnchorId = null;
     syncBulkSelectionVisuals();
     if (sentView) removeTrashedSentRows(result.removed, accountId);
-    await loadData(sentView ? {silent:true, requireFresh:true} : undefined);
+    await loadData(sentView ? {silent:true, requireFresh:true} : undefined); if (!sentView && result.completed > 0 && typeof refreshMailboxAccountSummaries === 'function') void refreshMailboxAccountSummaries().catch(() => {});
     if (result.failed.length && typeof showOperationFailures === 'function') showOperationFailures(result.failed, async () => {
       if (activeMailAccount()?.id !== accountId || (sentView && specialMailbox !== 'sent')) {
         await openAccountMailbox(accountId, sentView ? 'sent' : 'inbox');
@@ -33734,6 +33740,7 @@ window.mailaiCases=(()=>{
       setTimeout(()=>chip.remove(),1200);
     });
   }
+  let pendingFocus=false,panelFocus=null;
   function mount(host,owner,token,inPanel=false){
     const box=document.createElement('section');
     box.className='case-center';
@@ -33747,23 +33754,29 @@ window.mailaiCases=(()=>{
       const history=data.cards.filter(c=>!['pending','later'].includes(c.state));
       const plans=data.plans.filter(p=>['pending','failed','running'].includes(p.state));
       const automatic=data.items.filter(i=>!i.closed&&(i.proof||i.overdue||i.extra.length&&i.kind!=='promise'));
-      const counts={queue:(data.reviews||[]).length+pending.length+data.suggestions.length+data.work.length+plans.length+data.groups.length+automatic.length,
+      const urgentCount=pending.length+data.suggestions.length;
+      const optionalCount=(data.reviews||[]).length+data.work.length+plans.length+data.groups.length+automatic.length;
+      const counts={queue:urgentCount+optionalCount,
         active:data.items.filter(i=>!i.closed).length,later:later.length,log:history.length};
       const row=c=>`<article><b>${esc(c.title)}</b><small>${esc(t(c.kind))} · ${esc(t(c.state==='dismiss'?'dismissed':c.state))} · ${esc(new Date(c.updated*1000).toLocaleString())}</small>
-      ${['later','pending'].includes(c.state)?btn('open',c.token):drafts(c.result.drafts||[])}
+      ${['later','pending'].includes(c.state)?btn('open',c.token)+(c.state==='pending'?btn('quickDismissCard',c.token,'dismiss'):''):drafts(c.result.drafts||[])}
       ${c.result.id?btn('show',c.result.id,'timeline'):''}</article>`;
       let content='';
       if(card)content=form(card);
       else if(section==='active')content=data.items.map(r=>matter(r,r.id===expanded)).join('');
       else if(section==='later')content=later.map(row).join('');
       else if(section==='log')content=history.map(row).join('')+btn('plans');
-      else content=pending.map(row).join('')+data.suggestions.map(r=>`<article><strong>${esc(t('newPromise'))}</strong>
-        <p>${esc(r.title)}</p><small>${esc(r.people.join(' · '))} · ${when(r.date)}</small>${btn('promise',r.id,'open')}</article>`).join('')+
-        automatic.map(r=>`<article><b>${esc(r.title)}</b><small>${esc(t(r.proof?'proof':r.overdue?'due':'link'))}</small>${btn('show',r.id,'timeline')}</article>`).join('')+
-        data.groups.map((g,i)=>`<article><small>${esc(t('suggest'))} · ${g.ids.length}</small><b>${esc(g.title)}</b>${btn('create',i)}${btn('team',i)}</article>`).join('')+
-        (data.reviews||[]).map((r,i)=>`<article><b>${esc(r.title||'')}</b>${btn('quality',i,'open')}</article>`).join('')+
-        data.work.map((w,i)=>`<article><b>${esc(w.subject||t('old'))}</b>${btn('work',i,'open')}</article>`).join('')+
-        (plans.length?btn('plans')+' · '+plans.length:'');
+      else {
+        const urgentHtml=pending.map(row).join('')+data.suggestions.map(r=>`<article><strong>${esc(t('newPromise'))}</strong>
+          <p>${esc(r.title)}</p><small>${esc(r.people.join(' · '))} · ${when(r.date)}</small>${btn('promise',r.id,'open')}${btn('quickDismissPromise',r.id,'dismiss')}</article>`).join('');
+        const optionalHtml=automatic.map(r=>`<article><b>${esc(r.title)}</b><small>${esc(t(r.proof?'proof':r.overdue?'due':'link'))}</small>${btn('show',r.id,'timeline')}</article>`).join('')+
+          data.groups.map((g,i)=>`<article><small>${esc(t('suggest'))} · ${g.ids.length}</small><b>${esc(g.title)}</b>${btn('create',i)}${btn('team',i)}</article>`).join('')+
+          (data.reviews||[]).map((r,i)=>`<article><b>${esc(r.title||'')}</b>${btn('quality',i,'open')}</article>`).join('')+
+          data.work.map((w,i)=>`<article><b>${esc(w.subject||t('old'))}</b>${btn('work',i,'open')}</article>`).join('')+
+          (plans.length?btn('plans')+' · '+plans.length:'');
+        if(urgentHtml)content+=`<section class="case-group case-group-urgent"><div class="case-group-head"><h4>${esc(t('urgentGroup'))} · ${urgentCount}</h4><small>${esc(t('urgentHint'))}</small></div>${urgentHtml}</section>`;
+        if(optionalHtml)content+=`<section class="case-group case-group-optional"><div class="case-group-head"><h4>${esc(t('optionalGroup'))} · ${optionalCount}</h4><small>${esc(t('optionalHint'))}</small></div>${optionalHtml}</section>`;
+      }
       box.innerHTML=`<header><strong>${esc(t('center'))}</strong>${btn('refresh')}</header>
         <nav>${Object.entries(counts).map(([k,v])=>`<button type="button" data-case="tab" data-key="${k}" aria-pressed="${!card&&section===k}">${esc(t(k))} ${v}</button>`).join('')}</nav>
         ${receipt?`<div class="case-receipt" role="status">✓ ${esc(t(receipt.state==='dismiss'?'dismissed':receipt.state==='done'?'executed':receipt.state))} ${receipt.state==='done'?esc(t(receipt.kind))+' · ':''}${esc(receipt.title||'')}${drafts(receipt.drafts||[])}</div>`:''}
@@ -33782,6 +33795,22 @@ window.mailaiCases=(()=>{
       paint();
       if(card)markPlanRows(card.options?.map(r=>r.id)||[],owner);
       updateBadge(owner);
+      if(inPanel&&pendingFocus){
+        pendingFocus=false;
+        requestAnimationFrame(()=>{
+          const target=box.querySelector('.case-group-urgent')||box;
+          const behavior=matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.classList.contains('companion-still')?'instant':'smooth';
+          target.scrollIntoView({block:'start',behavior});
+        });
+      }
+    }
+    if(inPanel){
+      panelFocus=()=>{
+        if(!current())return false;
+        section='queue';card=null;pendingFocus=true;
+        void load();
+        return true;
+      };
     }
     function reveal(){
       if(!current())return;
@@ -33832,6 +33861,14 @@ window.mailaiCases=(()=>{
           section=k==='tab'?key:k==='show'?'active':section;
           expanded=k==='show'?Number(key):0;card=null;await load();
         }else if(k==='open'){card=data.cards.find(c=>c.token===key);paint();mood('waiting');}
+        else if(k==='quickDismissCard'||k==='quickDismissPromise'){
+          box.querySelector('.case-note').textContent=t('busy');
+          receipt=k==='quickDismissCard'
+            ?await post('/'+key,{decision:'dismiss'})
+            :await post('',{kind:'promise',ids:[Number(key)],decision:'dismiss'});
+          if(!current())return;
+          mood('reset');section='queue';card=null;await load();
+        }
         else if(['submit','later','dismiss'].includes(k)){
           const args=k==='submit'?payload(box,card):{decision:k};
           box.querySelector('.case-note').textContent=t('busy');mood('working');
@@ -33887,7 +33924,13 @@ window.mailaiCases=(()=>{
         const badge=document.createElement('button');
         badge.className='case-badge';badge.type='button';badge.textContent=data.count>99?'99+':data.count;
         badge.title=t('badge');badge.setAttribute('aria-label',t('badge')+' '+data.count);
-        badge.onclick=e=>{e.stopPropagation();document.getElementById('assistant-tasks').click();};
+        badge.onclick=e=>{
+          e.stopPropagation();
+          pendingFocus=true;
+          const tab=document.getElementById('assistant-tasks');
+          if(tab?.getAttribute('aria-pressed')==='true'&&panelFocus?.())return;
+          tab?.click();
+        };
         avatar.after(badge);
       }
       for(const d of data.due){
@@ -61613,6 +61656,10 @@ function railFolderLabel(folder) {
   return mailboxRailText(folder === 'local_archive' ? 'list.localArchive' : `side.${folder}`);
 }
 
+let syncOpenRailAccounts = null;
+const railUnreadCount = account => Math.max(0, Number(account?.unread) || 0);
+const formatRailUnread = count => count > 99 ? '99+' : String(count);
+
 function syncMailboxRail() {
   const rail = document.getElementById('mailbox-rail');
   const accounts = _systemConfig?.accounts || [];
@@ -61631,9 +61678,24 @@ function syncMailboxRail() {
     avatar.querySelector('[data-rail-all-mark]').toggleAttribute('hidden', !showAllInboxes);
     const mark = accountMark(account);
     if (image.textContent !== mark) image.textContent = mark;
+    const otherUnread = accounts.length > 1 && !showAllInboxes
+      ? accounts.reduce((sum, item) => sum + (item.id === accountId ? 0 : railUnreadCount(item)), 0)
+      : 0;
+    const unreadBadge = avatar.querySelector('[data-rail-account-unread]');
+    if (unreadBadge) {
+      unreadBadge.hidden = otherUnread <= 0;
+      const badgeText = otherUnread > 0 ? formatRailUnread(otherUnread) : '';
+      if (unreadBadge.textContent !== badgeText) unreadBadge.textContent = badgeText;
+    }
     const label = showAllInboxes ? mailboxRailText('list.allInboxes') : `${mailaiText('当前邮箱')} · ${account.user}`;
     const switchLabel = mailaiT('command.switchAccount') || '切换邮箱';
-    setMailboxRailLabel(avatar, accounts.length > 1 ? `${label} · ${switchLabel}` : label);
+    const otherUnreadLabel = otherUnread > 0
+      ? (mailaiT('rail.otherUnread') || '其他邮箱 {n} 封未读').replace('{n}', otherUnread)
+      : '';
+    const parts = [label];
+    if (otherUnreadLabel) parts.push(otherUnreadLabel);
+    if (accounts.length > 1) parts.push(switchLabel);
+    setMailboxRailLabel(avatar, parts.join(' · '));
   }
   const activeFolder = currentServerFolder ? '' : showAllInboxes ? 'inbox' : specialMailbox || currentFilter.status;
   const activeShortcut = activeFolder === 'inbox' && currentFilter.unread ? 'unread' : activeFolder;
@@ -61648,7 +61710,7 @@ function syncMailboxRail() {
     else button.removeAttribute('aria-current');
   }
   rail.querySelector('[data-rail-folder="unread"] i').hidden = !accounts.some(account =>
-    (showAllInboxes || account.id === accountId) && Number(account.unread) > 0);
+    (showAllInboxes || account.id === accountId) && railUnreadCount(account) > 0);
   const serverFolders = rail.querySelector('[data-rail-facet="server-folder-group"]');
   const serverLabel = mailboxRailText('side.serverFolders');
   if (showAllInboxes) setMailboxRailLabel(serverFolders, `${serverLabel} · ${chooseRailMailboxLabel()}`);
@@ -61659,6 +61721,7 @@ function syncMailboxRail() {
   serverFolders.classList.toggle('active', Boolean(currentServerFolder));
   rail.querySelector('[data-rail-facet="ai-category-group"]').classList.toggle('active', Boolean(currentFilter.category));
   rail.querySelector('[data-rail-facet="mail-tag-group"]').classList.toggle('active', Boolean(currentFilter.mailTags?.length));
+  syncOpenRailAccounts?.();
 }
 
 function initPaneResizers() {
@@ -61749,6 +61812,47 @@ function initPaneResizers() {
       first?.focus({preventScroll:true});
     }
   };
+  const renderRailAccounts = ({focusSelected = false} = {}) => {
+    if (accountPicker.hidden) return;
+    const focused = document.activeElement?.closest?.('#mailbox-rail-account-list > button');
+    const focusedId = focused?.dataset.railAccountId || '';
+    const focusedAll = Boolean(focused?.hasAttribute('data-rail-all-inboxes'));
+    const accounts = orderedSidebarAccounts(_systemConfig?.accounts || []);
+    const showAllInboxes = railShowsAllInboxes(accounts);
+    const currentAccount = (selectedMailboxAccountId && accounts.find(item => item.id === selectedMailboxAccountId)) || activeMailAccount();
+    const showCounts = !accountAction || accountAction.folder === 'inbox' || accountAction.folder === 'unread';
+    const unreadPill = count => {
+      if (!showCounts || count <= 0) return '';
+      const label = (mailaiT('rail.unreadCount') || '{n} 封未读').replace('{n}', count);
+      return `<span class="rail-account-count" title="${esc(label)}" aria-label="${esc(label)}">${formatRailUnread(count)}</span>`;
+    };
+    const totalUnread = accounts.reduce((sum, item) => sum + railUnreadCount(item), 0);
+    const currentMark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-9"/></svg>';
+    const allInboxes = accounts.length > 1 && !accountAction ? `<button type="button" data-rail-all-inboxes${showAllInboxes ? ' aria-current="true"' : ''}>
+      <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#mailbox-icon-all-inboxes"/></svg></span>
+      <span class="rail-account-identity" data-i18n="list.allInboxes">${mailboxRailText('list.allInboxes')}</span>
+      ${unreadPill(totalUnread)}
+      ${showAllInboxes ? currentMark : ''}
+    </button>` : '';
+    accountList.innerHTML = allInboxes + accounts.map(account => {
+      const alias = localStorage.getItem('alias:' + account.id);
+      const isCurrent = account.id === currentAccount?.id && !showAllInboxes;
+      return `<button type="button" data-rail-account-id="${esc(account.id)}"${isCurrent ? ' aria-current="true"' : ''}>
+        <span class="rail-account-avatar sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}" aria-hidden="true">${esc(accountMark(account))}</span>
+        <span class="rail-account-identity">${alias ? `<strong>${esc(alias)}</strong>` : ''}<span>${esc(account.user)}</span></span>
+        ${unreadPill(railUnreadCount(account))}
+        ${isCurrent ? currentMark : ''}
+      </button>`;
+    }).join('');
+    if (focusSelected) {
+      (accountList.querySelector('[aria-current="true"]') || accountList.firstElementChild)?.focus({preventScroll:true});
+    } else if (focusedAll) {
+      accountList.querySelector('[data-rail-all-inboxes]')?.focus({preventScroll:true});
+    } else if (focusedId) {
+      [...accountList.querySelectorAll('[data-rail-account-id]')].find(btn => btn.dataset.railAccountId === focusedId)?.focus({preventScroll:true});
+    }
+  };
+  syncOpenRailAccounts = () => renderRailAccounts();
   const setAccountsOpen = (open, restoreFocus = false, action = null) => {
     const focusTarget = accountAction?.trigger || accountToggle;
     if (accountAction) {
@@ -61770,30 +61874,19 @@ function initPaneResizers() {
         action.trigger.setAttribute('aria-expanded', 'true');
         action.trigger.setAttribute('aria-controls', 'mailbox-rail-accounts');
       }
-      const accounts = orderedSidebarAccounts(_systemConfig?.accounts || []);
-      const showAllInboxes = railShowsAllInboxes(accounts);
-      const currentAccount = (selectedMailboxAccountId && accounts.find(item => item.id === selectedMailboxAccountId)) || activeMailAccount();
       mailaiBindUI(accountTitle, 'textContent', () => action
         ? `${railFolderLabel(action.folder)} · ${chooseRailMailboxLabel()}`
         : mailboxRailText('tabs.account'));
-      const currentMark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-9"/></svg>';
-      const allInboxes = accounts.length > 1 && !action ? `<button type="button" data-rail-all-inboxes${showAllInboxes ? ' aria-current="true"' : ''}>
-        <span class="rail-account-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#mailbox-icon-all-inboxes"/></svg></span>
-        <span class="rail-account-identity" data-i18n="list.allInboxes">${mailboxRailText('list.allInboxes')}</span>
-        ${showAllInboxes ? currentMark : ''}
-      </button>` : '';
-      accountList.innerHTML = allInboxes + accounts.map(account => {
-        const alias = localStorage.getItem('alias:' + account.id);
-        const isCurrent = account.id === currentAccount?.id && !showAllInboxes;
-        return `<button type="button" data-rail-account-id="${esc(account.id)}"${isCurrent ? ' aria-current="true"' : ''}>
-          <span class="rail-account-avatar sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}" aria-hidden="true">${esc(accountMark(account))}</span>
-          <span class="rail-account-identity">${alias ? `<strong>${esc(alias)}</strong>` : ''}<span>${esc(account.user)}</span></span>
-          ${isCurrent ? currentMark : ''}
-        </button>`;
-      }).join('');
+      renderRailAccounts({focusSelected:true});
       if (action) positionRailPopup(accountPicker, action.trigger);
       accountPicker.scrollTop = 0;
-      (accountList.querySelector('[aria-current="true"]') || accountList.firstElementChild)?.focus({preventScroll:true});
+      if (!action && (_systemConfig?.accounts?.length || 0) > 1 && typeof refreshMailboxAccountSummaries === 'function') {
+        const now = Date.now();
+        if (typeof mailboxConfigCheckedAt !== 'number' || now - mailboxConfigCheckedAt >= 15000) {
+          if (typeof mailboxConfigCheckedAt === 'number') mailboxConfigCheckedAt = now;
+          void refreshMailboxAccountSummaries().catch(() => {});
+        }
+      }
     } else if (restoreFocus) focusTarget.focus({preventScroll:true});
   };
   const openMailbox = action => action?.catch(error => toast(mailaiText('打开邮箱失败：') + mailaiSystemMessage(error.message), 'error'));

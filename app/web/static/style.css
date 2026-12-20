@@ -5665,7 +5665,13 @@ html[data-theme] body #update-dialog footer { background:var(--desk-surface,var(
 }
 @keyframes caseReveal {from {opacity:0;transform:translateY(6px)}}
 @keyframes caseFill {from {transform:scaleX(.1)}}
-.case-center :is(.case-proposal,.case-receipt,.case-item) {scroll-margin-top:76px}
+.case-center :is(.case-proposal,.case-receipt,.case-item,.case-group) {scroll-margin-top:76px}
+.case-group {margin:14px 0 4px}
+.case-group:first-child {margin-top:4px}
+.case-group-head {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 4px}
+.case-group-head h4 {margin:0;font-size:13px;font-weight:650;color:inherit}
+.case-group-head small {margin:0;font-size:12px;opacity:.72}
+.case-center button:is([data-case=quickDismissCard],[data-case=quickDismissPromise]) {opacity:.82}
 .assistant-head .case-badge {font:600 11px/18px system-ui;border:0;border-radius:12px;min-width:18px;padding:0 5px;background:#18796e;color:white;cursor:pointer;margin-left:-9px;align-self:flex-start;z-index:2}
 .q-panel {font-size:13px;line-height:1.6;overflow-wrap:anywhere;padding:12px;border:1px solid #7196a344;background:color-mix(in srgb,var(--accent,#197765) 5%,transparent);border-radius:14px;scroll-margin-top:80px;min-width:0;text-align:left}
 .q-panel nav {display:flex;flex-wrap:wrap;margin:10px 0;gap:4px}
@@ -5742,7 +5748,8 @@ html[data-theme] body #assistant-panel .assistant-answer .assistant-callout.is-c
 #assistant-panel :is(.desk,.case-center,.follow-board,.q-panel,.tool-body .mail-plan,.assistant-bubble .follow-card) {background:none!important;border:0!important;box-shadow:none!important;padding:0;border-radius:0;color:inherit}
 #assistant-panel :is(.desk,.case-center,.follow-board) {font-size:14px}
 #assistant-panel :is(.desk,.case-center,.q-panel) :is(article,details,.case-proposal,.case-choice,.case-item) {background:none;border:0;border-top:1px solid var(--tool-line);border-radius:0;margin:0;padding:13px 0;box-shadow:none}
-#assistant-panel :is(.desk,.case-center,.q-panel) :is(article,details):first-child {border-top:0}
+#assistant-panel :is(.desk,.case-center,.q-panel) :is(article,details):first-child,
+#assistant-panel .case-center .case-group article:first-of-type {border-top:0}
 #assistant-panel :is(.desk,.case-center,.follow-board,.q-panel) button:not([aria-pressed=true],[data-case=submit],[data-desk=confirm],[data-action-confirm],[data-q=apply],[data-q=version],[data-q=draft],[data-q=preview],[data-plan],[data-case=stat]) {background:transparent;border:0;box-shadow:none;color:var(--desk-accent,#167465);padding:5px 5px 5px 0;font-weight:550;font-size:13px;cursor:pointer}
 #assistant-panel :is(.desk,.case-center,.follow-board,.q-panel) button:hover {text-decoration:underline;text-underline-offset:3px}
 #assistant-panel :is(.case-center,.desk,.q-panel) nav {display:flex;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--tool-line);padding:0;margin:6px 0 10px}

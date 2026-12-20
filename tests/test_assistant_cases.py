@@ -90,6 +90,13 @@ def main():
             return mid
         sent('我会尽快回复',False)
         sent('收到<blockquote>我明天提交报告</blockquote>')
+        sent('如后续有正式事项需要沟通，我将另行发送邮件说明。')
+        sent('如通知显示存在异常，或您希望进一步确认其他相关设置，烦请回复本邮件说明情况，我们将根据反馈跟进处理。')
+        mid_dismiss=sent('我明天下午把测试记录发给你。')
+        assert cases.signals()['promises']==[-mid_dismiss]
+        dismissed=propose('promise',ids=[-mid_dismiss],decision='dismiss')
+        assert dismissed['state']=='dismiss' and not cases.signals()['count']
+        assert not cases.center()['suggestions']
         mid=sent('好的，我周五之前把修改后的方案发给您。')
         assert len(cases.center()['suggestions'])==1,cases.center()['suggestions']
         assert cases.signals()['promises']==[-mid]

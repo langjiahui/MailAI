@@ -23,6 +23,12 @@ SENT = """-id AS id,subject,sent_at AS date,from_addr,to_addr,cc_addr,status,NUL
      FROM json_each(sent_messages.attachments_json)) AS attachments"""
 DELIVERED = "status='sent' AND local_deleted_at IS NULL"
 PROMISE = re.compile(r'(?:我(?:们|方)?|本人).{0,40}?(?:会|将|负责|尽快|稍后|今天|明天|后天|周.|星期.|日前|号前|天内|之前).{0,60}?(?:发给|发送|交付|回复|提交|反馈|提供|整理|完成|确认|补充|给您|给你|发您|发你)')
+BOILERPLATE = re.compile(
+    r'不会|不能|无法|已经|我已|请问|是否|不再|无需'
+    r'|另行(?:发送|通知|告知|邮件|沟通|安排)'
+    r'|根据(?:您的)?反馈'
+    r'|(?:^|[，,；;])(?:如果|倘若|若有|若需|若后续|如有|如需|如后续|如遇|如存在|如发现|如通知)'
+)
 DONE = re.compile(r'已(?:经)?(?:发|提交|完成|交付|提供|处理|回复|附|更新)|见附件|请查收')
 
 
@@ -107,8 +113,9 @@ def promise(r):
     if r['status']!='sent' or not r['people']:
         return ''
     for line in re.split(r'[。！？\n]',r['body']):
-        if PROMISE.search(line) and not re.search(r'不会|不能|无法|已经|我已|请问|是否|不再|无需',line):
-            return line.strip()[:160]
+        text = line.strip()
+        if text and PROMISE.search(text) and not BOILERPLATE.search(text):
+            return text[:160]
     return ''
 
 
@@ -260,9 +267,10 @@ def propose(data):
                 card['drafts']=drafts
             if kind in ('close','reopen'):
                 card.update(proof=v['proof'],remaining=len(item['people'])-len(item['done']) if item['kind']!='promise' else 0)
-        c.execute("INSERT INTO assistant_case_cards(token,data,state,created,updated) VALUES(?,?,'pending',?,?)",
-                  (card['token'],json.dumps(card),now,now))
-    return card
+        initial_state = 'dismiss' if kind == 'promise' and data.get('decision') == 'dismiss' else 'pending'
+        c.execute("INSERT INTO assistant_case_cards(token,data,state,created,updated) VALUES(?,?,?,?,?)",
+                  (card['token'],json.dumps(card),initial_state,now,now))
+    return dict(card, state='dismiss') if initial_state == 'dismiss' else card
 
 
 def selected(card, data, c):

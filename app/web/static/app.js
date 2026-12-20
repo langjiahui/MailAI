@@ -4634,7 +4634,7 @@ async function runBulkAction(action, target = '') {
     selectionAnchorId = null;
     syncBulkSelectionVisuals();
     if (sentView) removeTrashedSentRows(result.removed, accountId);
-    await loadData(sentView ? {silent:true, requireFresh:true} : undefined);
+    await loadData(sentView ? {silent:true, requireFresh:true} : undefined); if (!sentView && result.completed > 0 && typeof refreshMailboxAccountSummaries === 'function') void refreshMailboxAccountSummaries().catch(() => {});
     if (result.failed.length && typeof showOperationFailures === 'function') showOperationFailures(result.failed, async () => {
       if (activeMailAccount()?.id !== accountId || (sentView && specialMailbox !== 'sent')) {
         await openAccountMailbox(accountId, sentView ? 'sent' : 'inbox');
