@@ -58,6 +58,15 @@ const assert=require('node:assert/strict');
   await p.locator('dialog.file-preview[open]').waitFor();
   await p.keyboard.press('Escape');
   await p.locator('.source-return button').click();
+  await p.locator('#assistant-layout').click();
+  await p.locator('#assistant-layout-menu [data-layout=focus]').click();
+  assert(await p.locator('.list-pane').isHidden());
+  await p.locator('.assistant-source-link').first().click();
+  await p.locator('.source-return button').waitFor();
+  assert(await p.locator('.reading-pane').isVisible());
+  await p.locator('.source-return button').click();
+  await p.locator('body.assistant-focus').waitFor();
+  assert(await p.locator('.reading-pane').isHidden() && await p.locator('.list-pane').isHidden());
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
   console.log('PASS',engine,'source layout, highlight, context, return, attachment preview');
  }finally{await browser.close()}

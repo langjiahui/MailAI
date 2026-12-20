@@ -284,7 +284,7 @@ window.mailaiReading=(()=>{
   const head=panel.querySelector('.assistant-head'),tools=head.querySelector('.assistant-head-actions');
   const space=document.getElementById('companion-growth-launch');
   const more=document.createElement('button'),menu=document.createElement('div');
-  const commands=[space,...['history','expand','float'].map(id=>document.getElementById('assistant-'+id))];
+  const commands=[space,...['history','layout','float'].map(id=>document.getElementById('assistant-'+id))];
   more.type='button';more.id='assistant-overflow';more.textContent='···';
   menu.id='assistant-overflow-list';menu.hidden=true;
   more.setAttribute('aria-controls',menu.id);more.setAttribute('aria-expanded','false');
@@ -295,13 +295,65 @@ window.mailaiReading=(()=>{
     menu.hidden=true;more.setAttribute('aria-expanded','false');
     if(focus)more.focus({preventScroll:true});
   }
+  const switcher=document.getElementById('assistant-layout');
+  const picker=document.getElementById('assistant-layout-menu');
+  const options=[...picker.querySelectorAll('[data-layout]')];
+  const anchor=()=>switcher.offsetWidth?switcher:more;
+  function closePicker(focus=false){
+    if(picker.hidden)return;
+    if(picker.showPopover&&picker.matches(':popover-open'))picker.hidePopover();
+    picker.hidden=true;
+    switcher.setAttribute('aria-expanded','false');
+    if(focus)anchor().focus({preventScroll:true});
+  }
+  function syncPicker(mode){
+    for(const option of options)option.setAttribute('aria-checked',String(option.dataset.layout===mode));
+    switcher.querySelector('path').setAttribute('d',mode==='focus'?'M5 3v14':mode==='mail'?'M5 3v14M10 3v14':'M6 3v14M12 3v14');
+  }
+  switcher.onclick=()=>{
+    if(!picker.hidden)return closePicker(true);
+    close();
+    syncPicker(assistantView);
+    picker.hidden=false;
+    if(picker.showPopover){
+      picker.popover='manual';
+      picker.showPopover();
+      placeMailaiPopup(picker,anchor(),false,546);
+    }
+    switcher.setAttribute('aria-expanded','true');
+    picker.querySelector('[aria-checked=true]').focus({preventScroll:true});
+  };
+  for(const option of options)option.onclick=()=>{
+    closePicker();
+    setAssistantView(option.dataset.layout);
+    requestAnimationFrame(()=>anchor().focus({preventScroll:true}));
+  };
+  picker.addEventListener('keydown',event=>{
+    const index=options.indexOf(document.activeElement);
+    const next={ArrowLeft:index-1,ArrowUp:index-1,ArrowRight:index+1,ArrowDown:index+1,Home:0,End:options.length-1}[event.key];
+    if(event.key==='Tab'){closePicker(true);return;}
+    if(event.key!=='Escape'&&next===undefined)return;
+    event.preventDefault();event.stopPropagation();
+    if(event.key==='Escape')closePicker(true);
+    else options[(next+options.length)%options.length].focus();
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!picker.contains(event.target)&&!switcher.contains(event.target))closePicker();
+  },true);
+  window.addEventListener('resize',()=>closePicker());
+  window.mailaiLayoutPicker={
+    sync:syncPicker,
+    revealReader(){
+      if(document.body.matches('.assistant-chat:not(.source-reading)'))setAssistantView('parallel');
+    }
+  };
   function layout(){
     if(!head.clientWidth)return;
     const label=mailaiText('更多操作');
     more.title=label;more.setAttribute('aria-label',label);
     const width=head.clientWidth,english=currentI18nLanguage()!==I18N_DEFAULT_LANG;
     const mode=width>=(english?486:436)?'full':width>=(english?375:340)?'medium':'small';
-    if(head.dataset.fit!==mode){close();head.dataset.fit=mode;}
+    if(head.dataset.fit!==mode){close();closePicker();head.dataset.fit=mode;}
     const tabs=panel.querySelector('.secretary-tabs');
     tabs.classList.toggle('tight-tabs',tabs.clientWidth<(english?355:275));
   }
@@ -338,7 +390,7 @@ window.mailaiReading=(()=>{
   });
   const observer=new ResizeObserver(layout);
   observer.observe(head);observer.observe(panel.querySelector('.secretary-tabs'));
-  document.addEventListener('mailai:language-changed',()=>{close();layout();});
+  document.addEventListener('mailai:language-changed',()=>{close();closePicker();layout();});
   function cancelFlights(){
     for(const node of document.querySelectorAll('.assistant-flying-mail,.organize-flight,.run-flight,.case-flight,.follow-flight')){
       node.getAnimations().forEach(animation=>animation.cancel());node.remove();
@@ -352,7 +404,7 @@ window.mailaiReading=(()=>{
   document.addEventListener('mailai:assistant-reset',cancelFlights);
   new MutationObserver(()=>{
     if(panel.inert||panel.classList.contains('hidden')){
-      close();cancelFlights();panel.querySelector('.assistant-large-table[open]')?.close();
+      close();closePicker();cancelFlights();panel.querySelector('.assistant-large-table[open]')?.close();
     }
   }).observe(panel,{attributes:true,attributeFilter:['inert','class']});
   layout();
@@ -387,19 +439,13 @@ window.mailaiReading=(()=>{
 // A source visit borrows the reading pane without changing the conversation or saved layout.
 window.mailaiSourceVisit=(()=>{
   let visit=null,serial=0,animation;
-  const body=document.body,layout=document.querySelector('.layout'),panel=document.getElementById('assistant-panel');
+  const body=document.body,panel=document.getElementById('assistant-panel');
   const host=document.getElementById('assistant-messages'),pane=document.getElementById('reading-pane');
   const owner=()=>activeMailAccount()?.id;
   const english=()=>currentI18nLanguage().startsWith('en');
   const motion=()=>!body.matches('.companion-still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   function position(width){
     if(!visit)return;
-    const compact=width<1600&&innerWidth>1024;
-    if(layout.matches('.sidebar-compact')!==(visit.rail||compact)){
-      layout.classList.toggle('sidebar-compact',visit.rail||compact);
-      applyPaneSizes(readPaneSizes());
-      window.mailaiMailboxRail?.sync();
-    }
     body.classList.toggle('source-single',width<1024);
   }
   function move(rect){
@@ -422,9 +468,6 @@ window.mailaiSourceVisit=(()=>{
     visit=null;serial++;animation?.cancel();
     v.bar.remove();v.observer?.disconnect();CSS.highlights?.delete('mailai-source');
     body.classList.remove('source-single','source-reading');
-    layout.classList.toggle('sidebar-compact',v.rail);
-    applyPaneSizes(readPaneSizes());
-    window.mailaiMailboxRail?.sync();
     body.classList.toggle('assistant-floating',v.floating);
     window.mailaiAssistantDivider?.setExpanded(v.expanded);
     if(back&&owner()===v.owner){
@@ -503,7 +546,7 @@ window.mailaiSourceVisit=(()=>{
       button.onclick=()=>finish(true);bar.append(button);
       visit={owner:owner(),trigger,bar,scroll:host.scrollTop,top:pane.scrollTop,listTop:document.getElementById('email-list').scrollTop,
         original:specialMailbox?null:selectedEmailDetail,context:assistantReadingEmailId(),account:selectedEmailAccountId,
-        rail:layout.matches('.sidebar-compact'),floating:body.matches('.assistant-floating'),expanded:body.matches('.assistant-expanded')};
+        floating:body.matches('.assistant-floating'),expanded:body.matches('.assistant-expanded')};
       document.getElementById('reading-content').before(bar);
     }
     const v=visit,ticket=++serial,rect=panel.getBoundingClientRect(),scroll=host.scrollTop;

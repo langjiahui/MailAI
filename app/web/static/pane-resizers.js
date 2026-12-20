@@ -52,6 +52,7 @@ function readPaneSizes() {
   catch (_) { return currentPaneDefaults(); }
 }
 
+let assistantRailViewport = 0;
 function constrainPaneSizes(input, totalWidth, sidebarMode) {
   const layout = document.querySelector('.layout');
   const total = totalWidth || layout?.clientWidth || window.innerWidth;
@@ -62,7 +63,10 @@ function constrainPaneSizes(input, totalWidth, sidebarMode) {
   const sidebarWidth = Number(input.sidebar) || (mode === 'preview' ? sidebarMin : PANE_DEFAULTS.sidebar);
   let sidebar = mode === 'compact' ? SIDEBAR_RAIL_WIDTH : Math.max(sidebarMin, Math.min(380, sidebarWidth));
   let list = Math.max(300, Math.min(720, Number(input.list) || PANE_DEFAULTS.list));
-  const available = Math.max((mode === 'preview' ? SIDEBAR_MIN_WIDTH : sidebarMin) + 300, total - 24 - readingMin);
+  // Size from the viewport while docking. The layout may still have the previous dock margin.
+  const available = assistantRailViewport && mode === 'compact'
+    ? assistantRailViewport - 24 - 440 - 240 // handles, reading pane and minimum assistant width
+    : Math.max((mode === 'preview' ? SIDEBAR_MIN_WIDTH : sidebarMin) + 300, total - 24 - readingMin);
   if (sidebar + list > available) list = Math.max(300, available - sidebar);
   if (sidebar + list > available) sidebar = Math.max(sidebarMin, available - list);
   return {sidebar:Math.round(sidebar), list:Math.round(list)};
@@ -167,7 +171,8 @@ function initPaneResizers() {
   const accountPicker = document.getElementById('mailbox-rail-accounts');
   const accountTitle = document.getElementById('mailbox-rail-accounts-title');
   const accountList = document.getElementById('mailbox-rail-account-list');
-  let compact = localStorage.getItem(SIDEBAR_COMPACT_KEY) === '1';
+  let preferredCompact = localStorage.getItem(SIDEBAR_COMPACT_KEY) === '1';
+  let compact = preferredCompact, assistantCompact = false, chatRail = false;
   let cancelDrag;
   let sidebarSnap;
   let facet, facetOpenTimer, facetCloseTimer;
@@ -300,10 +305,13 @@ function initPaneResizers() {
     savePanePreferences(true);
   });
   const commit = (preferred, collapsed, preferenceKey = paneSizePreferenceKey()) => {
-    if (compact !== collapsed) pendingPanePreferences.set(SIDEBAR_COMPACT_KEY, collapsed ? '1' : '0');
+    // List resizing must never persist a temporary assistant rail.
+    if (collapsed !== undefined) {
+      if (preferredCompact !== collapsed) pendingPanePreferences.set(SIDEBAR_COMPACT_KEY, collapsed ? '1' : '0');
+      preferredCompact = compact = collapsed;
+    }
     if (preferred.sidebar !== preferredSizes.sidebar || preferred.list !== preferredSizes.list)
       pendingPanePreferences.set(preferenceKey, JSON.stringify(preferred));
-    compact = collapsed;
     renderCompact(compact);
     preferredSizes = preferred;
     sizes = applyPaneSizes(preferredSizes);
@@ -507,7 +515,7 @@ function initPaneResizers() {
             const preferred = keepWidth ? preferredSizes : {...preferredSizes, sidebar:Math.max(SIDEBAR_MIN_WIDTH, sizes.sidebar)};
             settleSidebar(preferred, collapsed, totalWidth);
           } else {
-            commit({...preferredSizes, list:sizes.list}, compact);
+            commit({...preferredSizes, list:sizes.list});
             endPaneResizePreview(layout);
           }
         } else if (save && interruptedSnap) {
@@ -533,7 +541,7 @@ function initPaneResizers() {
     });
     handle.addEventListener('dblclick', () => {
       sidebarSnap?.finish();
-      commit({...preferredSizes, [kind]:currentPaneDefaults()[kind]}, isSidebar ? false : compact);
+      commit({...preferredSizes, [kind]:currentPaneDefaults()[kind]}, isSidebar ? false : undefined);
       toast(mailaiText('已恢复默认栏宽'), 'success');
     });
     handle.addEventListener('keydown', event => {
@@ -542,7 +550,7 @@ function initPaneResizers() {
       event.preventDefault();
       sidebarSnap?.finish();
       const width = sizes[kind] + (event.key === 'ArrowRight' ? 16 : -16);
-      if (!isSidebar) commit({...preferredSizes, list:Math.max(300, Math.min(720,width))}, compact);
+      if (!isSidebar) commit({...preferredSizes, list:Math.max(300, Math.min(720,width))});
       else if (event.key === 'Home' || event.key === 'Enter' && !compact || event.key === 'ArrowLeft' && width < SIDEBAR_MIN_WIDTH)
         commit(preferredSizes, true);
       else if (compact) commit(preferredSizes, false);
@@ -566,7 +574,26 @@ function initPaneResizers() {
     } else positionOpenRailPopup();
     sizes = applyPaneSizes(preferredSizes);
   });
-  window.mailaiMailboxRail = {sync:syncMailboxRail};
+  function setAssistantCompact(active, viewport, restoreWidth, chat) {
+    // Respect a manual expansion until the next automatic layout transition.
+    const resized = assistantRailViewport !== viewport;
+    assistantRailViewport = viewport;
+    if (active === assistantCompact && chatRail === chat) {
+      if (resized) sizes = applyPaneSizes(preferredSizes);
+      return;
+    }
+    assistantCompact = active;
+    chatRail = chat;
+    compact = active || preferredCompact;
+    renderCompact(compact);
+    sizes = applyPaneSizes(preferredSizes, restoreWidth);
+    if (!compact) {
+      closeFacet();
+      setAccountsOpen(false);
+    }
+    syncMailboxRail();
+  }
+  window.mailaiMailboxRail = {sync:syncMailboxRail, setAssistantCompact};
   document.addEventListener('mailai:language-changed', () => {
     if (facet) facetPanel.setAttribute('aria-label', facet.trigger.getAttribute('aria-label'));
     syncMailboxRail();

@@ -7,25 +7,15 @@
   const widthTargets=[layout,panel,handle];
   let preferred=defaultWidth,drag=null,limits={min:320,max:720},effective=defaultWidth,expanded=false;
   let wideWidth=null,wideFloat=null;
-  const expandBtn=()=>document.getElementById('assistant-expand');
   try { const value=Number(localStorage.getItem(key));if(Number.isFinite(value)&&value>=240&&value<=720)preferred=value; } catch (_) {}
   const scale=()=>Number.parseFloat(getComputedStyle(document.body).zoom)||1;
   const enabled=()=>document.body.matches('.assistant-visible:is(.assistant-split,.assistant-docked)')&&!panel.classList.contains('hidden');
-  function syncExpandButton(){
-    const btn=expandBtn();
-    if(!btn)return;
-    const label=expanded?mailaiText('恢复标准宽度'):mailaiText('展开宽视图');
-    btn.setAttribute('aria-pressed',String(expanded));
-    btn.title=label;
-    btn.setAttribute('aria-label',label);
-    document.body.classList.toggle('assistant-expanded',expanded);
-  }
   function setExpanded(next){
     const value=Boolean(next);
     if(expanded===value)return;
     expanded=value;
     wideWidth=wideFloat=null;
-    syncExpandButton();
+    document.body.classList.toggle('assistant-expanded',expanded);
     if(!expanded)applyAssistantLayout(readAssistantLayout());
     update();
   }
@@ -64,7 +54,7 @@
     if(layout.classList.contains('pane-resize-preview'))return;
     const zoom=scale(),style=getComputedStyle(layout),box=layout.getBoundingClientRect();
     const fixed=[...layout.children].filter(node=>node!==pane&&node.getClientRects().length&&
-      !node.matches('.rail-flyout,.sidebar-resize-preview > #mailbox-rail'));
+      !node.matches('#mailbox-rail-tooltip,.rail-flyout,.sidebar-resize-preview > #mailbox-rail'));
     const reserved=fixed.reduce((sum,node)=>sum+node.getBoundingClientRect().width/zoom,0)
       +(parseFloat(style.columnGap)||0)*fixed.length+(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
     const available=innerWidth/zoom-box.left/zoom-reserved;
@@ -147,13 +137,11 @@
   });
   window.addEventListener('blur',()=>finish(false));
   window.addEventListener('resize',()=>{finish(false);schedule();});
-  document.addEventListener('mailai:language-changed',()=>{updateWidthLabel();syncExpandButton();});
-  expandBtn()?.addEventListener('click',()=>setExpanded(!expanded));
+  document.addEventListener('mailai:language-changed',updateWidthLabel);
   let layoutFrame=0;
   const schedule=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;update();});};
   window.addEventListener('mailai:pane-resize-end',schedule);
   window.mailaiAssistantDivider={update:schedule,setExpanded,toggleExpanded:()=>setExpanded(!expanded),isExpanded:()=>expanded,
     floatingLayout,rememberWideFloat:value=>{wideFloat=value;}};
-  syncExpandButton();
   update();
 })();

@@ -94,6 +94,7 @@ function mailListSignature(emails) {
 }
 
 function showReadingPane(pane) {
+  window.mailaiLayoutPicker?.revealReader();
   const listHadFocus = document.activeElement?.closest('#email-list');
   pane.classList.add('show');
   const back = document.getElementById('reading-back');

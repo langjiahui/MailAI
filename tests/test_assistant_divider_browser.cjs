@@ -131,6 +131,18 @@ async function run(engine){
     }
     await settle();
   };
+  const picker=p.locator('#assistant-layout-menu');
+  const choose=async mode=>{
+    await toggle('layout');
+    assert.equal(await picker.locator('.layout-thumb').count(),3);
+    assert.equal(await picker.locator('[aria-checked=true]').count(),1);
+    const bounds=await picker.boundingBox();
+    assert(bounds.x>=0 && bounds.x+bounds.width<=p.viewportSize().width+1,JSON.stringify(bounds));
+    await picker.locator('[data-layout='+mode+']').click();await settle();
+    assert(await picker.isHidden());
+  };
+  // Skill reports still use the temporary wide reader, independently of the layout picker.
+  const toggleReportWidth=async()=>{await p.evaluate(()=>mailaiAssistantDivider.toggleExpanded());await settle();};
   const composerWidth=async()=> (await panel.locator('.assistant-composer').boundingBox()).width;
   const normal=await composerWidth();
   for(const [view,selector] of [['briefing','#secretary-content'],['tasks','.task-lib-body'],['skills','.skill-body'],['outcomes','.result-body'],['chat','.assistant-welcome']]){
@@ -147,19 +159,22 @@ async function run(engine){
    assert(box.width>box.panel*.85&&Math.abs(box.width-normal)<20,message);
    assert(Math.min(box.left,box.right)>=30&&Math.abs(box.left-box.right)<20&&box.overflow<=1,message);
   }
-  await toggle('expand');assert(await composerWidth()>normal+20);
-  await toggle('expand');assert.equal(await composerWidth(),normal);
+  await toggleReportWidth();assert(await composerWidth()>normal+20);
+  await toggleReportWidth();assert.equal(await composerWidth(),normal);
   await toggle('float');
   const floating=await panel.boundingBox();
-  await toggle('expand');assert((await panel.boundingBox()).width>900);
-  await toggle('float');await toggle('expand');await toggle('float');
+  await toggleReportWidth();assert((await panel.boundingBox()).width>900);
+  await toggle('float');await toggleReportWidth();await toggle('float');
   assert.deepEqual(await panel.boundingBox(),floating,'Leaving wide mode restores the saved floating layout');
   await toggle('float');
   await p.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');closeAssistant();});
-  await p.setViewportSize({width:1440,height:1000});await settle();
+  await p.setViewportSize({width:1512,height:1000});await settle();
 
   await p.evaluate(k=>{localStorage.removeItem(k);setI18nLanguage(I18N_DEFAULT_LANG);},key);await navigate(()=>p.reload());await reading();
   assert.equal(await value(),420);await geometry();
+  assert.equal((await p.locator('#mailbox-rail').boundingBox()).width,56);
+  assert(await p.locator('#email-list .email-item.selected').isVisible());
+  assert.notEqual(await p.evaluate(()=>localStorage.getItem(SIDEBAR_COMPACT_KEY)),'1');
   // A quiet seam keeps the workspace boundary visible; intent reveals the grip.
   const paints=()=>handle.evaluate(n=>['::before','::after'].map(pseudo=>getComputedStyle(n,pseudo).backgroundColor));
   await p.mouse.move(10,10);
@@ -188,6 +203,29 @@ async function run(engine){
    mailaiAssistantScroll.restore(200);
   });await settle();
   const tops=()=>p.evaluate(()=>[document.querySelector('.reading-pane').scrollTop,document.getElementById('assistant-messages').scrollTop]);
+  const draft='Keep my draft';
+  await p.locator('#assistant-input').fill(draft);
+  const initialTops=await tops(),initialMail=await p.evaluate(()=>selectedEmailId);
+  const list=p.locator('.list-pane'),reader=p.locator('.reading-pane');
+  const listWidth=(await list.boundingBox()).width;
+  await toggle('layout');
+  assert(await picker.locator('[data-layout=parallel]').evaluate(n=>document.activeElement===n));
+  await p.keyboard.press('ArrowRight');await p.keyboard.press('Enter');await settle();
+  assert(await picker.isHidden() && await reader.isHidden() && await handle.isHidden());
+  assert.equal((await list.boundingBox()).width,listWidth);
+  const mailWidth=(await panel.boundingBox()).width;
+  assert(mailWidth>900);
+  await choose('focus');
+  assert(await list.isHidden() && await reader.isHidden() && await p.locator('#mailbox-rail').isVisible());
+  assert((await panel.boundingBox()).width>mailWidth+listWidth-2);
+  await toggle('layout');await p.keyboard.press('Escape');await settle();
+  assert(await picker.isHidden() && await panel.isVisible());
+  await choose('parallel');await geometry();
+  assert.equal(await value(),420);
+  assert.deepEqual(await tops(),initialTops);
+  assert.equal(await p.evaluate(()=>selectedEmailId),initialMail);
+  assert.equal(await p.inputValue('#assistant-input'),draft);
+  await p.locator('#assistant-input').fill('');
   // The security sheet must dim the dock without turning the assistant root
   // into the containing block of its fixed-position panel and divider.
   await p.emulateMedia({reducedMotion:'no-preference'});
@@ -243,15 +281,22 @@ async function run(engine){
   for(const [viewport,zoom] of [[1280,1],[1600,1],[2048,1],[1440,1.25],[1100,1],[2560,1]]){
    await p.setViewportSize({width:viewport,height:900});await p.evaluate(z=>{document.body.style.zoom=z;document.documentElement.style.setProperty('--fz',z);updateAssistantPlacement();},zoom);await settle();await geometry();
    if(viewport===1280)await handle.click();
+   if(viewport===1100||zoom>1){
+     await choose('mail');
+     assert(await reader.isHidden() && await list.isVisible());
+     assert(Math.abs((await panel.boundingBox()).x+(await panel.boundingBox()).width-viewport)<2);
+     await choose('focus');assert(await list.isHidden());
+     await choose('parallel');await geometry();
+   }
    assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),preferred);
   }
   assert.equal(await value(),Number(preferred));
-  await toggle('expand');await geometry();
+  await toggleReportWidth();await geometry();
   const expanded=await value();
   assert(expanded>920,'Wide docks use the available space on large screens');
   await handle.focus();await p.keyboard.press('ArrowRight');await settle();
   assert.equal(await value(),expanded-16);
-  await toggle('expand');await geometry();
+  await toggleReportWidth();await geometry();
   assert.equal(await value(),Number(preferred));
   assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),preferred);
   await p.evaluate(()=>setI18nLanguage('en'));assert.match(await handle.getAttribute('aria-label'),/Resize/);assert.match(await handle.getAttribute('aria-valuetext'),/pixels/);
@@ -260,8 +305,23 @@ async function run(engine){
   await toggle('float');await settle();assert.equal(await handle.isVisible(),false);
   await toggle('float');await handle.waitFor();await geometry();
   await p.evaluate(()=>{setI18nLanguage(I18N_DEFAULT_LANG);applyTheme('dark');});
+  await choose('focus');
+  await toggle('float');assert(await reader.isVisible() && await list.isVisible());
+  await toggle('float');assert(await reader.isHidden() && await list.isHidden());
+  await toggle('layout');
+  await p.screenshot({path:`build/assistant-layout-${engine.name()}.png`});
+  await p.keyboard.press('Escape');
+  await choose('parallel');await geometry();
   await p.screenshot({path:`build/assistant-divider-${engine.name()}.png`});
+  await choose('focus');
+  await p.locator('#global-search').focus();await settle();
+  assert(await list.isVisible() && await reader.isHidden());
+  await p.locator('#email-list .email-item').first().click();
+  await handle.waitFor();await settle();await geometry();
+  await choose('focus');
   await p.evaluate(()=>closeAssistant());await settle();assert.equal(await handle.isVisible(),false);
+  assert(await p.locator('#mailbox-sidebar').isVisible());
+  assert(await p.locator('.list-pane').isVisible());
   assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: dock drag/keyboard/reset, reload, canceled capture, reading/chat positions, width clamps, split/docked/floating/mobile modes and zoom`);
  }finally{await browser.close();}
 }
