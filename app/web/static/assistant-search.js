@@ -118,13 +118,13 @@ function anchorComposerSurface(box,trigger,start=false){
   };
 }
 
-function placeMailaiPopup(panel,trigger,preferAbove=false){
+function placeMailaiPopup(panel,trigger,preferAbove=false,maxWidth=preferAbove?300:320){
   const a=trigger.getBoundingClientRect(),vp=window.visualViewport;
   const x=vp?.offsetLeft||0,y=vp?.offsetTop||0;
   const width=vp?.width||innerWidth,height=vp?.height||innerHeight;
   const z=panel.getBoundingClientRect().width/panel.offsetWidth||1;
   const up=a.top-y-14,down=y+height-a.bottom-14;
-  panel.style.maxWidth=Math.min(preferAbove?300:320,Math.max(1,(width-16)/z))+'px';
+  panel.style.maxWidth=Math.min(maxWidth,Math.max(1,(width-16)/z))+'px';
   panel.style.maxHeight=Math.min(380,Math.max(1,Math.max(up,down)/z))+'px';
   const h=panel.offsetHeight*z,w=panel.offsetWidth*z;
   const above=preferAbove?up>=h||up>down:down<h&&up>down;

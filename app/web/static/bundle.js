@@ -1729,8 +1729,11 @@ const MAILAI_UI_COPY = {
   "instruction.12": ["技能未完成。请检查模型是否支持工具调用，稍后重试。", "Skill interrupted. Check the model’s tool support and retry."],
   "skills.importFile": ["从文件导入", "Import from file"],
   "skills.importFolder": ["从文件夹导入", "Import from folder"],
-  "harnessUx.expand": ["展开宽视图", "Expand wide view"],
-  "harnessUx.restoreWidth": ["恢复标准宽度", "Restore standard width"],
+  "asst.layout": ["切换布局", "Switch layout"],
+  "asst.layoutHint": ["蓝色区域为小邮", "Blue shows Xiaoyou"],
+  "asst.parallel": ["并排阅读", "Side by side"],
+  "asst.mailChat": ["邮件沟通", "Mail & chat"],
+  "asst.focusChat": ["专注聊天", "Chat only"],
   "harnessUx.wideView": ["宽屏查看", "Wide view"],
   "harnessUx.narrowView": ["恢复窄栏", "Compact view"],
   "harnessUx.saveOutcome": ["存入成果", "Save to Outcomes"],
@@ -1964,7 +1967,7 @@ const MAILAI_UI_COPY = {
   "harnessUx.helpStep1": ["在「对话」中输入问题或 / 调用技能，小邮会按执行计划多步查证邮箱与附件；回答支持悬浮预览引用角标、左右分屏核对原信、一键复制代码块，以及点击底部快捷下一步继续生成分流规则、批量标已读或回复草稿。", "In Chat, ask a question or type / to invoke skills. Xiaoyou investigates emails and attachments step by step with live plans, hover citation previews, split-view source opening, code copy, and one-click next-step chips."],
   "harnessUx.helpStep2": ["在「简报」中按执行或决策视角查看今日重点与逾期事项，宽屏自动双列排布；在「任务」中一键从模板创建持续跟进或定时任务，按周期自动汇总变化。", "In Brief, review today's priorities and overdue items in a responsive 2-column layout; in Tasks, create ongoing follow-ups or scheduled summaries from one-click templates."],
   "harnessUx.helpStep3": ["在「技能」中可一键安装精选本机统计或 PDF / PPT / Excel / 可视化图表技能，也支持导入带 scripts/ 的自定义 SKILL.md 包（默认断网隔离，支持对话内逐次运行审批与实时日志）；产出表格与报告可存入「成果」并排对比差异或直接插入写邮件。", "In Skills, install curated local analytics or PDF/PPT/Excel/chart skills in one click, or import custom SKILL.md packs with scripts/ (offline sandbox by default with inline run approvals and live logs). Save outputs to Results to compare diffs side by side or insert into Compose."],
-  "harnessUx.helpStep4": ["宽屏阅读时可点击右上角展开宽视图，向下滚动时顶部标签栏自动收起以扩大阅读区、轻滑向上即恢复；历史会话支持按时间分组搜索与安全删除。", "Use the top-right Expand button for wide reading; scrolling down auto-hides the tab bar to maximize reading space and scrolling up reveals it. History supports search, time grouping, and safe deletion."],
+  "harnessUx.helpStep4": ["点击小邮右上角的「切换布局」，可选择并排阅读、邮件沟通或专注聊天。面板较窄时，入口在「更多操作」里。历史会话支持按时间分组搜索与安全删除。", "Use Switch layout at the top right of Xiaoyou to choose Side by side, Mail & chat, or Chat only. On narrow panels, look under More actions. History supports search, time grouping, and safe deletion."],
   "harnessUx.turnRailAria": ["对话轮次导航", "Conversation turn timeline"],
   "harnessUx.turnRailJump": ["跳转到第 {0} 轮对话", "Jump to turn {0}"],
   "harnessUx.turnRailEmpty": ["（空提问）", "(Empty prompt)"],
@@ -36781,7 +36784,23 @@ function assistantReadingEmailId(id = selectedEmailId) {
   return rows.find(row => String(row.id) === String(id))?.assistant_email_id || null;
 }
 
+// The user's chat layout lasts for this opening only. A source visit or a
+// floating window temporarily borrows the normal mail surface.
+let assistantView = 'parallel';
+let assistantReadingScroll = null;
 let assistantListScroll = null;
+function setAssistantView(view) {
+  if (view !== 'parallel' && window.mailaiSourceVisit?.active()) window.mailaiSourceVisit.finish(true);
+  assistantView = view;
+  window.mailaiLayoutPicker?.sync(view);
+  window.mailaiAssistantDivider?.setExpanded(false);
+  if (document.body.classList.contains('assistant-floating')) {
+    document.body.classList.remove('assistant-floating');
+    localStorage.setItem('mailai-assistant-floating', 'false');
+  }
+  updateAssistantPlacement();
+}
+
 function updateAssistantPlacement() {
   const visible = document.body.classList.contains('assistant-visible');
   const floating = document.body.classList.contains('assistant-floating');
@@ -36807,28 +36826,50 @@ function updateAssistantPlacement() {
   const width = (viewportRight - viewportLeft) / scale;
   window.mailaiSourceVisit?.position(width);
   const automatic = visible && !floating && workspaceVisible;
-  const rail = innerWidth > 1024 && layout.classList?.contains('sidebar-compact');
   const visiting = document.body.classList.contains('source-reading');
-  const railOverlay = automatic && rail && width < 1200 && !visiting;
-  const home = automatic && !rail && !reading && width > 1024;
-  const docked = automatic && (rail ? width >= 1200 : reading && width >= 1600);
-  const split = automatic && (!rail || (visiting && width < 1200)) && reading && width >= 1024 && width < 1600;
-  const compact = automatic && !rail && reading && width < 1024;
+  if (!visible && assistantView !== 'parallel') {
+    assistantView = 'parallel';
+    window.mailaiLayoutPicker?.sync(assistantView);
+  }
+  const chat = automatic && !visiting && assistantView !== 'parallel';
+  const chatHome = chat && innerWidth > 1024 && width >= 760;
+  const focus = chatHome && assistantView === 'focus';
+  const wasChat = document.body.classList.contains('assistant-chat');
+  const wasFocus = document.body.classList.contains('assistant-focus');
+  const changingView = wasChat !== chat || wasFocus !== focus;
+  const messages = changingView && window.mailaiAssistantScroll?.isFollowing() === false
+    ? document.getElementById('assistant-messages') : null;
+  const heldTop = messages?.scrollTop;
+  const readingNode = document.getElementById('reading-content').firstElementChild;
+  let readingTop = pane.scrollTop;
+  if (chat && !wasChat) assistantReadingScroll = {node:readingNode, top:readingTop};
+  if (!chat && wasChat) {
+    if (assistantReadingScroll?.node === readingNode && readingNode) readingTop = assistantReadingScroll.top;
+    assistantReadingScroll = null;
+  }
+  // Reserve the rail, list, two handles, reader and minimum dock before docking.
+  const railMinimum = reading && !visiting ? 1080 : 1200;
+  const autoRail = automatic && !chat && innerWidth > 1024 && width < 1600 && (visiting || (reading && width >= 1024));
+  window.mailaiMailboxRail?.setAssistantCompact(chatHome || autoRail, autoRail && width >= railMinimum ? width : 0,
+    !automatic || chatHome ? width : undefined, chatHome);
+  const rail = innerWidth > 1024 && layout.classList?.contains('sidebar-compact');
+  const railOverlay = automatic && !chat && rail && width < railMinimum && !visiting;
+  const home = chatHome || (automatic && !chat && !rail && !reading && width > 1024);
+  const docked = automatic && !chat && (rail ? width >= railMinimum : reading && width >= 1600);
+  const split = automatic && !chat && (!rail || (visiting && width < railMinimum)) && reading && width >= 1024 && width < 1600;
+  const compact = chat ? !chatHome : automatic && !rail && reading && width < 1024;
   const wasSplit = document.body.classList.contains('assistant-split');
   const list = document.getElementById('email-list');
-  if (split && !wasSplit && list) assistantListScroll = {top:list.scrollTop, account:activeMailAccount()?.id};
-  const modeChanged = wasSplit !== split || document.body.classList.contains('assistant-docked') !== docked ||
+  if ((split || focus) && !wasSplit && !wasFocus && list) assistantListScroll = {top:list.scrollTop, account:activeMailAccount()?.id};
+  const modeChanged = wasChat !== chat || wasSplit !== split || document.body.classList.contains('assistant-docked') !== docked ||
     document.body.classList.contains('assistant-compact') !== compact || document.body.classList.contains('assistant-rail-overlay') !== railOverlay;
-  const readingTop = pane.scrollTop;
-  const readingNode = document.getElementById('reading-content').firstElementChild;
-  for (const [name, enabled] of [['assistant-home',home],['assistant-docked',docked],['assistant-split',split],
+  for (const [name, enabled] of [['assistant-chat',chat],['assistant-focus',focus],['assistant-home',home],['assistant-docked',docked],['assistant-split',split],
     ['assistant-split-narrow',split && innerWidth <= 1024],['assistant-compact',compact],['assistant-rail-overlay',railOverlay]]) {
     if (document.body.classList.contains(name) !== enabled) document.body.classList.toggle(name, enabled);
   }
-  if (modeChanged && readingNode) requestAnimationFrame(() => { if (document.getElementById('reading-content').firstElementChild === readingNode) pane.scrollTop = readingTop; });
-  if (!split && wasSplit && list && assistantListScroll) {
+  if (!split && !focus && (wasSplit || wasFocus) && list && assistantListScroll) {
     const saved = assistantListScroll; assistantListScroll = null;
-    requestAnimationFrame(() => { if (!document.body.classList.contains('assistant-split') && saved.account === activeMailAccount()?.id) list.scrollTop = saved.top; });
+    requestAnimationFrame(() => { if (!document.body.classList.contains('assistant-split') && !document.body.classList.contains('assistant-focus') && saved.account === activeMailAccount()?.id) list.scrollTop = saved.top; });
   }
   if (docked || split || railOverlay) panel.style.setProperty('--assistant-dock-top', `${layout.getBoundingClientRect().top / scale}px`);
   if (home) {
@@ -36846,6 +36887,12 @@ function updateAssistantPlacement() {
   displayButton.title = displayLabel;
   displayButton.setAttribute('aria-label', displayLabel);
   window.mailaiAssistantDivider?.update();
+  // Wait for the dock to apply its width before restoring scroll anchors.
+  if ((modeChanged && readingNode) || messages) requestAnimationFrame(() => {
+    if (modeChanged && readingNode && document.getElementById('reading-content').firstElementChild === readingNode)
+      pane.scrollTop = readingTop;
+    if (messages) window.mailaiAssistantScroll.restore(heldTop);
+  });
 }
 
 async function returnToMailFromAssistant() {
@@ -36874,6 +36921,14 @@ function initializeAssistantPolish() {
   });
   document.getElementById('assistant-scope-clear').onclick = () => { scope.value = 'account'; scope.onchange(); };
   document.getElementById('assistant-scope-picker').addEventListener('toggle', updateAssistantScopeControl);
+  // Explicit mailbox navigation should expose its results even from chat only.
+  const revealList = () => {
+    if (document.body.classList.contains('assistant-focus')) setAssistantView('mail');
+  };
+  document.getElementById('global-search').addEventListener('focus', revealList);
+  document.getElementById('mailbox-rail').addEventListener('click', event => {
+    if (event.target.closest('[data-rail-folder],[data-rail-account-id],[data-rail-all-inboxes],[data-rail-facet]')) revealList();
+  }, true);
   document.getElementById('assistant-float').onclick = () => {
     const floating = document.body.classList.toggle('assistant-floating');
     localStorage.setItem('mailai-assistant-floating', String(floating));
@@ -37581,6 +37636,7 @@ function mailListSignature(emails) {
 }
 
 function showReadingPane(pane) {
+  window.mailaiLayoutPicker?.revealReader();
   const listHadFocus = document.activeElement?.closest('#email-list');
   pane.classList.add('show');
   const back = document.getElementById('reading-back');
@@ -37962,25 +38018,15 @@ function mailCardDate(value, now = new Date()) {
   const widthTargets=[layout,panel,handle];
   let preferred=defaultWidth,drag=null,limits={min:320,max:720},effective=defaultWidth,expanded=false;
   let wideWidth=null,wideFloat=null;
-  const expandBtn=()=>document.getElementById('assistant-expand');
   try { const value=Number(localStorage.getItem(key));if(Number.isFinite(value)&&value>=240&&value<=720)preferred=value; } catch (_) {}
   const scale=()=>Number.parseFloat(getComputedStyle(document.body).zoom)||1;
   const enabled=()=>document.body.matches('.assistant-visible:is(.assistant-split,.assistant-docked)')&&!panel.classList.contains('hidden');
-  function syncExpandButton(){
-    const btn=expandBtn();
-    if(!btn)return;
-    const label=expanded?mailaiText('恢复标准宽度'):mailaiText('展开宽视图');
-    btn.setAttribute('aria-pressed',String(expanded));
-    btn.title=label;
-    btn.setAttribute('aria-label',label);
-    document.body.classList.toggle('assistant-expanded',expanded);
-  }
   function setExpanded(next){
     const value=Boolean(next);
     if(expanded===value)return;
     expanded=value;
     wideWidth=wideFloat=null;
-    syncExpandButton();
+    document.body.classList.toggle('assistant-expanded',expanded);
     if(!expanded)applyAssistantLayout(readAssistantLayout());
     update();
   }
@@ -38019,7 +38065,7 @@ function mailCardDate(value, now = new Date()) {
     if(layout.classList.contains('pane-resize-preview'))return;
     const zoom=scale(),style=getComputedStyle(layout),box=layout.getBoundingClientRect();
     const fixed=[...layout.children].filter(node=>node!==pane&&node.getClientRects().length&&
-      !node.matches('.rail-flyout,.sidebar-resize-preview > #mailbox-rail'));
+      !node.matches('#mailbox-rail-tooltip,.rail-flyout,.sidebar-resize-preview > #mailbox-rail'));
     const reserved=fixed.reduce((sum,node)=>sum+node.getBoundingClientRect().width/zoom,0)
       +(parseFloat(style.columnGap)||0)*fixed.length+(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
     const available=innerWidth/zoom-box.left/zoom-reserved;
@@ -38102,14 +38148,12 @@ function mailCardDate(value, now = new Date()) {
   });
   window.addEventListener('blur',()=>finish(false));
   window.addEventListener('resize',()=>{finish(false);schedule();});
-  document.addEventListener('mailai:language-changed',()=>{updateWidthLabel();syncExpandButton();});
-  expandBtn()?.addEventListener('click',()=>setExpanded(!expanded));
+  document.addEventListener('mailai:language-changed',updateWidthLabel);
   let layoutFrame=0;
   const schedule=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;update();});};
   window.addEventListener('mailai:pane-resize-end',schedule);
   window.mailaiAssistantDivider={update:schedule,setExpanded,toggleExpanded:()=>setExpanded(!expanded),isExpanded:()=>expanded,
     floatingLayout,rememberWideFloat:value=>{wideFloat=value;}};
-  syncExpandButton();
   update();
 })();
 
@@ -38481,13 +38525,13 @@ function anchorComposerSurface(box,trigger,start=false){
   };
 }
 
-function placeMailaiPopup(panel,trigger,preferAbove=false){
+function placeMailaiPopup(panel,trigger,preferAbove=false,maxWidth=preferAbove?300:320){
   const a=trigger.getBoundingClientRect(),vp=window.visualViewport;
   const x=vp?.offsetLeft||0,y=vp?.offsetTop||0;
   const width=vp?.width||innerWidth,height=vp?.height||innerHeight;
   const z=panel.getBoundingClientRect().width/panel.offsetWidth||1;
   const up=a.top-y-14,down=y+height-a.bottom-14;
-  panel.style.maxWidth=Math.min(preferAbove?300:320,Math.max(1,(width-16)/z))+'px';
+  panel.style.maxWidth=Math.min(maxWidth,Math.max(1,(width-16)/z))+'px';
   panel.style.maxHeight=Math.min(380,Math.max(1,Math.max(up,down)/z))+'px';
   const h=panel.offsetHeight*z,w=panel.offsetWidth*z;
   const above=preferAbove?up>=h||up>down:down<h&&up>down;
@@ -41229,7 +41273,7 @@ window.mailaiReading=(()=>{
   const head=panel.querySelector('.assistant-head'),tools=head.querySelector('.assistant-head-actions');
   const space=document.getElementById('companion-growth-launch');
   const more=document.createElement('button'),menu=document.createElement('div');
-  const commands=[space,...['history','expand','float'].map(id=>document.getElementById('assistant-'+id))];
+  const commands=[space,...['history','layout','float'].map(id=>document.getElementById('assistant-'+id))];
   more.type='button';more.id='assistant-overflow';more.textContent='···';
   menu.id='assistant-overflow-list';menu.hidden=true;
   more.setAttribute('aria-controls',menu.id);more.setAttribute('aria-expanded','false');
@@ -41240,13 +41284,65 @@ window.mailaiReading=(()=>{
     menu.hidden=true;more.setAttribute('aria-expanded','false');
     if(focus)more.focus({preventScroll:true});
   }
+  const switcher=document.getElementById('assistant-layout');
+  const picker=document.getElementById('assistant-layout-menu');
+  const options=[...picker.querySelectorAll('[data-layout]')];
+  const anchor=()=>switcher.offsetWidth?switcher:more;
+  function closePicker(focus=false){
+    if(picker.hidden)return;
+    if(picker.showPopover&&picker.matches(':popover-open'))picker.hidePopover();
+    picker.hidden=true;
+    switcher.setAttribute('aria-expanded','false');
+    if(focus)anchor().focus({preventScroll:true});
+  }
+  function syncPicker(mode){
+    for(const option of options)option.setAttribute('aria-checked',String(option.dataset.layout===mode));
+    switcher.querySelector('path').setAttribute('d',mode==='focus'?'M5 3v14':mode==='mail'?'M5 3v14M10 3v14':'M6 3v14M12 3v14');
+  }
+  switcher.onclick=()=>{
+    if(!picker.hidden)return closePicker(true);
+    close();
+    syncPicker(assistantView);
+    picker.hidden=false;
+    if(picker.showPopover){
+      picker.popover='manual';
+      picker.showPopover();
+      placeMailaiPopup(picker,anchor(),false,546);
+    }
+    switcher.setAttribute('aria-expanded','true');
+    picker.querySelector('[aria-checked=true]').focus({preventScroll:true});
+  };
+  for(const option of options)option.onclick=()=>{
+    closePicker();
+    setAssistantView(option.dataset.layout);
+    requestAnimationFrame(()=>anchor().focus({preventScroll:true}));
+  };
+  picker.addEventListener('keydown',event=>{
+    const index=options.indexOf(document.activeElement);
+    const next={ArrowLeft:index-1,ArrowUp:index-1,ArrowRight:index+1,ArrowDown:index+1,Home:0,End:options.length-1}[event.key];
+    if(event.key==='Tab'){closePicker(true);return;}
+    if(event.key!=='Escape'&&next===undefined)return;
+    event.preventDefault();event.stopPropagation();
+    if(event.key==='Escape')closePicker(true);
+    else options[(next+options.length)%options.length].focus();
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!picker.contains(event.target)&&!switcher.contains(event.target))closePicker();
+  },true);
+  window.addEventListener('resize',()=>closePicker());
+  window.mailaiLayoutPicker={
+    sync:syncPicker,
+    revealReader(){
+      if(document.body.matches('.assistant-chat:not(.source-reading)'))setAssistantView('parallel');
+    }
+  };
   function layout(){
     if(!head.clientWidth)return;
     const label=mailaiText('更多操作');
     more.title=label;more.setAttribute('aria-label',label);
     const width=head.clientWidth,english=currentI18nLanguage()!==I18N_DEFAULT_LANG;
     const mode=width>=(english?486:436)?'full':width>=(english?375:340)?'medium':'small';
-    if(head.dataset.fit!==mode){close();head.dataset.fit=mode;}
+    if(head.dataset.fit!==mode){close();closePicker();head.dataset.fit=mode;}
     const tabs=panel.querySelector('.secretary-tabs');
     tabs.classList.toggle('tight-tabs',tabs.clientWidth<(english?355:275));
   }
@@ -41283,7 +41379,7 @@ window.mailaiReading=(()=>{
   });
   const observer=new ResizeObserver(layout);
   observer.observe(head);observer.observe(panel.querySelector('.secretary-tabs'));
-  document.addEventListener('mailai:language-changed',()=>{close();layout();});
+  document.addEventListener('mailai:language-changed',()=>{close();closePicker();layout();});
   function cancelFlights(){
     for(const node of document.querySelectorAll('.assistant-flying-mail,.organize-flight,.run-flight,.case-flight,.follow-flight')){
       node.getAnimations().forEach(animation=>animation.cancel());node.remove();
@@ -41297,7 +41393,7 @@ window.mailaiReading=(()=>{
   document.addEventListener('mailai:assistant-reset',cancelFlights);
   new MutationObserver(()=>{
     if(panel.inert||panel.classList.contains('hidden')){
-      close();cancelFlights();panel.querySelector('.assistant-large-table[open]')?.close();
+      close();closePicker();cancelFlights();panel.querySelector('.assistant-large-table[open]')?.close();
     }
   }).observe(panel,{attributes:true,attributeFilter:['inert','class']});
   layout();
@@ -41332,19 +41428,13 @@ window.mailaiReading=(()=>{
 // A source visit borrows the reading pane without changing the conversation or saved layout.
 window.mailaiSourceVisit=(()=>{
   let visit=null,serial=0,animation;
-  const body=document.body,layout=document.querySelector('.layout'),panel=document.getElementById('assistant-panel');
+  const body=document.body,panel=document.getElementById('assistant-panel');
   const host=document.getElementById('assistant-messages'),pane=document.getElementById('reading-pane');
   const owner=()=>activeMailAccount()?.id;
   const english=()=>currentI18nLanguage().startsWith('en');
   const motion=()=>!body.matches('.companion-still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   function position(width){
     if(!visit)return;
-    const compact=width<1600&&innerWidth>1024;
-    if(layout.matches('.sidebar-compact')!==(visit.rail||compact)){
-      layout.classList.toggle('sidebar-compact',visit.rail||compact);
-      applyPaneSizes(readPaneSizes());
-      window.mailaiMailboxRail?.sync();
-    }
     body.classList.toggle('source-single',width<1024);
   }
   function move(rect){
@@ -41367,9 +41457,6 @@ window.mailaiSourceVisit=(()=>{
     visit=null;serial++;animation?.cancel();
     v.bar.remove();v.observer?.disconnect();CSS.highlights?.delete('mailai-source');
     body.classList.remove('source-single','source-reading');
-    layout.classList.toggle('sidebar-compact',v.rail);
-    applyPaneSizes(readPaneSizes());
-    window.mailaiMailboxRail?.sync();
     body.classList.toggle('assistant-floating',v.floating);
     window.mailaiAssistantDivider?.setExpanded(v.expanded);
     if(back&&owner()===v.owner){
@@ -41448,7 +41535,7 @@ window.mailaiSourceVisit=(()=>{
       button.onclick=()=>finish(true);bar.append(button);
       visit={owner:owner(),trigger,bar,scroll:host.scrollTop,top:pane.scrollTop,listTop:document.getElementById('email-list').scrollTop,
         original:specialMailbox?null:selectedEmailDetail,context:assistantReadingEmailId(),account:selectedEmailAccountId,
-        rail:layout.matches('.sidebar-compact'),floating:body.matches('.assistant-floating'),expanded:body.matches('.assistant-expanded')};
+        floating:body.matches('.assistant-floating'),expanded:body.matches('.assistant-expanded')};
       document.getElementById('reading-content').before(bar);
     }
     const v=visit,ticket=++serial,rect=panel.getBoundingClientRect(),scroll=host.scrollTop;
@@ -61465,6 +61552,7 @@ function readPaneSizes() {
   catch (_) { return currentPaneDefaults(); }
 }
 
+let assistantRailViewport = 0;
 function constrainPaneSizes(input, totalWidth, sidebarMode) {
   const layout = document.querySelector('.layout');
   const total = totalWidth || layout?.clientWidth || window.innerWidth;
@@ -61475,7 +61563,10 @@ function constrainPaneSizes(input, totalWidth, sidebarMode) {
   const sidebarWidth = Number(input.sidebar) || (mode === 'preview' ? sidebarMin : PANE_DEFAULTS.sidebar);
   let sidebar = mode === 'compact' ? SIDEBAR_RAIL_WIDTH : Math.max(sidebarMin, Math.min(380, sidebarWidth));
   let list = Math.max(300, Math.min(720, Number(input.list) || PANE_DEFAULTS.list));
-  const available = Math.max((mode === 'preview' ? SIDEBAR_MIN_WIDTH : sidebarMin) + 300, total - 24 - readingMin);
+  // Size from the viewport while docking. The layout may still have the previous dock margin.
+  const available = assistantRailViewport && mode === 'compact'
+    ? assistantRailViewport - 24 - 440 - 240 // handles, reading pane and minimum assistant width
+    : Math.max((mode === 'preview' ? SIDEBAR_MIN_WIDTH : sidebarMin) + 300, total - 24 - readingMin);
   if (sidebar + list > available) list = Math.max(300, available - sidebar);
   if (sidebar + list > available) sidebar = Math.max(sidebarMin, available - list);
   return {sidebar:Math.round(sidebar), list:Math.round(list)};
@@ -61580,7 +61671,8 @@ function initPaneResizers() {
   const accountPicker = document.getElementById('mailbox-rail-accounts');
   const accountTitle = document.getElementById('mailbox-rail-accounts-title');
   const accountList = document.getElementById('mailbox-rail-account-list');
-  let compact = localStorage.getItem(SIDEBAR_COMPACT_KEY) === '1';
+  let preferredCompact = localStorage.getItem(SIDEBAR_COMPACT_KEY) === '1';
+  let compact = preferredCompact, assistantCompact = false, chatRail = false;
   let cancelDrag;
   let sidebarSnap;
   let facet, facetOpenTimer, facetCloseTimer;
@@ -61713,10 +61805,13 @@ function initPaneResizers() {
     savePanePreferences(true);
   });
   const commit = (preferred, collapsed, preferenceKey = paneSizePreferenceKey()) => {
-    if (compact !== collapsed) pendingPanePreferences.set(SIDEBAR_COMPACT_KEY, collapsed ? '1' : '0');
+    // List resizing must never persist a temporary assistant rail.
+    if (collapsed !== undefined) {
+      if (preferredCompact !== collapsed) pendingPanePreferences.set(SIDEBAR_COMPACT_KEY, collapsed ? '1' : '0');
+      preferredCompact = compact = collapsed;
+    }
     if (preferred.sidebar !== preferredSizes.sidebar || preferred.list !== preferredSizes.list)
       pendingPanePreferences.set(preferenceKey, JSON.stringify(preferred));
-    compact = collapsed;
     renderCompact(compact);
     preferredSizes = preferred;
     sizes = applyPaneSizes(preferredSizes);
@@ -61920,7 +62015,7 @@ function initPaneResizers() {
             const preferred = keepWidth ? preferredSizes : {...preferredSizes, sidebar:Math.max(SIDEBAR_MIN_WIDTH, sizes.sidebar)};
             settleSidebar(preferred, collapsed, totalWidth);
           } else {
-            commit({...preferredSizes, list:sizes.list}, compact);
+            commit({...preferredSizes, list:sizes.list});
             endPaneResizePreview(layout);
           }
         } else if (save && interruptedSnap) {
@@ -61946,7 +62041,7 @@ function initPaneResizers() {
     });
     handle.addEventListener('dblclick', () => {
       sidebarSnap?.finish();
-      commit({...preferredSizes, [kind]:currentPaneDefaults()[kind]}, isSidebar ? false : compact);
+      commit({...preferredSizes, [kind]:currentPaneDefaults()[kind]}, isSidebar ? false : undefined);
       toast(mailaiText('已恢复默认栏宽'), 'success');
     });
     handle.addEventListener('keydown', event => {
@@ -61955,7 +62050,7 @@ function initPaneResizers() {
       event.preventDefault();
       sidebarSnap?.finish();
       const width = sizes[kind] + (event.key === 'ArrowRight' ? 16 : -16);
-      if (!isSidebar) commit({...preferredSizes, list:Math.max(300, Math.min(720,width))}, compact);
+      if (!isSidebar) commit({...preferredSizes, list:Math.max(300, Math.min(720,width))});
       else if (event.key === 'Home' || event.key === 'Enter' && !compact || event.key === 'ArrowLeft' && width < SIDEBAR_MIN_WIDTH)
         commit(preferredSizes, true);
       else if (compact) commit(preferredSizes, false);
@@ -61979,7 +62074,26 @@ function initPaneResizers() {
     } else positionOpenRailPopup();
     sizes = applyPaneSizes(preferredSizes);
   });
-  window.mailaiMailboxRail = {sync:syncMailboxRail};
+  function setAssistantCompact(active, viewport, restoreWidth, chat) {
+    // Respect a manual expansion until the next automatic layout transition.
+    const resized = assistantRailViewport !== viewport;
+    assistantRailViewport = viewport;
+    if (active === assistantCompact && chatRail === chat) {
+      if (resized) sizes = applyPaneSizes(preferredSizes);
+      return;
+    }
+    assistantCompact = active;
+    chatRail = chat;
+    compact = active || preferredCompact;
+    renderCompact(compact);
+    sizes = applyPaneSizes(preferredSizes, restoreWidth);
+    if (!compact) {
+      closeFacet();
+      setAccountsOpen(false);
+    }
+    syncMailboxRail();
+  }
+  window.mailaiMailboxRail = {sync:syncMailboxRail, setAssistantCompact};
   document.addEventListener('mailai:language-changed', () => {
     if (facet) facetPanel.setAttribute('aria-label', facet.trigger.getAttribute('aria-label'));
     syncMailboxRail();

@@ -952,7 +952,23 @@ function assistantReadingEmailId(id = selectedEmailId) {
   return rows.find(row => String(row.id) === String(id))?.assistant_email_id || null;
 }
 
+// The user's chat layout lasts for this opening only. A source visit or a
+// floating window temporarily borrows the normal mail surface.
+let assistantView = 'parallel';
+let assistantReadingScroll = null;
 let assistantListScroll = null;
+function setAssistantView(view) {
+  if (view !== 'parallel' && window.mailaiSourceVisit?.active()) window.mailaiSourceVisit.finish(true);
+  assistantView = view;
+  window.mailaiLayoutPicker?.sync(view);
+  window.mailaiAssistantDivider?.setExpanded(false);
+  if (document.body.classList.contains('assistant-floating')) {
+    document.body.classList.remove('assistant-floating');
+    localStorage.setItem('mailai-assistant-floating', 'false');
+  }
+  updateAssistantPlacement();
+}
+
 function updateAssistantPlacement() {
   const visible = document.body.classList.contains('assistant-visible');
   const floating = document.body.classList.contains('assistant-floating');
@@ -978,28 +994,50 @@ function updateAssistantPlacement() {
   const width = (viewportRight - viewportLeft) / scale;
   window.mailaiSourceVisit?.position(width);
   const automatic = visible && !floating && workspaceVisible;
-  const rail = innerWidth > 1024 && layout.classList?.contains('sidebar-compact');
   const visiting = document.body.classList.contains('source-reading');
-  const railOverlay = automatic && rail && width < 1200 && !visiting;
-  const home = automatic && !rail && !reading && width > 1024;
-  const docked = automatic && (rail ? width >= 1200 : reading && width >= 1600);
-  const split = automatic && (!rail || (visiting && width < 1200)) && reading && width >= 1024 && width < 1600;
-  const compact = automatic && !rail && reading && width < 1024;
+  if (!visible && assistantView !== 'parallel') {
+    assistantView = 'parallel';
+    window.mailaiLayoutPicker?.sync(assistantView);
+  }
+  const chat = automatic && !visiting && assistantView !== 'parallel';
+  const chatHome = chat && innerWidth > 1024 && width >= 760;
+  const focus = chatHome && assistantView === 'focus';
+  const wasChat = document.body.classList.contains('assistant-chat');
+  const wasFocus = document.body.classList.contains('assistant-focus');
+  const changingView = wasChat !== chat || wasFocus !== focus;
+  const messages = changingView && window.mailaiAssistantScroll?.isFollowing() === false
+    ? document.getElementById('assistant-messages') : null;
+  const heldTop = messages?.scrollTop;
+  const readingNode = document.getElementById('reading-content').firstElementChild;
+  let readingTop = pane.scrollTop;
+  if (chat && !wasChat) assistantReadingScroll = {node:readingNode, top:readingTop};
+  if (!chat && wasChat) {
+    if (assistantReadingScroll?.node === readingNode && readingNode) readingTop = assistantReadingScroll.top;
+    assistantReadingScroll = null;
+  }
+  // Reserve the rail, list, two handles, reader and minimum dock before docking.
+  const railMinimum = reading && !visiting ? 1080 : 1200;
+  const autoRail = automatic && !chat && innerWidth > 1024 && width < 1600 && (visiting || (reading && width >= 1024));
+  window.mailaiMailboxRail?.setAssistantCompact(chatHome || autoRail, autoRail && width >= railMinimum ? width : 0,
+    !automatic || chatHome ? width : undefined, chatHome);
+  const rail = innerWidth > 1024 && layout.classList?.contains('sidebar-compact');
+  const railOverlay = automatic && !chat && rail && width < railMinimum && !visiting;
+  const home = chatHome || (automatic && !chat && !rail && !reading && width > 1024);
+  const docked = automatic && !chat && (rail ? width >= railMinimum : reading && width >= 1600);
+  const split = automatic && !chat && (!rail || (visiting && width < railMinimum)) && reading && width >= 1024 && width < 1600;
+  const compact = chat ? !chatHome : automatic && !rail && reading && width < 1024;
   const wasSplit = document.body.classList.contains('assistant-split');
   const list = document.getElementById('email-list');
-  if (split && !wasSplit && list) assistantListScroll = {top:list.scrollTop, account:activeMailAccount()?.id};
-  const modeChanged = wasSplit !== split || document.body.classList.contains('assistant-docked') !== docked ||
+  if ((split || focus) && !wasSplit && !wasFocus && list) assistantListScroll = {top:list.scrollTop, account:activeMailAccount()?.id};
+  const modeChanged = wasChat !== chat || wasSplit !== split || document.body.classList.contains('assistant-docked') !== docked ||
     document.body.classList.contains('assistant-compact') !== compact || document.body.classList.contains('assistant-rail-overlay') !== railOverlay;
-  const readingTop = pane.scrollTop;
-  const readingNode = document.getElementById('reading-content').firstElementChild;
-  for (const [name, enabled] of [['assistant-home',home],['assistant-docked',docked],['assistant-split',split],
+  for (const [name, enabled] of [['assistant-chat',chat],['assistant-focus',focus],['assistant-home',home],['assistant-docked',docked],['assistant-split',split],
     ['assistant-split-narrow',split && innerWidth <= 1024],['assistant-compact',compact],['assistant-rail-overlay',railOverlay]]) {
     if (document.body.classList.contains(name) !== enabled) document.body.classList.toggle(name, enabled);
   }
-  if (modeChanged && readingNode) requestAnimationFrame(() => { if (document.getElementById('reading-content').firstElementChild === readingNode) pane.scrollTop = readingTop; });
-  if (!split && wasSplit && list && assistantListScroll) {
+  if (!split && !focus && (wasSplit || wasFocus) && list && assistantListScroll) {
     const saved = assistantListScroll; assistantListScroll = null;
-    requestAnimationFrame(() => { if (!document.body.classList.contains('assistant-split') && saved.account === activeMailAccount()?.id) list.scrollTop = saved.top; });
+    requestAnimationFrame(() => { if (!document.body.classList.contains('assistant-split') && !document.body.classList.contains('assistant-focus') && saved.account === activeMailAccount()?.id) list.scrollTop = saved.top; });
   }
   if (docked || split || railOverlay) panel.style.setProperty('--assistant-dock-top', `${layout.getBoundingClientRect().top / scale}px`);
   if (home) {
@@ -1017,6 +1055,12 @@ function updateAssistantPlacement() {
   displayButton.title = displayLabel;
   displayButton.setAttribute('aria-label', displayLabel);
   window.mailaiAssistantDivider?.update();
+  // Wait for the dock to apply its width before restoring scroll anchors.
+  if ((modeChanged && readingNode) || messages) requestAnimationFrame(() => {
+    if (modeChanged && readingNode && document.getElementById('reading-content').firstElementChild === readingNode)
+      pane.scrollTop = readingTop;
+    if (messages) window.mailaiAssistantScroll.restore(heldTop);
+  });
 }
 
 async function returnToMailFromAssistant() {
@@ -1045,6 +1089,14 @@ function initializeAssistantPolish() {
   });
   document.getElementById('assistant-scope-clear').onclick = () => { scope.value = 'account'; scope.onchange(); };
   document.getElementById('assistant-scope-picker').addEventListener('toggle', updateAssistantScopeControl);
+  // Explicit mailbox navigation should expose its results even from chat only.
+  const revealList = () => {
+    if (document.body.classList.contains('assistant-focus')) setAssistantView('mail');
+  };
+  document.getElementById('global-search').addEventListener('focus', revealList);
+  document.getElementById('mailbox-rail').addEventListener('click', event => {
+    if (event.target.closest('[data-rail-folder],[data-rail-account-id],[data-rail-all-inboxes],[data-rail-facet]')) revealList();
+  }, true);
   document.getElementById('assistant-float').onclick = () => {
     const floating = document.body.classList.toggle('assistant-floating');
     localStorage.setItem('mailai-assistant-floating', String(floating));
