@@ -56,7 +56,7 @@ html[data-theme] body .dashboard-header-actions .btn-ghost {
   border-radius:11px; color:var(--desk-ink)!important; background:var(--desk-muted-surface)!important;
   box-shadow:none!important; font-size:12px;
 }
-html[data-theme] body .dashboard-header-actions .btn-ghost:hover { background:var(--desk-selected)!important; color:var(--desk-accent)!important; }
+html[data-theme] body .dashboard-header-actions .btn-ghost:is(:hover,:focus-visible) { background:var(--desk-selected)!important; color:var(--desk-accent)!important; }
 /* Risk is carried by the score badge, leaving the rows calm and readable. */
 html[data-theme] body .dashboard-attention-list { gap:8px; }
 html[data-theme] body .dashboard-attention-item {
@@ -65,7 +65,7 @@ html[data-theme] body .dashboard-attention-item {
   background:var(--desk-muted-surface)!important; box-shadow:none!important;
   transition:background-color .18s,border-color .18s;
 }
-html[data-theme] body .dashboard-attention-item:hover {
+html[data-theme] body .dashboard-attention-item:is(:hover,:focus-visible) {
   background:var(--desk-selected)!important; border-color:var(--desk-line)!important; transform:none;
 }
 html[data-theme] body .dashboard-attention-main b {

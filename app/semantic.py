@@ -18,10 +18,13 @@ import json
 import logging
 import math
 import re
+import shutil
 import sqlite3
+import tempfile
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 
 from . import config, db
 
@@ -92,14 +95,74 @@ def deps_available() -> bool:
         return False
 
 
+def _global_pref_path() -> Path | None:
+    """Device-wide semantic toggle file, only active when DB_PATH is inside USER_DATA_DIR."""
+    data_dir = Path(str(getattr(config, "USER_DATA_DIR", config.DATA_DIR))).resolve()
+    try:
+        Path(str(config.DB_PATH)).resolve().relative_to(data_dir)
+    except (ValueError, OSError):
+        return None
+    return data_dir / "semantic_preference.json"
+
+
+def get_global_enabled() -> bool | None:
+    path = _global_pref_path()
+    if path is None or not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("semantic_enabled"), bool):
+            return data["semantic_enabled"]
+    except (OSError, json.JSONDecodeError):
+        return None
+    return None
+
+
+def set_global_enabled(value: bool) -> None:
+    path = _global_pref_path()
+    if path is None:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"semantic_enabled": bool(value)}), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        log.debug("保存全局语义检索偏好失败", exc_info=True)
+
+
 def enabled() -> bool:
-    """特性开关 = 依赖可用 + 用户在偏好设置中启用。"""
+    """特性开关 = 依赖可用 + 全局（或本账号历史）偏好启用。"""
+    if not deps_available():
+        return False
+    global_val = get_global_enabled()
+    if global_val is not None:
+        return global_val
     try:
         prefs = json.loads(db.get_runtime_settings().get("user_preferences", "{}"))
     except (TypeError, json.JSONDecodeError, sqlite3.Error):
         # 极简库（单测）或迁移中的库可能还没有 runtime_settings 表，一律视为未启用。
         return False
-    return isinstance(prefs, dict) and prefs.get("semantic_enabled") is True and deps_available()
+    return isinstance(prefs, dict) and prefs.get("semantic_enabled") is True
+
+
+def _model_cache_dir() -> str:
+    """Persist fastembed model weights inside MailAI's user data directory."""
+    target = Path(str(getattr(config, "USER_DATA_DIR", config.DATA_DIR))) / "models" / "fastembed"
+    target.mkdir(parents=True, exist_ok=True)
+    if not any(target.iterdir()):
+        legacy = Path(tempfile.gettempdir()) / "fastembed_cache"
+        if legacy.is_dir():
+            try:
+                for entry in legacy.iterdir():
+                    dest = target / entry.name
+                    if entry.is_dir():
+                        shutil.copytree(entry, dest, dirs_exist_ok=True)
+                    elif entry.is_file():
+                        shutil.copy2(entry, dest)
+            except OSError:
+                pass
+    return str(target)
 
 
 def _embedder():
@@ -110,7 +173,7 @@ def _embedder():
             from fastembed import TextEmbedding
             # Bound ONNX worker threads so background indexing cannot monopolize
             # a laptop while new mail is being synchronized or read.
-            _model = TextEmbedding(MODEL_NAME, threads=2)
+            _model = TextEmbedding(MODEL_NAME, cache_dir=_model_cache_dir(), threads=2)
         return _model
 
 

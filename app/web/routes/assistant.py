@@ -170,9 +170,9 @@ def api_assistant_ask(payload: AssistantRequest):
         return {**result, "conversation_id": conversation_id, "mail_context":mail_context}
     except ValueError as exc:
         raise HTTPException(400, str(exc))
-    except Exception as exc:
+    except Exception:
         log.exception("邮件助手回答失败")
-        raise HTTPException(500, f"助手暂时不可用: {exc}")
+        raise HTTPException(500, "助手暂时无法处理这次请求，请稍后重试")
 
 
 @router.post("/api/assistant/ask-stream")
@@ -681,9 +681,9 @@ def api_assistant_semantic_reindex():
     try:
         semantic.schedule_missing(rebuild=True)
         return {"scheduled": True}
-    except Exception as exc:
+    except Exception:
         log.exception("语义索引重建失败")
-        raise HTTPException(500, f"索引重建失败: {exc}")
+        raise HTTPException(500, "语义索引重建未启动，请稍后重试")
 
 
 @router.get("/api/assistant/conversations")

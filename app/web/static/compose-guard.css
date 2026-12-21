@@ -192,8 +192,14 @@ html[data-theme="dark"] .compose-guard-mark.tone-high.is-active {
   cursor: pointer;
 }
 
-.compose-guard-tooltip.is-interactive .compose-guard-tip-row:hover {
+.compose-guard-tooltip.is-interactive .compose-guard-tip-row:hover,
+.compose-guard-tooltip.is-interactive .compose-guard-tip-row:focus-visible {
   background: var(--desk-hover, rgba(50, 123, 98, 0.08));
+}
+
+.compose-guard-tooltip.is-interactive .compose-guard-tip-row:focus-visible {
+  outline: 2px solid var(--desk-accent, #34775b);
+  outline-offset: -2px;
 }
 
 .compose-guard-tip-badge {

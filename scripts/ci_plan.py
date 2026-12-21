@@ -126,10 +126,10 @@ def select(paths, *, force_full=False, root=ROOT):
             reasons.append('Mobile code is checked by its own platform workflow'); continue
         if path.endswith('.md') or path in {'LICENSE', 'NOTICE', '.gitignore'}:
             continue
-        if path in {'app/web/static/bundle.js', 'app/web/static/index.html'}:
+        if path in {'app/web/static/bundle.js', 'app/web/static/bundle.css', 'app/web/static/index.html'}:
             # Generated shell changes are only attributable when a source changed too.
             if not any(p.startswith('app/web/static/') and p not in {
-                    'app/web/static/bundle.js', 'app/web/static/index.html'} for p in paths):
+                    'app/web/static/bundle.js', 'app/web/static/bundle.css', 'app/web/static/index.html'} for p in paths):
                 full = True; reasons.append('Unattributed generated frontend change')
             continue
         if path in by_test:

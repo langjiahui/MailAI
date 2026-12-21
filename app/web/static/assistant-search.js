@@ -427,7 +427,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
         if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
         turnAction(turnSave,'failed',mailaiSystemMessage(err.message));
         turnSave.disabled = false;
-        toast(err.message || mailaiText('保存失败'), 'error');
+        toast(mailaiSystemMessage(err.message) || mailaiText('保存失败'), 'error');
       }
       return;
     }

@@ -404,7 +404,7 @@ const I18N_MESSAGES = {
     'semantic.cardTitle': 'Semantic Search (Beta)',
     'semantic.cardDesc': 'When you only remember the gist, ask Xiaoyou “Find the email about the delivery being a few days late.” It can also find messages that mention a “postponed shipment.”',
     'semantic.enable': 'Enable semantic search',
-    'semantic.enableHint': 'The first use downloads a model of about 100 MB. Indexing runs on this device while you use your mailbox.',
+    'semantic.enableHint': 'Applies to all mailboxes on this device. First use downloads an ~100 MB model; indexing runs in the background.',
     'semantic.note': 'Covers the latest 5,000 synced messages in this mailbox, including subjects, summaries, body excerpts, thread context, and extracted attachment text. Xiaoyou uses keyword matches when the model is busy.',
     'semantic.queued': 'Queued for background indexing. You can keep using your mail.',
     'semantic.indexFailed': 'Index update incomplete. Retry when ready; keyword search remains available.',

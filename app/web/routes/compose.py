@@ -183,9 +183,9 @@ def api_delete_draft(draft_id: int):
             db.add_audit_log(email_id, "discard_remote_draft", actor="user",
                              reason=f"移动服务器草稿到 {target}")
             return {"ok": True, "remote": True, "folder": target}
-        except Exception as exc:
+        except Exception:
             log.exception("舍弃服务器草稿失败")
-            raise HTTPException(502, f"舍弃服务器草稿失败: {exc}")
+            raise HTTPException(502, "舍弃服务器草稿失败，请检查邮箱连接后重试")
     try:
         share_tasks.remove_draft(draft_id)
     except share_storage.UploadBusyError as exc:

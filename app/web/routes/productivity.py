@@ -258,7 +258,11 @@ def compare_attachments(payload: dict):
         raise HTTPException(400, "请选择两个有效附件")
     if (refs[0]['email_id'], refs[0]['index']) == (refs[1]['email_id'], refs[1]['index']):
         raise HTTPException(400, "请选择两份不同的附件")
-    before, after = [checked(extract_local, r["email_id"], r["index"]) for r in refs]
+    include_inactive = bool(payload.get("include_inactive"))
+    before, after = [
+        checked(extract_local, r["email_id"], r["index"], allow_inactive=include_inactive)
+        for r in refs
+    ]
     lines = list(
         __import__("itertools").islice(
             difflib.unified_diff(
@@ -302,13 +306,30 @@ def attachment_versions(name: str):
     # A name match is only a candidate, never proof of content equivalence.
     if not name or len(name) > 240:
         raise HTTPException(400, "文件名无效")
+    name_expr = (
+        "lower(coalesce("
+        "json_extract(CASE WHEN json_valid(j.value) THEN j.value ELSE '{}' END,'$.name'),"
+        "json_extract(CASE WHEN json_valid(j.value) THEN j.value ELSE '{}' END,'$.filename')"
+        "))"
+    )
     with db.conn() as c:
         rows = c.execute(
-            "SELECT e.id AS email_id,j.key AS attachment_index,j.value AS attachment,e.subject,e.date FROM emails e,json_each(CASE WHEN json_valid(e.attachments) THEN e.attachments ELSE '[]' END) j WHERE e.remote_missing=0 AND e.status NOT IN ('trash','spam','quarantine') AND lower(coalesce(json_extract(CASE WHEN json_valid(j.value) THEN j.value ELSE '{}' END,'$.name'),json_extract(CASE WHEN json_valid(j.value) THEN j.value ELSE '{}' END,'$.filename')))=? ORDER BY e.date DESC,e.id DESC LIMIT 100",
+            f"SELECT e.id AS email_id,j.key AS attachment_index,j.value AS attachment,e.subject,e.date,e.status "
+            f"FROM emails e,json_each(CASE WHEN json_valid(e.attachments) THEN e.attachments ELSE '[]' END) j "
+            f"WHERE e.remote_missing=0 AND e.status NOT IN ('trash','spam','quarantine') AND {name_expr}=? "
+            f"ORDER BY e.date DESC,e.id DESC LIMIT 100",
+            (name.lower(),),
+        ).fetchall()
+        excluded_rows = c.execute(
+            f"SELECT e.id AS email_id,j.key AS attachment_index,j.value AS attachment,e.subject,e.date,e.status "
+            f"FROM emails e,json_each(CASE WHEN json_valid(e.attachments) THEN e.attachments ELSE '[]' END) j "
+            f"WHERE e.remote_missing=0 AND e.status IN ('trash','spam','quarantine') AND {name_expr}=? "
+            f"ORDER BY e.date DESC,e.id DESC LIMIT 100",
             (name.lower(),),
         ).fetchall()
     return {
         "items": [{**dict(r), "attachment": json.loads(r["attachment"])} for r in rows],
+        "excluded": [{**dict(r), "attachment": json.loads(r["attachment"])} for r in excluded_rows],
         "scope": "同名附件候选，按邮件时间排列；最新邮件不保证文件内容最新",
     }
 

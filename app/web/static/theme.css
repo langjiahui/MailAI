@@ -324,8 +324,8 @@ html[data-theme="dark"] :is(.dashboard-priority,.dashboard-metric,.dashboard-pan
 }
 html[data-theme="dark"] :is(.dashboard-heading h2,.dashboard-priority h3,.dashboard-panel-head h3,.dashboard-metric strong,.dashboard-attention-main b,.dashboard-sender-panel .sender-addr b,.settings-page-intro h3,.system-view h2,.rules-view h2) { color:var(--dark-ink)!important; }
 html[data-theme="dark"] :is(.dashboard-heading p,.dashboard-priority p,.dashboard-metric>span,.dashboard-metric small,.dashboard-panel-head>span,.dashboard-attention-main small,.dashboard-sender-panel .sender-addr small,.settings-page-intro p,.settings-page-intro>span) { color:var(--dark-muted)!important; }
-html[data-theme="dark"] .dashboard-attention-item:hover,
-html[data-theme="dark"] .dashboard-campaign-item:hover { background:rgba(73,100,85,.72)!important; }
+html[data-theme="dark"] .dashboard-attention-item:is(:hover,:focus-visible),
+html[data-theme="dark"] .dashboard-campaign-item:is(:hover,:focus-visible) { background:rgba(73,100,85,.72)!important; }
 /* 关联研判卡片：数字徽章、标题、信号行、操作链接的暗色对比 */
 html[data-theme="dark"] .campaign-node { color:#a9dbc4!important; background:rgba(46,98,78,.42)!important; }
 html[data-theme="dark"] .campaign-main b { color:var(--dark-ink)!important; }
@@ -338,12 +338,12 @@ html[data-theme="dark"] .campaign-impact span { background:rgba(9,26,19,.62)!imp
 html[data-theme="dark"] .campaign-impact b { color:#a9dbc4!important; }
 html[data-theme="dark"] .campaign-impact small { color:var(--dark-muted)!important; }
 html[data-theme="dark"] .campaign-samples button { background:rgba(9,26,19,.5)!important; }
-html[data-theme="dark"] .campaign-samples button:hover { background:rgba(46,98,78,.42)!important; }
+html[data-theme="dark"] .campaign-samples button:is(:hover,:focus-visible) { background:rgba(46,98,78,.42)!important; }
 html[data-theme="dark"] .campaign-samples span { color:var(--dark-ink)!important; }
 html[data-theme="dark"] .campaign-samples small { color:var(--dark-muted)!important; }
 html[data-theme="dark"] .dashboard-attention-score { background:rgba(148,75,70,.25)!important; color:#ffb4ac!important; }
 html[data-theme="dark"] .dashboard-attention-item.warn .dashboard-attention-score { background:rgba(156,109,39,.28)!important; color:#ffd18c!important; }
-html[data-theme="dark"] .dashboard-sender-panel .sender-row:hover { background:rgba(78,106,91,.34)!important; }
+html[data-theme="dark"] .dashboard-sender-panel .sender-row:is(:hover,:focus-visible) { background:rgba(78,106,91,.34)!important; }
 html[data-theme="dark"] .system-tabs button,
 html[data-theme="dark"] .system-tabs button:hover,
 html[data-theme="dark"] #system-view .system-header .btn-ghost { color:var(--dark-ink)!important; background:rgba(43,60,51,.88)!important; border-color:var(--dark-line)!important; }
@@ -1975,7 +1975,7 @@ html[data-theme="dark"] :is(.btn-ghost,.action-secondary,.global-actions button,
   border-color:rgba(180,210,194,.12)!important;
   box-shadow:inset 0 1px rgba(255,255,255,.025)!important;
 }
-html[data-theme="dark"] :is(.btn-ghost,.action-secondary,.global-actions button,.list-footer button,.reading-header .reading-actions button,.reading-more-actions>summary,.assistant-quick button,.assistant-scope-picker summary,.assistant-run-actions button,.compose-toolbar button,.compose-format-tools button):hover {
+html[data-theme="dark"] :is(.btn-ghost,.action-secondary,.global-actions button,.list-footer button,.reading-header .reading-actions button,.reading-more-actions>summary,.assistant-quick button,.assistant-scope-picker summary,.assistant-run-actions button,.compose-toolbar button,.compose-format-tools button):is(:hover,:focus-visible) {
   color:#edf5f0!important;
   background:#222d26!important;
   border-color:rgba(114,185,149,.32)!important;

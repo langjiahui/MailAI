@@ -292,6 +292,21 @@ def main():
                 assert kw_res["sources"] and kw_res["sources"][0]["id"] == id_quote
                 assert id_quarantine not in [r["id"] for r in kw_res["sources"]]
 
+            # 全局语义检索开关（仅当 DB_PATH 位于 USER_DATA_DIR 下时生效）
+            db_dir = Path(config.DB_PATH).resolve().parent
+            with patch.object(config, "USER_DATA_DIR", db_dir):
+                assert semantic.get_global_enabled() is None
+                semantic.set_global_enabled(True)
+                assert semantic.get_global_enabled() is True
+                with patch.object(semantic, "deps_available", return_value=True):
+                    assert semantic.enabled() is True
+                semantic.set_global_enabled(False)
+                assert semantic.get_global_enabled() is False
+                with patch.object(semantic, "deps_available", return_value=True):
+                    assert semantic.enabled() is False
+                cache_dir = Path(semantic._model_cache_dir())
+                assert cache_dir.is_dir() and cache_dir == db_dir / "models" / "fastembed"
+
     print("✅ 语义检索开关、索引、切片（附件/线程/长正文）与来源合并测试通过")
 
 

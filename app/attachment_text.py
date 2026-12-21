@@ -97,12 +97,13 @@ def _extract_text(attachment):
     return result
 
 
-def extract_local(email_id, index, *, cache=False):
+def extract_local(email_id, index, *, cache=False, allow_inactive=False):
     row = db.get_email(email_id)
+    blocked = ("quarantine",) if allow_inactive else ("trash", "spam", "quarantine")
     if (
         not row
         or row.get("remote_missing")
-        or row.get("status") in ("trash", "spam", "quarantine")
+        or row.get("status") in blocked
     ):
         raise ValueError("请先恢复或核对来源邮件")
     path = Path(row.get("raw_path") or "")

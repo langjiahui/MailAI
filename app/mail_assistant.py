@@ -688,6 +688,10 @@ def mark_risk_alerts_seen(ids=None) -> str:
 def preferences():
     defaults = {'notifications': 'all', 'muted_threads': [], 'semantic_enabled': False}
     defaults.update(json.loads(db.get_runtime_settings().get('user_preferences', '{}')))
+    from . import semantic
+    global_semantic = semantic.get_global_enabled()
+    if global_semantic is not None:
+        defaults['semantic_enabled'] = global_semantic
     return defaults
 
 

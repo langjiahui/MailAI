@@ -257,7 +257,7 @@
           form.reset(); dirty=true; dialog.querySelector('.mail-tags-message').textContent = mailaiText("已创建，保存后添加到邮件");
         });
       };
-    } catch (error) { toast(error.message,'error'); }
+    } catch (error) { toast(mailaiSystemMessage(error.message),'error'); }
   };
 
   function conditionRow(condition = {field:'sender',operator:'contains',value:''}) {
@@ -370,7 +370,7 @@
         target.click();target.focus();
       });
       renderPanel(tab);
-    } catch(error){toast(error.message,'error');}
+    } catch(error){toast(mailaiSystemMessage(error.message),'error');}
   }
   document.addEventListener('mailai:language-changed',()=>{
     const host=dialog.querySelector('.mail-tags-message');

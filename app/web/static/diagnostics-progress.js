@@ -133,7 +133,8 @@
       });
       if (!complete) throw Error(translate('检查连接已中断，请重新检查','Connection interrupted; run diagnostics again'));
     } catch(error) {
-      const message=error.name==='AbortError'?translate('检查超时，请检查网络后重试','Diagnostics timed out; check the network and retry'):error.message;
+      const rawMessage=typeof mailaiSystemMessage==='function'?mailaiSystemMessage(error.message):error.message;
+      const message=error.name==='AbortError'?translate('检查超时，请检查网络后重试','Diagnostics timed out; check the network and retry'):rawMessage;
       interrupted=true; finishedAt=Date.now();
       for (const item of items.values()) if (!terminal.has(item.status)) update({...item,status:'interrupted',detail:message});
       updateSummary();

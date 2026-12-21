@@ -124,7 +124,8 @@
       tooltip.innerHTML = issues.map((issue, idx) => {
         const tone = (issue.tone === 'high' || issue.level === 'danger') ? 'high' : 'warn';
         const badge = tone === 'high' ? mailaiText('高风险') : mailaiText('提醒');
-        return `<div class="compose-guard-tip-row tone-${tone}" data-issue-idx="${idx}">
+        const interactiveAttrs = interactive ? ' tabindex="0" role="button"' : '';
+        return `<div class="compose-guard-tip-row tone-${tone}" data-issue-idx="${idx}"${interactiveAttrs}>
           <span class="compose-guard-tip-badge">${esc(badge)}</span>
           <div class="compose-guard-tip-body">
             <strong>${esc(mailaiSystemMessage(issue.message || ''))}</strong>
@@ -396,12 +397,36 @@
       showTooltip(allActiveIssues, button.getBoundingClientRect(), 'button:all', { interactive: true });
     }
   });
+  button.addEventListener('focus', () => {
+    clearHideTimer();
+    if (allActiveIssues.length) {
+      showTooltip(allActiveIssues, button.getBoundingClientRect(), 'button:all', { interactive: true });
+    }
+  });
   button.addEventListener('mouseleave', () => {
     if (hoveredKey === 'button:all') scheduleHideInteractive();
+  });
+  button.addEventListener('blur', ev => {
+    if (hoveredKey === 'button:all' && !tooltip.contains(ev.relatedTarget)) scheduleHideInteractive();
   });
 
   tooltip.addEventListener('mouseenter', () => {
     clearHideTimer();
+  });
+  tooltip.addEventListener('focusin', ev => {
+    clearHideTimer();
+    if (hoveredKey !== 'button:all') return;
+    const row = ev.target.closest('.compose-guard-tip-row[data-issue-idx]');
+    const issue = row ? (tooltip._issues || [])[Number(row.dataset.issueIdx)] : null;
+    if (issue) {
+      setActiveIssues([issue]);
+      scrollIssueIntoView(issue);
+    }
+  });
+  tooltip.addEventListener('focusout', ev => {
+    if (hoveredKey === 'button:all' && !tooltip.contains(ev.relatedTarget) && ev.relatedTarget !== button) {
+      scheduleHideInteractive();
+    }
   });
   tooltip.addEventListener('mouseleave', () => {
     if (hoveredKey === 'button:all') scheduleHideInteractive();
@@ -427,6 +452,24 @@
     if (issue) {
       focusIssueTarget(issue);
       setActiveIssues([issue]);
+    }
+  });
+  tooltip.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      hideTooltip();
+      button.focus({ preventScroll: true });
+      return;
+    }
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      const row = ev.target.closest('.compose-guard-tip-row[data-issue-idx]');
+      if (!row) return;
+      ev.preventDefault();
+      const issue = (tooltip._issues || [])[Number(row.dataset.issueIdx)];
+      if (issue) {
+        focusIssueTarget(issue);
+        setActiveIssues([issue]);
+      }
     }
   });
 

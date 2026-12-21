@@ -54,7 +54,7 @@
     const accountId=event.detail.accountId;
     if(accountId===todoCenterAccountId && !document.getElementById('todo-center').classList.contains('hidden')) loadTodoCenter();
     if(accountId!==activeMailAccount()?.id)return;
-    if (!event.detail.keepView) window.refreshSecretaryAccount?.();
+    window.refreshSecretaryTasks?.(accountId,{keepView:!!event.detail.keepView});
     try {const rows=await api('/api/todos?include_done=true',{accountId});if(accountId!==activeMailAccount()?.id)return;allTodos=rows;updateSidebar();}catch(_){}
   });
   dialog.addEventListener('close', restoreDialogFocus);

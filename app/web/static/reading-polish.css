@@ -306,7 +306,7 @@ html[data-theme] body .section-title { font-size:12px; color:var(--desk-muted)!i
 .conversation-progress p { font-size:13px; }
 .conversation-progress small,.conversation-progress time { font-size:12px; opacity:1; color:var(--desk-muted); }
 .progress-scope { opacity:1; color:var(--desk-muted); }
-.progress-latest { border-left-width:2px; }
+.progress-latest { border-left:0; }
 .progress-changes article { border-radius:6px; }
 @media(max-width:760px) {
   .reading-header-inner { padding:16px 18px 10px; }

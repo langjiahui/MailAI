@@ -100,6 +100,35 @@ def api_digest_detail(digest_id: int):
     return row
 
 
+@router.post("/api/digest/sources")
+def api_digest_sources(payload: dict):
+    raw_ids = payload.get("ids") if isinstance(payload, dict) else None
+    if not isinstance(raw_ids, list):
+        return {"items": []}
+    ids = []
+    seen = set()
+    for val in raw_ids:
+        try:
+            eid = int(val)
+        except (TypeError, ValueError):
+            continue
+        if eid > 0 and eid not in seen:
+            seen.add(eid)
+            ids.append(eid)
+            if len(ids) >= 100:
+                break
+    if not ids:
+        return {"items": []}
+    placeholders = ",".join("?" for _ in ids)
+    with db.conn() as c:
+        rows = c.execute(
+            f"SELECT id, subject, from_name, from_addr, date FROM emails WHERE id IN ({placeholders})",
+            ids,
+        ).fetchall()
+    by_id = {int(r["id"]): dict(r) for r in rows}
+    return {"items": [by_id[eid] for eid in ids if eid in by_id]}
+
+
 @router.get("/api/weekly_report")
 def api_weekly_report():
     stats = db.stats_range(days=7)

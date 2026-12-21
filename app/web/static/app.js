@@ -2732,10 +2732,7 @@ function mdToHtml(text) {
 function renderDigest(text) {
   text = String(text || '').replace(/\[\s*⚠️?\s*过期\s*\]/g, '%%OVERDUE%%');
   let html = mdToHtml(text);
-  html = html.replace(
-    /\[email_id:(\d+)\]/g,
-    "<a class=\"digest-email-link\" data-email-id=\"$1\" href=\"#\" title=\"查看来源邮件\" data-i18n-title=\"ui.afa0010e45c4\"><svg viewBox=\"0 0 20 20\"><path d=\"M3.5 5.5h13v9h-13zM4 6l6 5 6-5\"/></svg><span data-i18n=\"ui.209d1459723d\">查看来源</span></a>"
-  );
+  html = window.mailaiDigestSources ? window.mailaiDigestSources.replace(html) : html.replace(/\[email_id:(\d+)\]/g, "<a class=\"digest-email-link\" data-email-id=\"$1\" href=\"#\" title=\"查看来源邮件\" data-i18n-title=\"ui.afa0010e45c4\"><svg viewBox=\"0 0 20 20\"><path d=\"M3.5 5.5h13v9h-13zM4 6l6 5 6-5\"/></svg><span data-i18n=\"ui.209d1459723d\">查看来源</span></a>");
   const overdueIcon = '<span class="digest-status-icon warn"><svg viewBox="0 0 20 20"><path d="M10 3 17 16H3L10 3ZM10 8v3M10 14h.01"/></svg></span>';
   html = html.replace(/%%OVERDUE%%/g, overdueIcon + mailaiText('过期')).replace(/⚠️?/g, overdueIcon);
   return html;
@@ -8210,14 +8207,13 @@ function attachmentFileIcon(item = {}) {
 }
 
 function updateAttachmentTypeFilters() {
-  const counts = {all:attachmentItems.length, pdf:0, sheet:0, document:0, image:0, archive:0, other:0};
-  attachmentItems.forEach(item => counts[attachmentType(item)]++);
+  const hide = Boolean(document.getElementById('attachment-hide-inactive')?.checked), base = hide ? attachmentItems.filter(item => !['spam','trash','quarantine'].includes(item.status)) : attachmentItems;
+  const counts = {all:base.length, pdf:0, sheet:0, document:0, image:0, archive:0, other:0};
+  base.forEach(item => counts[attachmentType(item)]++);
   document.querySelectorAll('[data-attachment-type]').forEach(button => {
-    const type = button.dataset.attachmentType;
-    const label = type === 'all' ? (mailaiT('att.typeAll') || '全部') : attachmentTypeName(type);
+    const type = button.dataset.attachmentType, label = type === 'all' ? (mailaiT('att.typeAll') || '全部') : attachmentTypeName(type);
     button.innerHTML = type === attachmentTypeFilter ? `${label}<span>${counts[type] || 0}${attachmentCenterHasMore ? '+' : ''}</span>` : label;
-    button.classList.toggle('active', type === attachmentTypeFilter);
-    button.setAttribute('aria-pressed', String(type === attachmentTypeFilter));
+    button.classList.toggle('active', type === attachmentTypeFilter); button.setAttribute('aria-pressed', String(type === attachmentTypeFilter));
   });
 }
 
@@ -8237,9 +8233,8 @@ function renderAttachmentCenter() {
       : "<div class=\"attachment-empty\" role=\"status\"><span data-i18n=\"ui.834bf5164792\">正在整理附件…</span></div>";
     return;
   }
-  const query = document.getElementById('attachment-search').value.trim().toLowerCase();
-  const rows = attachmentItems.filter(item => (attachmentTypeFilter === 'all' || attachmentType(item) === attachmentTypeFilter) &&
-    (!query || [item.name, item.subject, item.from_addr].some(value => String(value || '').toLowerCase().includes(query))));
+  const query = document.getElementById('attachment-search').value.trim().toLowerCase(), hide = Boolean(document.getElementById('attachment-hide-inactive')?.checked);
+  const rows = attachmentItems.filter(item => (!hide || !['spam','trash','quarantine'].includes(item.status)) && (attachmentTypeFilter === 'all' || attachmentType(item) === attachmentTypeFilter) && (!query || [item.name, item.subject, item.from_addr].some(value => String(value || '').toLowerCase().includes(query))));
   const sourceCount = new Set(rows.map(item => item.email_id)).size;
   const countKey = attachmentCenterHasMore ? 'att.countShown' : 'att.countLine';
   mailaiBindUI(document.getElementById('attachment-count'), "textContent", () => ((mailaiT(countKey) || (attachmentCenterHasMore ? '已显示 {n} 个附件 · 来自 {m} 封邮件' : '{n} 个附件 · 来自 {m} 封邮件')).replace('{n}', rows.length).replace('{m}', sourceCount)));
@@ -8250,7 +8245,7 @@ function renderAttachmentCenter() {
       ${attachmentFileIcon(item)}
       <span class="attachment-card-main">
         <b title="${esc(item.name)}">${esc(item.name)}</b>
-        <span class="attachment-facts"><small>${formatFileSize(item.size || 0)}</small><small>${fmtDate(item.date)}</small></span>
+        <span class="attachment-facts"><small>${formatFileSize(item.size || 0)}</small><small>${fmtDate(item.date)}</small>${item.status === 'spam' ? `<small class="attachment-status-pill is-spam">${esc(mailaiT('compare.statusSpam') || '垃圾邮件')}</small>` : item.status === 'trash' ? `<small class="attachment-status-pill is-trash">${esc(mailaiT('compare.statusTrash') || '垃圾箱')}</small>` : item.status === 'quarantine' ? `<small class="attachment-status-pill is-quarantine">${esc(mailaiT('compare.statusQuarantine') || '隔离区')}</small>` : ''}</span>
         <small class="attachment-source"><i>${mailaiT('att.source') || '来源'}</i><span>${esc(item.subject || (mailaiT('att.noSubject') || '（无主题）'))}</span></small>
         <small class="attachment-sender">${esc(item.from_addr || (mailaiT('att.unknownSender') || '未知发件人'))}</small>
       </span>
@@ -8272,7 +8267,7 @@ async function openAttachmentCenter() {
   document.body.classList.add('modal-open');
   attachmentItems = []; attachmentTypeFilter = 'all';
   attachmentCenterHasMore = false;
-  document.getElementById('attachment-search').value = '';
+  document.getElementById('attachment-search').value = ''; const hideToggle = document.getElementById('attachment-hide-inactive'); if (hideToggle) hideToggle.checked = false;
   await loadAttachmentCenter();
 }
 
@@ -8295,7 +8290,7 @@ async function loadAttachmentCenter(more = false) {
 function closeAttachmentCenter() {
   ++attachmentCenterRevision;
   document.getElementById('attachment-center').classList.add('hidden');
-  document.body.classList.remove('modal-open');
+  if (!document.querySelector?.('.modal:not(.hidden), .attachment-center:not(.hidden)')) document.body.classList.remove('modal-open');
 }
 
 function mailboxResourceUrl(path, accountId = activeMailAccount()?.id || '') {
@@ -9517,6 +9512,8 @@ document.getElementById('btn-regenerate-digest').addEventListener('click', gener
 
 // 日报里的来源邮件链接 → 抽屉预览
 document.getElementById('digest-body').addEventListener('click', (e) => {
+  const toggle = e.target.closest('.digest-source-toggle');
+  if (toggle) { window.mailaiDigestSources?.toggle(toggle, _digestAccountId); return; }
   const link = e.target.closest('.digest-email-link');
   if (!link) return;
   e.preventDefault();

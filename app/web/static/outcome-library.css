@@ -10,7 +10,7 @@
 #outcome-library small{display:block;font-size:12px;line-height:1.55;color:var(--desk-muted)}
 #outcome-library button{font:inherit;font-weight:550;font-size:13px;border:0;border-radius:8px;color:var(--desk-accent);background:transparent;padding:6px 9px;cursor:pointer;white-space:normal;max-width:100%}
 #outcome-library button:disabled{cursor:default;color:var(--desk-muted);opacity:.65}
-#outcome-library button:not(:disabled):hover{background:var(--desk-hover)}
+#outcome-library button:not(:disabled):is(:hover,:focus-visible){background:var(--desk-hover)}
 #outcome-library :is(button,input,summary):focus-visible{outline:2px solid var(--desk-accent);outline-offset:2px}
 #outcome-library form{flex-wrap:nowrap;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-muted-surface);padding:2px 4px 2px 12px}
 #outcome-library form:focus-within{border-color:var(--desk-accent)}
@@ -40,7 +40,7 @@
 #outcome-library .result-confirm footer{justify-content:flex-end;margin-top:20px}
 #outcome-library .result-confirm footer button{padding:8px 14px}
 #outcome-library .result-confirm footer button[data-outcome=remove]{color:white!important;background:#b42318!important}
-#outcome-library .result-confirm footer button[data-outcome=remove]:hover{background:#941c14!important}
+#outcome-library .result-confirm footer button[data-outcome=remove]:is(:hover,:focus-visible){background:#941c14!important}
 #outcome-library footer{justify-content:center;margin:12px 0}
 #outcome-library .result-empty{text-align:center;padding:42px 0;color:var(--desk-muted)}
 #outcome-library .result-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
@@ -87,7 +87,7 @@
 #outcome-library .result-more{position:relative;margin-left:auto}
 #outcome-library .result-more summary{list-style:none;padding:4px 10px;font:bold 18px system-ui;border-radius:8px}
 #outcome-library .result-more summary::-webkit-details-marker{display:none}
-#outcome-library .result-more summary:hover{background:var(--desk-hover)}
+#outcome-library .result-more summary:is(:hover,:focus-visible){background:var(--desk-hover)}
 #outcome-library .result-more>div{position:absolute;z-index:2;top:100%;right:0;min-width:155px;max-height:48vh;overflow:auto;background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:12px;padding:5px;box-shadow:0 8px 28px #0002}
 #outcome-library .result-more button{width:100%}
 #outcome-library .result-more button:not([data-outcome=delete]){color:var(--desk-ink)}
