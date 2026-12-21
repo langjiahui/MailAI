@@ -67,7 +67,7 @@ def build_css() -> tuple[str, str]:
         if not path.is_file():
             raise SystemExit(f"样式清单中的源文件不存在: {name}")
         text = path.read_text(encoding="utf-8")
-        parts.append(f"\n/* ---- {name} ---- */\n{text}\n")
+        parts.append(f'\n/* ---- {name} ---- */\nmailai-sheet[data-s="{name}"]{{--s:0}}\n{text}\n')
     bundle = "".join(parts)
     digest = hashlib.sha256(bundle.encode("utf-8")).hexdigest()[:12]
     return bundle, digest

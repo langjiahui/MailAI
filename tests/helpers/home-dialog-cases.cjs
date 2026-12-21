@@ -11,7 +11,7 @@ module.exports = [
  ['search','#productivity-dialog',()=>mailaiProductivity.openSearch(),()=>document.getElementById('productivity-dialog').close()],
  ['templates','#productivity-dialog',()=>mailaiProductivity.templates(),()=>document.getElementById('productivity-dialog').close()],
  ['planner','#task-planner',()=>openTaskPlanner({emailId:1}),()=>document.getElementById('task-planner').close()],
- ['question','.mailai-question',()=>{void mailaiAsk({title:mailaiText('舍弃草稿？'),message:mailaiText('已保存的草稿会被删除，无法撤销。'),confirmText:mailaiText('舍弃草稿'),danger:true});},()=>document.querySelector('.mailai-question').close()],
+ ['question','.mailai-question',()=>{void mailaiAsk({title:mailaiText('舍弃草稿？'),message:mailaiText('已保存的草稿会被删除，无法撤销。'),confirmText:mailaiText('舍弃草稿'),danger:true});},()=>new Promise(resolve=>{const d=document.querySelector('.mailai-question');if(!d)return resolve();if(!d.open){d.remove();return resolve();}d.addEventListener('close',()=>resolve(),{once:true});d.close();})],
  ['share-app','#share-app-dialog',()=>openAppShare(),()=>document.getElementById('share-app-dialog').close()],
  ['migration','#migration-password-dialog',()=>document.getElementById('migration-password-dialog').showModal(),()=>document.getElementById('migration-password-dialog').close()],
  ['updates','#update-dialog',()=>document.getElementById('update-dialog').showModal(),()=>document.getElementById('update-dialog').close()],

@@ -100,14 +100,28 @@
     return result;
   }
   let css='';
+  const skipSheet = /(?:skills|todo-(?:center|insights|quick-actions)|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/;
   for (const sheet of document.styleSheets) {
     // Skills and the todo center use adaptive tokens directly. Replaying the transparent button reset
     // as !important can erase a var()-based background shorthand in WebKit.
-    if (!sheet.href?.includes('/static/') || /(?:skills|todo-(?:center|insights|quick-actions)|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/.test(sheet.href)) continue;
-    try { css+=bridge(sheet.cssRules); } catch (_) { /* A non-local stylesheet is outside the workspace. */ }
+    if (!sheet.href?.includes('/static/') || skipSheet.test(sheet.href)) continue;
+    let rules;
+    try { rules = sheet.cssRules; } catch (_) { continue; /* A non-local stylesheet is outside the workspace. */ }
+    if (!/\/bundle\.css(?:\?|$)/.test(sheet.href)) {
+      css+=bridge(rules);
+      continue;
+    }
+    let skipping = false;
+    for (const rule of rules) {
+      if (rule instanceof CSSStyleRule) {
+        const marker = rule.selectorText.match(/^mailai-sheet\[data-s="([^"]+)"\]$/);
+        if (marker) { skipping = skipSheet.test(marker[1]); continue; }
+      }
+      if (!skipping) css+=bridge([rule]);
+    }
   }
   const style=document.createElement('style');
   style.id='reward-theme-legacy-bridge';style.textContent=css;
-  document.querySelector('link[href*="/reward-themes.css"]')?.before(style);
+  (document.querySelector('link[href*="/reward-themes.css"]') || document.querySelector('link[href*="/bundle.css"]'))?.before(style);
   // Brand geometry and adaptive favicon are owned by brand.js.
 })();

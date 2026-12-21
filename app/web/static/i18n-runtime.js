@@ -101,8 +101,9 @@ function mailaiSystemMessage(value) {
     for (const [pattern, key] of mailaiTechnicalErrorMap) {
       if (pattern.test(trimmed)) {
         const pair = typeof MAILAI_UI_COPY !== 'undefined' ? MAILAI_UI_COPY[key] : null;
-        if (currentI18nLanguage() === I18N_DEFAULT_LANG) return pair?.[0] || trimmed;
-        return mailaiT(key) || pair?.[1] || pair?.[0] || trimmed;
+        const base = currentI18nLanguage() === I18N_DEFAULT_LANG ? (pair?.[0] || trimmed) : (mailaiT(key) || pair?.[1] || pair?.[0] || trimmed);
+        const code = trimmed.match(/^http\s+(\d{3})$/i);
+        return code ? `${base} (HTTP ${code[1]})` : base;
       }
     }
   }

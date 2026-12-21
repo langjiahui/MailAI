@@ -78,10 +78,10 @@ const zhCtx = i18nContext({ localStorage: { getItem: () => 'zh-CN', setItem() {}
 const enCtx = i18nContext({ localStorage: { getItem: () => 'en', setItem() {} } });
 assert.equal(zhCtx.mailaiSystemMessage('Load failed'), '暂时无法连接本机服务，请稍后重试');
 assert.equal(zhCtx.mailaiSystemMessage('Failed to fetch'), '暂时无法连接本机服务，请稍后重试');
-assert.equal(zhCtx.mailaiSystemMessage('HTTP 502'), '服务暂时繁忙或正在恢复，请稍后重试');
-assert.equal(zhCtx.mailaiSystemMessage('HTTP 429'), '请求过于频繁，请稍候再试');
+assert.equal(zhCtx.mailaiSystemMessage('HTTP 502'), '服务暂时繁忙或正在恢复，请稍后重试 (HTTP 502)');
+assert.equal(zhCtx.mailaiSystemMessage('HTTP 429'), '请求过于频繁，请稍候再试 (HTTP 429)');
 assert.equal(enCtx.mailaiSystemMessage('Load failed'), 'Could not reach the local MailAI service. Please try again.');
-assert.equal(enCtx.mailaiSystemMessage('HTTP 503'), 'The service is temporarily unavailable. Please try again shortly.');
+assert.equal(enCtx.mailaiSystemMessage('HTTP 503'), 'The service is temporarily unavailable. Please try again shortly. (HTTP 503)');
 assert.equal(enCtx.mailaiSystemMessage('助手暂时无法处理这次请求，请稍后重试'), 'Xiaoyou could not complete this request right now. Please try again.');
 
 const rewardThemesCss = fs.readFileSync(path.join(base, 'reward-themes.css'), 'utf8');

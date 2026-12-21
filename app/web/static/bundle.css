@@ -3,6 +3,7 @@
  */
 
 /* ---- mail-tags.css ---- */
+mailai-sheet[data-s="mail-tags.css"]{--s:0}
 /* Quiet label surfaces inherit the app's palette, including equipped themes. */
 .mail-label-chip{display:inline-flex;align-items:center;gap:5px;max-width:180px;padding:3px 7px;border:1px solid var(--border,#dbe3e5);border-radius:6px;font-size:11px;line-height:1.3;color:var(--muted,#52616a);background:var(--surface,transparent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .mail-label-chip i,.mail-label-dot{display:inline-block;width:7px;height:7px;border-radius:3px;background:var(--mail-label-color);flex-shrink:0}
@@ -111,6 +112,7 @@
 
 
 /* ---- mail-output.css ---- */
+mailai-sheet[data-s="mail-output.css"]{--s:0}
 dialog.library-dialog.mail-output-dialog {
   --output-gutter:clamp(8px, 1.5vw, 28px);
   --output-padding:clamp(12px, 2vw, 24px);
@@ -245,6 +247,7 @@ html[data-theme] body #mail-output-format { background:transparent!important; }
 
 
 /* ---- style.css ---- */
+mailai-sheet[data-s="style.css"]{--s:0}
 :root {
   --bg: #f5f7fa;
   --surface: #ffffff;
@@ -1376,7 +1379,7 @@ body.feedback-open .mail-assistant { opacity:0; visibility:hidden; pointer-event
 .contact-row-actions { display:flex; justify-content:flex-end; gap:5px; }
 .contact-row-actions button { padding:6px 8px; border:1px solid rgba(48,104,86,.1); border-radius:8px; color:#487061; background:rgba(255,255,255,.72); font-size:10px; cursor:pointer; white-space:nowrap; }
 .contact-row-actions button:hover { color:#286b52; border-color:rgba(47,119,90,.23); }
-.contact-row-actions button.danger { color:#9a6254; }
+.contact-row-actions button.danger { color:#8a4b3c; }
 .contact-pick-check { width:30px; height:30px; display:grid; place-items:center; padding:0; border:0; background:transparent; cursor:pointer; }
 .contact-pick-check span { width:20px; height:20px; display:grid; place-items:center; border:1.5px solid #86a99b; border-radius:7px; color:white; font-size:11px; }
 .contact-center-item.selected .contact-pick-check span { border-color:#398064; background:#398064; }
@@ -6310,6 +6313,7 @@ body.companion-still #assistant-panel .turn-flow * {animation:none!important;tra
 
 
 /* ---- workspace.css ---- */
+mailai-sheet[data-s="workspace.css"]{--s:0}
 /* Quiet reading surfaces, with green reserved for selection and primary actions. */
 :root { --workspace-surface:#f8faf9; --workspace-ink:#253e34; }
 .todo-plan-actions { display:flex; flex-direction:column; gap:7px; }
@@ -7369,6 +7373,7 @@ body.assistant-home #assistant-panel {
 
 
 /* ---- companion.css ---- */
+mailai-sheet[data-s="companion.css"]{--s:0}
 /* 小邮 · shared vector rig. Body choreography is owned by companion-motion.js. */
 .compose-card .compose-fields { position:relative; overflow:visible; }
 .compose-fields > label:last-of-type { padding-right:96px; }
@@ -7577,6 +7582,7 @@ body.assistant-visible .companion-edge-contact,body.companion-dragging .mail-ass
 
 
 /* ---- companion-growth.css ---- */
+mailai-sheet[data-s="companion-growth.css"]{--s:0}
 /* Shared journal, inventory and reward motion. Creature anatomy is defined below. */
 body { --pet-body:#b5ddc5; --pet-outline:#649f80; }
 body[data-pet-palette="sky"] { --pet-body:#b2d7ed; --pet-outline:#729ab7; }
@@ -8444,6 +8450,7 @@ body .pet-live-art.pet-item-art[data-fitting-palette="midnight"] .mail-companion
 
 
 /* ---- theme.css ---- */
+mailai-sheet[data-s="theme.css"]{--s:0}
 /* User-selectable appearance. The default light palette remains untouched. */
 .theme-settings { padding:2px 0 0; }
 .theme-settings legend { float:left; width:100%; margin:0 0 7px; }
@@ -10780,6 +10787,7 @@ html[data-theme="dark"] .task-overview-counts .healthy { background:rgba(87,161,
 
 
 /* ---- attachment-preview.css ---- */
+mailai-sheet[data-s="attachment-preview.css"]{--s:0}
 .file-preview{width:min(1040px,calc(92vw / var(--fz,1)));height:min(820px,calc(88vh / var(--fz,1)));max-width:calc(96vw / var(--fz,1));max-height:calc(94vh / var(--fz,1));padding:0;border:1px solid #dbe5e0;border-radius:20px;background:#f6f8f7;color:#253c34;box-shadow:0 24px 90px #142c3450;overflow:hidden}
 .file-preview[open]{display:flex;flex-direction:column}.file-preview::backdrop{background:#152c3566;backdrop-filter:blur(4px)}
 .file-preview header>a{display:inline-flex;align-items:center;gap:6px}.file-preview header>a svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -10837,6 +10845,7 @@ html[data-theme="dark"] .file-preview ::-webkit-scrollbar-track { background:#14
 
 
 /* ---- onboarding.css ---- */
+mailai-sheet[data-s="onboarding.css"]{--s:0}
 .onboarding-overlay { overflow:auto; padding:24px; }
 .onboarding-card { max-height:calc(calc(100dvh / var(--fz,1)) - 48px); overflow-y:auto; overflow-x:hidden; }
 .onboarding-card .onboarding-help p { font-size:12px; line-height:1.8; color:var(--muted); }
@@ -10961,6 +10970,7 @@ body:not(.assistant-visible,.compose-open,.mobile-nav-open):has(
 
 
 /* ---- select-ui.css ---- */
+mailai-sheet[data-s="select-ui.css"]{--s:0}
 /* Consistent native selects: preserve keyboard/OS menus while styling the closed control. */
 :root {
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4.5 6.25 3.5 3.5 3.5-3.5' stroke='%23476659' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -11099,6 +11109,7 @@ html[data-theme="dark"] body .filter-select-row #filter-domain {
 
 
 /* ---- reading-polish.css ---- */
+mailai-sheet[data-s="reading-polish.css"]{--s:0}
 /* Shared reading-workspace treatment; loaded after legacy component themes. */
 :root {
   --desk-canvas:#eef4f0; --desk-surface:#f8fbf9; --desk-muted-surface:#eff5f1;
@@ -11883,6 +11894,7 @@ html[data-theme] body #reading-empty .reading-start-actions button:disabled { op
 
 
 /* ---- dialog-polish.css ---- */
+mailai-sheet[data-s="dialog-polish.css"]{--s:0}
 /* Shared surfaces for writing, assistance and mailbox tools. */
 html[data-theme] body :is(.compose-card,.attachment-center-card,.contact-editor-card,.modal-content,.drawer-panel,#task-planner,#assistant-panel) {
   background:var(--desk-surface)!important; color:var(--desk-ink)!important;
@@ -12325,6 +12337,7 @@ html[data-theme] body #compose-preview-modal>section>footer>button:hover { backg
 
 
 /* ---- glass-material.css ---- */
+mailai-sheet[data-s="glass-material.css"]{--s:0}
 /* Restrained translucent surfaces; reading and editing remain opaque. */
 html[data-theme="light"] {
   --glass-top:rgba(255,255,255,.78);
@@ -12432,6 +12445,7 @@ html[data-theme] body.assistant-split #assistant-panel {
 
 
 /* ---- motion.css ---- */
+mailai-sheet[data-s="motion.css"]{--s:0}
 /* Motion is feedback, not a delay before content becomes usable.
    Unsupported discrete/auto-size transitions retain immediate native behavior. */
 :root { --motion-fast:120ms; --motion-med:180ms; --motion-slow:220ms; }
@@ -12766,6 +12780,7 @@ button.motion-working::after {
 
 
 /* ---- mailbox-transition.css ---- */
+mailai-sheet[data-s="mailbox-transition.css"]{--s:0}
 /* The list stays visually tied to the destination account while its data loads. */
 .list-pane .mailbox-transition {
   position:absolute; left:0; right:0; z-index:4; padding:16px 16px 0;
@@ -12807,6 +12822,7 @@ html[data-theme="dark"] .mailbox-transition-rows>div::after {
 
 
 /* ---- settings-layout.css ---- */
+mailai-sheet[data-s="settings-layout.css"]{--s:0}
 /* Settings own one scrolling panel; header and tabs stay in place. */
 #system-view {
   padding:clamp(16px,2vw,28px) clamp(16px,3vw,48px) 20px;
@@ -12867,6 +12883,7 @@ html[data-theme] body #todo-list.scrollbar-visible::-webkit-scrollbar-thumb { ba
 
 
 /* ---- remote-control.css ---- */
+mailai-sheet[data-s="remote-control.css"]{--s:0}
 .remote-settings-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(260px,.85fr); gap:24px; max-width:1100px; padding-bottom:20px; }
 .remote-settings-grid .connection-card { min-width:0; width:100%; margin:0; }
 .remote-settings-grid .connection-icon { background:transparent; border:0; box-shadow:none; color:var(--primary-deep); }
@@ -13007,6 +13024,7 @@ html[data-theme="dark"] .remote-progress li.current > span:first-child { color:#
 
 
 /* ---- special-reading.css ---- */
+mailai-sheet[data-s="special-reading.css"]{--s:0}
 /* Sent messages and drafts share the inbox's reading width and action rhythm. */
 html[data-theme] body .special-mail-detail {
   width:100%; max-width:none; margin:0;
@@ -13188,6 +13206,7 @@ html[data-theme] body .special-mail-detail[data-mailbox="sent"] .special-mail-bo
 
 
 /* ---- list-header-polish.css ---- */
+mailai-sheet[data-s="list-header-polish.css"]{--s:0}
 /* Keep the mailbox, result count and controls on one line. */
 .list-header {
   display:flex;
@@ -13501,6 +13520,7 @@ html[data-theme] body .list-workspace-tools { display:flex; flex-wrap:wrap; alig
 
 
 /* ---- interaction-recovery.css ---- */
+mailai-sheet[data-s="interaction-recovery.css"]{--s:0}
 /* Keep recovery controls close to the content they affect. */
 html[data-theme] body .global-search { display:flex; align-items:center; gap:8px; position:relative; }
 html[data-theme] body .global-search .search-scope {
@@ -13601,6 +13621,7 @@ html[data-theme="dark"] .todo-save-state[data-state="error"] { color:#f4aaa3; }
 
 
 /* ---- dashboard-polish.css ---- */
+mailai-sheet[data-s="dashboard-polish.css"]{--s:0}
 /* Search is one control: scope is context, not a detached action. */
 html[data-theme] body .topbar .global-search {
   --search-field-surface:var(--desk-muted-surface);
@@ -13699,6 +13720,7 @@ html[data-theme] body #global-search::-webkit-search-cancel-button {
 
 
 /* ---- digest-polish.css ---- */
+mailai-sheet[data-s="digest-polish.css"]{--s:0}
 /* Daily report only: a compact toolbar and a calm, readable document. */
 html[data-theme] body #digest-modal .modal-content {
   width:min(860px,calc(100vw / var(--fz,1) - 40px)); max-width:860px; max-height:calc(100dvh / var(--fz,1) - 72px);
@@ -13859,6 +13881,7 @@ html[data-theme="dark"] body #digest-body .digest-status-icon.warn { color:#e6b7
 
 
 /* ---- experience-polish.css ---- */
+mailai-sheet[data-s="experience-polish.css"]{--s:0}
 /* Shared controls, scoped to the working surfaces rather than email contents. */
 html[data-theme] body :is(#todo-center,#attachment-center,#task-center,.compose-ai-panel) :is(button,select,input[type=date]) {
   border-radius:10px; font-family:inherit; transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
@@ -13977,6 +14000,7 @@ html[data-theme] body #todo-center .todo-empty-state button { border:1px solid v
 
 
 /* ---- assistant-documents.css ---- */
+mailai-sheet[data-s="assistant-documents.css"]{--s:0}
 /* Quiet file context and an optional extraction inspector. */
 html[data-theme] body #assistant-attachment-picker { width:min(760px,calc(100vw - 32px)); max-height:calc(92dvh / var(--fz,1)); padding:22px; border:0!important; border-radius:18px; background:var(--desk-surface)!important; color:var(--desk-ink)!important; box-shadow:0 20px 70px #0003; }
 #assistant-attachment-picker[open] { display:flex; flex-direction:column; gap:14px; }
@@ -14082,6 +14106,7 @@ html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { 
 
 
 /* ---- attachment-icons.css ---- */
+mailai-sheet[data-s="attachment-icons.css"]{--s:0}
 /* A shared file silhouette, distinct glyph and readable extension in every view. */
 html[data-theme] body :is(#attachment-center,#reading-content,#assistant-attachment-stage,#assistant-attachment-picker) .attachment-file-icon.attachment-type-icon {
   --file-color:var(--desk-muted); --file-label:var(--desk-surface);
@@ -14150,6 +14175,7 @@ html[data-theme] body :is(#assistant-attachment-stage,#assistant-attachment-pick
 
 
 /* ---- page-polish.css ---- */
+mailai-sheet[data-s="page-polish.css"]{--s:0}
 /* Secondary workspaces share the same quiet navigation and control hierarchy. */
 html[data-theme] body #system-view:not(.hidden) {
  display:grid; grid-template-columns:160px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
@@ -14704,6 +14730,7 @@ html[data-theme] body .file-preview .file-reader-tools select:not(.hidden):not([
 
 
 /* ---- macos-window.css ---- */
+mailai-sheet[data-s="macos-window.css"]{--s:0}
 /* Shared desktop workspace. macOS reserves space for its native traffic lights;
    Windows overrides that inset while retaining its system caption above the page. */
 html:is(.desktop-native-window,.integrated-workspace) {
@@ -15002,6 +15029,7 @@ html.macos-native-window.macos-native-fullscreen .topbar .logo img { width:24px;
 
 
 /* ---- windows-window.css ---- */
+mailai-sheet[data-s="windows-window.css"]{--s:0}
 /* The Windows caption remains native: no imitation caption buttons or lost Snap targets. */
 html.windows-native-window {
  --mac-control-inset:20px;
@@ -15031,6 +15059,7 @@ html.windows-native-window[data-theme] body .topbar #btn-window-fullscreen[hidde
 
 
 /* ---- assistant-polish.css ---- */
+mailai-sheet[data-s="assistant-polish.css"]{--s:0}
 /* One quiet assistant surface, with compact tools and a single composer. */
 html[data-theme] body #assistant-panel {
  --assistant-tool-size:32px;
@@ -16666,6 +16695,7 @@ body.assistant-focus .layout > :is(.list-pane,[data-resizer=list]) { display:non
 
 
 /* ---- outcome-library.css ---- */
+mailai-sheet[data-s="outcome-library.css"]{--s:0}
 #assistant-panel.secretary-show-outcomes :is(#assistant-messages,.assistant-scroll-actions,.assistant-composer,.assistant-run-actions,.assistant-privacy,#assistant-image-stage,#assistant-attachment-stage){display:none!important}
 #assistant-panel.secretary-show-outcomes .assistant-head .assistant-mini{display:block!important}
 #outcome-library{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;container-type:inline-size;color:var(--desk-ink);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
@@ -16789,6 +16819,7 @@ body.assistant-focus .layout > :is(.list-pane,[data-resizer=list]) { display:non
 
 
 /* ---- skills.css ---- */
+mailai-sheet[data-s="skills.css"]{--s:0}
 /* Skills share the assistant dock with chat and briefing. */
 #assistant-panel.secretary-show-skills :is(#assistant-messages,.assistant-scroll-actions,.assistant-composer,.assistant-run-actions,.assistant-privacy,#assistant-image-stage,#assistant-attachment-stage){display:none!important}
 #assistant-panel.secretary-show-skills .assistant-head .assistant-mini{display:block!important}
@@ -17002,6 +17033,7 @@ html[data-theme="dark"] #assistant-messages .skill-approval-card {background:col
 
 
 /* ---- assistant-search.css ---- */
+mailai-sheet[data-s="assistant-search.css"]{--s:0}
 .assistant-search-result { margin-top:10px;padding:11px 12px;border:1px solid var(--desk-line);border-radius:11px;background:var(--desk-muted-surface);min-width:0; }
 .assistant-message[data-search-pending] button[data-email-id] { pointer-events:none;opacity:.5; }
 .assistant-search-result>header { display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px; }
@@ -17601,6 +17633,7 @@ html[data-theme] body #assistant-panel .assistant-bubble .assistant-search-resul
 
 
 /* ---- list-controls-polish.css ---- */
+mailai-sheet[data-s="list-controls-polish.css"]{--s:0}
 /* Mail-list commands and filters share the same quiet surfaces as the mailbox. */
 html[data-theme] body .bulk-toolbar {
   height:44px;
@@ -17824,6 +17857,7 @@ html[data-theme] body :is(.bulk-toolbar,#workspace-filters) :is(button,select,in
 
 
 /* ---- tab-transitions.css ---- */
+mailai-sheet[data-s="tab-transitions.css"]{--s:0}
 /* A single contact-search surface and restrained tab motion across workspaces. */
 html[data-theme] body #contact-center label.attachment-search-box {
   min-height:42px;
@@ -17960,6 +17994,7 @@ html[data-theme] body .attachment-view-switch {
 
 
 /* ---- author.css ---- */
+mailai-sheet[data-s="author.css"]{--s:0}
 /* About and privacy uses quiet surfaces and spacing instead of dividers. */
 #system-view > .author-page {
   --author-ink:#293a32; --author-muted:#53675c; --author-bg:#f1f5f1;
@@ -18053,6 +18088,7 @@ html[data-theme="dark"] #system-view .app-update-actions .action-secondary:hover
 
 
 /* ---- input-scroll-polish.css ---- */
+mailai-sheet[data-s="input-scroll-polish.css"]{--s:0}
 /* Keep form focus inside its own border instead of stacking outer halos. */
 html[data-theme] body :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea,[contenteditable="true"]):is(:focus,:focus-visible) {
   border-color:var(--ui-focus) !important;
@@ -18116,6 +18152,7 @@ html[data-theme="dark"] #assistant-document-reply .document-reply-content::-webk
 
 
 /* ---- selection-glass.css ---- */
+mailai-sheet[data-s="selection-glass.css"]{--s:0}
 /* A moving selection surface; labels and icons stay crisp above the material. */
 html[data-theme="light"] {
   --selection-glass-fill:linear-gradient(115deg,#e2f0e7,#d9ecdf);
@@ -18211,6 +18248,7 @@ html.windows-performance body .selection-glass-plate {
 
 
 /* ---- contact-directory.css ---- */
+mailai-sheet[data-s="contact-directory.css"]{--s:0}
 .directory-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 24px; border-bottom:1px solid var(--desk-line); }
 .directory-toolbar label { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--desk-muted); }
 .directory-toolbar :is(button,select),.directory-load-more { font:inherit; font-size:12px; border:1px solid var(--desk-line); border-radius:8px; background:var(--desk-muted-surface); color:var(--desk-ink); padding:7px 10px; cursor:pointer; }
@@ -18442,6 +18480,7 @@ html[data-theme] body #contact-center .contact-frequency small {
 
 
 /* ---- contact-filters.css ---- */
+mailai-sheet[data-s="contact-filters.css"]{--s:0}
 /* Compact, theme-aware address-book filters and multi-label management. */
 #contact-center :is(.contact-group-toolbar[hidden],.directory-toolbar[hidden],.contact-editor-fields>label[hidden]),.contact-filter-bar [hidden],.contact-filter-chips[hidden],.contact-tag-bulk[hidden],.contact-tags-dialog [hidden] { display:none!important; }
 .contact-filter-bar { position:relative; z-index:2; display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:0 24px 14px; flex:none; }
@@ -18552,6 +18591,7 @@ html[data-theme] body #contact-center .contact-new-button { min-height:36px; pad
 
 
 /* ---- productivity.css ---- */
+mailai-sheet[data-s="productivity.css"]{--s:0}
 /* Local productivity uses the application's existing colors and readable controls. */
 .productivity-dialog {
   width: min(900px, calc(100vw - 32px));
@@ -19718,6 +19758,7 @@ html[data-theme] body .productivity-dialog .attachment-action-list button { disp
 
 
 /* ---- mail-login.css ---- */
+mailai-sheet[data-s="mail-login.css"]{--s:0}
 .mail-login-dialog { padding:0; width:min(650px,calc(100vw - 32px)); max-height:calc(100dvh - 40px); border:1px solid var(--border); border-radius:20px; color:var(--text); background:var(--surface); box-shadow:0 24px 80px rgba(0,0,0,.2); overflow:hidden; }
 .mail-login-dialog[open] { display:flex; flex-direction:column; }
 .mail-login-dialog::backdrop { background:rgba(8,18,14,.5); backdrop-filter:blur(8px); }
@@ -19862,6 +19903,7 @@ html[data-theme="dark"] .account-detail #mail-add-panel[data-login-provider],htm
 
 
 /* ---- task-activity.css ---- */
+mailai-sheet[data-s="task-activity.css"]{--s:0}
 /* The tray stays still while only its arrow rises: no label or layout movement. */
 .task-activity-running .task-activity-arrow {
   stroke:var(--desk-accent,#34775b);
@@ -19944,6 +19986,7 @@ html[data-theme="dark"] .account-detail #mail-add-panel[data-login-provider],htm
 
 
 /* ---- correspondence-polish.css ---- */
+mailai-sheet[data-s="correspondence-polish.css"]{--s:0}
 /* Scoped history drawer: shared theme tokens, with room for long mail subjects. */
 html[data-theme] body #correspondence-drawer .correspondence-panel {
   --correspondence-muted:color-mix(in srgb,var(--desk-muted) 88%,var(--desk-ink));
@@ -20082,6 +20125,7 @@ html[data-theme][data-theme] body #correspondence-drawer .correspondence-result 
 
 
 /* ---- mail-import.css ---- */
+mailai-sheet[data-s="mail-import.css"]{--s:0}
 .mail-import-dialog { width:min(800px,calc(100vw / var(--fz,1) - 32px)); max-height:calc(100dvh / var(--fz,1) - 40px); padding:0; border:1px solid var(--desk-line); border-radius:16px; background:var(--desk-surface); color:var(--desk-ink); font:14px/1.6 system-ui,sans-serif; box-shadow:0 24px 80px #0004; }
 .mail-import-dialog[open] { display:flex; flex-direction:column; overflow:hidden; }
 .mail-import-dialog::backdrop { background:#030705aa; backdrop-filter:blur(3px); }
@@ -20236,6 +20280,7 @@ html[data-theme=dark] [data-import-error] { color:#efb1a5; }
 
 
 /* ---- maintenance-layout.css ---- */
+mailai-sheet[data-s="maintenance-layout.css"]{--s:0}
 /* Maintenance follows the available panel width, including desktop font zoom. */
 #system-view > [data-system-panel="maintenance"] { container-type:inline-size; }
 #system-view [data-system-panel="maintenance"] .maintenance-grid {
@@ -20477,6 +20522,7 @@ html[data-theme="dark"] #diagnostic-results .diagnostic-overall[data-state="fail
 
 
 /* ---- model-service.css ---- */
+mailai-sheet[data-s="model-service.css"]{--s:0}
 /* A dedicated model page; the same form also travels into first-run setup. */
 html[data-theme] #system-view [data-system-panel="ai"] .settings-page-intro { align-items:flex-start; }
 #system-view [data-system-panel="ai"] #model-usage-open { flex:none; display:flex; gap:6px; align-items:center; width:max-content; max-width:100%; white-space:nowrap; min-height:36px; padding:8px 12px; border:1px solid var(--desk-line); border-radius:9px; background:var(--desk-surface); color:var(--desk-ink); font-size:12px; box-shadow:none; }
@@ -20538,6 +20584,7 @@ html[data-theme] #model-config-form.model-service-form .model-key-field input { 
 
 
 /* ---- help-center.css ---- */
+mailai-sheet[data-s="help-center.css"]{--s:0}
 /* Help is a searchable task directory, with detail expanded only when needed. */
 #system-view > [data-system-panel="guide"] { container-type:inline-size; }
 #system-view [data-system-panel="guide"] .guide-intro-actions { flex-wrap:wrap; gap:10px; }
@@ -20738,6 +20785,7 @@ html[data-theme] body #system-view [data-system-panel="guide"] .help-faq { borde
 
 
 /* ---- reward-themes.css ---- */
+mailai-sheet[data-s="reward-themes.css"]{--s:0}
 /* Redeemed themes layer over the existing light/dark system. */
 html[data-reward-theme="theme_monochrome"] {
   --reward-canvas:#f8f8f8; --reward-surface:#ffffff; --reward-soft:#f7f7f7;
@@ -21127,6 +21175,7 @@ html[data-theme="dark"] .pet-theme-preview[data-theme-preview="theme_baowu"] { -
 
 
 /* ---- control-theme.css ---- */
+mailai-sheet[data-s="control-theme.css"]{--s:0}
 /* Filled actions use one foreground/background pair, including their children.
  * This final layer also wins over the generated legacy reward-theme bridge. */
 :root { --control-accent:var(--desk-accent); --control-on-accent:#fff; }
@@ -21596,6 +21645,7 @@ html[data-theme][data-theme][data-theme] body #compose-signature-content :is(hr,
 
 
 /* ---- date-time-picker.css ---- */
+mailai-sheet[data-s="date-time-picker.css"]{--s:0}
 /* Explicit semantic colors: excluded from the legacy theme translator.
  * Host scope outranks dialog ID rules and the bridge's added theme scope. */
 html[data-theme][data-theme] body :is(#task-planner,#reminder-dialog,.datetime-control).datetime-control { display:inline-flex; position:relative; width:100%; min-width:0; vertical-align:middle; }
@@ -21666,6 +21716,7 @@ html[data-theme][data-theme] body :is(#task-planner,#reminder-dialog,.datetime-c
 
 
 /* ---- reward-theme-details.css ---- */
+mailai-sheet[data-s="reward-theme-details.css"]{--s:0}
 /* Final control treatment for the two reward themes. Palette and layout stay
  * in their existing layers; default themes do not match these selectors. */
 html[data-theme][data-reward-theme]:is([data-reward-theme="theme_monochrome"],[data-reward-theme="theme_baowu"]) {
@@ -21813,6 +21864,7 @@ html[data-theme][data-reward-theme]:is([data-reward-theme="theme_monochrome"],[d
 
 
 /* ---- companion-colors.css ---- */
+mailai-sheet[data-s="companion-colors.css"]{--s:0}
 /* Character materials follow the workspace, while purchased palettes retain
    their hue. Shared SVG paints inherit only theme lighting, never an item preview. */
 body {
@@ -21918,6 +21970,7 @@ html[data-theme="dark"] #pet-glint stop:first-child { stop-opacity:.12; }
 
 
 /* ---- companion-center.css ---- */
+mailai-sheet[data-s="companion-center.css"]{--s:0}
 /* XiaoYou space follows the workspace palette. Spacing and soft surfaces
    separate tasks; only the selected control and the current action stand out. */
 dialog.pet-journal {
@@ -23215,6 +23268,7 @@ html[data-theme="dark"] .pet-showcase {--habitat-dusk:brightness(.67) saturate(.
 
 
 /* ---- brand.css ---- */
+mailai-sheet[data-s="brand.css"]{--s:0}
 /* Final brand layer; identity stays consistent across desktop shells. */
 :root { --brand-front:#16594e; --brand-back:#7aa88d; --brand-shade:#10483e; --brand-reflection:#397263; --brand-back-shade:#558570; }
 .brand-mark { display:block; width:100%; height:100%; overflow:visible; }
@@ -23267,6 +23321,7 @@ html[data-theme][data-theme] body .onboarding-brand [data-brand-mark] { display:
 
 
 /* ---- settings-polish.css ---- */
+mailai-sheet[data-s="settings-polish.css"]{--s:0}
 /* Settings use palette pairs, bounded reading widths and panel-sized breakpoints.
    Keep this sheet outside the legacy color bridge: previews represent a theme,
    while all working controls follow the active workspace palette. */
@@ -23721,6 +23776,7 @@ html[data-theme] body #system-view .author-page>:is(.settings-page-intro,.about-
 
 
 /* ---- home-dialog-polish.css ---- */
+mailai-sheet[data-s="home-dialog-polish.css"]{--s:0}
 /* Workspace chrome follows palette pairs. Mail bodies and original files keep
    their own rendering rules. This sheet bypasses the legacy color bridge. */
 html[data-theme] body {
@@ -24101,6 +24157,7 @@ html[data-theme][data-theme] body #update-dialog #btn-install-update:disabled {
 
 
 /* ---- command-palette.css ---- */
+mailai-sheet[data-s="command-palette.css"]{--s:0}
 /* One searchable command surface, sharing the existing productivity dialog. */
 html[data-theme] body .topbar .global-search {
  container:mail-search / inline-size; padding-right:6px;
@@ -24201,6 +24258,7 @@ html[data-theme] body #productivity-dialog[data-panel=shortcuts] .productivity-b
 
 
 /* ---- assistant-divider.css ---- */
+mailai-sheet[data-s="assistant-divider.css"]{--s:0}
 /* Docked widths share one value with the reading workspace. Floating sizes stay independent. */
 @property --assistant-dock-width {
  syntax:"<length>";
@@ -24238,6 +24296,7 @@ body.assistant-width-adjusting :is(.reading-pane,#assistant-messages) { overflow
 
 
 /* ---- mailbox-rail.css ---- */
+mailai-sheet[data-s="mailbox-rail.css"]{--s:0}
 #mailbox-rail, #mailbox-rail-tooltip { display:none; }
 .rail-labels-title { display:none; }
 #server-folder-group:not(.mailbox-unified) > .server-folder-scope-hint,
@@ -24431,6 +24490,7 @@ html[data-theme] body.assistant-rail-overlay #assistant-panel {
 
 
 /* ---- mail-filter-panel.css ---- */
+mailai-sheet[data-s="mail-filter-panel.css"]{--s:0}
 /* Inline filters: one quiet surface, compact rows, persistent selected chips. */
 html[data-theme] body #workspace-filters {
   margin:4px 12px 10px;
@@ -24641,6 +24701,7 @@ html[data-theme] body #workspace-filters .switch input:checked+i::after { backgr
 
 
 /* ---- mail-list-view.css ---- */
+mailai-sheet[data-s="mail-list-view.css"]{--s:0}
 /* Classic mail rows share one column definition with their sticky heading. */
 body[data-mail-list-view="table"] #email-list {
   --mail-table-columns: var(--mail-table-custom-columns, minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,3fr) minmax(0,1.4fr));
@@ -24844,6 +24905,7 @@ html[data-theme] body #email-list .selection-glass-plate {
 
 
 /* ---- todo-center.css ---- */
+mailai-sheet[data-s="todo-center.css"]{--s:0}
 /* A quiet, borderless-first checklist aligned with MailAI's calm surface hierarchy. */
 #todo-center .attachment-center-backdrop { -webkit-backdrop-filter:blur(14px) saturate(105%); }
 html[data-theme] body #todo-center .todo-center-card {
@@ -25444,6 +25506,7 @@ html[data-theme] body #todo-center .todo-followup-custom-time button {
 
 
 /* ---- todo-insights.css ---- */
+mailai-sheet[data-s="todo-insights.css"]{--s:0}
 #todo-center[data-todo-view='insights'] :is(.todo-quick-add, .todo-batch-actions, .todo-view-switch) {
   display: none !important;
 }
@@ -26244,6 +26307,7 @@ html[data-theme] body #todo-center .ia-settings-note button {
 
 
 /* ---- todo-quick-actions.css ---- */
+mailai-sheet[data-s="todo-quick-actions.css"]{--s:0}
 /* Lightweight inline task creation, quick snooze menus, and recurrence badges for Todo Center. */
 #todo-center .todo-quick-add {
   flex: none;
@@ -26543,6 +26607,7 @@ html[data-theme] body #todo-center .todo-snooze-popover button small {
 
 
 /* ---- work-assistant.css ---- */
+mailai-sheet[data-s="work-assistant.css"]{--s:0}
 .work-card{margin:0 0 16px;padding:12px 16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft);color:var(--text);overflow-wrap:anywhere}
 .work-card header,.work-actions,.work-dialog header,.work-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .work-card header>div{display:flex;gap:8px;flex-wrap:wrap}.work-card button,.work-dialog button,.work-compose button{padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:inherit;cursor:pointer;font:inherit}
@@ -26664,6 +26729,7 @@ html[data-theme] body #compose-ai-panel .work-compose :is(button,input):focus-vi
 
 
 /* ---- contact-persona.css ---- */
+mailai-sheet[data-s="contact-persona.css"]{--s:0}
 /* Communication persona badges, contact persona editor, role presets, and compose strip. */
 .contact-role-pill {
   display: inline-flex;
@@ -27043,6 +27109,7 @@ html[data-perf-tier="low"] .persona-dialog::backdrop {
 
 
 /* ---- periodic-briefing.css ---- */
+mailai-sheet[data-s="periodic-briefing.css"]{--s:0}
 /* Periodic weekly / monthly briefing inside the existing digest modal. */
 #digest-modal .digest-mode-tabs {
   display: inline-flex;
@@ -27519,6 +27586,7 @@ html[data-theme="dark"] .periodic-metric-card.has-warn small {
 
 
 /* ---- calendar-timeline.css ---- */
+mailai-sheet[data-s="calendar-timeline.css"]{--s:0}
 /* Calendar timeline modal & system calendar sync controls */
 .todo-open-timeline-btn {
   display: inline-flex;
@@ -28089,6 +28157,7 @@ html[data-theme="dark"] .timeline-badge.kind-ics {
 
 
 /* ---- triage-rules.css ---- */
+mailai-sheet[data-s="triage-rules.css"]{--s:0}
 /* Subscription noise cleanup & auto-triage rules center */
 #triage-rules-modal .triage-dialog {
   width: min(940px, calc(100vw - 36px));
@@ -28553,6 +28622,7 @@ html[data-theme="dark"] .triage-pill.done {
 
 
 /* ---- compose-guard.css ---- */
+mailai-sheet[data-s="compose-guard.css"]{--s:0}
 /* Non-intrusive inline highlights, pulse spotlight & hover tooltip for compose pre-send audit */
 #compose-body.compose-editor {
   position: relative;
