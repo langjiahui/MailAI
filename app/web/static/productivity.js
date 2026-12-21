@@ -1006,7 +1006,16 @@
         if (active(epoch)) {
           results.removeAttribute('aria-busy'); paintProgress(true); stop.hidden=true;
           mailaiBindUI(dialog.querySelector('[data-file-current]'), "textContent", () => ([run.skipped?mailaiTemplate`跳过 ${run.skipped} 份（格式不支持或超过 10 MB）`:'',run.failures.length?mailaiTemplate`未读取 ${run.failures.length} 份`:'',run.partial?mailaiTemplate`读取范围受限 ${run.partial} 份`:''].filter(Boolean).join(' · ')));
-          unread.innerHTML=run.failures.length ? `<details class="productivity-help"><summary><span data-i18n="ui.391b2df28fbb">${run.failures.length} 份附件未能搜索，查看原因</span></summary>${run.failures.map(({file,error})=>`<article class="attachment-content-hit"><strong>${esc(file.name)}</strong><p>${esc(error)}</p>${attachmentLinks(file,accountId)}</article>`).join('')}</details>`:'';
+          const formatFailureReason = (file, error) => {
+            const folderKey = file?.status === 'spam' ? 'compare.statusSpam' : file?.status === 'trash' ? 'compare.statusTrash' : file?.status === 'quarantine' ? 'compare.statusQuarantine' : '';
+            if (folderKey) {
+              const folder = mailaiT(folderKey) || MAILAI_UI_COPY[folderKey]?.[0] || file.status;
+              const tpl = mailaiT('att.inactiveSearchReason') || MAILAI_UI_COPY['att.inactiveSearchReason']?.[0] || '';
+              return { folder, status: file.status, message: tpl ? tpl.replaceAll('{folder}', folder) : mailaiSystemMessage(error) };
+            }
+            return { folder: '', status: '', message: mailaiSystemMessage(error) || String(error || '') };
+          };
+          unread.innerHTML=run.failures.length ? `<details class="productivity-help"><summary><span data-i18n="ui.391b2df28fbb">${run.failures.length} 份附件未能搜索，查看原因</span></summary>${run.failures.map(({file,error})=>{const info=formatFailureReason(file,error);return `<article class="attachment-content-hit"><div class="compare-excluded-info">${info.folder?`<span class="compare-status-badge is-${esc(info.status)}">${esc(info.folder)}</span>`:''}<strong>${esc(file.name)}</strong></div><p>${esc(info.message)}</p>${attachmentLinks(file,accountId)}</article>`;}).join('')}</details>`:'';
           const unfinished=run.next<run.queue.length || run.more;
           if (!run.matches) results.innerHTML=`<div class="productivity-empty"><strong>${unfinished?mailaiText('已检查的附件中暂无匹配'):mailaiText('已读取的文字中没有找到匹配')}</strong><p>${unfinished?mailaiText('可以继续搜索剩余附件。'):mailaiText('可尝试更短的关键词；未读取或截断的内容不在本次结果中。')}</p></div>`;
           if (!failedListing) msg(unfinished?mailaiText('搜索已停止，点击继续可保留已有结果并搜索剩余附件。'):mailaiText('搜索结束。结果覆盖本次成功读取的文字；图片、未读取和截断内容未搜索。'));
@@ -1030,43 +1039,511 @@
       if (!files.length) msg(mailaiText('当前邮箱还没有本地附件，请先同步邮件。'));
     } catch(error) {if(live(rev)) msg(mailaiText('附件列表读取失败，请关闭后重试：')+mailaiSystemMessage(error.message),true);}
   }
+  function renderAttachmentDiff(output, diffText, meta = {}) {
+    const raw = String(diffText || '');
+    const ct = (key, vars = {}) => {
+      let s = mailaiT('compare.' + key) || MAILAI_UI_COPY['compare.' + key]?.[0] || key;
+      for (const [k, v] of Object.entries(vars)) s = s.replaceAll('{' + k + '}', String(v));
+      return s;
+    };
+    const fileA = meta.fileA || null;
+    const fileB = meta.fileB || null;
+    const accountId = meta.accountId || '';
+    const hasDiff = Boolean(raw.trim());
+    const canPreview = Boolean(fileA && fileB);
+    if (!hasDiff && !canPreview) { output.hidden = true; output.replaceChildren(); return; }
+
+    // 1. Parse unified diff into aligned side-by-side rows per hunk
+    const hunks = [];
+    let current = null, lnA = 1, lnB = 1, addedTotal = 0, removedTotal = 0;
+    for (const line of raw.split('\n')) {
+      if (!line && !current) continue;
+      if (line.startsWith('---') || line.startsWith('+++')) continue;
+      const hm = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+      if (hm) {
+        lnA = Number(hm[1]); lnB = Number(hm[2]);
+        current = { startA: lnA, startB: lnB, rawRows: [], pairs: [] };
+        hunks.push(current);
+        continue;
+      }
+      if (!current) { current = { startA: 1, startB: 1, rawRows: [], pairs: [] }; hunks.push(current); }
+      if (line.startsWith('-')) {
+        removedTotal++;
+        current.rawRows.push({ type: 'removed', ln: lnA++, text: line.slice(1) });
+      } else if (line.startsWith('+')) {
+        addedTotal++;
+        current.rawRows.push({ type: 'added', ln: lnB++, text: line.slice(1) });
+      } else {
+        const text = line.startsWith(' ') ? line.slice(1) : line;
+        current.rawRows.push({ type: 'context', lnA: lnA++, lnB: lnB++, text });
+      }
+    }
+
+    const inlineHighlight = (a, b) => {
+      const ca = [...a], cb = [...b];
+      let p = 0;
+      while (p < ca.length && p < cb.length && ca[p] === cb[p]) p++;
+      let s = 0;
+      while (s < ca.length - p && s < cb.length - p && ca[ca.length - 1 - s] === cb[cb.length - 1 - s]) s++;
+      if (p === 0 && s === 0) return [esc(a), esc(b)];
+      const fmt = (arr, cls) => {
+        const pre = arr.slice(0, p).join('');
+        const mid = arr.slice(p, arr.length - s).join('');
+        const suf = s ? arr.slice(arr.length - s).join('') : '';
+        return esc(pre) + (mid ? `<mark class="${cls}">${esc(mid)}</mark>` : '') + esc(suf);
+      };
+      return [fmt(ca, 'diff-hl-del'), fmt(cb, 'diff-hl-add')];
+    };
+
+    for (const h of hunks) {
+      let i = 0;
+      while (i < h.rawRows.length) {
+        const row = h.rawRows[i];
+        if (row.type === 'context') {
+          h.pairs.push({ kind: 'context', left: { ln: row.lnA, text: row.text }, right: { ln: row.lnB, text: row.text } });
+          i++;
+          continue;
+        }
+        const rem = [], add = [];
+        while (i < h.rawRows.length && h.rawRows[i].type === 'removed') rem.push(h.rawRows[i++]);
+        while (i < h.rawRows.length && h.rawRows[i].type === 'added') add.push(h.rawRows[i++]);
+        const count = Math.max(rem.length, add.length);
+        for (let k = 0; k < count; k++) {
+          const r = rem[k] || null, a = add[k] || null;
+          let left = r ? { ln: r.ln, text: r.text, html: null } : null;
+          let right = a ? { ln: a.ln, text: a.text, html: null } : null;
+          if (left && right && left.text && right.text) {
+            const [lHtml, rHtml] = inlineHighlight(left.text, right.text);
+            left.html = lHtml; right.html = rHtml;
+          }
+          h.pairs.push({ kind: left && right ? 'modified' : left ? 'removed' : 'added', left, right });
+        }
+      }
+    }
+
+    const activeHunks = hunks.filter(h => h.pairs.some(p => p.kind !== 'context'));
+    output.hidden = false;
+    let viewMode = meta.initialView === 'preview' && canPreview ? 'preview' : (hasDiff ? 'split' : 'preview');
+    let onlyChanges = true;
+    let focusIdx = 0;
+    let syncScroll = true;
+    let syncPage = true;
+    let previewState = null;
+
+    const previewUrlFor = (item, pageNum) => {
+      const base = mailboxResourceUrl(`/api/emails/${item.email_id}/attachments/${item.index}/preview`, accountId);
+      if (pageNum === undefined) return base;
+      const u = new URL(base, location.origin);
+      u.searchParams.set('page', String(pageNum));
+      return u.href;
+    };
+
+    const labelFor = (item, fallbackKey) => {
+      if (!item) return ct(fallbackKey);
+      const dateStr = item.date ? fmtDate(item.date) : '';
+      const subj = item.subject || mailaiText('无主题');
+      return `${dateStr ? dateStr + ' · ' : ''}${subj}`;
+    };
+
+    const renderCell = (cell, sideKind) => {
+      if (!cell) return `<div class="split-cell is-empty" aria-hidden="true"><span class="split-ln"></span><span class="split-text"></span></div>`;
+      const cls = sideKind === 'context' ? 'is-context' : sideKind === 'removed' ? 'is-removed' : 'is-added';
+      const content = cell.text === '' ? `<em class="diff-empty-line">${esc(ct('emptyLine'))}</em>` : (cell.html || esc(cell.text));
+      return `<div class="split-cell ${cls}"><span class="split-ln">${cell.ln}</span><span class="split-text">${content}</span></div>`;
+    };
+
+    const mountWorkbook = (viewport, sheets) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'compare-sheet-wrap';
+      const picker = document.createElement('select');
+      picker.className = 'compare-sheet-picker';
+      picker.setAttribute('aria-label', ct('sheetLabel'));
+      sheets.forEach((sh, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx); opt.textContent = sh.name; picker.append(opt);
+      });
+      const scroller = document.createElement('div');
+      scroller.className = 'compare-preview-scroll compare-sheet-scroll';
+      const paintSheet = () => {
+        const sh = sheets[Number(picker.value)];
+        scroller.replaceChildren();
+        if (!sh?.rows?.length) {
+          scroller.innerHTML = `<p class="compare-preview-msg">${esc(ct('emptySheet'))}</p>`;
+          return;
+        }
+        const table = document.createElement('table');
+        const thead = table.createTHead().insertRow();
+        const cols = Math.max(...sh.rows.map(r => r.length));
+        for (let c = 0; c <= cols; c++) {
+          const th = document.createElement('th');
+          let lbl = '', n = c;
+          while (n) { n--; lbl = String.fromCharCode(65 + (n % 26)) + lbl; n = Math.floor(n / 26); }
+          th.textContent = lbl; thead.append(th);
+        }
+        const tbody = table.createTBody();
+        sh.rows.forEach((vals, idx) => {
+          const tr = tbody.insertRow();
+          const num = document.createElement('th'); num.scope = 'row'; num.textContent = String(idx + 1); tr.append(num);
+          for (let c = 0; c < cols; c++) tr.insertCell().textContent = vals[c] ?? '';
+        });
+        scroller.append(table);
+      };
+      picker.onchange = paintSheet;
+      paintSheet();
+      wrap.append(picker, scroller);
+      viewport.replaceChildren(wrap);
+      return scroller;
+    };
+
+    const loadPreviewPane = async (paneEl, item, side, controller) => {
+      const body = paneEl.querySelector('.compare-pane-body');
+      const pager = paneEl.querySelector('.compare-pane-pager');
+      body.innerHTML = `<p class="compare-preview-msg" role="status">${esc(ct('previewLoading'))}</p>`;
+      pager.hidden = true;
+      try {
+        const resp = await fetch(previewUrlFor(item), { signal: controller.signal });
+        if (!resp.ok) throw new Error('preview failed');
+        const data = await resp.json();
+        if (controller.signal.aborted || !paneEl.isConnected) return null;
+        if (data.kind === 'pdf') {
+          let curPage = data.page || 0;
+          const total = data.page_count || 1;
+          const scroller = document.createElement('div');
+          scroller.className = 'compare-preview-scroll compare-pdf-scroll';
+          const img = document.createElement('img');
+          img.className = 'compare-pdf-page';
+          scroller.append(img);
+          body.replaceChildren(scroller);
+          pager.hidden = total <= 1;
+          const prevBtn = pager.querySelector('[data-page-step="-1"]');
+          const nextBtn = pager.querySelector('[data-page-step="1"]');
+          const pageLabel = pager.querySelector('[data-page-label]');
+          const showPage = val => {
+            curPage = val.page;
+            img.src = 'data:image/png;base64,' + val.data;
+            img.alt = ct('pageOf', { p: curPage + 1, total });
+            if (pageLabel) pageLabel.textContent = ct('pageOf', { p: curPage + 1, total });
+            if (prevBtn) prevBtn.disabled = curPage <= 0;
+            if (nextBtn) nextBtn.disabled = curPage >= total - 1;
+            scroller.scrollTop = 0;
+          };
+          const gotoPage = async (target, fromSync = false) => {
+            const clamped = Math.max(0, Math.min(total - 1, target));
+            if (clamped === curPage) return;
+            if (prevBtn) prevBtn.disabled = true;
+            if (nextBtn) nextBtn.disabled = true;
+            try {
+              const r2 = await fetch(previewUrlFor(item, clamped), { signal: controller.signal });
+              if (!r2.ok) throw new Error('page failed');
+              const v2 = await r2.json();
+              if (controller.signal.aborted || !paneEl.isConnected) return;
+              if (v2.kind === 'pdf') showPage(v2);
+            } catch (_) {
+              if (!controller.signal.aborted && paneEl.isConnected) {
+                if (prevBtn) prevBtn.disabled = curPage <= 0;
+                if (nextBtn) nextBtn.disabled = curPage >= total - 1;
+              }
+            }
+            if (!fromSync && syncPage && previewState) {
+              const other = side === 'A' ? previewState.gotoB : previewState.gotoA;
+              other?.(clamped, true);
+            }
+          };
+          if (prevBtn) prevBtn.onclick = () => void gotoPage(curPage - 1);
+          if (nextBtn) nextBtn.onclick = () => void gotoPage(curPage + 1);
+          showPage(data);
+          return { scroller, gotoPage, isPdf: total > 1 };
+        }
+        if (data.kind === 'document') {
+          const scroller = document.createElement('div');
+          scroller.className = 'compare-preview-scroll compare-doc-scroll';
+          const article = document.createElement('article');
+          article.className = 'compare-doc-paper';
+          article.innerHTML = data.html || `<p class="compare-preview-msg">${esc(ct('unsupportedPreview'))}</p>`;
+          scroller.append(article);
+          body.replaceChildren(scroller);
+          return { scroller };
+        }
+        if (data.kind === 'spreadsheet') {
+          const scroller = mountWorkbook(body, data.sheets || []);
+          return { scroller };
+        }
+        if (data.kind === 'image') {
+          const scroller = document.createElement('div');
+          scroller.className = 'compare-preview-scroll compare-pdf-scroll';
+          const img = document.createElement('img');
+          img.className = 'compare-pdf-page';
+          img.alt = data.name || '';
+          img.src = 'data:image/png;base64,' + data.data;
+          scroller.append(img);
+          body.replaceChildren(scroller);
+          return { scroller };
+        }
+        if (data.kind === 'text') {
+          const scroller = document.createElement('div');
+          scroller.className = 'compare-preview-scroll compare-text-scroll';
+          const pre = document.createElement('pre');
+          pre.textContent = data.text || '';
+          scroller.append(pre);
+          body.replaceChildren(scroller);
+          return { scroller };
+        }
+        body.innerHTML = `<p class="compare-preview-msg">${esc(mailaiSystemMessage(data.message) || ct('unsupportedPreview'))}</p>`;
+        return null;
+      } catch (_) {
+        if (!controller.signal.aborted && paneEl.isConnected) {
+          body.innerHTML = `<p class="compare-preview-msg">${esc(ct('previewFailed'))}</p>`;
+        }
+        return null;
+      }
+    };
+
+    const wireSyncScroll = (sA, sB) => {
+      if (!sA || !sB) return;
+      let locking = false;
+      const mirror = (src, dst) => {
+        if (!syncScroll || locking) return;
+        const maxSrc = src.scrollHeight - src.clientHeight;
+        const maxDst = dst.scrollHeight - dst.clientHeight;
+        if (maxSrc <= 0 || maxDst <= 0) return;
+        locking = true;
+        dst.scrollTop = Math.round((src.scrollTop / maxSrc) * maxDst);
+        requestAnimationFrame(() => { locking = false; });
+      };
+      sA.addEventListener('scroll', () => mirror(sA, sB), { passive: true });
+      sB.addEventListener('scroll', () => mirror(sB, sA), { passive: true });
+    };
+
+    const renderBody = () => {
+      previewState?.controller?.abort();
+      previewState = null;
+
+      const viewSwitchHtml = hasDiff && canPreview
+        ? `<span class="diff-mode-toggle" role="group">
+            <button type="button" data-diff-view="split" aria-pressed="${viewMode === 'split'}">${esc(ct('viewSplit'))}</button>
+            <button type="button" data-diff-view="preview" aria-pressed="${viewMode === 'preview'}">${esc(ct('viewPreview'))}</button>
+          </span>`
+        : '';
+
+      const splitControlsHtml = viewMode === 'split'
+        ? `<span class="diff-mode-toggle" role="group">
+            <button type="button" data-diff-mode="changes" aria-pressed="${onlyChanges}">${esc(ct('onlyChanges'))}</button>
+            <button type="button" data-diff-mode="context" aria-pressed="${!onlyChanges}">${esc(ct('withContext'))}</button>
+          </span>${activeHunks.length > 1 ? `<span class="diff-nav-group"><button type="button" data-diff-nav="-1">${esc(ct('prevChange'))}</button><span class="diff-nav-pos">${focusIdx + 1} / ${activeHunks.length}</span><button type="button" data-diff-nav="1">${esc(ct('nextChange'))}</button></span>` : ''}`
+        : `<label class="diff-sync-check"><input type="checkbox" data-diff-sync-scroll ${syncScroll ? 'checked' : ''}><span>${esc(ct('syncScroll'))}</span></label><label class="diff-sync-check" data-diff-sync-page-wrap hidden><input type="checkbox" data-diff-sync-page ${syncPage ? 'checked' : ''}><span>${esc(ct('syncPage'))}</span></label>`;
+
+      const statsHtml = hasDiff
+        ? `<div class="diff-stats">
+            <span class="diff-stat-pill">${esc(ct('changesCount', { n: activeHunks.length }))}</span>
+            ${addedTotal ? `<span class="diff-stat-pill is-added">${esc(ct('addedCount', { n: addedTotal }))}</span>` : ''}
+            ${removedTotal ? `<span class="diff-stat-pill is-removed">${esc(ct('removedCount', { n: removedTotal }))}</span>` : ''}
+          </div>`
+        : `<div class="diff-stats"><span class="diff-stat-pill">${esc(ct('viewPreview'))}</span></div>`;
+
+      if (viewMode === 'preview') {
+        output.innerHTML = `<div class="diff-toolbar">${statsHtml}<div class="diff-controls">${viewSwitchHtml}${splitControlsHtml}</div></div>
+          <div class="compare-preview-grid">
+            <section class="compare-preview-pane" data-preview-pane="A">
+              <header class="compare-pane-head">
+                <span class="compare-pane-badge is-a">A</span>
+                <span class="compare-pane-title" title="${esc(labelFor(fileA, 'fileALabel'))}">${esc(labelFor(fileA, 'fileALabel'))}</span>
+                <span class="compare-pane-pager" hidden><button type="button" data-page-step="-1">${esc(ct('prevPage'))}</button><small data-page-label></small><button type="button" data-page-step="1">${esc(ct('nextPage'))}</button></span>
+              </header>
+              <div class="compare-pane-body"></div>
+            </section>
+            <section class="compare-preview-pane" data-preview-pane="B">
+              <header class="compare-pane-head">
+                <span class="compare-pane-badge is-b">B</span>
+                <span class="compare-pane-title" title="${esc(labelFor(fileB, 'fileBLabel'))}">${esc(labelFor(fileB, 'fileBLabel'))}</span>
+                <span class="compare-pane-pager" hidden><button type="button" data-page-step="-1">${esc(ct('prevPage'))}</button><small data-page-label></small><button type="button" data-page-step="1">${esc(ct('nextPage'))}</button></span>
+              </header>
+              <div class="compare-pane-body"></div>
+            </section>
+          </div>`;
+        const controller = new AbortController();
+        previewState = { controller, gotoA: null, gotoB: null };
+        const paneA = output.querySelector('[data-preview-pane="A"]');
+        const paneB = output.querySelector('[data-preview-pane="B"]');
+        Promise.all([
+          loadPreviewPane(paneA, fileA, 'A', controller),
+          loadPreviewPane(paneB, fileB, 'B', controller),
+        ]).then(([resA, resB]) => {
+          if (controller.signal.aborted || !output.isConnected) return;
+          if (previewState) {
+            previewState.gotoA = resA?.gotoPage || null;
+            previewState.gotoB = resB?.gotoPage || null;
+          }
+          const pageWrap = output.querySelector('[data-diff-sync-page-wrap]');
+          if (pageWrap) pageWrap.hidden = !(resA?.isPdf && resB?.isPdf);
+          wireSyncScroll(resA?.scroller, resB?.scroller);
+        });
+        return;
+      }
+
+      const shown = onlyChanges ? activeHunks : hunks;
+      const bodyHtml = shown.length ? shown.map((h, idx) => {
+        const rows = onlyChanges ? h.pairs.filter(p => p.kind !== 'context') : h.pairs;
+        return `<section class="diff-hunk${idx === focusIdx ? ' is-focused' : ''}" data-diff-hunk="${idx}">
+          <header class="diff-hunk-head"><strong>${esc(ct('hunkTitle', { n: idx + 1 }))}</strong><small>${esc(ct('hunkLines', { a: h.startA, b: h.startB }))}</small></header>
+          <div class="split-diff-rows">${rows.map(p => `<div class="split-diff-row is-${p.kind}">${renderCell(p.left, p.kind === 'context' ? 'context' : 'removed')}${renderCell(p.right, p.kind === 'context' ? 'context' : 'added')}</div>`).join('')}</div>
+        </section>`;
+      }).join('') : `<div class="diff-empty-notice">${esc(ct('noVisibleDiff'))}</div>`;
+
+      output.innerHTML = `<div class="diff-toolbar">${statsHtml}<div class="diff-controls">${viewSwitchHtml}${splitControlsHtml}</div></div>
+        <div class="split-col-headers">
+          <div class="split-col-head is-a"><span class="compare-pane-badge is-a">A</span><span title="${esc(labelFor(fileA, 'fileALabel'))}">${esc(labelFor(fileA, 'fileALabel'))}</span></div>
+          <div class="split-col-head is-b"><span class="compare-pane-badge is-b">B</span><span title="${esc(labelFor(fileB, 'fileBLabel'))}">${esc(labelFor(fileB, 'fileBLabel'))}</span></div>
+        </div>
+        <div class="diff-hunks">${bodyHtml}</div>`;
+    };
+
+    renderBody();
+    output.onchange = event => {
+      if (event.target.matches('[data-diff-sync-scroll]')) syncScroll = event.target.checked;
+      if (event.target.matches('[data-diff-sync-page]')) syncPage = event.target.checked;
+    };
+    output.onclick = event => {
+      const viewBtn = event.target.closest('[data-diff-view]');
+      if (viewBtn && viewBtn.dataset.diffView !== viewMode) {
+        viewMode = viewBtn.dataset.diffView;
+        renderBody();
+        return;
+      }
+      const modeBtn = event.target.closest('[data-diff-mode]');
+      if (modeBtn) {
+        onlyChanges = modeBtn.dataset.diffMode === 'changes';
+        renderBody();
+        return;
+      }
+      const navBtn = event.target.closest('[data-diff-nav]');
+      if (navBtn && activeHunks.length > 1) {
+        focusIdx = (focusIdx + Number(navBtn.dataset.diffNav) + activeHunks.length) % activeHunks.length;
+        renderBody();
+        const target = output.querySelector(`[data-diff-hunk="${focusIdx}"]`);
+        const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+        target?.scrollIntoView({ block: 'nearest', behavior });
+      }
+    };
+    return () => { previewState?.controller?.abort(); };
+  }
+
   async function compareAttachmentCandidates(accountId,file) {
     const rev=open(mailaiText('核对同名附件'),`<p class="productivity-lead">${esc(file.name)}</p><p class="productivity-hint"><span data-i18n="ui.74e3b3b1b04e">下面是同名文件候选，不一定属于同一材料。请根据来源邮件核对，再选择两份查看文字差异。</span></p><div data-file-versions aria-live="polite"><span data-i18n="ui.0bc74213dba1">正在查找同名附件…</span></div>`,accountId);
     dialog.dataset.panel='attachment-compare';
     const host=dialog.querySelector('[data-file-versions]'), finish=window.mailaiMotion.pending(host);
     bindAttachmentSources(host,accountId);
+    const tCmp=(key, params)=>{
+      let text=mailaiT(key) || MAILAI_UI_COPY[key]?.[0] || key;
+      if (params) Object.entries(params).forEach(([k,v])=>{ text=text.replaceAll(`{${k}}`, String(v)); });
+      return text;
+    };
+    const statusLabel=(status)=>{
+      if (status==='spam') return tCmp('compare.statusSpam');
+      if (status==='trash') return tCmp('compare.statusTrash');
+      if (status==='quarantine') return tCmp('compare.statusQuarantine');
+      return '';
+    };
+    const formatFolders=(list)=>{
+      const labels=[];
+      for (const s of ['spam','trash','quarantine']) {
+        if (list.some(item=>item.status===s)) labels.push(statusLabel(s));
+      }
+      return labels.join(' / ');
+    };
+    const renderExcludedRows=(list)=>`<div class="compare-excluded-list">${list.map(item=>{
+      const tag=statusLabel(item.status);
+      return `<div class="compare-excluded-row"><div class="compare-excluded-info"><span class="compare-status-badge is-${esc(item.status || 'other')}">${esc(tag)}</span><strong>${esc(item.subject || mailaiText('无主题'))}</strong><small>${esc(fmtDate(item.date))}</small></div><div class="compare-excluded-actions"><a class="compare-mini-link" data-preview-attachment href="${esc(mailboxResourceUrl(`/api/emails/${Number(item.email_id)}/attachments/${Number(item.index)}`,accountId))}" download="${esc(item.name)}">${esc(tCmp('compare.previewFile'))}</a><button type="button" class="compare-mini-btn" data-file-source-email="${Number(item.email_id)}">${esc(tCmp('compare.viewSource'))}</button></div></div>`;
+    }).join('')}</div>`;
     try {
       const result=await api('/api/productivity/attachments/versions?name='+encodeURIComponent(file.name),{accountId});
       if (!live(rev)) return;
-      const items=result.items.map(item=>({...item,index:Number(item.attachment_index),name:file.name}));
-      if (items.length<2) {host.innerHTML=`<div class="productivity-empty"><strong><span data-i18n="ui.8a9ad8f9ddcf">没有其他同名附件</span></strong><p><span data-i18n="ui.50c0585d008b">可以预览原文件，或返回附件中心查找其他文件。</span></p></div>${attachmentLinks(file,accountId)}`;return;}
-      const options=items.map((item,i)=>`<option value="${i}">${esc(fmtDate(item.date))} · ${esc(item.subject || mailaiText('无主题'))}</option>`).join('');
-      host.innerHTML=`<div class="productivity-grid"><label><span data-i18n="ui.9ac6d364aa41">文件 A</span><select data-compare-before>${options}</select><span data-compare-source-a></span></label><label><span data-i18n="ui.aba8f0d0e319">文件 B</span><select data-compare-after>${options}</select><span data-compare-source-b></span></label></div><label class="productivity-check-row"><input type="checkbox" data-compare-confirm><span><span data-i18n="ui.89708cbd8fc2">我已核对来源，这两份文件属于同一材料</span><small><span data-i18n="ui.f30dcd2ace31">不同月份的报表或不同项目的同名附件，差异通常不代表修订。</span></small></span></label><button type="button" data-compare-run class="primary-action" disabled><span data-i18n="ui.491269b3ec34">查看文字差异</span></button><p class="productivity-hint"><span data-i18n="ui.0b8d69225e8d">仅比较可提取的文字。不会判断哪份有效，也不汇总金额；Excel 不重算公式。</span></p><div data-compare-summary role="status"></div><div class="productivity-diff" data-compare-output hidden></div><details class="productivity-help" data-compare-notes hidden><summary><span data-i18n="ui.bdbace2402dc">查看两份文件的读取范围</span></summary><div></div></details>`;
-      const before=host.querySelector('[data-compare-before]'), after=host.querySelector('[data-compare-after]'), confirm=host.querySelector('[data-compare-confirm]'), button=host.querySelector('[data-compare-run]');
-      const current=items.findIndex(item=>attachmentRef(item)===attachmentRef(file));
-      before.value=String(current<0?0:current); after.value=String(before.value==='0'?1:0);
-      let epoch=0, working=false;
-      const update=()=>{++epoch;confirm.checked=false;host.querySelector('[data-compare-summary]').replaceChildren();host.querySelector('[data-compare-output]').hidden=true;host.querySelector('[data-compare-notes]').hidden=true;msg('');
-        host.querySelector('[data-compare-source-a]').innerHTML=attachmentLinks(items[Number(before.value)],accountId);
-        host.querySelector('[data-compare-source-b]').innerHTML=attachmentLinks(items[Number(after.value)],accountId);
-        button.disabled=true;
+      const normalize=item=>({...item,index:Number(item.attachment_index),name:file.name,status:item.status || 'inbox'});
+      const normalItems=(result.items || []).map(normalize);
+      const excludedItems=(result.excluded || []).map(normalize);
+      const inactiveItems=excludedItems.filter(item=>item.status==='spam' || item.status==='trash');
+      const quarantinedItems=excludedItems.filter(item=>item.status==='quarantine');
+      const combinedPool=[...normalItems, ...inactiveItems].sort((a,b)=>String(b.date || '').localeCompare(String(a.date || '')) || (Number(b.email_id)-Number(a.email_id)));
+      let includeInactive=false;
+      let abortPreview=null;
+      const paint=()=>{
+        abortPreview?.(); abortPreview=null; msg('');
+        const activeItems=includeInactive ? combinedPool : normalItems;
+        const quarantineBlock=quarantinedItems.length
+          ? `<details class="productivity-help compare-quarantine-box"><summary>${esc(tCmp('compare.quarantineSummary', { n: quarantinedItems.length }))}</summary>${renderExcludedRows(quarantinedItems)}</details>`
+          : '';
+        if (activeItems.length<2) {
+          if (!excludedItems.length) {
+            host.innerHTML=`<div class="productivity-empty"><strong><span data-i18n="ui.8a9ad8f9ddcf">没有其他同名附件</span></strong><p><span data-i18n="ui.50c0585d008b">可以预览原文件，或返回附件中心查找其他文件。</span></p></div>${attachmentLinks(file,accountId)}`;
+            return;
+          }
+          const heading=normalItems.length ? tCmp('compare.onlyInactiveTitle') : tCmp('compare.noneInboxTitle');
+          const canInclude=combinedPool.length>=2 && inactiveItems.length>0;
+          const desc=inactiveItems.length
+            ? tCmp('compare.onlyInactiveDesc', { folders: formatFolders(excludedItems), n: excludedItems.length })
+            : tCmp('compare.onlyQuarantineDesc', { n: quarantinedItems.length });
+          host.innerHTML=`<div class="productivity-empty compare-excluded-empty"><strong>${esc(heading)}</strong><p>${esc(desc)}</p>${canInclude?`<div class="compare-excluded-cta"><button type="button" class="primary-action" data-compare-include-inactive>${esc(tCmp('compare.includeInactiveBtn', { n: inactiveItems.length }))}</button></div>`:''}</div><div class="compare-excluded-section"><p class="compare-excluded-heading">${esc(tCmp('compare.detectedOthersHeading', { n: excludedItems.length }))}</p>${renderExcludedRows(excludedItems)}</div>${attachmentLinks(file,accountId)}`;
+          const includeBtn=host.querySelector('[data-compare-include-inactive]');
+          if (includeBtn) includeBtn.onclick=()=>{ includeInactive=true; paint(); };
+          return;
+        }
+        const optionLabel=(item)=>{
+          const tag=statusLabel(item.status);
+          return `${fmtDate(item.date)} · ${item.subject || mailaiText('无主题')}${tag ? ` [${tag}]` : ''}`;
+        };
+        const options=activeItems.map((item,i)=>`<option value="${i}">${esc(optionLabel(item))}</option>`).join('');
+        const previewBtnLabel=tCmp('compare.viewPreview');
+        const inactiveToggleBar=inactiveItems.length
+          ? `<label class="compare-inactive-toggle"><input type="checkbox" data-compare-inactive-toggle ${includeInactive?'checked':''}><span>${esc(tCmp('compare.includeInactiveToggle', { n: inactiveItems.length }))}</span></label>`
+          : '';
+        host.innerHTML=`${inactiveToggleBar}<div class="productivity-grid"><label><span data-i18n="ui.9ac6d364aa41">文件 A</span><select data-compare-before>${options}</select><span data-compare-source-a></span></label><label><span data-i18n="ui.aba8f0d0e319">文件 B</span><select data-compare-after>${options}</select><span data-compare-source-b></span></label></div><div class="compare-action-bar"><label class="productivity-check-row"><input type="checkbox" data-compare-confirm><span><span data-i18n="ui.89708cbd8fc2">我已核对来源，这两份文件属于同一材料</span><small><span data-i18n="ui.f30dcd2ace31">不同月份的报表或不同项目的同名附件，差异通常不代表修订。</span></small></span></label><div class="compare-primary-actions"><button type="button" data-compare-run class="primary-action" disabled><span data-i18n="ui.491269b3ec34">查看文字差异</span></button><button type="button" data-compare-side-preview class="compare-secondary-btn">${esc(previewBtnLabel)}</button></div></div><p class="productivity-hint"><span data-i18n="ui.0b8d69225e8d">仅比较可提取的文字。不会判断哪份有效，也不汇总金额；Excel 不重算公式。</span></p><div data-compare-summary role="status"></div><div class="productivity-diff" data-compare-output hidden></div><details class="productivity-help" data-compare-notes hidden><summary><span data-i18n="ui.bdbace2402dc">查看两份文件的读取范围</span></summary><div></div></details>${quarantineBlock}`;
+        const inactiveToggle=host.querySelector('[data-compare-inactive-toggle]');
+        if (inactiveToggle) inactiveToggle.onchange=()=>{ includeInactive=inactiveToggle.checked; paint(); };
+        const before=host.querySelector('[data-compare-before]'), after=host.querySelector('[data-compare-after]'), confirm=host.querySelector('[data-compare-confirm]'), button=host.querySelector('[data-compare-run]'), sidePreviewBtn=host.querySelector('[data-compare-side-preview]');
+        const current=activeItems.findIndex(item=>attachmentRef(item)===attachmentRef(file));
+        before.value=String(current<0?0:current); after.value=String(before.value==='0'?1:0);
+        let epoch=0, working=false;
+        const update=()=>{++epoch;abortPreview?.();abortPreview=null;confirm.checked=false;host.querySelector('[data-compare-summary]').replaceChildren();host.querySelector('[data-compare-output]').hidden=true;host.querySelector('[data-compare-notes]').hidden=true;msg('');
+          host.querySelector('[data-compare-source-a]').innerHTML=attachmentLinks(activeItems[Number(before.value)],accountId);
+          host.querySelector('[data-compare-source-b]').innerHTML=attachmentLinks(activeItems[Number(after.value)],accountId);
+          button.disabled=true;
+          sidePreviewBtn.disabled=before.value===after.value;
+        };
+        before.onchange=update;after.onchange=update;confirm.onchange=()=>{button.disabled=working || !confirm.checked || before.value===after.value;};update();
+        sidePreviewBtn.onclick=()=>{
+          if (sidePreviewBtn.disabled) return;
+          abortPreview?.();
+          const itemA=activeItems[Number(before.value)], itemB=activeItems[Number(after.value)];
+          const output=host.querySelector('[data-compare-output]');
+          abortPreview=renderAttachmentDiff(output, '', { fileA: itemA, fileB: itemB, accountId, initialView: 'preview' });
+          output.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        };
+        button.onclick=async()=>{
+          if (button.disabled) return;
+          const requestEpoch=epoch; working=true;button.disabled=true;mailaiBindUI(button, "textContent", () => (mailaiText('正在读取并比较…')));button.setAttribute('aria-busy','true');
+          try {
+            const itemA=activeItems[Number(before.value)], itemB=activeItems[Number(after.value)];
+            const payload={items:[itemA,itemB].map(item=>({email_id:item.email_id,index:item.index}))};
+            if (includeInactive) payload.include_inactive=true;
+            const data=await api('/api/productivity/attachments/compare',{accountId,...json(payload)});
+            if (!live(rev) || requestEpoch!==epoch) return;
+            const title=data.identical?mailaiText('两份文件的内容完全相同'):data.text_equal?(data.limited?mailaiText('已读取的部分文字相同，未读取内容尚未核对'):mailaiText('可提取的文字相同，格式和图片尚未核对')):mailaiTemplate`${data.limited?mailaiText('部分文字'):mailaiText('文字')}有差异${data.diff_truncated?mailaiText('（仅显示前 200 行）'):''}`;
+            host.querySelector('[data-compare-summary]').innerHTML=`<div class="attachment-comparison-summary" data-state="${data.identical?'identical':data.limited?'partial':'text'}"><span class="attachment-comparison-kicker">${data.identical?mailaiText('完整文件核对'):mailaiText('文字核对结果')}</span><strong>${esc(title)}</strong><p>${data.identical?mailaiText('文件字节一致，无需重复下载。'):esc(data.scope)}</p></div>`;
+            const output=host.querySelector('[data-compare-output]');
+            abortPreview?.();
+            if (data.diff) {
+              abortPreview=renderAttachmentDiff(output, data.diff, { fileA: itemA, fileB: itemB, accountId, initialView: 'split' });
+            } else {
+              abortPreview=null;
+              output.hidden=true;
+              output.replaceChildren();
+            }
+            const notes=host.querySelector('[data-compare-notes]');notes.hidden=false;notes.querySelector('div').innerHTML=data.notes.map((note,i)=>`<p><strong><span data-i18n="ui.e9b5058c6501">文件 ${i?'B':'A'}</span></strong>：${esc(note)}</p>`).join('');
+            window.mailaiMotion.reveal(host.querySelector('[data-compare-summary]'));
+          } catch(error) {if(live(rev) && requestEpoch===epoch) msg(mailaiText('比较未完成：')+mailaiSystemMessage(error.message),true);}
+          finally {working=false;if(button.isConnected){button.removeAttribute('aria-busy');mailaiBindUI(button, "textContent", () => (mailaiText('查看文字差异')));button.disabled=!confirm.checked || before.value===after.value;}}
+        };
       };
-      before.onchange=update;after.onchange=update;confirm.onchange=()=>{button.disabled=working || !confirm.checked || before.value===after.value;};update();
-      button.onclick=async()=>{
-        if (button.disabled) return;
-        const requestEpoch=epoch; working=true;button.disabled=true;mailaiBindUI(button, "textContent", () => (mailaiText('正在读取并比较…')));button.setAttribute('aria-busy','true');
-        try {
-          const data=await api('/api/productivity/attachments/compare',{accountId,...json({items:[items[Number(before.value)],items[Number(after.value)]].map(item=>({email_id:item.email_id,index:item.index}))})});
-          if (!live(rev) || requestEpoch!==epoch) return;
-          const title=data.identical?mailaiText('两份文件的内容完全相同'):data.text_equal?(data.limited?mailaiText('已读取的部分文字相同，未读取内容尚未核对'):mailaiText('可提取的文字相同，格式和图片尚未核对')):mailaiTemplate`${data.limited?mailaiText('部分文字'):mailaiText('文字')}有差异${data.diff_truncated?mailaiText('（仅显示前 200 行）'):''}`;
-          host.querySelector('[data-compare-summary]').innerHTML=`<div class="attachment-comparison-summary" data-state="${data.identical?'identical':data.limited?'partial':'text'}"><span class="attachment-comparison-kicker">${data.identical?mailaiText('完整文件核对'):mailaiText('文字核对结果')}</span><strong>${esc(title)}</strong><p>${data.identical?mailaiText('文件字节一致，无需重复下载。'):esc(data.scope)}</p></div>`;
-          const output=host.querySelector('[data-compare-output]');output.hidden=!data.diff;
-          output.innerHTML=(data.diff || '').split('\n').filter(line=>!line.startsWith('---')&&!line.startsWith('+++')&&!line.startsWith('@@')).map(line=>`<div class="${line.startsWith('+')?'added':line.startsWith('-')?'removed':'context'}"><small>${line.startsWith('+')?mailaiText('文件 B'):line.startsWith('-')?mailaiText('文件 A'):mailaiText('相同')}</small><span>${esc(line.slice(1))}</span></div>`).join('');
-          const notes=host.querySelector('[data-compare-notes]');notes.hidden=false;notes.querySelector('div').innerHTML=data.notes.map((note,i)=>`<p><strong><span data-i18n="ui.e9b5058c6501">文件 ${i?'B':'A'}</span></strong>：${esc(note)}</p>`).join('');
-          window.mailaiMotion.reveal(host.querySelector('[data-compare-summary]'));
-        } catch(error) {if(live(rev) && requestEpoch===epoch) msg(mailaiText('比较未完成：')+mailaiSystemMessage(error.message),true);}
-        finally {working=false;if(button.isConnected){button.removeAttribute('aria-busy');mailaiBindUI(button, "textContent", () => (mailaiText('查看文字差异')));button.disabled=!confirm.checked || before.value===after.value;}}
-      };
+      paint();
     } catch(error) {if(live(rev)) mailaiBindUI(host, "textContent", () => (mailaiText('同名附件读取失败：')+mailaiSystemMessage(error.message)));}
     finally {finish();}
   }

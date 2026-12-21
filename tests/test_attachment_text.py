@@ -8,7 +8,13 @@ from fastapi import HTTPException
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import db,attachment_text
 from app.account_context import use
-from app.web.routes.productivity import index_attachment,search_attachments,compare_attachments,search_file_contents
+from app.web.routes.productivity import (
+    index_attachment,
+    search_attachments,
+    compare_attachments,
+    search_file_contents,
+    attachment_versions,
+)
 
 
 def main():
@@ -48,10 +54,28 @@ def main():
         (Path(root)/'1.eml').write_bytes(changed.as_bytes())
         assert search_file_contents(ids[0],0,{'query':'130元'})['excerpts']==['合同总金额130元']
         assert not search_file_contents(ids[0],0,{'query':'100元'})['excerpts']
+        with db.conn() as c:
+            c.execute("UPDATE emails SET attachments=? WHERE id IN (?,?)", ('[{"name":"合同.txt","size":20,"content_type":"text/plain"}]', ids[0], ids[1]))
+            c.execute("UPDATE emails SET status='spam' WHERE id=?", (ids[1],))
+        versions = attachment_versions('合同.txt')
+        assert [row['email_id'] for row in versions['items']] == [ids[0]]
+        assert [(row['email_id'], row['status']) for row in versions['excluded']] == [(ids[1], 'spam')]
+        try:
+            compare_attachments({'items':[{'email_id':ids[0],'index':0},{'email_id':ids[1],'index':0}]})
+            assert False
+        except HTTPException as exc:
+            assert exc.status_code == 400
+        inactive_diff = compare_attachments({'items':[{'email_id':ids[0],'index':0},{'email_id':ids[1],'index':0}], 'include_inactive': True})
+        assert not inactive_diff['identical'] and '-合同总金额130元' in inactive_diff['diff'] and '+合同总金额120元' in inactive_diff['diff']
         with db.conn() as c:c.execute("UPDATE emails SET status='quarantine' WHERE id=?",(ids[0],))
         assert search_attachments('100元')['items']==[]
         try:attachment_text.extract_local(ids[0],0);assert False
         except ValueError:pass
+        try:
+            compare_attachments({'items':[{'email_id':ids[0],'index':0},{'email_id':ids[1],'index':0}], 'include_inactive': True})
+            assert False
+        except HTTPException as exc:
+            assert exc.status_code == 400
         with use({'ACCOUNT_ID':'b','DB_PATH':str(Path(root)/'other.db'),'IMAP_USER':'other@example.test'}):
             db.init_db()
             try:

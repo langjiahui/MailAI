@@ -85,8 +85,27 @@ function mailaiI18nValue(node, slot, key, dictionary, original, current) {
   if (!saved || saved.key !== key) return dictionary[key] ?? original;
   return mailaiFormatText(dictionary[key] ?? source, saved.parameters);
 }
+const mailaiTechnicalErrorMap = [
+  [/^(?:failed to fetch|load failed|networkerror\b.*|the internet connection appears to be offline\.?|network request failed)$/i, 'err.network'],
+  [/^(?:internal server error|http 500)$/i, 'err.server'],
+  [/^(?:bad gateway|service unavailable|gateway timeout|http (?:502|503|504))$/i, 'err.unavailable'],
+  [/^(?:too many requests|http 429)$/i, 'err.rateLimit'],
+  [/^(?:not found|http 404)$/i, 'err.notFound'],
+  [/^(?:unauthorized|http 401)$/i, 'err.unauthorized'],
+  [/^(?:forbidden|http 403)$/i, 'err.forbidden'],
+];
 function mailaiSystemMessage(value) {
   const source = String(value ?? '');
+  const trimmed = source.trim();
+  if (trimmed) {
+    for (const [pattern, key] of mailaiTechnicalErrorMap) {
+      if (pattern.test(trimmed)) {
+        const pair = typeof MAILAI_UI_COPY !== 'undefined' ? MAILAI_UI_COPY[key] : null;
+        if (currentI18nLanguage() === I18N_DEFAULT_LANG) return pair?.[0] || trimmed;
+        return mailaiT(key) || pair?.[1] || pair?.[0] || trimmed;
+      }
+    }
+  }
   if (currentI18nLanguage() === I18N_DEFAULT_LANG || !/[\u3400-\u9fff]/.test(source)) return source;
   const exact = mailaiText(source);
   if (exact !== source) return exact;

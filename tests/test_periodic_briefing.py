@@ -269,6 +269,12 @@ def main():
                 stream_events = [json.loads(line) for line in resp_stream.text.strip().splitlines() if line.strip()]
                 assert any(e["type"] == "done" for e in stream_events)
 
+                resp_sources = client.post("/api/digest/sources", json={"ids": [e_proj, e_proj, "bad", -1, 999999]})
+                assert resp_sources.status_code == 200
+                source_items = resp_sources.json()["items"]
+                assert [item["id"] for item in source_items] == [e_proj], source_items
+                assert source_items[0]["subject"] == "宝信运维平台月度汇报定稿通知"
+
                 resp_del = client.delete(f"/api/work/briefings/{bid}")
                 assert resp_del.status_code == 200
                 assert client.get(f"/api/work/briefings/{bid}").status_code == 404

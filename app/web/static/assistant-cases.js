@@ -84,6 +84,7 @@ window.mailaiCases=(()=>{
     });
   }
   let pendingFocus=false,panelFocus=null;
+  const mountedBoxes=new Set();
   function mount(host,owner,token,inPanel=false){
     const box=document.createElement('section');
     box.className='case-center';
@@ -126,7 +127,9 @@ window.mailaiCases=(()=>{
         <div class="case-content">${content||`<p>${esc(t(section==='queue'?'none':'empty'))}</p>`}</div>
         <small>${esc(t('prompt'))}</small><small>${esc(t('scope'))}</small><div role="status" class="case-note"></div>`;
     }
-    async function load(){
+    async function load({silent=false}={}){
+      const scrollHost=silent?box.closest('#task-library,#assistant-messages'):null;
+      const savedScroll=scrollHost?scrollHost.scrollTop:0;
       data=await api(path,{accountId:owner});
       if(!current())return;
       if(token){
@@ -137,8 +140,9 @@ window.mailaiCases=(()=>{
       }
       paint();
       if(card)markPlanRows(card.options?.map(r=>r.id)||[],owner);
-      updateBadge(owner);
-      if(inPanel&&pendingFocus){
+      if(silent&&scrollHost)requestAnimationFrame(()=>{scrollHost.scrollTop=savedScroll;});
+      if(!silent)updateBadge(owner);
+      if(!silent&&inPanel&&pendingFocus){
         pendingFocus=false;
         requestAnimationFrame(()=>{
           const target=box.querySelector('.case-group-urgent')||box;
@@ -147,6 +151,14 @@ window.mailaiCases=(()=>{
         });
       }
     }
+    const instance={
+      box,owner,
+      refreshIfIdle(){
+        if(!current()||busy||card)return;
+        void load({silent:true}).catch(()=>{});
+      },
+    };
+    mountedBoxes.add(instance);
     if(inPanel){
       panelFocus=()=>{
         if(!current())return false;
@@ -211,6 +223,7 @@ window.mailaiCases=(()=>{
             :await post('',{kind:'promise',ids:[Number(key)],decision:'dismiss'});
           if(!current())return;
           mood('reset');section='queue';card=null;await load();
+          window.mailaiTasksChanged?.(owner,{keepView:true});
         }
         else if(['submit','later','dismiss'].includes(k)){
           const args=k==='submit'?payload(box,card):{decision:k};
@@ -291,6 +304,14 @@ window.mailaiCases=(()=>{
       }
     }catch(_){/* The next check recovers after reconnecting. */}
   }
+  function onTasksChanged(owner=activeMailAccount()?.id,{keepView=false}={}){
+    if(!owner||owner!==activeMailAccount()?.id)return;
+    void updateBadge(owner);
+    for(const inst of mountedBoxes){
+      if(!inst.box.isConnected){mountedBoxes.delete(inst);continue;}
+      if(!keepView&&inst.owner===owner)inst.refreshIfIdle();
+    }
+  }
   setInterval(()=>updateBadge(),60000);
-  return {mount,updateBadge};
+  return {mount,updateBadge,onTasksChanged};
 })();

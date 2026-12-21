@@ -98,10 +98,128 @@ html[data-theme][data-reward-theme] body :is(.mail-account-tag,.nav-item .count,
   background:var(--reward-selected)!important; color:var(--reward-accent)!important; border-color:var(--reward-line)!important;
 }
 html[data-theme][data-reward-theme]:is(.integrated-workspace,.desktop-native-window,html) body .topbar #btn-compose,
-html[data-theme][data-reward-theme] body :is(#btn-compose,#btn-compose:hover,#btn-send-mail,#assistant-send,.primary-action,.nav-compose,.contact-editor-card .primary-action,.contact-picker-footer .primary-action) {
+html[data-theme][data-reward-theme] body :is(#btn-compose,#btn-compose:hover,#btn-send-mail,#assistant-send,.primary-action,.nav-compose,.contact-editor-card .primary-action,.contact-picker-footer .primary-action,.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply,.productivity-resume-compose,.follow-board [data-follow=chase],.follow-card [data-action-confirm],.assistant-head .case-badge) {
   background:var(--reward-accent)!important; color:var(--reward-on-accent)!important; border-color:var(--reward-accent)!important; box-shadow:none!important;
 }
+html[data-theme][data-reward-theme] body :is(.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply):hover:not(:disabled) {
+  background:color-mix(in srgb,var(--reward-accent) 92%,var(--reward-on-accent))!important;
+}
+html[data-theme][data-reward-theme] body .recipient-book-button {
+  color:var(--reward-muted)!important; background:transparent!important;
+}
+html[data-theme][data-reward-theme] body .recipient-book-button:is(:hover,:focus-visible) {
+  color:var(--reward-accent)!important; background:var(--reward-selected)!important;
+}
+html[data-theme][data-reward-theme] body .compose-ai-kicker,
+html[data-theme][data-reward-theme] body .compose-ai-preview-head b {
+  color:var(--reward-accent)!important;
+}
+html[data-theme][data-reward-theme] body .compose-ai-panel-head {
+  background:var(--reward-surface)!important; border-color:var(--reward-line)!important; box-shadow:none!important;
+}
+html[data-theme][data-reward-theme] body :is(.compose-ai-panel-head b,.compose-ai-request>span,.compose-ai-controls label>span,.compose-ai-context-title b) {
+  color:var(--reward-ink)!important;
+}
+html[data-theme][data-reward-theme] body :is(.compose-ai-panel-head small,.compose-ai-context-title span,.compose-ai-privacy,.compose-ai-preview-head small) {
+  color:var(--reward-muted)!important;
+}
+html[data-theme][data-reward-theme] body .compose-ai-context-options span {
+  border-color:var(--reward-line)!important; color:var(--reward-ink)!important; background:var(--reward-soft)!important; box-shadow:none!important;
+}
+html[data-theme][data-reward-theme] body .compose-ai-context-options input:checked:not(:disabled)+span {
+  border-color:color-mix(in srgb,var(--reward-accent) 36%,var(--reward-line))!important;
+  color:var(--reward-accent)!important; background:var(--reward-selected)!important; box-shadow:none!important;
+}
+html[data-theme][data-reward-theme] body .compose-ai-context-options input:not(:disabled):focus-visible+span {
+  outline:2px solid var(--reward-accent)!important; outline-offset:2px;
+}
+html[data-theme][data-reward-theme] body .compose-ai-context-options label:not(.unavailable):hover span {
+  border-color:var(--reward-accent)!important;
+}
+html[data-theme][data-reward-theme] body .compose-ai-context-options label.unavailable span {
+  color:var(--reward-muted)!important; border-color:var(--reward-line)!important; background:var(--reward-soft)!important; opacity:.78;
+}
+html[data-theme][data-reward-theme] body .compose-ai-quick-actions button,
+html[data-theme][data-reward-theme] body .compose-ai-preview-actions button:not(.compose-ai-apply) {
+  color:var(--reward-ink)!important; border-color:var(--reward-line)!important; background:var(--reward-soft)!important;
+}
+html[data-theme][data-reward-theme] body :is(.compose-ai-quick-actions button,.compose-ai-preview-actions button:not(.compose-ai-apply)):is(:hover,:focus-visible) {
+  color:var(--reward-accent)!important; border-color:var(--reward-accent)!important; background:var(--reward-selected)!important;
+}
+html[data-theme][data-reward-theme] body .compose-ai-preview {
+  background:var(--reward-soft)!important; border-color:var(--reward-line)!important;
+}
+html[data-theme][data-reward-theme] body .compose-ai-output {
+  background:var(--reward-surface)!important; color:var(--reward-ink)!important;
+}
+html[data-theme][data-reward-theme] body .productivity-recipient-list button:not(.external) {
+  border-color:var(--reward-line)!important; background:var(--reward-selected)!important; color:var(--reward-accent)!important;
+}
 html[data-theme][data-reward-theme] body .compose-send-button { background:var(--reward-accent)!important; color:var(--reward-on-accent)!important; }
+html[data-theme][data-reward-theme] body :is(.contact-new-button,#todo-complete-selected:not(:disabled),#system-view .app-update-actions .action-primary,.onboarding-submit,.start-actions .action-primary,.action-primary,.allowlist-icon) {
+  background:var(--reward-accent)!important; color:var(--reward-on-accent)!important; border-color:var(--reward-accent)!important; box-shadow:none!important;
+}
+html[data-theme][data-reward-theme] body :is(.contact-center-avatar,.contact-avatar,.contact-empty>span:first-child:not([data-i18n]),.saved-accounts-head>span,.saved-account-state.current,.thread-avatar,.sidebar-account-avatar,.mail-sender-avatar) {
+  background:var(--reward-selected)!important; color:var(--reward-accent)!important; border-color:var(--reward-line)!important;
+}
+html[data-theme][data-reward-theme] body .contact-center-filters { background:var(--reward-soft)!important; }
+html[data-theme][data-reward-theme] body .contact-center-filters button { color:var(--reward-muted)!important; }
+html[data-theme][data-reward-theme] body .contact-center-filters button.active {
+  color:var(--reward-accent)!important; background:var(--reward-surface)!important; border-color:var(--reward-line)!important; box-shadow:none!important;
+}
+html[data-theme][data-reward-theme] body .contact-frequency b { color:var(--reward-ink)!important; }
+html[data-theme][data-reward-theme] body .contact-correspondence-trigger:is(:hover,:focus-visible) {
+  background:var(--reward-selected)!important; border-color:var(--reward-line)!important; outline-color:var(--reward-accent)!important;
+}
+html[data-theme][data-reward-theme] body .contact-correspondence-trigger:is(:hover,:focus-visible) :is(b,small) { color:var(--reward-accent)!important; }
+html[data-theme][data-reward-theme] body .contact-row-actions button:not(.danger) {
+  color:var(--reward-ink)!important; border-color:var(--reward-line)!important; background:var(--reward-surface)!important;
+}
+html[data-theme][data-reward-theme] body .contact-row-actions button:not(.danger):is(:hover,:focus-visible) {
+  color:var(--reward-accent)!important; border-color:var(--reward-accent)!important; background:var(--reward-selected)!important;
+}
+html[data-theme][data-reward-theme] body .contact-pick-check span { border-color:var(--reward-line)!important; }
+html[data-theme][data-reward-theme] body .contact-center-item.selected .contact-pick-check span {
+  border-color:var(--reward-accent)!important; background:var(--reward-accent)!important; color:var(--reward-on-accent)!important;
+}
+html[data-theme][data-reward-theme] body :is(.attachment-source i,.backup-item a,.security-flyout-result h4,.compose-edge-tools .compose-ai-main.compose-perch,.compose-edge-tools .compose-perch-art,.compose-edge-tools .perch-paw) {
+  color:var(--reward-accent)!important;
+}
+html[data-theme][data-reward-theme] body .attachment-download-action {
+  border-color:var(--reward-line)!important; background:var(--reward-soft)!important; color:var(--reward-ink)!important;
+}
+html[data-theme][data-reward-theme] body .attachment-card:hover .attachment-download-action,
+html[data-theme][data-reward-theme] body .attachment-download-action:is(:hover,:focus-visible) {
+  color:var(--reward-on-accent)!important; border-color:var(--reward-accent)!important; background:var(--reward-accent)!important;
+}
+html[data-theme][data-reward-theme] body .attachment-facts small:not(.attachment-status-pill) {
+  color:var(--reward-muted)!important; background:var(--reward-soft)!important;
+}
+html[data-theme][data-reward-theme] body .attachment-type-filters button.active {
+  color:var(--reward-accent)!important; border-color:var(--reward-accent)!important; background:var(--reward-selected)!important;
+}
+html[data-theme][data-reward-theme] body .todo-status-action {
+  color:var(--reward-accent)!important; border-color:var(--reward-line)!important; background:var(--reward-selected)!important;
+}
+html[data-theme][data-reward-theme] body .todo-status-action:is(:hover,:focus-visible) {
+  color:var(--reward-on-accent)!important; border-color:var(--reward-accent)!important; background:var(--reward-accent)!important;
+}
+html[data-theme][data-reward-theme] body .todo-select span { border-color:var(--reward-line)!important; background:var(--reward-surface)!important; }
+html[data-theme][data-reward-theme] body .todo-select input:checked + span {
+  border-color:var(--reward-accent)!important; background:var(--reward-accent)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--reward-accent) 16%,transparent)!important;
+}
+html[data-theme][data-reward-theme] body .todo-select input:checked + span::after { border-color:var(--reward-on-accent)!important; }
+html[data-theme][data-reward-theme] body .todo-source { color:var(--reward-muted)!important; }
+html[data-theme][data-reward-theme] body .todo-source:is(:hover,:focus-visible) { color:var(--reward-accent)!important; }
+html[data-theme][data-reward-theme] body :is(.todo-center-tools #todo-count,.todo-select-all,.server-folder-group .nav-title button) {
+  color:var(--reward-ink)!important; background:var(--reward-soft)!important;
+}
+html[data-theme][data-reward-theme] body .todo-batch-actions button:not(#todo-complete-selected):not(#todo-complete-all) {
+  color:var(--reward-ink)!important; border-color:var(--reward-line)!important; background:var(--reward-surface)!important;
+}
+html[data-theme][data-reward-theme] body .nav-item .icon { color:inherit; }
+html[data-theme][data-reward-theme] body .nav-item.active .icon { color:var(--reward-accent)!important; }
 html[data-theme][data-reward-theme] body .feedback-reasons button.selected > span:first-child {
   background:var(--reward-accent)!important; color:var(--reward-on-accent)!important; border-color:var(--reward-accent)!important;
 }

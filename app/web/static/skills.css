@@ -19,7 +19,7 @@
 #assistant-messages .skill-report .skill-export button{margin:0;padding:4px 9px;font-size:12px}
 #assistant-messages .skill-report .skill-export small{margin-right:4px}
 #assistant-messages .skill-report .skill-table button.skill-source-pill{padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--desk-accent) 10%,transparent);color:var(--desk-accent);font-size:11px;font-weight:600;border:0;white-space:nowrap}
-#assistant-messages .skill-report .skill-table button.skill-source-pill:hover{background:color-mix(in srgb,var(--desk-accent) 18%,transparent);text-decoration:none}
+#assistant-messages .skill-report .skill-table button.skill-source-pill:is(:hover,:focus-visible){background:color-mix(in srgb,var(--desk-accent) 18%,transparent);text-decoration:none}
 #skill-library .skill-cap-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 #skill-library .skill-cap-tag{font-style:normal;font-size:10.5px;line-height:1.35;padding:1px 6px;border-radius:999px;background:var(--desk-muted-surface);color:var(--desk-muted);border:1px solid var(--desk-line)}
 #skill-library .skill-cap-tag.is-local{background:color-mix(in srgb,var(--desk-accent) 10%,transparent);color:var(--desk-accent);border-color:transparent;font-weight:550}
@@ -28,9 +28,14 @@
 #assistant-messages .skill-table :is(th,td){min-width:6em;text-align:left;padding:6px;border-bottom:1px solid var(--desk-line)}
 #assistant-messages .skill-table th{position:sticky;top:0;background:var(--desk-surface)}
 #skill-library :is(button,.skill-info){font:inherit;font-size:13px;line-height:1.5;color:var(--desk-ink);border:0;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;cursor:pointer;background:transparent;min-width:0;max-width:100%;overflow-wrap:anywhere}
-#skill-library button:hover{background:var(--desk-hover)}
+#skill-library button:is(:hover,:focus-visible){background:var(--desk-hover)}
 #skill-library button.skill-primary{background:var(--desk-accent);color:var(--reward-on-accent,var(--desk-surface));font-weight:550}
-#skill-library button.skill-primary:hover{filter:brightness(1.07)}
+#skill-library button.skill-primary:is(:hover,:focus-visible){filter:brightness(1.07)}
+#skill-library :is(button,summary,a,input):focus-visible,
+#skill-options button:focus-visible,
+#skill-selection button:focus-visible,
+#assistant-skill-trigger:focus-visible,
+#assistant-messages :is(.skill-chat button,.skill-file-btn,.skill-source-pill):focus-visible{outline:2px solid var(--desk-accent);outline-offset:2px}
 #skill-library .skill-more{position:relative;flex:none}
 #skill-library [data-skill=menu]{width:32px;height:36px;padding:0;color:var(--desk-muted)}
 #skill-library [data-skill=menu] svg{width:19px;height:19px;stroke-width:3.5}
@@ -46,7 +51,7 @@
 #skill-library .skill-curated>p{font-size:13px;color:var(--desk-muted);margin:5px 0 12px}
 #skill-library .skill-get,#skill-library .skill-installed{flex:none;font-weight:550;border-radius:18px;padding:6px 15px}
 #skill-library .skill-get{background:color-mix(in srgb,var(--desk-accent) 11%,transparent);color:var(--desk-accent)}
-#skill-library .skill-get:hover{background:var(--desk-accent);color:var(--reward-on-accent,var(--desk-surface))}
+#skill-library .skill-get:is(:hover,:focus-visible){background:var(--desk-accent);color:var(--reward-on-accent,var(--desk-surface))}
 #skill-library .skill-installed{padding-inline:6px;color:var(--desk-muted)}
 #skill-library .skill-tile.skill-action-item-extractor{color:color-mix(in srgb,#5583d9 75%,var(--desk-ink))}
 #skill-library .skill-tile.skill-email-analytics{color:color-mix(in srgb,#bb8526 72%,var(--desk-ink))}
@@ -61,7 +66,7 @@
 #skill-library .skill-row{gap:10px}
 #skill-library .skill-row+.skill-row{border-top:1px solid var(--desk-line)}
 #skill-library button.skill-info{justify-content:flex-start;gap:12px;padding:16px 0;flex:1;font-size:14px;text-align:left}
-#skill-library button.skill-info:hover{background:none;color:var(--desk-accent)}
+#skill-library button.skill-info:is(:hover,:focus-visible){background:none;color:var(--desk-accent)}
 #skill-library .skill-info span:nth-child(2){min-width:0}
 #skill-library .skill-info b,#skill-library .skill-info small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #skill-library .skill-info b{font-weight:600}
@@ -112,7 +117,7 @@ html[data-reward-theme="theme_monochrome"] #skill-library .skill-tile{color:var(
 #skill-library article>div{flex:1;min-width:145px}
 #skill-library footer{flex-wrap:wrap;margin:16px 0 12px;gap:6px}
 #skill-library footer button:not(.skill-primary),#skill-library article button{background:var(--desk-muted-surface)}
-#skill-library footer button:not(.skill-primary):hover,#skill-library article button:hover{background:var(--desk-hover)}
+#skill-library footer button:not(.skill-primary):is(:hover,:focus-visible),#skill-library article button:is(:hover,:focus-visible){background:var(--desk-hover)}
 #skill-library [data-skill=remove],#skill-library [data-skill=forget]{color:color-mix(in srgb,#e05851 70%,var(--desk-ink));margin-left:auto}
 #skill-library [role=alert]{
  display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;padding:11px 13px;
@@ -131,7 +136,7 @@ html[data-reward-theme="theme_monochrome"] #skill-library .skill-tile{color:var(
  flex:none;width:24px;height:24px;padding:0;margin:-2px -4px 0 0;border:0;border-radius:999px;
  background:transparent;color:var(--desk-muted);font-size:15px;line-height:1;cursor:pointer;
 }
-#skill-library .skill-alert-close:hover{background:color-mix(in srgb,var(--desk-ink) 8%,transparent);color:var(--desk-ink)}
+#skill-library .skill-alert-close:is(:hover,:focus-visible){background:color-mix(in srgb,var(--desk-ink) 8%,transparent);color:var(--desk-ink)}
 html[data-theme="dark"] #skill-library .skill-alert-icon{background:color-mix(in srgb,#fbbf24 18%,transparent);color:#fbbf24}
 #skill-library[aria-busy]{cursor:progress}
 #skill-library[aria-busy] .skill-body{pointer-events:none}
@@ -142,11 +147,11 @@ html[data-theme="dark"] #skill-library .skill-alert-icon{background:color-mix(in
 #skill-options button,#skill-selection button{display:flex;align-items:center;gap:10px;border:none;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;background:none;color:var(--desk-ink);overflow-wrap:anywhere}
 #skill-options button{justify-content:space-between;text-align:left;padding:9px;width:100%}
 #skill-options small{font-size:11px;max-width:45%;color:var(--desk-muted)}
-#skill-options button:is(:hover,[aria-selected=true]),#skill-selection button{background:var(--desk-hover);color:var(--desk-accent)}
+#skill-options button:is(:hover,:focus-visible,[aria-selected=true]),#skill-selection button{background:var(--desk-hover);color:var(--desk-accent)}
 #skill-selection button{padding:5px 9px;max-width:100%;font-size:12px;margin:4px}
 #assistant-skill-trigger{background:transparent;border:0;font-size:12px;display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:7px;color:var(--desk-muted);cursor:pointer;flex:none}
 #assistant-skill-trigger span:first-child{font-family:monospace}
-#assistant-skill-trigger:is(:hover,[aria-expanded=true]){background:var(--desk-hover);color:var(--desk-accent)}
+#assistant-skill-trigger:is(:hover,:focus-visible,[aria-expanded=true]){background:var(--desk-hover);color:var(--desk-accent)}
 #skill-selection button.is-stale{text-decoration:line-through}
 #skill-selection button span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #skill-library details {margin:12px 0;border-top:1px solid var(--desk-line);padding-top:12px}
@@ -167,7 +172,7 @@ html[data-theme="dark"] #skill-library .skill-alert-icon{background:color-mix(in
 #assistant-messages .skill-chat label {display:block;margin:8px 0}
 #assistant-messages .skill-chat input:not([type=checkbox]) {display:block;max-width:100%;font:inherit;color:inherit}
 #assistant-messages .skill-chat button {font:inherit;font-weight:550;cursor:pointer;border-radius:8px;padding:6px 12px;border:1px solid var(--desk-line);color:var(--desk-accent);background:var(--desk-surface)}
-#assistant-messages .skill-chat button:hover {background:var(--desk-hover)}
+#assistant-messages .skill-chat button:is(:hover,:focus-visible) {background:var(--desk-hover)}
 #assistant-messages .skill-chat button.skill-primary {color:var(--reward-on-accent,var(--desk-surface));background:var(--desk-accent);border-color:transparent}
 #skill-library .skill-script-trust {margin:12px 0;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--amber-tint,#f59e0b) 9%,var(--desk-surface));display:grid;gap:8px}
 html[data-theme="dark"] #skill-library .skill-script-trust {background:color-mix(in srgb,#fbbf24 11%,var(--desk-surface))}
@@ -182,7 +187,7 @@ html[data-theme="dark"] #skill-library .skill-script-trust {background:color-mix
 #assistant-messages .skill-files-card > small {font-size:11.5px;color:var(--desk-muted)}
 #assistant-messages .skill-file-list {display:flex;flex-wrap:wrap;gap:8px}
 #assistant-messages .skill-file-btn {display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:9px;border:1px solid color-mix(in srgb,var(--desk-accent) 22%,transparent);background:color-mix(in srgb,var(--desk-accent) 7%,var(--desk-surface));color:var(--desk-ink);font-size:12.5px;cursor:pointer;transition:background .15s ease,transform .12s ease}
-#assistant-messages .skill-file-btn:hover {background:color-mix(in srgb,var(--desk-accent) 14%,var(--desk-surface))}
+#assistant-messages .skill-file-btn:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--desk-accent) 14%,var(--desk-surface))}
 #assistant-messages .skill-file-btn:active {transform:scale(.98)}
 #assistant-messages .skill-file-btn small {font-size:11px;color:var(--desk-muted)}
 #skill-library .skill-curated + .skill-curated {margin-top:20px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--desk-ink) 8%,transparent)}

@@ -58,6 +58,216 @@
       .trim();
   }
 
+  const DIGEST_MAIL_SVG = '<svg width="11" height="11" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5h13v9h-13zM4 6l6 5 6-5"/></svg>';
+  const sourceMetaCache = new Map();
+  let sourcePopover = null;
+  let sourcePopoverAnchor = null;
+  let sourcePopoverPinned = false;
+  let sourcePopoverHideTimer = null;
+  let sourcePopoverReq = 0;
+
+  function ensureSourcePopover() {
+    if (sourcePopover && sourcePopover.isConnected) return sourcePopover;
+    sourcePopover = document.createElement('div');
+    sourcePopover.id = 'digest-source-popover';
+    sourcePopover.className = 'digest-source-popover';
+    sourcePopover.setAttribute('role', 'region');
+    sourcePopover.hidden = true;
+    sourcePopover.addEventListener('pointerenter', () => clearTimeout(sourcePopoverHideTimer));
+    sourcePopover.addEventListener('pointerleave', () => { if (!sourcePopoverPinned) scheduleHideSourcePopover(); });
+    sourcePopover.addEventListener('click', event => {
+      const row = event.target.closest('.digest-source-row');
+      if (!row) return;
+      event.preventDefault();
+      const id = parseInt(row.dataset.emailId, 10);
+      hideSourcePopover();
+      if (id && typeof openDigestEmailDrawer === 'function') openDigestEmailDrawer(id);
+    });
+    modal.appendChild(sourcePopover);
+    return sourcePopover;
+  }
+
+  function hideSourcePopover() {
+    clearTimeout(sourcePopoverHideTimer);
+    if (sourcePopoverAnchor && sourcePopoverAnchor.classList.contains('digest-source-toggle')) {
+      sourcePopoverAnchor.setAttribute('aria-expanded', 'false');
+    }
+    sourcePopoverAnchor = null;
+    sourcePopoverPinned = false;
+    if (sourcePopover) sourcePopover.hidden = true;
+  }
+
+  function scheduleHideSourcePopover() {
+    clearTimeout(sourcePopoverHideTimer);
+    sourcePopoverHideTimer = setTimeout(() => {
+      if (!sourcePopoverPinned) hideSourcePopover();
+    }, 180);
+  }
+
+  function positionSourcePopover(anchor) {
+    if (!sourcePopover || !anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const popW = Math.min(440, window.innerWidth - 24);
+    sourcePopover.style.width = `${popW}px`;
+    const popH = sourcePopover.offsetHeight || 160;
+    let left = rect.left + rect.width / 2 - popW / 2;
+    left = Math.max(12, Math.min(left, window.innerWidth - popW - 12));
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const top = spaceBelow >= Math.min(popH, 160) || spaceBelow >= rect.top
+      ? rect.bottom + 6
+      : Math.max(12, rect.top - popH - 6);
+    sourcePopover.style.left = `${Math.round(left)}px`;
+    sourcePopover.style.top = `${Math.round(top)}px`;
+  }
+
+  function replaceDigestCitations(html) {
+    const sourceTitle = esc(mailaiText('查看来源邮件'));
+    return String(html || '').replace(
+      /\[email_id:\d+\](?:[ \t,，、]*\[email_id:\d+\])*/g,
+      match => {
+        const ids = [];
+        const seen = new Set();
+        for (const m of match.matchAll(/\[email_id:(\d+)\]/g)) {
+          if (!seen.has(m[1])) { seen.add(m[1]); ids.push(m[1]); }
+        }
+        if (ids.length <= 1) {
+          const id = ids[0] || '';
+          return `<a class="digest-email-link digest-source-chip" data-email-id="${id}" data-email-ids="${id}" href="#" aria-label="${sourceTitle}">${DIGEST_MAIL_SVG}</a>`;
+        }
+        const label = (mailaiT('digest.sourceCount') || '{n} 封来源').replace('{n}', ids.length);
+        return `<button type="button" class="digest-source-toggle digest-source-chip" data-email-ids="${ids.join(',')}" aria-expanded="false" aria-label="${esc(label)}">${DIGEST_MAIL_SVG}<span>${ids.length}</span></button>`;
+      }
+    );
+  }
+
+  function formatDigestSourceDate(raw) {
+    const s = String(raw || '');
+    if (!s) return '';
+    if (typeof fmtDate === 'function') {
+      try { return fmtDate(s); } catch (_) {}
+    }
+    return s.slice(5, 10);
+  }
+
+  async function showDigestSourcePopover(anchor, accountId, { pin = false } = {}) {
+    if (!anchor) return;
+    clearTimeout(sourcePopoverHideTimer);
+    const pop = ensureSourcePopover();
+    const ids = String(anchor.dataset.emailIds || anchor.dataset.emailId || '').split(',').map(v => parseInt(v, 10)).filter(n => n > 0);
+    if (!ids.length) return;
+    if (sourcePopoverAnchor && sourcePopoverAnchor !== anchor && sourcePopoverAnchor.classList.contains('digest-source-toggle')) {
+      sourcePopoverAnchor.setAttribute('aria-expanded', 'false');
+    }
+    sourcePopoverAnchor = anchor;
+    if (pin) sourcePopoverPinned = true;
+    if (anchor.classList.contains('digest-source-toggle')) {
+      anchor.setAttribute('aria-expanded', 'true');
+    }
+    const acct = accountId || (typeof activeMailAccount === 'function' ? activeMailAccount()?.id : '') || '';
+    const activeId = typeof activeMailAccount === 'function' ? activeMailAccount()?.id : '';
+    const byId = new Map();
+    for (const id of ids) {
+      const cached = sourceMetaCache.get(`${acct}:${id}`);
+      if (cached) byId.set(id, cached);
+    }
+    if ((!acct || acct === activeId) && typeof allEmails !== 'undefined' && Array.isArray(allEmails)) {
+      for (const item of allEmails) {
+        if (item && item.id && ids.includes(Number(item.id)) && !byId.has(Number(item.id))) {
+          byId.set(Number(item.id), item);
+          sourceMetaCache.set(`${acct}:${item.id}`, item);
+        }
+      }
+    }
+    const missing = ids.filter(id => !byId.has(id));
+    const req = ++sourcePopoverReq;
+    const renderRows = () => {
+      const noSubject = mailaiText('（无主题）');
+      const headerLabel = ids.length > 1
+        ? (mailaiT('digest.sourceCount') || '{n} 封来源').replace('{n}', ids.length)
+        : mailaiText('查看来源邮件');
+      pop.setAttribute('aria-label', headerLabel);
+      pop.innerHTML = `<div class="digest-source-pop-head"><span>${esc(headerLabel)}</span></div><div class="digest-source-pop-rows">${ids.map(id => {
+        const item = byId.get(id);
+        const sender = item ? String(item.from_name || item.from_addr || '').trim() : `#${id}`;
+        const subject = item ? String(item.subject || noSubject).trim() : mailaiText('查看来源邮件');
+        const dateText = item ? formatDigestSourceDate(item.date) : '';
+        return `<button type="button" class="digest-source-row" data-email-id="${id}" title="${esc(subject)}"><span class="digest-source-sender">${esc(sender)}</span><span class="digest-source-subject">${esc(subject)}</span>${dateText ? `<span class="digest-source-date">${esc(dateText)}</span>` : ''}</button>`;
+      }).join('')}</div>`;
+      pop.hidden = false;
+      positionSourcePopover(anchor);
+    };
+    if (!missing.length) {
+      renderRows();
+      return;
+    }
+    pop.innerHTML = `<span class="digest-source-loading">${esc(mailaiT('digest.sourceLoading') || '正在加载来源邮件…')}</span>`;
+    pop.hidden = false;
+    positionSourcePopover(anchor);
+    try {
+      const res = await api('/api/digest/sources', {
+        method: 'POST',
+        accountId: acct || undefined,
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ids: missing}),
+      });
+      for (const item of res?.items || []) {
+        if (item && item.id) {
+          byId.set(Number(item.id), item);
+          sourceMetaCache.set(`${acct}:${item.id}`, item);
+        }
+      }
+    } catch (_) {}
+    if (req !== sourcePopoverReq || sourcePopoverAnchor !== anchor || pop.hidden) return;
+    renderRows();
+  }
+
+  function toggleDigestSourceGroup(button, accountId) {
+    if (sourcePopoverAnchor === button && sourcePopoverPinned && sourcePopover && !sourcePopover.hidden) {
+      hideSourcePopover();
+      return;
+    }
+    void showDigestSourcePopover(button, accountId, { pin: true });
+  }
+
+  for (const container of [digestBody, previewEl]) {
+    const getAcct = () => container === digestBody ? (typeof _digestAccountId !== 'undefined' ? _digestAccountId : accountId()) : accountId();
+    container.addEventListener('pointerover', event => {
+      const chip = event.target.closest('.digest-source-chip');
+      if (!chip || (sourcePopoverPinned && sourcePopoverAnchor && sourcePopoverAnchor !== chip)) return;
+      if (chip !== sourcePopoverAnchor || !sourcePopover || sourcePopover.hidden) {
+        void showDigestSourcePopover(chip, getAcct(), { pin: false });
+      } else {
+        clearTimeout(sourcePopoverHideTimer);
+      }
+    });
+    container.addEventListener('pointerout', event => {
+      const chip = event.target.closest('.digest-source-chip');
+      if (!chip || chip.contains(event.relatedTarget)) return;
+      if (!sourcePopoverPinned) scheduleHideSourcePopover();
+    });
+    container.addEventListener('scroll', () => { if (!sourcePopover?.hidden) hideSourcePopover(); }, { passive: true });
+  }
+  document.addEventListener('click', event => {
+    if (!sourcePopover || sourcePopover.hidden) return;
+    if (event.target.closest('#digest-source-popover, .digest-source-toggle')) return;
+    hideSourcePopover();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && sourcePopover && !sourcePopover.hidden) {
+      const returnFocusTo = (sourcePopoverPinned || sourcePopover.contains(document.activeElement)) ? sourcePopoverAnchor : null;
+      hideSourcePopover();
+      if (returnFocusTo && returnFocusTo.isConnected) returnFocusTo.focus({ preventScroll: true });
+    }
+  });
+
+  window.addEventListener('mailai-tasks-changed', event => {
+    if (modal.classList.contains('hidden') || activeTab !== 'periodic' || activeStreamController || dirty) return;
+    if (event.detail?.accountId && event.detail.accountId !== accountId()) return;
+    void refreshPreviewAndHistory({ keepDraft: true });
+  });
+
+  window.mailaiDigestSources = {replace: replaceDigestCitations, toggle: toggleDigestSourceGroup, hide: hideSourcePopover};
+
   function renderBriefingInline(text, { interactive = true } = {}) {
     let html = esc(String(text || ''));
     html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -67,14 +277,8 @@
       `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
     if (interactive) {
-      const sourceTitle = esc(mailaiText('查看来源邮件'));
-      const sourceText = esc(mailaiText('查看来源'));
       const overdueIcon = '<span class="digest-status-icon warn"><svg viewBox="0 0 20 20"><path d="M10 3 17 16H3L10 3ZM10 8v3M10 14h.01"/></svg></span>';
-      html = html
-        .replace(
-          /\[email_id:(\d+)\]/g,
-          `<a class="digest-email-link" data-email-id="$1" href="#" title="${sourceTitle}"><svg viewBox="0 0 20 20"><path d="M3.5 5.5h13v9h-13zM4 6l6 5 6-5"/></svg><span>${sourceText}</span></a>`
-        )
+      html = replaceDigestCitations(html)
         .replace(/\[\s*⚠️?\s*过期\s*\]/g, `${overdueIcon}${esc(mailaiText('过期'))}`)
         .replace(/⚠️?/g, overdueIcon);
     }
@@ -751,6 +955,8 @@
   composeBtn.addEventListener('click', turnIntoComposeDraft);
 
   previewEl.addEventListener('click', event => {
+    const toggle = event.target.closest('.digest-source-toggle');
+    if (toggle) { toggleDigestSourceGroup(toggle, accountId()); return; }
     const link = event.target.closest('.digest-email-link');
     if (!link) return;
     event.preventDefault();

@@ -128,13 +128,21 @@
   window.showSecretarySkills = destination => setView('skills',destination);
   window.showSecretaryOutcomes = () => setView('outcomes');
   window.showSecretaryChat = () => setView('chat');
+  const hasInteractiveLock = () => Boolean(content.querySelector('.sec-act-more[open], input:focus, textarea:focus, select:focus'));
   document.addEventListener('mailai:action-settled',event=>{
-    if (view==='briefing' && event.detail.account===activeMailAccount()?.id && !content.contains(document.activeElement)) load();
+    if (view==='briefing' && event.detail.account===activeMailAccount()?.id && !hasInteractiveLock()) load({silent:true});
   });
+  window.refreshSecretaryTasks = (targetAccount = activeMailAccount()?.id, { keepView = false } = {}) => {
+    if (!targetAccount || targetAccount !== activeMailAccount()?.id) return;
+    window.mailaiRefreshHarnessHud?.(true);
+    window.mailaiCases?.onTasksChanged?.(targetAccount, { keepView });
+    if (!keepView && view === 'briefing' && !hasInteractiveLock()) load({ silent: true });
+  };
   window.refreshSecretaryAccount = () => {
     window.mailaiRuns?.render();
     resetNavScroll();
     window.mailaiRefreshHarnessHud?.(true);
+    window.mailaiCases?.updateBadge?.();
     window.mailaiWatches?.reset();
     window.mailaiWatches?.resetPanel?.();
     window.mailaiSkillPicker?.dismiss();
@@ -145,20 +153,27 @@
     if (view === 'skills') window.mailaiSkills?.show();
     if (view === 'outcomes') window.mailaiOutcomes.show();
   };
-  async function load() {
+  async function load({ silent = false } = {}) {
     const ticket = ++revision;
+    const prevAccount = accountId;
     accountId = activeMailAccount()?.id || '';
     const requestedAccount = accountId;
+    const keepRendered = silent && Boolean(data) && prevAccount === requestedAccount;
+    const scrollHost = document.getElementById('secretary-briefing');
+    const savedScroll = keepRendered && scrollHost ? scrollHost.scrollTop : 0;
     focus = localStorage.getItem(focusKey()) === 'decision' ? 'decision' : 'execution';
     panel.querySelectorAll('[data-secretary-focus]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.secretaryFocus === focus)));
-    content.innerHTML = "<p class=\"secretary-empty\" role=\"status\"><span data-i18n=\"ui.9cc8049b2cb3\">正在整理本地邮件与待办…</span></p>";
-    data = null;
+    if (!keepRendered) {
+      content.innerHTML = "<p class=\"secretary-empty\" role=\"status\"><span data-i18n=\"ui.9cc8049b2cb3\">正在整理本地邮件与待办…</span></p>";
+      data = null;
+    }
     try {
       const result = await api('/api/assistant/briefing?focus=' + focus, {accountId:requestedAccount});
       if (ticket !== revision || !current()) return;
       data = result; render();
+      if (keepRendered && scrollHost) requestAnimationFrame(() => { scrollHost.scrollTop = savedScroll; });
     } catch (_) {
-      if (ticket === revision && current()) content.innerHTML = "<p class=\"secretary-empty\"><span data-i18n=\"ui.b5318f283100\">暂时无法加载简报，请点击刷新重试。邮件与待办没有改动。</span></p>";
+      if (ticket === revision && current() && !keepRendered) content.innerHTML = "<p class=\"secretary-empty\"><span data-i18n=\"ui.b5318f283100\">暂时无法加载简报，请点击刷新重试。邮件与待办没有改动。</span></p>";
     }
   }
   const quickSkills = [
@@ -244,7 +259,7 @@
         }).join('')}</div>
       </details>`;
     };
-    const emptyStrip = emptyGroups.length ? `<div class="secretary-empty-strip"><small>${esc(mailaiText('以下分组当前暂无待处理项'))}</small>${emptyGroups.map(g => `<span class="secretary-empty-pill">${esc(g.title)} <em>0</em></span>`).join('')}<button type="button" data-secretary-todos>${esc(mailaiText('查看全部待办'))}</button></div>` : '';
+    const emptyStrip = emptyGroups.length ? `<div class="secretary-empty-strip"><small>${esc(mailaiText('以下分组当前暂无待处理项'))}</small>${emptyGroups.map(g => `<span class="secretary-empty-pill">${esc(g.title)} <em>0</em></span>`).join('')}<button type="button" data-secretary-todos>${esc(mailaiText('查看全部待办'))}</button><button type="button" data-watch-open="tasks">${esc(mailaiText('全部任务'))}</button></div>` : '';
     content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 近 7 天已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p></header>` + (uniqueNext.length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${uniqueNext.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + activeGroups.map(renderGroup).join('') + emptyStrip + (window.mailaiWatches?.summary(data.watches) || '') + skillsHtml + `<details class="secretary-footnote-details"><summary>ℹ ${esc(mailaiText('本地整理说明 · 点击分析才调用模型'))}</summary><p>${esc(data.note)}<br><span data-i18n="ui.0898f13916d2">简报仅在本地整理。点击分析或技能才调用模型；发送、审批和待办变更均需你操作。</span></p></details>`;
     window.mailaiDesk?.mount(content,accountId);
   }
@@ -270,7 +285,7 @@
   panel.querySelectorAll('[data-secretary-focus]').forEach(button => button.addEventListener('click', () => {
     localStorage.setItem(focusKey(), button.dataset.secretaryFocus); load();
   }));
-  document.getElementById('secretary-refresh').addEventListener('click', load);
+  document.getElementById('secretary-refresh').addEventListener('click', () => load());
   content.addEventListener('click', async event => {
     const openMenu = event.target.closest('.sec-act-more');
     content.querySelectorAll('.sec-act-more[open]').forEach(d => { if (d !== openMenu || event.target.closest('button')) d.open = false; });

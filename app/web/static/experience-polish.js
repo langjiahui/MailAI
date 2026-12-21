@@ -16,6 +16,37 @@
   let saved;try{saved=localStorage.getItem('mailai.attachments.view.v1')}catch{}
   fileView(saved || 'list');
   switcher.onclick=e=>{const b=e.target.closest('[data-file-view]');if(b)fileView(b.dataset.fileView,true)};
+  document.getElementById('attachment-hide-inactive')?.addEventListener('change', () => { if (typeof renderAttachmentCenter === 'function') renderAttachmentCenter(); });
+
+  // Layered Escape close for Contact Editor, Contact Center, Attachment Center, and Todo Center.
+  document.addEventListener('keydown', event => {
+    if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || event.key !== 'Escape') return;
+    if (document.querySelector('dialog[open]')) return;
+    const visible = id => { const node = document.getElementById(id); return node && !node.classList.contains('hidden'); };
+    if (visible('correspondence-drawer') || visible('feedback-modal') || visible('digest-email-drawer') || visible('digest-modal')) return;
+    if (visible('contact-editor')) {
+      event.preventDefault();
+      if (typeof closeContactEditor === 'function') closeContactEditor();
+      document.getElementById('btn-new-contact')?.focus({ preventScroll: true });
+      return;
+    }
+    if (visible('contact-center')) {
+      event.preventDefault();
+      if (typeof closeContactCenter === 'function') closeContactCenter();
+      document.getElementById('btn-contacts')?.focus({ preventScroll: true });
+      return;
+    }
+    if (visible('attachment-center')) {
+      event.preventDefault();
+      if (typeof closeAttachmentCenter === 'function') closeAttachmentCenter();
+      document.getElementById('btn-attachments')?.focus({ preventScroll: true });
+      return;
+    }
+    if (visible('todo-center')) {
+      event.preventDefault();
+      if (typeof closeTodoCenter === 'function') closeTodoCenter();
+    }
+  });
 
   const todo=document.getElementById('todo-center'), list=document.getElementById('todo-list');
   const tabs=document.createElement('nav');tabs.className='todo-view-tabs';mailaiBindUI(tabs, "@aria-label", () => (mailaiText('待办视图')));

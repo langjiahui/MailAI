@@ -1026,10 +1026,12 @@ html[data-theme="dark"] .task-load-error b { color:#e4b094; }
 .conversation-progress p { margin:9px 0; font-size:12px; line-height:1.7; }
 .conversation-progress small,.conversation-progress time { font-size:11px; opacity:.78; }
 .conversation-progress button { padding:5px 9px; border:1px solid var(--border,#d8e3db); border-radius:7px; background:transparent; color:inherit; font:inherit; font-size:11px; cursor:pointer; }
-.conversation-progress button:hover { background:rgba(100,145,115,.13); }
+.conversation-progress button:hover,
+.conversation-progress button:focus-visible { background:rgba(100,145,115,.13); }
+.conversation-progress button:focus-visible { outline:2px solid var(--desk-accent,var(--primary,#34775b)); outline-offset:2px; }
 .conversation-progress button:disabled { opacity:.5; cursor:wait; }
 .conversation-progress summary { padding:12px 0; cursor:pointer; font-size:12px; }
-.progress-latest { margin-top:12px; padding:12px; border-left:3px solid #6b9e82; background:rgba(100,145,115,.07); border-radius:6px; }
+.progress-latest { margin-top:14px; padding:12px 14px; border:1px solid var(--desk-line,var(--border,#d8e3db)); background:var(--desk-muted-surface,transparent); border-radius:8px; }
 .progress-timeline { margin:0; padding-left:18px; }
 .progress-timeline li { padding:10px 0 14px; border-bottom:1px solid var(--border,#d8e3db); }
 .progress-timeline li>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:12px; }

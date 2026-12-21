@@ -365,7 +365,7 @@ def list_attachments(limit: int = 500, offset: int = 0, query: str = "", kind: s
     needle = query.strip().casefold()
     with conn() as c:
         rows = c.execute(
-            "SELECT id,subject,from_addr,date,attachments,score,verdict,feedback,reviewed FROM emails "
+            "SELECT id,subject,from_addr,date,attachments,score,verdict,feedback,reviewed,status FROM emails "
             "WHERE remote_missing=0 AND attachments IS NOT NULL AND attachments NOT IN ('','[]') ORDER BY date DESC,id DESC"
         )
         for raw in rows:
@@ -385,7 +385,8 @@ def list_attachments(limit: int = 500, offset: int = 0, query: str = "", kind: s
                                "size": item.get("size") or 0, "subject": row.get("subject") or "",
                                "from_addr": row.get("from_addr") or "", "date": row.get("date") or "",
                                "score": row.get("score") or 0, "verdict": row.get("verdict") or "clean",
-                               "feedback": row.get("feedback"), "reviewed": row.get("reviewed")})
+                               "feedback": row.get("feedback"), "reviewed": row.get("reviewed"),
+                               "status": row.get("status") or "inbox"})
                 if len(result) >= limit:
                     return result
     return result

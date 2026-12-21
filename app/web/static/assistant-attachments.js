@@ -16,12 +16,33 @@
     const target=['pages','image','native_pdf'].includes(mode)?(model.multimodal_model||model.model):model.model;
     return `${t(mode)}${r.page_count?' · '+t('pagesCount').replace('{count}',r.page_count):''}${target?' · '+target:''}`;
   }
-  function render(){
-    stage.hidden=!pending.length;stage.setAttribute('aria-label',t('session'));
-    const label=pending.length===1?pending[0].name:t('count').replace('{count}',pending.length);
-    const names=pending.map(r=>r.name).join(' · ');
-    stage.innerHTML=pending.length?`<button type="button" class="assistant-file-chip" data-file-context-toggle aria-expanded="false" aria-controls="assistant-file-popover" title="${esc(names)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4 4 0 0 1-6-6l7-7m-4 9 6-6"/></svg><span>${esc(label)}</span><svg class="file-chip-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><button type="button" class="assistant-file-add" data-file-add aria-label="${esc(t('add'))}" title="${esc(t('add'))}">+</button><div id="assistant-file-popover" class="assistant-file-popover" hidden><b class="assistant-file-popover-title">${t('session')}</b>`+pending.map((r,i)=>`<div class="assistant-file-card ${r.unavailable?'unavailable':''}">${attachmentFileIcon(r)}<span><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(r.unavailable?t('unavailable'):reading(r))}</small></span>${attachmentPreviewAction(mailboxResourceUrl(`/api/emails/${r.email_id}/attachments/${r.index}`),r.name)}<button type="button" data-attachment-remove="${i}" aria-label="${esc(t('remove'))}">×</button></div>`).join('')+`<small class="assistant-file-hint">${t('continue')}</small></div>`:'';
-    input.required=!pending.length&&!window.assistantImages?.snapshot().length;
+  const owned=()=>pending.length>0&&(!boundAccount||boundAccount===activeMailAccount()?.id);
+  function positionFiles({focus=false}={}){
+    const trigger=stage.querySelector('[data-file-context-toggle]'),popup=stage.querySelector('.assistant-file-popover');
+    if(!popup||!trigger)return;
+    const panel=stage.closest('#assistant-panel')||document.getElementById('assistant-panel');
+    const zoom=trigger.getBoundingClientRect().height/trigger.offsetHeight||1;
+    const pw=Math.min(320,Math.max(180,(panel?.clientWidth||360)-28));
+    popup.style.width=pw+'px';
+    if(panel){
+      const pr=panel.getBoundingClientRect(),tr=trigger.getBoundingClientRect(),sr=stage.getBoundingClientRect();
+      const targetLeft=Math.max(pr.left+14*zoom,Math.min(pr.right-14*zoom-pw*zoom,tr.right-pw*zoom));
+      popup.style.right='auto';
+      popup.style.left=Math.round((targetLeft-sr.left)/zoom)+'px';
+      popup.style.maxHeight=Math.min(280,Math.max(80,(tr.top-pr.top)/zoom-12))+'px';
+    }
+    popup.hidden=false;trigger.setAttribute('aria-expanded','true');
+    if(focus)trigger.focus({preventScroll:true});
+  }
+  function render({reopen=false}={}){
+    const visible=owned();
+    const wasOpen=reopen&&visible&&Boolean(stage.querySelector('[data-file-context-toggle][aria-expanded="true"]'));
+    stage.hidden=!visible;stage.setAttribute('aria-label',t('session'));
+    const label=visible?(pending.length===1?pending[0].name:t('count').replace('{count}',pending.length)):'';
+    const names=visible?pending.map(r=>r.name).join(' · '):'';
+    stage.innerHTML=visible?`<button type="button" class="assistant-file-chip" data-file-context-toggle aria-expanded="false" aria-controls="assistant-file-popover" title="${esc(names)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4 4 0 0 1-6-6l7-7m-4 9 6-6"/></svg><span>${esc(label)}</span><svg class="file-chip-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><button type="button" class="assistant-file-add" data-file-add aria-label="${esc(t('add'))}" title="${esc(t('add'))}">+</button><div id="assistant-file-popover" class="assistant-file-popover" hidden><b class="assistant-file-popover-title">${t('session')}</b>`+pending.map((r,i)=>`<div class="assistant-file-card ${r.unavailable?'unavailable':''}">${attachmentFileIcon(r)}<span><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(r.unavailable?t('unavailable'):reading(r))}</small></span>${attachmentPreviewAction(mailboxResourceUrl(`/api/emails/${r.email_id}/attachments/${r.index}`),r.name)}<button type="button" data-attachment-remove="${i}" aria-label="${esc(t('remove'))}">×</button></div>`).join('')+`<small class="assistant-file-hint">${t('continue')}</small></div>`:'';
+    if(wasOpen)positionFiles({focus:false});
+    input.required=!visible&&!window.assistantImages?.snapshot().length;
     window.mailaiAssistantScroll?.changed();
   }
   function closeFiles(focus=false){
@@ -31,14 +52,10 @@
     if(focus)trigger?.focus();
   }
   function toggleFiles(){
-    const trigger=stage.querySelector('[data-file-context-toggle]'),popup=stage.querySelector('.assistant-file-popover');
+    const popup=stage.querySelector('.assistant-file-popover');
     if(!popup)return;
     if(!popup.hidden){closeFiles();return;}
-    const panel=stage.closest('#assistant-panel');
-    const zoom=trigger.getBoundingClientRect().height/trigger.offsetHeight||1;
-    popup.style.width=Math.min(320,panel.clientWidth-32)+'px';
-    popup.style.maxHeight=Math.min(280,Math.max(80,(trigger.getBoundingClientRect().top-panel.getBoundingClientRect().top)/zoom-12))+'px';
-    popup.hidden=false;trigger.setAttribute('aria-expanded','true');trigger.focus({preventScroll:true});
+    positionFiles({focus:true});
   }
 
   function retain(rows,conversation=assistantConversationId){pending=rows.map(r=>({...r}));boundAccount=activeMailAccount()?.id||'';boundConversation=conversation;render();}
@@ -54,7 +71,7 @@
     if(event.target.closest('.attachment-preview-action'))return;
     if(assistantController)return toast(t('wait'),'warn');
     const remove=event.target.closest('[data-attachment-remove]');
-    if(remove){pending.splice(Number(remove.dataset.attachmentRemove),1);render();persist();}
+    if(remove){pending.splice(Number(remove.dataset.attachmentRemove),1);render({reopen:true});persist();}
     if(event.target.closest('[data-file-add]'))selectedEmailDetail?open(selectedEmailDetail.id):toast(t('noMail'),'warn');
   };
   document.addEventListener('click',event=>{if(!stage.contains(event.target))closeFiles();});
