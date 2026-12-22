@@ -1,6 +1,10 @@
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
   "skills.zip": ["直接导入 ZIP", "Import ZIP"],
+  "compose.sendShortcut": ["发送当前邮件", "Send current email"],
+  "compose.loadingForwardAttachments": ["正在载入原邮件附件…", "Loading original attachments…"],
+  "preview.prevAttachment": ["上一个附件", "Previous attachment"],
+  "preview.nextAttachment": ["下一个附件", "Next attachment"],
   "skills.zipMax": ["ZIP 文件不能超过 24 MB", "ZIP files cannot exceed 24 MB"],
   "skills.zipTip": ["选择或拖入 SKILL.md、JSON 或 ZIP。ZIP 最大 24 MB，单个技能最大 8 MB。", "Select or drop SKILL.md, JSON or ZIP. Up to 24 MB per ZIP and 8 MB per skill."],
   "skills.docOnly": ["仅导入 SKILL.md，不包含脚本、依赖声明和配套资料", "Import SKILL.md only, without scripts, dependency declarations or resources"],

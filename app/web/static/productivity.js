@@ -2150,6 +2150,7 @@
       };
       field.addEventListener("change", render);
       field.addEventListener("blur", render);
+      field.addEventListener("input", () => { if (/[,;，；\s]$/.test(field.value) || !field.value.trim()) render(); });
       new MutationObserver(() => {
         if (!document.body.classList.contains("compose-open"))
           chips.replaceChildren();
@@ -2369,49 +2370,92 @@
   }
   async function quickToggleRead(ctx){
     if(!ctx)return toast(mailaiText('请先选择一封邮件'),'warn');
-    const nextRead=!ctx.email.is_read;
-    await api(`/api/emails/${ctx.id}/read?value=${nextRead}`,{accountId:ctx.accountId,method:'POST'});
-    syncLocalMailRow(ctx.id,ctx.accountId,{is_read:nextRead});
-    if(typeof setLocalEmailReadState==='function')setLocalEmailReadState(ctx.id,ctx.accountId,nextRead);
-    updateSidebar?.();
-    applyFilters?.({silent:true});
-    toast(nextRead?mailaiText('已标为已读'):mailaiText('已标为未读'),'success');
+    const prevRead=Boolean(ctx.email.is_read), nextRead=!prevRead;
+    const applyRead=val=>{
+      syncLocalMailRow(ctx.id,ctx.accountId,{is_read:val});
+      window.mailaiDetailCache?.patch(ctx.id,ctx.accountId,{is_read:val?1:0});
+      if(typeof setLocalEmailReadState==='function')setLocalEmailReadState(ctx.id,ctx.accountId,val);
+      updateSidebar?.();
+      applyFilters?.({silent:true});
+    };
+    applyRead(nextRead);
+    try {
+      await api(`/api/emails/${ctx.id}/read?value=${nextRead}`,{accountId:ctx.accountId,method:'POST'});
+      toast(nextRead?mailaiText('已标为已读'):mailaiText('已标为未读'),'success');
+    } catch (error) {
+      applyRead(prevRead);
+      throw error;
+    }
   }
   async function quickToggleFavorite(ctx){
     if(!ctx)return toast(mailaiText('请先选择一封邮件'),'warn');
-    const nextFav=!ctx.email.is_favorite;
-    const result=await api(`/api/emails/${ctx.id}/favorite?value=${nextFav}`,{accountId:ctx.accountId,method:'POST'});
-    syncLocalMailRow(ctx.id,ctx.accountId,{is_favorite:result.is_favorite});
-    const favBtn=document.querySelector('#reading-content [data-reading-action="favorite"]');
-    if(favBtn&&Number(selectedEmailDetail?.id)===ctx.id){
-      favBtn.setAttribute('aria-pressed',String(result.is_favorite));
-      const labelNode=favBtn.querySelector('[data-action-label]');
-      if(labelNode)mailaiBindUI(labelNode,'textContent',()=>result.is_favorite?mailaiText('已收藏'):mailaiText('收藏'));
+    const prevFav=Boolean(ctx.email.is_favorite), nextFav=!prevFav;
+    const applyFav=val=>{
+      syncLocalMailRow(ctx.id,ctx.accountId,{is_favorite:val});
+      window.mailaiDetailCache?.patch(ctx.id,ctx.accountId,{is_favorite:val});
+      const favBtn=document.querySelector('#reading-content [data-reading-action="favorite"]');
+      if(favBtn&&Number(selectedEmailDetail?.id)===ctx.id){
+        favBtn.setAttribute('aria-pressed',String(val));
+        const labelNode=favBtn.querySelector('[data-action-label]');
+        if(labelNode)mailaiBindUI(labelNode,'textContent',()=>val?mailaiText('已收藏'):mailaiText('收藏'));
+      }
+      applyFilters?.({silent:true});
+    };
+    applyFav(nextFav);
+    try {
+      const result=await api(`/api/emails/${ctx.id}/favorite?value=${nextFav}`,{accountId:ctx.accountId,method:'POST'});
+      if(Boolean(result.is_favorite)!==nextFav)applyFav(Boolean(result.is_favorite));
+      toast(result.is_favorite?mailaiText('已加入我的收藏'):mailaiText('已取消收藏'),'success');
+    } catch (error) {
+      applyFav(prevFav);
+      throw error;
     }
-    applyFilters?.({silent:true});
-    toast(result.is_favorite?mailaiText('已加入我的收藏'):mailaiText('已取消收藏'),'success');
   }
   async function quickToggleStar(ctx){
     if(!ctx)return toast(mailaiText('请先选择一封邮件'),'warn');
     if(ctx.email.is_local_archive)return toast(mailaiText('仅本地保留的邮件请使用收藏'),'info');
-    const nextStar=!ctx.email.is_starred;
-    const result=await api(`/api/emails/${ctx.id}/star?value=${nextStar}`,{accountId:ctx.accountId,method:'POST'});
-    syncLocalMailRow(ctx.id,ctx.accountId,{is_starred:result.is_starred});
-    applyFilters?.({silent:true});
-    toast(result.is_starred?mailaiText('已添加星标'):mailaiText('已取消星标'),'success');
+    const prevStar=Boolean(ctx.email.is_starred), nextStar=!prevStar;
+    const applyStar=val=>{
+      syncLocalMailRow(ctx.id,ctx.accountId,{is_starred:val});
+      window.mailaiDetailCache?.patch(ctx.id,ctx.accountId,{is_starred:val});
+      applyFilters?.({silent:true});
+    };
+    applyStar(nextStar);
+    try {
+      const result=await api(`/api/emails/${ctx.id}/star?value=${nextStar}`,{accountId:ctx.accountId,method:'POST'});
+      if(Boolean(result.is_starred)!==nextStar)applyStar(Boolean(result.is_starred));
+      toast(result.is_starred?mailaiText('已添加星标'):mailaiText('已取消星标'),'success');
+    } catch (error) {
+      applyStar(prevStar);
+      throw error;
+    }
   }
   async function quickTrashMail(ctx){
     if(!ctx)return toast(mailaiText('请先选择一封邮件'),'warn');
     if(ctx.email.status==='trash'||currentFilter.status==='trash')return toast(mailaiText('邮件已在已删除中，请使用恢复操作'),'warn');
-    const result=await api('/api/emails/bulk',{accountId:ctx.accountId,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[ctx.id],action:'trash'})});
+    const nextTarget=window.mailaiFindAdjacentEmail?.(ctx.id,ctx.accountId);
+    const listItem=typeof mailListItem==='function'?mailListItem(ctx.id,unifiedMailbox?ctx.accountId:''):null;
+    const undoCollector=[];
+    const req=api('/api/emails/bulk',{accountId:ctx.accountId,undoCollector,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[ctx.id],action:'trash'})});
+    if(listItem)await window.mailaiMotion?.leave(listItem);
+    const result=await req;
     if(result.failed?.length)throw new Error(result.failed[0].error||mailaiText('删除失败，请重试'));
-    if(Number(selectedEmailDetail?.id)===ctx.id)resetReadingPane();
+    window.mailaiDetailCache?.invalidate(ctx.accountId,ctx.id);
     if(owner()===ctx.accountId){
       selectedMailIds.delete(ctx.id);
       if(!selectedMailIds.size)mailSelectionExplicit=false;
     }
-    await loadData();
-    toast(mailaiText('当前邮件已移入已删除'),'success');
+    if(undoCollector.length&&typeof offerUndo==='function')offerUndo(undoCollector.map(({token,at})=>({token,at})),ctx.accountId,undoCollector[0].details);
+    if(Number(selectedEmailDetail?.id)===ctx.id){
+      if(nextTarget&&nextTarget.id!==ctx.id){
+        if(unifiedMailbox)void selectUnifiedEmail(nextTarget.id,nextTarget.accountId);
+        else void selectEmail(nextTarget.id);
+      }else{
+        resetReadingPane();
+      }
+    }
+    await loadData({silent:true,requireFresh:true});
+    if(!undoCollector.length)toast(mailaiText('当前邮件已移入已删除'),'success');
   }
   async function quickAskXiaoYou(ctx,mode='understand'){
     if(!ctx)return toast(mailaiText('请先选择一封邮件'),'warn');
@@ -2450,6 +2494,7 @@
           <div class="shortcut-row"><span>${esc(mailaiText('快捷操作面板'))}</span><span class="shortcut-keys"><kbd>${esc(shortcutBadgeLabel('MOD'))}</kbd><kbd>K</kbd></span></div>
           <div class="shortcut-row"><span>${esc(mailaiText('搜索当前邮件'))}</span><span class="shortcut-keys"><kbd>/</kbd></span></div>
           <div class="shortcut-row"><span>${esc(mailaiText('写新邮件'))}</span><span class="shortcut-keys"><kbd>C</kbd></span></div>
+          <div class="shortcut-row"><span>${esc(mailaiText('发送当前邮件'))}</span><span class="shortcut-keys"><kbd>${esc(shortcutBadgeLabel('MOD'))}</kbd><kbd>↵</kbd></span></div>
           <div class="shortcut-row"><span>${esc(mailaiText('快捷键速查'))}</span><span class="shortcut-keys"><kbd>?</kbd></span></div>
         </div></section>
         <section class="shortcut-group"><h3>${esc(mailaiText('邮件快速操作'))}</h3><div class="shortcut-rows">
@@ -2705,8 +2750,9 @@
       target?.select();
     } else if (["j", "k"].includes(event.key)) {
       const rows = [...document.querySelectorAll("#email-list .email-item")];
+      const activeVisual = document.querySelector("#email-list .email-item.selected");
       const at = rows.findIndex(
-        (n) => Number(n.dataset.id) === selectedEmailId,
+        (n) => (activeVisual ? n === activeVisual : Number(n.dataset.id) === selectedEmailId),
       );
       const next =
         rows[
@@ -2717,8 +2763,22 @@
         ];
       if (next) {
         event.preventDefault();
-        next.click();
         next.scrollIntoView({ block: "nearest" });
+        next.focus({ preventScroll: true });
+        if (event.repeat) {
+          if (typeof syncSelectedEmailVisual === "function") {
+            syncSelectedEmailVisual(Number(next.dataset.id), { accountId: next.dataset.accountId || "" });
+          }
+          clearTimeout(window._mailaiJkNavTimer);
+          window._mailaiJkNavTimer = setTimeout(() => {
+            window._mailaiJkNavTimer = 0;
+            if (next.isConnected) next.click();
+          }, 65);
+        } else {
+          clearTimeout(window._mailaiJkNavTimer);
+          window._mailaiJkNavTimer = 0;
+          next.click();
+        }
       }
     } else if (event.key === "c") {
       event.preventDefault();

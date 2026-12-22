@@ -1,6 +1,12 @@
 .file-preview{width:min(1040px,calc(92vw / var(--fz,1)));height:min(820px,calc(88vh / var(--fz,1)));max-width:calc(96vw / var(--fz,1));max-height:calc(94vh / var(--fz,1));padding:0;border:1px solid #dbe5e0;border-radius:20px;background:#f6f8f7;color:#253c34;box-shadow:0 24px 90px #142c3450;overflow:hidden}
 .file-preview[open]{display:flex;flex-direction:column}.file-preview::backdrop{background:#152c3566;backdrop-filter:blur(4px)}
 .file-preview header>a{display:inline-flex;align-items:center;gap:6px}.file-preview header>a svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.file-preview-nav{display:inline-flex;align-items:center;gap:6px;flex:none}
+.file-preview-nav[hidden]{display:none}
+.file-preview-nav button{min-width:30px;height:30px;padding:0 8px;font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.file-preview-nav button:disabled{opacity:.4;cursor:default}
+.file-preview-nav span{font-size:12px;color:var(--desk-muted,#64746c);font-variant-numeric:tabular-nums;min-width:36px;text-align:center}
+@media(pointer:coarse){.file-preview-nav button{min-width:36px;height:36px}}
 .attachment-row{display:flex;align-items:center;gap:6px;min-width:0;max-width:520px}.attachment-row>.attachment{flex:1;min-width:0;max-width:none}.attachment-row .att-name{min-width:0;overflow-wrap:anywhere}.attachment-row .att-size{white-space:nowrap}.attachment-row>.special-mail-attachment-item{flex:1;min-width:0}
 html[data-theme] body :is(.attachment-preview-action,.attachment-save-action){display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:32px;height:32px;padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--muted);text-decoration:none;cursor:pointer}
 :is(.attachment-preview-action,.attachment-save-action) svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -24,6 +30,7 @@ html[data-theme="dark"] .file-preview::backdrop { background:rgba(3,7,5,.8); bac
 html[data-theme="dark"] .file-preview header { background:#171e1a; border-color:rgba(180,210,194,.1); }
 html[data-theme="dark"] .file-preview h2 { color:#edf6f0; }
 html[data-theme="dark"] .file-preview small,
+html[data-theme="dark"] .file-preview-nav span,
 html[data-theme="dark"] .file-preview-note { color:#b1c3b8; }
 html[data-theme="dark"] .file-preview :is(button,select),
 html[data-theme="dark"] .file-preview header>a {

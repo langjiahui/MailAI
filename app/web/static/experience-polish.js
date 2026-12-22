@@ -45,6 +45,33 @@
     if (visible('todo-center')) {
       event.preventDefault();
       if (typeof closeTodoCenter === 'function') closeTodoCenter();
+      return;
+    }
+    const target = event.target;
+    const editing = target instanceof HTMLElement && (target.matches('input,textarea,select,[contenteditable="true"]') || !!target.closest('[contenteditable="true"]'));
+    if (editing || document.querySelector('.compose-modal:not(.hidden), .modal:not(.hidden), .drawer:not(.hidden), #task-center:not(.hidden), .top-menu-popover:not(.hidden)')) return;
+    if (visible('system-view') && typeof hideSystemView === 'function') {
+      event.preventDefault();
+      hideSystemView();
+      return;
+    }
+    if (visible('dashboard-view') && typeof hideDashboard === 'function') {
+      event.preventDefault();
+      hideDashboard();
+      return;
+    }
+    if (visible('rules-view') && typeof hideRulesView === 'function') {
+      event.preventDefault();
+      hideRulesView();
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.isComposing || event.keyCode === 229 || !document.body.classList.contains('compose-open')) return;
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === 'Enter') {
+      if (document.querySelector('dialog[open], .compose-subdialog:not(.hidden), #contact-suggestions:not(.hidden)')) return;
+      if (document.body.classList.contains('productivity-compose-minimized')) return;
+      const sendBtn = document.getElementById('btn-send-mail');
+      if (sendBtn && !sendBtn.disabled) { event.preventDefault(); sendBtn.click(); }
     }
   });
 
@@ -81,6 +108,37 @@
     if(current)current.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   new ResizeObserver(revealTodoTab).observe(tabs);
+  function bindSlidingTabIndicator(nav, activeSelector) {
+    if (!nav) return;
+    nav.classList.add('has-tab-glide');
+    const glide = document.createElement('span');
+    glide.className = 'mailai-tab-glide';
+    glide.setAttribute('aria-hidden', 'true');
+    nav.prepend(glide);
+    let ready = false;
+    const sync = (instant = false) => {
+      const active = nav.querySelector(activeSelector);
+      if (!active || !active.offsetWidth || !nav.offsetWidth) { glide.style.opacity = '0'; return; }
+      const snap = instant || !ready || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (snap) glide.style.transition = 'none';
+      glide.style.width = `${active.offsetWidth}px`;
+      glide.style.height = `${active.offsetHeight}px`;
+      glide.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+      glide.style.opacity = '1';
+      if (snap) {
+        void glide.offsetWidth;
+        glide.style.removeProperty('transition');
+      }
+      ready = true;
+    };
+    const schedule = (instant = false) => requestAnimationFrame(() => sync(instant));
+    new MutationObserver(() => schedule(false)).observe(nav, {subtree:true, attributes:true, attributeFilter:['class','aria-pressed','aria-current']});
+    new ResizeObserver(() => schedule(true)).observe(nav);
+    document.addEventListener('mailai:language-changed', () => schedule(true));
+    schedule(true);
+  }
+  bindSlidingTabIndicator(tabs, '[data-todo-view][aria-pressed="true"]');
+  bindSlidingTabIndicator(document.getElementById('system-tabs'), '[data-system-tab].active');
   window.mailaiTodoTab=next=>{
     const changed=next!==view&&!todo.classList.contains('hidden');
     view=next;const reminders=next==='reminders', followups=next==='followups';
@@ -360,6 +418,115 @@
   window.mailaiFormatReleaseNotesText = formatReleaseNotesText;
   window.mailaiRenderReleaseHighlights = renderReleaseHighlights;
   window.mailaiRenderReleaseNotesList = renderReleaseNotesList;
+
+  // Search box ergonomics: IME commit triggers search, Enter flushes debounce at 0ms, Escape clears query.
+  const searchInput = document.getElementById('global-search');
+  if (searchInput && !searchInput.dataset.fluiditySearchBound) {
+    searchInput.dataset.fluiditySearchBound = '1';
+    searchInput.addEventListener('compositionend', () => { if (typeof runGlobalSearch === 'function') runGlobalSearch(); });
+    searchInput.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        if (searchInput.value.trim() && typeof runGlobalSearch === 'function') {
+          event.preventDefault();
+          runGlobalSearch({immediate:true});
+        }
+      } else if (event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey && searchInput.value) {
+        event.preventDefault(); event.stopPropagation();
+        searchInput.value = '';
+        if (typeof runGlobalSearch === 'function') runGlobalSearch({immediate:true});
+      }
+    });
+  }
+
+  // Instant local contact autocomplete cache + AbortController refresh for compose recipients.
+  const contactCache = new Map();
+  const CONTACT_TTL_MS = 300000;
+  let contactAbort = null;
+  function mergeContactCache(accountId, items) {
+    if (!Array.isArray(items)) return;
+    const key = String(accountId || '');
+    const entry = contactCache.get(key) || {byEmail:new Map(), at:0};
+    for (const item of items) {
+      const email = String(item?.email || '').trim().toLowerCase();
+      if (email) entry.byEmail.set(email, item);
+    }
+    if (entry.byEmail.size > 160) {
+      const sorted = [...entry.byEmail.values()].sort((a, b) => (Number(b.favorite) - Number(a.favorite)) || ((b.count || 0) - (a.count || 0))).slice(0, 120);
+      entry.byEmail = new Map(sorted.map(x => [String(x.email).toLowerCase(), x]));
+    }
+    entry.at = Date.now();
+    contactCache.set(key, entry);
+  }
+  window.mailaiContactCache = {
+    warm(accountId) {
+      const key = String(accountId || '');
+      const hit = contactCache.get(key);
+      if (hit && Date.now() - hit.at < CONTACT_TTL_MS && hit.byEmail.size) return;
+      if (typeof api !== 'function') return;
+      api('/api/mail/contacts?q=&limit=60', {accountId:key}).then(items => mergeContactCache(key, items)).catch(() => {});
+    },
+    match(accountId, token, limit) {
+      const hit = contactCache.get(String(accountId || ''));
+      if (!hit || Date.now() - hit.at > CONTACT_TTL_MS || !hit.byEmail.size) return null;
+      const q = String(token || '').trim().toLowerCase();
+      const rows = [...hit.byEmail.values()].filter(item => !q || String(item.email || '').toLowerCase().includes(q) || String(item.name || '').toLowerCase().includes(q));
+      rows.sort((a, b) => (Number(b.favorite) - Number(a.favorite)) || ((b.count || 0) - (a.count || 0)));
+      return rows.slice(0, limit);
+    },
+    merge: mergeContactCache,
+    abortPrevious() {
+      contactAbort?.abort();
+      contactAbort = new AbortController();
+      return contactAbort.signal;
+    },
+    invalidate(accountId) {
+      if (accountId === undefined) contactCache.clear();
+      else contactCache.delete(String(accountId || ''));
+    },
+  };
+
+  // Throttle compose AI context DOM recomputation during rapid body typing.
+  let composeAiCtxTimer = 0;
+  window.mailaiScheduleComposeAiContext = () => {
+    if (composeAiCtxTimer) return;
+    composeAiCtxTimer = setTimeout(() => {
+      composeAiCtxTimer = 0;
+      if (document.body.classList.contains('compose-open') && typeof refreshComposeAiContext === 'function') refreshComposeAiContext();
+    }, 120);
+  };
+
+  // Live rich-text formatting toolbar active state synced via rAF on selection/key/pointer changes.
+  const STATEFUL_COMPOSE_CMDS = new Set(['bold','italic','underline','strikeThrough','insertUnorderedList','insertOrderedList','justifyLeft','justifyCenter','justifyRight']);
+  let toolbarSyncFrame = 0;
+  function syncComposeToolbarState() {
+    toolbarSyncFrame = 0;
+    if (!document.body.classList.contains('compose-open')) return;
+    const body = document.getElementById('compose-message');
+    const buttons = document.querySelectorAll('.compose-toolbar [data-command]');
+    if (!body || !buttons.length) return;
+    const sel = window.getSelection();
+    const inside = Boolean(sel && sel.rangeCount && body.contains(sel.getRangeAt(0).commonAncestorContainer));
+    buttons.forEach(btn => {
+      const cmd = btn.dataset.command;
+      if (!STATEFUL_COMPOSE_CMDS.has(cmd)) return;
+      let active = false;
+      if (inside) { try { active = Boolean(document.queryCommandState(cmd)); } catch (_) {} }
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+  const scheduleToolbarSync = () => {
+    if (!document.body.classList.contains('compose-open') || toolbarSyncFrame) return;
+    toolbarSyncFrame = requestAnimationFrame(syncComposeToolbarState);
+  };
+  document.addEventListener('selectionchange', scheduleToolbarSync);
+  const composeMsg = document.getElementById('compose-message');
+  if (composeMsg) {
+    composeMsg.addEventListener('keyup', scheduleToolbarSync);
+    composeMsg.addEventListener('mouseup', scheduleToolbarSync);
+  }
+  document.querySelector('.compose-toolbar')?.addEventListener('click', scheduleToolbarSync);
 })();
 
 function showPostUpdateWhatsNew(outcome) {

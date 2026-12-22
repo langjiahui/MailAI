@@ -353,14 +353,45 @@ function mailSenderAvatar(name, address) {
   return `<span class="mail-sender-avatar" data-avatar-tone="${mailAvatarTone(name, address)}" aria-hidden="true">${esc(initial)}</span>`;
 }
 
+const _mailCardDateFmtCache = new Map();
+function _mailCardDateFmt(language, kind) {
+  const key = `${language}|${kind}`;
+  let fmt = _mailCardDateFmtCache.get(key);
+  if (!fmt) {
+    const opts = kind === 'recent' ? {hour:'2-digit',minute:'2-digit',hourCycle:'h23'}
+      : kind === 'thisYear' ? {month:'short',day:'numeric'}
+      : kind === 'otherYear' ? {month:'short',day:'numeric',year:'numeric'}
+      : {dateStyle:'full',timeStyle:'short'};
+    fmt = new Intl.DateTimeFormat(language, opts);
+    if (_mailCardDateFmtCache.size > 32) _mailCardDateFmtCache.clear();
+    _mailCardDateFmtCache.set(key, fmt);
+  }
+  return fmt;
+}
+
+const _mailTimestampCache = new Map();
+function mailaiMailTimestamp(item) {
+  const raw = item?.date || item?.created_at || '';
+  if (!raw) return 0;
+  let ts = _mailTimestampCache.get(raw);
+  if (ts === undefined) {
+    ts = Date.parse(raw);
+    if (!Number.isFinite(ts)) ts = 0;
+    if (_mailTimestampCache.size > 4000) _mailTimestampCache.clear();
+    _mailTimestampCache.set(raw, ts);
+  }
+  return ts;
+}
+window.mailaiMailTimestamp = mailaiMailTimestamp;
+
 function mailCardDate(value, now = new Date()) {
   const date=new Date(value || '');
   if (!Number.isFinite(date.getTime())) return {text:'—',title:String(value || ''),iso:''};
   const yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
   const recent=date.toDateString()===now.toDateString() || date.toDateString()===yesterday.toDateString();
-  const options=recent ? {hour:'2-digit',minute:'2-digit',hourCycle:'h23'} : {month:'short',day:'numeric',...(date.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})};
+  const kind=recent ? 'recent' : (date.getFullYear()!==now.getFullYear() ? 'otherYear' : 'thisYear');
   const language=currentI18nLanguage();
-  return {text:new Intl.DateTimeFormat(language,options).format(date),title:new Intl.DateTimeFormat(language,{dateStyle:'full',timeStyle:'short'}).format(date),iso:date.toISOString()};
+  return {text:_mailCardDateFmt(language, kind).format(date),title:_mailCardDateFmt(language, 'full').format(date),iso:date.toISOString()};
 }
 
 (() => {
@@ -430,14 +461,27 @@ function mailCardDate(value, now = new Date()) {
     handle.setPointerCapture(event.pointerId);
     document.body.classList.add('mail-column-resizing');
     const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
-    const move = event => { widths = resizedColumns(start,index,(event.clientX-startX)/zoom); applyColumns(widths); };
+    const move = event => {
+      latestX = event.clientX;
+      if (!dragFrame) dragFrame = requestAnimationFrame(flushMove);
+    };
+    let latestX = startX, dragFrame = 0;
+    const flushMove = () => {
+      dragFrame = 0;
+      widths = resizedColumns(start, index, (latestX - startX) / zoom);
+      applyColumns(widths);
+    };
     const end = event => {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
       handle.removeEventListener('pointermove',move);
       handle.removeEventListener('pointerup',end);
       handle.removeEventListener('pointercancel',end);
       handle.removeEventListener('lostpointercapture',end);
       document.body.classList.remove('mail-column-resizing');
       if (event.type === 'pointercancel') {applyColumns(start); return;}
+      latestX = event.clientX ?? latestX;
+      flushMove();
       savedColumns=widths; localStorage.setItem(columnKey,JSON.stringify(widths));
     };
     handle.addEventListener('pointermove',move);
@@ -463,4 +507,201 @@ function mailCardDate(value, now = new Date()) {
     sort.dispatchEvent(new Event('change'));
     document.querySelector('[data-table-date-sort]')?.focus({preventScroll:true});
   });
+
+  list.addEventListener('keydown', event => {
+    const item = event.target?.closest?.('.email-item');
+    if (!item || event.target !== item || event.isComposing || event.keyCode === 229) return;
+    const raw = item.dataset.id, n = Number(raw);
+    const id = specialMailbox ? (raw !== '' && !Number.isNaN(n) ? n : String(raw)) : n;
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && ['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {
+      const rows = [...list.querySelectorAll('.email-item')].filter(r => r.getClientRects().length);
+      const i = rows.indexOf(item), next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (event.key === 'ArrowDown' ? 1 : -1)));
+      event.preventDefault(); rows[next]?.focus({preventScroll:true}); rows[next]?.scrollIntoView({block:'nearest',inline:'nearest'}); return;
+    }
+    const selectable = renderedEmailIds.includes(Number(id));
+    if (event.key === 'Enter') {
+      event.preventDefault(); if (specialMailbox === 'sent' && bulkOperationActive) return;
+      if (canSelectMailboxMail()) selectionAnchorId = selectable ? Number(id) : null;
+      specialMailbox ? selectSpecialMessage(id) : unifiedMailbox ? selectUnifiedEmail(id, item.dataset.accountId) : selectEmail(id);
+    } else if (event.key === ' ' && canSelectMailboxMail() && selectable) {
+      event.preventDefault(); event.shiftKey ? selectMailRange(Number(id), event.metaKey || event.ctrlKey) : toggleMailSelection(Number(id));
+    } else if (event.key === 'F10' && event.shiftKey && canSelectMailboxMail() && selectable && !bulkOperationActive) {
+      event.preventDefault(); const rect = item.getBoundingClientRect();
+      if (!selectedMailIds.has(Number(id))) { selectedMailIds.clear(); selectedMailIds.add(Number(id)); selectionAnchorId = Number(id); bulkStackFocusId = Number(id); syncBulkSelectionVisuals(); }
+      showMailContextMenu(rect.left + 24, rect.top + 24, Number(id));
+    }
+  });
+
+  // Bounded detail LRU cache + hover/focus/adjacent prefetch for instant mail switching.
+  const detailLru = new Map(), detailInflight = new Map(), MAX_DETAIL_CACHE = 20, MAX_DETAIL_BYTES = 500000;
+  let prefetchTimer = 0, prefetchKey = '';
+  const detailKey = (id, accountId = '') => `${accountId || activeMailAccount()?.id || ''}:${Number(id)}`;
+  function getDetail(id, accountId = '') {
+    const key = detailKey(id, accountId);
+    const entry = detailLru.get(key);
+    if (!entry) return null;
+    if (Date.now() - entry.at > 180000) { detailLru.delete(key); return null; }
+    detailLru.delete(key); detailLru.set(key, entry);
+    return entry.data;
+  }
+  function setDetail(id, accountId, data) {
+    if (!data || !Number.isSafeInteger(Number(id))) return;
+    const size = String(data.body_html || '').length + String(data.body_text || '').length;
+    if (size >= MAX_DETAIL_BYTES) return;
+    const key = detailKey(id, accountId);
+    detailLru.delete(key);
+    detailLru.set(key, {data, at:Date.now()});
+    while (detailLru.size > MAX_DETAIL_CACHE) detailLru.delete(detailLru.keys().next().value);
+  }
+  function invalidateDetail(accountId = '', id = null) {
+    if (id != null) {
+      const key = detailKey(id, accountId);
+      detailLru.delete(key);
+      return;
+    }
+    if (!accountId) { detailLru.clear(); return; }
+    const prefix = `${accountId}:`;
+    for (const key of [...detailLru.keys()]) if (key.startsWith(prefix)) detailLru.delete(key);
+  }
+  function prefetchDetail(id, accountId = '') {
+    if (document.hidden || specialMailbox || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) return null;
+    const ownerId = accountId || activeMailAccount()?.id || '';
+    if (!ownerId) return null;
+    const key = detailKey(id, ownerId);
+    if (getDetail(id, ownerId)) return Promise.resolve(getDetail(id, ownerId));
+    if (detailInflight.has(key)) return detailInflight.get(key);
+    if (detailInflight.size >= 3) return null;
+    const controller = new AbortController();
+    const request = api('/api/emails/' + Number(id), {accountId:ownerId, signal:controller.signal})
+      .then(data => { setDetail(id, ownerId, data); return data; })
+      .catch(() => null)
+      .finally(() => { if (detailInflight.get(key) === request) detailInflight.delete(key); });
+    detailInflight.set(key, request);
+    return request;
+  }
+  function schedulePrefetch(row) {
+    clearTimeout(prefetchTimer); prefetchTimer = 0;
+    if (!row || specialMailbox || document.hidden || bulkOperationActive) return;
+    const id = Number(row.dataset.id);
+    const accountId = row.dataset.accountId || activeMailAccount()?.id || '';
+    if (!Number.isSafeInteger(id) || id <= 0) return;
+    if (Number(selectedEmailId) === id && (!selectedEmailAccountId || selectedEmailAccountId === accountId)) return;
+    const key = detailKey(id, accountId);
+    if (getDetail(id, accountId) || detailInflight.has(key)) return;
+    prefetchKey = key;
+    prefetchTimer = setTimeout(() => {
+      prefetchTimer = 0;
+      if (prefetchKey === key && row.isConnected) void prefetchDetail(id, accountId);
+    }, 110);
+  }
+  function prefetchAdjacent(id, accountId = '') {
+    if (specialMailbox || document.hidden) return;
+    const run = () => {
+      const rows = [...list.querySelectorAll('.email-item')];
+      const idx = rows.findIndex(r => Number(r.dataset.id) === Number(id) && (!accountId || !r.dataset.accountId || r.dataset.accountId === accountId));
+      if (idx < 0) return;
+      const next = rows[idx + 1] || rows[idx - 1];
+      if (next) void prefetchDetail(Number(next.dataset.id), next.dataset.accountId || accountId);
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, {timeout:400});
+    else setTimeout(run, 120);
+  }
+  list.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'mouse') return;
+    const row = event.target.closest?.('.email-item');
+    if (row && list.contains(row)) schedulePrefetch(row);
+  });
+  list.addEventListener('pointerout', event => {
+    if (!event.relatedTarget || !list.contains(event.relatedTarget)) { clearTimeout(prefetchTimer); prefetchKey = ''; }
+  });
+  function patchDetail(id, accountId, fields) {
+    const entry = detailLru.get(detailKey(id, accountId));
+    if (entry && fields) Object.assign(entry.data, fields);
+  }
+  window.mailaiDetailCache = {
+    get: getDetail,
+    set: setDetail,
+    patch: patchDetail,
+    invalidate: invalidateDetail,
+    prefetch: prefetchDetail,
+    inflight: (id, accountId = '') => detailInflight.get(detailKey(id, accountId)) || null,
+    prefetchAdjacent,
+  };
+
+  window.mailaiForwardMailShortcut = (doc, event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    const mod = event.metaKey || event.ctrlKey, key = event.key;
+    const isPalette = mod && !event.altKey && !event.shiftKey && key.toLowerCase() === 'k';
+    const isEsc = key === 'Escape' && !mod && !event.altKey;
+    const isSingleNav = !mod && !event.altKey && (
+      ['j','k','r','a','f','e','w','t','u','s','i','c','/','?'].includes(key) || (key === 'E' && event.shiftKey)
+    );
+    if (!isPalette && !isEsc && !isSingleNav) return;
+    if (isSingleNav && doc.getSelection?.()?.toString()?.trim()) return;
+    event.preventDefault();
+    document.dispatchEvent(new KeyboardEvent('keydown', {
+      key:event.key, code:event.code, ctrlKey:event.ctrlKey, metaKey:event.metaKey, shiftKey:event.shiftKey, altKey:event.altKey, bubbles:true, cancelable:true,
+    }));
+  };
+
+  window.mailaiFindAdjacentEmail = (id, accountId = '') => {
+    const rows = [...list.querySelectorAll('.email-item')].filter(row => row.getClientRects().length);
+    const idx = rows.findIndex(r => String(r.dataset.id) === String(id) && (!accountId || !r.dataset.accountId || r.dataset.accountId === accountId));
+    if (idx < 0) return null;
+    const next = rows[idx + 1] || rows[idx - 1];
+    if (!next) return null;
+    return {id:Number(next.dataset.id), accountId:next.dataset.accountId || accountId || activeMailAccount()?.id || '', row:next};
+  };
+
+  // Seamless scroll-bottom auto-loading (only after explicit user scroll so initial window stays exact).
+  let userScrolledList = false;
+  let autoPageObserver = null;
+  list.addEventListener('wheel', () => { userScrolledList = true; }, {passive:true});
+  list.addEventListener('touchmove', () => { userScrolledList = true; }, {passive:true});
+  list.addEventListener('scroll', () => {
+    if (list.scrollTop <= 4) userScrolledList = false;
+  }, {passive:true});
+  if (typeof IntersectionObserver === 'function') {
+    autoPageObserver = new IntersectionObserver(entries => {
+      if (!userScrolledList || list.scrollTop <= 20 || bulkOperationActive) return;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const btn = entry.target;
+        if (!btn.isConnected || btn.disabled) continue;
+        if (btn.matches('[data-render-more-mail], [data-mail-page="next"]')) {
+          autoPageObserver.unobserve(btn);
+          btn.click();
+          break;
+        }
+      }
+    }, {root:list, rootMargin:'320px 0px'});
+    const observeMore = () => {
+      autoPageObserver.disconnect();
+      const target = list.querySelector('[data-render-more-mail], [data-mail-page="next"]');
+      if (target && !target.disabled) autoPageObserver.observe(target);
+    };
+    new MutationObserver(observeMore).observe(list, {childList:true});
+    observeMore();
+  }
+
+  // Short-lived LRU cache for search query interpretation (avoids repeated /interpret roundtrips on backspace/retry).
+  const interpretCache = new Map();
+  const INTERPRET_TTL_MS = 120000;
+  window.mailaiSearchInterpretCache = {
+    get(q) {
+      const hit = interpretCache.get(q);
+      if (!hit) return null;
+      if (Date.now() - hit.at > INTERPRET_TTL_MS) { interpretCache.delete(q); return null; }
+      interpretCache.delete(q); interpretCache.set(q, hit);
+      return hit.value;
+    },
+    set(q, value) {
+      if (!q || !value) return;
+      interpretCache.delete(q);
+      interpretCache.set(q, {value, at:Date.now()});
+      while (interpretCache.size > 40) interpretCache.delete(interpretCache.keys().next().value);
+    },
+    clear() { interpretCache.clear(); },
+  };
+  document.addEventListener('mailai:language-changed', () => interpretCache.clear());
 })();

@@ -124,10 +124,40 @@ html[data-theme] body .attachment-view-switch {
   html[data-theme] body #workspace-filters :is(#filter-days,#filter-priority)::before,
   html[data-theme] body #assistant-panel .secretary-tabs::before,
   html[data-theme] body .attachment-view-switch::before,
+  html[data-theme] body .mailai-tab-glide,
   html[data-theme] body #workspace-filters :is(#filter-days,#filter-priority)>button,
   html[data-theme] body #assistant-panel .secretary-tabs>button,
   html[data-theme] body .attachment-view-switch>button { transition:none!important; }
   #assistant-panel #secretary-briefing:not(.hidden),
   #assistant-panel:not(.secretary-show-briefing) .assistant-messages,
   #attachment-center .attachment-grid { animation:none!important; }
+}
+
+.has-tab-glide { position:relative; isolation:isolate; }
+.mailai-tab-glide {
+  position:absolute;
+  top:0;
+  left:0;
+  z-index:0;
+  border-radius:8px;
+  background:var(--desk-surface, var(--surface, #fff));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--desk-line, var(--border, #d8e3da)) 70%, transparent), 0 1px 5px color-mix(in srgb, var(--desk-ink, #172721) 8%, transparent);
+  pointer-events:none;
+  opacity:0;
+  transition:transform 200ms cubic-bezier(.2,.8,.2,1), width 200ms cubic-bezier(.2,.8,.2,1), height 200ms cubic-bezier(.2,.8,.2,1), opacity 140ms ease;
+}
+html[data-theme="dark"] .mailai-tab-glide {
+  background:var(--desk-selected, var(--desk-surface, #24292d));
+  box-shadow:inset 0 0 0 1px var(--desk-line, rgba(255,255,255,.14));
+}
+html[data-perf-tier="low"] .mailai-tab-glide,
+html.windows-performance .mailai-tab-glide { transition:none!important; }
+@media(forced-colors:active) {
+  .mailai-tab-glide { background:Canvas!important; box-shadow:none!important; outline:1px solid Highlight; outline-offset:-1px; }
+}
+.has-tab-glide > button { position:relative; z-index:1; }
+html[data-theme] .has-tab-glide#system-tabs > button.active,
+html[data-theme] .has-tab-glide.todo-view-tabs > button[aria-pressed="true"] {
+  background:transparent!important;
+  box-shadow:none!important;
 }

@@ -875,27 +875,51 @@ function addReadingActions() {
         if (actionButton.disabled || bulkOperationActive) return;
         actionButton.disabled = true;
         try {
-          const result = await api('/api/emails/bulk', {accountId, method:'POST',
+          const nextTarget = window.mailaiFindAdjacentEmail?.(row.id, accountId);
+          const listItem = mailListItem(row.id, unifiedMailbox ? accountId : '');
+          const undoCollector = [];
+          const req = api('/api/emails/bulk', {accountId, undoCollector, method:'POST',
             headers:{'Content-Type':'application/json'}, body:JSON.stringify({ids:[Number(row.id)], action:'trash'})});
+          if (listItem) await window.mailaiMotion?.leave(listItem);
+          const result = await req;
           if (result.failed?.length) throw new Error(result.failed[0].error || mailaiText('删除失败，请重试'));
-          if (selectedEmailDetail === row) resetReadingPane();
+          window.mailaiDetailCache?.invalidate(accountId, row.id);
           if (activeMailAccount()?.id === accountId) {
             selectedMailIds.delete(Number(row.id));
             if (!selectedMailIds.size) mailSelectionExplicit = false;
           }
-          await loadData();
-          toast(mailaiText('当前邮件已移入已删除'), 'success');
+          if (undoCollector.length) offerUndo(undoCollector.map(({token, at}) => ({token, at})), accountId, undoCollector[0].details);
+          if (selectedEmailDetail === row) {
+            if (nextTarget && nextTarget.id !== Number(row.id)) {
+              if (unifiedMailbox) void selectUnifiedEmail(nextTarget.id, nextTarget.accountId);
+              else void selectEmail(nextTarget.id);
+            } else {
+              resetReadingPane();
+            }
+          }
+          await loadData({silent:true, requireFresh:true});
+          if (!undoCollector.length) toast(mailaiText('当前邮件已移入已删除'), 'success');
         } finally { actionButton.disabled = false; }
       } else if (action === 'favorite') {
         const button = actionButton; button.disabled = true;
+        const prevFav = Boolean(row.is_favorite);
+        const nextFav = !prevFav;
+        const applyFav = val => {
+          row.is_favorite = val;
+          window.mailaiDetailCache?.patch(row.id, accountId, {is_favorite: val});
+          for (const item of [...allEmails,...(searchResults || [])]) if (item.id === row.id && (!item._account_id || item._account_id === accountId)) item.is_favorite = val;
+          mailaiBindUI(button.querySelector('[data-action-label]'), "textContent", () => (val ? mailaiText('已收藏') : mailaiText('收藏')));
+          button.setAttribute('aria-pressed', String(val));
+          applyFilters({silent:true});
+        };
+        applyFav(nextFav);
         try {
-          const result = await api(`/api/emails/${row.id}/favorite?value=${!row.is_favorite}`, {accountId,method:'POST'});
-          row.is_favorite = result.is_favorite;
-          for (const item of [...allEmails,...(searchResults || [])]) if (item.id === row.id && (!item.account_id || item.account_id === accountId)) item.is_favorite = result.is_favorite;
-          mailaiBindUI(button.querySelector('[data-action-label]'), "textContent", () => (result.is_favorite ? mailaiText('已收藏') : mailaiText('收藏')));
-          button.setAttribute('aria-pressed', String(result.is_favorite));
-          applyFilters();
+          const result = await api(`/api/emails/${row.id}/favorite?value=${nextFav}`, {accountId,method:'POST'});
+          if (Boolean(result.is_favorite) !== nextFav) applyFav(Boolean(result.is_favorite));
           toast(result.is_favorite ? mailaiText('已加入我的收藏') : mailaiText('已取消收藏'), 'success');
+        } catch (error) {
+          applyFav(prevFav);
+          throw error;
         } finally { button.disabled = false; }
       } else if (action === 'summary') { openAssistantForEmail(row); askAssistant(mailaiText('总结这封邮件的重点和需要我处理的事项'), [row.id]); }
       else if (action === 'image') { openAssistantForEmail(row); askAssistant(mailaiText('请读取这封邮件内嵌图片中可辨识的文字、表格和关键信息；看不清的内容请明确说明。'), [row.id]); }
@@ -1098,9 +1122,26 @@ function initializeAssistantPolish() {
     if (event.target.closest('[data-rail-folder],[data-rail-account-id],[data-rail-all-inboxes],[data-rail-facet]')) revealList();
   }, true);
   document.getElementById('assistant-float').onclick = () => {
+    const panel = document.getElementById('assistant-panel');
+    const animate = panel && !panel.classList.contains('hidden') && document.documentElement.dataset.perfTier !== 'low' && !matchMedia('(prefers-reduced-motion: reduce)').matches && typeof panel.animate === 'function';
+    const before = animate ? panel.getBoundingClientRect() : null;
     const floating = document.body.classList.toggle('assistant-floating');
     localStorage.setItem('mailai-assistant-floating', String(floating));
     updateAssistantPlacement();
+    if (before && before.width > 0 && before.height > 0) {
+      const after = panel.getBoundingClientRect();
+      const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const dx = (before.left - after.left) / scale;
+      const dy = (before.top - after.top) / scale;
+      const sx = after.width ? before.width / after.width : 1;
+      const sy = after.height ? before.height / after.height : 1;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2 || Math.abs(sx - 1) > 0.02 || Math.abs(sy - 1) > 0.02) {
+        panel.animate([
+          {transformOrigin:'top left', transform:`translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`, opacity:.85},
+          {transformOrigin:'top left', transform:'translate3d(0, 0, 0) scale(1, 1)', opacity:1},
+        ], {duration:210, easing:'cubic-bezier(.2,.8,.2,1)'});
+      }
+    }
   };
   document.getElementById('btn-digest-open-outcomes')?.addEventListener('click', () => {
     document.getElementById('digest-modal')?.classList.add('hidden');

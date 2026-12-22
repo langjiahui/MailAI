@@ -1,7 +1,11 @@
 /* Bounded account/query snapshots. Originals and server sync never block a view. */
 (() => {
   const entries = new Map(), MAX_VIEWS = 12, MAX_ROWS = 4000, WINDOW_PAGES = 5;
-  let current = null, activeRequest = null, painting = false, sequence = 0;
+  let current = null, activeRequest = null, painting = false, sequence = 0, skeletonTimer = 0;
+  function clearListPending(){
+    clearTimeout(skeletonTimer);skeletonTimer=0;
+    document.getElementById('email-list')?.classList.remove('is-list-pending');
+  }
   let reportedAt=0;
   let reporting=false;
   function report(stage,error,started=performance.now()){
@@ -77,6 +81,7 @@
       ? {id:selectedEmailId,account:selectedEmailAccountId,owner:owner(),detail} : null;
   }
   function paint(entry,{silent=true,restore=false,fromStart=false}={}) {
+    clearListPending();
     painting=true;
     try {
       current=entry;const rows=rowsOf(entry);mailboxLocalCounts=entry.data.counts;
@@ -173,7 +178,20 @@
       // A background filter refresh may run while the placeholder is visible.
       // Its scroll position no longer belongs to the cached view we just left.
       current=null;
-      document.getElementById('email-list').innerHTML=skeletonRows();
+      clearListPending();
+      const listEl=document.getElementById('email-list');
+      const transitionOverlay=document.getElementById('mailbox-transition');
+      if(listEl){
+        listEl.classList.add('is-list-pending');
+        if(!transitionOverlay || transitionOverlay.hidden){
+          skeletonTimer=setTimeout(()=>{
+            skeletonTimer=0;
+            if(token===sequence && live(key,nav) && (!transitionOverlay || transitionOverlay.hidden)){
+              listEl.innerHTML=skeletonRows();
+            }
+          },110);
+        }
+      }
     }
     try {
       if(!entry.pending || entry.controller.signal.aborted){
@@ -205,12 +223,13 @@
       }).catch(()=>{});
       return true;
     }catch(error){
+      if(token===sequence)clearListPending();
       if(!live(key,nav) || error.name==='AbortError')return null;
       report('load',error,started);
       if(old){paint(entry);toast(mailaiText('刷新失败，已保留当前邮件，请重试'),'warn');}
       else {showMailboxLoadFailure();toast(mailaiText('加载数据失败：')+mailaiSystemMessage(error.message),'error');}
       return Boolean(old);
-    }finally{if(token===sequence && live(key,nav))finishMailboxTransition(nav);}
+    }finally{if(token===sequence && live(key,nav)){clearListPending();finishMailboxTransition(nav);}}
   }
   async function refresh(entry,key,nav){
     const state=await api('/api/mailbox/list-revision?unified='+entry.query.unified,{accountId:entry.owner});
@@ -218,6 +237,7 @@
     entry.checked=Date.now();
     if(JSON.stringify(state.revision)===JSON.stringify(entry.data.revision))return false;
     for(const candidate of entries.values())if(candidate.owner===entry.owner || candidate.query.unified){candidate.invalid=true;candidate.reading=null;}
+    window.mailaiDetailCache?.invalidate(entry.owner);
     await refreshWindow(entry,key,nav);
     return true;
   }

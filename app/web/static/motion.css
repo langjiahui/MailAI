@@ -191,10 +191,27 @@ dialog[open] { animation:menuReveal 180ms ease-out; }
     opacity:0;
     pointer-events:none;
   }
+  :is(.modal .modal-content,.compose-modal > .compose-card,.attachment-center .attachment-center-card,
+      .compose-subdialog > section,.drawer .drawer-panel,.task-center,#compose-ai-panel) {
+    transition:transform 160ms cubic-bezier(.2,.8,.2,1);
+  }
+  :is(.modal.hidden .modal-content,.compose-modal.hidden > .compose-card,
+      .attachment-center.hidden .attachment-center-card,.compose-subdialog.hidden > section) {
+    transform:translateY(8px) scale(.99);
+  }
+  :is(.drawer.hidden .drawer-panel,.task-center.hidden,#compose-ai-panel.hidden) {
+    transform:translateX(24px);
+  }
   @starting-style {
     :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
         #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight):not(.hidden) { opacity:0; }
   }
+}
+
+/* Smooth entrance for full-screen secondary views and settings panels. */
+:is(#system-view,#dashboard-view,#rules-view):not(.hidden),
+#system-view [data-system-panel]:not(.hidden) {
+  animation:stateReveal 160ms ease-out;
 }
 
 dialog[open][data-dialog-exit], dialog[open][data-dialog-exit]::backdrop {

@@ -671,23 +671,45 @@ function initAssistantLayout() {
     target.setPointerCapture(event.pointerId);
     panel.classList.add('layout-stable', mode === 'move' ? 'is-moving' : 'is-resizing');
     document.body.classList.add('assistant-adjusting');
+    let latestX = start.pointerX, latestY = start.pointerY, dragFrame = 0;
+    const computeLayout = () => {
+      const scale = assistantLayoutViewport().scale;
+      const dx = (latestX - start.pointerX) / scale, dy = (latestY - start.pointerY) / scale;
+      return mode === 'move'
+        ? clampAssistantLayout({...start, x: start.x + dx, y: start.y + dy})
+        : clampAssistantLayout({...start, width: start.width + dx, height: start.height + dy});
+    };
+    const flushDrag = () => {
+      dragFrame = 0;
+      layout = computeLayout();
+      if (mode === 'move') {
+        panel.style.transform = `translate3d(${layout.x - start.x}px, ${layout.y - start.y}px, 0)`;
+      } else {
+        layout = applyAssistantLayout(layout);
+      }
+    };
     const move = moveEvent => {
       if (moveEvent.pointerId !== event.pointerId) return;
-      const scale = assistantLayoutViewport().scale;
-      const dx = (moveEvent.clientX - start.pointerX) / scale, dy = (moveEvent.clientY - start.pointerY) / scale;
-      layout = mode === 'move'
-        ? applyAssistantLayout({...start, x: start.x + dx, y: start.y + dy})
-        : applyAssistantLayout({...start, width: start.width + dx, height: start.height + dy});
+      latestX = moveEvent.clientX;
+      latestY = moveEvent.clientY;
+      if (!dragFrame) dragFrame = requestAnimationFrame(flushDrag);
     };
     const finish = endEvent => {
       if (endEvent.pointerId != null && endEvent.pointerId !== event.pointerId) return;
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
       window.removeEventListener('pointermove', move);
       for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) window.removeEventListener(type, finish);
       window.removeEventListener('blur', finish);
       if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+      panel.style.transform = '';
       panel.classList.remove('is-moving', 'is-resizing');
       document.body.classList.remove('assistant-adjusting');
       const commit = endEvent.type === 'pointerup';
+      if (commit) {
+        if (endEvent.clientX != null) { latestX = endEvent.clientX; latestY = endEvent.clientY; }
+        layout = computeLayout();
+      }
       layout = applyAssistantLayout(commit ? layout : start, commit && !wide);
       if (wide && commit) divider.rememberWideFloat(layout);
     };

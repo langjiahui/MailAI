@@ -2,32 +2,86 @@
   const dialog = document.createElement('dialog');
   dialog.className = 'file-preview';
   dialog.setAttribute('aria-labelledby', 'file-preview-title');
-  dialog.innerHTML = `<header><div><small><span data-i18n="ui.018f5d61f823">附件预览</span></small><h2 id="file-preview-title"></h2></div><a class="btn-ghost" data-preview-open download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6m0-6-9 9M8 4H4v12h12v-4"/></svg><span data-i18n="attachment.openDefault">用默认应用打开</span></a><a class="btn-ghost" data-preview-download download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 15h12"/></svg><span><span data-i18n="ui.aa1d4263667a">下载原文件</span></span></a><button type="button" aria-label="关闭预览" data-i18n-aria="ui.1eb05d311508" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p class="file-preview-note" role="status"></p><main aria-busy="false"></main>`;
+  dialog.innerHTML = `<header><div><small><span data-i18n="ui.018f5d61f823">附件预览</span></small><h2 id="file-preview-title"></h2></div><nav class="file-preview-nav" hidden><button type="button" data-preview-prev aria-label="上一个附件" data-i18n-aria="preview.prevAttachment">‹</button><span data-preview-counter aria-live="polite"></span><button type="button" data-preview-next aria-label="下一个附件" data-i18n-aria="preview.nextAttachment">›</button></nav><a class="btn-ghost" data-preview-open download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6m0-6-9 9M8 4H4v12h12v-4"/></svg><span data-i18n="attachment.openDefault">用默认应用打开</span></a><a class="btn-ghost" data-preview-download download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 15h12"/></svg><span><span data-i18n="ui.aa1d4263667a">下载原文件</span></span></a><button type="button" data-preview-close aria-label="关闭预览" data-i18n-aria="ui.1eb05d311508" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p class="file-preview-note" role="status"></p><main aria-busy="false"></main>`;
   document.body.append(dialog);
   const content = dialog.querySelector('main');
   const note = dialog.querySelector('.file-preview-note');
   const download = dialog.querySelector('[data-preview-download]');
   const open = dialog.querySelector('[data-preview-open]');
+  const navBar = dialog.querySelector('.file-preview-nav');
+  const prevAttBtn = dialog.querySelector('[data-preview-prev]');
+  const nextAttBtn = dialog.querySelector('[data-preview-next]');
+  const navCounter = dialog.querySelector('[data-preview-counter]');
   let controller, objectUrl, generation = 0, previousFocus;
+  let galleryLinks = [], galleryIndex = -1, pdfPager = null;
   function cleanup() {
     generation++;
     controller?.abort();
+    pdfPager = null;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = null;
     content.replaceChildren();
   }
-  function close() { mailaiDismissDialog(dialog); }
-  dialog.querySelector('button').addEventListener('click', close);
+  function close() {
+    if (typeof mailaiDismissDialog === 'function') mailaiDismissDialog(dialog);
+    else dialog.close();
+  }
+  function collectGallery(link) {
+    const scope = link.closest?.('.reading-attachments, #attachment-grid, #compose-attachments');
+    if (!scope) return [];
+    const selector = scope.matches('#attachment-grid')
+      ? 'a[data-preview-attachment], button[data-preview-attachment], a.attachment-card'
+      : scope.matches('#compose-attachments')
+        ? 'button[data-preview-compose-attachment]'
+        : '.attachment-row > a.attachment';
+    return [...scope.querySelectorAll(selector)].filter(el => el.isConnected && el.getClientRects().length);
+  }
+  function updateGalleryNav() {
+    const multi = galleryLinks.length > 1 && galleryIndex >= 0;
+    navBar.hidden = !multi;
+    if (!multi) return;
+    navCounter.textContent = `${galleryIndex + 1} / ${galleryLinks.length}`;
+    prevAttBtn.disabled = galleryIndex <= 0;
+    nextAttBtn.disabled = galleryIndex >= galleryLinks.length - 1;
+  }
+  function stepGallery(delta) {
+    const next = galleryIndex + delta;
+    if (next < 0 || next >= galleryLinks.length) return;
+    const target = galleryLinks[next];
+    if (!target?.isConnected) return;
+    if (target.matches('button[data-preview-compose-attachment]')) {
+      galleryIndex = next;
+      target.click();
+    } else {
+      void window.openAttachmentPreview(target, {gallery: galleryLinks, index: next});
+    }
+  }
+  prevAttBtn.addEventListener('click', () => stepGallery(-1));
+  nextAttBtn.addEventListener('click', () => stepGallery(1));
+  dialog.querySelector('[data-preview-close]').addEventListener('click', close);
   dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;
     const bounds = dialog.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close();
   });
-  dialog.addEventListener('close', () => { cleanup(); previousFocus?.focus?.(); });
+  dialog.addEventListener('close', () => { cleanup(); galleryLinks = []; galleryIndex = -1; navBar.hidden = true; previousFocus?.focus?.(); });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   document.addEventListener('keydown', event => {
-    if (dialog.open && event.key === 'Escape' && dialog.contains(event.target)) {
+    if (!dialog.open) return;
+    if (event.key === 'Escape' && dialog.contains(event.target)) {
       event.preventDefault(); event.stopImmediatePropagation(); close();
+      return;
+    }
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.metaKey && !event.ctrlKey) {
+      if (event.target?.matches?.('input,textarea,select')) return;
+      const delta = event.key === 'ArrowRight' ? 1 : -1;
+      if (pdfPager && !event.altKey) {
+        event.preventDefault();
+        pdfPager(delta);
+      } else if (galleryLinks.length > 1) {
+        event.preventDefault();
+        stepGallery(delta);
+      }
     }
   }, true);
   function showText(text) {
@@ -59,13 +113,29 @@
     const label = document.createElement('span'); label.setAttribute('aria-live', 'polite');
     tools.prepend(previous, label, next);
     let page = data.page, count = data.page_count;
+    const pageCache = new Map([[page, data]]);
+    function prefetchPage(target) {
+      if (target < 0 || target >= count || pageCache.has(target)) return;
+      const url = new URL(sourceUrl); url.searchParams.set('page', target);
+      fetch(url).then(r => r.ok ? r.json() : null).then(val => {
+        if (current === generation && dialog.open && val?.kind === 'pdf') pageCache.set(target, val);
+      }).catch(() => {});
+    }
     function display(value) {
       paper.src = 'data:image/png;base64,' + value.data; mailaiBindUI(paper, "alt", () => (mailaiText('PDF 第 ') + (value.page + 1) + mailaiText(' 页')));
       page = value.page; label.textContent = (page + 1) + ' / ' + count;
       previous.disabled = page <= 0; next.disabled = page >= count - 1;
       viewport.scrollTop = 0;
+      prefetchPage(page + 1);
     }
     async function navigate(target) {
+      if (target < 0 || target >= count) return;
+      const cached = pageCache.get(target);
+      if (cached) {
+        display(cached);
+        note.textContent = mailaiSystemMessage(cached.message);
+        return;
+      }
       previous.disabled = next.disabled = true;
       const request = new AbortController(); controller = request;
       const timer = setTimeout(() => request.abort(), 25000);
@@ -76,6 +146,7 @@
         const value = await response.json();
         if (current !== generation || !dialog.open) return;
         if (value.kind !== 'pdf') throw new Error(value.message || mailaiText('页面加载失败'));
+        pageCache.set(target, value);
         display(value); note.textContent = mailaiSystemMessage(value.message);
       } catch (error) {
         if (current === generation && dialog.open) mailaiBindUI(note, "textContent", () => (mailaiText('页面加载失败，请重试或下载原文件')));
@@ -84,6 +155,7 @@
         if (current === generation) { previous.disabled = page <= 0; next.disabled = page >= count - 1; }
       }
     }
+    pdfPager = delta => navigate(page + delta);
     previous.addEventListener('click', () => navigate(page - 1));
     next.addEventListener('click', () => navigate(page + 1));
     display(data);
@@ -124,10 +196,18 @@
     picker.addEventListener('change', render);
     content.replaceChildren(picker, viewport); render();
   }
-  window.openAttachmentPreview = async link => {
+  window.openAttachmentPreview = async (link, opts = {}) => {
     cleanup();
     const current = generation;
-    previousFocus = document.activeElement;
+    if (!dialog.open) previousFocus = document.activeElement;
+    if (Array.isArray(opts.gallery)) {
+      galleryLinks = opts.gallery;
+      galleryIndex = opts.index ?? opts.gallery.indexOf(link);
+    } else {
+      galleryLinks = collectGallery(link);
+      galleryIndex = galleryLinks.indexOf(link);
+    }
+    updateGalleryNav();
     const url = new URL(link.href, location.origin);
     const name = link.getAttribute('download') || link.querySelector('b, .att-name')?.textContent || mailaiText('附件');
     dialog.querySelector('h2').textContent = name;

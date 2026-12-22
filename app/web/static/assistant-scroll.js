@@ -5,11 +5,20 @@
   let following=true;
   const atEnd=()=>host.scrollHeight-host.clientHeight-host.scrollTop<=24;
   function update(){
-    jump.hidden=!host.querySelector('.assistant-message') || atEnd();
+    const shouldHide=!host.querySelector('.assistant-message') || atEnd();
+    if(jump.hidden!==shouldHide)jump.hidden=shouldHide;
   }
   function changed(){
     if(following && !host.classList.contains('is-welcome'))host.scrollTop=host.scrollHeight;
     update();
+  }
+  let syncFrame=0;
+  function scheduleChanged(){
+    if(document.body.classList.contains('assistant-width-adjusting') || syncFrame)return;
+    syncFrame=requestAnimationFrame(()=>{
+      syncFrame=0;
+      if(!document.body.classList.contains('assistant-width-adjusting'))changed();
+    });
   }
   function follow(){following=true;changed();}
   function pause(){following=false;}
@@ -28,20 +37,13 @@
     }
   });
   jump.addEventListener('click',()=>{follow();host.focus({preventScroll:true});});
-  let resizeFrame=0;
-  const resize=new ResizeObserver(()=>{
-    if(document.body.classList.contains('assistant-width-adjusting'))return;
-    if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{
-      resizeFrame=0;
-      if(!document.body.classList.contains('assistant-width-adjusting'))changed();
-    });
-  });
+  const resize=new ResizeObserver(scheduleChanged);
   resize.observe(host);
   const observed=new Set();
   new MutationObserver(()=>{
     for(const node of observed)if(node.parentElement!==host){resize.unobserve(node);observed.delete(node);}
     for(const node of host.children)if(!observed.has(node)){resize.observe(node);observed.add(node);}
-    changed();
+    scheduleChanged();
   }).observe(host,{childList:true,subtree:true,characterData:true});
   window.mailaiAssistantScroll={changed,follow,pause,restore,isFollowing:()=>following};
 })();
