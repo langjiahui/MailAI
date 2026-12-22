@@ -1425,11 +1425,10 @@ html[data-theme] body #assistant-panel .assistant-bubble button.turn-sources:is(
 }
 #assistant-panel .assistant-search-result .assistant-search-controls {margin-block:6px;padding-block:4px}
 #assistant-panel .assistant-search-result .assistant-search-conditions:empty {display:none}
-.list-header #search-progress.is-source-list {display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
+.list-header #search-progress.is-source-list {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
 .list-header #search-progress.is-source-list #search-result-scope {display:none}
 .list-header #search-progress.is-source-list .assistant-filter-bar {margin:0;width:auto;flex:0 0 auto}
-.list-header #search-progress.is-source-list .assistant-restore-inline {padding-inline:0;min-height:26px}
-.list-header #search-progress.is-source-list .assistant-restore-inline::before {content:"↶ ";font-size:1.1em}
+.list-header #search-progress.is-source-list .assistant-restore-inline {min-height:26px}
 @media (prefers-reduced-motion:no-preference) {
  body:not(.companion-still) #assistant-panel .turn-sources::after {transition:transform .16s ease}
  body:not(.companion-still) #assistant-panel .turn-sources:hover::after {transform:translate(2px,-1px)}

@@ -4837,6 +4837,7 @@ async function selectEmail(id, options = {}) {
   const readingPane = document.querySelector('.reading-pane');
   showReadingPane(readingPane);
   const cached = !options.forceFresh ? window.mailaiDetailCache?.get(id, requestAccountId) : null;
+  window.mailaiDetailCache?.cancelPrefetch?.(id, requestAccountId);
   const finishOpen = (raw, transition = null, fromCache = false) => {
     const e = {...raw};
     const readOverride = typeof window !== 'undefined' ? window.mailaiReadMutationFor?.(id, requestAccountId, fromCache ? 0 : readSeqAtStart) : null;

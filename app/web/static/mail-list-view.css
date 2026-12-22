@@ -50,7 +50,7 @@ body[data-mail-list-view="table"] #email-list .email-group + .email-group { padd
 .mail-table-column-resizer:focus-visible { outline:1px solid var(--desk-accent,var(--primary)); outline-offset:2px; }
 body.mail-column-resizing { cursor:col-resize; user-select:none; }
 body.mail-column-resizing iframe { pointer-events:none; }
-#email-list.is-list-pending { opacity:.62; pointer-events:none; transition:opacity 110ms ease-out; }
+#email-list.is-list-pending { opacity:.62; transition:opacity 110ms ease-out; }
 html[data-theme] body #system-view .mail-list-view-settings small { display:block; margin-top:4px; color:var(--settings-muted)!important; }
 
 .mail-table-heading:last-child { border-right:0; }

@@ -158,9 +158,9 @@
     trim(entry);return result;
   }
   async function load({silent=false,force=false,requireFresh=false,fromStart=false}={}) {
-    if(!supports())return null;
+    if(!supports()){clearListPending();return null;}
     const q=query(),key=keyOf(q),nav=mailboxNavigationRevision,token=++sequence,started=performance.now();
-    if(current && current.key!==key)remember();
+    if(current && current.key!==key){remember();window.mailaiDetailCache?.cancelPrefetch?.();}
     let entry=entries.get(key);
     if(!entry || entry.invalid){const derived=derive(q,key);if(derived){entry=derived;entries.set(key,entry);}}
     if(activeRequest && activeRequest.key!==key)activeRequest.controller?.abort();
@@ -173,7 +173,7 @@
     }
     if(!entry){entry={key,query:q,owner:owner(),pages:new Map(),cursors:new Map([[0,'']]),scroll:0};entries.set(key,entry);}
     const old=current?.key===key && entry.data;
-    if(old && entry.invalid && !force && !fromStart){await refreshWindow(entry,key,nav);finishMailboxTransition(nav);return requireFresh ? !entry.invalid : true;}
+    if(old && entry.invalid && !force && !fromStart){clearListPending();await refreshWindow(entry,key,nav);finishMailboxTransition(nav);return requireFresh ? !entry.invalid : true;}
     if(!old && !silent){
       // A background filter refresh may run while the placeholder is visible.
       // Its scroll position no longer belongs to the cached view we just left.
@@ -229,7 +229,7 @@
       if(old){paint(entry);toast(mailaiText('刷新失败，已保留当前邮件，请重试'),'warn');}
       else {showMailboxLoadFailure();toast(mailaiText('加载数据失败：')+mailaiSystemMessage(error.message),'error');}
       return Boolean(old);
-    }finally{if(token===sequence && live(key,nav)){clearListPending();finishMailboxTransition(nav);}}
+    }finally{if(token===sequence){clearListPending();if(live(key,nav))finishMailboxTransition(nav);}}
   }
   async function refresh(entry,key,nav){
     const state=await api('/api/mailbox/list-revision?unified='+entry.query.unified,{accountId:entry.owner});

@@ -563,25 +563,46 @@ function mailCardDate(value, now = new Date()) {
     const prefix = `${accountId}:`;
     for (const key of [...detailLru.keys()]) if (key.startsWith(prefix)) detailLru.delete(key);
   }
+  function prefetchBusy() {
+    if (document.hidden || specialMailbox || bulkOperationActive) return true;
+    if (list.classList.contains('is-list-pending')) return true;
+    const transition = document.getElementById('mailbox-transition');
+    if (transition && !transition.hidden) return true;
+    const fetchPanel = document.getElementById('fetch-progress-panel');
+    if (fetchPanel && !fetchPanel.classList.contains('hidden')) return true;
+    return false;
+  }
+  function cancelPrefetch(keepId = null, keepAccountId = '') {
+    clearTimeout(prefetchTimer); prefetchTimer = 0;
+    const keepKey = keepId != null ? detailKey(keepId, keepAccountId) : '';
+    if (!keepKey) prefetchKey = '';
+    for (const [key, item] of [...detailInflight.entries()]) {
+      if (keepKey && key === keepKey) continue;
+      detailInflight.delete(key);
+      try { item.controller?.abort(); } catch (_) {}
+    }
+  }
   function prefetchDetail(id, accountId = '') {
-    if (document.hidden || specialMailbox || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) return null;
+    if (prefetchBusy() || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) return null;
     const ownerId = accountId || activeMailAccount()?.id || '';
     if (!ownerId) return null;
     const key = detailKey(id, ownerId);
     if (getDetail(id, ownerId)) return Promise.resolve(getDetail(id, ownerId));
-    if (detailInflight.has(key)) return detailInflight.get(key);
-    if (detailInflight.size >= 3) return null;
+    if (detailInflight.has(key)) return detailInflight.get(key).promise;
+    cancelPrefetch(id, ownerId);
     const controller = new AbortController();
+    const entry = {controller, promise:null};
     const request = api('/api/emails/' + Number(id), {accountId:ownerId, signal:controller.signal})
       .then(data => { setDetail(id, ownerId, data); return data; })
       .catch(() => null)
-      .finally(() => { if (detailInflight.get(key) === request) detailInflight.delete(key); });
-    detailInflight.set(key, request);
+      .finally(() => { if (detailInflight.get(key) === entry) detailInflight.delete(key); });
+    entry.promise = request;
+    detailInflight.set(key, entry);
     return request;
   }
   function schedulePrefetch(row) {
     clearTimeout(prefetchTimer); prefetchTimer = 0;
-    if (!row || specialMailbox || document.hidden || bulkOperationActive) return;
+    if (!row || prefetchBusy()) return;
     const id = Number(row.dataset.id);
     const accountId = row.dataset.accountId || activeMailAccount()?.id || '';
     if (!Number.isSafeInteger(id) || id <= 0) return;
@@ -591,12 +612,13 @@ function mailCardDate(value, now = new Date()) {
     prefetchKey = key;
     prefetchTimer = setTimeout(() => {
       prefetchTimer = 0;
-      if (prefetchKey === key && row.isConnected) void prefetchDetail(id, accountId);
-    }, 110);
+      if (prefetchKey === key && row.isConnected && !prefetchBusy()) void prefetchDetail(id, accountId);
+    }, 220);
   }
   function prefetchAdjacent(id, accountId = '') {
-    if (specialMailbox || document.hidden) return;
+    if (prefetchBusy()) return;
     const run = () => {
+      if (prefetchBusy()) return;
       const rows = [...list.querySelectorAll('.email-item')];
       const idx = rows.findIndex(r => Number(r.dataset.id) === Number(id) && (!accountId || !r.dataset.accountId || r.dataset.accountId === accountId));
       if (idx < 0) return;
@@ -604,7 +626,7 @@ function mailCardDate(value, now = new Date()) {
       if (next) void prefetchDetail(Number(next.dataset.id), next.dataset.accountId || accountId);
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, {timeout:400});
-    else setTimeout(run, 120);
+    else setTimeout(run, 180);
   }
   list.addEventListener('pointerover', event => {
     if (event.pointerType !== 'mouse') return;
@@ -612,7 +634,7 @@ function mailCardDate(value, now = new Date()) {
     if (row && list.contains(row)) schedulePrefetch(row);
   });
   list.addEventListener('pointerout', event => {
-    if (!event.relatedTarget || !list.contains(event.relatedTarget)) { clearTimeout(prefetchTimer); prefetchKey = ''; }
+    if (!event.relatedTarget || !list.contains(event.relatedTarget)) cancelPrefetch();
   });
   function patchDetail(id, accountId, fields) {
     const entry = detailLru.get(detailKey(id, accountId));
@@ -624,7 +646,8 @@ function mailCardDate(value, now = new Date()) {
     patch: patchDetail,
     invalidate: invalidateDetail,
     prefetch: prefetchDetail,
-    inflight: (id, accountId = '') => detailInflight.get(detailKey(id, accountId)) || null,
+    cancelPrefetch,
+    inflight: (id, accountId = '') => detailInflight.get(detailKey(id, accountId))?.promise || null,
     prefetchAdjacent,
   };
 
