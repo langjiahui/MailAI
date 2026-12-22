@@ -9831,7 +9831,7 @@ document.querySelector('.sidebar').addEventListener('click', event => {
 });
 document.getElementById('btn-close-compose').addEventListener('click', closeCompose);
 document.querySelector('#compose-modal .compose-backdrop').addEventListener('click', closeCompose);
-['compose-to','compose-cc','compose-bcc','compose-subject','compose-message'].forEach(id => document.getElementById(id).addEventListener('input', () => { clearComposePreflight(); queueDraftSave(); (window.mailaiScheduleComposeAiContext || refreshComposeAiContext)(); }));
+['compose-to','compose-cc','compose-bcc','compose-subject','compose-message'].forEach(id => document.getElementById(id).addEventListener('input', () => { clearComposePreflight(); queueDraftSave(); (id === 'compose-message' || id === 'compose-subject') && window.mailaiScheduleComposeAiContext ? window.mailaiScheduleComposeAiContext() : refreshComposeAiContext(); }));
 document.addEventListener('selectionchange', rememberComposeSelection);
 document.getElementById('compose-quote-toggle').addEventListener('click', event => {
   const quote = document.getElementById('compose-quote');
