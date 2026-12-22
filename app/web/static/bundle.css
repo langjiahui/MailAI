@@ -12665,8 +12665,7 @@ dialog[open] { animation:menuReveal 180ms ease-out; }
   }
 }
 
-/* Smooth entrance for full-screen secondary views and settings panels. */
-:is(#system-view,#dashboard-view,#rules-view):not(.hidden),
+/* Smooth entrance for settings panels without altering top-level view stacking contexts. */
 #system-view [data-system-panel]:not(.hidden) {
   animation:stateReveal 160ms ease-out;
 }
@@ -18019,6 +18018,8 @@ html[data-theme] body .attachment-view-switch {
   #attachment-center .attachment-grid { animation:none!important; }
 }
 
+html[data-theme] body .has-tab-glide,
+html[data-theme] body #system-view > #system-tabs.has-tab-glide,
 .has-tab-glide { position:relative; isolation:isolate; }
 .mailai-tab-glide {
   position:absolute;

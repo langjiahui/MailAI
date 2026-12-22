@@ -25817,6 +25817,7 @@ function applyFilters({silent = false, paged = false} = {}) {
   const retained = resolveUnreadReadingRow(list);
   if (!paged) list = window.mailaiProductivityFilter?.(list) || list;
 
+  // 全局搜索返回完整历史；仍要遵守用户当前选择的时间范围。
   const mailTs = globalThis.mailaiMailTimestamp || (item => Date.parse(item?.date || item?.created_at || '') || 0);
   if (currentFilter.days !== 9999) {
     const cutoff = Date.now() - currentFilter.days * 86400000;
@@ -26916,6 +26917,7 @@ function setLocalEmailReadState(id, accountId, isRead) {
   for (const row of [local, detail, ...searchRows]) {
     if (row) row.is_read = value;
   }
+  globalThis.mailaiDetailCache?.patch(id, accountId, {is_read: value});
   updateUnreadReadingState(id, accountId, isRead);
   if (!unifiedMailbox && !stillInAccount) return;
   paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead);
@@ -27055,9 +27057,9 @@ async function selectEmail(id, options = {}) {
   const readingPane = document.querySelector('.reading-pane');
   showReadingPane(readingPane);
   const cached = !options.forceFresh ? window.mailaiDetailCache?.get(id, requestAccountId) : null;
-  const finishOpen = (raw, transition = null) => {
+  const finishOpen = (raw, transition = null, fromCache = false) => {
     const e = {...raw};
-    const readOverride = typeof window !== 'undefined' ? window.mailaiReadMutationFor?.(id, requestAccountId, readSeqAtStart) : null;
+    const readOverride = typeof window !== 'undefined' ? window.mailaiReadMutationFor?.(id, requestAccountId, fromCache ? 0 : readSeqAtStart) : null;
     if (readOverride) e.is_read = readOverride.value;
     selectedEmailDetail = e; window.mailOnboarding?.opened(); globalThis.mailaiPet?.openedEmail(id, requestAccountId);
     if (animateArrival) window.mailaiCompanionMotion?.wake();
@@ -27072,7 +27074,7 @@ async function selectEmail(id, options = {}) {
     if (!e.is_read && !(readOverride && !readOverride.value)) queueEmailReadSync(id, requestAccountId);
     window.mailaiDetailCache?.prefetchAdjacent(id, requestAccountId);
   };
-  if (cached) { finishOpen(cached); if (readingLoadController === controller) readingLoadController = null; return; }
+  if (cached) { finishOpen(cached, null, true); if (readingLoadController === controller) readingLoadController = null; return; }
   const transition = beginReadingTransition(requestRevision);
   try {
     const inflight = !options.forceFresh ? window.mailaiDetailCache?.inflight(id, requestAccountId) : null;
@@ -32049,7 +32051,7 @@ document.querySelector('.sidebar').addEventListener('click', event => {
 });
 document.getElementById('btn-close-compose').addEventListener('click', closeCompose);
 document.querySelector('#compose-modal .compose-backdrop').addEventListener('click', closeCompose);
-['compose-to','compose-cc','compose-bcc','compose-subject','compose-message'].forEach(id => document.getElementById(id).addEventListener('input', () => { clearComposePreflight(); queueDraftSave(); (window.mailaiScheduleComposeAiContext || refreshComposeAiContext)(); }));
+['compose-to','compose-cc','compose-bcc','compose-subject','compose-message'].forEach(id => document.getElementById(id).addEventListener('input', () => { clearComposePreflight(); queueDraftSave(); (id === 'compose-message' || id === 'compose-subject') && window.mailaiScheduleComposeAiContext ? window.mailaiScheduleComposeAiContext() : refreshComposeAiContext(); }));
 document.addEventListener('selectionchange', rememberComposeSelection);
 document.getElementById('compose-quote-toggle').addEventListener('click', event => {
   const quote = document.getElementById('compose-quote');
@@ -35449,7 +35451,12 @@ function saveContactExport(accountId,kind,active,notify) {
   }
   function filterChanged(){
     if(painting || !supports())return false;
-    if(current && current.key===keyOf(query()) && !current.invalid){paint(current);return true;}
+    const q=query(),key=keyOf(q);
+    if(current && current.key===key && !current.invalid){paint(current);return true;}
+    if(current && current.data && q.unread && !q.search &&
+       (current.key===key || (current.query.unified && q.unified && JSON.stringify(current.query)===JSON.stringify(q)))){
+      paint(current,{silent:true});
+    }
     void load();return true;
   }
   function invalidate(account){
@@ -38201,7 +38208,7 @@ function mailaiMailTimestamp(item) {
   }
   return ts;
 }
-window.mailaiMailTimestamp = mailaiMailTimestamp;
+if (typeof window !== 'undefined') window.mailaiMailTimestamp = mailaiMailTimestamp;
 
 function mailCardDate(value, now = new Date()) {
   const date=new Date(value || '');

@@ -318,7 +318,12 @@
   }
   function filterChanged(){
     if(painting || !supports())return false;
-    if(current && current.key===keyOf(query()) && !current.invalid){paint(current);return true;}
+    const q=query(),key=keyOf(q);
+    if(current && current.key===key && !current.invalid){paint(current);return true;}
+    if(current && current.data && q.unread && !q.search &&
+       (current.key===key || (current.query.unified && q.unified && JSON.stringify(current.query)===JSON.stringify(q)))){
+      paint(current,{silent:true});
+    }
     void load();return true;
   }
   function invalidate(account){

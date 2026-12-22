@@ -133,6 +133,8 @@ html[data-theme] body .attachment-view-switch {
   #attachment-center .attachment-grid { animation:none!important; }
 }
 
+html[data-theme] body .has-tab-glide,
+html[data-theme] body #system-view > #system-tabs.has-tab-glide,
 .has-tab-glide { position:relative; isolation:isolate; }
 .mailai-tab-glide {
   position:absolute;

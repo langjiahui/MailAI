@@ -208,8 +208,7 @@ dialog[open] { animation:menuReveal 180ms ease-out; }
   }
 }
 
-/* Smooth entrance for full-screen secondary views and settings panels. */
-:is(#system-view,#dashboard-view,#rules-view):not(.hidden),
+/* Smooth entrance for settings panels without altering top-level view stacking contexts. */
 #system-view [data-system-panel]:not(.hidden) {
   animation:stateReveal 160ms ease-out;
 }
