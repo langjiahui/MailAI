@@ -382,7 +382,7 @@ function mailaiMailTimestamp(item) {
   }
   return ts;
 }
-window.mailaiMailTimestamp = mailaiMailTimestamp;
+if (typeof window !== 'undefined') window.mailaiMailTimestamp = mailaiMailTimestamp;
 
 function mailCardDate(value, now = new Date()) {
   const date=new Date(value || '');

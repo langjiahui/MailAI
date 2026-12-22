@@ -112,7 +112,7 @@ const {chromium, webkit} = require('playwright');
       const received = await route.fetch();
       await route.fulfill({json:{...await received.json(), verdict:'phishing',score:91,processing_complete:1,reviewed:false,feedback:''}});
     });
-    await page.evaluate(()=>selectEmail(3));
+    await page.evaluate(()=>selectEmail(3,{forceFresh:true}));
     const warning = page.locator('.phishing-alert-banner');
     await warning.waitFor({state:'visible'});
     assert(await warning.locator('.phishing-alert-copy small').isVisible(),'Narrow reading retains the high-risk warning and guidance');
