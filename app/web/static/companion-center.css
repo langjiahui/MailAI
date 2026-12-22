@@ -890,12 +890,12 @@ html[data-frame="stamp_edge"] #reading-content :is(.reading-header-summary,.spec
   column-gap:clamp(8px,2cqi,20px);
 }
 html[data-frame="stamp_edge"] #reading-content .reading-header-summary {
-  grid-template-areas:"title score" "status score" "meta score";
+  grid-template-areas:"title score" "status score" "meta meta";
 }
 html[data-frame="stamp_edge"] #reading-content .special-mail-header {
   container:message-header / inline-size;
 }
-html[data-frame="stamp_edge"] #reading-content .special-mail-summary { grid-template-areas:"title art" "meta art"; }
+html[data-frame="stamp_edge"] #reading-content .special-mail-summary { grid-template-areas:"title art" "meta meta"; }
 html[data-frame="stamp_edge"] #reading-content .special-mail-summary > h1 { grid-area:title; min-width:0; }
 html[data-frame="stamp_edge"] #reading-content .special-mail-summary > dl { grid-area:meta; min-width:0; }
 html[data-frame="stamp_edge"] #reading-content .special-mail-letterhead {
