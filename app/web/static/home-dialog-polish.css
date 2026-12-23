@@ -65,6 +65,33 @@ html[data-theme] body :is(.compose-card,.attachment-center-card,.todo-center-car
 html[data-theme] body :is(.compose-card,.attachment-center-card,.todo-center-card,.contact-editor-card,.signature-manager-card)>header :is(h2,h3) { line-height:1.4; overflow-wrap:anywhere; }
 html[data-theme] body :is(#btn-close-compose,#btn-close-contacts,#btn-close-attachments,#btn-close-todos,#btn-close-contact-editor) { flex:none; min-width:32px; min-height:32px; }
 html[data-theme] body .compose-toolbar-actions { gap:8px; }
+html[data-theme] body .compose-toolbar:not(.has-selection) .compose-polish-selection {
+  display:none!important;
+}
+html[data-theme] body .compose-toolbar.has-selection .compose-polish-selection {
+  background:var(--desk-selected)!important;
+  color:var(--desk-accent)!important;
+  border-color:color-mix(in srgb,var(--desk-accent) 28%,var(--desk-line))!important;
+  font-weight:600;
+  animation:mailaiPopoverIn 150ms cubic-bezier(.22,1,.36,1) both;
+}
+html[data-theme] body .compose-card>footer #btn-send-mail {
+  transition:background-color 150ms ease,filter 150ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
+}
+html[data-theme] body .compose-card>footer #btn-send-mail:active:not(:disabled) {
+  transform:scale(.96);
+}
+body.companion-still .compose-polish-selection,
+html[data-perf-tier="low"] .compose-polish-selection,
+html.windows-performance .compose-polish-selection {
+  animation:none!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme] body .compose-polish-selection,
+  html[data-theme] body .compose-card>footer #btn-send-mail {
+    animation:none!important; transition:none!important; transform:none!important;
+  }
+}
 html[data-theme] body .compose-card>footer { flex-shrink:0; }
 /* On wide screens metadata and reading sections retain a comfortable line length. */
 @media(min-width:1800px) {

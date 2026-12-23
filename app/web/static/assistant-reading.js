@@ -145,8 +145,20 @@ window.mailaiReading=(()=>{
   }
   function hint(kind,el){
     if(!allowed(kind)||busy()||host.querySelector('.assistant-welcome .organize-hint'))return false;
-    el.append(button(t('less'),()=>{storage('mute.'+kind,Date.now()+604800000);el.remove();}),
-      button(t('never'),()=>{storage('mute.'+kind,1e15);el.remove();}));
+    if(el.querySelector('[data-org="later"]')&&el.querySelector('[data-org="mute"]')){
+      el.addEventListener('click',e=>{
+        const mode=e.target.closest('[data-org]')?.dataset.org;
+        if(mode==='later')storage('mute.'+kind,Date.now()+604800000);
+        else if(mode==='mute')storage('mute.'+kind,1e15);
+      },true);
+      return true;
+    }
+    const row=el.querySelector('.assistant-action-buttons')||el;
+    const lessBtn=button(t('less'),()=>{storage('mute.'+kind,Date.now()+604800000);el.remove();});
+    const neverBtn=button(t('never'),()=>{storage('mute.'+kind,1e15);el.remove();});
+    lessBtn.className='assistant-hint-quiet';
+    neverBtn.className='assistant-hint-quiet';
+    row.append(lessBtn,neverBtn);
     return true;
   }
   let notifyTimer;
@@ -354,8 +366,10 @@ window.mailaiReading=(()=>{
     const width=head.clientWidth,english=currentI18nLanguage()!==I18N_DEFAULT_LANG;
     const mode=width>=(english?486:436)?'full':width>=(english?375:340)?'medium':'small';
     if(head.dataset.fit!==mode){close();closePicker();head.dataset.fit=mode;}
+    const wideHead=width>=(english?830:750);
+    panel.classList.toggle('is-wide-head',wideHead);
     const tabs=panel.querySelector('.secretary-tabs');
-    tabs.classList.toggle('tight-tabs',tabs.clientWidth<(english?355:275));
+    tabs.classList.toggle('tight-tabs',!wideHead&&tabs.clientWidth<(english?355:275));
   }
   more.onclick=()=>{
     if(!menu.hidden)return close();
@@ -388,7 +402,12 @@ window.mailaiReading=(()=>{
       buttons[(index+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length]?.focus();
     }
   });
-  const observer=new ResizeObserver(layout);
+  let layoutFrame=0;
+  function scheduleLayout(){
+    if(layoutFrame)return;
+    layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;layout();});
+  }
+  const observer=new ResizeObserver(scheduleLayout);
   observer.observe(head);observer.observe(panel.querySelector('.secretary-tabs'));
   document.addEventListener('mailai:language-changed',()=>{close();closePicker();layout();});
   function cancelFlights(){

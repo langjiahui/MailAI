@@ -133,33 +133,159 @@ html[data-theme] body .attachment-view-switch {
   #attachment-center .attachment-grid { animation:none!important; }
 }
 
-html[data-theme] body .has-tab-glide,
-html[data-theme] body #system-view > #system-tabs.has-tab-glide,
-.has-tab-glide { position:relative; isolation:isolate; }
-.mailai-tab-glide {
+/* Unified gliding indicator for segmented tracks, tonal filter bars, and underline tabs. */
+:where(.has-tab-glide) { position:relative; isolation:isolate; }
+.has-tab-glide > button {
+  position:relative;
+  z-index:1;
+  transition:color 150ms ease;
+}
+.has-tab-glide > .mailai-tab-glide {
   position:absolute;
   top:0;
   left:0;
   z-index:0;
-  border-radius:8px;
-  background:var(--desk-surface, var(--surface, #fff));
-  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--desk-line, var(--border, #d8e3da)) 70%, transparent), 0 1px 5px color-mix(in srgb, var(--desk-ink, #172721) 8%, transparent);
+  border:0;
+  border-radius:var(--tab-glide-radius, 8px);
+  background:var(--tab-glide-bg, var(--desk-surface));
+  box-shadow:var(--tab-glide-shadow, 0 1px 3px rgba(15,23,42,.08));
   pointer-events:none;
   opacity:0;
-  transition:transform 200ms cubic-bezier(.2,.8,.2,1), width 200ms cubic-bezier(.2,.8,.2,1), height 200ms cubic-bezier(.2,.8,.2,1), opacity 140ms ease;
+  will-change:transform, width;
+  transition:transform 220ms cubic-bezier(.22, 1, .36, 1), width 220ms cubic-bezier(.22, 1, .36, 1), height 220ms cubic-bezier(.22, 1, .36, 1), opacity 140ms ease;
 }
-html[data-theme="dark"] .mailai-tab-glide {
-  background:var(--desk-selected, var(--desk-surface, #24292d));
-  box-shadow:inset 0 0 0 1px var(--desk-line, rgba(255,255,255,.14));
+html[data-theme="dark"] .has-tab-glide[data-tab-glide="pill"] > .mailai-tab-glide {
+  box-shadow:var(--tab-glide-shadow-dark, 0 1px 4px rgba(0,0,0,.32));
 }
-html[data-perf-tier="low"] .mailai-tab-glide,
-html.windows-performance .mailai-tab-glide { transition:none!important; }
-@media(forced-colors:active) {
-  .mailai-tab-glide { background:Canvas!important; box-shadow:none!important; outline:1px solid Highlight; outline-offset:-1px; }
+.has-tab-glide[data-tab-glide="tonal"] > .mailai-tab-glide {
+  background:var(--tab-glide-bg, var(--desk-selected));
+  box-shadow:var(--tab-glide-shadow, none);
 }
-.has-tab-glide > button { position:relative; z-index:1; }
-html[data-theme] .has-tab-glide#system-tabs > button.active,
-html[data-theme] .has-tab-glide.todo-view-tabs > button[aria-pressed="true"] {
+.has-tab-glide[data-tab-glide="underline"] > .mailai-tab-glide {
+  z-index:2;
+  height:var(--tab-glide-thickness, 3px);
+  border-radius:var(--tab-glide-radius, 4px 4px 0 0);
+  background:var(--tab-glide-bg, var(--todo-emphasis, var(--desk-accent)));
+  box-shadow:none;
+  transition:transform 220ms cubic-bezier(.22, 1, .36, 1), width 220ms cubic-bezier(.22, 1, .36, 1), opacity 140ms ease;
+}
+
+/* Per-control tokens matching each control's exact native resting look. */
+#todo-center .todo-view-switch.has-tab-glide {
+  --tab-glide-radius:7px;
+  --tab-glide-bg:var(--desk-surface);
+  --tab-glide-shadow:0 1px 3px rgba(0,0,0,.09);
+  --tab-glide-shadow-dark:0 1px 4px rgba(0,0,0,.34);
+}
+#digest-modal .digest-mode-tabs.has-tab-glide,
+#digest-modal .periodic-view-switch.has-tab-glide,
+#triage-rules-modal .triage-tabs.has-tab-glide {
+  --tab-glide-radius:8px;
+  --tab-glide-bg:var(--desk-surface);
+  --tab-glide-shadow:0 1px 3px rgba(15,23,42,.08);
+  --tab-glide-shadow-dark:0 1px 4px rgba(0,0,0,.32);
+}
+#digest-modal .periodic-view-switch {
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  padding:2px;
+  border-radius:9px;
+  background:var(--desk-muted-surface);
+}
+#digest-modal .periodic-view-switch > button {
+  height:28px;
+  min-height:28px;
+  padding:0 10px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:var(--desk-muted);
+  box-shadow:none;
+}
+#digest-modal .periodic-view-switch > button.is-active {
+  color:var(--desk-accent);
+  font-weight:650;
+}
+#digest-modal .periodic-view-switch.has-tab-glide { --tab-glide-radius:7px; }
+#secretary-briefing .secretary-focus.has-tab-glide {
+  --tab-glide-radius:999px;
+  --tab-glide-bg:color-mix(in srgb, var(--desk-accent) 11%, transparent);
+}
+#system-view [data-system-panel="guide"] .help-categories.has-tab-glide,
+#productivity-dialog .productivity-tabs.has-tab-glide {
+  --tab-glide-radius:8px;
+  --tab-glide-bg:var(--desk-selected);
+}
+#attachment-center .attachment-type-filters.has-tab-glide {
+  --tab-glide-radius:9px;
+  --tab-glide-bg:var(--desk-selected);
+}
+html[data-theme][data-reward-theme] body #attachment-center .attachment-type-filters.has-tab-glide {
+  --tab-glide-bg:var(--reward-selected, var(--desk-selected));
+  --tab-glide-shadow:inset 0 0 0 1px var(--reward-accent);
+}
+#outcome-library nav.has-tab-glide {
+  --tab-glide-radius:8px;
+  --tab-glide-bg:color-mix(in srgb, var(--desk-accent) 10%, transparent);
+}
+#productivity-dialog .diff-mode-toggle.has-tab-glide {
+  --tab-glide-radius:6px;
+  --tab-glide-bg:var(--desk-selected);
+}
+#mail-tags-dialog .mail-tags-tabs.has-tab-glide {
+  --tab-glide-thickness:2px;
+  --tab-glide-radius:2px 2px 0 0;
+  --tab-glide-bg:var(--primary, var(--desk-accent));
+}
+#companion-growth-dialog.pet-journal[data-pet-space] .pet-primary-nav.has-tab-glide {
+  --tab-glide-thickness:2px;
+  --tab-glide-inset-bottom:2px;
+  --tab-glide-radius:2px;
+  --tab-glide-bg:var(--pet-accent);
+}
+#companion-growth-dialog.pet-journal[data-pet-space] .pet-tabs .pet-task-nav.has-tab-glide {
+  --tab-glide-radius:7px;
+  --tab-glide-bg:var(--pet-paper);
+  --tab-glide-shadow:0 1px 4px #182c2120;
+  --tab-glide-shadow-dark:0 1px 4px rgba(0,0,0,.35);
+}
+#companion-growth-dialog.pet-journal .pet-stage-routes.has-tab-glide {
+  --tab-glide-radius:20px;
+  --tab-glide-bg:#faf7ee;
+  --tab-glide-shadow:none;
+  --tab-glide-shadow-dark:none;
+}
+#companion-growth-dialog.pet-journal[data-pet-space] .pet-shop-filters.has-tab-glide {
+  --tab-glide-radius:7px;
+  --tab-glide-bg:var(--pet-tint);
+}
+
+/* Suppress duplicate static fill/underline only once the gliding indicator is positioned. */
+html[data-theme][data-theme] body :is(#todo-center,#digest-modal,#triage-rules-modal,#secretary-briefing,#system-view,#attachment-center,#outcome-library,#productivity-dialog,#companion-growth-dialog) .has-tab-glide.is-glide-ready[data-tab-glide]:not([data-tab-glide="underline"]) > button:is(.active,.is-active,[aria-pressed="true"],[aria-selected="true"]) {
   background:transparent!important;
   box-shadow:none!important;
+  border-color:transparent!important;
+}
+html[data-theme][data-theme] body :is(#todo-center,#mail-tags-dialog) .has-tab-glide.is-glide-ready[data-tab-glide="underline"] > button:is([aria-pressed="true"],[aria-selected="true"]) {
+  border-bottom-color:transparent!important;
+}
+html[data-theme][data-theme] body :is(#todo-center .todo-view-tabs,#companion-growth-dialog .pet-primary-nav).is-glide-ready > button[aria-pressed="true"]::after {
+  opacity:0!important;
+}
+
+/* Smooth feedback for independent bordered filter chips as well. */
+#rule-category-tabs button {
+  transition:background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+html[data-perf-tier="low"] .mailai-tab-glide,
+html.windows-performance .mailai-tab-glide { transition:none!important; }
+@media (prefers-reduced-motion:reduce) {
+  .has-tab-glide > button,
+  #rule-category-tabs button { transition:none!important; }
+}
+@media(forced-colors:active) {
+  .has-tab-glide[data-tab-glide="underline"] > .mailai-tab-glide { background:Highlight!important; box-shadow:none!important; }
+  .has-tab-glide:not([data-tab-glide="underline"]) > .mailai-tab-glide { background:Canvas!important; box-shadow:none!important; outline:1px solid Highlight; outline-offset:-1px; }
 }

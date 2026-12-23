@@ -7,13 +7,75 @@ function organizePost(owner,body,token=''){
 }
 const orgButton=(key,attr='')=>`<button type="button" data-org="${key}" ${attr}>${esc(planText(key))}</button>`;
 
+function organizeMotionOk(){
+  return !document.body.classList.contains('companion-still')
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    && document.documentElement.dataset.perfTier !== 'low'
+    && !document.documentElement.classList.contains('windows-performance');
+}
+function glideWelcomeBird(welcome, mutate, greet = false){
+  const portrait = welcome?.querySelector('.assistant-welcome-portrait');
+  const before = portrait ? portrait.getBoundingClientRect() : null;
+  mutate();
+  if (!portrait || !before || !portrait.isConnected || !portrait.animate || !organizeMotionOk()) return;
+  const after = portrait.getBoundingClientRect();
+  const dx = before.left - after.left;
+  const dy = before.top - after.top;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !greet) return;
+  const frames = greet
+    ? [
+        { transform: `translate3d(${dx}px, ${dy}px, 0) rotate(0deg)` },
+        { transform: `translate3d(${dx * 0.25}px, ${dy * 0.25 - 7}px, 0) rotate(-4deg)`, offset: 0.45 },
+        { transform: 'translate3d(0, 0, 0) rotate(0deg)' },
+      ]
+    : [
+        { transform: `translate3d(${dx}px, ${dy}px, 0)` },
+        { transform: 'translate3d(0, 0, 0)' },
+      ];
+  portrait.animate(frames, { duration: greet ? 440 : 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+}
+async function dismissSpeechHint(box){
+  const welcome = box.closest('.assistant-welcome');
+  if (box.animate && organizeMotionOk()) {
+    const exit = box.animate(
+      [
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+        { opacity: 0, transform: 'translate3d(-10px, 4px, 0) scale(.94)' },
+      ],
+      { duration: 190, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }
+    );
+    await exit.finished.catch(() => {});
+  }
+  glideWelcomeBird(welcome, () => box.remove(), false);
+}
+
 async function openOrganization(host,owner,body){
   const {plan}=await organizePost(owner,body);
   if(!host.isConnected||activeMailAccount()?.id!==owner)return;
   if(!plan){toast(planText('noCandidates'),'info');return;}
+  const welcome=host.closest('#assistant-messages .assistant-welcome');
   const box=document.createElement('div');
-  host.after(box);
-  renderMailPlan(box,plan,owner);
+  if(welcome){
+    const messages=document.getElementById('assistant-messages');
+    box.className='assistant-message assistant assistant-organize-turn is-speech-turn';
+    if(window.mailaiCompanionArt){
+      const avatar=document.createElement('div');
+      avatar.className='assistant-organize-avatar companion-avatar';
+      avatar.setAttribute('aria-hidden','true');
+      avatar.innerHTML=window.mailaiCompanionArt;
+      box.append(avatar);
+    }
+    const slot=document.createElement('div');
+    slot.className='assistant-organize-speech-slot';
+    box.append(slot);
+    welcome.remove();
+    messages.append(box);
+    renderMailPlan(slot,plan,owner);
+    document.dispatchEvent(new Event('mailai:assistant-portrait'));
+  }else{
+    host.after(box);
+    renderMailPlan(box,plan,owner);
+  }
   const scroll=box.closest('#outcome-library,#assistant-messages');
   if(scroll)scroll.scrollTop+=box.getBoundingClientRect().top-scroll.getBoundingClientRect().top-12;
   return true;
@@ -55,15 +117,26 @@ window.mailaiOrganizeHint=async()=>{
       ${hint.target?' → '+esc(hint.target):''}</p>
       <div class="assistant-action-buttons">${orgButton('suggest')}${orgButton('later')}${orgButton('mute')}</div>`;
     if(window.mailaiReading&&!window.mailaiReading.hint('organize',box)){organizeSeen.delete(owner);return;}
-    host.prepend(box);
+    const portrait=host.querySelector('.assistant-welcome-portrait');
+    glideWelcomeBird(host, () => {
+      if(portrait)portrait.after(box);
+      else host.prepend(box);
+    }, true);
     box.onclick=async e=>{
       const mode=e.target.closest('[data-org]')?.dataset.org;
       if(!mode||box.inert)return;
       box.inert=true;
       try{
-        if(mode==='suggest')await openOrganization(box,owner,{mode,hint});
-        else await organizePost(owner,{mode});
-        box.remove();
+        if(mode==='suggest'){
+          const opened=await openOrganization(box,owner,{mode,hint});
+          if(box.isConnected){
+            if(opened)box.remove();
+            else await dismissSpeechHint(box);
+          }
+        }else{
+          await organizePost(owner,{mode});
+          await dismissSpeechHint(box);
+        }
       }catch(error){box.inert=false;toast(mailaiSystemMessage(error.message),'error');}
     };
   }catch(_){organizeSeen.delete(owner);}

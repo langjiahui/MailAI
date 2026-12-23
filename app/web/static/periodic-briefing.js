@@ -879,8 +879,11 @@
   }
 
   function switchTab(tab, options = {}) {
-    activeTab = tab === 'periodic' ? 'periodic' : 'daily';
+    const nextTab = tab === 'periodic' ? 'periodic' : 'daily';
+    const changed = nextTab !== activeTab && !modal.classList.contains('hidden');
+    activeTab = nextTab;
     syncHeaderForTab();
+    if (changed) window.mailaiMotion?.reveal(activeTab === 'periodic' ? pane : digestBody);
     if (activeTab === 'periodic') {
       if (options.period && [...periodSelect.options].some(opt => opt.value === options.period)) {
         periodSelect.value = options.period;
@@ -909,6 +912,7 @@
   tabButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.briefingTab;
+      if (tab === activeTab) return;
       if (tab === 'daily') {
         switchTab('daily');
         if (typeof openDigestModal === 'function') openDigestModal();

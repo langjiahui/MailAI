@@ -86,6 +86,8 @@ html[data-theme] .work-dialog .writing-memory-evidence button[data-writing-sourc
 html[data-theme] body #compose-ai-panel .work-compose :is(button,input):focus-visible{outline-color:var(--desk-accent)}
 /* A mail-specific conversation starts compactly beside its source. */
 #assistant-panel .assistant-welcome.assistant-conversation-guide{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:14px 12px;margin:12px 0 auto;padding:0 0 16px;max-width:100%;box-sizing:border-box}
+#assistant-panel .assistant-conversation-guide .assistant-welcome-stage{display:contents}
+#assistant-panel .assistant-conversation-guide .assistant-welcome-greeting{display:none!important}
 #assistant-panel .assistant-conversation-guide .assistant-welcome-portrait{grid-column:1;grid-row:1;width:48px;height:48px;margin:0}
 #assistant-panel .assistant-conversation-guide .assistant-welcome-portrait::before{display:none}
 #assistant-panel .assistant-conversation-guide h3{grid-column:2;grid-row:1;font-size:16px;line-height:1.5;margin:0;text-align:left;overflow-wrap:anywhere}

@@ -2097,7 +2097,8 @@
       });
     const polish = document.createElement("button");
     polish.type = "button";
-    polish.className = "compose-tool-labeled";
+    polish.className = "compose-tool-labeled compose-polish-selection";
+    polish.dataset.composePolishSelection = "1";
     mailaiBindUI(polish, "textContent", () => (mailaiText("润色选中文字")));
     let selection;
     polish.onpointerdown = () => {

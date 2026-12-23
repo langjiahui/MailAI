@@ -101,6 +101,7 @@
         : todoCenterRows.filter(r=>r.status!=='done'&&(key==='all'||group(r)===key)).length;
       tabs.querySelector(`[data-todo-view="${key}"]`).innerHTML=`<span>${label}</span><small>${count}</small>`;
     }
+    syncTodoTabUnderline(true);
   };
   function revealTodoTab() {
     if(tabs.scrollWidth<=tabs.clientWidth)return;
@@ -108,37 +109,161 @@
     if(current)current.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   new ResizeObserver(revealTodoTab).observe(tabs);
-  function bindSlidingTabIndicator(nav, activeSelector) {
-    if (!nav) return;
+  let syncTodoTabUnderline = () => {};
+  const tabGlideBound = new WeakSet();
+  const tabGlideHistory = new Map();
+  function bindTabGlide(nav, { activeSelector, mode = 'pill', key = '' } = {}) {
+    if (!nav || tabGlideBound.has(nav)) return () => {};
+    tabGlideBound.add(nav);
     nav.classList.add('has-tab-glide');
+    nav.dataset.tabGlide = mode;
     const glide = document.createElement('span');
     glide.className = 'mailai-tab-glide';
     glide.setAttribute('aria-hidden', 'true');
     nav.prepend(glide);
-    let ready = false;
+    let ready = false, lastActive = null, lastTop = null, lastNavWidth = 0, lastNavHeight = 0, frame = 0, pendingInstant = false;
+    const measure = active => {
+      if (mode === 'underline') {
+        const style = getComputedStyle(glide);
+        const thickness = parseFloat(style.height) || 3;
+        const insetBottom = parseFloat(style.getPropertyValue('--tab-glide-inset-bottom')) || 0;
+        return { left: active.offsetLeft, top: active.offsetTop + active.offsetHeight - thickness - insetBottom, width: active.offsetWidth, height: thickness };
+      }
+      return { left: active.offsetLeft, top: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight };
+    };
+    const applyRect = rect => {
+      glide.style.width = `${rect.width}px`;
+      if (mode !== 'underline') glide.style.height = `${rect.height}px`;
+      glide.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
+    };
     const sync = (instant = false) => {
+      if (!nav.isConnected) { cleanup(); return; }
+      if (!glide.isConnected) nav.prepend(glide);
       const active = nav.querySelector(activeSelector);
-      if (!active || !active.offsetWidth || !nav.offsetWidth) { glide.style.opacity = '0'; return; }
-      const snap = instant || !ready || matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (snap) glide.style.transition = 'none';
-      glide.style.width = `${active.offsetWidth}px`;
-      glide.style.height = `${active.offsetHeight}px`;
-      glide.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
-      glide.style.opacity = '1';
-      if (snap) {
+      if (!active || !active.offsetWidth || !nav.offsetWidth) {
+        if (glide.style.opacity !== '0') glide.style.opacity = '0';
+        if (nav.classList.contains('is-glide-ready')) nav.classList.remove('is-glide-ready');
+        ready = false;
+        lastActive = null;
+        lastTop = null;
+        return;
+      }
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perfTier === 'low' || document.documentElement.classList.contains('windows-performance');
+      const next = measure(active);
+      const prev = !ready && key ? tabGlideHistory.get(key) : null;
+      const canHandOff = Boolean(prev && !reduced && typeof glide.animate === 'function' && Date.now() - prev.ts < 800 && Math.abs(next.top - prev.top) <= 4 && (Math.abs(next.left - prev.left) > 1 || Math.abs(next.width - prev.width) > 1));
+      if (canHandOff) {
+        glide.style.transition = 'none';
+        applyRect(next);
+        glide.style.opacity = '1';
+        if (!nav.classList.contains('is-glide-ready')) nav.classList.add('is-glide-ready');
         void glide.offsetWidth;
         glide.style.removeProperty('transition');
+        const from = { transform: `translate3d(${prev.left}px, ${prev.top}px, 0)`, width: `${prev.width}px` };
+        const to = { transform: `translate3d(${next.left}px, ${next.top}px, 0)`, width: `${next.width}px` };
+        if (mode !== 'underline') { from.height = `${prev.height}px`; to.height = `${next.height}px`; }
+        glide.animate([from, to], { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+      } else {
+        const activeChanged = lastActive !== null && active !== lastActive;
+        const rowChanged = lastTop !== null && Math.abs(next.top - lastTop) > 4;
+        const animating = Boolean(glide.getAnimations?.().length);
+        const snap = !ready || rowChanged || reduced || (!activeChanged && instant && !animating);
+        if (snap) glide.style.transition = 'none';
+        applyRect(next);
+        if (glide.style.opacity !== '1') glide.style.opacity = '1';
+        if (!nav.classList.contains('is-glide-ready')) nav.classList.add('is-glide-ready');
+        if (snap) {
+          void glide.offsetWidth;
+          glide.style.removeProperty('transition');
+        }
       }
+      if (key) tabGlideHistory.set(key, { ...next, ts: Date.now() });
       ready = true;
+      lastActive = active;
+      lastTop = next.top;
     };
-    const schedule = (instant = false) => requestAnimationFrame(() => sync(instant));
-    new MutationObserver(() => schedule(false)).observe(nav, {subtree:true, attributes:true, attributeFilter:['class','aria-pressed','aria-current']});
-    new ResizeObserver(() => schedule(true)).observe(nav);
-    document.addEventListener('mailai:language-changed', () => schedule(true));
+    const schedule = (instant = false) => {
+      pendingInstant = pendingInstant || instant;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        const snap = pendingInstant;
+        frame = 0;
+        pendingInstant = false;
+        sync(snap);
+      });
+    };
+    const mo = new MutationObserver(records => {
+      const relevant = records.some(r => {
+        if (r.target === glide) return false;
+        if (r.type === 'attributes') return r.target !== nav;
+        return [...r.addedNodes, ...r.removedNodes].some(n => n !== glide);
+      });
+      if (relevant) schedule(false);
+    });
+    mo.observe(nav, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-pressed', 'aria-selected'] });
+    const ro = new ResizeObserver(() => {
+      if (!nav.isConnected) { cleanup(); return; }
+      if (nav.clientWidth !== lastNavWidth || nav.clientHeight !== lastNavHeight) {
+        lastNavWidth = nav.clientWidth;
+        lastNavHeight = nav.clientHeight;
+        schedule(true);
+      }
+    });
+    ro.observe(nav);
+    const onLang = () => schedule(true);
+    document.addEventListener('mailai:language-changed', onLang);
+    function cleanup() {
+      mo.disconnect();
+      ro.disconnect();
+      document.removeEventListener('mailai:language-changed', onLang);
+    }
     schedule(true);
+    return schedule;
   }
-  bindSlidingTabIndicator(tabs, '[data-todo-view][aria-pressed="true"]');
-  bindSlidingTabIndicator(document.getElementById('system-tabs'), '[data-system-tab].active');
+  window.mailaiBindTabGlide = bindTabGlide;
+  syncTodoTabUnderline = bindTabGlide(tabs, { activeSelector: '[data-todo-view][aria-pressed="true"]', mode: 'underline', key: 'todo-view-tabs' });
+  bindTabGlide(document.querySelector('#todo-center .todo-view-switch'), { activeSelector: 'button[aria-pressed="true"]', mode: 'pill', key: 'todo-view-switch' });
+  bindTabGlide(document.querySelector('#digest-modal .digest-mode-tabs'), { activeSelector: 'button.is-active, button[aria-selected="true"]', mode: 'pill', key: 'digest-mode-tabs' });
+  bindTabGlide(document.querySelector('#digest-modal .periodic-view-switch'), { activeSelector: 'button.is-active', mode: 'pill', key: 'periodic-view-switch' });
+  bindTabGlide(document.querySelector('#triage-rules-modal .triage-tabs'), { activeSelector: 'button.is-active, button[aria-selected="true"]', mode: 'pill', key: 'triage-tabs' });
+  bindTabGlide(document.querySelector('#secretary-briefing .secretary-focus'), { activeSelector: 'button[aria-pressed="true"]', mode: 'tonal', key: 'secretary-focus' });
+  bindTabGlide(document.querySelector('#system-view [data-system-panel="guide"] .help-categories'), { activeSelector: 'button[aria-pressed="true"]', mode: 'tonal', key: 'help-categories' });
+  bindTabGlide(document.querySelector('#attachment-center .attachment-type-filters'), { activeSelector: 'button.active', mode: 'tonal', key: 'attachment-type-filters' });
+  const dynamicGlideRules = [
+    { host: '#outcome-library', selector: 'nav', activeSelector: 'button[aria-pressed="true"]', mode: 'tonal', key: 'outcome-nav' },
+    { host: '#productivity-dialog', selector: '.productivity-tabs', activeSelector: 'button[aria-selected="true"], button[aria-pressed="true"]', mode: 'tonal', key: 'productivity-tabs' },
+    { host: '#productivity-dialog', selector: '.diff-mode-toggle', activeSelector: 'button[aria-pressed="true"]', mode: 'tonal', keyOf: el => el.querySelector('[data-diff-view]') ? 'diff-view-toggle' : 'diff-mode-toggle' },
+    { host: '#mail-tags-dialog', selector: '.mail-tags-tabs', activeSelector: '[role="tab"][aria-selected="true"]', mode: 'underline', key: 'mail-tags-tabs' },
+    { host: '#companion-growth-dialog', selector: '.pet-primary-nav', activeSelector: 'button[aria-pressed="true"]', mode: 'underline', key: 'pet-primary-nav', guard: host => host.hasAttribute('data-pet-space') },
+    { host: '#companion-growth-dialog', selector: '.pet-tabs .pet-task-nav', activeSelector: 'button[aria-pressed="true"]', mode: 'pill', key: 'pet-task-nav', guard: host => host.hasAttribute('data-pet-space') },
+    { host: '#companion-growth-dialog', selector: '.pet-stage-routes', activeSelector: 'button[aria-pressed="true"]', mode: 'pill', key: 'pet-stage-routes' },
+    { host: '#companion-growth-dialog', selector: '.pet-shop-filters', activeSelector: 'button[aria-pressed="true"]', mode: 'tonal', key: 'pet-shop-filters', guard: host => host.hasAttribute('data-pet-space') },
+  ];
+  const observedDynamicHosts = new WeakSet();
+  const scanDynamicHost = (hostEl, rules) => {
+    for (const rule of rules) {
+      if (rule.guard && !rule.guard(hostEl)) continue;
+      hostEl.querySelectorAll(rule.selector).forEach(el => {
+        bindTabGlide(el, { activeSelector: rule.activeSelector, mode: rule.mode, key: rule.keyOf ? rule.keyOf(el) : rule.key });
+      });
+    }
+  };
+  const attachDynamicHosts = () => {
+    const byHost = new Map();
+    for (const rule of dynamicGlideRules) {
+      if (!byHost.has(rule.host)) byHost.set(rule.host, []);
+      byHost.get(rule.host).push(rule);
+    }
+    for (const [hostSel, rules] of byHost.entries()) {
+      const hostEl = document.querySelector(hostSel);
+      if (!hostEl || observedDynamicHosts.has(hostEl)) continue;
+      observedDynamicHosts.add(hostEl);
+      scanDynamicHost(hostEl, rules);
+      new MutationObserver(() => scanDynamicHost(hostEl, rules)).observe(hostEl, { childList: true, subtree: true });
+    }
+  };
+  attachDynamicHosts();
+  new MutationObserver(() => attachDynamicHosts()).observe(document.body, { childList: true });
   window.mailaiTodoTab=next=>{
     const changed=next!==view&&!todo.classList.contains('hidden');
     view=next;const reminders=next==='reminders', followups=next==='followups';
@@ -496,17 +621,24 @@
     }, 120);
   };
 
-  // Live rich-text formatting toolbar active state synced via rAF on selection/key/pointer changes.
+  // Live rich-text formatting toolbar active state + selection-aware polish action via rAF.
   const STATEFUL_COMPOSE_CMDS = new Set(['bold','italic','underline','strikeThrough','insertUnorderedList','insertOrderedList','justifyLeft','justifyCenter','justifyRight']);
   let toolbarSyncFrame = 0;
   function syncComposeToolbarState() {
     toolbarSyncFrame = 0;
-    if (!document.body.classList.contains('compose-open')) return;
+    const toolbar = document.querySelector('.compose-toolbar');
+    if (!document.body.classList.contains('compose-open')) {
+      toolbar?.classList.remove('has-selection');
+      return;
+    }
     const body = document.getElementById('compose-message');
     const buttons = document.querySelectorAll('.compose-toolbar [data-command]');
-    if (!body || !buttons.length) return;
+    if (!body) return;
     const sel = window.getSelection();
     const inside = Boolean(sel && sel.rangeCount && body.contains(sel.getRangeAt(0).commonAncestorContainer));
+    const hasTextSel = Boolean(inside && !sel.getRangeAt(0).collapsed && sel.toString().trim().length > 0);
+    toolbar?.classList.toggle('has-selection', hasTextSel);
+    if (!buttons.length) return;
     buttons.forEach(btn => {
       const cmd = btn.dataset.command;
       if (!STATEFUL_COMPOSE_CMDS.has(cmd)) return;
@@ -527,6 +659,65 @@
     composeMsg.addEventListener('mouseup', scheduleToolbarSync);
   }
   document.querySelector('.compose-toolbar')?.addEventListener('click', scheduleToolbarSync);
+
+  // Subtle GPU-composited reveal on email switch and <details> disclosures (gated for low-end/reduced-motion).
+  const polishMotionOk = () => !document.body.classList.contains('companion-still')
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    && document.documentElement.dataset.perfTier !== 'low'
+    && !document.documentElement.classList.contains('windows-performance');
+
+  const readingHost = document.getElementById('reading-content');
+  if (readingHost) {
+    let lastShownMailKey = '';
+    new MutationObserver(() => {
+      if (readingHost.classList.contains('hidden')) { lastShownMailKey = ''; return; }
+      const mailKey = (typeof selectedEmailId !== 'undefined' && selectedEmailId != null)
+        ? String(selectedEmailId)
+        : (readingHost.querySelector('.reading-subject')?.textContent || '');
+      if (!mailKey || mailKey === lastShownMailKey) return;
+      lastShownMailKey = mailKey;
+      if (!polishMotionOk()) return;
+      for (const el of readingHost.querySelectorAll('.reading-header-inner, .reading-workspace')) {
+        if (!el.animate) continue;
+        el.animate(
+          [
+            { opacity: 0.72, transform: 'translate3d(0, 4px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+          ],
+          { duration: 150, easing: 'cubic-bezier(.22, 1, .36, 1)' }
+        );
+      }
+    }).observe(readingHost, { childList: true });
+  }
+
+  document.addEventListener('toggle', event => {
+    const details = event.target;
+    if (!(details instanceof HTMLDetailsElement) || !details.open || !polishMotionOk()) return;
+    if (details.matches('details.assistant-sources')) {
+      const listEl = details.querySelector('.assistant-source-list');
+      if (listEl?.animate) {
+        listEl.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, -4px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+          ],
+          { duration: 170, easing: 'cubic-bezier(.22, 1, .36, 1)' }
+        );
+      }
+    } else if (details.matches('details.compose-extra-recipients')) {
+      for (const row of details.querySelectorAll(':scope > .compose-recipient-field')) {
+        if (row.animate) {
+          row.animate(
+            [
+              { opacity: 0, transform: 'translate3d(0, -5px, 0)' },
+              { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+            ],
+            { duration: 170, easing: 'cubic-bezier(.22, 1, .36, 1)' }
+          );
+        }
+      }
+    }
+  }, true);
 })();
 
 function showPostUpdateWhatsNew(outcome) {

@@ -58,6 +58,7 @@ html[data-theme] body :is(.topbar,.layout>.sidebar,.layout>.list-pane,.layout>.r
 }
 html[data-theme] body .layout>.sidebar { background:var(--desk-muted-surface)!important; }
 html[data-theme] body .topbar { border-radius:10px; }
+html[data-theme] body .topbar:has(.top-menu-popover:not(.hidden)) { z-index:1150; }
 html[data-theme] body .nav-cluster { border:0!important; box-shadow:none!important; background:transparent!important; }
 /* One primary action, one shared work group, and quiet utility icons. */
 html[data-theme] body .global-actions { gap:10px; }
@@ -438,7 +439,7 @@ html[data-theme] body .reading-heading-row .reading-subject {
   max-width:none;
 }
 html[data-theme] body .reading-pane .plain-email-body>* {
-  max-width:min(100%,112ch);
+  max-width:min(100%,960px);
 }
 @media(max-width:760px) {
   html[data-theme] body .reading-header .reading-header-inner,
@@ -513,14 +514,14 @@ html[data-theme="dark"] body .reading-header .reading-work-actions button[data-r
 
 /* Reading toolbar: separate mail and AI actions with air, using the live palette. */
 html[data-theme] body .reading-header .reading-header-inner .reading-actions {
-  column-gap:8px; row-gap:10px;
+  column-gap:4px; row-gap:8px;
 }
 html[data-theme] body .reading-header .reading-header-inner .reading-actions>.reading-ai-group {
-  margin-inline-start:10px; padding-inline-start:0!important;
+  margin-inline-start:6px; padding-inline-start:0!important;
   border-left:0!important; border-inline-start:0!important;
 }
 html[data-theme] body .reading-header .reading-header-inner .reading-actions>.reading-risk-group {
-  margin-inline-start:10px; padding-inline-start:0!important;
+  margin-inline-start:6px; padding-inline-start:0!important;
   border-left:0!important; border-inline-start:0!important;
 }
 html[data-theme] body .reading-header .reading-header-inner .reading-actions .reading-reply-divider {
@@ -530,6 +531,7 @@ html[data-theme] body .reading-header .reading-header-inner .reading-actions :is
   .reading-mail-group .reading-icon-action,.reading-mail-group .reading-work-actions>button,
   .reading-ai-group>button,.reading-summary-control,.reading-more-actions>summary
 ) {
+  padding-inline:8px; font-size:12.5px;
   border-color:transparent!important; border-radius:9px;
   background-color:transparent!important; background-image:none!important; color:var(--desk-ink)!important;
   box-shadow:none!important; transform:none!important; filter:none!important;
@@ -649,10 +651,24 @@ html[data-theme] body #reading-empty .reading-start-actions button:disabled { op
   background:linear-gradient(90deg,transparent,var(--desk-ink) 18%,var(--desk-ink) 82%,transparent);
   opacity:.13; pointer-events:none;
 }
-#reading-content .reading-header .reading-actions :is(.reading-reply-group>.reading-icon-action,.reading-work-actions>button,.reading-ai-group>button,.reading-more-actions>summary) {
-  min-height:34px; height:34px; border:1px solid transparent!important;
+#reading-content .reading-header .reading-actions {
+  column-gap:4px; row-gap:8px;
+}
+#reading-content .reading-header .reading-actions>.reading-ai-group {
+  margin-inline-start:2px;
+}
+#reading-content .reading-header .reading-actions :is(.reading-mail-group,.reading-reply-group,.reading-work-actions,.reading-ai-group) {
+  gap:2px;
+}
+#reading-content .reading-header .reading-actions :is(.reading-reply-group>.reading-icon-action,.reading-work-actions>button,.reading-ai-group>button,.reading-more-actions>summary),
+#reading-content .reading-header .reading-actions > .reading-summary-control {
+  min-height:34px; height:34px; padding-inline:7px; gap:4px; font-size:12.5px;
+  border:1px solid transparent!important;
   background:transparent!important; color:var(--desk-ink)!important;
   box-shadow:none!important;
+}
+#reading-content .reading-header .reading-actions button.reading-primary-action {
+  padding-inline:10px;
 }
 #app #reading-content .reading-header .reading-actions :is(.reading-reply-group>.reading-icon-action,.reading-work-actions>button,.reading-ai-group>button,.reading-more-actions>summary):hover,
 #app #reading-content .reading-header .reading-actions .reading-more-actions[open]>summary {
@@ -666,7 +682,11 @@ html[data-theme] body #reading-empty .reading-start-actions button:disabled { op
 #reading-content .reading-attachments :is(a,button):focus-visible {
   outline:2px solid var(--desk-accent)!important; outline-offset:3px;
 }
-#reading-content .reading-workspace { padding:0 clamp(20px,2.4vw,40px) 40px; }
+#reading-content .reading-workspace {
+  padding:0 clamp(20px,2.4vw,40px) 40px;
+  container-type:inline-size;
+  container-name:reading-workspace;
+}
 #reading-content .reading-main { border-top:0; padding-top:8px; }
 #reading-content .reading-main>.reading-attachments { margin:0 0 8px; padding:12px 0!important; }
 #reading-content .reading-attachments .section-title { margin-bottom:10px; }
@@ -675,7 +695,7 @@ html[data-theme] body #reading-empty .reading-start-actions button:disabled { op
   display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:8px;
 }
 #reading-content .reading-attachments .attachment-row {
-  box-sizing:border-box; width:100%; max-width:520px; min-height:56px; padding:4px 8px; gap:4px;
+  box-sizing:border-box; width:100%; max-width:600px; min-height:56px; padding:4px 8px; gap:4px;
   border:0; border-radius:12px; background:var(--desk-muted-surface);
 }
 #reading-content .reading-attachments .attachment {
@@ -696,6 +716,45 @@ html[data-theme] body #reading-empty .reading-start-actions button:disabled { op
 #reading-content .reading-attachments .attachment-row>.attachment-save-action:hover { background:var(--desk-hover)!important; color:var(--desk-accent)!important; }
 #reading-content .body-section { margin-bottom:0; }
 #reading-content .body-section .email-body { min-height:0; padding:8px 0 16px; }
+/* Wide-screen 2-column reading canvas: body on the left, attachments & expanded AI summary on the right rail. */
+@container reading-workspace (min-width:900px) {
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(276px,340px);
+    column-gap:clamp(24px,3vw,48px);
+    row-gap:0;
+    align-items:start;
+  }
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .body-section {
+    grid-column:1;
+    grid-row:1 / span 4;
+    margin-bottom:0;
+  }
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .body-section .plain-email-body > * {
+    max-width:100%;
+  }
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > :is(.optional-mail-summary,.reading-attachments) {
+    grid-column:2;
+    min-width:0;
+  }
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .optional-mail-summary.is-expanded {
+    margin-bottom:14px!important;
+  }
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .optional-mail-summary.is-expanded .summary-reveal-inner > .summary-box {
+    margin:12px 0 0;
+  }
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .reading-attachments {
+    margin-bottom:0;
+    padding-top:12px!important;
+  }
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .reading-attachments .attachments {
+    grid-template-columns:minmax(0,1fr);
+    gap:8px;
+  }
+  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .reading-attachments .attachment-row {
+    max-width:none;
+  }
+}
 #reading-content .body-section .rich-email-frame { border-radius:0; }
 @media(max-width:760px) {
   #reading-content .reading-header .reading-header-inner { padding:12px 16px; }
@@ -779,3 +838,58 @@ html[data-theme] body #reading-empty .reading-start-actions button:disabled { op
   color: var(--desk-ink);
 }
 .stationery-mode[hidden] { display: none; }
+
+/* Unified tactile micro-interactions, popover curves, and sidebar/list smoothness. */
+@keyframes mailaiPopoverIn {
+  from { opacity:0; translate:0 -4px; scale:.975; }
+  to { opacity:1; translate:0 0; scale:1; }
+}
+@keyframes mailaiMetaReveal {
+  from { opacity:.6; translate:0 -3px; }
+  to { opacity:1; translate:0 0; }
+}
+html[data-theme] body .global-actions :is(#btn-compose,.nav-work-cluster .nav-action,.nav-system-cluster button) {
+  transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
+}
+html[data-theme] body .global-actions :is(#btn-compose,.nav-work-cluster .nav-action,.nav-system-cluster button):active:not(:disabled) {
+  transform:scale(.96);
+}
+html[data-theme] body .sidebar :is(.nav-item,.account-folder) {
+  transition:background-color 160ms ease,color 160ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
+}
+html[data-theme] body .sidebar :is(.nav-item,.account-folder):active {
+  transform:scale(.982);
+}
+html[data-theme] body #email-list .email-item:active {
+  transform:scale(.994);
+}
+html[data-theme] body #email-list .unread-marker {
+  transition:opacity 180ms ease,transform 180ms cubic-bezier(.22,1,.36,1);
+}
+html[data-theme] body #reading-content .reading-meta .recipient-list.is-expanded {
+  animation:mailaiMetaReveal 180ms cubic-bezier(.22,1,.36,1) both;
+}
+html[data-theme] body .reading-more-actions[open] > .reading-more-panel,
+html[data-theme] body .mail-context-menu:not(.hidden),
+html[data-theme] body .top-menu-popover:not(.hidden),
+html[data-theme] body #mail-filter-panel:not(.hidden) {
+  transform-origin:top right;
+  animation:mailaiPopoverIn 150ms cubic-bezier(.22,1,.36,1) both;
+}
+html[data-theme] body .mail-context-menu:not(.hidden) { transform-origin:top left; }
+body.companion-still :is(.reading-more-panel,.mail-context-menu,.top-menu-popover,#mail-filter-panel,.recipient-list.is-expanded),
+html[data-perf-tier="low"] :is(.reading-more-panel,.mail-context-menu,.top-menu-popover,#mail-filter-panel,.recipient-list.is-expanded),
+html.windows-performance :is(.reading-more-panel,.mail-context-menu,.top-menu-popover,#mail-filter-panel,.recipient-list.is-expanded) {
+  animation:none!important; transition:none!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme] body :is(.reading-more-panel,.mail-context-menu,.top-menu-popover,#mail-filter-panel,.recipient-list.is-expanded) {
+    animation:none!important; transition:none!important;
+  }
+  html[data-theme] body .global-actions :is(#btn-compose,.nav-work-cluster .nav-action,.nav-system-cluster button),
+  html[data-theme] body .sidebar :is(.nav-item,.account-folder),
+  html[data-theme] body #email-list .email-item,
+  html[data-theme] body #email-list .unread-marker {
+    animation:none!important; transition:none!important; transform:none!important;
+  }
+}

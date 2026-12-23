@@ -137,9 +137,13 @@ html[data-theme][data-theme] body #contact-center .contact-center-filters::befor
   width:calc((100% - 12px) / 2);
   border-radius:8px;
   pointer-events:none;
-  background:var(--control-accent,var(--desk-accent))!important;
-  box-shadow:0 2px 5px color-mix(in srgb,var(--desk-ink) 15%,transparent)!important;
-  transition:transform 220ms cubic-bezier(.2,.7,.2,1),box-shadow 150ms ease;
+  background:var(--desk-surface)!important;
+  box-shadow:0 1px 3px color-mix(in srgb,var(--desk-ink) 10%,transparent)!important;
+  transition:transform 220ms cubic-bezier(.22,1,.36,1),box-shadow 150ms ease;
+}
+html[data-theme="dark"][data-theme] body #contact-center .contact-center-filters::before {
+  background:color-mix(in srgb,var(--desk-accent) 22%,var(--desk-surface))!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.28)!important;
 }
 html[data-theme][data-theme] body #contact-center .contact-center-filters[data-filter="favorite"]::before {
   transform:translateX(calc(100% + 4px));
@@ -148,29 +152,30 @@ html[data-theme][data-theme] body #contact-center .contact-center-filters button
   position:relative;
   z-index:1;
   min-width:64px;
-  min-height:36px;
+  min-height:34px;
   background:transparent!important;
-  color:var(--desk-ink)!important;
+  color:var(--desk-muted)!important;
   border-color:transparent!important;
   box-shadow:none!important;
+  font-weight:540;
   transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,transform 100ms ease;
 }
 html[data-theme][data-theme] body #contact-center .contact-center-filters button:hover:not(.active):not(:disabled) {
-  background:color-mix(in srgb,var(--control-accent,var(--desk-accent)) 14%,var(--desk-surface))!important;
+  background:color-mix(in srgb,var(--desk-ink) 5%,transparent)!important;
   color:var(--desk-ink)!important;
-  border-color:color-mix(in srgb,var(--control-accent,var(--desk-accent)) 45%,var(--desk-line))!important;
+  border-color:transparent!important;
 }
 html[data-theme][data-theme] body #contact-center .contact-center-filters button.active {
   background:transparent!important;
-  color:var(--control-on-accent,#fff)!important;
+  color:var(--desk-accent)!important;
   border-color:transparent!important;
-  font-weight:750;
+  font-weight:650;
 }
 html[data-theme][data-theme] body #contact-center .contact-center-filters button :is(span,svg) {
   color:inherit!important;
 }
 html[data-theme][data-theme] body #contact-center .contact-center-filters:has(button.active:hover)::before {
-  box-shadow:0 0 0 2px color-mix(in srgb,var(--control-accent,var(--desk-accent)) 28%,transparent),0 3px 7px color-mix(in srgb,var(--desk-ink) 18%,transparent)!important;
+  box-shadow:0 1px 4px color-mix(in srgb,var(--desk-ink) 14%,transparent)!important;
 }
 html[data-theme][data-theme] body #contact-center .contact-center-filters button:active:not(:disabled) {
   transform:scale(.96);
@@ -222,7 +227,21 @@ html[data-theme] body #contact-center .contact-correspondence-trigger:active {
 }
 html[data-theme] body #contact-center .contact-frequency b {
   color:var(--desk-ink)!important;
+  font-variant-numeric:tabular-nums;
 }
 html[data-theme] body #contact-center .contact-frequency small {
   color:var(--desk-muted)!important;
+  opacity:.72;
+}
+html[data-theme] body #contact-center .contact-row-actions button.danger {
+  color:var(--desk-muted)!important;
+  transition:color 150ms ease,background-color 150ms ease;
+}
+html[data-theme] body #contact-center .contact-row-actions button.danger:is(:hover,:focus-visible) {
+  color:#bf3b35!important;
+  background:rgba(191,59,53,.08)!important;
+}
+html[data-theme="dark"] body #contact-center .contact-row-actions button.danger:is(:hover,:focus-visible) {
+  color:#ffaaa3!important;
+  background:rgba(255,138,128,.13)!important;
 }

@@ -555,6 +555,7 @@ html[data-theme] body .productivity-dialog button:hover:not(:disabled) { backgro
 html[data-theme] body .productivity-dialog button.primary-action { background:var(--desk-accent)!important; color:#fff!important; border-color:transparent; }
 .productivity-dialog button:disabled { cursor:not-allowed; opacity:.45; }
 .productivity-tabs { display:flex; gap:6px; padding:0 0 12px; border-bottom:1px solid var(--desk-line); margin-bottom:16px; }
+#productivity-dialog[open]:has(.productivity-tabs) { height:min(560px,calc(100dvh - 48px)); }
 html[data-theme] body .productivity-tabs button { background:transparent; border:0; padding:7px 13px; }
 html[data-theme] body .productivity-tabs button[aria-selected=true] { color:var(--desk-accent); background:var(--desk-selected); font-weight:650; }
 .productivity-dialog .productivity-file-picker { position:relative; display:flex; flex-direction:column; gap:7px; padding:22px; border:1px dashed var(--desk-line); border-radius:10px; background:var(--desk-muted-surface); cursor:pointer; }

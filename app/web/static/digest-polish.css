@@ -1,15 +1,17 @@
-/* Daily report only: a compact toolbar and a calm, readable document. */
+/* Daily & periodic report share a single fixed dialog shell so tab switches never jump. */
 html[data-theme] body #digest-modal .modal-content {
-  width:min(860px,calc(100vw / var(--fz,1) - 40px)); max-width:860px; max-height:calc(100dvh / var(--fz,1) - 72px);
+  display:flex; flex-direction:column;
+  width:min(940px,calc(100vw / var(--fz,1) - 40px)); max-width:940px;
+  height:min(820px,calc(100dvh / var(--fz,1) - 72px)); max-height:calc(100dvh / var(--fz,1) - 72px);
   border-radius:20px; overflow:hidden;
   container:digest-dialog / inline-size;
 }
 html[data-theme] body #digest-modal .modal-header {
-  flex:0 0 auto; align-items:center; gap:20px; padding:18px 24px;
+  flex:0 0 auto; align-items:center; gap:16px; padding:18px 24px;
   border-bottom:1px solid var(--desk-line); background:var(--desk-surface)!important;
 }
-#digest-modal .digest-title-group { flex:1; min-width:0; }
-#digest-modal #digest-title { gap:10px; font-size:18px; line-height:1.4; font-weight:700; }
+#digest-modal .digest-title-group { flex:0 0 clamp(176px,24cqi,224px); min-width:0; }
+#digest-modal #digest-title { gap:10px; font-size:18px; line-height:1.4; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #digest-modal .digest-title-icon,
 #digest-email-drawer .digest-title-icon { width:32px; height:32px; flex-basis:32px; border-radius:10px; color:var(--desk-accent); background:var(--desk-selected); }
 #digest-modal .digest-title-icon svg,
@@ -50,8 +52,9 @@ html[data-theme] body #digest-email-drawer #btn-go-to-email:is(:hover,:focus-vis
   border-color:var(--desk-accent)!important;
 }
 #digest-email-drawer :is(button,a):focus-visible { outline:2px solid var(--desk-accent); outline-offset:2px; }
-#digest-modal #digest-account-label { margin:2px 0 0 42px; font-size:11px; line-height:1.5; color:var(--desk-muted); }
-#digest-modal .digest-header-actions { flex:0 0 auto; gap:8px; }
+#digest-modal #digest-account-label { margin:2px 0 0 42px; font-size:11px; line-height:1.5; color:var(--desk-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#digest-modal .digest-header-actions { flex:1 1 auto; display:flex; align-items:center; gap:8px; min-width:0; }
+html[data-theme] body #digest-modal .digest-mode-tabs { margin-right:auto; flex:0 0 auto; }
 html[data-theme] body #digest-modal :is(.digest-history-select,#btn-regenerate-digest,.modern-close) {
   height:36px; min-height:36px; margin:0; border:1px solid transparent!important; border-radius:10px;
   background-color:var(--desk-muted-surface)!important; color:var(--desk-ink)!important;
@@ -63,9 +66,10 @@ html[data-theme] body #digest-modal .modern-close { width:36px; padding:0; color
 html[data-theme] body #digest-modal :is(#btn-regenerate-digest,.modern-close):hover { background:var(--desk-selected)!important; color:var(--desk-accent)!important; }
 #digest-modal :is(button,select,a):focus-visible { outline:2px solid var(--desk-accent); outline-offset:3px; }
 html[data-theme] body #digest-body {
-  min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable;
+  flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable;
   padding:22px 28px 28px; font-size:14px; line-height:1.85; color:var(--desk-ink); overflow-wrap:anywhere;
 }
+html[data-theme] body #digest-body:has(> .digest-empty) { display:grid; place-items:center; }
 #digest-body > p:empty, #digest-body > :is(h1,h2,h3,h4) + br { display:none; }
 #digest-body :is(h1,h2,h3,h4) { margin:24px 0 10px; line-height:1.5; font-weight:650; color:var(--desk-ink); }
 #digest-body :is(h1,h2) { font-size:16px; }
@@ -144,13 +148,13 @@ html[data-theme] body :is(#digest-body,#periodic-briefing-preview) .digest-sourc
 html[data-theme="dark"] body #digest-body .digest-status-icon.warn { color:#e6b778; background:#e6b7781a; }
 #digest-body .digest-empty { display:grid; justify-items:center; gap:8px; padding:48px 16px; text-align:center; }
 @media(max-width:650px) {
-  html[data-theme] body #digest-modal .modal-content { width:calc(100vw / var(--fz,1) - 24px); max-height:calc(100dvh / var(--fz,1) - 32px); border-radius:16px; }
+  html[data-theme] body #digest-modal .modal-content { width:calc(100vw / var(--fz,1) - 24px); height:calc(100dvh / var(--fz,1) - 32px); max-height:calc(100dvh / var(--fz,1) - 32px); border-radius:16px; }
 }
-@container digest-dialog (max-width:650px) {
+@container digest-dialog (max-width:740px) {
   html[data-theme] body #digest-modal .modal-header { position:relative; flex-direction:column; align-items:stretch; gap:10px; padding:14px 16px; }
-  #digest-modal .digest-title-group { padding-inline-end:44px; }
-  #digest-modal .digest-header-actions { flex-wrap:wrap; gap:6px; min-width:0; }
-  #digest-modal .digest-mode-tabs { max-width:100%; flex-wrap:wrap; margin:0; }
+  #digest-modal .digest-title-group { flex:0 0 auto; padding-inline-end:44px; }
+  #digest-modal .digest-header-actions { flex:0 0 auto; flex-wrap:wrap; gap:6px; min-width:0; }
+  html[data-theme] body #digest-modal .digest-mode-tabs { max-width:100%; flex-wrap:wrap; margin:0; }
   html[data-theme] body #digest-modal .modern-close { position:absolute; top:14px; inset-inline-end:16px; }
   html[data-theme] body #digest-modal .digest-history-select { flex:1 1 110px; width:auto; }
   html[data-theme] body #digest-body { padding:18px 20px 24px; font-size:13px; }
