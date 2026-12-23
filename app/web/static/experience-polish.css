@@ -68,6 +68,7 @@ html[data-theme] body .reading-header .reading-actions.prioritized-actions :is(.
 
 .attachment-view-bar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:0 24px 14px; flex-shrink:0; }
 #attachment-center .attachment-view-bar .attachment-type-filters { margin:0; padding:0; }
+#attachment-center .attachment-view-bar .attachment-hide-inactive { margin-left:14px; color:var(--desk-muted); }
 .attachment-view-bar .attachment-view-switch { margin:0; }
 html[data-theme] body #attachment-center[data-file-view=list] .attachment-file-icon { width:24px; height:30px; margin:0; }
 html[data-theme] body #attachment-center[data-file-view=list] .attachment-card { min-height:48px; padding:7px 12px; background:var(--desk-surface)!important; align-items:center; }
@@ -85,7 +86,7 @@ html[data-theme] body :is(#todo-center,#task-center,.compose-ai-panel) input[typ
 #attachment-center[data-file-view=list] .attachment-list-columns { display:grid; grid-template-columns:minmax(0,1fr) 80px; gap:10px; margin:0 24px 4px; padding:8px 13px; flex-shrink:0; color:var(--desk-muted); background:var(--desk-muted-surface); border-radius:8px; font-size:11px; }
 .attachment-list-columns>div { display:grid; grid-template-columns:26px minmax(120px,1.5fr) minmax(90px,1fr) 72px 94px; gap:10px; }
 .attachment-list-columns>div>span:first-child { grid-column:1/3; }
-.attachment-list-columns>span { text-align:right; padding-right:8px; }
+.attachment-list-columns>span { text-align:center; padding-right:0; }
 html[data-theme] body .attachment-view-switch { gap:2px; padding:3px; background:var(--desk-muted-surface); border-radius:10px; }
 html[data-theme] body .attachment-view-switch button { border:0; min-height:28px; padding:4px 10px; background:transparent; }
 html[data-theme] body .attachment-view-switch button[aria-pressed=true] { background:var(--desk-surface); box-shadow:0 1px 4px #142b2214; }

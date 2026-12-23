@@ -158,7 +158,11 @@ window.mailaiDesk=(()=>{
       if(!data.tasks.length&&!data.replies.length&&!data.meetings.length&&!data.items.some(r=>!r.closed))return;
       const hint=document.createElement('div');
       hint.className='organize-hint desk-hint';
-      hint.innerHTML=`<p>${esc(t('due'))} · ${data.tasks.length}　${esc(t('reply'))} · ${data.replies.length}</p>${button('dashboard')}${button('later')}`;
+      const parts=[];
+      if(data.tasks.length)parts.push(`${t('due')} · ${data.tasks.length}`);
+      if(data.replies.length)parts.push(`${t('reply')} · ${data.replies.length}`);
+      const summaryText=parts.length?parts.join('　'):`${t('due')} · ${data.tasks.length}　${t('reply')} · ${data.replies.length}`;
+      hint.innerHTML=`<strong>${esc(summaryText)}</strong><div class="assistant-action-buttons">${button('dashboard')}${button('later')}</div>`;
       hint.onclick=e=>{
         const k=e.target.closest('[data-desk]')?.dataset.desk;
         if(!k||activeMailAccount()?.id!==owner)return;
@@ -167,7 +171,9 @@ window.mailaiDesk=(()=>{
         hint.remove();
       };
       if(window.mailaiReading&&!window.mailaiReading.hint('daily',hint)){dailySeen.delete(key);return;}
-      host.append(hint);
+      const portrait=host.querySelector('.assistant-welcome-portrait');
+      if(portrait)portrait.after(hint);
+      else host.prepend(hint);
     }catch(_){dailySeen.delete(key);}
   }
   return {mount,daily};

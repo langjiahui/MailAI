@@ -78,6 +78,7 @@
 .mail-label-check{width:13px;height:13px;flex:none;border:1px solid var(--desk-line,var(--border));border-radius:4px;font-size:10px;display:grid;place-items:center;line-height:1}
 .mail-tag-filter.active .mail-label-check{border-color:var(--desk-accent,var(--primary));color:var(--desk-accent,var(--primary))}
 .mail-tags-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.mail-tags-dialog[open]:has(.mail-tags-tabs){height:min(680px,calc(100dvh - 40px))}
 .mail-tags-dialog>header{flex:none;border-bottom:1px solid var(--border);padding-bottom:18px}
 .mail-tags-body{min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding:18px}
 .mail-tags-message{flex:none}

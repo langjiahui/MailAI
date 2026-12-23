@@ -645,10 +645,45 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const n = Number.parseInt(raw.replace(/[^\d]/g, ''), 10);
     return Number.isFinite(n) && n > 0 ? n : 0;
   };
+  const currentUnreadCount = () => {
+    const acct = typeof activeMailAccount === 'function' ? activeMailAccount() : null;
+    if (acct && Number.isFinite(Number(acct.unread))) return Math.max(0, Number(acct.unread));
+    if (typeof emails !== 'undefined' && Array.isArray(emails)) {
+      return emails.filter(e => e && !e._kind && e.direction !== 'outgoing' && !e.is_read).length;
+    }
+    return 0;
+  };
+  const timeGreeting = () => {
+    const h = new Date().getHours();
+    if (h < 11) return mailaiT('harnessUx.greetMorning') || '早上好';
+    if (h < 14) return mailaiT('harnessUx.greetNoon') || '中午好';
+    if (h < 18) return mailaiT('harnessUx.greetAfternoon') || '下午好';
+    return mailaiT('harnessUx.greetEvening') || '晚上好';
+  };
+  const renderWelcomeGreeting = () => {
+    const welcome = wrap.querySelector('.assistant-welcome:not(.assistant-conversation-guide)');
+    const bubble = welcome?.querySelector('[data-welcome-greeting]');
+    if (!bubble) return;
+    const greet = timeGreeting();
+    const unread = currentUnreadCount();
+    const mailCount = currentMailCount();
+    if (unread > 0) {
+      const lead = (mailaiT('harnessUx.greetUnreadLead') || '{0}，当前邮箱有 ').replace('{0}', greet);
+      const count = (mailaiT('harnessUx.greetUnreadCount') || '{0} 封未读').replace('{0}', String(unread));
+      const tail = mailaiT('harnessUx.greetUnreadTail') || '，要我先帮你挑出重点吗？';
+      bubble.innerHTML = `${esc(lead)}<strong>${esc(count)}</strong>${esc(tail)}`;
+    } else if (mailCount > 0) {
+      bubble.textContent = (mailaiT('harnessUx.greetClear') || '{0}，当前收件箱已清空，需要我帮你回顾待办或整理归档吗？').replace('{0}', greet);
+    } else {
+      bubble.textContent = (mailaiT('harnessUx.greetReady') || '{0}，随时可以问我邮件、附件或待办。').replace('{0}', greet);
+    }
+    bubble.hidden = false;
+  };
   const renderHarnessHud = () => {
     const mailCount = currentMailCount();
     const skillCount = typeof hudSkills === 'number' ? hudSkills : null;
     const taskCount = typeof hudTasks === 'number' ? hudTasks : null;
+    renderWelcomeGreeting();
     const badge = document.getElementById('assistant-skill-count');
     if (badge) {
       if (skillCount !== null && skillCount > 0) {

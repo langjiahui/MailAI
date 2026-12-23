@@ -19,7 +19,9 @@
 
   function positionNotices() {
     noticeFrame = 0;
-    const anchorVisible = !document.body.classList.contains('security-flyout-open') &&
+    const composeBlocking = document.body.classList.contains('compose-open') &&
+      !document.body.classList.contains('productivity-compose-minimized');
+    const anchorVisible = !composeBlocking && !document.body.classList.contains('security-flyout-open') &&
       getComputedStyle(orb).visibility === 'visible' && orb.getClientRects().length;
     const notices = [...localNotices, ...systemNotices].filter(notice => {
       const visible = anchorVisible && notice.offsetHeight && getComputedStyle(notice).visibility === 'visible';
@@ -30,7 +32,16 @@
     if (!notices.length) return;
 
     const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
-    const box = (root.dataset.petVisit ? visitArea : orb).getBoundingClientRect();
+    const orbBox = orb.getBoundingClientRect();
+    const rawBox = root.dataset.petVisit ? visitArea.getBoundingClientRect() : orbBox;
+    const box = {
+      left: Math.min(rawBox.left, orbBox.left),
+      right: Math.max(rawBox.right, orbBox.right),
+      top: Math.min(rawBox.top, orbBox.top),
+      bottom: Math.max(rawBox.bottom, orbBox.bottom),
+      width: Math.max(rawBox.right, orbBox.right) - Math.min(rawBox.left, orbBox.left),
+      height: Math.max(rawBox.bottom, orbBox.bottom) - Math.min(rawBox.top, orbBox.top),
+    };
     const margin = 12;
     const gap = 12 * scale;
     const topLimit = Math.max(margin, (document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0) + 8);

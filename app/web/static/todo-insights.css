@@ -673,6 +673,11 @@ html[data-theme] body #todo-center .ia-settings-note button {
 .mail-assistant:has(#mail-action-bubble:not([hidden])) :is(.companion-caption, .companion-life-bubble) {
   visibility: hidden;
 }
+body.compose-open:not(.productivity-compose-minimized) #mail-action-bubble {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 
 @container todo-center-card (max-width:760px) {
   .ia-card {

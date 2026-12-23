@@ -26,9 +26,8 @@
   }
   panel.addEventListener('mailai-case-reveal', resetNavScroll);
   panel.addEventListener('scroll', event => {
-    // Compact panels must keep navigation reachable after focus restoration,
-    // horizontal table scrolling and the native download picker.
-    if(panel.clientWidth<440)return resetNavScroll();
+    // Compact panels and wide single-row headers keep navigation permanently reachable.
+    if(panel.clientWidth<440||panel.classList.contains('is-wide-head'))return resetNavScroll();
     if(event.target.closest?.('.case-center,.assistant-large-table,.assistant-table-wrap'))return;
     const el = event.target;
     if (!(el instanceof HTMLElement)) return;
@@ -63,7 +62,7 @@
     if (!active || !active.offsetWidth) return;
     if (instant) tabIndicator.style.transition = 'none';
     tabIndicator.style.width = `${active.offsetWidth}px`;
-    tabIndicator.style.transform = `translateX(${active.offsetLeft}px)`;
+    tabIndicator.style.transform = `translate3d(${active.offsetLeft}px,0,0)`;
     tabIndicator.style.opacity = '1';
     if (instant) {
       void tabIndicator.offsetWidth;
@@ -71,7 +70,10 @@
     }
   }
   function animateViewEnter(node) {
-    if (!node || document.body.classList.contains('companion-still') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!node || document.body.classList.contains('companion-still')
+      || matchMedia('(prefers-reduced-motion: reduce)').matches
+      || document.documentElement.dataset.perfTier === 'low'
+      || document.documentElement.classList.contains('windows-performance')) return;
     node.classList.remove('assistant-view-enter');
     void node.offsetWidth;
     node.classList.add('assistant-view-enter');

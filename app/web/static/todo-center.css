@@ -31,20 +31,25 @@ html[data-theme="dark"] body #todo-center .todo-center-card {
 html[data-theme][data-reward-theme] body #todo-center .todo-center-card { --todo-paper:var(--desk-surface); }
 html[data-theme][data-reward-theme="theme_monochrome"] body #todo-center .todo-center-card { --todo-alert:var(--desk-ink); }
 html[data-theme] body #todo-center .todo-center-card>header {
-  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:3px 18px;
-  padding:16px 28px 7px 34px; border:0; background:var(--todo-paper)!important;
+  display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; align-items:center; gap:3px 14px;
+  padding:16px 28px 10px 34px; border:0; background:var(--todo-paper)!important;
 }
 #todo-center .todo-heading, #todo-center .todo-head-actions {
   display:flex; align-items:center; gap:14px;
 }
+#todo-center .todo-head-actions { grid-column:4; grid-row:1; }
 #todo-center .todo-heading svg { width:27px; height:27px; stroke-width:2; color:var(--todo-emphasis); }
 #todo-center-title { margin:0; font-size:20px; line-height:1.3; font-weight:650; color:var(--desk-ink); }
 #todo-center .tool-account-label {
-  min-width:0; max-width:100%; margin:0; padding:0 0 0 17px; border:0; border-left:1px solid var(--desk-line);
+  min-width:0; max-width:260px; margin:0; padding:0 0 0 15px; border:0; border-left:1px solid var(--desk-line);
   border-radius:0; background:transparent; color:var(--desk-muted);
   font-size:13px; font-weight:400; line-height:1.4; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }
-#todo-center-summary { grid-column:1/-1; margin:0; font-size:13px; line-height:1.5; color:var(--desk-muted); font-variant-numeric:tabular-nums; }
+#todo-center-summary {
+  grid-column:3; grid-row:1; margin:0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:12.5px; line-height:1.4; color:var(--desk-muted); font-variant-numeric:tabular-nums;
+}
+#todo-center-summary:not(:empty)::before { content:"·"; margin-right:10px; opacity:.45; }
 html[data-theme] body #todo-center .todo-head-actions button {
   display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:36px;
   padding:0 8px; border:0; border-radius:8px; background:transparent; box-shadow:none;
@@ -73,6 +78,7 @@ html[data-theme] body #todo-center .todo-view-tabs button {
   position:relative; display:inline-flex; align-items:center; justify-content:center; gap:8px; flex:0 0 auto;
   min-height:44px; padding:6px; border:0; border-radius:0; box-shadow:none;
   background:transparent!important; color:var(--desk-ink); font-size:14px; font-weight:500; white-space:nowrap;
+  transition:color 150ms ease;
 }
 html:lang(en) body #todo-center .todo-view-tabs { gap:10px; }
 html[data-theme] body #todo-center .todo-view-tabs button:hover { color:var(--todo-emphasis)!important; }
@@ -82,14 +88,20 @@ html[data-theme] body #todo-center .todo-view-tabs button[aria-pressed=true] {
 #todo-center .todo-view-tabs button[aria-pressed=true]::after {
   content:""; position:absolute; left:0; right:0; bottom:0; height:3px; border-radius:4px 4px 0 0; background:currentColor;
 }
+#todo-center .todo-view-tabs.is-glide-ready button[aria-pressed=true]::after { opacity:0; }
 #todo-center .todo-view-tabs button:focus-visible { outline:2px solid var(--desk-accent); outline-offset:-2px; }
 #todo-center .todo-view-tabs small {
   display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:21px;
   padding:0 7px; border-radius:999px; color:var(--desk-muted);
   font-size:12px; font-variant-numeric:tabular-nums; font-weight:500; opacity:1;
+  transition:background-color 160ms ease, color 160ms ease;
 }
 #todo-center .todo-view-tabs button[aria-pressed=true] small {
   background:var(--desk-selected); color:var(--todo-emphasis);
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-theme] body #todo-center .todo-view-tabs button,
+  #todo-center .todo-view-tabs small { transition:none; }
 }
 
 /* Sub-toolbar: soft tonal controls, single quiet bottom hairline */
@@ -418,11 +430,14 @@ html[data-theme] body #todo-center :is(.notice-actions button,.notice-toolbar bu
   min-height:32px; border:0; border-radius:8px; font-size:var(--todo-action); font-weight:500;
   color:var(--desk-ink)!important; background:transparent!important;
 }
-html[data-theme] body #todo-center :is(.notice-actions [data-notice-action=open],.todo-followup-actions>.todo-followup-ai-btn,.todo-group-actions>[data-todo-group-remind],.todo-plan-actions>.todo-arrange-action) {
+html[data-theme] body #todo-center :is(.notice-actions [data-notice-action=open],.todo-followup-actions>.todo-followup-ai-btn) {
   background:var(--desk-selected)!important; color:var(--todo-emphasis)!important; font-weight:650;
 }
+html[data-theme] body #todo-center :is(.todo-group-actions>[data-todo-group-remind],.todo-plan-actions>.todo-arrange-action) {
+  background:var(--desk-muted-surface)!important; color:var(--desk-ink)!important; font-weight:550;
+}
 html[data-theme] body #todo-center :is(.notice-actions button,.notice-toolbar button,.todo-followup-actions>button,.todo-followup-reschedule>summary,.todo-group-actions>button,.todo-snooze-menu>summary,.todo-plan-actions .todo-arrange-action):hover {
-  background:color-mix(in srgb,var(--desk-selected) 88%,var(--desk-accent))!important; color:var(--todo-emphasis)!important;
+  background:var(--desk-selected)!important; color:var(--todo-emphasis)!important;
 }
 #todo-center .todo-group-details .todo-plan-actions { --todo-action:12px; }
 /* Unified sent follow-up tracker & AI nudge styling (borderless tonal hierarchy) */
@@ -530,7 +545,7 @@ html[data-theme] body #todo-center .todo-followup-custom-time button {
   #todo-center .todo-save-state[data-state=saved] { animation:none;max-height:0;opacity:0;margin:0; }
 }
 @container todo-center-card (max-width:650px) {
-  html[data-theme] body #todo-center .todo-center-card>header { padding:12px 14px 6px; gap:2px 4px; }
+  html[data-theme] body #todo-center .todo-center-card>header { grid-template-columns:auto minmax(0,1fr) auto; padding:12px 14px 6px; gap:2px 4px; }
   html[data-theme] body #todo-center .todo-view-tabs { padding:0 13px; gap:9px; }
   html[data-theme] body #todo-center .todo-view-tabs button { min-height:42px; gap:4px; font-size:14px; }
   #todo-center .todo-head-actions { grid-column:3; grid-row:1; gap:2px; }
@@ -540,7 +555,8 @@ html[data-theme] body #todo-center .todo-followup-custom-time button {
   #todo-center .todo-heading { gap:8px; }
   #todo-center .todo-heading svg { width:25px; height:25px; }
   #todo-center-title { font-size:18px; }
-  #todo-center-summary { font-size:12px; }
+  #todo-center-summary { grid-column:1/-1; grid-row:3; font-size:12px; }
+  #todo-center-summary:not(:empty)::before { content:none; }
   html[data-theme] body #todo-center .todo-center-tools { padding:6px 18px 10px; flex-wrap:wrap; }
   #todo-center .tool-account-label { grid-row:2; grid-column:1/-1; border:0; padding:0; font-size:12px; }
   #todo-group-overview { display:none; }

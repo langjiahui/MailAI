@@ -6,7 +6,7 @@
   padding: 3px;
   border-radius: 10px;
   background: var(--desk-muted-surface);
-  margin-right: 4px;
+  margin-right: auto;
 }
 
 #digest-modal .digest-mode-tab {
@@ -46,8 +46,9 @@ html[data-theme="dark"] #digest-modal .digest-mode-tab.is-active {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32) !important;
 }
 
+/* Periodic mode shares the exact same modal bounds as daily mode (no width/height jump). */
 #digest-modal .modal-content.is-periodic-mode {
-  width: min(940px, calc(100vw - 40px));
+  width: min(940px, calc(100vw / var(--fz, 1) - 40px));
   max-width: 940px;
 }
 
