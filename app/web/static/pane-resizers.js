@@ -529,11 +529,21 @@ function initPaneResizers() {
       const totalWidth = layout.clientWidth;
       const scale = layout.getBoundingClientRect().width / totalWidth || 1;
       const pointerId = event.pointerId;
+      const defaultTarget = currentPaneDefaults()[kind];
       let latestX = startX, frame = 0;
       const flush = () => {
         frame = 0;
-        const width = startWidth + (latestX - startX) / scale;
+        let width = startWidth + (latestX - startX) / scale;
+        // Subtle magnetic detent within ±7px of the default column width.
+        let detent = false;
+        if (!isSidebar || width >= SIDEBAR_MIN_WIDTH) {
+          if (Math.abs(width - defaultTarget) <= 7) {
+            width = defaultTarget;
+            detent = true;
+          }
+        }
         sizes = applyPaneSizes({...preferredSizes, [kind]:width}, totalWidth, isSidebar ? 'preview' : undefined);
+        handle.classList.toggle('is-detent-active', detent);
         if (isSidebar) handle.classList.toggle('snap-ready', (sizes.sidebar < SIDEBAR_SNAP_WIDTH) !== compact);
       };
       handle.setPointerCapture(event.pointerId);
@@ -575,7 +585,7 @@ function initPaneResizers() {
           sizes = applyPaneSizes(preferredSizes);
           endPaneResizePreview(layout);
         }
-        handle.classList.remove('snap-ready');
+        handle.classList.remove('snap-ready', 'is-detent-active');
       };
       const end = endEvent => {
         if (endEvent.pointerId !== pointerId) return;
@@ -591,8 +601,34 @@ function initPaneResizers() {
     });
     handle.addEventListener('dblclick', () => {
       sidebarSnap?.finish();
-      commit({...preferredSizes, [kind]:currentPaneDefaults()[kind]}, isSidebar ? false : undefined);
-      toast(mailaiText('已恢复默认栏宽'), 'success');
+      const targetWidth = currentPaneDefaults()[kind];
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.perfTier === 'low' ||
+        document.documentElement.classList.contains('windows-performance');
+      const startWidth = sizes[kind];
+      if (reduced || (isSidebar && compact) || Math.abs(targetWidth - startWidth) <= 4) {
+        commit({...preferredSizes, [kind]:targetWidth}, isSidebar ? false : undefined);
+        toast(mailaiText('已恢复默认栏宽'), 'success');
+        return;
+      }
+      const totalWidth = layout.clientWidth;
+      const duration = 180;
+      const t0 = performance.now();
+      layout.classList.add('pane-resize-preview');
+      const step = now => {
+        const p = Math.max(0, Math.min(1, (now - t0) / duration));
+        const eased = 1 - (1 - p) ** 3;
+        const nextWidth = startWidth + (targetWidth - startWidth) * eased;
+        sizes = applyPaneSizes({...preferredSizes, [kind]:nextWidth}, totalWidth);
+        if (p < 1) {
+          requestAnimationFrame(step);
+        } else {
+          commit({...preferredSizes, [kind]:targetWidth}, isSidebar ? false : undefined);
+          endPaneResizePreview(layout);
+          toast(mailaiText('已恢复默认栏宽'), 'success');
+        }
+      };
+      requestAnimationFrame(step);
     });
     handle.addEventListener('keydown', event => {
       if (cancelDrag || (!['ArrowLeft','ArrowRight'].includes(event.key) &&

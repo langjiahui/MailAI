@@ -781,7 +781,12 @@ function turnPhase(bubble, state, title = '', detail = '', counts = null, action
   flow.dataset.running = String(busy);
   const summary = flow.querySelector('.assistant-harness-summary');
   const headline = state === 'answered' && flow.dataset.skills ? flow.dataset.skills + ' · ' + label : label;
-  if (summary.textContent !== headline) summary.textContent = headline;
+  if (summary.textContent !== headline) {
+    summary.textContent = headline;
+    summary.classList.remove('is-step-swap');
+    void summary.offsetWidth;
+    summary.classList.add('is-step-swap');
+  }
   if (!action) window.mailaiLifecycle?.stage(flow,state,counts);
   const stage = label.replace(/^正在/, '').replace(/…$/, '');
   const last = list.lastElementChild;
@@ -1974,6 +1979,7 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
           mode: artifact.reply_to_email_id ? 'reply' : 'compose',
           reply_to_email_id: artifact.reply_to_email_id || null,
         });
+        window.mailaiMotion?.settleComposeDraft?.();
       }
     };
   } else if (artifact.kind === 'action_batch') {

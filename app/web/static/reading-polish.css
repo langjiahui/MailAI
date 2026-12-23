@@ -688,72 +688,57 @@ html[data-theme] body #reading-empty .reading-start-actions button:disabled { op
   container-name:reading-workspace;
 }
 #reading-content .reading-main { border-top:0; padding-top:8px; }
-#reading-content .reading-main>.reading-attachments { margin:0 0 8px; padding:12px 0!important; }
-#reading-content .reading-attachments .section-title { margin-bottom:10px; }
-.reading-attachment-count { margin-left:8px; font-weight:400; font-variant-numeric:tabular-nums; }
+#reading-content .reading-main>.reading-attachments {
+  display:flex; align-items:flex-start; gap:10px 14px;
+  margin:0 0 6px; padding:10px 0 6px!important;
+}
+#reading-content .reading-attachments .section-title {
+  flex:none; margin:0; padding-top:15px; line-height:1.4; white-space:nowrap;
+}
+.reading-attachment-count { margin-left:6px; font-weight:400; font-variant-numeric:tabular-nums; }
 #reading-content .reading-attachments .attachments {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:8px;
+  display:flex; flex-direction:row; flex:1 1 0; flex-wrap:wrap; align-items:stretch; gap:8px; min-width:0;
 }
 #reading-content .reading-attachments .attachment-row {
-  box-sizing:border-box; width:100%; max-width:600px; min-height:56px; padding:4px 8px; gap:4px;
-  border:0; border-radius:12px; background:var(--desk-muted-surface);
+  box-sizing:border-box; flex:0 1 auto; width:auto;
+  min-width:min(100%,200px); max-width:min(100%,300px); min-height:48px;
+  padding:4px 6px 4px 8px; gap:4px;
+  border:1px solid color-mix(in srgb,var(--desk-line) 75%,transparent);
+  border-radius:10px; background:var(--desk-muted-surface);
+  transition:border-color .16s ease,background-color .16s ease;
+}
+#reading-content .reading-attachments .attachment-row:hover {
+  border-color:color-mix(in srgb,var(--desk-accent) 36%,var(--desk-line));
 }
 #reading-content .reading-attachments .attachment {
-  display:flex; align-items:center; gap:8px; padding:2px 4px; min-width:0; min-height:44px; box-sizing:border-box;
+  display:flex; align-items:center; gap:8px; padding:2px 4px; min-width:0; min-height:40px; box-sizing:border-box;
   border:0!important; border-radius:6px; background:transparent!important; color:var(--desk-ink)!important; box-shadow:none!important;
 }
-#reading-content .reading-attachments .att-copy { display:grid; gap:2px; min-width:0; }
+#reading-content .reading-attachments .att-copy { display:grid; gap:1px; min-width:0; }
 #reading-content .reading-attachments .att-name {
   display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
-  white-space:normal; overflow-wrap:anywhere; font-size:12px; font-weight:550; line-height:1.5;
+  white-space:normal; overflow-wrap:anywhere; font-size:12px; font-weight:550; line-height:1.45;
 }
-#reading-content .reading-attachments .att-size { margin:0; color:var(--desk-muted)!important; font-size:11px; line-height:1.4; }
+#reading-content .reading-attachments .att-size { margin:0; color:var(--desk-muted)!important; font-size:11px; line-height:1.35; }
 #reading-content .reading-attachments :is(.attachment-preview-action,.attachment-save-action) {
   color:var(--desk-muted)!important; border-color:transparent!important; background:transparent!important;
 }
 #reading-content .reading-attachments .attachment-row>.attachment:hover,
 #reading-content .reading-attachments .attachment-row>.attachment-preview-action:hover,
 #reading-content .reading-attachments .attachment-row>.attachment-save-action:hover { background:var(--desk-hover)!important; color:var(--desk-accent)!important; }
-#reading-content .body-section { margin-bottom:0; }
-#reading-content .body-section .email-body { min-height:0; padding:8px 0 16px; }
-/* Wide-screen 2-column reading canvas: body on the left, attachments & expanded AI summary on the right rail. */
-@container reading-workspace (min-width:900px) {
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) {
-    display:grid;
-    grid-template-columns:minmax(0,1fr) minmax(276px,340px);
-    column-gap:clamp(24px,3vw,48px);
-    row-gap:0;
-    align-items:start;
-  }
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .body-section {
-    grid-column:1;
-    grid-row:1 / span 4;
-    margin-bottom:0;
-  }
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .body-section .plain-email-body > * {
-    max-width:100%;
-  }
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > :is(.optional-mail-summary,.reading-attachments) {
-    grid-column:2;
-    min-width:0;
-  }
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .optional-mail-summary.is-expanded {
-    margin-bottom:14px!important;
-  }
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .optional-mail-summary.is-expanded .summary-reveal-inner > .summary-box {
-    margin:12px 0 0;
-  }
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .reading-attachments {
-    margin-bottom:0;
-    padding-top:12px!important;
-  }
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .reading-attachments .attachments {
-    grid-template-columns:minmax(0,1fr);
-    gap:8px;
-  }
-  #reading-content .reading-main:has(> .reading-attachments, > .optional-mail-summary.is-expanded) > .reading-attachments .attachment-row {
-    max-width:none;
-  }
+#reading-content .reading-main > .body-section { position:relative; margin-bottom:0; padding:8px 0 0!important; }
+#reading-content .reading-main > .body-section > .section-title {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0;
+}
+#reading-content .body-section .email-body { min-height:0; padding:6px 0 16px; }
+@container reading-workspace (max-width:560px) {
+  #reading-content .reading-main > .reading-attachments { flex-direction:column; gap:8px; }
+  #reading-content .reading-attachments .section-title { padding-top:0; }
+  #reading-content .reading-attachments .attachment-row { flex:1 1 100%; max-width:100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #reading-content .reading-attachments .attachment-row { transition:none; }
 }
 #reading-content .body-section .rich-email-frame { border-radius:0; }
 @media(max-width:760px) {
@@ -890,6 +875,74 @@ html.windows-performance :is(.reading-more-panel,.mail-context-menu,.top-menu-po
   html[data-theme] body .sidebar :is(.nav-item,.account-folder),
   html[data-theme] body #email-list .email-item,
   html[data-theme] body #email-list .unread-marker {
+    animation:none!important; transition:none!important; transform:none!important;
+  }
+}
+
+/* Harmonized reading action press feel, compact attachment polish, scroll-edge elevation, and evidence spotlight. */
+html[data-theme] body #reading-content .reading-header .reading-actions :is(button,summary) {
+  transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
+}
+html[data-theme] body #reading-content .reading-header .reading-actions :is(button,summary):active:not(:disabled) {
+  transform:scale(.975);
+}
+html[data-theme] body #reading-content .reading-attachments .attachment-row {
+  transition:border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
+}
+html[data-theme] body #reading-content .reading-attachments .attachment-row:hover,
+html[data-theme] body #reading-content .reading-attachments .attachment-row:focus-within {
+  border-color:color-mix(in srgb,var(--desk-accent) 40%,var(--desk-line));
+  background:color-mix(in srgb,var(--desk-surface) 65%,var(--desk-muted-surface));
+  box-shadow:0 2px 8px color-mix(in srgb,var(--desk-ink) 5%,transparent);
+}
+html[data-theme] body #reading-content .reading-attachments .attachment-row:active {
+  transform:scale(.99);
+}
+
+/* Borderless ink-wash evidence spotlight (hover preview + click arrival pulse). */
+@keyframes mailaiEvidencePulse {
+  0% { background-color:color-mix(in srgb,var(--desk-accent) 16%,transparent); }
+  55% { background-color:color-mix(in srgb,var(--desk-accent) 10%,transparent); }
+  100% { background-color:transparent; }
+}
+#reading-content .email-body .mailai-evidence-spotlight {
+  border-radius:6px;
+  background-color:color-mix(in srgb,var(--desk-accent) 10%,transparent);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--desk-accent) 10%,transparent);
+  transition:background-color 180ms ease,box-shadow 180ms ease;
+}
+#reading-content .reading-attachments .attachment-row.mailai-evidence-spotlight,
+#reading-content .reading-attachments .attachment-row.mailai-evidence-pulse {
+  border-color:var(--desk-accent)!important;
+  background:color-mix(in srgb,var(--desk-selected) 72%,var(--desk-surface))!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--desk-accent) 14%,transparent);
+}
+#reading-content .email-body .mailai-evidence-pulse {
+  border-radius:6px;
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--desk-accent) 9%,transparent);
+  animation:mailaiEvidencePulse 1350ms cubic-bezier(.22,1,.36,1) both;
+}
+
+/* Subtle top elevation only when the list or reader is scrolled away from y=0. */
+.list-pane:has(> #email-list[data-scroll-top="1"]) > .list-header,
+.list-pane:has(> #email-list[data-scroll-top="1"]) > .list-workspace-tools {
+  box-shadow:0 6px 14px -10px color-mix(in srgb,var(--desk-ink) 22%,transparent);
+}
+html[data-theme="dark"] .list-pane:has(> #email-list[data-scroll-top="1"]) > .list-header,
+html[data-theme="dark"] .list-pane:has(> #email-list[data-scroll-top="1"]) > .list-workspace-tools {
+  box-shadow:0 8px 16px -10px rgba(0,0,0,.55);
+}
+.reading-pane[data-scroll-top="1"] .reading-header {
+  box-shadow:0 6px 16px -12px color-mix(in srgb,var(--desk-ink) 18%,transparent);
+}
+html[data-theme="dark"] .reading-pane[data-scroll-top="1"] .reading-header {
+  box-shadow:0 8px 18px -12px rgba(0,0,0,.52);
+}
+@media(prefers-reduced-motion:reduce) {
+  #reading-content .reading-header .reading-actions :is(button,summary),
+  #reading-content .reading-attachments .attachment-row,
+  #reading-content .email-body .mailai-evidence-spotlight,
+  #reading-content .email-body .mailai-evidence-pulse {
     animation:none!important; transition:none!important; transform:none!important;
   }
 }

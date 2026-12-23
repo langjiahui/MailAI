@@ -201,4 +201,4 @@ html[data-theme] body #email-list .selection-glass-plate {
  html[data-theme] body #email-list .selection-glass-plate { background:Canvas!important; outline:1px solid Highlight; outline-offset:-1px; }
 }
 /* Isolate per-row layout & style recalculation on large mailboxes without affecting measurement APIs. */
-#email-list .email-item { contain: layout style; }
+#email-list .email-item { contain: layout style; scroll-margin-top: 44px; }

@@ -4052,6 +4052,12 @@ body::after { width: 720px; height: 720px; right: -330px; top: -390px; box-shado
   background: rgba(48,126,94,.52);
   box-shadow: 0 0 0 4px rgba(61,139,107,.08);
 }
+.pane-resizer.dragging.is-detent-active i {
+  opacity: 1;
+  transform: translate(-50%,-50%) scaleY(1.24);
+  background: var(--desk-accent, #2e7357);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--desk-accent, #2e7357) 18%, transparent);
+}
 body.pane-resizing { cursor: col-resize !important; user-select: none !important; }
 body.pane-resizing iframe { pointer-events: none; }
 @media (max-width: 1024px) {

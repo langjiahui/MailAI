@@ -150,6 +150,7 @@ html[data-theme] body #contact-center :is(button,select,input):focus-visible { o
 html[data-theme] body .compose-ai-panel-head { padding:18px; }
 #compose-ai-panel .compose-ai-panel-head small { font-size:12px; line-height:1.6; }
 #compose-ai-panel { container-type:inline-size; }
+html[data-theme] body #compose-ai-panel .compose-ai-context-block { background:transparent!important; border:0!important; box-shadow:none!important; padding:0; }
 #compose-ai-panel :is(.compose-ai-request>span,.compose-ai-controls label>span,.compose-ai-context-title b) { font-size:12px; color:var(--desk-ink); }
 @container(max-width:340px) {
  #compose-ai-panel .compose-ai-controls { grid-template-columns:1fr 1fr; }

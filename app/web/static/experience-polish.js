@@ -718,6 +718,37 @@
       }
     }
   }, true);
+
+  // Passive scroll-edge indicators (data-scroll-top / data-scroll-bottom) so
+  // scrollable surfaces stay flat at rest and feather gently once scrolled.
+  const scrollEdgeBound = new WeakSet();
+  function bindScrollEdges(node) {
+    if (!node || scrollEdgeBound.has(node)) return () => {};
+    scrollEdgeBound.add(node);
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      if (!node.isConnected) return;
+      const top = node.scrollTop > 4 ? '1' : '';
+      const bottom = node.scrollHeight - node.clientHeight - node.scrollTop > 6 ? '1' : '';
+      if (top) { if (node.dataset.scrollTop !== '1') node.dataset.scrollTop = '1'; }
+      else if ('scrollTop' in node.dataset) delete node.dataset.scrollTop;
+      if (bottom) { if (node.dataset.scrollBottom !== '1') node.dataset.scrollBottom = '1'; }
+      else if ('scrollBottom' in node.dataset) delete node.dataset.scrollBottom;
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    node.addEventListener('scroll', schedule, { passive: true });
+    const ro = new ResizeObserver(schedule);
+    ro.observe(node);
+    schedule();
+    return schedule;
+  }
+  window.mailaiBindScrollEdges = bindScrollEdges;
+  for (const selector of ['#email-list', '#assistant-messages', '.reading-pane', '#todo-list']) {
+    bindScrollEdges(document.querySelector(selector));
+  }
 })();
 
 function showPostUpdateWhatsNew(outcome) {

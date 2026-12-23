@@ -146,8 +146,16 @@
 #reading-content .reading-header,
 #reading-content .reading-main > .reading-section,
 #reading-content .drawer-email-body > .reading-section,
-#reading-content .security-result-trigger,
-.reading-selection-sheet.arriving { animation:none; }
+#reading-content .security-result-trigger { animation:none; }
+@keyframes mailaiSelectionSheetArrive {
+  from { opacity:.76; transform:translate3d(0,8px,0) scale(.986); }
+  to { opacity:1; transform:translate3d(0,0,0) scale(1); }
+}
+.reading-selection-sheet.arriving {
+  animation:mailaiSelectionSheetArrive 190ms cubic-bezier(.22,1,.36,1) both;
+}
+html[data-perf-tier="low"] .reading-selection-sheet.arriving,
+html.windows-performance .reading-selection-sheet.arriving { animation:none; }
 .phishing-alert-banner { animation:none; }
 .dashboard-panel:hover, .saved-account:hover { transform:none; }
 

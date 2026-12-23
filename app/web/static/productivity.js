@@ -1925,14 +1925,41 @@
     mailaiBindUI(resume, "textContent", () => (mailaiText("继续写邮件")));
     resume.hidden = true;
     document.body.append(resume);
+    function canFlipCompose() {
+      return !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        document.documentElement.dataset.perfTier !== "low" &&
+        !document.documentElement.classList.contains("windows-performance");
+    }
+    function flipRect(node, from, duration = 220) {
+      if (!node || !from || !from.width || !from.height || !node.animate || !canFlipCompose()) return;
+      const to = node.getBoundingClientRect();
+      if (!to.width || !to.height) return;
+      const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const dx = (from.left - to.left) / scale;
+      const dy = (from.top - to.top) / scale;
+      const sx = Math.max(0.18, Math.min(2.2, from.width / to.width));
+      const sy = Math.max(0.12, Math.min(2.2, from.height / to.height));
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02) return;
+      node.getAnimations().forEach((a) => a.cancel());
+      node.animate(
+        [
+          { transformOrigin: "top left", transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`, opacity: 0.72 },
+          { transformOrigin: "top left", transform: "translate3d(0, 0, 0) scale(1, 1)", opacity: 1 },
+        ],
+        { duration, easing: "cubic-bezier(.22, 1, .36, 1)" },
+      );
+    }
     function restore() {
       const wasMinimized = document.body.classList.contains("productivity-compose-minimized");
+      const pillRect = wasMinimized && !resume.hidden ? resume.getBoundingClientRect() : null;
       document.body.classList.remove("productivity-compose-minimized");
-      document
-        .querySelector(".compose-card")
-        .classList.remove("productivity-minimized");
+      const card = document.querySelector(".compose-card");
+      card.classList.remove("productivity-minimized");
       resume.hidden = true;
-      if (wasMinimized) window.mailaiMotion.reveal(document.querySelector(".compose-card"));
+      if (wasMinimized) {
+        if (pillRect && pillRect.width && canFlipCompose()) flipRect(card, pillRect, 240);
+        else window.mailaiMotion.reveal(card);
+      }
     }
     resume.onclick = restore;
     tools.onclick = (e) => {
@@ -1941,17 +1968,36 @@
       if (node.dataset.productivityAction === "minimize") {
         if (draftSession.busy || draftSession.switching) return;
         busy(node, async () => {
+          const card = document.querySelector(".compose-card");
+          const cardRect = card?.getBoundingClientRect();
           await saveCurrentDraft({ force: true });
           if (!document.body.classList.contains("compose-open")) return;
           document.body.classList.add("productivity-compose-minimized");
-          document.querySelector(".compose-card").classList.add("productivity-minimized");
+          card.classList.add("productivity-minimized");
           resume.hidden = false;
+          if (cardRect && cardRect.width && canFlipCompose()) {
+            const to = resume.getBoundingClientRect();
+            const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
+            const dx = (cardRect.left + cardRect.width / 2 - (to.left + to.width / 2)) / scale;
+            const dy = (cardRect.top + cardRect.height / 2 - (to.top + to.height / 2)) / scale;
+            resume.getAnimations().forEach((a) => a.cancel());
+            resume.animate(
+              [
+                { transform: `translate3d(calc(-50% + ${dx * 0.35}px), ${dy * 0.35}px, 0) scale(1.18, 1.32)`, opacity: 0.45 },
+                { transform: "translate3d(-50%, 0, 0) scale(1, 1)", opacity: 1 },
+              ],
+              { duration: 220, easing: "cubic-bezier(.22, 1, .36, 1)" },
+            );
+          }
         });
       } else {
-        const expanded=document.querySelector('.compose-card').classList.toggle('productivity-expanded');
-        mailaiBindUI(node, "textContent", () => (expanded ? mailaiText('还原') : mailaiText('展开')));
-        node.setAttribute('aria-pressed',String(expanded));
-        window.mailaiMotion.reveal(document.querySelector(".compose-card"));
+        const card = document.querySelector(".compose-card");
+        const before = card?.getBoundingClientRect();
+        const expanded = card.classList.toggle("productivity-expanded");
+        mailaiBindUI(node, "textContent", () => (expanded ? mailaiText("还原") : mailaiText("展开")));
+        node.setAttribute("aria-pressed", String(expanded));
+        if (before && canFlipCompose()) flipRect(card, before, 220);
+        else window.mailaiMotion.reveal(card);
       }
     };
     const toolbar = document.querySelector(".compose-toolbar-actions");
@@ -2648,12 +2694,49 @@
       for(const account of _systemConfig?.accounts||[])rows.push({id:'account:'+account.id,label:account.user,detail:account.id===owner()?mailaiText('当前邮箱 · 收件箱'):mailaiText('切换到收件箱'),group:'accounts',aliases:'account mailbox inbox '+mailaiText('切换邮箱'),run:async()=>{await openAccountMailbox(account.id,'inbox');if(owner()===account.id){showMail();document.querySelector('#email-list .email-item')?.focus({preventScroll:true});}}});
       return rows;
     }
-    function select(index,scroll=false){
+    let glidePlate = null, glideReady = false;
+    function syncCommandGlide(selected, instant = false) {
+      if (!selected || !host.isConnected) {
+        if (glidePlate) glidePlate.style.opacity = '0';
+        host.classList.remove('is-glide-ready');
+        glideReady = false;
+        return;
+      }
+      if (!glidePlate || !glidePlate.isConnected) {
+        glidePlate = document.createElement('span');
+        glidePlate.className = 'command-glide-plate';
+        glidePlate.setAttribute('aria-hidden', 'true');
+        host.prepend(glidePlate);
+        glideReady = false;
+      }
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.perfTier === 'low' ||
+        document.documentElement.classList.contains('windows-performance');
+      const snap = !glideReady || instant || reduced;
+      if (snap) glidePlate.style.transition = 'none';
+      glidePlate.style.height = `${selected.offsetHeight}px`;
+      glidePlate.style.transform = `translate3d(0, ${selected.offsetTop}px, 0)`;
+      glidePlate.style.opacity = '1';
+      host.classList.add('is-glide-ready');
+      if (snap) {
+        void glidePlate.offsetWidth;
+        glidePlate.style.removeProperty('transition');
+      }
+      glideReady = true;
+    }
+    const refreshCommandScrollEdges = window.mailaiBindScrollEdges?.(host);
+    function select(index,scroll=false,instant=false){
       active=index;
       host.querySelectorAll('[role=option]').forEach((option,i)=>option.setAttribute('aria-selected',String(i===active)));
       const selected=host.querySelector(`[data-command-index="${active}"]`);
-      if(selected){input.setAttribute('aria-activedescendant',selected.id);if(scroll)selected.scrollIntoView({block:'nearest'});}
-      else input.removeAttribute('aria-activedescendant');
+      if(selected){
+        input.setAttribute('aria-activedescendant',selected.id);
+        if(scroll)selected.scrollIntoView({block:'nearest'});
+        syncCommandGlide(selected, instant);
+      }else{
+        input.removeAttribute('aria-activedescendant');
+        syncCommandGlide(null, true);
+      }
     }
     function draw(query = "",preserve=false) {
       drawMailBar();
@@ -2673,14 +2756,26 @@
         const recentTag=command.id===recentId?`<span class="command-recent-tag">${esc(mailaiText('最近使用'))}</span>`:'';
         return `${heading}<div class="command-option" id="command-option-${index}" role="option" aria-selected="false" aria-disabled="${Boolean(command.disabled)}" data-command-index="${index}" data-command-id="${esc(command.id)}"><span class="command-icon" aria-hidden="true">${command.group==='accounts'?esc(command.label.slice(0,1).toUpperCase()):icon||searchIcon}</span><span class="command-copy"><strong>${highlight(command.label,words)}</strong>${command.detail?`<small>${highlight(command.detail,words)}</small>`:''}</span>${recentTag}${badge}<span class="command-open" aria-hidden="true">↵</span></div>`;
       }).join('');
+      glidePlate = null;
+      glideReady = false;
       dialog.querySelector('.command-empty').hidden=choices.length>0;
       const prior=preserve?choices.findIndex(command=>command.id===previous&&!command.disabled):-1;
-      select(prior>=0?prior:choices.findIndex(command=>!command.disabled));
+      select(prior>=0?prior:choices.findIndex(command=>!command.disabled), false, true);
+      refreshCommandScrollEdges?.();
     }
-    async function runAction(action){
+    async function runAction(action, pressedOption = null){
       if(!live(rev)||paletteRunning||!action||action.disabled)return;
       if(action.id)rememberRecentPaletteId(action.id);
       paletteRunning=true;launcher?.setAttribute('aria-busy','true');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.perfTier === 'low' ||
+        document.documentElement.classList.contains('windows-performance');
+      if(pressedOption && !reduced){
+        pressedOption.classList.add('is-command-pressed');
+        await new Promise(resolve => setTimeout(resolve, 75));
+        pressedOption.classList.remove('is-command-pressed');
+        if(!live(rev)){paletteRunning=false;launcher?.removeAttribute('aria-busy');return;}
+      }
       // Wait for the shared dialog's close listeners before opening another
       // productivity panel, otherwise its revision/focus would be invalidated.
       const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
@@ -2689,7 +2784,7 @@
       catch(error){toast(mailaiSystemMessage(error.message),'error');}
       finally{paletteRunning=false;launcher?.removeAttribute('aria-busy');}
     }
-    async function execute(index){return runAction(choices[index]);}
+    async function execute(index){return runAction(choices[index], host.querySelector(`[data-command-index="${index}"]`));}
     const onKey=event=>{
       event.stopPropagation();
       if(event.isComposing||event.keyCode===229||input._composing)return;

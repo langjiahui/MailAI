@@ -146,7 +146,12 @@ html[data-theme] body :is(#digest-body,#periodic-briefing-preview) .digest-sourc
 #digest-body .digest-status-icon { width:18px; height:18px; margin-right:4px; border-radius:5px; vertical-align:-3px; }
 #digest-body .digest-status-icon svg { width:14px; height:14px; }
 html[data-theme="dark"] body #digest-body .digest-status-icon.warn { color:#e6b778; background:#e6b7781a; }
-#digest-body .digest-empty { display:grid; justify-items:center; gap:8px; padding:48px 16px; text-align:center; }
+html[data-theme] body #digest-body .digest-empty {
+  display:grid; justify-items:center; gap:14px; padding:48px 16px;
+  border:0!important; border-radius:0; background:transparent!important; box-shadow:none!important;
+  color:var(--desk-muted)!important; text-align:center;
+}
+#digest-body .digest-empty p { margin:0; font-size:14px; line-height:1.65; color:var(--desk-muted); }
 @media(max-width:650px) {
   html[data-theme] body #digest-modal .modal-content { width:calc(100vw / var(--fz,1) - 24px); height:calc(100dvh / var(--fz,1) - 32px); max-height:calc(100dvh / var(--fz,1) - 32px); border-radius:16px; }
 }

@@ -399,10 +399,25 @@ html[data-theme] body .reading-selection-sheet-content :is(h3,.reading-selection
 html[data-theme] body .reading-selection-sheet-head :is(small,time) { color:var(--desk-muted)!important; }
 html[data-theme][data-theme][data-theme] body .reading-selection-sheet {
   background:var(--desk-surface)!important;
-  border-color:var(--desk-line)!important;
-  box-shadow:0 8px 24px rgba(0,0,0,.12)!important;
+  border-color:color-mix(in srgb,var(--desk-line) 90%,transparent)!important;
+  box-shadow:0 12px 30px color-mix(in srgb,var(--desk-ink) 9%,transparent),0 2px 6px color-mix(in srgb,var(--desk-ink) 5%,transparent)!important;
+  transition:transform 210ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,box-shadow 210ms ease;
 }
-html[data-theme][data-theme][data-theme] body .reading-selection-sheet[data-depth]:not([data-depth="0"]) { background:var(--desk-muted-surface)!important; }
+html[data-theme="dark"][data-theme][data-theme] body .reading-selection-sheet {
+  box-shadow:0 14px 36px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.24)!important;
+}
+html[data-theme][data-theme][data-theme] body .reading-selection-sheet[data-depth="1"] {
+  background:color-mix(in srgb,var(--desk-surface) 78%,var(--desk-muted-surface))!important;
+}
+html[data-theme][data-theme][data-theme] body .reading-selection-sheet[data-depth="2"] {
+  background:color-mix(in srgb,var(--desk-surface) 52%,var(--desk-muted-surface))!important;
+}
+html[data-theme][data-theme][data-theme] body .reading-selection-sheet[data-depth="3"] {
+  background:var(--desk-muted-surface)!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme][data-theme][data-theme] body .reading-selection-sheet { transition:none!important; }
+}
 html[data-theme][data-theme][data-theme] body .reading-selection-sheet-head { border-color:var(--desk-line)!important; }
 html[data-theme][data-theme][data-theme] body .reading-selection-sheet-head>span { background:var(--desk-selected)!important; color:var(--desk-ink)!important; }
 /* Evidence uses neutral themed surfaces; green/amber/red retain risk meaning. */
