@@ -1745,6 +1745,10 @@ const MAILAI_UI_COPY = {
   "harnessUx.savedOutcomeView": ["已存入成果 · 查看 →", "Saved · View →"],
   "harnessUx.savedOutcomeToast": ["已保存到「成果」页，可随时检索、固定或对比", "Saved to Outcomes. You can search, pin, or compare it anytime."],
   "harnessUx.copyBody": ["复制正文", "Copy body"],
+  "harnessUx.replyToPrefix": ["致 ", "To "],
+  "harnessUx.replyReady": ["可直接采用", "Ready to use"],
+  "harnessUx.replyDraft": ["回复草稿", "Reply draft"],
+  "harnessUx.fillReply": ["填入回复", "Use in reply"],
   "harnessUx.copiedDraft": ["已复制草稿正文", "Draft body copied"],
   "harnessUx.selectAll": ["全选", "Select all"],
   "harnessUx.selectNone": ["全不选", "Deselect all"],
@@ -31198,7 +31202,9 @@ document.getElementById('todo-list').addEventListener('click', async event => {
       try {
         const [res] = await Promise.all([
           api(`/api/todos/${item.id}/${wasDone ? 'reopen' : 'done'}`, {accountId,method:'POST'}),
-          shouldLeave ? window.mailaiMotion?.leave(rowNode) : Promise.resolve(),
+          !wasDone
+            ? (window.mailaiMotion?.completeTodo ? window.mailaiMotion.completeTodo(rowNode, shouldLeave) : (shouldLeave ? window.mailaiMotion?.leave(rowNode) : Promise.resolve()))
+            : Promise.resolve(),
         ]);
         item.status = wasDone ? 'open' : 'done';
         if (Array.isArray(res?.spawned) && res.spawned.length) {
@@ -38801,13 +38807,49 @@ function mailCardDate(value, now = new Date()) {
   const host=document.getElementById('assistant-messages');
   const jump=document.getElementById('assistant-jump-latest');
   let following=true;
-  const atEnd=()=>host.scrollHeight-host.clientHeight-host.scrollTop<=24;
+  let dampFrame=0;
+  const maxScroll=()=>Math.max(0,host.scrollHeight-host.clientHeight);
+  const atEnd=()=>maxScroll()-host.scrollTop<=24;
+  const smoothAllowed=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    !document.body.classList.contains('companion-still') &&
+    document.documentElement.dataset.perfTier!=='low' &&
+    !document.documentElement.classList.contains('windows-performance');
+  function cancelDamp(){
+    if(dampFrame){cancelAnimationFrame(dampFrame);dampFrame=0;}
+  }
   function update(){
     const shouldHide=!host.querySelector('.assistant-message') || atEnd();
     if(jump.hidden!==shouldHide)jump.hidden=shouldHide;
   }
+  function stepDamp(){
+    dampFrame=0;
+    if(!following || host.classList.contains('is-welcome') || document.body.classList.contains('assistant-width-adjusting')){
+      update();
+      return;
+    }
+    const target=maxScroll();
+    const diff=target-host.scrollTop;
+    if(diff<=1.5 || diff>280 || !smoothAllowed()){
+      host.scrollTop=target;
+      update();
+      return;
+    }
+    host.scrollTop+=Math.max(1.5,diff*0.28);
+    update();
+    dampFrame=requestAnimationFrame(stepDamp);
+  }
   function changed(){
-    if(following && !host.classList.contains('is-welcome'))host.scrollTop=host.scrollHeight;
+    if(following && !host.classList.contains('is-welcome')){
+      const streaming=Boolean(host.querySelector('.assistant-message.is-streaming'));
+      const target=maxScroll();
+      const diff=target-host.scrollTop;
+      if(streaming && smoothAllowed() && diff>1.5 && diff<=280){
+        if(!dampFrame)dampFrame=requestAnimationFrame(stepDamp);
+      }else{
+        cancelDamp();
+        host.scrollTop=target;
+      }
+    }
     update();
   }
   let syncFrame=0;
@@ -38818,16 +38860,27 @@ function mailCardDate(value, now = new Date()) {
       if(!document.body.classList.contains('assistant-width-adjusting'))changed();
     });
   }
-  function follow(){following=true;changed();}
-  function pause(){following=false;}
+  function follow(){
+    following=true;
+    cancelDamp();
+    if(smoothAllowed() && typeof host.scrollTo==='function' && maxScroll()-host.scrollTop>24){
+      host.scrollTo({top:maxScroll(),behavior:'smooth'});
+      update();
+    }else{
+      changed();
+    }
+  }
+  function pause(){following=false;cancelDamp();}
   function restore(top){
     following=false;
+    cancelDamp();
     host.scrollTop=top;
     update();
   }
-  host.addEventListener('scroll',()=>{following=atEnd();update();},{passive:true});
-  // Wheel intent is available before the first scroll event or a new token.
+  host.addEventListener('scroll',()=>{if(!dampFrame)following=atEnd();update();},{passive:true});
+  // Wheel/touch intent is available before the first scroll event or a new token.
   host.addEventListener('wheel',event=>{if(event.deltaY<0)pause();},{passive:true});
+  host.addEventListener('touchstart',()=>{if(host.querySelector('.assistant-message.is-streaming'))pause();},{passive:true});
   host.addEventListener('keydown',event=>{
     if(event.target===host && ['ArrowUp','PageUp','Home'].includes(event.key))pause();
     if(event.target===host&&event.key==='Home'&&!event.altKey&&!event.metaKey&&!event.ctrlKey){
@@ -39827,7 +39880,12 @@ function turnPhase(bubble, state, title = '', detail = '', counts = null, action
   flow.dataset.running = String(busy);
   const summary = flow.querySelector('.assistant-harness-summary');
   const headline = state === 'answered' && flow.dataset.skills ? flow.dataset.skills + ' · ' + label : label;
-  if (summary.textContent !== headline) summary.textContent = headline;
+  if (summary.textContent !== headline) {
+    summary.textContent = headline;
+    summary.classList.remove('is-step-swap');
+    void summary.offsetWidth;
+    summary.classList.add('is-step-swap');
+  }
   if (!action) window.mailaiLifecycle?.stage(flow,state,counts);
   const stage = label.replace(/^正在/, '').replace(/…$/, '');
   const last = list.lastElementChild;
@@ -41020,6 +41078,7 @@ function renderHarnessArtifact(node, artifact, {live = false} = {}) {
           mode: artifact.reply_to_email_id ? 'reply' : 'compose',
           reply_to_email_id: artifact.reply_to_email_id || null,
         });
+        window.mailaiMotion?.settleComposeDraft?.();
       }
     };
   } else if (artifact.kind === 'action_batch') {
@@ -41692,10 +41751,17 @@ window.mailaiReading=(()=>{
     const incoming=template.content.firstElementChild;
     if(!incoming)return;
     // Retain finished paragraphs, selections and horizontal table scroll.
+    const streaming=Boolean(node.closest('.assistant-message.is-streaming'))&&motion();
     const old=Array.from(node.children),next=Array.from(incoming.children);
     next.forEach((el,i)=>{
       const prev=old[i];
-      if(!prev){node.append(el);return;}
+      if(!prev){
+        if(streaming&&i>0){
+          el.classList.add('is-stream-block-in');
+          setTimeout(()=>el.classList.remove('is-stream-block-in'),220);
+        }
+        node.append(el);return;
+      }
       if(prev.isEqualNode(el))return;
       if(prev.matches('p,li,h3,h4')&&prev.tagName===el.tagName&&prev.childNodes.length===1&&
          prev.firstChild.nodeType===3&&el.childNodes.length===1&&el.firstChild.nodeType===3&&el.textContent.startsWith(prev.textContent)){
@@ -41717,9 +41783,112 @@ window.mailaiReading=(()=>{
   function button(label,fn){
     const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;
   }
+  function decorateReplyDrafts(body){
+    if(!body||body.closest('.assistant-message.is-streaming')||body.querySelector('.assistant-reply-sheet'))return;
+    const stopSel='h2,h3,h4,hr,.assistant-callout,.assistant-reply-sheet,details,.assistant-table-card,.assistant-code-block';
+    const noteStartRe=/^(?:说明|备注|提示|注意|附注|补充说明|Note|Tip)\s*[：:]/i;
+    const subjectLineRe=/^(?:主题|邮件主题|Subject)\s*[：:]\s*(.+)$/i;
+    const buildSheet=(anchor,removeAnchor,labelText,subjectOverride,contentNodes)=>{
+      if(!contentNodes.length)return;
+      const draftText=contentNodes.map(n=>n.innerText||n.textContent||'').join('\n\n').trim();
+      if(draftText.length<12)return;
+      const sheet=document.createElement('section');
+      sheet.className='assistant-reply-sheet';
+      const head=document.createElement('header');
+      head.className='assistant-reply-sheet-head';
+      const title=document.createElement('span');
+      title.className='assistant-reply-sheet-title';
+      title.textContent=labelText;
+      const recipient=selectedEmailDetail?.from_name||selectedEmailDetail?.from_addr||'';
+      const meta=document.createElement('small');
+      meta.className='assistant-reply-sheet-meta';
+      meta.textContent=subjectOverride||((recipient?mailaiText('致 ')+recipient:mailaiText('可直接采用')));
+      head.append(title,meta);
+      const bodyWrap=document.createElement('div');
+      bodyWrap.className='assistant-reply-sheet-body';
+      const actions=document.createElement('footer');
+      actions.className='assistant-reply-sheet-actions';
+      const fillBtn=button(mailaiText('填入回复'),()=>{
+        if(typeof openCompose!=='function')return;
+        const mail=selectedEmailDetail;
+        const htmlText=esc(draftText).replace(/\r?\n/g,'<br>');
+        if(mail&&(!selectedEmailAccountId||selectedEmailAccountId===owner())){
+          openCompose({
+            account_id:owner()||'',
+            to_addr:mail.reply_to||mail.from_addr||'',
+            subject:subjectOverride||(/^(?:re|回复)\s*[:：]/i.test(mail.subject||'')?(mail.subject||''):`Re: ${mail.subject||''}`),
+            message_html:htmlText,
+            assistant_review:true,
+            in_reply_to:mail.message_id||'',
+            references:[mail.references,mail.message_id].filter(Boolean).join(' '),
+            mode:'reply',
+            reply_to_email_id:mail.id,
+          });
+        }else{
+          openCompose({account_id:owner()||'',subject:subjectOverride||'',message_html:htmlText,assistant_review:true,mode:'compose'});
+        }
+        window.mailaiMotion?.settleComposeDraft?.();
+      });
+      fillBtn.className='assistant-reply-sheet-primary';
+      fillBtn.dataset.draftOpenCompose='1';
+      const copyBtn=button(mailaiText('复制正文'),async()=>{
+        try{
+          await navigator.clipboard.writeText(draftText);
+          const original=copyBtn.textContent;
+          copyBtn.textContent=mailaiText('已复制');
+          copyBtn.dataset.copied='1';
+          setTimeout(()=>{if(copyBtn.isConnected){copyBtn.textContent=original;delete copyBtn.dataset.copied;}},1500);
+        }catch{toast(mailaiText('复制失败'),'warn');}
+      });
+      copyBtn.className='assistant-reply-sheet-secondary';
+      copyBtn.dataset.draftCopy='1';
+      actions.append(fillBtn,copyBtn);
+      anchor.before(sheet);
+      if(removeAnchor)anchor.remove();
+      bodyWrap.append(...contentNodes);
+      sheet.append(head,bodyWrap,actions);
+    };
+    const headingRe=/^(?:回复草稿|参考回复|建议回复|邮件草稿|回复建议|拟定回复|草稿正文|参考回信|建议回信|draft\s+reply|suggested\s+reply|reply\s+draft)\s*[：:]?$/i;
+    const headings=[...body.children].filter(el=>el.matches('h3,h4')&&headingRe.test(el.textContent.trim()));
+    for(const heading of headings){
+      const contentNodes=[];
+      let cursor=heading.nextElementSibling,subjectOverride='';
+      while(cursor&&!cursor.matches(stopSel)){
+        if(cursor.matches('p')&&noteStartRe.test(cursor.textContent.trim()))break;
+        const subMatch=!contentNodes.length&&cursor.matches('p')&&cursor.textContent.trim().match(subjectLineRe);
+        if(subMatch){
+          subjectOverride=subMatch[1].trim();
+          const toRemove=cursor;
+          cursor=cursor.nextElementSibling;
+          toRemove.remove();
+          continue;
+        }
+        contentNodes.push(cursor);
+        cursor=cursor.nextElementSibling;
+      }
+      buildSheet(heading,true,heading.textContent.replace(/[：:]\s*$/,'').trim(),subjectOverride,contentNodes);
+    }
+    if(body.querySelector('.assistant-reply-sheet'))return;
+    // Also detect standalone subject-prefixed reply drafts ("主题：..." followed by letter paragraphs).
+    const subjectPara=[...body.children].find(el=>el.matches('p')&&subjectLineRe.test(el.textContent.trim()));
+    if(subjectPara){
+      const subText=subjectPara.textContent.trim().match(subjectLineRe)?.[1]?.trim()||'';
+      const contentNodes=[];
+      let cursor=subjectPara.nextElementSibling;
+      while(cursor&&!cursor.matches(stopSel)){
+        if(cursor.matches('p')&&noteStartRe.test(cursor.textContent.trim()))break;
+        contentNodes.push(cursor);
+        cursor=cursor.nextElementSibling;
+      }
+      if(contentNodes.length>=2){
+        buildSheet(subjectPara,true,mailaiText('回复草稿'),subText,contentNodes);
+      }
+    }
+  }
   function decorate(row){
     const body=row.querySelector('.assistant-answer');
     if(!body)return;
+    decorateReplyDrafts(body);
     row.querySelector('.read-tools')?.remove();
     const bar=row.querySelector('.assistant-followup-bar');
     if(bar){
@@ -42163,7 +42332,7 @@ window.mailaiSourceVisit=(()=>{
       updateAssistantPlacement();move(rect);
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(visit||owner()!==v.owner)return;
-        pane.scrollTop=v.top;document.getElementById('email-list').scrollTop=v.listTop;
+        pane.scrollTop=pane.classList.contains('bulk-stack-active')?0:v.top;document.getElementById('email-list').scrollTop=v.listTop;
         if(v.trigger?.isConnected){
           v.trigger.dataset.returnFocus='1';
           v.trigger.focus({preventScroll:true});
@@ -42207,7 +42376,10 @@ window.mailaiSourceVisit=(()=>{
         }
       }
       target.scrollIntoView({block:target===area?'start':'center',behavior:motion()?'smooth':'instant'});
-      if(motion())target.animate([{backgroundColor:'var(--desk-selected)'},{backgroundColor:'transparent'}],{duration:1450});
+      target.classList.remove('mailai-evidence-pulse');
+      void target.offsetWidth;
+      target.classList.add('mailai-evidence-pulse');
+      setTimeout(()=>target.classList.remove('mailai-evidence-pulse'),1450);
       if(file)window.openAttachmentPreview?.(file);
     };
     v.observer=new MutationObserver(find);v.observer.observe(root,{childList:true,subtree:true});
@@ -42252,7 +42424,64 @@ window.mailaiSourceVisit=(()=>{
       }else host.scrollTop=scroll;
     });
   }
-  return {open,finish,position,context:()=>visit?.context,active:()=>!!visit};
+  // Lightweight bidirectional evidence spotlight: hovering or keyboard-focusing
+  // a source link for the currently open email softly highlights its evidence in
+  // the reading pane without stealing focus or scrolling abruptly.
+  let spotlightNodes=[];
+  function clearEvidenceSpotlight(){
+    for(const node of spotlightNodes)node.classList.remove('mailai-evidence-spotlight');
+    spotlightNodes=[];
+  }
+  function spotlightEvidenceFor(trigger){
+    clearEvidenceSpotlight();
+    if(!trigger||!selectedEmailId)return;
+    const emailId=Number(trigger.dataset.emailId);
+    if(!Number.isSafeInteger(emailId)||emailId!==Number(selectedEmailId))return;
+    if(trigger.dataset.sourceAccount&&trigger.dataset.sourceAccount!==owner())return;
+    const root=document.getElementById('reading-content');
+    if(!root||root.classList.contains('hidden'))return;
+    if(trigger.hasAttribute('data-attachment-index')){
+      const idx=Number(trigger.dataset.attachmentIndex);
+      const link=[...root.querySelectorAll('.reading-attachments [data-preview-attachment]')].find(a=>{
+        try{return new URL(a.href).pathname.endsWith('/attachments/'+idx);}catch{return false;}
+      });
+      const row=link?.closest('.attachment-row');
+      if(row){row.classList.add('mailai-evidence-spotlight');spotlightNodes=[row];}
+      return;
+    }
+    const area=root.querySelector('.email-body');
+    if(!area)return;
+    const raw=trigger.closest('p,li,tr')?.innerText||'';
+    const terms=raw.split(/[，。！？、；：\n\t]|\s{2,}/).map(x=>x.replace(/[*【】「」“”]/g,'').trim()).filter(x=>x.length>=6&&x.length<=100).sort((a,b)=>b.length-a.length);
+    if(!terms.length)return;
+    const walker=document.createTreeWalker(area,NodeFilter.SHOW_TEXT);
+    let match=null;
+    while(walker.nextNode()){
+      const n=walker.currentNode;
+      if(!n.parentElement?.getClientRects().length)continue;
+      const term=terms.find(t=>n.data.includes(t));
+      if(term&&(!match||match.term.length<term.length))match={n,term};
+    }
+    if(match){
+      const el=match.n.parentElement.closest('p,li,blockquote,div')||match.n.parentElement;
+      if(el&&el!==area){el.classList.add('mailai-evidence-spotlight');spotlightNodes=[el];}
+    }
+  }
+  host.addEventListener('pointerover',event=>{
+    const link=event.target.closest?.('[data-email-id]');
+    if(link)spotlightEvidenceFor(link);
+  });
+  host.addEventListener('pointerout',event=>{
+    if(event.target.closest?.('[data-email-id]')&&!event.relatedTarget?.closest?.('[data-email-id]'))clearEvidenceSpotlight();
+  });
+  host.addEventListener('focusin',event=>{
+    const link=event.target.closest?.('[data-email-id]');
+    if(link)spotlightEvidenceFor(link);
+  });
+  host.addEventListener('focusout',event=>{
+    if(event.target.closest?.('[data-email-id]')&&!event.relatedTarget?.closest?.('[data-email-id]'))clearEvidenceSpotlight();
+  });
+  return {open,finish,position,context:()=>visit?.context,active:()=>!!visit,clearSpotlight:clearEvidenceSpotlight};
 })();
 
 ;
@@ -47229,6 +47458,37 @@ const todoIcon = (() => {
       }
     }
   }, true);
+
+  // Passive scroll-edge indicators (data-scroll-top / data-scroll-bottom) so
+  // scrollable surfaces stay flat at rest and feather gently once scrolled.
+  const scrollEdgeBound = new WeakSet();
+  function bindScrollEdges(node) {
+    if (!node || scrollEdgeBound.has(node)) return () => {};
+    scrollEdgeBound.add(node);
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      if (!node.isConnected) return;
+      const top = node.scrollTop > 4 ? '1' : '';
+      const bottom = node.scrollHeight - node.clientHeight - node.scrollTop > 6 ? '1' : '';
+      if (top) { if (node.dataset.scrollTop !== '1') node.dataset.scrollTop = '1'; }
+      else if ('scrollTop' in node.dataset) delete node.dataset.scrollTop;
+      if (bottom) { if (node.dataset.scrollBottom !== '1') node.dataset.scrollBottom = '1'; }
+      else if ('scrollBottom' in node.dataset) delete node.dataset.scrollBottom;
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    node.addEventListener('scroll', schedule, { passive: true });
+    const ro = new ResizeObserver(schedule);
+    ro.observe(node);
+    schedule();
+    return schedule;
+  }
+  window.mailaiBindScrollEdges = bindScrollEdges;
+  for (const selector of ['#email-list', '#assistant-messages', '.reading-pane', '#todo-list']) {
+    bindScrollEdges(document.querySelector(selector));
+  }
 })();
 
 function showPostUpdateWhatsNew(outcome) {
@@ -52195,22 +52455,43 @@ function showPostUpdateWhatsNew(outcome) {
 (() => {
   const running = new WeakMap(), pending = new WeakMap(), bound = new WeakSet();
   const media = matchMedia('(prefers-reduced-motion: reduce)');
-  const reduce = () => media.matches;
+  const reduce = () => media.matches || document.documentElement.dataset.perfTier === 'low' || document.documentElement.classList.contains('windows-performance');
   function reveal(node) {
     if (!node?.isConnected || reduce() || !node.animate || document.hidden) return;
     return node.animate([{opacity:.55},{opacity:1}], {duration:180, easing:'ease-out'});
   }
+  function leave(node) {
+    if (!node?.isConnected || reduce() || !node.animate || document.hidden) return Promise.resolve();
+    const height = node.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.body).zoom) || 1);
+    const style = getComputedStyle(node);
+    const animation = node.animate([
+      {height:height+'px', opacity:1, transform:'translate3d(0,0,0)', paddingTop:style.paddingTop, paddingBottom:style.paddingBottom, overflow:'hidden'},
+      {height:height+'px', opacity:.35, transform:'translate3d(8px,0,0)', paddingTop:style.paddingTop, paddingBottom:style.paddingBottom, overflow:'hidden', offset:.32},
+      {height:'0px', opacity:0, transform:'translate3d(12px,0,0)', paddingTop:'0px', paddingBottom:'0px', overflow:'hidden'},
+    ], {duration:180, easing:'cubic-bezier(.22,1,.36,1)'});
+    return animation.finished.catch(() => {}).finally(() => animation.cancel());
+  }
+  async function completeTodo(rowNode, shouldLeave = false) {
+    if (!rowNode?.isConnected || reduce() || document.hidden) return;
+    rowNode.classList.add('is-completing');
+    // Beat 1: checkmark draw + title ink sweep before collapsing the row.
+    await new Promise(resolve => setTimeout(resolve, 175));
+    if (shouldLeave && rowNode.isConnected) await leave(rowNode);
+    rowNode.classList.remove('is-completing');
+  }
+  function settleComposeDraft() {
+    const editor = document.getElementById('compose-message');
+    if (!editor || reduce() || document.hidden) return;
+    editor.classList.remove('compose-draft-settled');
+    void editor.offsetWidth;
+    editor.classList.add('compose-draft-settled');
+    setTimeout(() => editor.classList.remove('compose-draft-settled'), 700);
+  }
   window.mailaiMotion = {
     reveal,
-    leave(node) {
-      if (!node?.isConnected || reduce() || !node.animate || document.hidden) return Promise.resolve();
-      const height=node.getBoundingClientRect().height/(parseFloat(getComputedStyle(document.body).zoom)||1);
-      const animation=node.animate([
-        {height:height+'px',opacity:1,paddingTop:getComputedStyle(node).paddingTop,paddingBottom:getComputedStyle(node).paddingBottom,overflow:'hidden'},
-        {height:'0px',opacity:0,paddingTop:'0px',paddingBottom:'0px',overflow:'hidden'},
-      ],{duration:160,easing:'cubic-bezier(.2,.8,.2,1)'});
-      return animation.finished.catch(()=>{}).finally(()=>animation.cancel());
-    },
+    leave,
+    completeTodo,
+    settleComposeDraft,
     pending(node) {
       if (!node) return () => {};
       const previous = pending.get(node);
@@ -54818,14 +55099,41 @@ function showPostUpdateWhatsNew(outcome) {
     mailaiBindUI(resume, "textContent", () => (mailaiText("继续写邮件")));
     resume.hidden = true;
     document.body.append(resume);
+    function canFlipCompose() {
+      return !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        document.documentElement.dataset.perfTier !== "low" &&
+        !document.documentElement.classList.contains("windows-performance");
+    }
+    function flipRect(node, from, duration = 220) {
+      if (!node || !from || !from.width || !from.height || !node.animate || !canFlipCompose()) return;
+      const to = node.getBoundingClientRect();
+      if (!to.width || !to.height) return;
+      const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const dx = (from.left - to.left) / scale;
+      const dy = (from.top - to.top) / scale;
+      const sx = Math.max(0.18, Math.min(2.2, from.width / to.width));
+      const sy = Math.max(0.12, Math.min(2.2, from.height / to.height));
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02) return;
+      node.getAnimations().forEach((a) => a.cancel());
+      node.animate(
+        [
+          { transformOrigin: "top left", transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`, opacity: 0.72 },
+          { transformOrigin: "top left", transform: "translate3d(0, 0, 0) scale(1, 1)", opacity: 1 },
+        ],
+        { duration, easing: "cubic-bezier(.22, 1, .36, 1)" },
+      );
+    }
     function restore() {
       const wasMinimized = document.body.classList.contains("productivity-compose-minimized");
+      const pillRect = wasMinimized && !resume.hidden ? resume.getBoundingClientRect() : null;
       document.body.classList.remove("productivity-compose-minimized");
-      document
-        .querySelector(".compose-card")
-        .classList.remove("productivity-minimized");
+      const card = document.querySelector(".compose-card");
+      card.classList.remove("productivity-minimized");
       resume.hidden = true;
-      if (wasMinimized) window.mailaiMotion.reveal(document.querySelector(".compose-card"));
+      if (wasMinimized) {
+        if (pillRect && pillRect.width && canFlipCompose()) flipRect(card, pillRect, 240);
+        else window.mailaiMotion.reveal(card);
+      }
     }
     resume.onclick = restore;
     tools.onclick = (e) => {
@@ -54834,17 +55142,36 @@ function showPostUpdateWhatsNew(outcome) {
       if (node.dataset.productivityAction === "minimize") {
         if (draftSession.busy || draftSession.switching) return;
         busy(node, async () => {
+          const card = document.querySelector(".compose-card");
+          const cardRect = card?.getBoundingClientRect();
           await saveCurrentDraft({ force: true });
           if (!document.body.classList.contains("compose-open")) return;
           document.body.classList.add("productivity-compose-minimized");
-          document.querySelector(".compose-card").classList.add("productivity-minimized");
+          card.classList.add("productivity-minimized");
           resume.hidden = false;
+          if (cardRect && cardRect.width && canFlipCompose()) {
+            const to = resume.getBoundingClientRect();
+            const scale = parseFloat(getComputedStyle(document.body).zoom) || 1;
+            const dx = (cardRect.left + cardRect.width / 2 - (to.left + to.width / 2)) / scale;
+            const dy = (cardRect.top + cardRect.height / 2 - (to.top + to.height / 2)) / scale;
+            resume.getAnimations().forEach((a) => a.cancel());
+            resume.animate(
+              [
+                { transform: `translate3d(calc(-50% + ${dx * 0.35}px), ${dy * 0.35}px, 0) scale(1.18, 1.32)`, opacity: 0.45 },
+                { transform: "translate3d(-50%, 0, 0) scale(1, 1)", opacity: 1 },
+              ],
+              { duration: 220, easing: "cubic-bezier(.22, 1, .36, 1)" },
+            );
+          }
         });
       } else {
-        const expanded=document.querySelector('.compose-card').classList.toggle('productivity-expanded');
-        mailaiBindUI(node, "textContent", () => (expanded ? mailaiText('还原') : mailaiText('展开')));
-        node.setAttribute('aria-pressed',String(expanded));
-        window.mailaiMotion.reveal(document.querySelector(".compose-card"));
+        const card = document.querySelector(".compose-card");
+        const before = card?.getBoundingClientRect();
+        const expanded = card.classList.toggle("productivity-expanded");
+        mailaiBindUI(node, "textContent", () => (expanded ? mailaiText("还原") : mailaiText("展开")));
+        node.setAttribute("aria-pressed", String(expanded));
+        if (before && canFlipCompose()) flipRect(card, before, 220);
+        else window.mailaiMotion.reveal(card);
       }
     };
     const toolbar = document.querySelector(".compose-toolbar-actions");
@@ -55541,12 +55868,49 @@ function showPostUpdateWhatsNew(outcome) {
       for(const account of _systemConfig?.accounts||[])rows.push({id:'account:'+account.id,label:account.user,detail:account.id===owner()?mailaiText('当前邮箱 · 收件箱'):mailaiText('切换到收件箱'),group:'accounts',aliases:'account mailbox inbox '+mailaiText('切换邮箱'),run:async()=>{await openAccountMailbox(account.id,'inbox');if(owner()===account.id){showMail();document.querySelector('#email-list .email-item')?.focus({preventScroll:true});}}});
       return rows;
     }
-    function select(index,scroll=false){
+    let glidePlate = null, glideReady = false;
+    function syncCommandGlide(selected, instant = false) {
+      if (!selected || !host.isConnected) {
+        if (glidePlate) glidePlate.style.opacity = '0';
+        host.classList.remove('is-glide-ready');
+        glideReady = false;
+        return;
+      }
+      if (!glidePlate || !glidePlate.isConnected) {
+        glidePlate = document.createElement('span');
+        glidePlate.className = 'command-glide-plate';
+        glidePlate.setAttribute('aria-hidden', 'true');
+        host.prepend(glidePlate);
+        glideReady = false;
+      }
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.perfTier === 'low' ||
+        document.documentElement.classList.contains('windows-performance');
+      const snap = !glideReady || instant || reduced;
+      if (snap) glidePlate.style.transition = 'none';
+      glidePlate.style.height = `${selected.offsetHeight}px`;
+      glidePlate.style.transform = `translate3d(0, ${selected.offsetTop}px, 0)`;
+      glidePlate.style.opacity = '1';
+      host.classList.add('is-glide-ready');
+      if (snap) {
+        void glidePlate.offsetWidth;
+        glidePlate.style.removeProperty('transition');
+      }
+      glideReady = true;
+    }
+    const refreshCommandScrollEdges = window.mailaiBindScrollEdges?.(host);
+    function select(index,scroll=false,instant=false){
       active=index;
       host.querySelectorAll('[role=option]').forEach((option,i)=>option.setAttribute('aria-selected',String(i===active)));
       const selected=host.querySelector(`[data-command-index="${active}"]`);
-      if(selected){input.setAttribute('aria-activedescendant',selected.id);if(scroll)selected.scrollIntoView({block:'nearest'});}
-      else input.removeAttribute('aria-activedescendant');
+      if(selected){
+        input.setAttribute('aria-activedescendant',selected.id);
+        if(scroll)selected.scrollIntoView({block:'nearest'});
+        syncCommandGlide(selected, instant);
+      }else{
+        input.removeAttribute('aria-activedescendant');
+        syncCommandGlide(null, true);
+      }
     }
     function draw(query = "",preserve=false) {
       drawMailBar();
@@ -55566,14 +55930,26 @@ function showPostUpdateWhatsNew(outcome) {
         const recentTag=command.id===recentId?`<span class="command-recent-tag">${esc(mailaiText('最近使用'))}</span>`:'';
         return `${heading}<div class="command-option" id="command-option-${index}" role="option" aria-selected="false" aria-disabled="${Boolean(command.disabled)}" data-command-index="${index}" data-command-id="${esc(command.id)}"><span class="command-icon" aria-hidden="true">${command.group==='accounts'?esc(command.label.slice(0,1).toUpperCase()):icon||searchIcon}</span><span class="command-copy"><strong>${highlight(command.label,words)}</strong>${command.detail?`<small>${highlight(command.detail,words)}</small>`:''}</span>${recentTag}${badge}<span class="command-open" aria-hidden="true">↵</span></div>`;
       }).join('');
+      glidePlate = null;
+      glideReady = false;
       dialog.querySelector('.command-empty').hidden=choices.length>0;
       const prior=preserve?choices.findIndex(command=>command.id===previous&&!command.disabled):-1;
-      select(prior>=0?prior:choices.findIndex(command=>!command.disabled));
+      select(prior>=0?prior:choices.findIndex(command=>!command.disabled), false, true);
+      refreshCommandScrollEdges?.();
     }
-    async function runAction(action){
+    async function runAction(action, pressedOption = null){
       if(!live(rev)||paletteRunning||!action||action.disabled)return;
       if(action.id)rememberRecentPaletteId(action.id);
       paletteRunning=true;launcher?.setAttribute('aria-busy','true');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.perfTier === 'low' ||
+        document.documentElement.classList.contains('windows-performance');
+      if(pressedOption && !reduced){
+        pressedOption.classList.add('is-command-pressed');
+        await new Promise(resolve => setTimeout(resolve, 75));
+        pressedOption.classList.remove('is-command-pressed');
+        if(!live(rev)){paletteRunning=false;launcher?.removeAttribute('aria-busy');return;}
+      }
       // Wait for the shared dialog's close listeners before opening another
       // productivity panel, otherwise its revision/focus would be invalidated.
       const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
@@ -55582,7 +55958,7 @@ function showPostUpdateWhatsNew(outcome) {
       catch(error){toast(mailaiSystemMessage(error.message),'error');}
       finally{paletteRunning=false;launcher?.removeAttribute('aria-busy');}
     }
-    async function execute(index){return runAction(choices[index]);}
+    async function execute(index){return runAction(choices[index], host.querySelector(`[data-command-index="${index}"]`));}
     const onKey=event=>{
       event.stopPropagation();
       if(event.isComposing||event.keyCode===229||input._composing)return;
@@ -63973,11 +64349,21 @@ function initPaneResizers() {
       const totalWidth = layout.clientWidth;
       const scale = layout.getBoundingClientRect().width / totalWidth || 1;
       const pointerId = event.pointerId;
+      const defaultTarget = currentPaneDefaults()[kind];
       let latestX = startX, frame = 0;
       const flush = () => {
         frame = 0;
-        const width = startWidth + (latestX - startX) / scale;
+        let width = startWidth + (latestX - startX) / scale;
+        // Subtle magnetic detent within ±7px of the default column width.
+        let detent = false;
+        if (!isSidebar || width >= SIDEBAR_MIN_WIDTH) {
+          if (Math.abs(width - defaultTarget) <= 7) {
+            width = defaultTarget;
+            detent = true;
+          }
+        }
         sizes = applyPaneSizes({...preferredSizes, [kind]:width}, totalWidth, isSidebar ? 'preview' : undefined);
+        handle.classList.toggle('is-detent-active', detent);
         if (isSidebar) handle.classList.toggle('snap-ready', (sizes.sidebar < SIDEBAR_SNAP_WIDTH) !== compact);
       };
       handle.setPointerCapture(event.pointerId);
@@ -64019,7 +64405,7 @@ function initPaneResizers() {
           sizes = applyPaneSizes(preferredSizes);
           endPaneResizePreview(layout);
         }
-        handle.classList.remove('snap-ready');
+        handle.classList.remove('snap-ready', 'is-detent-active');
       };
       const end = endEvent => {
         if (endEvent.pointerId !== pointerId) return;
@@ -64035,8 +64421,34 @@ function initPaneResizers() {
     });
     handle.addEventListener('dblclick', () => {
       sidebarSnap?.finish();
-      commit({...preferredSizes, [kind]:currentPaneDefaults()[kind]}, isSidebar ? false : undefined);
-      toast(mailaiText('已恢复默认栏宽'), 'success');
+      const targetWidth = currentPaneDefaults()[kind];
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.dataset.perfTier === 'low' ||
+        document.documentElement.classList.contains('windows-performance');
+      const startWidth = sizes[kind];
+      if (reduced || (isSidebar && compact) || Math.abs(targetWidth - startWidth) <= 4) {
+        commit({...preferredSizes, [kind]:targetWidth}, isSidebar ? false : undefined);
+        toast(mailaiText('已恢复默认栏宽'), 'success');
+        return;
+      }
+      const totalWidth = layout.clientWidth;
+      const duration = 180;
+      const t0 = performance.now();
+      layout.classList.add('pane-resize-preview');
+      const step = now => {
+        const p = Math.max(0, Math.min(1, (now - t0) / duration));
+        const eased = 1 - (1 - p) ** 3;
+        const nextWidth = startWidth + (targetWidth - startWidth) * eased;
+        sizes = applyPaneSizes({...preferredSizes, [kind]:nextWidth}, totalWidth);
+        if (p < 1) {
+          requestAnimationFrame(step);
+        } else {
+          commit({...preferredSizes, [kind]:targetWidth}, isSidebar ? false : undefined);
+          endPaneResizePreview(layout);
+          toast(mailaiText('已恢复默认栏宽'), 'success');
+        }
+      };
+      requestAnimationFrame(step);
     });
     handle.addEventListener('keydown', event => {
       if (cancelDrag || (!['ArrowLeft','ArrowRight'].includes(event.key) &&

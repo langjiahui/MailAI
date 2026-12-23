@@ -611,3 +611,44 @@ html[data-theme] body #todo-center .todo-followup-custom-time button {
   html[data-theme] body #todo-center :is(.todo-view-tabs button,.todo-view-switch button,#todo-batch-toggle,.todo-group-actions button) { min-height:34px!important; min-width:0!important; }
   html[data-theme] body #todo-center #btn-close-todos { min-width:36px!important; min-height:36px!important; }
 }
+
+/* Two-beat todo completion feedback (SVG check trace + gentle ink settle) and scroll-edge elevation. */
+@keyframes todoCheckDraw {
+  from { stroke-dashoffset:24; }
+  to { stroke-dashoffset:0; }
+}
+@keyframes todoRingPop {
+  0% { transform:scale(.88); }
+  55% { transform:scale(1.1); }
+  100% { transform:scale(1); }
+}
+#todo-center .todo-center-item.is-completing .todo-complete-action::before {
+  animation:todoRingPop 220ms cubic-bezier(.22,1,.36,1) both;
+}
+#todo-center .todo-center-item.is-completing .todo-complete-action svg path {
+  stroke-dasharray:24;
+  stroke-dashoffset:0;
+  animation:todoCheckDraw 180ms cubic-bezier(.22,1,.36,1) both;
+}
+#todo-center .todo-center-item.is-completing .todo-title-input {
+  color:var(--desk-muted)!important;
+  text-decoration:line-through;
+  text-decoration-color:color-mix(in srgb,var(--desk-accent) 65%,var(--desk-muted));
+  transition:color 160ms ease;
+}
+#todo-center:has(#todo-list[data-scroll-top="1"]) .todo-center-tools {
+  box-shadow:0 6px 14px -10px color-mix(in srgb,var(--desk-ink) 20%,transparent);
+  z-index:2;
+}
+html[data-theme="dark"] #todo-center:has(#todo-list[data-scroll-top="1"]) .todo-center-tools {
+  box-shadow:0 8px 16px -10px rgba(0,0,0,.5);
+}
+html[data-perf-tier="low"] #todo-center .todo-center-item.is-completing :is(.todo-complete-action::before,.todo-complete-action svg path),
+html.windows-performance #todo-center .todo-center-item.is-completing :is(.todo-complete-action::before,.todo-complete-action svg path) {
+  animation:none!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  #todo-center .todo-center-item.is-completing :is(.todo-complete-action::before,.todo-complete-action svg path,.todo-title-input) {
+    animation:none!important; transition:none!important;
+  }
+}

@@ -17,7 +17,25 @@ html[data-theme] body :is(.compose-card,.attachment-center-card)>header :is(p,sm
 html[data-theme] body .compose-fields { background:var(--desk-surface)!important; padding:8px 24px 12px; border-color:var(--desk-line)!important; }
 html[data-theme] body .compose-fields label { border-color:var(--desk-line)!important; background:transparent!important; box-shadow:none!important; }
 html[data-theme] body .compose-fields label>span { color:var(--desk-muted)!important; font-size:12px; }
-html[data-theme] body .compose-fields :is(input,select) { background:transparent!important; color:var(--desk-ink)!important; box-shadow:none!important; font-size:14px; }
+html[data-theme] body #compose-modal .compose-fields input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme] body #compose-modal .compose-fields input:not([type="checkbox"]):not([type="radio"]):is(:hover,:focus,:focus-visible) {
+  background:transparent!important; background-color:transparent!important;
+  border:0!important; border-radius:0!important; box-shadow:none!important;
+  color:var(--desk-ink)!important; font-size:14px;
+}
+html[data-theme] body #compose-modal .compose-fields .compose-from-picker select {
+  background-color:var(--desk-muted-surface)!important; color:var(--desk-ink)!important;
+  border:1px solid var(--desk-line)!important; box-shadow:none!important; font-size:13.5px;
+}
+html[data-theme] body #compose-modal .compose-signature-tools select {
+  background-color:transparent!important;
+  border:0!important; box-shadow:none!important;
+}
+html[data-theme] body #compose-modal #compose-message,
+html[data-theme] body #compose-modal #compose-message:is(:hover,:focus,:focus-visible) {
+  background:transparent!important; background-color:transparent!important;
+  border:0!important; box-shadow:none!important; color:var(--desk-ink)!important;
+}
 html[data-theme] body :is(.compose-toolbar,.compose-format-tools,.compose-toolbar-actions,.compose-attachment-hint) { background:var(--desk-muted-surface)!important; border-color:var(--desk-line)!important; box-shadow:none!important; }
 html[data-theme] body .compose-toolbar :is(button,select),
 html[data-theme] body :is(.compose-card,.attachment-center-card) :is(header,footer) button:not(.primary-action),
@@ -437,3 +455,16 @@ html[data-theme] body #compose-preview-modal>section>footer>button:hover { backg
 }
 .dialog-dismiss-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 :is(dialog,.start-model-panel) .dialog-dismiss-heading > :is(h2,h3) { margin:0; min-width:0; }
+
+/* Gentle borderless ink wash when a reply draft settles into the compose editor. */
+@keyframes composeDraftSettle {
+  0% { background-color:color-mix(in srgb,var(--desk-accent) 11%,transparent); }
+  100% { background-color:transparent; }
+}
+html[data-theme] body #compose-modal #compose-message.compose-draft-settled {
+  border-radius:8px!important;
+  animation:composeDraftSettle 650ms cubic-bezier(.22,1,.36,1) both;
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme] body #compose-modal #compose-message.compose-draft-settled { animation:none!important; }
+}

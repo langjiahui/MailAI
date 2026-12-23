@@ -8969,7 +8969,9 @@ document.getElementById('todo-list').addEventListener('click', async event => {
       try {
         const [res] = await Promise.all([
           api(`/api/todos/${item.id}/${wasDone ? 'reopen' : 'done'}`, {accountId,method:'POST'}),
-          shouldLeave ? window.mailaiMotion?.leave(rowNode) : Promise.resolve(),
+          !wasDone
+            ? (window.mailaiMotion?.completeTodo ? window.mailaiMotion.completeTodo(rowNode, shouldLeave) : (shouldLeave ? window.mailaiMotion?.leave(rowNode) : Promise.resolve()))
+            : Promise.resolve(),
         ]);
         item.status = wasDone ? 'open' : 'done';
         if (Array.isArray(res?.spawned) && res.spawned.length) {

@@ -2,22 +2,43 @@
 (() => {
   const running = new WeakMap(), pending = new WeakMap(), bound = new WeakSet();
   const media = matchMedia('(prefers-reduced-motion: reduce)');
-  const reduce = () => media.matches;
+  const reduce = () => media.matches || document.documentElement.dataset.perfTier === 'low' || document.documentElement.classList.contains('windows-performance');
   function reveal(node) {
     if (!node?.isConnected || reduce() || !node.animate || document.hidden) return;
     return node.animate([{opacity:.55},{opacity:1}], {duration:180, easing:'ease-out'});
   }
+  function leave(node) {
+    if (!node?.isConnected || reduce() || !node.animate || document.hidden) return Promise.resolve();
+    const height = node.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.body).zoom) || 1);
+    const style = getComputedStyle(node);
+    const animation = node.animate([
+      {height:height+'px', opacity:1, transform:'translate3d(0,0,0)', paddingTop:style.paddingTop, paddingBottom:style.paddingBottom, overflow:'hidden'},
+      {height:height+'px', opacity:.35, transform:'translate3d(8px,0,0)', paddingTop:style.paddingTop, paddingBottom:style.paddingBottom, overflow:'hidden', offset:.32},
+      {height:'0px', opacity:0, transform:'translate3d(12px,0,0)', paddingTop:'0px', paddingBottom:'0px', overflow:'hidden'},
+    ], {duration:180, easing:'cubic-bezier(.22,1,.36,1)'});
+    return animation.finished.catch(() => {}).finally(() => animation.cancel());
+  }
+  async function completeTodo(rowNode, shouldLeave = false) {
+    if (!rowNode?.isConnected || reduce() || document.hidden) return;
+    rowNode.classList.add('is-completing');
+    // Beat 1: checkmark draw + title ink sweep before collapsing the row.
+    await new Promise(resolve => setTimeout(resolve, 175));
+    if (shouldLeave && rowNode.isConnected) await leave(rowNode);
+    rowNode.classList.remove('is-completing');
+  }
+  function settleComposeDraft() {
+    const editor = document.getElementById('compose-message');
+    if (!editor || reduce() || document.hidden) return;
+    editor.classList.remove('compose-draft-settled');
+    void editor.offsetWidth;
+    editor.classList.add('compose-draft-settled');
+    setTimeout(() => editor.classList.remove('compose-draft-settled'), 700);
+  }
   window.mailaiMotion = {
     reveal,
-    leave(node) {
-      if (!node?.isConnected || reduce() || !node.animate || document.hidden) return Promise.resolve();
-      const height=node.getBoundingClientRect().height/(parseFloat(getComputedStyle(document.body).zoom)||1);
-      const animation=node.animate([
-        {height:height+'px',opacity:1,paddingTop:getComputedStyle(node).paddingTop,paddingBottom:getComputedStyle(node).paddingBottom,overflow:'hidden'},
-        {height:'0px',opacity:0,paddingTop:'0px',paddingBottom:'0px',overflow:'hidden'},
-      ],{duration:160,easing:'cubic-bezier(.2,.8,.2,1)'});
-      return animation.finished.catch(()=>{}).finally(()=>animation.cancel());
-    },
+    leave,
+    completeTodo,
+    settleComposeDraft,
     pending(node) {
       if (!node) return () => {};
       const previous = pending.get(node);

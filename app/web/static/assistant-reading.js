@@ -29,10 +29,17 @@ window.mailaiReading=(()=>{
     const incoming=template.content.firstElementChild;
     if(!incoming)return;
     // Retain finished paragraphs, selections and horizontal table scroll.
+    const streaming=Boolean(node.closest('.assistant-message.is-streaming'))&&motion();
     const old=Array.from(node.children),next=Array.from(incoming.children);
     next.forEach((el,i)=>{
       const prev=old[i];
-      if(!prev){node.append(el);return;}
+      if(!prev){
+        if(streaming&&i>0){
+          el.classList.add('is-stream-block-in');
+          setTimeout(()=>el.classList.remove('is-stream-block-in'),220);
+        }
+        node.append(el);return;
+      }
       if(prev.isEqualNode(el))return;
       if(prev.matches('p,li,h3,h4')&&prev.tagName===el.tagName&&prev.childNodes.length===1&&
          prev.firstChild.nodeType===3&&el.childNodes.length===1&&el.firstChild.nodeType===3&&el.textContent.startsWith(prev.textContent)){
@@ -54,9 +61,112 @@ window.mailaiReading=(()=>{
   function button(label,fn){
     const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;
   }
+  function decorateReplyDrafts(body){
+    if(!body||body.closest('.assistant-message.is-streaming')||body.querySelector('.assistant-reply-sheet'))return;
+    const stopSel='h2,h3,h4,hr,.assistant-callout,.assistant-reply-sheet,details,.assistant-table-card,.assistant-code-block';
+    const noteStartRe=/^(?:说明|备注|提示|注意|附注|补充说明|Note|Tip)\s*[：:]/i;
+    const subjectLineRe=/^(?:主题|邮件主题|Subject)\s*[：:]\s*(.+)$/i;
+    const buildSheet=(anchor,removeAnchor,labelText,subjectOverride,contentNodes)=>{
+      if(!contentNodes.length)return;
+      const draftText=contentNodes.map(n=>n.innerText||n.textContent||'').join('\n\n').trim();
+      if(draftText.length<12)return;
+      const sheet=document.createElement('section');
+      sheet.className='assistant-reply-sheet';
+      const head=document.createElement('header');
+      head.className='assistant-reply-sheet-head';
+      const title=document.createElement('span');
+      title.className='assistant-reply-sheet-title';
+      title.textContent=labelText;
+      const recipient=selectedEmailDetail?.from_name||selectedEmailDetail?.from_addr||'';
+      const meta=document.createElement('small');
+      meta.className='assistant-reply-sheet-meta';
+      meta.textContent=subjectOverride||((recipient?mailaiText('致 ')+recipient:mailaiText('可直接采用')));
+      head.append(title,meta);
+      const bodyWrap=document.createElement('div');
+      bodyWrap.className='assistant-reply-sheet-body';
+      const actions=document.createElement('footer');
+      actions.className='assistant-reply-sheet-actions';
+      const fillBtn=button(mailaiText('填入回复'),()=>{
+        if(typeof openCompose!=='function')return;
+        const mail=selectedEmailDetail;
+        const htmlText=esc(draftText).replace(/\r?\n/g,'<br>');
+        if(mail&&(!selectedEmailAccountId||selectedEmailAccountId===owner())){
+          openCompose({
+            account_id:owner()||'',
+            to_addr:mail.reply_to||mail.from_addr||'',
+            subject:subjectOverride||(/^(?:re|回复)\s*[:：]/i.test(mail.subject||'')?(mail.subject||''):`Re: ${mail.subject||''}`),
+            message_html:htmlText,
+            assistant_review:true,
+            in_reply_to:mail.message_id||'',
+            references:[mail.references,mail.message_id].filter(Boolean).join(' '),
+            mode:'reply',
+            reply_to_email_id:mail.id,
+          });
+        }else{
+          openCompose({account_id:owner()||'',subject:subjectOverride||'',message_html:htmlText,assistant_review:true,mode:'compose'});
+        }
+        window.mailaiMotion?.settleComposeDraft?.();
+      });
+      fillBtn.className='assistant-reply-sheet-primary';
+      fillBtn.dataset.draftOpenCompose='1';
+      const copyBtn=button(mailaiText('复制正文'),async()=>{
+        try{
+          await navigator.clipboard.writeText(draftText);
+          const original=copyBtn.textContent;
+          copyBtn.textContent=mailaiText('已复制');
+          copyBtn.dataset.copied='1';
+          setTimeout(()=>{if(copyBtn.isConnected){copyBtn.textContent=original;delete copyBtn.dataset.copied;}},1500);
+        }catch{toast(mailaiText('复制失败'),'warn');}
+      });
+      copyBtn.className='assistant-reply-sheet-secondary';
+      copyBtn.dataset.draftCopy='1';
+      actions.append(fillBtn,copyBtn);
+      anchor.before(sheet);
+      if(removeAnchor)anchor.remove();
+      bodyWrap.append(...contentNodes);
+      sheet.append(head,bodyWrap,actions);
+    };
+    const headingRe=/^(?:回复草稿|参考回复|建议回复|邮件草稿|回复建议|拟定回复|草稿正文|参考回信|建议回信|draft\s+reply|suggested\s+reply|reply\s+draft)\s*[：:]?$/i;
+    const headings=[...body.children].filter(el=>el.matches('h3,h4')&&headingRe.test(el.textContent.trim()));
+    for(const heading of headings){
+      const contentNodes=[];
+      let cursor=heading.nextElementSibling,subjectOverride='';
+      while(cursor&&!cursor.matches(stopSel)){
+        if(cursor.matches('p')&&noteStartRe.test(cursor.textContent.trim()))break;
+        const subMatch=!contentNodes.length&&cursor.matches('p')&&cursor.textContent.trim().match(subjectLineRe);
+        if(subMatch){
+          subjectOverride=subMatch[1].trim();
+          const toRemove=cursor;
+          cursor=cursor.nextElementSibling;
+          toRemove.remove();
+          continue;
+        }
+        contentNodes.push(cursor);
+        cursor=cursor.nextElementSibling;
+      }
+      buildSheet(heading,true,heading.textContent.replace(/[：:]\s*$/,'').trim(),subjectOverride,contentNodes);
+    }
+    if(body.querySelector('.assistant-reply-sheet'))return;
+    // Also detect standalone subject-prefixed reply drafts ("主题：..." followed by letter paragraphs).
+    const subjectPara=[...body.children].find(el=>el.matches('p')&&subjectLineRe.test(el.textContent.trim()));
+    if(subjectPara){
+      const subText=subjectPara.textContent.trim().match(subjectLineRe)?.[1]?.trim()||'';
+      const contentNodes=[];
+      let cursor=subjectPara.nextElementSibling;
+      while(cursor&&!cursor.matches(stopSel)){
+        if(cursor.matches('p')&&noteStartRe.test(cursor.textContent.trim()))break;
+        contentNodes.push(cursor);
+        cursor=cursor.nextElementSibling;
+      }
+      if(contentNodes.length>=2){
+        buildSheet(subjectPara,true,mailaiText('回复草稿'),subText,contentNodes);
+      }
+    }
+  }
   function decorate(row){
     const body=row.querySelector('.assistant-answer');
     if(!body)return;
+    decorateReplyDrafts(body);
     row.querySelector('.read-tools')?.remove();
     const bar=row.querySelector('.assistant-followup-bar');
     if(bar){
@@ -500,7 +610,7 @@ window.mailaiSourceVisit=(()=>{
       updateAssistantPlacement();move(rect);
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(visit||owner()!==v.owner)return;
-        pane.scrollTop=v.top;document.getElementById('email-list').scrollTop=v.listTop;
+        pane.scrollTop=pane.classList.contains('bulk-stack-active')?0:v.top;document.getElementById('email-list').scrollTop=v.listTop;
         if(v.trigger?.isConnected){
           v.trigger.dataset.returnFocus='1';
           v.trigger.focus({preventScroll:true});
@@ -544,7 +654,10 @@ window.mailaiSourceVisit=(()=>{
         }
       }
       target.scrollIntoView({block:target===area?'start':'center',behavior:motion()?'smooth':'instant'});
-      if(motion())target.animate([{backgroundColor:'var(--desk-selected)'},{backgroundColor:'transparent'}],{duration:1450});
+      target.classList.remove('mailai-evidence-pulse');
+      void target.offsetWidth;
+      target.classList.add('mailai-evidence-pulse');
+      setTimeout(()=>target.classList.remove('mailai-evidence-pulse'),1450);
       if(file)window.openAttachmentPreview?.(file);
     };
     v.observer=new MutationObserver(find);v.observer.observe(root,{childList:true,subtree:true});
@@ -589,5 +702,62 @@ window.mailaiSourceVisit=(()=>{
       }else host.scrollTop=scroll;
     });
   }
-  return {open,finish,position,context:()=>visit?.context,active:()=>!!visit};
+  // Lightweight bidirectional evidence spotlight: hovering or keyboard-focusing
+  // a source link for the currently open email softly highlights its evidence in
+  // the reading pane without stealing focus or scrolling abruptly.
+  let spotlightNodes=[];
+  function clearEvidenceSpotlight(){
+    for(const node of spotlightNodes)node.classList.remove('mailai-evidence-spotlight');
+    spotlightNodes=[];
+  }
+  function spotlightEvidenceFor(trigger){
+    clearEvidenceSpotlight();
+    if(!trigger||!selectedEmailId)return;
+    const emailId=Number(trigger.dataset.emailId);
+    if(!Number.isSafeInteger(emailId)||emailId!==Number(selectedEmailId))return;
+    if(trigger.dataset.sourceAccount&&trigger.dataset.sourceAccount!==owner())return;
+    const root=document.getElementById('reading-content');
+    if(!root||root.classList.contains('hidden'))return;
+    if(trigger.hasAttribute('data-attachment-index')){
+      const idx=Number(trigger.dataset.attachmentIndex);
+      const link=[...root.querySelectorAll('.reading-attachments [data-preview-attachment]')].find(a=>{
+        try{return new URL(a.href).pathname.endsWith('/attachments/'+idx);}catch{return false;}
+      });
+      const row=link?.closest('.attachment-row');
+      if(row){row.classList.add('mailai-evidence-spotlight');spotlightNodes=[row];}
+      return;
+    }
+    const area=root.querySelector('.email-body');
+    if(!area)return;
+    const raw=trigger.closest('p,li,tr')?.innerText||'';
+    const terms=raw.split(/[，。！？、；：\n\t]|\s{2,}/).map(x=>x.replace(/[*【】「」“”]/g,'').trim()).filter(x=>x.length>=6&&x.length<=100).sort((a,b)=>b.length-a.length);
+    if(!terms.length)return;
+    const walker=document.createTreeWalker(area,NodeFilter.SHOW_TEXT);
+    let match=null;
+    while(walker.nextNode()){
+      const n=walker.currentNode;
+      if(!n.parentElement?.getClientRects().length)continue;
+      const term=terms.find(t=>n.data.includes(t));
+      if(term&&(!match||match.term.length<term.length))match={n,term};
+    }
+    if(match){
+      const el=match.n.parentElement.closest('p,li,blockquote,div')||match.n.parentElement;
+      if(el&&el!==area){el.classList.add('mailai-evidence-spotlight');spotlightNodes=[el];}
+    }
+  }
+  host.addEventListener('pointerover',event=>{
+    const link=event.target.closest?.('[data-email-id]');
+    if(link)spotlightEvidenceFor(link);
+  });
+  host.addEventListener('pointerout',event=>{
+    if(event.target.closest?.('[data-email-id]')&&!event.relatedTarget?.closest?.('[data-email-id]'))clearEvidenceSpotlight();
+  });
+  host.addEventListener('focusin',event=>{
+    const link=event.target.closest?.('[data-email-id]');
+    if(link)spotlightEvidenceFor(link);
+  });
+  host.addEventListener('focusout',event=>{
+    if(event.target.closest?.('[data-email-id]')&&!event.relatedTarget?.closest?.('[data-email-id]'))clearEvidenceSpotlight();
+  });
+  return {open,finish,position,context:()=>visit?.context,active:()=>!!visit,clearSpotlight:clearEvidenceSpotlight};
 })();
