@@ -46652,8 +46652,8 @@ const todoIcon = (() => {
       if (!glide.isConnected) nav.prepend(glide);
       const active = nav.querySelector(activeSelector);
       if (!active || !active.offsetWidth || !nav.offsetWidth) {
-        glide.style.opacity = '0';
-        nav.classList.remove('is-glide-ready');
+        if (glide.style.opacity !== '0') glide.style.opacity = '0';
+        if (nav.classList.contains('is-glide-ready')) nav.classList.remove('is-glide-ready');
         ready = false;
         lastActive = null;
         lastTop = null;
@@ -46667,7 +46667,7 @@ const todoIcon = (() => {
         glide.style.transition = 'none';
         applyRect(next);
         glide.style.opacity = '1';
-        nav.classList.add('is-glide-ready');
+        if (!nav.classList.contains('is-glide-ready')) nav.classList.add('is-glide-ready');
         void glide.offsetWidth;
         glide.style.removeProperty('transition');
         const from = { transform: `translate3d(${prev.left}px, ${prev.top}px, 0)`, width: `${prev.width}px` };
@@ -46681,8 +46681,8 @@ const todoIcon = (() => {
         const snap = !ready || rowChanged || reduced || (!activeChanged && instant && !animating);
         if (snap) glide.style.transition = 'none';
         applyRect(next);
-        glide.style.opacity = '1';
-        nav.classList.add('is-glide-ready');
+        if (glide.style.opacity !== '1') glide.style.opacity = '1';
+        if (!nav.classList.contains('is-glide-ready')) nav.classList.add('is-glide-ready');
         if (snap) {
           void glide.offsetWidth;
           glide.style.removeProperty('transition');
@@ -46703,7 +46703,14 @@ const todoIcon = (() => {
         sync(snap);
       });
     };
-    const mo = new MutationObserver(() => schedule(false));
+    const mo = new MutationObserver(records => {
+      const relevant = records.some(r => {
+        if (r.target === glide) return false;
+        if (r.type === 'attributes') return r.target !== nav;
+        return [...r.addedNodes, ...r.removedNodes].some(n => n !== glide);
+      });
+      if (relevant) schedule(false);
+    });
     mo.observe(nav, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-pressed', 'aria-selected'] });
     const ro = new ResizeObserver(() => {
       if (!nav.isConnected) { cleanup(); return; }
@@ -46885,8 +46892,8 @@ const todoIcon = (() => {
       ['[data-reading-action="favorite"]', 850, remind],
       ['[data-reading-action="todo"]', 740, remind],
       ['[onclick*="reply_all"]', 660, remind],
-      ['.reading-forward', 430, remind],
-      ['[data-edit-mail-tags]', 520, remind],
+      ['.reading-forward', null, remind],
+      ['[data-edit-mail-tags]', null, remind],
       ['[data-summary-toggle]', null, image],
       ['[data-reading-action="summary"]', 980, image],
     ]) {
