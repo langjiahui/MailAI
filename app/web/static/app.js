@@ -6484,7 +6484,7 @@ function applyRichEmailFrameTheme(frame, theme = document.documentElement.datase
   } else rewardSheet?.remove();
   if (theme !== 'dark') {
     const lightPaper = paper || basePalette.paper;
-    if (lightPaper && !/^#fff(?:fff)?$/i.test(lightPaper) && typeof window !== 'undefined' && window.mailaiMeltLightEmailPatches) {
+    if (rewardSheet && lightPaper && !/^#fff(?:fff)?$/i.test(lightPaper) && typeof window !== 'undefined' && window.mailaiMeltLightEmailPatches) {
       const overrides = frame._mailThemeOverrides = [];
       const override = (node, property, value) => {
         overrides.push({node, property, value:node.style.getPropertyValue(property), priority:node.style.getPropertyPriority(property)});

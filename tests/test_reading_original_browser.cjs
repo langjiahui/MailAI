@@ -85,12 +85,16 @@ const {chromium,webkit}=require('playwright');
     const frame=page.frameLocator('#rich-email-body iframe');
     await frame.locator('#current-message').waitFor();
     assert(await frame.locator('.gmail_signature').isVisible());
+    assert.equal(await frame.locator('details[data-mailai-fold]').count(),0);
+    const historyThread=frame.locator('details[data-mailai-history-thread]');
+    assert.equal(await historyThread.count(),1);
+    assert.equal(await historyThread.evaluate(el=>el.open),false);
+    await historyThread.locator(':scope > summary').click();
     assert(await frame.locator('blockquote').first().isVisible());
     assert(await frame.locator('blockquote table').isVisible());
-    assert.equal(await frame.locator('details[data-mailai-fold],summary').count(),0);
     assert.equal(await page.locator('.body-section .body-format-actions').count(),0);
     assert(await page.locator('.body-section>.section-title').innerText().then(s=>!s.includes('HTML')));
-    assert.deepEqual(await frame.locator('body').evaluate(n=>[...n.children].filter(el=>!el.hasAttribute('data-mailai-copy-image')).map(el=>el.tagName)),['P','DIV','BLOCKQUOTE']);
+    assert.deepEqual(await frame.locator('body').evaluate(n=>[...n.children].filter(el=>!el.hasAttribute('data-mailai-copy-image')).map(el=>el.tagName)),['P','DIV','DETAILS']);
     // Main copy stays distinct from secondary copy, with no separate green
     // canvas inside the script-disabled HTML frame.
     const readability=await page.evaluate(()=>{

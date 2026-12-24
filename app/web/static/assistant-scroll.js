@@ -5,6 +5,7 @@
   let following=true;
   let pinnedScrollTop=host.scrollTop;
   let lastScrollTop=host.scrollTop;
+  let holdPosition=false;
   let smoothFollowing=false;
   const maxScroll=()=>Math.max(0,host.scrollHeight-host.clientHeight);
   const atEnd=()=>maxScroll()-host.scrollTop<=24;
@@ -45,6 +46,7 @@
   }
   function follow(options){
     following=true;
+    holdPosition=false;
     smoothFollowing=false;
     update();
     const streaming=Boolean(host.querySelector('.assistant-message.is-streaming'));
@@ -58,11 +60,13 @@
   }
   function pause(){
     following=false;
+    holdPosition=true;
     smoothFollowing=false;
     update();
   }
   function restore(top){
     following=false;
+    holdPosition=true;
     smoothFollowing=false;
     host.scrollTop=top;
     pinnedScrollTop=host.scrollTop;
@@ -76,6 +80,7 @@
       if(end){
         smoothFollowing=false;
         following=true;
+        holdPosition=false;
         pinnedScrollTop=top;
       }else if(top<lastScrollTop-2){
         smoothFollowing=false;
@@ -88,15 +93,16 @@
     if(following){
       if(end)pinnedScrollTop=top;
       else if(top<pinnedScrollTop-2)following=false;
-    }else if(end){
+    }else if(end && (!holdPosition || top>pinnedScrollTop+2)){
       following=true;
+      holdPosition=false;
       pinnedScrollTop=top;
     }
     lastScrollTop=top;
     update();
   },{passive:true});
   // Wheel/touch intent is available before the first scroll event or a new token.
-  host.addEventListener('wheel',event=>{if(event.deltaY<0)pause();},{passive:true});
+  host.addEventListener('wheel',event=>{if(event.deltaY<0)pause();else if(event.deltaY>0)holdPosition=false;},{passive:true});
   host.addEventListener('touchstart',()=>{if(host.querySelector('.assistant-message.is-streaming'))pause();},{passive:true});
   host.addEventListener('keydown',event=>{
     if(event.target===host && ['ArrowUp','PageUp','Home'].includes(event.key))pause();
