@@ -134,9 +134,95 @@ const {chromium,webkit}=require('playwright');
   assert.equal(await page.locator('.assistant-bubble > .assistant-answer').innerText(),'重新核对完成。');
   await page.locator('#assistant-new').click();
   assert.equal(await page.locator('#assistant-jump-latest').isVisible(),false);
-  // Action notices keep their controls available while focused or hovered.
   await page.setViewportSize({width:1440,height:1000});
   await page.evaluate(()=>{document.body.style.zoom=1;document.documentElement.style.setProperty('--fz','1');applyTheme('light');});
+  // Non-reduced-motion streaming must stay pinned without jump-button layout thrash or list replacement.
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.evaluate(()=>{
+   document.body.classList.remove('companion-still');
+   delete document.documentElement.dataset.perfTier;
+   document.documentElement.classList.remove('windows-performance');
+   window.fixtureAssistantStream=null;
+   askAssistant('流式稳定验证');
+  });
+  await page.waitForFunction(()=>Boolean(window.fixtureAssistantStream));
+  await page.evaluate(()=>{
+   const host=document.getElementById('assistant-messages');
+   const jump=document.getElementById('assistant-jump-latest');
+   window._streamProbe={
+    heights:[host.clientHeight],
+    jumpShown:false,
+    scrollBottomShown:false,
+    ulRef:null,
+    ulReplaced:false,
+    firstLiRef:null,
+    firstLiReplaced:false,
+    stop:false,
+   };
+   const tick=()=>{
+    if(window._streamProbe.stop)return;
+    if(window._streamProbe.heights.at(-1)!==host.clientHeight)window._streamProbe.heights.push(host.clientHeight);
+    if(!jump.hidden)window._streamProbe.jumpShown=true;
+    if(host.dataset.scrollBottom==='1')window._streamProbe.scrollBottomShown=true;
+    const ul=host.querySelector('.assistant-answer ul');
+    if(ul){
+     if(!window._streamProbe.ulRef)window._streamProbe.ulRef=ul;
+     else if(window._streamProbe.ulRef!==ul)window._streamProbe.ulReplaced=true;
+     const li=ul.querySelector('li');
+     if(li){
+      if(!window._streamProbe.firstLiRef)window._streamProbe.firstLiRef=li;
+      else if(window._streamProbe.firstLiRef!==li)window._streamProbe.firstLiReplaced=true;
+     }
+    }
+    requestAnimationFrame(tick);
+   };
+   requestAnimationFrame(tick);
+  });
+  const streamChunks=[
+   '### 一、表格与进度\n\n| 项目 | 进展 | 状态 |\n| --- | --- | --- |\n| 示例项目甲 | 调研阶段已结束，已发出方案与评审材料 | 进行中 |\n',
+   '| 年度材料归档 | 年度材料年底截止，请确认是否已交 | 待确认 |\n| 常规办公流程 | 需提前一日提交申请 | 正常 |\n\n### 二、项目进展类\n\n',
+   '- **自动化场景试运行**：文档审查、周报整理、辅助生成三项工具均已上架试运行',
+   '；需要反复核对数据与验证逻辑。\n- **模板编制节奏**：11/30 发方案模板',
+   ' -> 12/8 发评审演示模板 -> 12/23 正式版材料下发，流程已闭环。\n\n### 三、通知与订阅\n\n',
+   ...Array.from({length:12},(_,i)=>`- **第 ${i+1} 条更新**：系统自动推送的日常简报与项目同步记录，请按需查阅。\n`),
+   '\n### 四、一个待确认项\n\n发件跟进显示：你的回复当前状态为已取消，已等待 12 天，请确认是否继续。',
+  ];
+  for(const chunk of streamChunks){
+   await page.evaluate(text=>fixtureAssistantStream.emit({type:'delta',content:text}),chunk);
+   await page.waitForTimeout(75);
+  }
+  await page.waitForFunction(()=>document.querySelector('.assistant-answer')?.textContent.includes('已等待 12 天'));
+  await page.waitForTimeout(120);
+  const probe=await page.evaluate(()=>{
+   window._streamProbe.stop=true;
+   const host=document.getElementById('assistant-messages');
+   return {
+    heightCount:window._streamProbe.heights.length,
+    heights:window._streamProbe.heights,
+    jumpShown:window._streamProbe.jumpShown,
+    scrollBottomShown:window._streamProbe.scrollBottomShown,
+    ulReplaced:window._streamProbe.ulReplaced,
+    firstLiReplaced:window._streamProbe.firstLiReplaced,
+    following:mailaiAssistantScroll.isFollowing(),
+    distance:host.scrollHeight-host.clientHeight-host.scrollTop,
+   };
+  });
+  assert.equal(probe.jumpShown,false,'Jump button must not flash during live streaming follow');
+  assert.equal(probe.heightCount,1,'Message viewport height must not oscillate during streaming: '+JSON.stringify(probe.heights));
+  assert.equal(probe.scrollBottomShown,false,'Bottom scroll mask must not flicker while following live stream');
+  assert.equal(probe.ulReplaced,false,'Streaming list container should patch incrementally without full replacement');
+  assert.equal(probe.firstLiReplaced,false,'Finished list items should stay intact while later items stream');
+  assert.equal(probe.following,true,'Live follow remains active throughout streaming');
+  assert(probe.distance<=2,'Live follow stays pinned to the bottom: '+probe.distance);
+  // Scrolling up during active non-reduced-motion streaming still pauses follow and reveals jump button.
+  await page.locator('#assistant-messages').evaluate(h=>{h.scrollTop=Math.max(0,h.scrollTop-220);});
+  await page.waitForFunction(()=>!mailaiAssistantScroll.isFollowing());
+  await page.locator('#assistant-jump-latest').waitFor();
+  await page.evaluate(()=>fixtureAssistantStream.finish());
+  await page.waitForFunction(()=>!assistantController);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('#assistant-new').click();
+  // Action notices keep their controls available while focused or hovered.
   const turns=page.locator('#assistant-messages .turn-flow');
   await page.evaluate(()=>{resetAssistantConversation();askAssistant('核对附件内容');});
   await page.waitForFunction(()=>document.querySelector('.turn-flow[data-state=searching]'));

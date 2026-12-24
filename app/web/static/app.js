@@ -2099,10 +2099,8 @@ function refreshComposeAiContext() {
   const scene = ['reply','reply_all'].includes(composeContext.mode) ? '回复' : (composeContext.mode === 'forward' ? '转发说明' : '正文');
   mailaiBindUI(document.getElementById('compose-ai-scene-title'), "textContent", () => (scene === '回复' ? mailaiText('一起写好这封回复') : (scene === '转发说明' ? mailaiText('一起补充清楚转发说明') : mailaiText('告诉我这封邮件想达到什么目的'))));
   mailaiBindUI(document.getElementById('btn-ai-generate'), "textContent", () => (scene === '回复' ? mailaiText('生成回复草稿') : (scene === '转发说明' ? mailaiText('生成转发说明') : mailaiText('生成邮件草稿'))));
-  mailaiBindUI(document.getElementById('btn-ai-append'), "textContent", () => (mailaiTemplate`追加到${scene}`));
-  document.getElementById('btn-ai-append').classList.toggle('hidden', !values.body.trim());
-  mailaiBindUI(document.getElementById('btn-ai-replace'), "textContent", () => (`${values.body.trim() ? mailaiText('替换') : mailaiText('填入')}${scene}`));
   mailaiBindUI(composeMessageElement(), "@data-placeholder", () => (scene === '回复' ? mailaiText('在这里输入回复内容…') : (scene === '转发说明' ? mailaiText('在这里输入转发说明…') : mailaiText('输入邮件正文…'))));
+  window.syncComposeAiApplyControls?.(values);
 }
 
 function resetComposeAiPanel() {
@@ -2327,6 +2325,7 @@ async function aiCompose(operation, button) {
         previewParts.push(`<section class="ai-result-section ai-result-signoff"><header><b><span data-i18n="ui.61053c05e5cd">落款</span></b><small><span data-i18n="ui.6436d367ed2a">填入正文时一并补充</span></small></header><p>${esc(suggestion.signoff).replace(/\n/g, '<br>')}</p></section>`);
       else if (currentSignatureId || document.getElementById('compose-signature-content').innerText.trim()) previewParts.push("<p class=\"ai-signature-note\"><span data-i18n=\"ui.4247611eaa50\">已保留当前签名，不重复生成落款</span></p>");
       document.getElementById('compose-ai-output').innerHTML = previewParts.join('');
+      syncComposeAiApplyControls();
     };
     let result;
     try {
@@ -2363,9 +2362,9 @@ async function aiCompose(operation, button) {
     document.querySelectorAll('#btn-ai-replace-subject,#btn-ai-append,#btn-ai-replace').forEach(control => { control.disabled = false; });
     mailaiBindUI(document.getElementById('compose-ai-preview-basis'), "textContent", () => (mailaiTemplate`依据：${(result.basis || []).join('、')}`));
     document.getElementById('compose-ai-preview').classList.remove('hidden');
+    panel.classList.remove('is-thinking');
     panel.classList.add('has-result');
     refreshComposeAiContext();
-    mailaiBindUI(document.getElementById('compose-ai-status'), "textContent", () => (mailaiText('先核对内容，再用底部按钮填入邮件。')));
     const scroll = panel.querySelector('.compose-ai-scroll');
     const preview = document.getElementById('compose-ai-preview');
     scroll.scrollTo({top:scroll.scrollTop + preview.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 16, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
@@ -2380,12 +2379,14 @@ async function aiCompose(operation, button) {
     document.querySelector('.compose-ai-panel > .compose-ai-preview-actions').classList.toggle('hidden', !previousSuggestion);
     document.getElementById('btn-ai-replace-subject').classList.toggle('hidden', !previousSuggestion?.subject);
     document.querySelectorAll('#btn-ai-replace-subject,#btn-ai-append,#btn-ai-replace').forEach(control => { control.disabled = !previousSuggestion; });
+    panel.classList.remove('is-thinking');
     panel.classList.toggle('has-result', Boolean(previousSuggestion));
+    syncComposeAiApplyControls();
     mailaiBindUI(document.getElementById('compose-ai-status'), "textContent", () => (previousSuggestion ? mailaiText('本次生成失败，已保留上一份可用草稿。') : mailaiText('生成未完成，你的邮件内容没有改变。')));
     mailaiBindUI(document.getElementById('compose-ai-error-text'), "textContent", () => (mailaiSystemMessage(err.message) || mailaiText('连接暂时不可用，请稍后重试')));
     document.getElementById('compose-ai-error').classList.remove('hidden');
   }
-  finally { if (current()) { panel.classList.remove('is-thinking'); setLoading(button, false); document.getElementById('btn-ai-regenerate').disabled = false; } }
+  finally { if (current()) { panel.classList.remove('is-thinking'); setLoading(button, false); document.getElementById('btn-ai-regenerate').disabled = false; syncComposeAiApplyControls(); } }
 }
 
 function highlightComposeAiTarget(element) {
@@ -2398,38 +2399,7 @@ function highlightComposeAiTarget(element) {
   animation.id = 'ai-applied';
 }
 
-function composeAiEditSnapshot() {
-  return {subject:document.getElementById('compose-subject').value, body:composeMessageElement().innerHTML,
-    signature:document.getElementById('compose-signature-content').innerHTML, signatureId:currentSignatureId};
-}
-
-function rememberComposeAiEdit(before, fields, label) {
-  const after = composeAiEditSnapshot();
-  fields = fields.filter(key => before[key] !== after[key]);
-  if (!fields.length) return;
-  draftSession.aiUndo = {before, after, fields, writingSample:draftSession.writingSample};
-  const button = document.getElementById('compose-ai-undo');
-  mailaiBindUI(button, "textContent", () => (mailaiTemplate`撤销上次${label}修改`));
-  button.classList.remove('hidden');
-}
-
-function undoComposeAiEdit() {
-  finishComposeAiTyping();
-  const edit = draftSession.aiUndo;
-  if (!edit || draftSession.canceled || draftSession.busy) return;
-  const now = composeAiEditSnapshot();
-  // Never overwrite a manual edit made after applying the suggestion.
-  if (edit.fields.some(key => now[key] !== edit.after[key]))
-    return toast(mailaiText('这部分内容已有新的修改，为保留你的编辑，不能撤销上次 AI 填入'), 'warn');
-  if (edit.fields.includes('subject')) document.getElementById('compose-subject').value = edit.before.subject;
-  if (edit.fields.includes('body')) composeMessageElement().innerHTML = edit.before.body;
-  if (edit.fields.includes('signature')) renderComposeSignature(edit.before.signatureId, edit.before.signature);
-  draftSession.writingSample = edit.writingSample;
-  draftSession.aiUndo = null;
-  document.getElementById('compose-ai-undo').classList.add('hidden');
-  clearComposePreflight(); queueDraftSave(); refreshComposeAiContext();
-  toast(mailaiText('已撤销上次 AI 修改'), 'success');
-}
+// Compose AI undo snapshot helpers live in experience-polish.js.
 
 // The typing effect is brief, local to this draft, and settles before user actions.
 let composeAiTyping = null;
@@ -2535,10 +2505,19 @@ function applyComposeAiSuggestion(mode) {
   }
   const body = composeMessageElement();
   const prefix = mode === 'append' ? composeMessageText() : '';
+  const subjectInput = document.getElementById('compose-subject');
+  const autoFillSubject = mode === 'replace' && Boolean(suggestion.subject) && !subjectInput.value.trim();
+  if (autoFillSubject) {
+    subjectInput.value = suggestion.subject;
+    highlightComposeAiTarget(subjectInput);
+  }
   typeComposeAiText(body, suggestion.body || '', mode === 'append', () => {
     if (suggestion.signoff && !currentSignatureId && !document.getElementById('compose-signature-content').innerText.trim())
       renderComposeSignature('', esc(suggestion.signoff).replace(/\n/g, '<br>'));
-    rememberComposeAiEdit(before, ['body', 'signature', 'signatureId'], mode === 'append' ? mailaiText('追加内容') : mailaiText('正文'));
+    rememberComposeAiEdit(before, autoFillSubject ? ['subject', 'body', 'signature', 'signatureId'] : ['body', 'signature', 'signatureId'], mode === 'append' ? mailaiText('追加内容') : mailaiText('正文'));
+    if (autoFillSubject && before.subject !== subjectInput.value) {
+      rememberWritingSample('subject', suggestion, subjectInput.value.trim());
+    }
     if (before.body !== body.innerHTML) {
       const filled = composeMessageText();
       const applied = prefix ? (filled.startsWith(prefix + '\n') ? filled.slice(prefix.length).trim() : '') : filled;
@@ -6359,20 +6338,18 @@ function richEmailDocument(html, allowRemote = true, composePreview = false) {
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:${allowRemote ? ' http: https:' : ''}; style-src 'unsafe-inline'; font-src data:;">
     <style>
-      :root{color-scheme:light}*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;color:#252d29}
+      :root{color-scheme:light;--mailai-paper:#ffffff;--mailai-soft:#f5f7f9;--mailai-ink:#252d29;--mailai-muted:#606d67;--mailai-accent:#28705a;--mailai-line:#dfe5e8}*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;color:var(--mailai-ink)}
       body{padding:6px 4px 18px;font:15px/1.8 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;overflow-wrap:anywhere}
-      img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}a{color:#28705a;text-decoration:none}
-      [data-mailai-history-header]{margin:8px 0;padding:4px 0;font-size:13px}
-      [data-mailai-history-header]>summary{cursor:pointer;color:inherit;font:inherit;min-height:32px;line-height:32px}
-      [data-mailai-history-header]>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-      [data-mailai-history-header]>div{padding:8px 0;overflow-wrap:anywhere}
-      blockquote{margin:16px 0;padding-left:14px;border-left:3px solid #d9dfdb;color:#66736c}pre{white-space:pre-wrap}
+      img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}a{color:var(--mailai-accent);text-decoration:none}
+      ${window.MAILAI_READER_HISTORY_CSS || ''}
+      pre{white-space:pre-wrap}
       html[data-mailai-original-paper]{background-color:white}
-      html[data-mailai-theme="dark"]{color-scheme:dark;background:#1c2227}
-      html[data-mailai-theme="dark"] body{color:#edf1f5;background:#1c2227!important}
-      html[data-mailai-theme="dark"] body a{color:#8ddfb2}
-      html[data-mailai-theme="dark"] body blockquote{color:#b5c8bc;border-color:#486354}
-      ${composePreview ? 'html,body{min-height:100%;overflow:auto;background:#fff!important}body{max-width:760px;margin:0 auto;padding:30px 34px 48px;color:#26352d;font:15px/1.8 Arial,"PingFang SC","Microsoft YaHei",sans-serif}blockquote{color:#64766b}' : ''}
+      html[data-mailai-theme="dark"]{color-scheme:dark;--mailai-paper:#1c2227;--mailai-soft:#232a30;--mailai-ink:#edf1f5;--mailai-muted:#9fb0a8;--mailai-accent:#8ddfb2;--mailai-line:#333e47;background:var(--mailai-paper)}
+      html[data-mailai-theme="dark"] body{color:var(--mailai-ink);background:var(--mailai-paper)!important}
+      html[data-mailai-theme="dark"] body a{color:var(--mailai-accent)}
+      html[data-mailai-theme="dark"] body blockquote{color:var(--mailai-muted)}
+      html[data-mailai-theme="dark"] body blockquote blockquote{background:transparent!important;border:0!important}
+      ${composePreview ? 'html,body{min-height:100%;overflow:auto;background:#fff!important}body{max-width:760px;margin:0 auto;padding:30px 34px 48px;color:#26352d;font:15px/1.8 Arial,"PingFang SC","Microsoft YaHei",sans-serif}blockquote{margin:16px 0 0!important;padding:12px 0 0!important;border:0!important;border-top:1px solid #e5eae7!important;border-radius:0!important;background:transparent!important;opacity:1!important;color:#64766b}' : ''}
     </style></head><body>${content}</body></html>`;
 }
 
@@ -6401,6 +6378,7 @@ function richEmailBasePalette(theme) {
   const dark = theme === 'dark';
   return {
     paper:token('--desk-surface', dark ? '#1c2227' : '#ffffff'),
+    soft:token('--desk-muted-surface', dark ? '#232a30' : '#f5f7f9'),
     ink:token('--desk-ink', dark ? '#edf1f5' : '#20272e'),
     muted:token('--desk-muted', dark ? '#b4bfc9' : '#52606c'),
     link:token('--desk-accent', dark ? '#8ac5a5' : '#2e7357'),
@@ -6485,7 +6463,7 @@ function applyRichEmailFrameTheme(frame, theme = document.documentElement.datase
   if (doc.createElement && doc.head) {
     let sheet = doc.getElementById('mailai-reader-theme');
     if (!sheet) { sheet=doc.createElement('style');sheet.id='mailai-reader-theme';doc.head.append(sheet); }
-    sheet.textContent=`html[data-mailai-theme]{background:${basePalette.paper}}html[data-mailai-theme] body{color:${basePalette.ink}}html[data-mailai-theme="dark"] body{background:${basePalette.paper}!important}html[data-mailai-theme] body a{color:${basePalette.link}}html[data-mailai-theme] body blockquote{color:${basePalette.muted};border-color:${basePalette.line}}`;
+    sheet.textContent=`html[data-mailai-theme]{--mailai-paper:${basePalette.paper};--mailai-soft:${basePalette.soft};--mailai-ink:${basePalette.ink};--mailai-muted:${basePalette.muted};--mailai-accent:${basePalette.link};--mailai-line:${basePalette.line};background:${basePalette.paper}}html[data-mailai-theme] body{color:${basePalette.ink}}html[data-mailai-theme="dark"] body{background:${basePalette.paper}!important}html[data-mailai-theme] body a{color:${basePalette.link}}html[data-mailai-theme] body blockquote{color:${basePalette.muted};border-color:${basePalette.line}}`;
   }
   const rewardRoot=globalThis.document?.documentElement;
   const rewardStyle=rewardRoot?.dataset?.rewardTheme && globalThis.getComputedStyle?.(rewardRoot);
@@ -6494,14 +6472,28 @@ function applyRichEmailFrameTheme(frame, theme = document.documentElement.datase
     return /^#[\da-f]{6}$/i.test(value || '') ? value : null;
   };
   const quietReward=['theme_monochrome','theme_baowu'].includes(rewardRoot?.dataset?.rewardTheme);
-  const paper=rewardColor(quietReward?'surface':'soft'),ink=rewardColor('ink'),link=rewardColor('accent'),line=rewardColor('line');
+  const paper=rewardColor(quietReward?'surface':'soft'),soft=rewardColor('soft'),ink=rewardColor('ink'),muted=rewardColor('muted'),link=rewardColor('accent'),line=rewardColor('line');
   let rewardSheet=doc.getElementById?.('mailai-reward-theme');
   if (paper && ink && link) {
     if (!rewardSheet) { rewardSheet=doc.createElement('style');rewardSheet.id='mailai-reward-theme';doc.head.append(rewardSheet); }
     const linkDecoration=quietReward?';text-decoration:underline;text-underline-offset:2px':'';
-    rewardSheet.textContent=`html[data-mailai-theme],html[data-mailai-theme] body{background:${paper}!important;color:${ink}}html[data-mailai-theme] body a{color:${link}${linkDecoration}}html[data-mailai-theme] body blockquote{color:${ink};border-color:${line || paper}}`;
+    const quoteSoft=(soft && soft !== paper) ? soft : `color-mix(in srgb,${ink} 4%,${paper})`;
+    const quoteMuted=muted || basePalette.muted;
+    const quoteLine=line || basePalette.line;
+    rewardSheet.textContent=`html[data-mailai-theme]{--mailai-paper:${paper};--mailai-soft:${quoteSoft};--mailai-ink:${ink};--mailai-muted:${quoteMuted};--mailai-accent:${link};--mailai-line:${quoteLine}}html[data-mailai-theme],html[data-mailai-theme] body{background:${paper}!important;color:${ink}}html[data-mailai-theme] body a{color:${link}${linkDecoration}}html[data-mailai-theme] body blockquote{color:${quoteMuted};border-color:${quoteLine}}`;
   } else rewardSheet?.remove();
-  if (theme !== 'dark') return;
+  if (theme !== 'dark') {
+    const lightPaper = paper || basePalette.paper;
+    if (lightPaper && !/^#fff(?:fff)?$/i.test(lightPaper) && typeof window !== 'undefined' && window.mailaiMeltLightEmailPatches) {
+      const overrides = frame._mailThemeOverrides = [];
+      const override = (node, property, value) => {
+        overrides.push({node, property, value:node.style.getPropertyValue(property), priority:node.style.getPropertyPriority(property)});
+        node.style.setProperty(property, value, 'important');
+      };
+      window.mailaiMeltLightEmailPatches(doc, richEmailColor, override);
+    }
+    return;
+  }
   const darkPaper=paper || basePalette.paper,darkInk=ink || basePalette.ink,darkLink=link || basePalette.link;
   const darkPaperRgb=[1,3,5].map(index=>parseInt(darkPaper.slice(index,index+2),16));
   const overrides = frame._mailThemeOverrides = [];
@@ -6701,6 +6693,10 @@ function autoSizeRichEmailFrame(frame) {
       const blockMailForm = event => { event.preventDefault(); toast(mailaiText('请使用邮件中的网页链接，表单不能在邮件正文内提交'), 'warn'); };
       doc.addEventListener('submit', blockMailForm, true);
       listeners.push([doc, 'submit', blockMailForm]);
+      doc.addEventListener('toggle', resize, true);
+      listeners.push([doc, 'toggle', resize]);
+      doc.addEventListener('mailai-history-toggle', resize);
+      listeners.push([doc, 'mailai-history-toggle', resize]);
       installRichEmailImageCopy(doc, listeners);
       resize();
       doc.querySelectorAll('img').forEach(image => {
@@ -10537,7 +10533,7 @@ setInterval(() => checkForAppUpdate(false), 24 * 60 * 60 * 1000);
 })();
 
 // Recovery actions stay in the view that owns the operation.
-document.getElementById('compose-ai-undo').addEventListener('click', undoComposeAiEdit);
+document.getElementById('compose-ai-undo').addEventListener('click', () => window.undoComposeAiEdit?.());
 document.getElementById('compose-ai-retry').addEventListener('click', () => draftSession.aiRetry?.());
 document.getElementById('search-retry').addEventListener('click', () => runGlobalSearch());
 document.getElementById('email-list').addEventListener('click', async event => {

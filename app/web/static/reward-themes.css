@@ -98,10 +98,10 @@ html[data-theme][data-reward-theme] body :is(.mail-account-tag,.nav-item .count,
   background:var(--reward-selected)!important; color:var(--reward-accent)!important; border-color:var(--reward-line)!important;
 }
 html[data-theme][data-reward-theme]:is(.integrated-workspace,.desktop-native-window,html) body .topbar #btn-compose,
-html[data-theme][data-reward-theme] body :is(#btn-compose,#btn-compose:hover,#btn-send-mail,#assistant-send,.primary-action,.nav-compose,.contact-editor-card .primary-action,.contact-picker-footer .primary-action,.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply,.productivity-resume-compose,.follow-board [data-follow=chase],.follow-card [data-action-confirm],.assistant-head .case-badge) {
+html[data-theme][data-reward-theme] body :is(#btn-compose,#btn-compose:hover,#btn-send-mail,#assistant-send,.primary-action,.nav-compose,.contact-editor-card .primary-action,.contact-picker-footer .primary-action,.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply:not(.is-applied),.productivity-resume-compose,.follow-board [data-follow=chase],.follow-card [data-action-confirm],.assistant-head .case-badge) {
   background:var(--reward-accent)!important; color:var(--reward-on-accent)!important; border-color:var(--reward-accent)!important; box-shadow:none!important;
 }
-html[data-theme][data-reward-theme] body :is(.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply):hover:not(:disabled) {
+html[data-theme][data-reward-theme] body :is(.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply:not(.is-applied)):hover:not(:disabled) {
   background:color-mix(in srgb,var(--reward-accent) 92%,var(--reward-on-accent))!important;
 }
 html[data-theme][data-reward-theme] body .recipient-book-button {

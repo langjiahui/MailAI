@@ -3,47 +3,34 @@
   const host=document.getElementById('assistant-messages');
   const jump=document.getElementById('assistant-jump-latest');
   let following=true;
-  let dampFrame=0;
+  let pinnedScrollTop=host.scrollTop;
+  let lastScrollTop=host.scrollTop;
+  let smoothFollowing=false;
   const maxScroll=()=>Math.max(0,host.scrollHeight-host.clientHeight);
   const atEnd=()=>maxScroll()-host.scrollTop<=24;
   const smoothAllowed=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches &&
     !document.body.classList.contains('companion-still') &&
     document.documentElement.dataset.perfTier!=='low' &&
     !document.documentElement.classList.contains('windows-performance');
-  function cancelDamp(){
-    if(dampFrame){cancelAnimationFrame(dampFrame);dampFrame=0;}
-  }
   function update(){
-    const shouldHide=!host.querySelector('.assistant-message') || atEnd();
+    const shouldHide=!host.querySelector('.assistant-message') || following || atEnd();
     if(jump.hidden!==shouldHide)jump.hidden=shouldHide;
   }
-  function stepDamp(){
-    dampFrame=0;
-    if(!following || host.classList.contains('is-welcome') || document.body.classList.contains('assistant-width-adjusting')){
-      update();
-      return;
-    }
+  function pinToEnd(){
     const target=maxScroll();
-    const diff=target-host.scrollTop;
-    if(diff<=1.5 || diff>280 || !smoothAllowed()){
-      host.scrollTop=target;
-      update();
-      return;
-    }
-    host.scrollTop+=Math.max(1.5,diff*0.28);
-    update();
-    dampFrame=requestAnimationFrame(stepDamp);
+    if(Math.abs(host.scrollTop-target)>0.5)host.scrollTop=target;
+    pinnedScrollTop=host.scrollTop;
+    lastScrollTop=host.scrollTop;
   }
   function changed(){
     if(following && !host.classList.contains('is-welcome')){
-      const streaming=Boolean(host.querySelector('.assistant-message.is-streaming'));
-      const target=maxScroll();
-      const diff=target-host.scrollTop;
-      if(streaming && smoothAllowed() && diff>1.5 && diff<=280){
-        if(!dampFrame)dampFrame=requestAnimationFrame(stepDamp);
+      if(smoothFollowing){
+        if(host.querySelector('.assistant-message.is-streaming')){
+          smoothFollowing=false;
+          pinToEnd();
+        }
       }else{
-        cancelDamp();
-        host.scrollTop=target;
+        pinToEnd();
       }
     }
     update();
@@ -56,24 +43,58 @@
       if(!document.body.classList.contains('assistant-width-adjusting'))changed();
     });
   }
-  function follow(){
+  function follow(options){
     following=true;
-    cancelDamp();
-    if(smoothAllowed() && typeof host.scrollTo==='function' && maxScroll()-host.scrollTop>24){
+    smoothFollowing=false;
+    update();
+    const streaming=Boolean(host.querySelector('.assistant-message.is-streaming'));
+    if(options?.smooth && !streaming && smoothAllowed() && typeof host.scrollTo==='function' && maxScroll()-host.scrollTop>24){
+      smoothFollowing=true;
+      lastScrollTop=host.scrollTop;
       host.scrollTo({top:maxScroll(),behavior:'smooth'});
-      update();
     }else{
       changed();
     }
   }
-  function pause(){following=false;cancelDamp();}
-  function restore(top){
+  function pause(){
     following=false;
-    cancelDamp();
-    host.scrollTop=top;
+    smoothFollowing=false;
     update();
   }
-  host.addEventListener('scroll',()=>{if(!dampFrame)following=atEnd();update();},{passive:true});
+  function restore(top){
+    following=false;
+    smoothFollowing=false;
+    host.scrollTop=top;
+    pinnedScrollTop=host.scrollTop;
+    lastScrollTop=host.scrollTop;
+    update();
+  }
+  host.addEventListener('scroll',()=>{
+    const top=host.scrollTop;
+    const end=atEnd();
+    if(smoothFollowing){
+      if(end){
+        smoothFollowing=false;
+        following=true;
+        pinnedScrollTop=top;
+      }else if(top<lastScrollTop-2){
+        smoothFollowing=false;
+        following=false;
+      }
+      lastScrollTop=top;
+      update();
+      return;
+    }
+    if(following){
+      if(end)pinnedScrollTop=top;
+      else if(top<pinnedScrollTop-2)following=false;
+    }else if(end){
+      following=true;
+      pinnedScrollTop=top;
+    }
+    lastScrollTop=top;
+    update();
+  },{passive:true});
   // Wheel/touch intent is available before the first scroll event or a new token.
   host.addEventListener('wheel',event=>{if(event.deltaY<0)pause();},{passive:true});
   host.addEventListener('touchstart',()=>{if(host.querySelector('.assistant-message.is-streaming'))pause();},{passive:true});
@@ -83,7 +104,7 @@
       event.preventDefault();restore(0);
     }
   });
-  jump.addEventListener('click',()=>{follow();host.focus({preventScroll:true});});
+  jump.addEventListener('click',()=>{follow({smooth:true});host.focus({preventScroll:true});});
   const resize=new ResizeObserver(scheduleChanged);
   resize.observe(host);
   const observed=new Set();

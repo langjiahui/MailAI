@@ -2452,6 +2452,20 @@ const MAILAI_UI_COPY = {
   "analysis.error4": ["此邮箱正在分析其他邮件，请稍后重试", "Another message in this account is being analyzed. Retry shortly."],
   "read.correspondenceLoaded": ["{counterpart} · 已加载 {loaded} / {total} 封往来邮件", "{counterpart} · {loaded} of {total} messages loaded"],
   "read.historyHeader": ["历史邮件信息", "Previous message details"],
+  "read.historyDetails": ["收发详情", "Details"],
+  "read.historyThread": ["历史往来", "History"],
+  "read.historyThreadCount": ["历史往来（{0} 封）", "History ({0})"],
+  "read.historyEtAl": ["{0} 等", "{0} et al."],
+  "read.historyDateMd": ["{0}月{1}日", "{0}/{1}"],
+  "read.historyDateYmd": ["{0}年{1}月{2}日", "{0}-{1}-{2}"],
+  "copilot.subjectSynced": ["已与主题一致", "Matches subject"],
+  "copilot.useSubject": ["采用此主题", "Use subject"],
+  "copilot.fillSubject": ["填入主题", "Insert subject"],
+  "copilot.undoFill": ["撤销填入", "Undo insert"],
+  "copilot.appliedBody": ["已填入正文", "Inserted"],
+  "copilot.appliedReply": ["已填入回复", "Inserted in reply"],
+  "copilot.appliedForward": ["已填入转发说明", "Inserted in forward"],
+  "copilot.appliedHint": ["已填入左侧邮件，可在左侧继续修改后发送。", "Inserted into the draft on the left. Review or edit before sending."],
   "mailContext.sourceGone": ["来源邮件已不可用，请重新同步或切换讨论对象。", "The source email is unavailable. Sync again or choose a different email to discuss."],
   "mailContext.issue9": ["正在综合正文与附件读取结果…", "Reviewing mail and file reading results…"],
   "mailContext.contents": ["正文 + {count} 个附件", "Body + {count} files"],
@@ -24332,10 +24346,8 @@ function refreshComposeAiContext() {
   const scene = ['reply','reply_all'].includes(composeContext.mode) ? '回复' : (composeContext.mode === 'forward' ? '转发说明' : '正文');
   mailaiBindUI(document.getElementById('compose-ai-scene-title'), "textContent", () => (scene === '回复' ? mailaiText('一起写好这封回复') : (scene === '转发说明' ? mailaiText('一起补充清楚转发说明') : mailaiText('告诉我这封邮件想达到什么目的'))));
   mailaiBindUI(document.getElementById('btn-ai-generate'), "textContent", () => (scene === '回复' ? mailaiText('生成回复草稿') : (scene === '转发说明' ? mailaiText('生成转发说明') : mailaiText('生成邮件草稿'))));
-  mailaiBindUI(document.getElementById('btn-ai-append'), "textContent", () => (mailaiTemplate`追加到${scene}`));
-  document.getElementById('btn-ai-append').classList.toggle('hidden', !values.body.trim());
-  mailaiBindUI(document.getElementById('btn-ai-replace'), "textContent", () => (`${values.body.trim() ? mailaiText('替换') : mailaiText('填入')}${scene}`));
   mailaiBindUI(composeMessageElement(), "@data-placeholder", () => (scene === '回复' ? mailaiText('在这里输入回复内容…') : (scene === '转发说明' ? mailaiText('在这里输入转发说明…') : mailaiText('输入邮件正文…'))));
+  window.syncComposeAiApplyControls?.(values);
 }
 
 function resetComposeAiPanel() {
@@ -24560,6 +24572,7 @@ async function aiCompose(operation, button) {
         previewParts.push(`<section class="ai-result-section ai-result-signoff"><header><b><span data-i18n="ui.61053c05e5cd">落款</span></b><small><span data-i18n="ui.6436d367ed2a">填入正文时一并补充</span></small></header><p>${esc(suggestion.signoff).replace(/\n/g, '<br>')}</p></section>`);
       else if (currentSignatureId || document.getElementById('compose-signature-content').innerText.trim()) previewParts.push("<p class=\"ai-signature-note\"><span data-i18n=\"ui.4247611eaa50\">已保留当前签名，不重复生成落款</span></p>");
       document.getElementById('compose-ai-output').innerHTML = previewParts.join('');
+      syncComposeAiApplyControls();
     };
     let result;
     try {
@@ -24596,9 +24609,9 @@ async function aiCompose(operation, button) {
     document.querySelectorAll('#btn-ai-replace-subject,#btn-ai-append,#btn-ai-replace').forEach(control => { control.disabled = false; });
     mailaiBindUI(document.getElementById('compose-ai-preview-basis'), "textContent", () => (mailaiTemplate`依据：${(result.basis || []).join('、')}`));
     document.getElementById('compose-ai-preview').classList.remove('hidden');
+    panel.classList.remove('is-thinking');
     panel.classList.add('has-result');
     refreshComposeAiContext();
-    mailaiBindUI(document.getElementById('compose-ai-status'), "textContent", () => (mailaiText('先核对内容，再用底部按钮填入邮件。')));
     const scroll = panel.querySelector('.compose-ai-scroll');
     const preview = document.getElementById('compose-ai-preview');
     scroll.scrollTo({top:scroll.scrollTop + preview.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 16, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
@@ -24613,12 +24626,14 @@ async function aiCompose(operation, button) {
     document.querySelector('.compose-ai-panel > .compose-ai-preview-actions').classList.toggle('hidden', !previousSuggestion);
     document.getElementById('btn-ai-replace-subject').classList.toggle('hidden', !previousSuggestion?.subject);
     document.querySelectorAll('#btn-ai-replace-subject,#btn-ai-append,#btn-ai-replace').forEach(control => { control.disabled = !previousSuggestion; });
+    panel.classList.remove('is-thinking');
     panel.classList.toggle('has-result', Boolean(previousSuggestion));
+    syncComposeAiApplyControls();
     mailaiBindUI(document.getElementById('compose-ai-status'), "textContent", () => (previousSuggestion ? mailaiText('本次生成失败，已保留上一份可用草稿。') : mailaiText('生成未完成，你的邮件内容没有改变。')));
     mailaiBindUI(document.getElementById('compose-ai-error-text'), "textContent", () => (mailaiSystemMessage(err.message) || mailaiText('连接暂时不可用，请稍后重试')));
     document.getElementById('compose-ai-error').classList.remove('hidden');
   }
-  finally { if (current()) { panel.classList.remove('is-thinking'); setLoading(button, false); document.getElementById('btn-ai-regenerate').disabled = false; } }
+  finally { if (current()) { panel.classList.remove('is-thinking'); setLoading(button, false); document.getElementById('btn-ai-regenerate').disabled = false; syncComposeAiApplyControls(); } }
 }
 
 function highlightComposeAiTarget(element) {
@@ -24631,38 +24646,7 @@ function highlightComposeAiTarget(element) {
   animation.id = 'ai-applied';
 }
 
-function composeAiEditSnapshot() {
-  return {subject:document.getElementById('compose-subject').value, body:composeMessageElement().innerHTML,
-    signature:document.getElementById('compose-signature-content').innerHTML, signatureId:currentSignatureId};
-}
-
-function rememberComposeAiEdit(before, fields, label) {
-  const after = composeAiEditSnapshot();
-  fields = fields.filter(key => before[key] !== after[key]);
-  if (!fields.length) return;
-  draftSession.aiUndo = {before, after, fields, writingSample:draftSession.writingSample};
-  const button = document.getElementById('compose-ai-undo');
-  mailaiBindUI(button, "textContent", () => (mailaiTemplate`撤销上次${label}修改`));
-  button.classList.remove('hidden');
-}
-
-function undoComposeAiEdit() {
-  finishComposeAiTyping();
-  const edit = draftSession.aiUndo;
-  if (!edit || draftSession.canceled || draftSession.busy) return;
-  const now = composeAiEditSnapshot();
-  // Never overwrite a manual edit made after applying the suggestion.
-  if (edit.fields.some(key => now[key] !== edit.after[key]))
-    return toast(mailaiText('这部分内容已有新的修改，为保留你的编辑，不能撤销上次 AI 填入'), 'warn');
-  if (edit.fields.includes('subject')) document.getElementById('compose-subject').value = edit.before.subject;
-  if (edit.fields.includes('body')) composeMessageElement().innerHTML = edit.before.body;
-  if (edit.fields.includes('signature')) renderComposeSignature(edit.before.signatureId, edit.before.signature);
-  draftSession.writingSample = edit.writingSample;
-  draftSession.aiUndo = null;
-  document.getElementById('compose-ai-undo').classList.add('hidden');
-  clearComposePreflight(); queueDraftSave(); refreshComposeAiContext();
-  toast(mailaiText('已撤销上次 AI 修改'), 'success');
-}
+// Compose AI undo snapshot helpers live in experience-polish.js.
 
 // The typing effect is brief, local to this draft, and settles before user actions.
 let composeAiTyping = null;
@@ -24768,10 +24752,19 @@ function applyComposeAiSuggestion(mode) {
   }
   const body = composeMessageElement();
   const prefix = mode === 'append' ? composeMessageText() : '';
+  const subjectInput = document.getElementById('compose-subject');
+  const autoFillSubject = mode === 'replace' && Boolean(suggestion.subject) && !subjectInput.value.trim();
+  if (autoFillSubject) {
+    subjectInput.value = suggestion.subject;
+    highlightComposeAiTarget(subjectInput);
+  }
   typeComposeAiText(body, suggestion.body || '', mode === 'append', () => {
     if (suggestion.signoff && !currentSignatureId && !document.getElementById('compose-signature-content').innerText.trim())
       renderComposeSignature('', esc(suggestion.signoff).replace(/\n/g, '<br>'));
-    rememberComposeAiEdit(before, ['body', 'signature', 'signatureId'], mode === 'append' ? mailaiText('追加内容') : mailaiText('正文'));
+    rememberComposeAiEdit(before, autoFillSubject ? ['subject', 'body', 'signature', 'signatureId'] : ['body', 'signature', 'signatureId'], mode === 'append' ? mailaiText('追加内容') : mailaiText('正文'));
+    if (autoFillSubject && before.subject !== subjectInput.value) {
+      rememberWritingSample('subject', suggestion, subjectInput.value.trim());
+    }
     if (before.body !== body.innerHTML) {
       const filled = composeMessageText();
       const applied = prefix ? (filled.startsWith(prefix + '\n') ? filled.slice(prefix.length).trim() : '') : filled;
@@ -28592,20 +28585,18 @@ function richEmailDocument(html, allowRemote = true, composePreview = false) {
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:${allowRemote ? ' http: https:' : ''}; style-src 'unsafe-inline'; font-src data:;">
     <style>
-      :root{color-scheme:light}*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;color:#252d29}
+      :root{color-scheme:light;--mailai-paper:#ffffff;--mailai-soft:#f5f7f9;--mailai-ink:#252d29;--mailai-muted:#606d67;--mailai-accent:#28705a;--mailai-line:#dfe5e8}*{box-sizing:border-box}html,body{margin:0;padding:0;overflow:hidden;color:var(--mailai-ink)}
       body{padding:6px 4px 18px;font:15px/1.8 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;overflow-wrap:anywhere}
-      img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}a{color:#28705a;text-decoration:none}
-      [data-mailai-history-header]{margin:8px 0;padding:4px 0;font-size:13px}
-      [data-mailai-history-header]>summary{cursor:pointer;color:inherit;font:inherit;min-height:32px;line-height:32px}
-      [data-mailai-history-header]>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-      [data-mailai-history-header]>div{padding:8px 0;overflow-wrap:anywhere}
-      blockquote{margin:16px 0;padding-left:14px;border-left:3px solid #d9dfdb;color:#66736c}pre{white-space:pre-wrap}
+      img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}a{color:var(--mailai-accent);text-decoration:none}
+      ${window.MAILAI_READER_HISTORY_CSS || ''}
+      pre{white-space:pre-wrap}
       html[data-mailai-original-paper]{background-color:white}
-      html[data-mailai-theme="dark"]{color-scheme:dark;background:#1c2227}
-      html[data-mailai-theme="dark"] body{color:#edf1f5;background:#1c2227!important}
-      html[data-mailai-theme="dark"] body a{color:#8ddfb2}
-      html[data-mailai-theme="dark"] body blockquote{color:#b5c8bc;border-color:#486354}
-      ${composePreview ? 'html,body{min-height:100%;overflow:auto;background:#fff!important}body{max-width:760px;margin:0 auto;padding:30px 34px 48px;color:#26352d;font:15px/1.8 Arial,"PingFang SC","Microsoft YaHei",sans-serif}blockquote{color:#64766b}' : ''}
+      html[data-mailai-theme="dark"]{color-scheme:dark;--mailai-paper:#1c2227;--mailai-soft:#232a30;--mailai-ink:#edf1f5;--mailai-muted:#9fb0a8;--mailai-accent:#8ddfb2;--mailai-line:#333e47;background:var(--mailai-paper)}
+      html[data-mailai-theme="dark"] body{color:var(--mailai-ink);background:var(--mailai-paper)!important}
+      html[data-mailai-theme="dark"] body a{color:var(--mailai-accent)}
+      html[data-mailai-theme="dark"] body blockquote{color:var(--mailai-muted)}
+      html[data-mailai-theme="dark"] body blockquote blockquote{background:transparent!important;border:0!important}
+      ${composePreview ? 'html,body{min-height:100%;overflow:auto;background:#fff!important}body{max-width:760px;margin:0 auto;padding:30px 34px 48px;color:#26352d;font:15px/1.8 Arial,"PingFang SC","Microsoft YaHei",sans-serif}blockquote{margin:16px 0 0!important;padding:12px 0 0!important;border:0!important;border-top:1px solid #e5eae7!important;border-radius:0!important;background:transparent!important;opacity:1!important;color:#64766b}' : ''}
     </style></head><body>${content}</body></html>`;
 }
 
@@ -28634,6 +28625,7 @@ function richEmailBasePalette(theme) {
   const dark = theme === 'dark';
   return {
     paper:token('--desk-surface', dark ? '#1c2227' : '#ffffff'),
+    soft:token('--desk-muted-surface', dark ? '#232a30' : '#f5f7f9'),
     ink:token('--desk-ink', dark ? '#edf1f5' : '#20272e'),
     muted:token('--desk-muted', dark ? '#b4bfc9' : '#52606c'),
     link:token('--desk-accent', dark ? '#8ac5a5' : '#2e7357'),
@@ -28718,7 +28710,7 @@ function applyRichEmailFrameTheme(frame, theme = document.documentElement.datase
   if (doc.createElement && doc.head) {
     let sheet = doc.getElementById('mailai-reader-theme');
     if (!sheet) { sheet=doc.createElement('style');sheet.id='mailai-reader-theme';doc.head.append(sheet); }
-    sheet.textContent=`html[data-mailai-theme]{background:${basePalette.paper}}html[data-mailai-theme] body{color:${basePalette.ink}}html[data-mailai-theme="dark"] body{background:${basePalette.paper}!important}html[data-mailai-theme] body a{color:${basePalette.link}}html[data-mailai-theme] body blockquote{color:${basePalette.muted};border-color:${basePalette.line}}`;
+    sheet.textContent=`html[data-mailai-theme]{--mailai-paper:${basePalette.paper};--mailai-soft:${basePalette.soft};--mailai-ink:${basePalette.ink};--mailai-muted:${basePalette.muted};--mailai-accent:${basePalette.link};--mailai-line:${basePalette.line};background:${basePalette.paper}}html[data-mailai-theme] body{color:${basePalette.ink}}html[data-mailai-theme="dark"] body{background:${basePalette.paper}!important}html[data-mailai-theme] body a{color:${basePalette.link}}html[data-mailai-theme] body blockquote{color:${basePalette.muted};border-color:${basePalette.line}}`;
   }
   const rewardRoot=globalThis.document?.documentElement;
   const rewardStyle=rewardRoot?.dataset?.rewardTheme && globalThis.getComputedStyle?.(rewardRoot);
@@ -28727,14 +28719,28 @@ function applyRichEmailFrameTheme(frame, theme = document.documentElement.datase
     return /^#[\da-f]{6}$/i.test(value || '') ? value : null;
   };
   const quietReward=['theme_monochrome','theme_baowu'].includes(rewardRoot?.dataset?.rewardTheme);
-  const paper=rewardColor(quietReward?'surface':'soft'),ink=rewardColor('ink'),link=rewardColor('accent'),line=rewardColor('line');
+  const paper=rewardColor(quietReward?'surface':'soft'),soft=rewardColor('soft'),ink=rewardColor('ink'),muted=rewardColor('muted'),link=rewardColor('accent'),line=rewardColor('line');
   let rewardSheet=doc.getElementById?.('mailai-reward-theme');
   if (paper && ink && link) {
     if (!rewardSheet) { rewardSheet=doc.createElement('style');rewardSheet.id='mailai-reward-theme';doc.head.append(rewardSheet); }
     const linkDecoration=quietReward?';text-decoration:underline;text-underline-offset:2px':'';
-    rewardSheet.textContent=`html[data-mailai-theme],html[data-mailai-theme] body{background:${paper}!important;color:${ink}}html[data-mailai-theme] body a{color:${link}${linkDecoration}}html[data-mailai-theme] body blockquote{color:${ink};border-color:${line || paper}}`;
+    const quoteSoft=(soft && soft !== paper) ? soft : `color-mix(in srgb,${ink} 4%,${paper})`;
+    const quoteMuted=muted || basePalette.muted;
+    const quoteLine=line || basePalette.line;
+    rewardSheet.textContent=`html[data-mailai-theme]{--mailai-paper:${paper};--mailai-soft:${quoteSoft};--mailai-ink:${ink};--mailai-muted:${quoteMuted};--mailai-accent:${link};--mailai-line:${quoteLine}}html[data-mailai-theme],html[data-mailai-theme] body{background:${paper}!important;color:${ink}}html[data-mailai-theme] body a{color:${link}${linkDecoration}}html[data-mailai-theme] body blockquote{color:${quoteMuted};border-color:${quoteLine}}`;
   } else rewardSheet?.remove();
-  if (theme !== 'dark') return;
+  if (theme !== 'dark') {
+    const lightPaper = paper || basePalette.paper;
+    if (lightPaper && !/^#fff(?:fff)?$/i.test(lightPaper) && typeof window !== 'undefined' && window.mailaiMeltLightEmailPatches) {
+      const overrides = frame._mailThemeOverrides = [];
+      const override = (node, property, value) => {
+        overrides.push({node, property, value:node.style.getPropertyValue(property), priority:node.style.getPropertyPriority(property)});
+        node.style.setProperty(property, value, 'important');
+      };
+      window.mailaiMeltLightEmailPatches(doc, richEmailColor, override);
+    }
+    return;
+  }
   const darkPaper=paper || basePalette.paper,darkInk=ink || basePalette.ink,darkLink=link || basePalette.link;
   const darkPaperRgb=[1,3,5].map(index=>parseInt(darkPaper.slice(index,index+2),16));
   const overrides = frame._mailThemeOverrides = [];
@@ -28934,6 +28940,10 @@ function autoSizeRichEmailFrame(frame) {
       const blockMailForm = event => { event.preventDefault(); toast(mailaiText('请使用邮件中的网页链接，表单不能在邮件正文内提交'), 'warn'); };
       doc.addEventListener('submit', blockMailForm, true);
       listeners.push([doc, 'submit', blockMailForm]);
+      doc.addEventListener('toggle', resize, true);
+      listeners.push([doc, 'toggle', resize]);
+      doc.addEventListener('mailai-history-toggle', resize);
+      listeners.push([doc, 'mailai-history-toggle', resize]);
       installRichEmailImageCopy(doc, listeners);
       resize();
       doc.querySelectorAll('img').forEach(image => {
@@ -32770,7 +32780,7 @@ setInterval(() => checkForAppUpdate(false), 24 * 60 * 60 * 1000);
 })();
 
 // Recovery actions stay in the view that owns the operation.
-document.getElementById('compose-ai-undo').addEventListener('click', undoComposeAiEdit);
+document.getElementById('compose-ai-undo').addEventListener('click', () => window.undoComposeAiEdit?.());
 document.getElementById('compose-ai-retry').addEventListener('click', () => draftSession.aiRetry?.());
 document.getElementById('search-retry').addEventListener('click', () => runGlobalSearch());
 document.getElementById('email-list').addEventListener('click', async event => {
@@ -38807,47 +38817,34 @@ function mailCardDate(value, now = new Date()) {
   const host=document.getElementById('assistant-messages');
   const jump=document.getElementById('assistant-jump-latest');
   let following=true;
-  let dampFrame=0;
+  let pinnedScrollTop=host.scrollTop;
+  let lastScrollTop=host.scrollTop;
+  let smoothFollowing=false;
   const maxScroll=()=>Math.max(0,host.scrollHeight-host.clientHeight);
   const atEnd=()=>maxScroll()-host.scrollTop<=24;
   const smoothAllowed=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches &&
     !document.body.classList.contains('companion-still') &&
     document.documentElement.dataset.perfTier!=='low' &&
     !document.documentElement.classList.contains('windows-performance');
-  function cancelDamp(){
-    if(dampFrame){cancelAnimationFrame(dampFrame);dampFrame=0;}
-  }
   function update(){
-    const shouldHide=!host.querySelector('.assistant-message') || atEnd();
+    const shouldHide=!host.querySelector('.assistant-message') || following || atEnd();
     if(jump.hidden!==shouldHide)jump.hidden=shouldHide;
   }
-  function stepDamp(){
-    dampFrame=0;
-    if(!following || host.classList.contains('is-welcome') || document.body.classList.contains('assistant-width-adjusting')){
-      update();
-      return;
-    }
+  function pinToEnd(){
     const target=maxScroll();
-    const diff=target-host.scrollTop;
-    if(diff<=1.5 || diff>280 || !smoothAllowed()){
-      host.scrollTop=target;
-      update();
-      return;
-    }
-    host.scrollTop+=Math.max(1.5,diff*0.28);
-    update();
-    dampFrame=requestAnimationFrame(stepDamp);
+    if(Math.abs(host.scrollTop-target)>0.5)host.scrollTop=target;
+    pinnedScrollTop=host.scrollTop;
+    lastScrollTop=host.scrollTop;
   }
   function changed(){
     if(following && !host.classList.contains('is-welcome')){
-      const streaming=Boolean(host.querySelector('.assistant-message.is-streaming'));
-      const target=maxScroll();
-      const diff=target-host.scrollTop;
-      if(streaming && smoothAllowed() && diff>1.5 && diff<=280){
-        if(!dampFrame)dampFrame=requestAnimationFrame(stepDamp);
+      if(smoothFollowing){
+        if(host.querySelector('.assistant-message.is-streaming')){
+          smoothFollowing=false;
+          pinToEnd();
+        }
       }else{
-        cancelDamp();
-        host.scrollTop=target;
+        pinToEnd();
       }
     }
     update();
@@ -38860,24 +38857,58 @@ function mailCardDate(value, now = new Date()) {
       if(!document.body.classList.contains('assistant-width-adjusting'))changed();
     });
   }
-  function follow(){
+  function follow(options){
     following=true;
-    cancelDamp();
-    if(smoothAllowed() && typeof host.scrollTo==='function' && maxScroll()-host.scrollTop>24){
+    smoothFollowing=false;
+    update();
+    const streaming=Boolean(host.querySelector('.assistant-message.is-streaming'));
+    if(options?.smooth && !streaming && smoothAllowed() && typeof host.scrollTo==='function' && maxScroll()-host.scrollTop>24){
+      smoothFollowing=true;
+      lastScrollTop=host.scrollTop;
       host.scrollTo({top:maxScroll(),behavior:'smooth'});
-      update();
     }else{
       changed();
     }
   }
-  function pause(){following=false;cancelDamp();}
-  function restore(top){
+  function pause(){
     following=false;
-    cancelDamp();
-    host.scrollTop=top;
+    smoothFollowing=false;
     update();
   }
-  host.addEventListener('scroll',()=>{if(!dampFrame)following=atEnd();update();},{passive:true});
+  function restore(top){
+    following=false;
+    smoothFollowing=false;
+    host.scrollTop=top;
+    pinnedScrollTop=host.scrollTop;
+    lastScrollTop=host.scrollTop;
+    update();
+  }
+  host.addEventListener('scroll',()=>{
+    const top=host.scrollTop;
+    const end=atEnd();
+    if(smoothFollowing){
+      if(end){
+        smoothFollowing=false;
+        following=true;
+        pinnedScrollTop=top;
+      }else if(top<lastScrollTop-2){
+        smoothFollowing=false;
+        following=false;
+      }
+      lastScrollTop=top;
+      update();
+      return;
+    }
+    if(following){
+      if(end)pinnedScrollTop=top;
+      else if(top<pinnedScrollTop-2)following=false;
+    }else if(end){
+      following=true;
+      pinnedScrollTop=top;
+    }
+    lastScrollTop=top;
+    update();
+  },{passive:true});
   // Wheel/touch intent is available before the first scroll event or a new token.
   host.addEventListener('wheel',event=>{if(event.deltaY<0)pause();},{passive:true});
   host.addEventListener('touchstart',()=>{if(host.querySelector('.assistant-message.is-streaming'))pause();},{passive:true});
@@ -38887,7 +38918,7 @@ function mailCardDate(value, now = new Date()) {
       event.preventDefault();restore(0);
     }
   });
-  jump.addEventListener('click',()=>{follow();host.focus({preventScroll:true});});
+  jump.addEventListener('click',()=>{follow({smooth:true});host.focus({preventScroll:true});});
   const resize=new ResizeObserver(scheduleChanged);
   resize.observe(host);
   const observed=new Set();
@@ -41745,12 +41776,40 @@ window.mailaiReading=(()=>{
     lines.push(last.replace(/\*$/,''));
     return lines.join('\n');
   }
+  const baseClass=el=>String(el.className||'').replace(/\bis-stream-block-in\b/g,'').trim();
+  function patchInline(prev,el){
+    const oldNodes=Array.from(prev.childNodes),nextNodes=Array.from(el.childNodes);
+    let common=0;
+    while(common<oldNodes.length&&common<nextNodes.length&&oldNodes[common].isEqualNode(nextNodes[common]))common++;
+    if(common===oldNodes.length&&common===nextNodes.length)return;
+    if(common===oldNodes.length-1&&common===nextNodes.length-1&&
+       oldNodes[common].nodeType===3&&nextNodes[common].nodeType===3&&
+       nextNodes[common].data.startsWith(oldNodes[common].data)){
+      oldNodes[common].appendData(nextNodes[common].data.slice(oldNodes[common].data.length));
+      return;
+    }
+    for(let k=oldNodes.length-1;k>=common;k--)oldNodes[k].remove();
+    if(common<nextNodes.length)prev.append(...nextNodes.slice(common));
+  }
+  function patchContainer(prev,el){
+    const oldItems=Array.from(prev.children),nextItems=Array.from(el.children);
+    nextItems.forEach((child,k)=>{
+      const existing=oldItems[k];
+      if(!existing){prev.append(child);return;}
+      if(existing.isEqualNode(child))return;
+      if(existing.matches('p,li,h3,h4')&&existing.tagName===child.tagName&&baseClass(existing)===baseClass(child)){
+        patchInline(existing,child);return;
+      }
+      existing.replaceWith(child);
+    });
+    oldItems.slice(nextItems.length).forEach(child=>child.remove());
+  }
   function patch(node,html){
     const template=document.createElement('template');
     template.innerHTML=html;
     const incoming=template.content.firstElementChild;
     if(!incoming)return;
-    // Retain finished paragraphs, selections and horizontal table scroll.
+    // Retain finished paragraphs, lists, selections and horizontal table scroll.
     const streaming=Boolean(node.closest('.assistant-message.is-streaming'))&&motion();
     const old=Array.from(node.children),next=Array.from(incoming.children);
     next.forEach((el,i)=>{
@@ -41763,16 +41822,21 @@ window.mailaiReading=(()=>{
         node.append(el);return;
       }
       if(prev.isEqualNode(el))return;
-      if(prev.matches('p,li,h3,h4')&&prev.tagName===el.tagName&&prev.childNodes.length===1&&
-         prev.firstChild.nodeType===3&&el.childNodes.length===1&&el.firstChild.nodeType===3&&el.textContent.startsWith(prev.textContent)){
-        prev.firstChild.appendData(el.textContent.slice(prev.textContent.length));return;
+      if(prev.classList.contains('is-stream-block-in')&&prev.tagName===el.tagName&&baseClass(prev)===baseClass(el)&&prev.innerHTML===el.innerHTML)return;
+      if(prev.matches('p,li,h3,h4')&&prev.tagName===el.tagName&&baseClass(prev)===baseClass(el)){
+        patchInline(prev,el);return;
+      }
+      if(prev.matches('ul,ol,blockquote')&&prev.tagName===el.tagName&&baseClass(prev)===baseClass(el)){
+        patchContainer(prev,el);return;
       }
       const table=prev.querySelector('table'),fresh=el.querySelector('table');
       if(table&&fresh&&table.tHead?.isEqualNode(fresh.tHead)&&table.tBodies[0]&&fresh.tBodies[0]){
         const rows=Array.from(table.tBodies[0].rows),updates=Array.from(fresh.tBodies[0].rows);
-        if(updates.length>=rows.length&&rows.every((r,k)=>r.isEqualNode(updates[k]))){
-          table.tBodies[0].append(...updates.slice(rows.length));return;
-        }
+        let common=0;
+        while(common<rows.length&&common<updates.length&&rows[common].isEqualNode(updates[common]))common++;
+        for(let k=rows.length-1;k>=common;k--)rows[k].remove();
+        if(common<updates.length)table.tBodies[0].append(...updates.slice(common));
+        return;
       }
       const left=prev.querySelector('.assistant-table-wrap')?.scrollLeft;
       prev.replaceWith(el);
@@ -47143,13 +47207,24 @@ const todoIcon = (() => {
   const output=document.getElementById('compose-ai-output');
   output.addEventListener('click',e=>{
     const b=e.target.closest('[data-ai-fill]');if(!b||b.disabled||!composeAiSuggestion||document.getElementById('compose-ai-panel').classList.contains('is-thinking'))return;
-    applyComposeAiSuggestion(b.dataset.aiFill);mailaiBindUI(b, "textContent", () => (b.dataset.aiFill==='subject'?mailaiText('已填入主题'):mailaiText('已替换正文')));
+    applyComposeAiSuggestion(b.dataset.aiFill);
   });
+  let syncingPreviewButtons = false;
   const updatePreviewButtons=()=>{
-    const busy=document.getElementById('compose-ai-panel').classList.contains('is-thinking');
-    output.querySelectorAll('[data-ai-fill]').forEach(b=>b.disabled=busy||!composeAiSuggestion);
+    if (syncingPreviewButtons) return;
+    syncingPreviewButtons = true;
+    try {
+      if (typeof window.syncComposeAiApplyControls === 'function') {
+        window.syncComposeAiApplyControls();
+        return;
+      }
+      const busy=document.getElementById('compose-ai-panel').classList.contains('is-thinking');
+      output.querySelectorAll('[data-ai-fill]').forEach(b=>b.disabled=busy||!composeAiSuggestion);
+    } finally {
+      syncingPreviewButtons = false;
+    }
   };
-  new MutationObserver(updatePreviewButtons).observe(output,{childList:true,subtree:true});
+  new MutationObserver(updatePreviewButtons).observe(output,{childList:true});
   new MutationObserver(updatePreviewButtons).observe(document.getElementById('compose-ai-panel'),{attributes:true,attributeFilter:['class']});
 
   function formatReleaseNotesText(value) {
@@ -47470,7 +47545,10 @@ const todoIcon = (() => {
       raf = 0;
       if (!node.isConnected) return;
       const top = node.scrollTop > 4 ? '1' : '';
-      const bottom = node.scrollHeight - node.clientHeight - node.scrollTop > 6 ? '1' : '';
+      const suppressBottom = node.id === 'assistant-messages' &&
+        Boolean(node.querySelector('.assistant-message.is-streaming')) &&
+        window.mailaiAssistantScroll?.isFollowing?.() !== false;
+      const bottom = !suppressBottom && node.scrollHeight - node.clientHeight - node.scrollTop > 6 ? '1' : '';
       if (top) { if (node.dataset.scrollTop !== '1') node.dataset.scrollTop = '1'; }
       else if ('scrollTop' in node.dataset) delete node.dataset.scrollTop;
       if (bottom) { if (node.dataset.scrollBottom !== '1') node.dataset.scrollBottom = '1'; }
@@ -47489,6 +47567,120 @@ const todoIcon = (() => {
   for (const selector of ['#email-list', '#assistant-messages', '.reading-pane', '#todo-list']) {
     bindScrollEdges(document.querySelector(selector));
   }
+
+  const ct = key => mailaiT(key) || (typeof MAILAI_UI_COPY === 'object' ? MAILAI_UI_COPY[key]?.[currentI18nLanguage() === 'en' ? 1 : 0] : '') || key;
+  function normalizeComposeCompareText(value) {
+    return String(value || '').replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function syncComposeAiApplyControls(values = composeAiAvailability()) {
+    const panel = document.getElementById('compose-ai-panel');
+    if (!panel) return;
+    const setLabel = (el, key, fn) => {
+      if (!el || el.dataset.aiLabelKey === key) return;
+      el.dataset.aiLabelKey = key;
+      mailaiBindUI(el, "textContent", fn);
+    };
+    const mode = composeContext.mode;
+    const scene = ['reply','reply_all'].includes(mode) ? mailaiText('回复') : (mode === 'forward' ? mailaiText('转发说明') : mailaiText('正文'));
+    const sceneKey = ['reply','reply_all'].includes(mode) ? 'reply' : (mode === 'forward' ? 'forward' : 'body');
+    const busy = panel.classList.contains('is-thinking') || !composeAiSuggestion;
+    const suggestion = typeof composeAiSuggestion === 'string' ? {body:composeAiSuggestion} : (composeAiSuggestion || {});
+    const suggestedSubject = String(suggestion.subject || '').trim();
+    const currentSubject = String(values?.subject ?? document.getElementById('compose-subject')?.value ?? '').trim();
+    const subjectBtn = document.querySelector('#compose-ai-output [data-ai-fill="subject"]');
+    if (subjectBtn) {
+      const subjectSynced = !busy && Boolean(suggestedSubject) && currentSubject === suggestedSubject;
+      const nextDisabled = busy || !suggestedSubject || subjectSynced;
+      const nextState = busy ? 'busy' : (subjectSynced ? 'synced' : 'apply');
+      if (subjectBtn.disabled !== nextDisabled) subjectBtn.disabled = nextDisabled;
+      if (subjectBtn.dataset.aiState !== nextState) subjectBtn.dataset.aiState = nextState;
+      const subjectKey = subjectSynced ? 'synced' : (currentSubject ? 'use' : 'fill');
+      setLabel(subjectBtn, subjectKey, () => (
+        subjectSynced
+          ? ct('copilot.subjectSynced')
+          : (currentSubject ? ct('copilot.useSubject') : ct('copilot.fillSubject'))
+      ));
+    }
+    const currentBody = normalizeComposeCompareText(values?.body ?? composeMessageText());
+    const suggestedBody = normalizeComposeCompareText(suggestion.body || '');
+    const bodyApplied = !busy && Boolean(suggestedBody) && currentBody === suggestedBody;
+    const undoBtn = document.getElementById('compose-ai-undo');
+    const edit = draftSession?.aiUndo;
+    const nowSnapshot = edit ? composeAiEditSnapshot() : null;
+    const canUndo = Boolean(edit && !draftSession.canceled && !draftSession.busy &&
+      !edit.fields.some(key => nowSnapshot[key] !== edit.after[key]));
+    if (undoBtn) {
+      undoBtn.classList.toggle('hidden', !canUndo);
+      if (undoBtn.disabled !== busy) undoBtn.disabled = busy;
+      setLabel(undoBtn, 'undo', () => ct('copilot.undoFill'));
+    }
+    const appendBtn = document.getElementById('btn-ai-append');
+    if (appendBtn) {
+      setLabel(appendBtn, `append:${sceneKey}`, () => (mailaiTemplate`追加到${scene}`));
+      appendBtn.classList.toggle('hidden', !currentBody || bodyApplied);
+      if (appendBtn.disabled !== busy) appendBtn.disabled = busy;
+    }
+    const replaceBtn = document.getElementById('btn-ai-replace');
+    if (replaceBtn) {
+      replaceBtn.classList.toggle('is-applied', bodyApplied);
+      const nextState = busy ? 'busy' : (bodyApplied ? 'applied' : (currentBody ? 'different' : 'empty'));
+      if (replaceBtn.dataset.aiState !== nextState) replaceBtn.dataset.aiState = nextState;
+      const nextDisabled = busy || bodyApplied;
+      if (replaceBtn.disabled !== nextDisabled) replaceBtn.disabled = nextDisabled;
+      const replaceKey = `${bodyApplied ? 'applied' : (currentBody ? 'replace' : 'fill')}:${sceneKey}`;
+      setLabel(replaceBtn, replaceKey, () => {
+        if (bodyApplied) {
+          return sceneKey === 'reply'
+            ? ct('copilot.appliedReply')
+            : (sceneKey === 'forward' ? ct('copilot.appliedForward') : ct('copilot.appliedBody'));
+        }
+        return `${currentBody ? mailaiText('替换') : mailaiText('填入')}${scene}`;
+      });
+    }
+    const statusEl = document.getElementById('compose-ai-status');
+    if (panel.classList.contains('has-result') && !busy) {
+      setLabel(statusEl, bodyApplied ? 'status:applied' : 'status:ready', () => (
+        bodyApplied
+          ? ct('copilot.appliedHint')
+          : mailaiText('先核对内容，再用底部按钮填入邮件。')
+      ));
+    } else if (statusEl) {
+      delete statusEl.dataset.aiLabelKey;
+    }
+  }
+  window.normalizeComposeCompareText = normalizeComposeCompareText;
+  window.syncComposeAiApplyControls = syncComposeAiApplyControls;
+  window.composeAiEditSnapshot = () => ({
+    subject: document.getElementById('compose-subject').value,
+    body: composeMessageElement().innerHTML,
+    signature: document.getElementById('compose-signature-content').innerHTML,
+    signatureId: currentSignatureId,
+  });
+  window.rememberComposeAiEdit = (before, fields, label) => {
+    const after = window.composeAiEditSnapshot();
+    fields = fields.filter(key => before[key] !== after[key]);
+    if (!fields.length) return;
+    draftSession.aiUndo = {before, after, fields, writingSample: draftSession.writingSample};
+    const button = document.getElementById('compose-ai-undo');
+    mailaiBindUI(button, 'textContent', () => ct('copilot.undoFill'));
+    button.classList.remove('hidden');
+  };
+  window.undoComposeAiEdit = () => {
+    finishComposeAiTyping();
+    const edit = draftSession.aiUndo;
+    if (!edit || draftSession.canceled || draftSession.busy) return;
+    const now = window.composeAiEditSnapshot();
+    if (edit.fields.some(key => now[key] !== edit.after[key]))
+      return toast(mailaiText('这部分内容已有新的修改，为保留你的编辑，不能撤销上次 AI 填入'), 'warn');
+    if (edit.fields.includes('subject')) document.getElementById('compose-subject').value = edit.before.subject;
+    if (edit.fields.includes('body')) composeMessageElement().innerHTML = edit.before.body;
+    if (edit.fields.includes('signature')) renderComposeSignature(edit.before.signatureId, edit.before.signature);
+    draftSession.writingSample = edit.writingSample;
+    draftSession.aiUndo = null;
+    document.getElementById('compose-ai-undo').classList.add('hidden');
+    clearComposePreflight(); queueDraftSave(); refreshComposeAiContext();
+    toast(mailaiText('已撤销上次 AI 修改'), 'success');
+  };
 })();
 
 function showPostUpdateWhatsNew(outcome) {
@@ -56716,15 +56908,413 @@ window.mailaiPrepareReadingMarkup = doc => {
     const text=box.textContent;
     if (/(?:发件人|From)\s*[:：]/i.test(text) && /(?:收件人|To)\s*[:：]/i.test(text) && /(?:主题|Subject)\s*[:：]/i.test(text)) headers.push(box);
   }
+  const resolveKnownName = raw => {
+    const val = String(raw || '').trim();
+    if (!val || !val.includes('@')) return val;
+    const addr = val.toLowerCase();
+    const matchFromList = list => {
+      for (const item of list || []) {
+        if (String(item?.from_addr || item?.email || '').trim().toLowerCase() === addr) {
+          const n = String(item?.from_name || item?.name || '').trim();
+          if (n && !n.includes('@')) return n;
+        }
+      }
+      return '';
+    };
+    if (typeof selectedEmailDetail === 'object' && selectedEmailDetail) {
+      const hit = matchFromList([selectedEmailDetail]);
+      if (hit) return hit;
+    }
+    if (typeof allEmails !== 'undefined' && Array.isArray(allEmails)) {
+      const hit = matchFromList(allEmails);
+      if (hit) return hit;
+    }
+    return val;
+  };
+  const isEnglish = typeof currentI18nLanguage === 'function' && currentI18nLanguage() === 'en';
+  const rt = (key, fallback = '') => mailaiT(key) || (typeof MAILAI_UI_COPY === 'object' ? MAILAI_UI_COPY[key]?.[isEnglish ? 1 : 0] : '') || fallback;
+  const formatConciseDate = raw => {
+    let val = String(raw || '').trim()
+      .replace(/[（(]\s*(?:星期[一二三四五六日天]|周[一二三四五六日天]|Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s*[）)]/gi, '')
+      .replace(/(?:星期[一二三四五六日天]|周[一二三四五六日天])\s*/g, '')
+      .replace(/(\d{1,2}:\d{2}):\d{2}/, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const curYear = new Date().getFullYear();
+    const iso = val.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?:\s+(\d{1,2}:\d{2}))?/);
+    if (iso) {
+      const [, y, m, d, hm] = iso;
+      if (isEnglish) {
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const mon = months[Number(m) - 1];
+        if (mon) {
+          const base = Number(y) === curYear ? `${mon} ${Number(d)}` : `${mon} ${Number(d)}, ${y}`;
+          return hm ? `${base} ${hm}` : base;
+        }
+      } else {
+        const base = Number(y) === curYear
+          ? rt('read.historyDateMd', `${Number(m)}/${Number(d)}`).replace('{0}', String(Number(m))).replace('{1}', String(Number(d)))
+          : rt('read.historyDateYmd', `${y}-${Number(m)}-${Number(d)}`).replace('{0}', y).replace('{1}', String(Number(m))).replace('{2}', String(Number(d)));
+        return hm ? `${base} ${hm}` : base;
+      }
+    }
+    return val.slice(0, 24);
+  };
+  const extractHeaderMeta = header => {
+    const rawLines = [];
+    const collect = node => {
+      if (node.nodeType === 3) {
+        rawLines.push(node.nodeValue || '');
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node.tagName === 'BR') { rawLines.push('\n'); return; }
+      const block = /^(?:DIV|P|TR|LI)$/.test(node.tagName);
+      if (block) rawLines.push('\n');
+      for (const child of node.childNodes) collect(child);
+      if (block) rawLines.push('\n');
+    };
+    collect(header);
+    const lines = rawLines.join('').split(/\r?\n/).map(s => s.replace(/\u00a0/g, ' ').trim()).filter(Boolean);
+    let sender = '', date = '', subject = '';
+    for (const line of lines) {
+      if (!sender) {
+        const m = line.match(/^(?:发件人|From)\s*[:：]\s*(.+)$/i);
+        if (m) {
+          let val = m[1].trim().replace(/\[mailto:[^\]]*\]/gi, '').trim();
+          const named = val.match(/^["'“”]?([^<"'(（\[]+?)["'“”]?\s*(?:<[^>]+>|\([^)]*@[^)]*\)|（[^）]*@[^）]*）)/);
+          if (named && named[1].trim()) val = named[1].trim();
+          val = val.replace(/^["'<]+|["'>]+$/g, '').trim();
+          val = resolveKnownName(val);
+          if (val) sender = val.slice(0, 28);
+        }
+      }
+      if (!date) {
+        const m = line.match(/^(?:发送时间|时间|日期|Sent|Date)\s*[:：]\s*(.+)$/i);
+        if (m) date = formatConciseDate(m[1]);
+      }
+      if (!subject) {
+        const m = line.match(/^(?:主题|Subject)\s*[:：]\s*(.+)$/i);
+        if (m) {
+          const cleanSub = m[1].trim().replace(/^(?:(?:re|fw|fwd|回复|转发)\s*[:：]\s*)+/i, '').trim();
+          if (cleanSub) subject = cleanSub.slice(0, 48);
+        }
+      }
+    }
+    return {sender, date, subject};
+  };
   for (const header of headers) {
     if (header.closest('[data-mailai-history-header]')) continue;
     const text=header.textContent || '';
     if (!/(?:From|发件人)\s*[:：]/i.test(text) || !/(?:Subject|主题)\s*[:：]/i.test(text)) continue;
+    const meta = extractHeaderMeta(header);
     const details=doc.createElement('details');
     details.setAttribute('data-mailai-history-header','');
+    if (meta.sender) details.dataset.mailaiSender = meta.sender;
+    if (meta.date) details.dataset.mailaiDate = meta.date;
+    if (meta.subject) details.dataset.mailaiSubject = meta.subject;
     const summary=doc.createElement('summary');
-    summary.textContent=mailaiT('read.historyHeader') || MAILAI_UI_COPY['read.historyHeader'][currentI18nLanguage()==='en' ? 1 : 0];
+    const info=doc.createElement('span');
+    info.className='mailai-hist-meta';
+    if (meta.sender || meta.date || meta.subject) {
+      if (meta.sender) {
+        const nameEl=doc.createElement('b');
+        nameEl.textContent=meta.sender;
+        info.append(nameEl);
+      }
+      if (meta.date) {
+        const timeEl=doc.createElement('time');
+        timeEl.textContent=meta.date;
+        info.append(timeEl);
+      }
+      if (meta.subject) {
+        const subEl=doc.createElement('em');
+        subEl.className='mailai-hist-subject';
+        subEl.textContent=meta.subject;
+        info.append(subEl);
+      }
+    } else {
+      const fallback=doc.createElement('b');
+      fallback.textContent=mailaiT('read.historyHeader') || (isEnglish ? 'Previous message details' : '历史邮件信息');
+      info.append(fallback);
+    }
+    const toggle=doc.createElement('span');
+    toggle.className='mailai-hist-more';
+    toggle.textContent=rt('read.historyDetails', 'Details');
+    summary.append(info, toggle);
     header.before(details); details.append(summary,header);
+  }
+  // Since historical quotes live inside a clean editorial fold, strip redundant
+  // client-authored horizontal divider bars and leading blank spacers so
+  // content sits flush below the header instead of dropping down.
+  const stripDividerNode = node => {
+    if (!node || node.nodeType !== 1) return false;
+    if (node.tagName === 'HR') {
+      node.style.setProperty('display', 'none', 'important');
+      return true;
+    }
+    const style = view.getComputedStyle(node);
+    const empty = !node.textContent.replace(/\u00a0/g, '').trim();
+    if (empty && node.querySelector?.('hr')) {
+      node.querySelectorAll('hr').forEach(hr => hr.style.setProperty('display', 'none', 'important'));
+      return true;
+    }
+    if (empty && (
+      (style.borderTopStyle !== 'none' && parseFloat(style.borderTopWidth) > 0) ||
+      (style.borderBottomStyle !== 'none' && parseFloat(style.borderBottomWidth) > 0) ||
+      (node.getBoundingClientRect && node.getBoundingClientRect().height > 0 && node.getBoundingClientRect().height <= 4 &&
+       style.backgroundColor && style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent')
+    )) {
+      node.style.setProperty('display', 'none', 'important');
+      return true;
+    }
+    let stripped = false;
+    if (style.borderTopStyle !== 'none' && parseFloat(style.borderTopWidth) > 0) {
+      node.style.setProperty('border-top', '0', 'important');
+      node.style.setProperty('padding-top', '0', 'important');
+      stripped = true;
+    }
+    return stripped;
+  };
+  const isEmptySpacer = node => {
+    if (!node || node.nodeType !== 1) return false;
+    if (node.tagName === 'BR') return true;
+    if (!/^(?:DIV|P|SPAN)$/.test(node.tagName)) return false;
+    if (node.querySelector?.('img,table,details,blockquote,input,iframe,svg')) return false;
+    return !node.textContent.replace(/\u00a0/g, '').trim();
+  };
+  const trimLeadingGaps = (root, depth = 0) => {
+    if (!root || depth > 4) return;
+    let guard = 0;
+    for (let child = root.firstChild; child && guard < 20; guard += 1) {
+      const next = child.nextSibling;
+      if (child.nodeType === 3) {
+        if (!child.nodeValue.replace(/\u00a0/g, '').trim()) { child.remove(); child = next; continue; }
+        break;
+      }
+      if (child.nodeType !== 1) { child = next; continue; }
+      if (stripDividerNode(child) || isEmptySpacer(child)) {
+        child.style.setProperty('display', 'none', 'important');
+        child = next;
+        continue;
+      }
+      child.style.setProperty('margin-top', '0', 'important');
+      if (child.tagName === 'DIV' && !child.matches('[data-mailai-history-header]')) {
+        child.style.setProperty('padding-top', '0', 'important');
+        trimLeadingGaps(child, depth + 1);
+      }
+      if (child.matches?.('[data-mailai-compact-header]')) {
+        let after = child.nextSibling;
+        let innerGuard = 0;
+        while (after && innerGuard < 12) {
+          innerGuard += 1;
+          const afterNext = after.nextSibling;
+          if (after.nodeType === 3 && !after.nodeValue.replace(/\u00a0/g, '').trim()) {
+            after.remove(); after = afterNext; continue;
+          }
+          if (after.nodeType === 1 && (stripDividerNode(after) || isEmptySpacer(after))) {
+            after.style.setProperty('display', 'none', 'important');
+            after = afterNext; continue;
+          }
+          if (after.nodeType === 1) {
+            after.style.setProperty('margin-top', '0', 'important');
+            if (after.tagName === 'DIV') {
+              after.style.setProperty('padding-top', '0', 'important');
+              trimLeadingGaps(after, depth + 1);
+            }
+          }
+          break;
+        }
+      }
+      break;
+    }
+  };
+  const stripPrecedingDividers = anchor => {
+    let prev = anchor?.previousElementSibling;
+    for (let steps = 0; prev && steps < 4; steps += 1, prev = prev.previousElementSibling) {
+      if (isEmptySpacer(prev)) { prev.style.setProperty('display', 'none', 'important'); continue; }
+      if (stripDividerNode(prev)) continue;
+      if (prev.textContent.replace(/\u00a0/g, '').trim()) break;
+    }
+  };
+  for (const header of doc.querySelectorAll('blockquote [data-mailai-history-header]')) {
+    stripPrecedingDividers(header);
+    let cur = header.parentElement;
+    for (let depth = 0; cur && cur.tagName !== 'BLOCKQUOTE' && depth < 5; depth += 1, cur = cur.parentElement) {
+      stripDividerNode(cur);
+      stripPrecedingDividers(cur);
+    }
+  }
+  const attributionRe = /(?:写道\s*[:：]\s*$|wrote\s*:\s*$|原始邮件|Original\s+Message)/i;
+  for (const bq of doc.querySelectorAll('blockquote')) {
+    bq.removeAttribute('data-mailai-quote-sep');
+    stripPrecedingDividers(bq);
+    trimLeadingGaps(bq);
+    if (bq.parentElement?.closest('blockquote') || bq.closest('[data-mailai-history-thread]')) continue;
+    // Only collapse genuine quoted reply threads, not standalone editorial quotes.
+    let attrNode = null;
+    let prev = bq.previousElementSibling;
+    for (let steps = 0; prev && steps < 3; steps += 1, prev = prev.previousElementSibling) {
+      if (isEmptySpacer(prev) || view.getComputedStyle(prev).display === 'none') continue;
+      const txt = prev.textContent.replace(/\u00a0/g, ' ').trim();
+      if (txt.length <= 160 && attributionRe.test(txt)) attrNode = prev;
+      break;
+    }
+    const nestedHeaders = [...bq.querySelectorAll('[data-mailai-history-header]')];
+    const hasNestedQuote = Boolean(bq.querySelector('blockquote'));
+    if (!nestedHeaders.length && !hasNestedQuote && !attrNode) continue;
+
+    const msgCount = Math.max(1, nestedHeaders.length, 1 + bq.querySelectorAll('blockquote').length);
+    const primaryHeader = nestedHeaders.find(h => h.closest('blockquote') === bq) || null;
+    const senders = [];
+    for (const h of nestedHeaders) {
+      const s = h.dataset.mailaiSender;
+      if (s && !senders.includes(s)) senders.push(s);
+    }
+    let firstDate = primaryHeader?.dataset.mailaiDate || nestedHeaders[0]?.dataset.mailaiDate || '';
+    let firstSubject = primaryHeader?.dataset.mailaiSubject || nestedHeaders[0]?.dataset.mailaiSubject || '';
+    if (!senders.length && attrNode) {
+      const txt = attrNode.textContent.replace(/\u00a0/g, ' ').trim();
+      const zh = txt.match(/在\s*([^，,]+)[，,]\s*(.+?)\s*写道/);
+      const en = txt.match(/On\s+(.+?),\s*(.+?)\s+wrote/i);
+      const m = zh || en;
+      if (m) {
+        firstDate = firstDate || formatConciseDate(m[1]);
+        const s = resolveKnownName(m[2].replace(/<[^>]+>/g, '').trim()).slice(0, 28);
+        if (s) senders.push(s);
+      }
+    }
+
+    const thread = doc.createElement('details');
+    thread.setAttribute('data-mailai-history-thread', '');
+
+    const summary = doc.createElement('summary');
+    summary.className = 'mailai-thread-toggle';
+
+    const chev = doc.createElement('span');
+    chev.className = 'mailai-thread-chevron';
+    chev.setAttribute('aria-hidden', 'true');
+    const title = doc.createElement('b');
+    title.textContent = msgCount > 1
+      ? rt('read.historyThreadCount', 'History ({0})').replace('{0}', String(msgCount))
+      : rt('read.historyThread', 'History');
+    summary.append(chev, title);
+
+    const hasMeta = Boolean(senders.length || firstDate || firstSubject);
+    if (hasMeta) {
+      const sep = doc.createElement('span');
+      sep.className = 'mailai-thread-sep';
+      sep.setAttribute('aria-hidden', 'true');
+      summary.append(sep);
+      if (senders.length) {
+        const senderEl = doc.createElement('span');
+        senderEl.className = 'mailai-thread-sender';
+        senderEl.textContent = senders.length === 1
+          ? senders[0]
+          : rt('read.historyEtAl', '{0} et al.').replace('{0}', senders[0]);
+        summary.append(senderEl);
+      }
+      if (firstDate) {
+        const dateEl = doc.createElement('time');
+        dateEl.className = 'mailai-thread-date';
+        dateEl.textContent = firstDate;
+        summary.append(dateEl);
+      }
+      if (firstSubject) {
+        const subEl = doc.createElement('em');
+        subEl.className = 'mailai-thread-subject';
+        subEl.textContent = firstSubject;
+        summary.append(subEl);
+      }
+    }
+
+    // Simplify the first message's inner header disclosure to just "收发详情 ⌄"
+    // because its sender/date/subject are already promoted into the thread bar.
+    if (primaryHeader) {
+      primaryHeader.setAttribute('data-mailai-compact-header', '');
+      const innerSummary = primaryHeader.querySelector(':scope > summary');
+      if (innerSummary) {
+        innerSummary.replaceChildren();
+        const toggle = doc.createElement('span');
+        toggle.className = 'mailai-hist-more';
+        toggle.textContent = rt('read.historyDetails', 'Details');
+        innerSummary.append(toggle);
+      }
+      let cursor = primaryHeader;
+      for (let up = 0; cursor && cursor !== bq && up < 4; up += 1, cursor = cursor.parentElement) {
+        let after = cursor.nextElementSibling;
+        for (let steps = 0; after && steps < 6; steps += 1) {
+          const nextAfter = after.nextElementSibling;
+          if (stripDividerNode(after) || isEmptySpacer(after)) {
+            after.style.setProperty('display', 'none', 'important');
+            after = nextAfter;
+            continue;
+          }
+          after.style.setProperty('margin-top', '0', 'important');
+          break;
+        }
+      }
+    }
+
+    bq.before(thread);
+    thread.append(summary);
+    if (attrNode && !primaryHeader) {
+      attrNode.classList.add('mailai-thread-attr');
+      bq.prepend(attrNode);
+    } else if (attrNode && primaryHeader) {
+      attrNode.style.setProperty('display', 'none', 'important');
+    }
+    thread.append(bq);
+  }
+};
+
+window.MAILAI_READER_HISTORY_CSS = `
+  [data-mailai-history-thread]{margin:22px 0 0;border:0;background:transparent}
+  [data-mailai-history-thread]>summary.mailai-thread-toggle{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 9px;min-width:0;max-width:100%;min-height:30px;padding:4px 8px 4px 2px;border:0;border-radius:7px;background:transparent;cursor:pointer;list-style:none;font-size:12.5px;line-height:1.45;color:var(--mailai-muted);user-select:none;transition:background-color 140ms ease,color 140ms ease}
+  [data-mailai-history-thread]>summary.mailai-thread-toggle::-webkit-details-marker{display:none}
+  [data-mailai-history-thread]>summary.mailai-thread-toggle:hover{background:color-mix(in srgb,var(--mailai-accent) 7%,transparent);color:var(--mailai-ink)}
+  [data-mailai-history-thread]>summary.mailai-thread-toggle:focus-visible{outline:2px solid var(--mailai-accent);outline-offset:2px}
+  .mailai-thread-toggle b{font-weight:620;color:var(--mailai-ink)}
+  .mailai-thread-chevron{width:13px;height:13px;flex:none;background:var(--mailai-muted);transition:transform 160ms ease,background-color 140ms ease;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6 8 10 12 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6 8 10 12 6'/%3E%3C/svg%3E") center/contain no-repeat}
+  .mailai-thread-toggle:hover .mailai-thread-chevron{background:var(--mailai-accent)}
+  [data-mailai-history-thread][open] .mailai-thread-chevron{transform:rotate(180deg);background:var(--mailai-accent)}
+  .mailai-thread-sep{width:1px;height:11px;flex:none;background:var(--mailai-line)}
+  .mailai-thread-sender{color:var(--mailai-ink);font-weight:500}
+  .mailai-thread-date{color:var(--mailai-muted);font-size:12px}
+  .mailai-thread-subject{color:var(--mailai-muted);font-size:12px;font-style:normal;min-width:0;max-width:min(280px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  [data-mailai-history-thread]>blockquote{margin:6px 0 0!important;padding:12px 16px 14px!important;border:0!important;border-radius:8px!important;background:color-mix(in srgb,var(--mailai-ink) 2.5%,var(--mailai-paper))!important;opacity:.8;transition:opacity 160ms ease}
+  [data-mailai-history-thread]>blockquote:is(:hover,:focus-within){opacity:.98}
+  .mailai-thread-attr{margin:0 0 10px!important;font-size:12px!important;color:var(--mailai-muted)!important}
+  [data-mailai-history-header]{margin:0 0 10px;padding:0;font-size:12.5px;color:var(--mailai-muted)}
+  [data-mailai-history-header][data-mailai-compact-header]{margin:0 0 8px}
+  [data-mailai-history-header]>summary{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 10px;cursor:pointer;list-style:none;color:inherit;font:inherit;min-height:24px;line-height:1.45;padding:1px 0;user-select:none}
+  [data-mailai-history-header]>summary::-webkit-details-marker{display:none}
+  [data-mailai-history-header]>summary:focus-visible{outline:2px solid var(--mailai-accent);outline-offset:2px;border-radius:6px}
+  .mailai-hist-meta{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  .mailai-hist-meta b{font-weight:580;color:var(--mailai-ink)}
+  .mailai-hist-meta time,.mailai-hist-subject{color:var(--mailai-muted);font-size:12px;font-style:normal}
+  .mailai-hist-subject{min-width:0;max-width:min(240px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mailai-hist-more{display:inline-flex;align-items:center;gap:3px;flex:none;font-size:12px;font-weight:520;color:var(--mailai-accent);padding:2px 6px 2px 0;border-radius:6px;transition:background-color 140ms ease}
+  [data-mailai-history-header]>summary:hover .mailai-hist-more{background:color-mix(in srgb,var(--mailai-accent) 10%,transparent);padding-inline:6px}
+  .mailai-hist-more::after{content:"";width:11px;height:11px;background:currentColor;transition:transform 140ms ease;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6 8 10 12 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6 8 10 12 6'/%3E%3C/svg%3E") center/contain no-repeat}
+  [data-mailai-history-header][open] .mailai-hist-more::after{transform:rotate(180deg)}
+  [data-mailai-history-header]>div{margin:6px 0 10px;padding:9px 12px!important;border-radius:7px;background:color-mix(in srgb,var(--mailai-ink) 4%,var(--mailai-paper));font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+  blockquote{margin:16px 0 0!important;padding:12px 16px!important;border:0!important;border-radius:8px!important;background:color-mix(in srgb,var(--mailai-ink) 2.5%,var(--mailai-paper))!important;color:var(--mailai-muted)}
+  blockquote blockquote{margin:24px 0 0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;opacity:1!important;transition:none}
+  @media(prefers-reduced-motion:reduce){.mailai-thread-toggle,.mailai-thread-chevron,[data-mailai-history-thread]>blockquote,.mailai-hist-more,.mailai-hist-more::after{transition:none}}
+`;
+
+window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
+  const nodes = [...doc.body.querySelectorAll('*')].slice(0, 3000);
+  for (const node of nodes) {
+    if (node.matches?.('img,svg,path,video,canvas,picture,source,table,td,th')) continue;
+    const style = doc.defaultView.getComputedStyle(node);
+    const bg = parseColor(style.backgroundColor);
+    if (!bg || bg.alpha <= .9 || bg.rgb[0] < 250 || bg.rgb[1] < 250 || bg.rgb[2] < 250) continue;
+    const hasBorder = ['Top','Right','Bottom','Left'].some(side =>
+      style[`border${side}Style`] && style[`border${side}Style`] !== 'none' && parseFloat(style[`border${side}Width`]) > 0);
+    const hasShadow = style.boxShadow && style.boxShadow !== 'none';
+    if (!hasBorder && !hasShadow) override(node, 'background-color', 'transparent');
   }
 };
 

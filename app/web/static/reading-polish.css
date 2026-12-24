@@ -284,6 +284,18 @@ html[data-theme] body .optional-mail-summary .summary-toggle {
 .optional-mail-summary .summary-toggle:focus-visible { outline:2px solid var(--desk-accent); outline-offset:-4px; border-radius:12px; }
 html[data-theme] body .body-section .email-body { background:var(--desk-surface)!important; border:0!important; border-radius:0; box-shadow:none!important; }
 .email-body.plain-email-body { padding:12px 0; font-size:15px; line-height:1.85; }
+.email-body.plain-email-body blockquote {
+  margin:22px 0 0; padding:14px 18px 16px;
+  border:1px solid color-mix(in srgb,var(--desk-line) 72%,transparent); border-radius:12px;
+  background:var(--desk-muted-surface); color:var(--desk-muted);
+  opacity:.74; transition:opacity 160ms ease;
+}
+.email-body.plain-email-body blockquote:is(:hover,:focus-within) { opacity:.96; }
+.email-body.plain-email-body blockquote blockquote {
+  margin:22px 0 0; padding:0; border:0;
+  border-radius:0; background:transparent; opacity:1; transition:none;
+}
+@media(prefers-reduced-motion:reduce) { .email-body.plain-email-body blockquote { transition:none; } }
 html[data-theme] body .section-title { font-size:12px; color:var(--desk-muted)!important; }
 .section-title>small,.body-format-actions small { font-size:11px; }
 .conversation-progress {

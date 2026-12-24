@@ -443,10 +443,13 @@ def resolve_for_recipients(recipients_text: str, *, include_memories: bool = Tru
         contact_rows = {
             row["email"].casefold(): dict(row)
             for row in c.execute(
-                f"SELECT email,name,company,note,group_name,favorite FROM contacts WHERE hidden=0 AND email IN ({placeholders})",
+                f"SELECT email,name,company,note,group_name,favorite FROM contacts WHERE hidden=0 AND lower(email) IN ({placeholders})",
                 [addr for addr, _ in targets],
             ).fetchall()
         }
+        learned_names = db.contact_display_names(
+            [addr for addr, _ in targets[:8]], connection=c, allow_raw=False
+        )
         for addr, header_name in targets[:8]:
             row = contact_rows.get(addr, {})
             dprof = {k: v for k, v in dir_profiles.get(addr, {}).items() if not k.startswith("_")}
@@ -457,7 +460,8 @@ def resolve_for_recipients(recipients_text: str, *, include_memories: bool = Tru
                     tn = tag_name.strip()
                     if tn and not any(t.get("name") == tn for t in tags):
                         tags.append({"name": tn, "source": "directory"})
-            display_name = _clean(row.get("name") or header_name or "", 80)
+            learned_name = str((learned_names.get(addr) or {}).get("name") or "").strip()
+            display_name = _clean(learned_name or row.get("name") or header_name or "", 80)
             company = _clean(row.get("company") or "", 120)
             note = _clean(row.get("note") or "", 300)
             group_name = _clean(row.get("group_name") or "", 80)
@@ -534,8 +538,10 @@ def resolve_for_recipients(recipients_text: str, *, include_memories: bool = Tru
             meta.append(f"沟通角色={r['role_label']}（{'用户设置' if r.get('role_source')=='explicit' else '通讯录识别'}）")
         if r.get("salutation"):
             meta.append(f"偏好称呼={r['salutation']}")
-        elif r.get("salutation_hint"):
+        elif r.get("display_name") and r.get("salutation_hint"):
             meta.append(f"称呼建议={r['salutation_hint']}")
+        elif not r.get("display_name"):
+            meta.append("称呼要求=未提供对方姓名，请使用“您好：”等中性称呼，严禁根据邮箱拼音猜测中文姓名")
         if r.get("tone"):
             meta.append(f"预设语气={r['tone']}")
         if r.get("writing_hint"):

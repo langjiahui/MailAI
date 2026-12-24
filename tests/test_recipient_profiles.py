@@ -145,6 +145,38 @@ def main():
             assert "收件人画像与角色预设" not in basis_no_rcpt
             assert "王总您好：" not in json.dumps(messages_no_rcpt, ensure_ascii=False)
 
+            # History-learned display names resolve even when the address is not saved in contacts.
+            db.upsert_email({
+                "uid": "hist-name-1",
+                "message_id": "<hist-name-1@corp.test>",
+                "from_name": "林晓明",
+                "from_addr": "linxiaoming@corp.test",
+                "to_addr": "me@corp.test",
+                "subject": "项目资料更新提醒",
+                "date": "2026-12-10 07:51:00",
+                "body_text": "请按规范提交项目资料。",
+                "folder": "INBOX",
+            })
+            res_hist = recipient_profiles.resolve_for_recipients("linxiaoming@corp.test")
+            assert res_hist["effective"]["primary_name"] == "林晓明"
+            assert "林晓明" in res_hist["effective"]["contact_summary"]
+            assert "姓名=林晓明" in res_hist["effective"]["prompt_context"]
+            msgs_hist, _, _ = _compose_assist_context(ComposeAssistRequest(
+                operation="reply",
+                recipients="linxiaoming@corp.test",
+                use_work_preferences=True,
+                user_instruction="回复已收到",
+            ))
+            hist_prompt = json.dumps(msgs_hist, ensure_ascii=False)
+            assert "林晓明 <linxiaoming@corp.test>" in hist_prompt
+            assert "姓名=林晓明" in hist_prompt
+
+            # Unknown pinyin addresses must not encourage guessing a Chinese name.
+            res_unknown = recipient_profiles.resolve_for_recipients("zhangwei@corp.test")
+            assert res_unknown["effective"]["primary_name"] == ""
+            assert "严禁根据邮箱拼音猜测中文姓名" in res_unknown["effective"]["prompt_context"]
+            assert "可直接称呼姓名" not in res_unknown["effective"]["prompt_context"]
+
             # Follow-up seed + draft auto-match persona tone, signature, and custom salutation
             sent_id = db.create_sent_message({
                 "to_addr": "vip@client.example",

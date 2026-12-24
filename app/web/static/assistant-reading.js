@@ -23,12 +23,40 @@ window.mailaiReading=(()=>{
     lines.push(last.replace(/\*$/,''));
     return lines.join('\n');
   }
+  const baseClass=el=>String(el.className||'').replace(/\bis-stream-block-in\b/g,'').trim();
+  function patchInline(prev,el){
+    const oldNodes=Array.from(prev.childNodes),nextNodes=Array.from(el.childNodes);
+    let common=0;
+    while(common<oldNodes.length&&common<nextNodes.length&&oldNodes[common].isEqualNode(nextNodes[common]))common++;
+    if(common===oldNodes.length&&common===nextNodes.length)return;
+    if(common===oldNodes.length-1&&common===nextNodes.length-1&&
+       oldNodes[common].nodeType===3&&nextNodes[common].nodeType===3&&
+       nextNodes[common].data.startsWith(oldNodes[common].data)){
+      oldNodes[common].appendData(nextNodes[common].data.slice(oldNodes[common].data.length));
+      return;
+    }
+    for(let k=oldNodes.length-1;k>=common;k--)oldNodes[k].remove();
+    if(common<nextNodes.length)prev.append(...nextNodes.slice(common));
+  }
+  function patchContainer(prev,el){
+    const oldItems=Array.from(prev.children),nextItems=Array.from(el.children);
+    nextItems.forEach((child,k)=>{
+      const existing=oldItems[k];
+      if(!existing){prev.append(child);return;}
+      if(existing.isEqualNode(child))return;
+      if(existing.matches('p,li,h3,h4')&&existing.tagName===child.tagName&&baseClass(existing)===baseClass(child)){
+        patchInline(existing,child);return;
+      }
+      existing.replaceWith(child);
+    });
+    oldItems.slice(nextItems.length).forEach(child=>child.remove());
+  }
   function patch(node,html){
     const template=document.createElement('template');
     template.innerHTML=html;
     const incoming=template.content.firstElementChild;
     if(!incoming)return;
-    // Retain finished paragraphs, selections and horizontal table scroll.
+    // Retain finished paragraphs, lists, selections and horizontal table scroll.
     const streaming=Boolean(node.closest('.assistant-message.is-streaming'))&&motion();
     const old=Array.from(node.children),next=Array.from(incoming.children);
     next.forEach((el,i)=>{
@@ -41,16 +69,21 @@ window.mailaiReading=(()=>{
         node.append(el);return;
       }
       if(prev.isEqualNode(el))return;
-      if(prev.matches('p,li,h3,h4')&&prev.tagName===el.tagName&&prev.childNodes.length===1&&
-         prev.firstChild.nodeType===3&&el.childNodes.length===1&&el.firstChild.nodeType===3&&el.textContent.startsWith(prev.textContent)){
-        prev.firstChild.appendData(el.textContent.slice(prev.textContent.length));return;
+      if(prev.classList.contains('is-stream-block-in')&&prev.tagName===el.tagName&&baseClass(prev)===baseClass(el)&&prev.innerHTML===el.innerHTML)return;
+      if(prev.matches('p,li,h3,h4')&&prev.tagName===el.tagName&&baseClass(prev)===baseClass(el)){
+        patchInline(prev,el);return;
+      }
+      if(prev.matches('ul,ol,blockquote')&&prev.tagName===el.tagName&&baseClass(prev)===baseClass(el)){
+        patchContainer(prev,el);return;
       }
       const table=prev.querySelector('table'),fresh=el.querySelector('table');
       if(table&&fresh&&table.tHead?.isEqualNode(fresh.tHead)&&table.tBodies[0]&&fresh.tBodies[0]){
         const rows=Array.from(table.tBodies[0].rows),updates=Array.from(fresh.tBodies[0].rows);
-        if(updates.length>=rows.length&&rows.every((r,k)=>r.isEqualNode(updates[k]))){
-          table.tBodies[0].append(...updates.slice(rows.length));return;
-        }
+        let common=0;
+        while(common<rows.length&&common<updates.length&&rows[common].isEqualNode(updates[common]))common++;
+        for(let k=rows.length-1;k>=common;k--)rows[k].remove();
+        if(common<updates.length)table.tBodies[0].append(...updates.slice(common));
+        return;
       }
       const left=prev.querySelector('.assistant-table-wrap')?.scrollLeft;
       prev.replaceWith(el);

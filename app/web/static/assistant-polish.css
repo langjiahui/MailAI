@@ -370,6 +370,7 @@ html.windows-performance #assistant-panel .secretary-tab-indicator { transition:
  #assistant-panel .secretary-tab-indicator { transition:none!important; }
 }
 #assistant-panel .assistant-messages { padding:20px 22px 28px; }
+#assistant-panel #assistant-messages:has(.assistant-message.is-streaming) { overflow-anchor:none; }
 #assistant-panel .assistant-messages:focus-visible { outline:2px solid var(--desk-accent); outline-offset:-3px; }
 .assistant-scroll-actions { position:relative; flex:0 0 0; z-index:4; }
 #assistant-panel .assistant-scroll-actions:has(#assistant-jump-latest:not([hidden])) { flex-basis:50px; }
@@ -2261,8 +2262,8 @@ html[data-theme] body #assistant-panel .assistant-reply-sheet-actions button[dat
 
 /* Soft context chip reveal and calm single-line step progression cross-fade. */
 @keyframes mailaiStreamBlockIn {
- from { opacity:.35; transform:translateY(3px); }
- to { opacity:1; transform:translateY(0); }
+ from { opacity:.45; }
+ to { opacity:1; }
 }
 @keyframes mailaiStepSwap {
  from { opacity:.38; transform:translateY(2px); }
