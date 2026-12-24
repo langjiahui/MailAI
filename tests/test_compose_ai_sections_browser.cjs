@@ -95,8 +95,18 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#compose-subject').inputValue(), '项目材料');
     assert.equal((await page.locator('#compose-message').innerText()).trim(), '请查收项目材料。');
     assert.match(await page.locator('#compose-signature-content').innerText(), /此致/);
-    assert.equal(await page.locator('#btn-ai-replace').innerText(), '替换正文');
+    assert.equal(await page.locator('#btn-ai-replace').innerText(), '已填入正文');
+    assert.equal(await page.locator('#btn-ai-replace').isDisabled(), true);
+    assert.equal(await page.locator('#btn-ai-append').isVisible(), false);
+    assert.equal(await page.locator('#compose-ai-undo').isVisible(), true);
+    assert.equal(await page.locator('[data-ai-fill=subject]').getAttribute('data-ai-state'), 'synced');
+    // Editing the draft body switches the footer back to replace + append and hides stale undo.
+    await page.locator('#compose-message').fill('用户自己改过的正文。');
+    await page.locator('#compose-message').dispatchEvent('input');
+    await page.waitForFunction(() => document.getElementById('btn-ai-replace').innerText === '替换正文');
+    assert.equal(await page.locator('#btn-ai-replace').isEnabled(), true);
     assert.equal(await page.locator('#btn-ai-append').isVisible(), true);
+    assert.equal(await page.locator('#compose-ai-undo').isVisible(), false);
     assert.equal(await page.locator('#compose-signature-select option').first().innerText(), 'AI 落款');
     await page.evaluate(() => {
       signatureState.items = [{id:'manual', name:'工作签名', html:'正式签名'}];

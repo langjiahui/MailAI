@@ -11413,6 +11413,18 @@ html[data-theme] body .optional-mail-summary .summary-toggle {
 .optional-mail-summary .summary-toggle:focus-visible { outline:2px solid var(--desk-accent); outline-offset:-4px; border-radius:12px; }
 html[data-theme] body .body-section .email-body { background:var(--desk-surface)!important; border:0!important; border-radius:0; box-shadow:none!important; }
 .email-body.plain-email-body { padding:12px 0; font-size:15px; line-height:1.85; }
+.email-body.plain-email-body blockquote {
+  margin:22px 0 0; padding:14px 18px 16px;
+  border:1px solid color-mix(in srgb,var(--desk-line) 72%,transparent); border-radius:12px;
+  background:var(--desk-muted-surface); color:var(--desk-muted);
+  opacity:.74; transition:opacity 160ms ease;
+}
+.email-body.plain-email-body blockquote:is(:hover,:focus-within) { opacity:.96; }
+.email-body.plain-email-body blockquote blockquote {
+  margin:22px 0 0; padding:0; border:0;
+  border-radius:0; background:transparent; opacity:1; transition:none;
+}
+@media(prefers-reduced-motion:reduce) { .email-body.plain-email-body blockquote { transition:none; } }
 html[data-theme] body .section-title { font-size:12px; color:var(--desk-muted)!important; }
 .section-title>small,.body-format-actions small { font-size:11px; }
 .conversation-progress {
@@ -14755,28 +14767,77 @@ html[data-theme] body #compose-ai-panel .ai-result-section {
 html[data-theme] body #compose-ai-panel .ai-result-subject { padding-bottom:14px; margin-bottom:18px; border-bottom:1px solid var(--draft-line); }
 #compose-ai-panel .ai-result-subject>p { margin:0; font-weight:600; line-height:1.65; }
 html[data-theme] body #compose-ai-panel .ai-result-subject button {
- min-height:30px; padding:4px 8px; border:0; background:transparent!important;
- color:var(--desk-accent); box-shadow:none; font-size:12px; white-space:nowrap;
+ display:inline-flex; align-items:center; gap:5px;
+ min-height:26px; padding:3px 10px; border-radius:7px;
+ border:1px solid color-mix(in srgb,var(--desk-accent) 26%,var(--draft-line))!important;
+ background:color-mix(in srgb,var(--desk-accent) 7%,var(--draft-paper))!important;
+ color:var(--desk-accent)!important; box-shadow:none!important;
+ font-size:11.5px; font-weight:560; line-height:1.2; white-space:nowrap;
 }
-html[data-theme] body #compose-ai-panel .ai-result-subject button:hover { background:var(--desk-hover)!important; }
+html[data-theme] body #compose-ai-panel .ai-result-subject button:not(:disabled):hover {
+ background:color-mix(in srgb,var(--desk-accent) 13%,var(--draft-paper))!important;
+ border-color:color-mix(in srgb,var(--desk-accent) 42%,var(--draft-line))!important;
+}
+html[data-theme] body #compose-ai-panel .ai-result-subject button[data-ai-state="synced"] {
+ min-height:24px; padding:2px 4px;
+ border-color:transparent!important; background:transparent!important;
+ color:var(--draft-muted)!important; opacity:1!important; cursor:default!important;
+ font-weight:500;
+}
+html[data-theme] body #compose-ai-panel .ai-result-subject button[data-ai-state="synced"]::before {
+ content:""; width:12px; height:12px; flex:none;
+ background:var(--desk-accent);
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 8.5 6.4 11.6 12.8 4.6'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 8.5 6.4 11.6 12.8 4.6'/%3E%3C/svg%3E") center/contain no-repeat;
+}
 html[data-theme] body #compose-ai-panel .ai-result-signoff { margin-top:18px; padding-top:14px; border-top:1px solid var(--draft-line); }
 #compose-ai-panel .ai-signature-note { color:var(--draft-muted); font-size:11px; border-top:1px solid var(--draft-line); padding-top:12px; margin:18px 0 0; }
 html[data-theme] body #compose-ai-panel>.compose-ai-preview-actions {
- display:flex; flex-direction:row; align-items:center; gap:8px; padding:12px 14px;
+ display:flex; flex-direction:row; align-items:flex-end; justify-content:space-between; gap:8px; padding:11px 14px;
  background:var(--draft-surface)!important; border-top:1px solid var(--draft-line); backdrop-filter:none;
 }
-#compose-ai-panel>.compose-ai-preview-actions>div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+#compose-ai-panel>.compose-ai-preview-actions>div { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; min-width:0; }
 html[data-theme] body #compose-ai-panel .compose-ai-preview-actions button {
- min-height:34px; padding:7px 10px; font-size:12px; font-weight:500; white-space:nowrap;
- background:transparent!important; border:1px solid transparent!important; box-shadow:none!important; color:var(--draft-muted)!important;
+ display:inline-flex; align-items:center; justify-content:center; gap:5px;
+ min-height:32px; padding:0 11px; border-radius:8px; font-size:12px; font-weight:520; line-height:1; white-space:nowrap;
+ background:var(--draft-paper)!important; border:1px solid var(--draft-line)!important; box-shadow:none!important; color:var(--draft-ink)!important;
 }
-html[data-theme] body #compose-ai-panel .compose-ai-preview-actions button:not(:disabled):hover { background:var(--desk-hover)!important; color:var(--draft-ink)!important; }
-html[data-theme] body #compose-ai-panel .compose-ai-preview-actions .compose-ai-apply {
- background:#32795c!important; border-color:transparent!important; color:#fff!important; font-weight:600; padding-inline:14px;
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions button:not(.compose-ai-apply):not(:disabled):hover {
+ background:var(--desk-hover)!important; border-color:color-mix(in srgb,var(--desk-accent) 32%,var(--draft-line))!important; color:var(--draft-ink)!important;
 }
-html[data-theme] body #compose-ai-panel .compose-ai-preview-actions .compose-ai-apply:not(:disabled):hover { background:#28664d!important; color:#fff!important; }
-html[data-theme="dark"] body #compose-ai-panel .compose-ai-preview-actions .compose-ai-apply { background:#91c8a9!important; color:#142d20!important; }
-html[data-theme="dark"] body #compose-ai-panel .compose-ai-preview-actions .compose-ai-apply:not(:disabled):hover { background:#acdabb!important; color:#142d20!important; }
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions #btn-ai-regenerate {
+ color:var(--draft-muted)!important;
+}
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions #btn-ai-regenerate:not(:disabled):hover {
+ color:var(--draft-ink)!important;
+}
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions #compose-ai-undo {
+ margin:0; align-self:auto;
+}
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions #compose-ai-undo::before {
+ content:""; width:12px; height:12px; flex:none;
+ background:currentColor;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 4.2 2.5 7.2l3 3'/%3E%3Cpath d='M3 7.2h6.4a3.6 3.6 0 1 1 0 7.2H7.2'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 4.2 2.5 7.2l3 3'/%3E%3Cpath d='M3 7.2h6.4a3.6 3.6 0 1 1 0 7.2H7.2'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions button.compose-ai-apply:not(.is-applied) {
+ background:var(--control-accent,#32795c)!important; border-color:transparent!important; color:var(--control-on-accent,#fff)!important; font-weight:600; padding-inline:13px;
+}
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions button.compose-ai-apply:not(.is-applied):not(:disabled):hover {
+ filter:brightness(1.06);
+}
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions button.compose-ai-apply.is-applied {
+ background:color-mix(in srgb,var(--desk-accent) 11%,var(--draft-paper))!important;
+ border-color:color-mix(in srgb,var(--desk-accent) 24%,transparent)!important;
+ color:var(--desk-accent)!important;
+ font-weight:580; padding-inline:12px; opacity:1!important; cursor:default!important;
+}
+html[data-theme] body #compose-ai-panel .compose-ai-preview-actions button.compose-ai-apply.is-applied::before {
+ content:""; width:12px; height:12px; flex:none;
+ background:currentColor;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 8.5 6.4 11.6 12.8 4.6'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 8.5 6.4 11.6 12.8 4.6'/%3E%3C/svg%3E") center/contain no-repeat;
+}
 
 #compose-ai-panel .compose-ai-preview-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:start; }
 #compose-ai-panel .compose-ai-preview-head>span { grid-column:1/-1; margin:0; }
@@ -15682,6 +15743,7 @@ html.windows-performance #assistant-panel .secretary-tab-indicator { transition:
  #assistant-panel .secretary-tab-indicator { transition:none!important; }
 }
 #assistant-panel .assistant-messages { padding:20px 22px 28px; }
+#assistant-panel #assistant-messages:has(.assistant-message.is-streaming) { overflow-anchor:none; }
 #assistant-panel .assistant-messages:focus-visible { outline:2px solid var(--desk-accent); outline-offset:-3px; }
 .assistant-scroll-actions { position:relative; flex:0 0 0; z-index:4; }
 #assistant-panel .assistant-scroll-actions:has(#assistant-jump-latest:not([hidden])) { flex-basis:50px; }
@@ -17573,8 +17635,8 @@ html[data-theme] body #assistant-panel .assistant-reply-sheet-actions button[dat
 
 /* Soft context chip reveal and calm single-line step progression cross-fade. */
 @keyframes mailaiStreamBlockIn {
- from { opacity:.35; transform:translateY(3px); }
- to { opacity:1; transform:translateY(0); }
+ from { opacity:.45; }
+ to { opacity:1; }
 }
 @keyframes mailaiStepSwap {
  from { opacity:.38; transform:translateY(2px); }
@@ -22016,10 +22078,10 @@ html[data-theme][data-reward-theme] body :is(.mail-account-tag,.nav-item .count,
   background:var(--reward-selected)!important; color:var(--reward-accent)!important; border-color:var(--reward-line)!important;
 }
 html[data-theme][data-reward-theme]:is(.integrated-workspace,.desktop-native-window,html) body .topbar #btn-compose,
-html[data-theme][data-reward-theme] body :is(#btn-compose,#btn-compose:hover,#btn-send-mail,#assistant-send,.primary-action,.nav-compose,.contact-editor-card .primary-action,.contact-picker-footer .primary-action,.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply,.productivity-resume-compose,.follow-board [data-follow=chase],.follow-card [data-action-confirm],.assistant-head .case-badge) {
+html[data-theme][data-reward-theme] body :is(#btn-compose,#btn-compose:hover,#btn-send-mail,#assistant-send,.primary-action,.nav-compose,.contact-editor-card .primary-action,.contact-picker-footer .primary-action,.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply:not(.is-applied),.productivity-resume-compose,.follow-board [data-follow=chase],.follow-card [data-action-confirm],.assistant-head .case-badge) {
   background:var(--reward-accent)!important; color:var(--reward-on-accent)!important; border-color:var(--reward-accent)!important; box-shadow:none!important;
 }
-html[data-theme][data-reward-theme] body :is(.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply):hover:not(:disabled) {
+html[data-theme][data-reward-theme] body :is(.compose-ai-generate,.compose-ai-preview-actions .compose-ai-apply:not(.is-applied)):hover:not(:disabled) {
   background:color-mix(in srgb,var(--reward-accent) 92%,var(--reward-on-accent))!important;
 }
 html[data-theme][data-reward-theme] body .recipient-book-button {

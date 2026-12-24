@@ -403,13 +403,24 @@
   const output=document.getElementById('compose-ai-output');
   output.addEventListener('click',e=>{
     const b=e.target.closest('[data-ai-fill]');if(!b||b.disabled||!composeAiSuggestion||document.getElementById('compose-ai-panel').classList.contains('is-thinking'))return;
-    applyComposeAiSuggestion(b.dataset.aiFill);mailaiBindUI(b, "textContent", () => (b.dataset.aiFill==='subject'?mailaiText('已填入主题'):mailaiText('已替换正文')));
+    applyComposeAiSuggestion(b.dataset.aiFill);
   });
+  let syncingPreviewButtons = false;
   const updatePreviewButtons=()=>{
-    const busy=document.getElementById('compose-ai-panel').classList.contains('is-thinking');
-    output.querySelectorAll('[data-ai-fill]').forEach(b=>b.disabled=busy||!composeAiSuggestion);
+    if (syncingPreviewButtons) return;
+    syncingPreviewButtons = true;
+    try {
+      if (typeof window.syncComposeAiApplyControls === 'function') {
+        window.syncComposeAiApplyControls();
+        return;
+      }
+      const busy=document.getElementById('compose-ai-panel').classList.contains('is-thinking');
+      output.querySelectorAll('[data-ai-fill]').forEach(b=>b.disabled=busy||!composeAiSuggestion);
+    } finally {
+      syncingPreviewButtons = false;
+    }
   };
-  new MutationObserver(updatePreviewButtons).observe(output,{childList:true,subtree:true});
+  new MutationObserver(updatePreviewButtons).observe(output,{childList:true});
   new MutationObserver(updatePreviewButtons).observe(document.getElementById('compose-ai-panel'),{attributes:true,attributeFilter:['class']});
 
   function formatReleaseNotesText(value) {
@@ -730,7 +741,10 @@
       raf = 0;
       if (!node.isConnected) return;
       const top = node.scrollTop > 4 ? '1' : '';
-      const bottom = node.scrollHeight - node.clientHeight - node.scrollTop > 6 ? '1' : '';
+      const suppressBottom = node.id === 'assistant-messages' &&
+        Boolean(node.querySelector('.assistant-message.is-streaming')) &&
+        window.mailaiAssistantScroll?.isFollowing?.() !== false;
+      const bottom = !suppressBottom && node.scrollHeight - node.clientHeight - node.scrollTop > 6 ? '1' : '';
       if (top) { if (node.dataset.scrollTop !== '1') node.dataset.scrollTop = '1'; }
       else if ('scrollTop' in node.dataset) delete node.dataset.scrollTop;
       if (bottom) { if (node.dataset.scrollBottom !== '1') node.dataset.scrollBottom = '1'; }
@@ -749,6 +763,120 @@
   for (const selector of ['#email-list', '#assistant-messages', '.reading-pane', '#todo-list']) {
     bindScrollEdges(document.querySelector(selector));
   }
+
+  const ct = key => mailaiT(key) || (typeof MAILAI_UI_COPY === 'object' ? MAILAI_UI_COPY[key]?.[currentI18nLanguage() === 'en' ? 1 : 0] : '') || key;
+  function normalizeComposeCompareText(value) {
+    return String(value || '').replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function syncComposeAiApplyControls(values = composeAiAvailability()) {
+    const panel = document.getElementById('compose-ai-panel');
+    if (!panel) return;
+    const setLabel = (el, key, fn) => {
+      if (!el || el.dataset.aiLabelKey === key) return;
+      el.dataset.aiLabelKey = key;
+      mailaiBindUI(el, "textContent", fn);
+    };
+    const mode = composeContext.mode;
+    const scene = ['reply','reply_all'].includes(mode) ? mailaiText('回复') : (mode === 'forward' ? mailaiText('转发说明') : mailaiText('正文'));
+    const sceneKey = ['reply','reply_all'].includes(mode) ? 'reply' : (mode === 'forward' ? 'forward' : 'body');
+    const busy = panel.classList.contains('is-thinking') || !composeAiSuggestion;
+    const suggestion = typeof composeAiSuggestion === 'string' ? {body:composeAiSuggestion} : (composeAiSuggestion || {});
+    const suggestedSubject = String(suggestion.subject || '').trim();
+    const currentSubject = String(values?.subject ?? document.getElementById('compose-subject')?.value ?? '').trim();
+    const subjectBtn = document.querySelector('#compose-ai-output [data-ai-fill="subject"]');
+    if (subjectBtn) {
+      const subjectSynced = !busy && Boolean(suggestedSubject) && currentSubject === suggestedSubject;
+      const nextDisabled = busy || !suggestedSubject || subjectSynced;
+      const nextState = busy ? 'busy' : (subjectSynced ? 'synced' : 'apply');
+      if (subjectBtn.disabled !== nextDisabled) subjectBtn.disabled = nextDisabled;
+      if (subjectBtn.dataset.aiState !== nextState) subjectBtn.dataset.aiState = nextState;
+      const subjectKey = subjectSynced ? 'synced' : (currentSubject ? 'use' : 'fill');
+      setLabel(subjectBtn, subjectKey, () => (
+        subjectSynced
+          ? ct('copilot.subjectSynced')
+          : (currentSubject ? ct('copilot.useSubject') : ct('copilot.fillSubject'))
+      ));
+    }
+    const currentBody = normalizeComposeCompareText(values?.body ?? composeMessageText());
+    const suggestedBody = normalizeComposeCompareText(suggestion.body || '');
+    const bodyApplied = !busy && Boolean(suggestedBody) && currentBody === suggestedBody;
+    const undoBtn = document.getElementById('compose-ai-undo');
+    const edit = draftSession?.aiUndo;
+    const nowSnapshot = edit ? composeAiEditSnapshot() : null;
+    const canUndo = Boolean(edit && !draftSession.canceled && !draftSession.busy &&
+      !edit.fields.some(key => nowSnapshot[key] !== edit.after[key]));
+    if (undoBtn) {
+      undoBtn.classList.toggle('hidden', !canUndo);
+      if (undoBtn.disabled !== busy) undoBtn.disabled = busy;
+      setLabel(undoBtn, 'undo', () => ct('copilot.undoFill'));
+    }
+    const appendBtn = document.getElementById('btn-ai-append');
+    if (appendBtn) {
+      setLabel(appendBtn, `append:${sceneKey}`, () => (mailaiTemplate`追加到${scene}`));
+      appendBtn.classList.toggle('hidden', !currentBody || bodyApplied);
+      if (appendBtn.disabled !== busy) appendBtn.disabled = busy;
+    }
+    const replaceBtn = document.getElementById('btn-ai-replace');
+    if (replaceBtn) {
+      replaceBtn.classList.toggle('is-applied', bodyApplied);
+      const nextState = busy ? 'busy' : (bodyApplied ? 'applied' : (currentBody ? 'different' : 'empty'));
+      if (replaceBtn.dataset.aiState !== nextState) replaceBtn.dataset.aiState = nextState;
+      const nextDisabled = busy || bodyApplied;
+      if (replaceBtn.disabled !== nextDisabled) replaceBtn.disabled = nextDisabled;
+      const replaceKey = `${bodyApplied ? 'applied' : (currentBody ? 'replace' : 'fill')}:${sceneKey}`;
+      setLabel(replaceBtn, replaceKey, () => {
+        if (bodyApplied) {
+          return sceneKey === 'reply'
+            ? ct('copilot.appliedReply')
+            : (sceneKey === 'forward' ? ct('copilot.appliedForward') : ct('copilot.appliedBody'));
+        }
+        return `${currentBody ? mailaiText('替换') : mailaiText('填入')}${scene}`;
+      });
+    }
+    const statusEl = document.getElementById('compose-ai-status');
+    if (panel.classList.contains('has-result') && !busy) {
+      setLabel(statusEl, bodyApplied ? 'status:applied' : 'status:ready', () => (
+        bodyApplied
+          ? ct('copilot.appliedHint')
+          : mailaiText('先核对内容，再用底部按钮填入邮件。')
+      ));
+    } else if (statusEl) {
+      delete statusEl.dataset.aiLabelKey;
+    }
+  }
+  window.normalizeComposeCompareText = normalizeComposeCompareText;
+  window.syncComposeAiApplyControls = syncComposeAiApplyControls;
+  window.composeAiEditSnapshot = () => ({
+    subject: document.getElementById('compose-subject').value,
+    body: composeMessageElement().innerHTML,
+    signature: document.getElementById('compose-signature-content').innerHTML,
+    signatureId: currentSignatureId,
+  });
+  window.rememberComposeAiEdit = (before, fields, label) => {
+    const after = window.composeAiEditSnapshot();
+    fields = fields.filter(key => before[key] !== after[key]);
+    if (!fields.length) return;
+    draftSession.aiUndo = {before, after, fields, writingSample: draftSession.writingSample};
+    const button = document.getElementById('compose-ai-undo');
+    mailaiBindUI(button, 'textContent', () => ct('copilot.undoFill'));
+    button.classList.remove('hidden');
+  };
+  window.undoComposeAiEdit = () => {
+    finishComposeAiTyping();
+    const edit = draftSession.aiUndo;
+    if (!edit || draftSession.canceled || draftSession.busy) return;
+    const now = window.composeAiEditSnapshot();
+    if (edit.fields.some(key => now[key] !== edit.after[key]))
+      return toast(mailaiText('这部分内容已有新的修改，为保留你的编辑，不能撤销上次 AI 填入'), 'warn');
+    if (edit.fields.includes('subject')) document.getElementById('compose-subject').value = edit.before.subject;
+    if (edit.fields.includes('body')) composeMessageElement().innerHTML = edit.before.body;
+    if (edit.fields.includes('signature')) renderComposeSignature(edit.before.signatureId, edit.before.signature);
+    draftSession.writingSample = edit.writingSample;
+    draftSession.aiUndo = null;
+    document.getElementById('compose-ai-undo').classList.add('hidden');
+    clearComposePreflight(); queueDraftSave(); refreshComposeAiContext();
+    toast(mailaiText('已撤销上次 AI 修改'), 'success');
+  };
 })();
 
 function showPostUpdateWhatsNew(outcome) {
