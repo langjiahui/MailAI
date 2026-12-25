@@ -96,7 +96,6 @@
   };
   window.refreshSecretaryAccount = () => {
     window.mailaiRuns?.render();
-    resetNavScroll();
     window.mailaiRefreshHarnessHud?.(true);
     window.mailaiCases?.updateBadge?.();
     window.mailaiWatches?.reset();
