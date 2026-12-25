@@ -95,7 +95,9 @@ html[data-theme] body #compose-ai-panel .work-compose :is(button,input):focus-vi
 #assistant-panel .assistant-conversation-guide .assistant-context-hud{grid-column:1/-1;margin:0;justify-content:flex-start}
 #assistant-panel .assistant-conversation-guide .assistant-quick{grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box}
 #assistant-panel .assistant-conversation-guide .assistant-quick button{text-align:left;justify-content:flex-start;line-height:1.6}
-html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation-guide .organize-hint{grid-column:1/-1;order:0;width:100%;max-width:100%;margin:0;border-radius:14px;transform-origin:center top}
+html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation-guide .organize-hint{grid-column:1/-1;order:4;width:100%;max-width:100%;margin:4px 0 0;padding:11px 14px;border:1px solid color-mix(in srgb,var(--desk-line) 78%,transparent)!important;border-radius:12px;background:var(--desk-muted-surface)!important;box-shadow:none!important;transform-origin:center top;animation:planExpand .2s ease-out both}
+html[data-theme="dark"] body #assistant-panel .assistant-welcome.assistant-conversation-guide .organize-hint{background:color-mix(in srgb,var(--desk-ink) 4%,var(--desk-surface))!important;border-color:color-mix(in srgb,var(--desk-ink) 10%,transparent)!important}
+html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation-guide .organize-hint button:not([data-org="suggest"]):not([data-desk="dashboard"]):not(.assistant-hint-quiet){background:var(--desk-surface)!important}
 html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation-guide .organize-hint::before,
 html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation-guide .organize-hint::after{display:none}
 

@@ -5755,8 +5755,6 @@ html[data-theme] body #assistant-panel .assistant-answer .assistant-callout-labe
 html[data-theme] body #assistant-panel .assistant-answer .assistant-callout.is-conclusion .assistant-callout-label {display:none}
 #assistant-panel .assistant-answer .assistant-callout p {font-size:inherit;line-height:1.75}
 #assistant-panel #assistant-quick .assistant-quick-cap {display:none!important}
-#assistant-panel .assistant-welcome .desk-hint {border:0;border-top:1px solid var(--tool-line);border-radius:0;background:none;text-align:left;padding:9px 0}
-#assistant-panel .assistant-welcome .desk-hint button {background:transparent;color:var(--desk-accent);border:0;cursor:pointer;font-size:13px}
 #assistant-panel .tool-launch {cursor:pointer;display:inline-flex;gap:9px;align-items:center;padding:6px 0;margin:6px 0;border:0;background:transparent;color:var(--desk-accent,#167465);font:inherit;font-weight:600}
 #assistant-panel .tool-launch::after {content:'↗'}
 #assistant-panel .tool-launch:hover {text-decoration:underline;text-underline-offset:4px}

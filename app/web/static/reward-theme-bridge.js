@@ -86,7 +86,9 @@
           // subsequent longhands at the same specificity so icons do not tile.
           if (!/^(?:--|color$|background(?:-color|-image|-repeat|-position(?:-x|-y)?|-size|-attachment|-origin|-clip)?$|border(?:-(?:top|right|bottom|left))?(?:-color)?$|outline(?:-color)?$|box-shadow$|text-shadow$|fill$|stroke$|caret-color$|accent-color$|text-decoration-color$)/.test(property)) continue;
           if (/^--.*(?:success|danger|warn)/.test(property)) continue;
-          const value=rule.style.getPropertyValue(property),mapped=translate(value,property,onAccent);
+          const value=rule.style.getPropertyValue(property);
+          if (!value || (value==='initial' && /^border(?:-(?:top|right|bottom|left))?-color$/.test(property))) continue;
+          const mapped=translate(value,property,onAccent);
           // Keep later transparent/currentColor resets in the same cascade as
           // mapped rules; otherwise an earlier fixed background can reappear.
           if (value!==mapped || !property.startsWith('--')) declarations+=`${property}:${mapped}!important;`;

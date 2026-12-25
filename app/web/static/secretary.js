@@ -12,50 +12,7 @@
   };
   const tabNav = panel.querySelector('.secretary-tabs');
   const tabIndicator = tabNav?.querySelector('.secretary-tab-indicator');
-  let navHidden = false, lastScrollEl = null, lastScrollTop = 0, scrollDeltaAcc = 0;
-  function setNavHidden(hidden) {
-    if (navHidden === hidden) return;
-    navHidden = hidden;
-    scrollDeltaAcc = 0;
-    panel.classList.toggle('is-nav-hidden', hidden);
-    if (!hidden) requestAnimationFrame(() => syncTabIndicator(true));
-  }
-  function resetNavScroll() {
-    lastScrollEl = null; lastScrollTop = 0; scrollDeltaAcc = 0;
-    setNavHidden(false);
-  }
-  panel.addEventListener('mailai-case-reveal', resetNavScroll);
-  panel.addEventListener('scroll', event => {
-    // Compact panels and wide single-row headers keep navigation permanently reachable.
-    if(panel.clientWidth<440||panel.classList.contains('is-wide-head'))return resetNavScroll();
-    if(event.target.closest?.('.case-center,.assistant-large-table,.assistant-table-wrap'))return;
-    const el = event.target;
-    if (!(el instanceof HTMLElement)) return;
-    if (el.closest('#assistant-history-panel') || el.closest('.assistant-composer') || el.closest('.assistant-navigation')) return;
-    // Replacing a long skill detail with a short list can leave the tabs hidden.
-    // Following a streamed answer can scroll by several screens without a user gesture.
-    if (el.id === 'assistant-messages' && el.scrollHeight-el.clientHeight-el.scrollTop<=16) return resetNavScroll();
-    if (el.closest('.tool-sheet'))return;
-    if (el.id === 'skill-library' && el.scrollTop <= 16) return resetNavScroll();
-    if (el.scrollHeight - el.clientHeight < 80) return;
-    const top = el.scrollTop;
-    if (el !== lastScrollEl) {
-      lastScrollEl = el; lastScrollTop = top; scrollDeltaAcc = 0;
-      return;
-    }
-    const delta = top - lastScrollTop;
-    lastScrollTop = top;
-    if (Math.abs(delta) < 0.5) return;
-    if (top <= 16) {
-      setNavHidden(false);
-      return;
-    }
-    if ((delta > 0 && scrollDeltaAcc < 0) || (delta < 0 && scrollDeltaAcc > 0)) scrollDeltaAcc = 0;
-    scrollDeltaAcc += delta;
-    if (!navHidden && top > 48 && scrollDeltaAcc >= 24) setNavHidden(true);
-    else if (navHidden && scrollDeltaAcc <= -14) setNavHidden(false);
-  }, {capture: true, passive: true});
-  tabNav?.addEventListener('focusin', () => setNavHidden(false));
+  panel.classList.remove('is-nav-hidden');
   function syncTabIndicator(instant = false) {
     if (!tabNav || !tabIndicator) return;
     const active = tabNav.querySelector('[data-secretary-view][aria-pressed="true"]');
@@ -80,17 +37,14 @@
   }
   if (tabNav) {
     new ResizeObserver(() => {
-      if(panel.clientWidth<440)resetNavScroll();
       requestAnimationFrame(() => syncTabIndicator(true));
     }).observe(tabNav);
     document.addEventListener('mailai:language-changed', () => requestAnimationFrame(() => syncTabIndicator(true)));
     new MutationObserver(() => {
-      if (panel.classList.contains('hidden')) resetNavScroll();
-      else requestAnimationFrame(() => syncTabIndicator(true));
+      if (!panel.classList.contains('hidden')) requestAnimationFrame(() => syncTabIndicator(true));
     }).observe(panel, {attributes: true, attributeFilter: ['class']});
   }
   function setView(next, destination) {
-    resetNavScroll();
     const changed = view !== next;
     if (view === 'skills' && next !== view) window.mailaiSkills?.reset();
     if (view === 'tasks' && next !== view) window.mailaiWatches?.resetPanel?.();
