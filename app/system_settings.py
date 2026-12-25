@@ -62,12 +62,13 @@ def _save_account_password(account_id, password):
 @contextmanager
 def _sqlite_connection(path: str):
     """Transactional SQLite connection that is always closed on Windows too."""
-    connection = sqlite3.connect(path)
-    # Search-index triggers call this local function on email writes, including
-    # staged backup restores that intentionally bypass db.conn().
-    from .mail_search import register
-    register(connection)
+    connection = sqlite3.connect(path, timeout=15)
     try:
+        connection.execute("PRAGMA busy_timeout=15000")
+        # Search-index triggers call this local function on email writes, including
+        # staged backup restores that intentionally bypass db.conn().
+        from .mail_search import register
+        register(connection)
         yield connection
         connection.commit()
     except BaseException:

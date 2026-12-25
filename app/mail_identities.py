@@ -23,6 +23,7 @@ def initialize(c):
     c.execute('INSERT OR IGNORE INTO mail_identity_revision VALUES(1,0)')
     c.execute("CREATE TABLE IF NOT EXISTS mail_identity_cache(email_id INTEGER PRIMARY KEY,fingerprint TEXT NOT NULL,sender_name TEXT NOT NULL,recipient_names TEXT NOT NULL)")
     c.execute("CREATE INDEX IF NOT EXISTS idx_mail_identity_pending ON emails(id) WHERE remote_missing=0 AND coalesce(raw_path,'')<>''")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_mail_identity_recipient_headers ON emails(id) WHERE remote_missing=0 AND (trim(coalesce(raw_path,''))<>'' OR trim(coalesce(recipient_names,'')) NOT IN ('','{}','[]'))")
     for action in ('INSERT', 'DELETE', 'UPDATE OF ' + ','.join(FIELDS)):
         suffix = action.split()[0].lower()
         deleted = 'OLD' if suffix == 'delete' else 'NEW'

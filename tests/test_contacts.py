@@ -49,6 +49,22 @@ def main():
         db.hide_contact("alice@example.com")
         assert not db.search_contacts("alice@example.com")
         assert db.contact_history(["alice@example.com"])["alice@example.com"] == 2
+
+        # Cache isolation & restore invalidation: caller mutations must not
+        # pollute cached rollups, and init_db() drops per-DB caches.
+        sample = db.search_contacts("changed@example.com")[0]
+        sample["count"] = 999999
+        sample["name"] = "corrupted"
+        fresh = db.search_contacts("changed@example.com")[0]
+        assert fresh["count"] == 2 and fresh["name"] == "新姓名"
+        from app import system_settings
+        from app.db import contacts as contacts_mod
+        with system_settings._sqlite_connection(config.DB_PATH) as conn:
+            assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 15000
+        db.init_db()
+        target = os.path.realpath(config.DB_PATH)
+        assert not any(os.path.realpath(k[0]) == target for k in contacts_mod._recipient_header_name_cache)
+        assert not any(os.path.realpath(k[0]) == target for k in contacts_mod._contact_history_rollup_cache)
     print("✅ 通讯录历史学习、收藏、覆盖与隐藏测试通过")
 
 
