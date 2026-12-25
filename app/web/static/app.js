@@ -6631,7 +6631,7 @@ function autoSizeRichEmailFrame(frame) {
     cancelAnimationFrame(preparation);
     cancelAnimationFrame(queued);
     frame._contentResizeObserver?.disconnect();
-    listeners.forEach(([node, event, callback]) => node.removeEventListener(event, callback));
+    listeners.forEach(([node, event, callback, capture]) => node.removeEventListener(event, callback, capture));
     frame._stationeryButton?.remove();
     frame._stationeryButton = null;
     richEmailFrames.delete(frame);
@@ -6689,12 +6689,12 @@ function autoSizeRichEmailFrame(frame) {
         openSafeMailLink(url).catch(error => toast(mailaiText('链接打开失败：') + (mailaiSystemMessage(error?.message) || error), 'error'));
       };
       doc.addEventListener('click', openMailLink, true);
-      listeners.push([doc, 'click', openMailLink]);
+      listeners.push([doc, 'click', openMailLink, true]);
       const blockMailForm = event => { event.preventDefault(); toast(mailaiText('请使用邮件中的网页链接，表单不能在邮件正文内提交'), 'warn'); };
       doc.addEventListener('submit', blockMailForm, true);
-      listeners.push([doc, 'submit', blockMailForm]);
+      listeners.push([doc, 'submit', blockMailForm, true]);
       doc.addEventListener('toggle', resize, true);
-      listeners.push([doc, 'toggle', resize]);
+      listeners.push([doc, 'toggle', resize, true]);
       doc.addEventListener('mailai-history-toggle', resize);
       listeners.push([doc, 'mailai-history-toggle', resize]);
       installRichEmailImageCopy(doc, listeners);

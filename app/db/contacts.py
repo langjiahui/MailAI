@@ -1,5 +1,6 @@
 """通讯录：个人联系人、往来历史学习、显示名解析与分组。"""
 import json
+import threading
 from datetime import datetime
 from email.utils import getaddresses
 
@@ -9,6 +10,29 @@ from .core import conn, _columns_of
 
 
 _recipient_header_name_cache: dict[tuple, dict[str, str]] = {}
+_contact_history_rollup_cache: dict[tuple, tuple[dict[str, dict], dict[str, int]]] = {}
+_cache_guard = threading.Lock()
+_db_cache_locks: dict[str, threading.RLock] = {}
+
+
+def _cache_lock_for(database_path: str) -> threading.RLock:
+    with _cache_guard:
+        lock = _db_cache_locks.get(database_path)
+        if lock is None:
+            lock = threading.RLock()
+            _db_cache_locks[database_path] = lock
+        return lock
+
+
+def clear_caches_for_db(database_path: str):
+    """Drop revision-scoped in-memory caches for a restored/reinitialized DB."""
+    import os
+    target = os.path.realpath(database_path)
+    with _cache_guard:
+        for cache in (_recipient_header_name_cache, _contact_history_rollup_cache):
+            for key in list(cache):
+                if os.path.realpath(key[0]) == target:
+                    cache.pop(key, None)
 
 
 def _contact_name_is_placeholder(name: str, address: str) -> bool:
@@ -29,6 +53,19 @@ def _recipient_header_display_names(c, *, allow_raw=True) -> dict[str, str]:
     cached = _recipient_header_name_cache.get(key)
     if cached is not None:
         return cached
+    with _cache_lock_for(database_path):
+        cached = _recipient_header_name_cache.get(key)
+        if cached is not None:
+            return cached
+        names = _scan_recipient_header_display_names(c, modern=modern, allow_raw=allow_raw)
+        with _cache_guard:
+            _recipient_header_name_cache[key] = names
+            while len(_recipient_header_name_cache) > 8:
+                _recipient_header_name_cache.pop(next(iter(_recipient_header_name_cache)))
+        return names
+
+
+def _scan_recipient_header_display_names(c, *, modern: bool, allow_raw: bool) -> dict[str, str]:
     names: dict[str, str] = {}
     from ..parser import recipient_names_from_raw_path
     names_column = "recipient_names" if "recipient_names" in _columns_of(c, "emails") else "'' AS recipient_names"
@@ -68,9 +105,6 @@ def _recipient_header_display_names(c, *, allow_raw=True) -> dict[str, str]:
             if address not in names or (any('\u3400' <= char <= '\u9fff' for char in name)
                                         and not any('\u3400' <= char <= '\u9fff' for char in names[address])):
                 names[address] = name[:160]
-    _recipient_header_name_cache[key] = names
-    while len(_recipient_header_name_cache) > 8:
-        _recipient_header_name_cache.pop(next(iter(_recipient_header_name_cache)))
     return names
 
 
@@ -113,11 +147,15 @@ def contact_display_names(addresses, *, connection=None, allow_raw=True) -> dict
             marks = ",".join("?" for _ in batch)
             source = 'emails e LEFT JOIN mail_identity_cache i ON i.email_id=e.id' if modern else 'emails e'
             name = 'CASE WHEN i.email_id IS NULL THEN e.from_name ELSE i.sender_name END' if modern else 'e.from_name'
+            raw_col = "COALESCE(NULLIF(e.raw_path,''), MAX(e.raw_path))" if allow_raw else "''"
             rows = c.execute(
-                f"SELECT lower(from_addr) AS email,{name} AS from_name,raw_path,date,e.id FROM {source} "
-                f"WHERE remote_missing=0 AND lower(from_addr) IN ({marks}) "
-                "AND trim(coalesce(from_name,''))<>'' "
-                "ORDER BY datetime(COALESCE(NULLIF(date,''),created_at)) DESC,e.id DESC",
+                f"SELECT lower(e.from_addr) AS email,{name} AS from_name,{raw_col} AS raw_path,"
+                "MAX(COALESCE(datetime(COALESCE(NULLIF(e.date,''),e.created_at)),'')) AS latest_dt,"
+                f"MAX(e.id) AS latest_id FROM {source} "
+                f"WHERE e.remote_missing=0 AND lower(e.from_addr) IN ({marks}) "
+                "AND trim(coalesce(e.from_name,''))<>'' "
+                f"GROUP BY lower(e.from_addr),{name} "
+                "ORDER BY latest_dt DESC,latest_id DESC",
                 batch,
             ).fetchall()
             for row in rows:
@@ -150,11 +188,23 @@ def contact_display_names(addresses, *, connection=None, allow_raw=True) -> dict
     return result
 
 
-def search_contacts(query: str = "", limit: int = 20, favorites_only: bool = False, group_name: str = "", offset: int = 0, department: str = "", *, tags=(), tag_mode='any', company='', _all=False):
-    """合并个人通讯录和邮件往来历史；个人名称、收藏与隐藏状态优先。"""
-    query = (query or "").strip().lower()
-    contacts: dict[str, dict] = {}
-    with conn() as c:
+def _history_contacts_rollup(c) -> tuple[dict[str, dict], dict[str, int]]:
+    """Revision-scoped aggregation of mail/sent history to avoid rescanning all rows."""
+    database_path = next((row[2] for row in c.execute("PRAGMA database_list") if row[1] == "main"), config.DB_PATH)
+    has_changes = bool(c.execute("SELECT 1 FROM sqlite_master WHERE name='mail_list_changes'").fetchone())
+    change_seq = c.execute("SELECT COALESCE(MAX(seq),0) FROM mail_list_changes").fetchone()[0] if has_changes else 0
+    seq_val = c.execute("SELECT value FROM mailbox_sequence WHERE id=1").fetchone()[0]
+    email_sig = tuple(c.execute("SELECT COUNT(*),COALESCE(MAX(id),0) FROM emails").fetchone())
+    sent_sig = tuple(c.execute("SELECT COUNT(*),COALESCE(MAX(id),0) FROM sent_messages WHERE status IN ('sent','accepted')").fetchone())
+    my_user = (config.IMAP_USER or "").strip().lower()
+    key = (database_path, change_seq, seq_val, email_sig, sent_sig, my_user)
+    cached = _contact_history_rollup_cache.get(key)
+    if cached is not None:
+        return cached
+    with _cache_lock_for(database_path):
+        cached = _contact_history_rollup_cache.get(key)
+        if cached is not None:
+            return cached
         rows = c.execute(
             "SELECT from_addr,from_name,to_addr,date,created_at,status,remote_missing FROM emails "
             "WHERE coalesce(from_addr,'')<>'' OR coalesce(to_addr,'')<>''"
@@ -163,6 +213,52 @@ def search_contacts(query: str = "", limit: int = 20, favorites_only: bool = Fal
             "SELECT to_addr,cc_addr,bcc_addr,COALESCE(sent_at,created_at) AS contact_date "
             "FROM sent_messages WHERE status IN ('sent','accepted')"
         ).fetchall()
+        contacts: dict[str, dict] = {}
+
+        def remember(address: str, name: str = "", contact_date: str = ""):
+            address = (address or "").strip().lower()
+            if not address or "@" not in address or address == my_user:
+                return
+            item = contacts.setdefault(address, {
+                "id": None, "email": address, "name": "", "company": "", "note": "",
+                "favorite": False, "manual": False, "count": 0, "last_contact": "",
+            })
+            item["count"] += 1
+            name = decode_header_text(name)
+            if name and not damaged_display_name(name) and not item["name"] and not _contact_name_is_placeholder(name, address):
+                item["name"] = name.strip(' "')
+            if contact_date and contact_date > item["last_contact"]:
+                item["last_contact"] = contact_date
+
+        correspondence_counts: dict[str, int] = {}
+        for row in rows:
+            if not row["remote_missing"] and row["status"] != "trash":
+                addresses = {address.strip().casefold() for _, address in getaddresses([row["to_addr"] or ""])}
+                addresses.add(str(row["from_addr"] or "").strip().casefold())
+                for address in addresses:
+                    correspondence_counts[address] = correspondence_counts.get(address, 0) + 1
+            contact_date = row["date"] or row["created_at"] or ""
+            remember(row["from_addr"], row["from_name"] or "", contact_date)
+            for name, address in getaddresses([row["to_addr"] or ""]):
+                remember(address, name, contact_date)
+        for row in sent_rows:
+            for field in ("to_addr", "cc_addr", "bcc_addr"):
+                for name, address in getaddresses([row[field] or ""]):
+                    remember(address, name, row["contact_date"] or "")
+        snapshot = (contacts, correspondence_counts)
+        with _cache_guard:
+            _contact_history_rollup_cache[key] = snapshot
+            while len(_contact_history_rollup_cache) > 8:
+                _contact_history_rollup_cache.pop(next(iter(_contact_history_rollup_cache)))
+        return snapshot
+
+
+def search_contacts(query: str = "", limit: int = 20, favorites_only: bool = False, group_name: str = "", offset: int = 0, department: str = "", *, tags=(), tag_mode='any', company='', _all=False):
+    """合并个人通讯录和邮件往来历史；个人名称、收藏与隐藏状态优先。"""
+    query = (query or "").strip().lower()
+    with conn() as c:
+        base_contacts, correspondence_counts = _history_contacts_rollup(c)
+        contacts = {addr: dict(item) for addr, item in base_contacts.items()}
         saved_rows = c.execute("SELECT * FROM contacts").fetchall()
         from ..contact_directory import profiles
         directory_profiles = profiles(c)
@@ -171,59 +267,28 @@ def search_contacts(query: str = "", limit: int = 20, favorites_only: bool = Fal
         from .. import recipient_profiles
         comm_profiles = recipient_profiles.saved_profiles(c)
 
-    def remember(address: str, name: str = "", contact_date: str = ""):
-        address = (address or "").strip().lower()
-        if not address or "@" not in address or address == (config.IMAP_USER or "").strip().lower():
-            return
-        item = contacts.setdefault(address, {
-            "id": None, "email": address, "name": "", "company": "", "note": "",
-            "favorite": False, "manual": False, "count": 0, "last_contact": "",
-        })
-        item["count"] += 1
-        name = decode_header_text(name)
-        if name and not damaged_display_name(name) and not item["name"] and not _contact_name_is_placeholder(name, address):
-            item["name"] = name.strip(' "')
-        if contact_date and contact_date > item["last_contact"]:
-            item["last_contact"] = contact_date
-
-    correspondence_counts = {}
-    for row in rows:
-        if not row["remote_missing"] and row["status"] != "trash":
-            addresses = {address.strip().casefold() for _, address in getaddresses([row["to_addr"] or ""])}
-            addresses.add(str(row["from_addr"] or "").strip().casefold())
-            for address in addresses:
-                correspondence_counts[address] = correspondence_counts.get(address, 0) + 1
-        contact_date = row["date"] or row["created_at"] or ""
-        remember(row["from_addr"], row["from_name"] or "", contact_date)
-        for name, address in getaddresses([row["to_addr"] or ""]):
-            remember(address, name, contact_date)
-    for row in sent_rows:
-        for field in ("to_addr", "cc_addr", "bcc_addr"):
-            for name, address in getaddresses([row[field] or ""]):
-                remember(address, name, row["contact_date"] or "")
-
-    hidden = set()
-    for row in saved_rows:
-        address = row["email"].strip().lower()
-        if row["hidden"]:
-            hidden.add(address)
-            continue
-        item = contacts.setdefault(address, {
-            "id": None, "email": address, "name": "", "company": "", "note": "",
-            "favorite": False, "manual": False, "count": 0, "last_contact": "",
-        })
-        item.update({
-            "id": row["id"],
-            "name": row["name"] or item["name"],
-            "company": row["company"] or "",
-            "note": row["note"] or "",
-            'group_name': row['group_name'] or '',
-            'profile': {k:v for k,v in directory_profiles.get(address,{}).items() if not k.startswith('_')},
-            'directory_source':directory_profiles.get(address,{}).get('_source',''),
-            "favorite": bool(row["favorite"]),
-            "manual": row["source"] == "manual",
-        })
-    learned_names = contact_display_names(contacts.keys(), connection=None)
+        hidden = set()
+        for row in saved_rows:
+            address = row["email"].strip().lower()
+            if row["hidden"]:
+                hidden.add(address)
+                continue
+            item = contacts.setdefault(address, {
+                "id": None, "email": address, "name": "", "company": "", "note": "",
+                "favorite": False, "manual": False, "count": 0, "last_contact": "",
+            })
+            item.update({
+                "id": row["id"],
+                "name": row["name"] or item["name"],
+                "company": row["company"] or "",
+                "note": row["note"] or "",
+                'group_name': row['group_name'] or '',
+                'profile': {k:v for k,v in directory_profiles.get(address,{}).items() if not k.startswith('_')},
+                'directory_source':directory_profiles.get(address,{}).get('_source',''),
+                "favorite": bool(row["favorite"]),
+                "manual": row["source"] == "manual",
+            })
+        learned_names = contact_display_names(contacts.keys(), connection=c)
     for address, item in contacts.items():
         if (not item["manual"] or not str(item["name"] or "").strip()) and address in learned_names:
             item["name"] = learned_names[address]["name"]

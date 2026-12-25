@@ -287,6 +287,34 @@ window.mailaiPrepareReadingMarkup = doc => {
       stripPrecedingDividers(cur);
     }
   }
+  const flattenQuoteAncestors = startNode => {
+    // Strip redundant client-authored nested quote border-left wrappers (e.g.
+    // Foxmail/Coremail chaining dozens of empty border-left divs around the
+    // outermost blockquote) so collapsed threads never render a vertical barcode.
+    for (let ancestor = startNode.parentElement; ancestor && ancestor !== doc.body && ancestor !== doc.documentElement; ancestor = ancestor.parentElement) {
+      if (ancestor.tagName !== 'DIV') continue;
+      const hasOtherContent = [...ancestor.childNodes].some(node => {
+        if (node.nodeType === 3) return Boolean(node.nodeValue.replace(/\u00a0/g, '').trim());
+        if (node.nodeType !== 1 || node === startNode || node.contains(startNode)) return false;
+        if (isEmptySpacer(node) || view.getComputedStyle(node).display === 'none') return false;
+        if (node.matches?.('img,table,iframe,video,audio,svg')) return true;
+        return Boolean(node.textContent.replace(/\u00a0/g, '').trim() || node.querySelector?.('img,table,iframe,video,audio,svg'));
+      });
+      if (hasOtherContent) break;
+      const aStyle = view.getComputedStyle(ancestor);
+      if (aStyle.borderLeftStyle !== 'none' && parseFloat(aStyle.borderLeftWidth) > 0) {
+        ancestor.style.setProperty('border-left', '0', 'important');
+        ancestor.style.setProperty('padding-left', '0', 'important');
+        ancestor.style.setProperty('margin-left', '0', 'important');
+      } else if (parseFloat(aStyle.paddingLeft) > 0) {
+        ancestor.style.setProperty('padding-left', '0', 'important');
+      }
+      if (parseFloat(aStyle.marginLeft) > 0) {
+        ancestor.style.setProperty('margin-left', '0', 'important');
+      }
+    }
+  };
+
   const attributionRe = /(?:写道\s*[:：]\s*$|wrote\s*:\s*$|原始邮件|Original\s+Message)/i;
   for (const bq of doc.querySelectorAll('blockquote')) {
     bq.removeAttribute('data-mailai-quote-sep');
@@ -305,6 +333,19 @@ window.mailaiPrepareReadingMarkup = doc => {
     const nestedHeaders = [...bq.querySelectorAll('[data-mailai-history-header]')];
     const hasNestedQuote = Boolean(bq.querySelector('blockquote'));
     if (!nestedHeaders.length && !hasNestedQuote && !attrNode) continue;
+
+    // Hide completely empty nested quote shells (e.g. 50+ empty reply divs/blockquotes
+    // with no text or media) and flatten their empty border-left wrappers.
+    const hasQuoteContent = Boolean(
+      bq.textContent.replace(/\u00a0/g, '').trim()
+      || bq.querySelector('img,table,iframe,video,audio,svg')
+      || attrNode
+    );
+    if (!hasQuoteContent) {
+      bq.style.setProperty('display', 'none', 'important');
+      flattenQuoteAncestors(bq);
+      continue;
+    }
 
     const msgCount = Math.max(1, nestedHeaders.length, 1 + bq.querySelectorAll('blockquote').length);
     const primaryHeader = nestedHeaders.find(h => h.closest('blockquote') === bq) || null;
@@ -407,11 +448,25 @@ window.mailaiPrepareReadingMarkup = doc => {
       attrNode.style.setProperty('display', 'none', 'important');
     }
     thread.append(bq);
+
+    flattenQuoteAncestors(thread);
+    // Also flatten inline border-left/padding-left wrappers inside nested quotes
+    // so expanding a 50-layer thread stays readable without hundreds of pixels of indent.
+    for (const inner of bq.querySelectorAll('div')) {
+      const iStyle = inner.style;
+      if (iStyle && (iStyle.borderLeft || iStyle.borderLeftWidth)) {
+        inner.style.setProperty('border-left', '0', 'important');
+        inner.style.setProperty('padding-left', '0', 'important');
+        inner.style.setProperty('margin-left', '0', 'important');
+      }
+    }
   }
 };
 
 window.MAILAI_READER_HISTORY_CSS = `
   [data-mailai-history-thread]{margin:22px 0 0;border:0;background:transparent}
+  [data-mailai-history-thread]:not([open])>:not(summary),
+  [data-mailai-history-header]:not([open])>:not(summary){display:none!important}
   [data-mailai-history-thread]>summary.mailai-thread-toggle{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 9px;min-width:0;max-width:100%;min-height:30px;padding:4px 8px 4px 2px;border:0;border-radius:7px;background:transparent;cursor:pointer;list-style:none;font-size:12.5px;line-height:1.45;color:var(--mailai-muted);user-select:none;transition:background-color 140ms ease,color 140ms ease}
   [data-mailai-history-thread]>summary.mailai-thread-toggle::-webkit-details-marker{display:none}
   [data-mailai-history-thread]>summary.mailai-thread-toggle:hover{background:color-mix(in srgb,var(--mailai-accent) 7%,transparent);color:var(--mailai-ink)}
