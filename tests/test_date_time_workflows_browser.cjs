@@ -76,8 +76,17 @@ const {chromium,webkit}=require('playwright');
       assert.equal((await searchResponse).status(),200,'Selected date range reaches the search API');
       assert.equal(await page.evaluate(()=>[...document.querySelectorAll('input[type="date"],input[type="datetime-local"],input[type="time"]')].filter(n=>!n.hidden && !n.classList.contains('hidden') && !n.classList.contains('datetime-source')).length),0,'Every user-facing date/time field is enhanced');
       await page.keyboard.press('Escape');await page.evaluate(()=>showSystemView('maintenance'));
-      await page.locator('#btn-create-backup').click();await page.locator('#backup-list [data-restore-backup]').first().waitFor();
-      await page.locator('#backup-list [data-restore-backup]').first().click();
+      // The second engine can already see the first engine's backup. Use the
+      // file created in this run, after its list refresh has finished.
+      const backupResponse=page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/api/system/backups');
+      await page.locator('#btn-create-backup').click();
+      const created=await backupResponse;
+      assert.equal(created.status(),200);
+      const {filename}=await created.json();
+      assert.ok(filename);
+      await page.locator('#btn-create-backup:enabled').waitFor();
+      await page.locator(`#backup-list [data-restore-backup="${filename}"]`).click();
+      assert.equal(await page.locator('#backup-restore-dialog[open]').getAttribute('data-filename'),filename);
       await pick('restore-start','2026-01-01');await pick('restore-end','2026-12-31');
       // Exercise recovery from one rejected lease, then run the real restore.
       const restorePath=/\/api\/system\/backups\/[^/]+\/restore\?/;

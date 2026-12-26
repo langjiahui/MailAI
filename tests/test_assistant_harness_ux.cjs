@@ -60,8 +60,8 @@ assert.ok(followups.length >= 2 && followups.length <= 3, 'Should extract 2-3 ac
 assert.ok(followups.some(f => f.label.includes('IAI 订阅推送自动归档')), 'Should capture quoted rule name');
 assert.ok(followups.some(f => f.label.includes('已读')), 'Should capture batch mark-read offer');
 
-// 3. Headroom auto-hide, split-view evidence, and Outcomes diff wiring
-assert.match(secretarySource, /is-nav-hidden/, 'Headroom scroll auto-hide must be wired in secretary.js');
+// 3. Persistent navigation tabs, split-view evidence, and Outcomes diff wiring
+assert.doesNotMatch(secretarySource, /toggle\('is-nav-hidden'/, 'Navigation tabs must stay persistently reachable without scroll auto-hide');
 assert.match(appSource, /goToAssistantEmail[\s\S]*mailaiSourceVisit\.open/, 'Evidence navigation must delegate to mailaiSourceVisit');
 assert.match(readingSource, /if\(!body\.matches\('\.assistant-visible'\)\)return revealEmailFromSource[\s\S]*body\.classList\.add\('source-reading'\)/, 'Desktop split-view evidence navigation must keep Xiaoyou open');
 assert.match(outcomeSource, /diff-added[\s\S]*diff-removed|diff-removed[\s\S]*diff-added/, 'Outcomes compare must render semantic added/removed diffs');

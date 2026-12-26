@@ -309,6 +309,52 @@ print(json.loads((root/"payload.json").read_text())["question"])
         with self.assertRaises(ValueError):
             script_runner.approve_and_run(card["id"])
 
+    def test_restart_receipts_and_changed_script_inputs(self):
+        from app import assistant_runs
+        from app.web.routes import assistant
+        from uuid import uuid4
+
+        item = install(fixture(input="selected"))
+        eid = db.upsert_email(dict(uid=52, subject="test", body_text="approved text", status="inbox"))
+        def start():
+            request = AssistantRequest(question="local fixture", run_id=uuid4().hex, skill_only=True,
+                                       skill_ref=dict(name=item["name"], digest=item["digest"]), email_ids=[eid])
+            reply = skill_chat.respond(request, streaming=True)
+            artifact = reply["artifacts"][0]
+            events = [json.loads(line) for line in skill_chat.stream(reply)]
+            self.assertEqual(events[-1]["message_id"], artifact["message_id"])
+            def status():
+                rows = [r for r in assistant_runs.listing() if r["key"] == request.run_id]
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["message_id"], artifact["message_id"])
+                return rows[0]["state"]
+            self.assertEqual(status(), "review")
+            return artifact["id"], status, reply["conversation_id"]
+
+        def restored(cid):
+            return assistant.api_assistant_conversation(cid)["messages"][-1]["artifacts"][0]
+        aid, state, cid = start()
+        with patch.object(script_runner, "run_script", return_value={"ok": True, "log": "private logs"}) as run:
+            script_runner.approve_and_run(aid)
+            self.assertEqual(state(), "done")
+            self.assertEqual(restored(cid)["approval_state"], "done")
+            self.assertNotIn("private logs", str(restored(cid)))
+            with self.assertRaises(ValueError):
+                script_runner.approve_and_run(aid)
+            run.assert_called_once()
+        aid, state, cid = start()
+        script_runner.deny_approval(aid)
+        self.assertEqual(state(), "cancelled")
+        self.assertEqual(restored(cid)["approval_state"], "denied")
+        aid, state, cid = start()
+        with db.conn() as c:
+            c.execute("UPDATE emails SET body_text='replaced' WHERE id=?", (eid,))
+        with patch.object(script_runner, "run_script", side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError, "来源或范围"):
+                script_runner.approve_and_run(aid)
+        self.assertEqual(state(), "failed")
+        self.assertEqual(restored(cid)["approval_state"], "failed")
+
     def test_script_followup_respects_exclusions(self):
         item = install(fixture(model="optional", input="selected"))
         cid = db.create_assistant_conversation("follow-up")

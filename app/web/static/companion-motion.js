@@ -8,8 +8,8 @@
   const neutral = [0,0,0,1,1];
   const pose = (x=0,y=0,r=0,sx=1,sy=1) => [x,y,r,sx,sy];
   const profiles = {
-    nature: {micro:['breathe','tilt'],gestures:['peek','stretch','step'],reactions:{}},
-    ranger: {micro:['nod','alert'],gestures:['survey','ready','swim'],
+    nature: {micro:['breathe','tilt'],gestures:['peek','stretch','step','preen','doze'],reactions:{}},
+    ranger: {micro:['nod','alert'],gestures:['survey','ready','swim','doze'],
       reactions:{peek:'survey',greet:'finWave',work:'rangerWork',happy:'bubbleJoy'}},
   };
   const style = svg => {
@@ -328,9 +328,11 @@
       [.63,{torso:pose(-.5,0,-1),'foot-right':pose(.4,-.3,1)}], [1,{}],
     ]},
     finDrift: {duration:2800,frames:[
-      [0,{}], [.17,{tail:pose(0,0,-7)}],
-      [.42,{tail:pose(0,0,6),figure:pose(-1.8,-.7,-1),'arm-left':pose(0,0,5)}],
-      [.68,{figure:pose(-2.5,-.9,-.5),tail:pose(0,0,-2),'arm-left':pose(0,0,-3)}], [1,{}],
+      [0,{}],[.14,{tail:pose(0,0,-7),head:pose(-.4,.3,-1)}],
+      [.31,{tail:pose(0,0,5),figure:pose(-.9,-.7,-1),'arm-left':pose(0,0,5)}],
+      [.5,{tail:pose(0,0,-5),figure:pose(-1.6,-1.35,-.4),head:pose(0,-.5,1),'arm-left':pose(0,0,-4)}],
+      [.68,{tail:pose(0,0,4),figure:pose(-1.3,-.8,1),'arm-left':pose(0,0,3)}],
+      [.86,{tail:pose(0,0,-2),figure:pose(-.45,-.25,.45)}],[1,{}],
     ]},
     perchHop: {duration:1700,frames:[
       [0,{}], [.18,{torso:pose(0,1),head:pose(.8,0,2)}],
@@ -344,11 +346,28 @@
       [0,{}], [.35,{head:pose(1.5,-1,8),torso:pose(0,0,3),wave:pose(0,0,-12)}],
       [.65,{head:pose(1.5,-1,8)}], [1,{}],
     ]},
-    work: {duration:1800,frames:[
-      [0,{}], [.18,{torso:pose(0,1,-2),head:pose(0,1,-5),wave:pose(0,0,-12)}],
-      [.38,{torso:pose(0,-.5,1),head:pose(0,-1,3),wave:pose(0,-1,-28),'arm-left':pose(0,0,6)}],
-      [.58,{torso:pose(0,1,-1),head:pose(0,1,-4),wave:pose(0,0,-13),'arm-left':pose(0,0,-4)}],
-      [.78,{torso:pose(0,-.5,1),head:pose(0,-1,2),wave:pose(0,-1,-24)}], [1,{}],
+    preen: {duration:2380,frames:[
+      [0,{}],[.16,{head:pose(-1,1,-4),torso:pose(0,0,-4),'arm-left':pose(0,0,-14)}],
+      [.33,{head:pose(-1.5,1.4,-4),'arm-left':pose(0,0,-27),tail:pose(0,0,8)}],
+      [.5,{head:pose(-1,0,-2),'arm-left':pose(0,0,-18)}],
+      [.66,{head:pose(-1.5,1.2,-4),'arm-left':pose(0,0,-28),tail:pose(0,0,5)}],
+      [.86,{torso:pose(0,-.5,2),head:pose(0,-.5,1)}],[1,{}],
+    ]},
+    doze: {duration:3200,frames:[
+      [0,{}],[.21,{head:pose(1,1.4,4),torso:pose(0,1,2)}],
+      [.47,{head:pose(1,1,4),torso:pose(0,0,2),tail:pose(0,0,-4)}],
+      [.72,{head:pose(1,1.5,3),torso:pose(0,1,2)}],
+      [.86,{head:pose(0,-1,-2),torso:pose(0,-.5,-1)}],[1,{}],
+    ]},
+    // Read the letter, glance up, adjust the frame, then return to the page.
+    work: {duration:4200,frames:[
+      [0,{}],[.12,{torso:pose(0,1,1),head:pose(1,1.4,4),bag:pose(0,0,-17)}],
+      [.32,{head:pose(-.5,1.3,2),bag:pose(0,0,-14)}],
+      [.46,{head:pose(1,1,3),bag:pose(0,0,-16)}],
+      [.57,{head:pose(-1,-.5,-3),torso:pose(0,-.5,-2)}],
+      [.69,{head:pose(-.5,-1,-3),'arm-left':pose(0,0,-27)}],
+      [.74,{head:pose(0,-1.4,-2),'arm-left':pose(0,0,-28)}],
+      [.85,{head:pose(0,.5,1),'arm-left':pose(0,0,-6)}],[1,{}],
     ]},
     peek: {duration:2000, frames:[
       [0,{}], [.12,{head:pose(-2,0,-6)}],
@@ -384,8 +403,8 @@
       [.29,{figure:pose(-1,-8,-7,.96,1.04),'foot-left':pose(-2,-2,-18),'foot-right':pose(2,-2,18),'arm-left':pose(0,0,27),wave:pose(0,0,-45),shadow:pose(0,0,0,.7,.8)}],
       [.44,{figure:pose(0,2,1,1.08,.91),shadow:pose(0,0,0,1.08,1)}],
       [.59,{figure:pose(1,-3,4,.99,1.02),wave:pose(0,0,-26),shadow:pose(0,0,0,.87,.9)}],
-      [.73,{figure:pose(0,1,-1,1.035,.97)}],
-      [.87,{figure:pose(0,-.5,.5)}], [1,{}],
+      [.73,{figure:pose(0,1,-1,1.035,.97),head:pose(0,1.5,3)}],
+      [.87,{figure:pose(0,-.5,.5),head:pose(0,-.6,-1)}], [1,{}],
     ]},
   };
   // Fish locomotion and the two final forms use the same bounded scheduler.
@@ -469,6 +488,13 @@
     // the new direction without flattening the body or sliding the shoulders.
     const torso=pose(.45*weight-.35*bodyHeading*active,
       (swimming?-.65:.45)*Math.abs(weight),roll);
+    if(swimming && !leg) {
+      // The tail follows the body into a turn and pushes back before release.
+      const lag=turnWeight(Math.max(0,t-.035));
+      tail=9*lag-4*weight;
+      swing=-5*weight;
+      y=-.85*Math.abs(weight);
+    }
     if(!swimming && !leg) {
       // Keep the supporting foot planted; the other heel follows the weight.
       left=pose(0,-.7*Math.max(0,weight),-2*Math.max(0,weight));
@@ -596,6 +622,8 @@
     rig.svg.dataset.motionActive = 'true';
     const clip=entrance ? arrival : clips[clipName];
     rig.finite=name!=='work';
+    if (rig.finite && clip.duration>=620 && rig.mode!=='ambient')
+      window.mailaiPetDetail?.sampleGesture(rig.svg);
     const finStage=Math.max(1,Math.min(7,Number(rig.stage || document.body.dataset.petStage || 1)));
     rig.svg.dataset.expression = entrance ? 'welcome' : ['greet','salute','happy','victory','deliver','glide','star','bow','beacon','finWave','bubbleJoy','phoenix','kunpeng','soar','showFinish'].includes(clipName) ? 'joy' : ['work','rangerWork','think','dispatch','guard'].includes(clipName) ? 'focus' : 'curious';
     for(const part of names) {
@@ -610,7 +638,11 @@
           let value=frame[part] || neutral;
           if(part==='heading') value=pose(0,0,0,frame.heading,1);
           if(part==='look') value=pose(-2.8*frame.look,0,0);
-          if(clip.directional && part==='shadow') value=pose((frame.figure?.[0] || 0)*.7,0,0,1,1);
+          if(part==='shadow' && frame.figure && !frame.shadow) {
+            const [x,y,roll]=frame.figure;
+            const height=Math.min(1,Math.max(0,-y/10));
+            value=pose(x*.7+roll*.08,0,0,1-height*.26,1-height*.32);
+          }
           // The round body stays rigid; only the face nods inside its silhouette.
           if(['figure','torso','head'].includes(part)) {
             value=[...value];
@@ -694,6 +726,60 @@
       rig.animations.push(anim);
       if(entryKeys)rig.animations.push(rig.parts[part].animate(entryKeys,{duration:entryDuration,fill:'none'}));
     }
+    // Add the envelope's small delayed rotation at the grip, and move the
+    // reflection opposite to the head turn. Both end with the parent clip.
+    if (!entrance && rig.finite && document.documentElement.dataset.petRender==='full'
+        && rig.svg.closest('.pet-hero,.assistant-welcome-portrait')) {
+      // Independent rotation preserves the fitted scale and each piece's
+      // original hinge. The extra motion ends with the initiating gesture.
+      if(!clip.collection && CSS.supports('rotate','1deg')) {
+        const lag=clip.frames.map(([offset,frame],index,frames)=>{
+          const prev=frames[Math.max(0,index-1)][1];
+          const tilt=f=>(f.figure?.[2]||0)+(f.torso?.[2]||0)+.4*(f.head?.[2]||0);
+          const speed=(tilt(prev)-tilt(frame))*.45+((prev.figure?.[1]||0)-(frame.figure?.[1]||0))*.34;
+          return [offset,index && index<frames.length-1?Math.max(-5,Math.min(5,speed)):0];
+        });
+        for(const [selector,factor] of [['.growth-cap',.38],['.pet-scarf-tail',1.15],['.portrait-satchel',.95],['[data-outfit-piece="pendant"]',.8],['.pet-wing-left',.75],['.pet-wing-right',-.75]]) {
+          const piece=rig.svg.querySelector(selector);
+          if(!piece?.getClientRects().length || !lag.some(([,v])=>Math.abs(v)>.1))continue;
+          const keys=lag.map(([offset,v])=>({offset,rotate:(factor*v)+'deg',easing:'ease-in-out'}));
+          rig.animations.push(piece.animate(keys,{duration:clip.duration}));
+        }
+      }
+      if(['peek','think','survey','nod'].includes(clipName) && !document.body.matches('.companion-quiet,.companion-reading')) {
+        // Look toward the subject before the head turns, then refocus once.
+        const x=clipName==='think'?-.52:.47,y=clipName==='nod'?.42:-.38;
+        for(const pupil of rig.svg.querySelectorAll('.portrait-pupil')) {
+          rig.animations.push(pupil.animate([0,.12,.53,.72,1].map((offset,i)=>({
+            offset,transform:i===1||i===2?`translate(${x}px,${y}px)`:'translate(0,0)',easing:'ease-out'
+          })),{duration:clip.duration}));
+        }
+        const eyes=rig.svg.querySelector('.companion-eyes');
+        if(eyes)rig.animations.push(eyes.animate([{scale:'1 1'},{scale:'1 .13',offset:.42},{scale:'1 1'}],
+          {duration:148,delay:Math.round(clip.duration*.64),easing:'ease-in-out'}));
+      }
+      const envelope=rig.svg.querySelector('.companion-bag');
+      const glasses=rig.svg.querySelectorAll('.portrait-lens');
+      const animate=(node,fn)=>{
+        if (!node?.getClientRects().length) return;
+        const keys=clip.frames.map(([offset,frame],index)=>{
+          const amount=index===0||index===clip.frames.length-1 ? 0 : fn(frame,clip.frames[index-1][1]);
+          return {offset,...(node===envelope?{transformOrigin:'78px 79px'}:{}),transform:node===envelope?`rotate(${amount}deg)`:`translateX(${amount}px)`,easing:'ease-in-out'};
+        });
+        if(keys.some(key=>key.transform!==keys[0].transform))
+          rig.animations.push(node.animate(keys,{duration:clip.duration}));
+      };
+      animate(envelope,(frame,last)=>Math.min(3,Math.max(-3,
+        ((last.bag?.[2] || last.torso?.[2] || 0)-(frame.bag?.[2] || frame.torso?.[2] || 0))*.22)));
+      for (const glint of glasses) animate(glint,frame=>Math.min(2.1,Math.max(-1.1,
+        -(frame.head?.[2]||0)*.25-(frame.figure?.[2]||0)*.13)));
+    }
+    if(clipName==='doze') {
+      const eyes=rig.svg.querySelector('.companion-eyes');
+      if(eyes)rig.animations.push(eyes.animate([0,.15,.22,.7,.81,1].map((offset,i)=>({
+        offset,transform:'scaleY('+(i===2 || i===3 ? .08 : 1)+')',transformOrigin:'55px 54px',
+      })),{duration:clip.duration}));
+    }
     if(entrance)unfoldLetter(rig);
     if (clip.collection==='cloud') {
       // Both wings use the same local shoulder axes under mirrored parents.
@@ -722,7 +808,7 @@
       rig.animations.push(fabric.animate(fabricKeys.map(key=>({...key,easing:'ease-in-out',
         transformOrigin:star?'56px 65px':'39px 77px'})),{duration:clip.duration}));
     }
-    if(rig.mode==='ambient') {
+    if(rig.mode==='ambient' && clipName!=='doze') {
       const eyes=rig.svg.querySelector('.companion-eyes');
       if(eyes) rig.animations.push(eyes.animate([
         {offset:0,transform:'scaleY(1)'},{offset:.35,transform:'scaleY(1)'},
@@ -744,7 +830,9 @@
       }
     },clip.duration+25);
   };
-  const idleRigs = () => enabled() ? rigs.filter(rig=>!rig.welcome && visible(rig) && rig.mode==='off') : [];
+  const quiet=()=>document.body.classList.contains('companion-quiet');
+  const idleRigs = () => enabled() && !quiet() && !document.body.matches('.companion-no-idle,.companion-reading') ? rigs.filter(rig=>!rig.welcome && !rig.svg.closest('.compose-perch') && visible(rig) && rig.mode==='off'
+    && (document.documentElement.dataset.petRender!=='economy' || rig.svg.closest('.pet-showcase'))) : [];
   let scheduledHabitat = null;
   const scheduleAmbient = () => {
     const candidates = idleRigs();
@@ -756,7 +844,9 @@
       clearTimeout(ambientTimer);ambientTimer=0;return;
     }
     if(ambientTimer) return;
-    const delay = habitat ? (habitat.lastMicro ? randomDelay(950,2200) : 260) : randomDelay(8000,15000);
+    const detail = document.documentElement.dataset.petRender;
+    const interval = detail==='economy' ? [14000,19000] : detail==='balanced' ? [4500,7400] : [950,2200];
+    const delay = habitat ? (habitat.lastMicro ? randomDelay(...interval) : 260) : randomDelay(8000,15000);
     ambientTimer=setTimeout(()=>{
       ambientTimer=0;
       const candidates=idleRigs();
@@ -768,7 +858,7 @@
       const profile=profiles[route];
       let choices=large ? profile.gestures : profile.micro;
       if (habitat) {
-        if (large) choices=route==='ranger' ? ['swim','survey'] : ['perchHop','peek'];
+        if (large) choices=route==='ranger' ? ['swim','survey','doze'] : ['perchHop','peek','preen','doze'];
         else choices=route==='ranger' ? ['finDrift','nod'] : ['breathe','tilt','perchShift'];
       }
       const name=habitat && !rig.lastMicro && !large ? choices[0] : choose(choices,large ? rig.lastGesture : rig.lastMicro);
@@ -783,6 +873,12 @@
       if (rig === previewRig) {
         if (enabled() && visible(rig)) return;
         stopPreview();
+      }
+      if((quiet() && !rig.svg.closest('#companion-growth-dialog') && rig.mode!=='posting') ||
+          (rig.mode==='ambient' && document.body.matches('.companion-no-idle,.companion-reading'))) {
+        rig.welcomePending=0;rig.svg.removeAttribute('data-welcome-pending');
+        if(rig.mode!=='off'||rig.svg.dataset.motionActive==='true'){rig.mode='off';stop(rig,true);}
+        return;
       }
       const nextStyle=style(rig.svg), changed=rig.style!==nextStyle;
       rig.style=nextStyle;
@@ -822,7 +918,7 @@
     scheduleAmbient();
   };
   const wake = () => {
-    if (!enabled()) return;
+    if (!enabled() || quiet()) return;
     // A new interaction can arrive after a finite peek ends but before its
     // wake window expires. Restart only on this explicit wake, never in idle.
     for(const rig of rigs) if(rig.mode==='peek' && rig.svg.dataset.motionActive==='false') rig.mode='off';
@@ -837,7 +933,7 @@
     if(!enabled()) return false;
     const rig=rigs.find(item=>visible(item) && (!target || target.contains(item.svg)) && item.svg.closest('.pet-hero-portrait')) ||
       rigs.find(item=>visible(item) && (!target || target.contains(item.svg)));
-    if(!rig || rig.mode==='work' || rig.mode==='posting' || document.body.classList.contains('companion-working')) return false;
+    if(!rig || (quiet() && !rig.svg.closest('#companion-growth-dialog')) || rig.mode==='work' || rig.mode==='posting' || document.body.classList.contains('companion-working')) return false;
     const clip=name==='signature' ? signature() : name;
     if(!clips[clip]) return false;
     awakeUntil=0;clearTimeout(awakeTimer);clearTimeout(ambientTimer);ambientTimer=0;
@@ -973,6 +1069,7 @@
   window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,rehearseCorner,scan:()=>scan()};
   let greetingAt=-Infinity;
   const greet=event=>{
+    if(quiet())return;
     const rig=rigs.find(item=>item.svg.closest('#assistant-orb,.assistant-mini,.compose-perch,.assistant-welcome-portrait')?.contains(event.target));
     if(rig?.welcome) {
       if(!enabled() || !visible(rig) || rig.mode!=='off' || performance.now()-rig.reactedAt<3000) return;
@@ -1037,6 +1134,11 @@
   document.addEventListener('visibilitychange',sync);
   document.addEventListener('mailai:foreground-changed',sync);
   window.addEventListener('resize',refresh);
+  document.addEventListener('mailai:pet-detail',event=>{
+    if (!event.detail?.change) return;
+    clearTimeout(ambientTimer);ambientTimer=0;
+    scheduleAmbient();
+  });
   document.addEventListener('mailai:companion-journal',scan);
   document.addEventListener('mailai:assistant-portrait',scan);
   scan();

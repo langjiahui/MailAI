@@ -14,7 +14,7 @@ import threading
 import time
 import uuid
 
-from .. import db, parser
+from .. import assistant_continuity, db, parser
 from . import skills, skill_runtime
 
 MAX_ARGS = 30
@@ -257,6 +257,9 @@ def load_output(output_id):
 def create_approval(skill_name, digest, script_path, args=None, email_ids=None, input_json=None,
                     *, include_attachments=True):
     aid = uuid.uuid4().hex[:16]
+    ids = list(dict.fromkeys(email_ids or []))
+    if len(ids) > MAX_EMAILS:
+        raise ValueError(skills.INVALID)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
@@ -265,18 +268,20 @@ def create_approval(skill_name, digest, script_path, args=None, email_ids=None, 
             raise ValueError(skills.INVALID)
         skill_runtime.check_script(item, script_path)
         c.execute(
-            "INSERT INTO skill_script_approvals VALUES(?,?,?,?,?,?,?,?,?,?)",
+            """INSERT INTO skill_script_approvals(id,name,digest,script,args,email_ids,input_json,state,
+               created,include_attachments,evidence) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 aid,
                 skill_name,
                 digest,
                 script_path,
                 json.dumps(list(args or []), ensure_ascii=False),
-                json.dumps(list(email_ids or []), ensure_ascii=False),
+                json.dumps(ids),
                 input_json if isinstance(input_json, str) else None,
                 "pending",
                 now,
                 int(include_attachments),
+                json.dumps(dict(sources=assistant_continuity.fingerprints(c, ids))),
             ),
         )
         c.execute(
@@ -292,7 +297,7 @@ def get_approval(aid):
         raise ValueError("确认请求不存在或已过期")
     with db.conn() as c:
         row = c.execute(
-            "SELECT id,name,digest,script,args,email_ids,input_json,state,created,include_attachments FROM skill_script_approvals WHERE id=?",
+            "SELECT id,name,digest,script,args,email_ids,input_json,state,created,include_attachments,evidence FROM skill_script_approvals WHERE id=?",
             (aid,),
         ).fetchone()
     if not row:
@@ -308,6 +313,7 @@ def get_approval(aid):
         state=row[7],
         created=row[8],
         include_attachments=bool(row[9]),
+        sources=json.loads(row[10]).get("sources", {}),
     )
 
 
@@ -323,19 +329,33 @@ def approve_and_run(aid, *, always=False, on_log=None):
         ).rowcount
     if not updated:
         raise ValueError("该脚本确认请求已处理")
-    if always:
-        skills.manage(req["name"], req["digest"], "allow_scripts")
-    return run_script(
-        req["name"],
-        req["digest"],
-        req["script"],
-        args=req["args"],
-        email_ids=req["email_ids"],
-        input_json=req["input_json"],
-        override_allow=True,
-        include_attachments=req["include_attachments"],
-        on_log=on_log,
-    )
+    # Claim once before dispatch. A crash between approval and receipt is not a success.
+    result = {}
+    try:
+        _check_sources(req["email_ids"], req["sources"])
+        if always:
+            skills.manage(req["name"], req["digest"], "allow_scripts")
+        result = run_script(
+            req["name"], req["digest"], req["script"], args=req["args"],
+            email_ids=req["email_ids"], input_json=req["input_json"],
+            override_allow=True, include_attachments=req["include_attachments"],
+            on_log=on_log, approved_sources=req["sources"],
+        )
+        return result
+    finally:
+        with db.conn() as c:
+            c.execute("""UPDATE skill_script_approvals SET state=?, evidence=?
+                         WHERE id=? AND state='approved'""",
+                      ("done" if result.get("ok") else "failed",
+                       json.dumps(dict(outputs=[o["id"] for o in result.get("outputs", [])])), aid))
+
+
+def _check_sources(ids, expected):
+    if not ids:
+        return
+    with db.conn(notify=False) as c:
+        if len(expected) != len(ids) or assistant_continuity.fingerprints(c, ids) != expected:
+            raise ValueError("来源或范围已变化，请在原对话中重新选择材料。")
 
 
 def deny_approval(aid):
@@ -343,7 +363,8 @@ def deny_approval(aid):
     if req["state"] != "pending":
         return {"ok": True, "state": req["state"]}
     with db.conn() as c:
-        c.execute("UPDATE skill_script_approvals SET state='denied' WHERE id=?", (aid,))
+        if not c.execute("UPDATE skill_script_approvals SET state='denied' WHERE id=? AND state='pending'", (aid,)).rowcount:
+            raise ValueError("该脚本确认请求已处理")
     return {"ok": True, "state": "denied"}
 
 
@@ -359,6 +380,7 @@ def run_script(
     override_allow=False,
     include_attachments=True,
     on_log=None,
+    approved_sources=None,
 ):
     with db.conn() as c:
         manifest = skills.check(c, skill_name, digest)
@@ -416,6 +438,8 @@ def run_script(
             raise ValueError(skills.INVALID)
 
         exported_emails, exported_atts = _export_emails(input_dir, email_ids or [], include_attachments)
+        if approved_sources is not None:
+            _check_sources(email_ids, approved_sources)
         if input_json is not None:
             payload_text = (
                 input_json if isinstance(input_json, str) else json.dumps(input_json, ensure_ascii=False, indent=2)

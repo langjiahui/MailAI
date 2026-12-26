@@ -375,6 +375,8 @@ def _prepare_stream(payload, run):
                 harness_meta = {**(report_meta or {}), 'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts, **({'suggested_actions': suggested_actions} if suggested_actions else {})}
             if plan_token:
                 harness_meta = {**(harness_meta or {}), 'mail_plan_token': plan_token}
+            if point:
+                harness_meta = assistant_runs.linked(payload, point.mid, harness_meta)
             message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
             if point:
                 assistant_continuity.forget(conversation_id,point.mid)
@@ -397,12 +399,14 @@ def _prepare_stream(payload, run):
             harness_meta = None
             if tool_steps_by_id or artifacts:
                 harness_meta = {'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
+            if point:
+                harness_meta = assistant_runs.linked(payload, point.mid, harness_meta, failed=True)
             message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
             if point:
                 point.fail(message_id)
             if search_run:
                 assistant_search.finish(search_run['id'],message_id,'error')
-            yield json.dumps({"type": "error", "message": message}, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "error", "message": message, **({"message_id":message_id} if run else {})}, ensure_ascii=False) + "\n"
     def controlled():
         nonlocal point
         source = generate()
@@ -449,6 +453,8 @@ def table_xlsx(payload):
         if not isinstance(payload["task_id"], str) or type(payload.get("revision")) is not int:
             raise ValueError(reports.STALE)
         task = tasks.get(payload["task_id"])
+        if task["spec"].get("materials") and task["state"] == "active":
+            task = tasks.refresh(task["id"])
         result = task["result"]
         if (task["revision"] != payload.get("revision") or result.get("partial") or result.get("pending")
                 or (task["state"] == "active" and task["dirty"])):
@@ -459,10 +465,16 @@ def table_xlsx(payload):
         rows = []
         for row in result.get("rows", []):
             parts = [row.get("excerpt")]
+            for item in row.get("materials", []):
+                line = item["name"] + " · " + labels.get(item["state"], item["state"])
+                if "email_id" in item:
+                    line += " · " + item["filename"] + " #" + str(item["email_id"])
+                parts.append(line)
             for f in row["files"]:
                 parts.append(f["name"] + " · " + (f.get("excerpt") or labels.get(f["state"], f["state"])))
+            sources = ", ".join(map(str, row.get("source_ids", []))) or str(row.get("email_id", ""))
             rows.append([row["address"], labels.get(row["state"], row["state"]), row.get("subject"),
-                         "\n".join(filter(None, parts)), str(row.get("email_id", ""))])
+                         "\n".join(filter(None, parts)), sources])
     if not isinstance(headers, list) or not isinstance(rows, list) or not (headers or rows):
         raise ValueError("表格内容为空")
     if len(rows) + bool(headers) > 1048576:
@@ -745,6 +757,7 @@ def api_assistant_conversation(conversation_id: int):
     from ... import assistant_search
     assistant_search.restore(messages,conversation_id)
     assistant_plans.restore(messages)
+    assistant_runs.restore_scripts(messages)
     from ... import assistant_documents
     attachments = []
     for ref in db.get_assistant_attachment_refs(conversation_id):

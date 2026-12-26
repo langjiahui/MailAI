@@ -76,8 +76,15 @@ const click = () => context.onNavClick({target:{closest:selector=>selector === '
   assert.equal(activeId,'first','Explicit account selection runs after any pending reader activation');
   context.unifiedMailbox = true;
   context.mailaiSystemMessage = String;
+  let retry;
+  context.taskNotice = (message, label, action) => {
+    assert.match(message, /offline/);
+    assert.equal(label, '重试');
+    retry = action;
+  };
   context.activateMailAccount = async()=>{throw new Error('offline');};
   await context.selectUnifiedEmail(1,'other');
+  assert.equal(typeof retry, 'function');
   assert.deepEqual(highlights.slice(-2), [[1,'other'],[2,'first']], 'A failed activation restores the open message');
   console.log('Inbox navigation reload, scope changes and reader race handling passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

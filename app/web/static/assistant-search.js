@@ -118,14 +118,14 @@ function anchorComposerSurface(box,trigger,start=false){
   };
 }
 
-function placeMailaiPopup(panel,trigger,preferAbove=false,maxWidth=preferAbove?300:320){
+function placeMailaiPopup(panel,trigger,preferAbove=false,maxWidth=preferAbove?300:320,maxHeight=380){
   const a=trigger.getBoundingClientRect(),vp=window.visualViewport;
   const x=vp?.offsetLeft||0,y=vp?.offsetTop||0;
   const width=vp?.width||innerWidth,height=vp?.height||innerHeight;
   const z=panel.getBoundingClientRect().width/panel.offsetWidth||1;
   const up=a.top-y-14,down=y+height-a.bottom-14;
   panel.style.maxWidth=Math.min(maxWidth,Math.max(1,(width-16)/z))+'px';
-  panel.style.maxHeight=Math.min(380,Math.max(1,Math.max(up,down)/z))+'px';
+  panel.style.maxHeight=Math.min(maxHeight,Math.max(1,Math.max(up,down)/z))+'px';
   const h=panel.offsetHeight*z,w=panel.offsetWidth*z;
   const above=preferAbove?up>=h||up>down:down<h&&up>down;
   const start=preferAbove?a.left+(a.width-w)/2:a.left+w>x+width-8?a.right-w:a.left;
@@ -238,8 +238,9 @@ function openTurnOptions(row,trigger) {
   window.addEventListener('resize',close);
 }
 function turnSourceIds(message) {
-  const sources=message?.querySelector('.turn-sources')?.dataset.listReferences;
-  const inline=Array.from(message?.querySelectorAll('[data-email-id]')||[],n=>Number(n.dataset.emailId));
+  // Regeneration can keep a previous answer and its evidence in the same message.
+  const sources=message?.querySelector('.turn-sources:not(.turn-previous *)')?.dataset.listReferences;
+  const inline=Array.from(message?.querySelectorAll('[data-email-id]:not(.turn-previous *)')||[],n=>Number(n.dataset.emailId));
   return [...new Set([...(sources?JSON.parse(sources):[]),...inline].filter(n=>Number.isSafeInteger(n)&&n>0))];
 }
 
@@ -275,16 +276,16 @@ async function checkTurnSources(link,ids,accountId){
 // A reference belongs to one answer. Never look up the most recent search on click.
 function compactTurnSources(node, sources, account, scope='') {
   const bubble=node.querySelector('.assistant-bubble');
-  const answer=bubble?.querySelector('.assistant-answer');
+  const answer=bubble?.querySelector(':scope > .assistant-answer');
   if(!answer)return;
-  const fold=bubble.querySelector('details.assistant-sources');
+  const fold=bubble.querySelector('details.assistant-sources:not(.turn-previous *)');
   const ids=assistantSourceItems(sources || [...(fold?.querySelectorAll('[data-email-id]')||[])].map(n=>({id:n.dataset.emailId}))).map(s=>Number(s.id));
   if(!ids.length)return;
-  const old=bubble.querySelector('.turn-sources');
+  const old=bubble.querySelector('.turn-sources:not(.turn-previous *)');
   const link=old || document.createElement('button');
   link.type='button';link.className='turn-sources';
   link.dataset.sourceAccount=account || fold?.querySelector('[data-source-account]')?.dataset.sourceAccount || '';
-  if(!old)answer.after(link);
+  if(!old)(fold||answer).after(link);
   const key=JSON.stringify([link.dataset.sourceAccount,ids]);
   if(link._key!==key){
     link._key=key;
@@ -306,6 +307,9 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
   if (!node || !node.classList.contains('bot')) return;
   const bubble = node.querySelector('.assistant-bubble');
   if (!bubble) return;
+  // A streamed turn can change its question or scope before the final answer arrives.
+  if(node._watchTurn?.pending)
+    node._watchTurn={account:node._watchTurn.account,question:assistantLastQuestion,ids:assistantLastScope?.slice(0,101)};
   const clean = String(rawText || '').trim();
   node.dataset.rawAnswer = clean;
   bubble.querySelector('.assistant-followup-bar')?.remove();
@@ -324,7 +328,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
   const executing=!!bubble.querySelector('.assistant-action-card,.tool-launch,[data-approval=pending],.assistant-harness-card,[data-approve]');
   const search=!!bubble.querySelector('.assistant-search-result');
   if(!search && (executing || bubble.querySelector('.assistant-harness-steps') ||
-      bubble.querySelectorAll('details.assistant-sources [data-email-id]').length>1))compactTurnSources(node);
+      bubble.querySelectorAll('details.assistant-sources:not(.turn-previous *) [data-email-id]').length>1))compactTurnSources(node);
   if(search || executing || /仅分析|只看|只需总结|不要建议|无需操作|no suggestions/i.test(question))followups=[];
   if(question){
     followups=followups.filter(({prompt})=>{
@@ -343,24 +347,25 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     bubble.appendChild(bar);
   }
   const canSave = clean.length >= 120||!!node.dataset.parentMid;
+  const saveLabel = node.dataset.parentMid ? 'runs.saveVersion' : bubble.querySelector('table') ? 'runs.saveAnswer' : 'harnessUx.saveOutcome';
   const trackable=!executing && (search || bubble.querySelector('.turn-sources,.assistant-sources,.assistant-source-link,.assistant-harness-steps') ||
     /查找|跟进|追踪|定期|每天|每周|监控|monitor|weekly|daily|search/i.test(question));
   const footer = document.createElement('div');
   footer.className = 'assistant-turn-footer';
   footer.innerHTML = `
-    <button type="button" class="assistant-turn-btn" data-turn-copy title="${esc(mailaiText('复制全文'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5"/></svg><span>${esc(mailaiText('复制'))}</span></button>
-    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span>${esc(runCopy('saveAnswer'))}</span></button>` : ''}
+    <button type="button" class="assistant-turn-btn" data-turn-copy data-i18n-title="harnessUx.copyFull" title="${esc(mailaiText('复制全文'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5"/></svg><span data-i18n="harnessUx.copyFull">${esc(mailaiText('复制全文'))}</span></button>
+    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save data-i18n-title="harnessUx.saveToOutcomesTitle" title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span data-i18n="${saveLabel}">${esc(mailaiT(saveLabel)||MAILAI_UI_COPY[saveLabel][0])}</span></button>` : ''}
     ${trackable ? `<button type="button" class="assistant-turn-btn" data-turn-task title="${esc(mailaiText('将本次查证设为持续任务'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.5V10l2.4 1.6"/></svg><span>${esc(mailaiText('设为持续任务'))}</span></button>` : ''}
-    <button type="button" class="assistant-turn-btn" data-turn-retry title="${esc(mailaiText('重新生成'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 5 13.5"/><path d="M4.5 3.8v3.7h3.7"/></svg><span>${esc(mailaiText('重新生成'))}</span></button>
+    <button type="button" class="assistant-turn-btn" data-turn-retry data-i18n-title="harnessUx.regenerate" title="${esc(mailaiText('重新生成'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 5 13.5"/><path d="M4.5 3.8v3.7h3.7"/></svg><span data-i18n="harnessUx.regenerate">${esc(mailaiText('重新生成'))}</span></button>
   `;
   const more=document.createElement('button');
   more.type='button';more.className='assistant-turn-btn turn-options';
   more.title=runCopy('more');more.setAttribute('aria-label',more.title);
+  more.dataset.i18nTitle=more.dataset.i18nAria='runs.more';
   more.setAttribute('aria-haspopup','dialog');more.setAttribute('aria-expanded','false');
   more.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h.1M10 10h.1M16 10h.1" stroke-width="3"/></svg>';
   more.onclick=()=>openTurnOptions(node,more);
   footer.append(more);
-  if(node.dataset.parentMid)footer.querySelector('[data-turn-save] span').textContent=runCopy('saveVersion');
   bubble.appendChild(footer);
   window.mailaiReading?.decorate(node);
 }
@@ -394,10 +399,13 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       try {
         await navigator.clipboard.writeText(raw.trim());
         const span = turnCopy.querySelector('span');
-        const prev = span?.textContent || '';
+        clearTimeout(turnCopy._copiedTimer);
         turnCopy.classList.add('is-done');
-        if (span) span.textContent = mailaiText('已复制 ✓');
-        setTimeout(() => { turnCopy.classList.remove('is-done'); if (span) span.textContent = prev; }, 1600);
+        if (span) {span.dataset.i18n='harnessUx.copiedTick';applyI18n(span);}
+        turnCopy._copiedTimer=setTimeout(() => {
+          turnCopy.classList.remove('is-done');
+          if(span){span.dataset.i18n='harnessUx.copyFull';applyI18n(span);}
+        }, 1600);
       } catch (_) { toast(mailaiText('复制失败'), 'error'); }
       return;
     }
@@ -406,6 +414,12 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       const msg = turnSave.closest('.assistant-message.bot');
       const accountId=activeMailAccount()?.id;
       if(!accountId)return;
+      if(msg?._watchTurn?.account && msg._watchTurn.account!==accountId)
+        return toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
+      if(turnSave.dataset.savedMid){
+        window.showSecretaryOutcomes({savedMid:turnSave.dataset.savedMid,accountId:turnSave.dataset.savedAccount});
+        return;
+      }
       const raw = msg?.dataset.rawAnswer || '';
       if (!raw || turnSave.disabled) return;
       turnSave.disabled = true;
@@ -417,11 +431,16 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
         const parent=msg.dataset.parentMid;
         const saved=await api('/api/assistant/tasks/outcomes/save-table',{accountId,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,markdown:raw,ids,parent_mid:parent?Number(parent):undefined})});
         if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
-        if(saved.mid)msg.dataset.savedMid=saved.mid;
+        if(saved.mid){
+          turnSave.dataset.savedMid=msg.dataset.savedMid=saved.mid;
+          turnSave.dataset.savedAccount=accountId;
+          turnSave.disabled=false;
+          mailaiBindUI(turnSave,'title',()=>mailaiText('查看成果'));
+        }
         const span = turnSave.querySelector('span');
         turnAction(turnSave,'applied',mailaiText('已存入成果 ✓'));
         turnSave.classList.add('is-done');
-        if (span) span.textContent = mailaiText('已存入成果 ✓');
+        if (span) {span.dataset.i18n=saved.mid?'harnessUx.savedOutcomeView':'harnessUx.savedOutcomeTick';applyI18n(span);}
         toast(mailaiText('已保存到成果中心'), 'success');
       } catch (err) {
         if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
@@ -433,11 +452,11 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     }
     const turnTask = event.target.closest('[data-turn-task]');
     if (turnTask) {
-      let prev = turnTask.closest('.assistant-message.bot')?.previousElementSibling;
+      const msg=turnTask.closest('.assistant-message.bot');
+      let prev = msg?.previousElementSibling;
       while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
-      const q = (prev?.querySelector('.assistant-bubble')?.textContent || assistantLastQuestion || '').trim();
-      const keyword = q.slice(0, 60);
-      window.mailaiWatches?.open('new', keyword ? {keyword} : {});
+      const question=msg._watchTurn?.question || prev?.querySelector('.assistant-bubble')?.textContent || '';
+      window.mailaiAgentHandoff.openTurn(msg,question.trim(),turnSourceIds(msg),window.mailaiAssistantSearch.forTurn(msg));
       return;
     }
     const turnRetry = event.target.closest('[data-turn-retry]');
@@ -706,7 +725,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
         pulse.hidden = true;
       }
     }
-    const hud = wrap.querySelector('[data-context-hud]');
+    const hud = wrap.querySelector('.assistant-welcome:not(.assistant-conversation-guide) [data-context-hud]');
     if (hud) {
       const pills = [];
       pills.push(`<span class="assistant-hud-pill is-static">${esc(mailCount > 0 ? mailaiText('当前邮箱 {0} 封').replace('{0}', mailCount) : mailaiText('当前邮箱'))}</span>`);
@@ -1570,7 +1589,15 @@ function startSearchInAssistant() {
     if(follow && !evidence && meta.presentation!=='summary')queueMicrotask(focusLatest);
   }
   function restore(node,meta,sources){const previous=latest;remember(node,meta,sources);if(previous&&previous!==latest)render(previous);}
-  function begin(node,mode){pendingDelivery?.cancel();node._listViewKey=viewKey();failedNode=null;document.querySelectorAll('[data-search-loop-retry]').forEach(button=>button.remove());if(mode)node.dataset.searchPending='true';idle();}
+  function forTurn(node){
+    const id=node.dataset.searchRunId;
+    return messages.get(id)===node?runs.get(id):null;
+  }
+  function begin(node,mode){
+    // Capture the turn before later questions can replace the active search or selection.
+    node._watchTurn={account:owner(),pending:true};
+    pendingDelivery?.cancel();node._listViewKey=viewKey();failedNode=null;document.querySelectorAll('[data-search-loop-retry]').forEach(button=>button.remove());if(mode)node.dataset.searchPending='true';idle();
+  }
   function failed(node){failedNode=node;node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',`<button type="button" class="assistant-search-inline-retry" data-search-loop-retry>${esc(t('retry'))}</button>`);}
   function refine(run,action,value='',label=''){
     if(!current(run)||assistantController||opening)return;
@@ -1857,7 +1884,7 @@ function startSearchInAssistant() {
     };
   }
 
-  window.mailaiAssistantSearch={chooseScope,reset,base,begin,idle,complete,restore,failed,clearReader,clearFilterFeedback,focusLatest,restoreList,completeReferences};
+  window.mailaiAssistantSearch={chooseScope,reset,base,begin,idle,complete,restore,failed,clearReader,clearFilterFeedback,focusLatest,restoreList,completeReferences,forTurn};
 })();
 
 
@@ -2173,7 +2200,7 @@ document.getElementById('assistant-panel')?.addEventListener('click', async even
   const saveOutcomeBtn = event.target.closest('[data-table-save-outcome]');
   if (saveOutcomeBtn) {
     if (saveOutcomeBtn.dataset.saved === '1') {
-      window.showSecretaryOutcomes?.();
+      window.showSecretaryOutcomes?.({savedMid:saveOutcomeBtn.dataset.savedMid,accountId:saveOutcomeBtn.dataset.savedAccount});
       return;
     }
     const card = saveOutcomeBtn.closest('.assistant-table-card');
@@ -2184,18 +2211,22 @@ document.getElementById('assistant-panel')?.addEventListener('click', async even
     const heading = card?.previousElementSibling?.matches('h1,h2,h3,h4,p') ? card.previousElementSibling.textContent.trim().slice(0, 60) : '';
     const title = (heading || mailaiText('小邮汇总表')).slice(0,80);
     const msg = card?.closest('.assistant-message');
+    if(msg?._watchTurn?.account && msg._watchTurn.account!==accountId)
+      return toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
     const ids = turnSourceIds(msg);
     saveOutcomeBtn.disabled = true;
     turnAction(saveOutcomeBtn,'executing');
     saveOutcomeBtn.textContent = mailaiText('正在保存…');
     try {
-      await api('/api/assistant/tasks/outcomes/save-table', {
+      const saved=await api('/api/assistant/tasks/outcomes/save-table', {
         accountId, method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({title, headers:data.headers, rows:data.rows, ids}),
       });
       if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
       turnAction(saveOutcomeBtn,'applied',mailaiText('已存入成果 ✓'));
       saveOutcomeBtn.dataset.saved = '1';
+      if(saved.mid)saveOutcomeBtn.dataset.savedMid=saved.mid;
+      saveOutcomeBtn.dataset.savedAccount=accountId;
       saveOutcomeBtn.textContent = mailaiText('已存入成果 · 查看 →');
       toast(mailaiText('已保存到「成果」页，可随时检索、固定或对比'), 'success');
     } catch (err) {

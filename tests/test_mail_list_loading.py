@@ -95,6 +95,24 @@ def test_large_mailbox():
         print(json.dumps(timings))
 
 
+def test_mailbox_facet_counts():
+    with fixture():
+        seed(5)
+        with db.conn() as c:
+            c.execute("""UPDATE emails SET category=CASE WHEN uid<=3 THEN 'A' ELSE '' END,
+                         verdict='clean',score=CASE WHEN uid IN (1,4) THEN 90 ELSE 0 END""")
+        q={'status':'inbox'}
+        result=mail_list.page(q,limit=1)
+        assert result['total']==5 and len(result['items'])==1
+        assert result['facets']['risk']=={'clean':3,'phishing':2}
+        assert result['facets']['categories']=={'A':3,'未分类':2}
+        selected=mail_list.page({**q,'category':'A','verdict':'phishing'})
+        assert selected['total']==1
+        assert selected['facets']['risk']=={'clean':2,'phishing':1}
+        assert selected['facets']['categories']=={'A':1,'未分类':1}
+        assert mail_list.page({**q,'domain':'no-match.test'})['total']==0
+
+
 def test_complete_pagination_and_conversations():
     with fixture():
         seed(6698)
@@ -225,6 +243,8 @@ def test_special_and_unified():
             while True:
                 result=mail_list.page({'unified':True},limit=2,cursor=cursor)
                 assert result['total']==6
+                assert result['facets']['categories']=={'Old project':2,'Bulk':4}
+                assert sum(result['facets']['risk'].values())==6
                 seen.extend((r['_account_id'],r['id']) for r in result['items']);cursor=result['next']
                 if not cursor:break
             assert len(seen)==len(set(seen))==6
@@ -280,6 +300,7 @@ def test_failed_and_late_sent_deletions():
 
 
 if __name__=='__main__':
+    test_mailbox_facet_counts()
     test_large_mailbox();test_complete_pagination_and_conversations();test_legacy_identity_recovery();test_special_and_unified()
     test_failed_and_late_sent_deletions()
     print('PASS bounded mailbox reads, 100k metadata, complete facets, stable cursors, identities, special and unified mailboxes')

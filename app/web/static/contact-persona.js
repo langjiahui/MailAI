@@ -280,10 +280,22 @@
 
   // 4. Compose Persona Strip + AI sidebar persona note + quick persona edit dialog
   const composeFields = document.querySelector('#compose-modal .compose-fields');
-  const personaStrip = document.createElement('div');
+  const personaStrip = document.createElement('details');
   personaStrip.id = 'compose-persona-strip';
   personaStrip.className = 'compose-persona-strip hidden';
+  const personaTitle = document.createElement('summary');
+  const personaInfo = document.createElement('div');
+  personaStrip.append(personaTitle, personaInfo);
   composeFields?.after(personaStrip);
+  const style = document.getElementById('compose-writing-style');
+  const styleValue = document.getElementById('compose-style-value');
+  const toneLabel = value => toneOptions().find(item => item.value === value)?.label || value;
+  function refreshStyle() {
+    styleValue.textContent = [...style.querySelectorAll('select')].map(select => select.selectedOptions[0]?.textContent).join(' · ');
+  }
+  style.addEventListener('change', refreshStyle);
+  style.addEventListener('reset', () => { style.open = false; refreshStyle(); });
+  refreshStyle();
 
   const aiContextBlock = document.querySelector('#compose-ai-panel .compose-ai-context-block');
   const aiPersonaNote = document.createElement('p');
@@ -331,18 +343,20 @@
     aiPersonaNote.classList.remove('hidden');
     const summaryParts = [];
     if (eff.role_key) summaryParts.push(roleShortLabel(eff.role_key) || eff.short_label || eff.role_label);
-    if (eff.tone) summaryParts.push(mailaiTemplate`语气：${eff.tone}`);
+    if (eff.tone) summaryParts.push(mailaiTemplate`语气：${toneLabel(eff.tone)}`);
     if (eff.salutation) summaryParts.push(mailaiTemplate`称呼：${eff.salutation}`);
     if (eff.matched_memories?.length) summaryParts.push(mailaiTemplate`命中记忆 ${eff.matched_memories.length} 条`);
     aiPersonaNote.textContent = mailaiTemplate`已匹配收件人画像：${summaryParts.join(' · ') || eff.contact_summary}`;
   }
 
   function renderPersonaStrip() {
+    refreshStyle();
     const toValue = document.getElementById('compose-to')?.value || '';
     const eff = latestResolution?.effective;
     if (!document.body.classList.contains('compose-open') || !toValue.trim() || !eff?.primary_email) {
       personaStrip.classList.add('hidden');
-      personaStrip.innerHTML = '';
+      personaStrip.open = false;
+      personaInfo.replaceChildren();
       renderAiPersonaNote();
       return;
     }
@@ -356,13 +370,14 @@
       ? `<em class="contact-role-pill" data-role-key="${esc(rk)}" data-role-source="${esc(eff.role_source || 'inferred')}">${esc(eff.role_source === 'explicit' ? mailaiTemplate`角色：${roleShortLabel(rk) || eff.short_label}` : mailaiTemplate`识别：${roleShortLabel(rk) || eff.short_label}`)}</em>`
       : `<span class="compose-persona-chip">${esc(mailaiText('未设角色 · 可补充称呼与签名'))}</span>`;
     const chips = [];
-    if (eff.tone) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`语气：${eff.tone}`)}</span>`);
+    if (eff.tone) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`语气：${toneLabel(eff.tone)}`)}</span>`);
     if (eff.signature_name) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`签名：${eff.signature_name}`)}</span>`);
     if (eff.salutation) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`称呼：${eff.salutation}`)}</span>`);
     if (eff.matched_memories?.length) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`命中记忆 ${eff.matched_memories.length} 条`)}</span>`);
 
     personaStrip.classList.remove('hidden');
-    personaStrip.innerHTML = `
+    personaTitle.textContent = [mailaiText('收件人画像'), roleShortLabel(rk)].filter(Boolean).join(' · ');
+    personaInfo.innerHTML = `
       <div class="compose-persona-meta">
         ${rolePill}
         <span class="compose-persona-summary">${esc(eff.contact_summary || eff.primary_email)}</span>
@@ -578,6 +593,7 @@
   new MutationObserver(() => {
     if (!document.body.classList.contains('compose-open')) {
       clearTimeout(personaTimer);
+      style.open = false;
       latestResolution = null;
       renderPersonaStrip();
     }

@@ -118,7 +118,23 @@ const assert=require('node:assert/strict');
  emptyMail=false;
  await page.evaluate(()=>window.mailaiMailboxStore.load({force:true}));
  await page.locator('#email-list .email-item').first().click();
+ const summary=page.locator('.reading-actions [data-summary-toggle]');
+ await summary.waitFor();
+ assert(await page.evaluate(()=>!!selectedEmailDetail.summary));
+ assert(!await readingTip.isVisible(),'An existing summary must not compete with a second invitation to summarize');
+ await summary.click();
+ await page.locator('.primary-summary.is-expanded').waitFor({state:'visible'});
+ assert(!await readingTip.isVisible());
+ await summary.click();
+ // A new user can still try a first summary if only a body preview exists.
+ await page.route(/\/api\/emails\/\d+$/,async route=>{
+   const response=await route.fetch();
+   await route.fulfill({json:{...await response.json(),summary:''}});
+ });
+ await page.evaluate(()=>selectEmail(selectedEmailId,{forceFresh:true}));
  await readingTip.waitFor({state:'visible'});
+ await summary.click();await readingTip.waitFor({state:'hidden'});
+ await summary.click();await readingTip.waitFor({state:'visible'});
  assert.equal(await page.locator('#reading-assistant-try').textContent(),'让小邮总结这封信');
  assert.equal(await page.locator('.start-card').isVisible(),false,'The contextual assistant tip does not restore the floating onboarding card');
  await page.evaluate(()=>resetReadingPane());

@@ -10,65 +10,11 @@
     decision:'请为这些邮件整理一张决策备忘：需要确认的问题、已知事实、可选方案与影响、还缺什么信息。每条事实引用来源，方案建议明确标注为建议。未提供的金额、成本、期限或结论不要编造，不要替我审批。',
     safety:'请解释这些邮件当前的安全提示、具体证据和安全核验方式。先核实再行动，不要因为正文要求紧急就建议直接付款、登录或打开附件。'
   };
-  const tabNav = panel.querySelector('.secretary-tabs');
-  const tabIndicator = tabNav?.querySelector('.secretary-tab-indicator');
-  let navHidden = false, lastScrollEl = null, lastScrollTop = 0, scrollDeltaAcc = 0;
-  function setNavHidden(hidden) {
-    if (navHidden === hidden) return;
-    navHidden = hidden;
-    scrollDeltaAcc = 0;
-    panel.classList.toggle('is-nav-hidden', hidden);
-    if (!hidden) requestAnimationFrame(() => syncTabIndicator(true));
-  }
-  function resetNavScroll() {
-    lastScrollEl = null; lastScrollTop = 0; scrollDeltaAcc = 0;
-    setNavHidden(false);
-  }
-  panel.addEventListener('mailai-case-reveal', resetNavScroll);
-  panel.addEventListener('scroll', event => {
-    // Compact panels and wide single-row headers keep navigation permanently reachable.
-    if(panel.clientWidth<440||panel.classList.contains('is-wide-head'))return resetNavScroll();
-    if(event.target.closest?.('.case-center,.assistant-large-table,.assistant-table-wrap'))return;
-    const el = event.target;
-    if (!(el instanceof HTMLElement)) return;
-    if (el.closest('#assistant-history-panel') || el.closest('.assistant-composer') || el.closest('.assistant-navigation')) return;
-    // Replacing a long skill detail with a short list can leave the tabs hidden.
-    // Following a streamed answer can scroll by several screens without a user gesture.
-    if (el.id === 'assistant-messages' && el.scrollHeight-el.clientHeight-el.scrollTop<=16) return resetNavScroll();
-    if (el.closest('.tool-sheet'))return;
-    if (el.id === 'skill-library' && el.scrollTop <= 16) return resetNavScroll();
-    if (el.scrollHeight - el.clientHeight < 80) return;
-    const top = el.scrollTop;
-    if (el !== lastScrollEl) {
-      lastScrollEl = el; lastScrollTop = top; scrollDeltaAcc = 0;
-      return;
-    }
-    const delta = top - lastScrollTop;
-    lastScrollTop = top;
-    if (Math.abs(delta) < 0.5) return;
-    if (top <= 16) {
-      setNavHidden(false);
-      return;
-    }
-    if ((delta > 0 && scrollDeltaAcc < 0) || (delta < 0 && scrollDeltaAcc > 0)) scrollDeltaAcc = 0;
-    scrollDeltaAcc += delta;
-    if (!navHidden && top > 48 && scrollDeltaAcc >= 24) setNavHidden(true);
-    else if (navHidden && scrollDeltaAcc <= -14) setNavHidden(false);
-  }, {capture: true, passive: true});
-  tabNav?.addEventListener('focusin', () => setNavHidden(false));
-  function syncTabIndicator(instant = false) {
-    if (!tabNav || !tabIndicator) return;
-    const active = tabNav.querySelector('[data-secretary-view][aria-pressed="true"]');
-    if (!active || !active.offsetWidth) return;
-    if (instant) tabIndicator.style.transition = 'none';
-    tabIndicator.style.width = `${active.offsetWidth}px`;
-    tabIndicator.style.transform = `translate3d(${active.offsetLeft}px,0,0)`;
-    tabIndicator.style.opacity = '1';
-    if (instant) {
-      void tabIndicator.offsetWidth;
-      tabIndicator.style.removeProperty('transition');
-    }
-  }
+  const back = document.getElementById('assistant-view-back');
+  back.addEventListener('click', () => {
+    setView('chat');
+    document.getElementById('assistant-input').focus({preventScroll:true});
+  });
   function animateViewEnter(node) {
     if (!node || document.body.classList.contains('companion-still')
       || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -78,19 +24,7 @@
     void node.offsetWidth;
     node.classList.add('assistant-view-enter');
   }
-  if (tabNav) {
-    new ResizeObserver(() => {
-      if(panel.clientWidth<440)resetNavScroll();
-      requestAnimationFrame(() => syncTabIndicator(true));
-    }).observe(tabNav);
-    document.addEventListener('mailai:language-changed', () => requestAnimationFrame(() => syncTabIndicator(true)));
-    new MutationObserver(() => {
-      if (panel.classList.contains('hidden')) resetNavScroll();
-      else requestAnimationFrame(() => syncTabIndicator(true));
-    }).observe(panel, {attributes: true, attributeFilter: ['class']});
-  }
   function setView(next, destination) {
-    resetNavScroll();
     const changed = view !== next;
     if (view === 'skills' && next !== view) window.mailaiSkills?.reset();
     if (view === 'tasks' && next !== view) window.mailaiWatches?.resetPanel?.();
@@ -103,12 +37,12 @@
     panel.classList.toggle('secretary-show-outcomes', next === 'outcomes');
     document.getElementById('outcome-library').classList.toggle('hidden', next !== 'outcomes');
     view = next;
-    if (view === 'outcomes') window.mailaiOutcomes.show();
+    if (view === 'outcomes') window.mailaiOutcomes.show(destination);
     if (view === 'tasks') window.mailaiWatches?.showPanel?.();
     panel.classList.toggle('secretary-show-briefing', next === 'briefing');
     document.getElementById('secretary-briefing').classList.toggle('hidden', next !== 'briefing');
     panel.querySelectorAll('[data-secretary-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.secretaryView === next)));
-    requestAnimationFrame(() => syncTabIndicator(false));
+    back.hidden = next === 'chat';
     if (next !== 'chat') document.getElementById('assistant-history-panel').classList.add('hidden');
     if (next === 'briefing') load();
     if (next === 'skills') window.mailaiSkills?.show(destination);
@@ -128,7 +62,7 @@
   };
   window.showSecretaryTasks = () => setView('tasks');
   window.showSecretarySkills = destination => setView('skills',destination);
-  window.showSecretaryOutcomes = () => setView('outcomes');
+  window.showSecretaryOutcomes = destination => setView('outcomes', destination);
   window.showSecretaryChat = () => setView('chat');
   const hasInteractiveLock = () => Boolean(content.querySelector('.sec-act-more[open], input:focus, textarea:focus, select:focus'));
   document.addEventListener('mailai:action-settled',event=>{
@@ -142,7 +76,6 @@
   };
   window.refreshSecretaryAccount = () => {
     window.mailaiRuns?.render();
-    resetNavScroll();
     window.mailaiRefreshHarnessHud?.(true);
     window.mailaiCases?.updateBadge?.();
     window.mailaiWatches?.reset();

@@ -156,6 +156,10 @@ def initialize(c, *, mailbox=True):
         if name not in columns:
             c.execute(f"ALTER TABLE companion_profile ADD COLUMN {name} TEXT NOT NULL DEFAULT '{default}'")
     if not mailbox:
+        # Only the shared client store owns the album. One row per stage.
+        c.execute('''CREATE TABLE IF NOT EXISTS companion_milestones (
+            stage INTEGER PRIMARY KEY, day TEXT NOT NULL, style TEXT, outfit TEXT
+        )''')
         return
     c.execute('CREATE TABLE IF NOT EXISTS companion_source (id TEXT PRIMARY KEY, namespace TEXT NOT NULL)')
     if not c.execute('SELECT 1 FROM companion_source').fetchone():
@@ -303,6 +307,7 @@ def connection(*, migrate=True):
         c.execute('BEGIN IMMEDIATE')
         if migrate:
             _migrate(c)
+            _backfill_album(c)
         c.commit()
         yield c
         c.commit()
@@ -364,6 +369,18 @@ def import_store(path):
                         and not c.execute('SELECT 1 FROM companion_inventory').fetchone()
                         and not c.execute('SELECT 1 FROM companion_gifts').fetchone())
             _merge(c, source, '', additive=False)
+            if source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='companion_milestones'").fetchone():
+                for row in source.execute('SELECT stage, day, style, outfit FROM companion_milestones'):
+                    if row['stage'] not in range(1, len(STAGES) + 1) or row['style'] not in (None, 'ranger', 'nature'):
+                        continue
+                    look = json.loads(row['outfit']) if row['outfit'] else None
+                    if look is not None and (not isinstance(look, dict) or any(
+                            k not in WARDROBE_SLOTS or not isinstance(v, str) or v not in ITEMS or
+                            OUTFIT_SLOTS.get(v, ITEMS[v]['slot']) != k for k, v in look.items())):
+                        continue
+                    c.execute('INSERT OR IGNORE INTO companion_milestones VALUES(?,?,?,?)',
+                              (row['stage'], datetime.fromisoformat(row['day']).date().isoformat(),
+                               row['style'], row['outfit']))
             if pristine:
                 # A restored empty client keeps the original gift recipient identity.
                 if len(source_id) != 32 or any(ch not in '0123456789abcdef' for ch in source_id):
@@ -392,7 +409,33 @@ def _day(c, day):
     return row
 
 
+def _backfill_album(c):
+    # Old day totals can establish dates, never the character or its clothing.
+    # Skip imported balances with incomplete or overlapping day histories.
+    if not c.execute("INSERT OR IGNORE INTO companion_imports(id) VALUES('album:dates:v1')").rowcount:
+        return
+    total = c.execute('SELECT SUM(xp) FROM companion_days').fetchone()[0]
+    if not total or total != _profile(c)['xp']:
+        return
+    running = 0
+    for day, earned in c.execute('SELECT day,xp FROM companion_days WHERE xp>0 ORDER BY day'):
+        for stage, floor in enumerate(STAGES, 1):
+            if running < max(1, floor) <= running + earned:
+                c.execute('INSERT OR IGNORE INTO companion_milestones(stage,day) VALUES(?,?)', (stage, day))
+        running += earned
+        if running >= STAGES[-1]:
+            break
+
+
 def _credit(c, row, xp, stamps):
+    if xp > 0:
+        profile = _profile(c)
+        for stage, floor in enumerate(STAGES, 1):
+            if profile['xp'] < max(1, floor) <= profile['xp'] + xp:
+                worn = _outfit(profile['equipped'])
+                look = {slot: worn[slot] for slot in WARDROBE_SLOTS if worn.get(slot)}
+                c.execute('INSERT OR IGNORE INTO companion_milestones(stage,day,style,outfit) VALUES(?,?,?,?)',
+                          (stage, row['day'], profile['style'], json.dumps(look)))
     c.execute('UPDATE companion_profile SET xp=xp+?,stamps=stamps+?,earned=earned+? WHERE id=1',
               (xp, stamps, stamps))
     row['xp'] += xp
@@ -520,6 +563,9 @@ def _snapshot(c, now=None):
                    for quest, (metric, target, xp, stamps) in QUESTS.items()],
         'items': [{'id': name, **item, 'equip_slot': OUTFIT_SLOTS.get(name, item['slot']), 'owned': name in inventory} for name, item in ITEMS.items()],
         'stages': list(STAGES),
+        'milestones': [{'stage': r['stage'], 'day': r['day'], 'style': r['style'],
+                        'look': json.loads(r['outfit']) if r['outfit'] else None}
+                       for r in c.execute('SELECT * FROM companion_milestones WHERE stage<=? ORDER BY stage', (stage,))],
         'history': [{'day': r['day'], 'xp': r['xp'], 'stamps': r['stamps']} for r in
                     c.execute('SELECT day,xp,stamps FROM companion_days ORDER BY day DESC LIMIT 14')],
         'berry_today': counts.get('berry', 0),
@@ -585,25 +631,47 @@ def heartbeat(token, active=0, reading=0, clicks=0, email_id=None, learn=''):
         return _snapshot(c)
 
 
-def purchase(item_id, token=''):
+def _purchase_receipt(c, item_id, token):
+    row = c.execute('SELECT item,cost,xp,created_at FROM companion_purchases WHERE token=?', (token,)).fetchone()
+    if not row:
+        return None
+    if row['item'] != item_id:
+        raise ValueError('兑换请求与道具不一致')
+    return dict(row)
+
+
+def purchase_status(item_id, token):
+    """Look up a specific client receipt without importing, awarding or redeeming."""
+    if not token or item_id not in ITEMS:
+        raise ValueError('兑换请求与道具不一致')
+    with closing(sqlite3.connect(store_path().resolve().as_uri() + '?mode=ro', uri=True, timeout=5)) as c:
+        c.row_factory = sqlite3.Row
+        c.execute('BEGIN')
+        return {'receipt': _purchase_receipt(c, item_id, token), 'stamps': _profile(c)['stamps']}
+
+
+def purchase(item_id, token='', include_receipt=False):
     item = ITEMS.get(item_id)
     if not item:
         raise ValueError('道具不存在')
     with connection() as c:
         c.execute('BEGIN IMMEDIATE')
         token = token or uuid4().hex
-        receipt = c.execute('SELECT item FROM companion_purchases WHERE token=?', (token,)).fetchone()
-        if receipt:
-            if receipt['item'] != item_id:
-                raise ValueError('兑换请求与道具不一致')
-            return _snapshot(c)
+        def result():
+            snapshot = _snapshot(c)
+            if include_receipt:
+                snapshot['receipt'] = _purchase_receipt(c, item_id, token)
+            return snapshot
+
+        if _purchase_receipt(c, item_id, token):
+            return result()
         profile = _profile(c)
         stage = sum(profile['xp'] >= value for value in STAGES)
         if stage < item['stage']:
             raise ValueError('达到对应成长阶段后即可兑换')
         if item['slot'] != 'consumable' and c.execute('SELECT 1 FROM companion_inventory WHERE item=?', (item_id,)).fetchone():
             c.execute('INSERT INTO companion_purchases VALUES(?,?,0,0,?)', (token, item_id, _now().isoformat()))
-            return _snapshot(c)
+            return result()
         row = _day(c, _now().date().isoformat())
         if item['slot'] == 'consumable' and row['counts'].get('berry', 0) >= 3:
             raise ValueError('成长莓每天最多使用 3 次')
@@ -621,7 +689,7 @@ def purchase(item_id, token=''):
             c.execute('UPDATE companion_profile SET equipped=? WHERE id=1', (json.dumps(equipped),))
         c.execute('INSERT INTO companion_purchases VALUES(?,?,?,?,?)',
                   (token, item_id, item['cost'], item.get('xp', 0), _now().isoformat()))
-        return _snapshot(c)
+        return result()
 
 
 def equip(slot, item_id):

@@ -39,6 +39,10 @@ const {chromium, webkit} = require('playwright');
     await page.evaluate(()=>loadAssistantConversation(assistantConversationId));
     assert.equal(await page.locator('.assistant-harness-card').count(),2);
     assert(await confirm.isDisabled());
+    const savedAnswer=await page.evaluate(()=>({
+      account:activeMailAccount().id, conversation:assistantConversationId,
+      mid:Number(document.querySelector('#assistant-messages .assistant-message.bot[data-message-id]').dataset.messageId)
+    }));
     let personaReady=page.waitForResponse(response=>response.url().endsWith('/api/mail/contacts/resolve-persona'));
     await page.locator('[data-harness-open-draft]').click();
     await personaReady;
@@ -48,7 +52,7 @@ const {chromium, webkit} = require('playwright');
     await page.locator('#email-list .email-item').first().waitFor();
     await page.evaluate(user=>openAccountMailbox(_systemConfig.accounts.find(a=>a.user===user).id,'inbox'),user);
     await page.evaluate(()=>openAssistant());
-    await page.locator('[data-secretary-view=briefing]').click();
+    await page.locator('#assistant-overflow').click();await page.locator('[data-secretary-view=briefing]').click();
     await page.locator('[data-watch-open=new]').click();
     const dialog=page.locator('#agent-tasks');
     await dialog.locator('input[name=keyword]').fill('项目周报');
@@ -196,7 +200,7 @@ const {chromium, webkit} = require('playwright');
     await dialog.locator('[data-watch=close]').click();
     const results=page.locator('#outcome-library');
     const act=key=>results.locator('[data-outcome='+key+']').first().click();
-    await page.locator('#assistant-outcomes').click();
+    await page.locator('#assistant-overflow').click();await page.locator('#assistant-outcomes').click();
     await results.locator('[data-outcome=versions]').waitFor();
     assert.equal(await page.locator('#assistant-input').isVisible(),false);
     assert(await results.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
@@ -266,12 +270,14 @@ const {chromium, webkit} = require('playwright');
     await results.locator('.version-node').first().waitFor();
     await results.locator('article').nth(1).waitFor({state:'detached'});
     assert.equal(await results.locator('article').count(),1);
-    await page.locator('[data-secretary-view=chat]').click();
+    await page.locator('#assistant-overflow').click();await page.locator('[data-secretary-view=chat]').click();
     assert(!await results.isVisible());
     assert.equal(await page.evaluate(()=>assistantReportId),null);
     await page.locator('#assistant-new').click();
     assert.equal(await page.evaluate(()=>assistantPinnedScope),null);
     assert(updateChecks>0,'Startup update discovery remains connected');
+    await require('./helpers/agent-handoff.cjs')(page);
+    await require('./helpers/task-origins.cjs')(page,savedAnswer);
     assert.deepEqual(errors,[]);
     console.log('PASS',engine.name(),'live cards, receipt, selected mail, composer, local tasks, mobile layout');
   } finally { await browser.close(); }

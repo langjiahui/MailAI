@@ -13,6 +13,7 @@ from . import config, db
 
 log = logging.getLogger(__name__)
 DATE = 'list_date'
+CATEGORY = "coalesce(nullif(category,''),'未分类')"
 RISK = """CASE WHEN feedback='fp' AND reviewed<>0 THEN 'clean'
     WHEN feedback='fn' THEN 'phishing' WHEN verdict='unreviewed' THEN 'unreviewed'
     WHEN verdict='phishing' OR score>=70 THEN 'phishing'
@@ -102,7 +103,7 @@ def condition(q, *, omit=(), user=None):
     elif q['workflow'] not in ('','all'):
         clauses.append("coalesce(nullif(handle_state,''),'unhandled')=?");args.append(q['workflow'])
     if 'verdict' not in omit and q['verdict']:clauses.append(f'{RISK}=?');args.append(q['verdict'])
-    if 'category' not in omit and q['category']:clauses.append("coalesce(nullif(category,''),'未分类')=?");args.append(q['category'])
+    if 'category' not in omit and q['category']:clauses.append(f'{CATEGORY}=?');args.append(q['category'])
     where=' AND '.join('('+part+')' for part in clauses)
     if 'tags' not in omit:
         from .db.mail_tags import filter_sql
@@ -245,11 +246,21 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
                 _prepare_search(c, q)
             prefix=_special_source(q['special']) if q['special'] else ''
             where,args=condition(q,user=user)
-            total+=c.execute(prefix+f'SELECT count(*) FROM emails WHERE {where}',args).fetchone()[0]
-            for kind,omit,expr in [('risk',('verdict',),RISK),('categories',('category',),'coalesce(nullif(category,\'\'),\'未分类\')')]:
-                clause,values=condition(q,omit=omit,user=user)
-                for row in c.execute(prefix+f'SELECT {expr},count(*) FROM emails WHERE {clause} GROUP BY {expr}',values):
-                    facets[kind][row[0]]=facets[kind].get(row[0],0)+row[1]
+            if not q['special'] and not q['verdict'] and not q['category']:
+                # All three counts cover the same rows. Group once, including
+                # mail outside the requested page, then merge across accounts.
+                sql=f'SELECT {CATEGORY}, {RISK}, count(*) FROM emails WHERE {where} GROUP BY 1,2'
+                for category,risk,count in c.execute(sql,args):
+                    total+=count
+                    facets['categories'][category]=facets['categories'].get(category,0)+count
+                    facets['risk'][risk]=facets['risk'].get(risk,0)+count
+            else:
+                # A selected facet must exclude its own predicate from its counts.
+                total+=c.execute(prefix+f'SELECT count(*) FROM emails WHERE {where}',args).fetchone()[0]
+                for kind,omit,expr in [('risk',('verdict',),RISK),('categories',('category',),CATEGORY)]:
+                    clause,values=condition(q,omit=omit,user=user)
+                    for row in c.execute(prefix+f'SELECT {expr},count(*) FROM emails WHERE {clause} GROUP BY {expr}',values):
+                        facets[kind][row[0]]=facets[kind].get(row[0],0)+row[1]
             clause,values=condition(q,omit=('tags',),user=user)
             for row in c.execute(prefix+f'''SELECT t.name,count(*) FROM emails JOIN email_tags et ON et.email_id=emails.id
                     JOIN mail_tags t ON t.id=et.tag_id WHERE {clause} GROUP BY t.name''',values):

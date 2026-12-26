@@ -56,7 +56,8 @@ assert.match(source, /container\.scrollTop = scrollTop/, 'Silent refresh must pr
 assert.match(styles, /\.email-list\.silent-refresh \.email-item\s*\{\s*animation:none/, 'Silent refresh must not replay mail entrance animations');
 assert.match(html, /id="compose-ai-panel"/, 'Compose must expose a dedicated AI writing sidecar');
 assert.match(html, /class="compose-perch-art"/, 'Compose must expose the shared Xiaoyou character mount');
-assert.match(html, /MailAI Copilot · 写作模式/, 'Compose must describe AI writing as a mode of the same assistant');
+assert.match(html, /id="compose-ai-scene-title" data-i18n="compose.aiLabel">小邮帮写/, 'The writing panel and its trigger identify the same assistant');
+assert.doesNotMatch(html, /MailAI Copilot/, 'The writing panel must not introduce a second assistant identity');
 assert.match(html, /class="compose-ai-scroll"/, 'AI sidecar must keep its header visible and use one content scroller');
 assert.match(html, /id="compose-ai-preview"/, 'AI output must be previewed before it can change the body');
 assert.match(source, /focus\(\{preventScroll:true\}\)/, 'Opening AI writing must not restore a stale scrolled position');
@@ -89,7 +90,8 @@ assert.equal(recipientContext.contactRecipientValue({name:'张三,研发部',ema
 assert.equal(recipientContext.normalizeRecipientText('"张三,研发部" <zhang@example.com>； 龚晓 <gong@example.com>'), '"张三,研发部" <zhang@example.com>, 龚晓 <gong@example.com>');
 assert.match(source, /api\('\/api\/mail\/signatures'/, 'Signature state must be loaded from the active mailbox');
 assert.match(html, /id="compose-quote"[^>]+contenteditable="false"/, 'Quoted history must be a separate read-only region');
-assert.match(source, /body_html: composeBodyHtml\(\)/, 'Drafts and sends must serialize the current message together with its quote');
+const composeDraft = fs.readFileSync(path.join(__dirname, '../app/web/static/compose-draft.js'), 'utf8');
+assert.match(composeDraft, /body_html: composeBodyHtml\(\)/, 'Drafts and sends must serialize the current message together with its quote');
 assert.match(source, /body: composeMessageText\(\)/, 'AI context must use only the current editable message');
 assert.match(source, /message_html: '', quote_html: quoteOriginal\(e, mode\)/, 'Reply and forward flows must place the source mail below the editable message');
 assert.match(source, /composeContext\.mode === 'forward' \? 'forward' : 'draft'/, 'Forward AI generation must use its own insertion semantics');

@@ -3,6 +3,11 @@ window.mailaiDesk=(()=>{
   const button=(k,id='',label=k)=>`<button type="button" data-desk="${k}" data-num="${id}">${esc(t(label))}</button>`;
   const mood=k=>window.mailaiFollow?.mood(k);
   const mail=m=>`<button type="button" data-desk="mail" data-num="${m.id}">${esc(m.subject)}</button>`;
+  function dayOverview(data) {
+    const waiting=data.items.filter(r=>!r.closed);
+    return {waiting,stats:{due:data.tasks.length,reply:data.replies.length,
+      wait:waiting.length+data.follows.length,meet:data.meetings.length}};
+  }
   function mount(host,owner,opt={}){
     const box=document.createElement('section');box.className='desk';
     if(opt.id)host.append(box);else host.prepend(box);
@@ -14,8 +19,7 @@ window.mailaiDesk=(()=>{
     const matter=r=>`<article><strong>${esc(r.title)}</strong><small>${esc(r.deadline.replace('T',' '))} · ${r.done.length}/${r.people.length}</small>
       ${button('prepare',r.id)}${r.members.some(m=>!m.done&&['waiting','missing'].includes(m.state))?button('nudge',r.id):''}${r.proof?button('close',r.id):''}</article>`;
     function dashboard(){
-      const waiting=data.items.filter(r=>!r.closed);
-      const stats={due:data.tasks.length,reply:data.replies.length,wait:waiting.length+data.follows.length,meet:data.meetings.length};
+      const {waiting,stats}=dayOverview(data);
       const rows={
         due:data.tasks.map(r=>`<article>${esc(r.title)}<small>${esc(r.deadline||r.remind_at)}</small>${button('todo')}</article>`),
         reply:data.replies.map(r=>`<article>${mail(r)}<small>${esc(r.addr)} · ${esc(r.quote)}</small>${button('check',r.id)}${button('follow',r.id)}</article>`),
@@ -145,36 +149,88 @@ window.mailaiDesk=(()=>{
     box.textContent=t('working');
     load().catch(err=>{if(current())box.textContent=mailaiSystemMessage(err.message);});
   }
-  const dailySeen=new Set();
+  // A visit with no items must not consume the rest of the day.
+  const dailyRequests=new WeakMap();
+  const dismissed=new Set();
+  const welcome=()=>document.body.classList.contains('assistant-visible') &&
+    document.querySelector('#assistant-messages .assistant-welcome:not(.assistant-conversation-guide)');
+  function dailyMuted(key) {
+    try {return dismissed.has(key)||localStorage.getItem('mailai.desk.'+key);}
+    catch {return dismissed.has(key);}
+  }
   async function daily(){
-    const owner=activeMailAccount()?.id,host=document.querySelector('#assistant-messages .assistant-welcome');
-    if(!owner||!host||!document.body.classList.contains('assistant-visible'))return;
-    const day=new Date().toLocaleDateString('sv-SE'),key=owner+'/'+day;
-    if(dailySeen.has(key)||localStorage.getItem('mailai.desk.'+owner+'.'+day))return;
-    dailySeen.add(key);
+    const owner=activeMailAccount()?.id,host=welcome();
+    if(!owner||!host||dailyRequests.get(host)===owner)return;
+    const key=owner+'.'+new Date().toLocaleDateString('sv-SE');
+    const previous=host.querySelector('.desk-hint');
+    if(dailyMuted(key)||window.mailaiReading?.allowed?.('daily')===false){previous?.remove();return;}
+    if(window.mailaiReading?.busy?.())return;
+    if(previous?.matches(':focus-within') || host.querySelector('.organize-hint:not(.desk-hint)'))return;
+    dailyRequests.set(host,owner);
     try{
       const data=await api(url,{accountId:owner});
-      if(owner!==activeMailAccount()?.id||!host.isConnected){dailySeen.delete(key);return;}
-      if(!data.tasks.length&&!data.replies.length&&!data.meetings.length&&!data.items.some(r=>!r.closed))return;
-      const hint=document.createElement('div');
+      if(owner!==activeMailAccount()?.id||host!==welcome()||dailyMuted(key)||previous?.matches(':focus-within'))return;
+      const {stats}=dayOverview(data);
+      const parts=Object.entries(stats).filter(([,n])=>n).map(([k,n])=>`${t(k)} · ${n}`);
+      if(!parts.length){previous?.remove();return;}
+      const hint=document.createElement('details');
       hint.className='organize-hint desk-hint';
-      const parts=[];
-      if(data.tasks.length)parts.push(`${t('due')} · ${data.tasks.length}`);
-      if(data.replies.length)parts.push(`${t('reply')} · ${data.replies.length}`);
-      const summaryText=parts.length?parts.join('　'):`${t('due')} · ${data.tasks.length}　${t('reply')} · ${data.replies.length}`;
-      hint.innerHTML=`<strong>${esc(summaryText)}</strong><div class="assistant-action-buttons">${button('dashboard')}${button('later')}</div>`;
+      const now=new Date();
+      const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
+      const current=now.getHours()*60+now.getMinutes();
+      const next=data.meetings.filter(r=>r.start_at.slice(0,10)===data.today)
+        .map(r=>r.start_at.slice(11,16)).sort().find(time=>minutes(time)>=current);
+      const upcoming=next ? `<p>${esc(t('nextMeeting'))} ${esc(next)}</p>` : '';
+      const follow=data.follows.find(f=>f.email_id&&f.deadline&&f.deadline.slice(0,10)<=data.today)
+        || data.follows.find(f=>f.email_id);
+      const overdue=data.tasks.some(task=>task.deadline && (task.deadline.slice(0,10)<data.today ||
+        (task.deadline.slice(0,10)===data.today && minutes(task.deadline.slice(11,16))<current && task.deadline.length>=16)));
+      const shortcut=next && minutes(next)-current<=30?button('calendar'):overdue?button('todo'):
+        follow?.deadline && follow.deadline.slice(0,10)<=data.today?button('openFollow'):
+        stats.reply?button('openReply'):stats.due?button('todo'):next?button('calendar'):follow?button('openFollow'):'';
+      const signature=JSON.stringify([key,parts,upcoming,shortcut,follow?.email_id,data.replies[0]?.id]);
+      if(previous?.dataset.summary===signature)return;
+      hint.dataset.summary=signature;
+      hint.open=Boolean(previous?.open);
+      const reminders=parts.map(part=>`<span>${esc(part)}</span>`).join(' ');
+      hint.innerHTML=`<summary>
+        <svg class="desk-alert" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4.8 8.3a5.2 5.2 0 1 1 10.4 0c0 3.1 1.8 3.5 1.8 5 0 .8-.9 1.2-2 1.2H5c-1.1 0-2-.4-2-1.2 0-1.5 1.8-1.9 1.8-5Z M8.2 17a2.6 2.6 0 0 0 3.6 0"/>
+        </svg>
+        <strong>${reminders}</strong>
+        <svg class="desk-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6.25 4 3.5 4-3.5"/></svg>
+      </summary>${upcoming}<div class="assistant-action-buttons">${shortcut}${button('dashboard')}${button('later')}</div>`;
       hint.onclick=e=>{
         const k=e.target.closest('[data-desk]')?.dataset.desk;
         if(!k||activeMailAccount()?.id!==owner)return;
-        if(k==='later')localStorage.setItem('mailai.desk.'+owner+'.'+data.today,'1');
+        if(k==='later'){
+          dismissed.add(key);
+          try{localStorage.setItem('mailai.desk.'+key,'1');}catch{}
+        }
+        else if(k==='calendar')return window.openCalendarTimeline();
+        else if(k==='todo')return openTodoCenter();
+        else if(k==='openFollow'||k==='openReply') {
+          const id=k==='openFollow'?follow.email_id:data.replies[0].id;
+          return id<0?window.mailaiRevealSentMessage(-id,owner):goToAssistantEmail(id);
+        }
         else document.querySelector('[data-secretary-view=briefing]').click();
         hint.remove();
       };
-      if(window.mailaiReading&&!window.mailaiReading.hint('daily',hint)){dailySeen.delete(key);return;}
+      if((previous && !previous.isConnected)||window.mailaiReading?.busy?.())return;
+      if(previous)previous.remove();
+      if(window.mailaiReading&&!window.mailaiReading.hint('daily',hint))return;
+      const actions=hint.querySelector('.assistant-action-buttons');
+      const timing=document.createElement('div');
+      timing.className='desk-reminder-options';
+      actions.querySelector('[data-desk=later]').classList.add('assistant-hint-quiet');
+      timing.append(...actions.querySelectorAll('.assistant-hint-quiet'));
+      actions.append(timing);
       const portrait=host.querySelector('.assistant-welcome-portrait');
       if(portrait)portrait.after(hint);
       else host.prepend(hint);
-    }catch(_){dailySeen.delete(key);}
+    }catch(_){ /* A failed refresh leaves the old summary available. */ }
+    finally{if(dailyRequests.get(host)===owner)dailyRequests.delete(host);}
   }
+  window.mailaiEnergy?.register('desk-summary',daily,120000,()=>Boolean(welcome())&&!document.querySelector('dialog[open]'));
   return {mount,daily};
 })();

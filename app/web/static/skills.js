@@ -722,6 +722,26 @@
       const actions=card.querySelector('.skill-approval-actions');
       const logBox=card.querySelector('.skill-live-log');
       const fileBox=card.querySelector('.skill-file-list');
+      const showOutputs=outputs=>{
+        if(!outputs?.length)return;
+        fileBox.hidden=false;
+        for(const f of outputs){
+          const b=document.createElement('button');b.type='button';b.className='skill-file-btn';
+          b.innerHTML=`<span>${esc(f.filename)}</span><small>${esc(fmtSize(f.size||0))}</small>`;
+          const ext=(f.filename.split('.').pop()||'bin').toLowerCase();
+          b.onclick=()=>saveOutput(b,accountId,alive,'outputs',f.id,ext,f.filename);
+          fileBox.append(b);
+        }
+      };
+      if(art.approval_state&&art.approval_state!=='pending'){
+        const status=document.createElement('span');
+        status.className='skill-approval-status';
+        status.textContent=({denied:mailaiText('已拒绝运行'),done:mailaiText('已运行完成'),
+          failed:mailaiText('运行失败'),approved:mailaiT('runs.scriptUnknown')})[art.approval_state]||mailaiText('确认请求不存在或已过期');
+        actions.replaceChildren(status);
+        showOutputs(art.outputs);
+        return;
+      }
       const runApprove=async always=>{
         if(!alive())return;
         actions.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -756,16 +776,7 @@
             globalThis.turnAction?.(card,finalRes.ok?'applied':'failed');
             if(finalRes.log)logBox.textContent=finalRes.log;
             actions.innerHTML=`<span class="skill-approval-status">${esc(finalRes.ok?mailaiText('已运行完成'):mailaiText('脚本退出异常'))}</span>`;
-            if(finalRes.outputs?.length){
-              fileBox.hidden=false;
-              for(const f of finalRes.outputs){
-                const b=document.createElement('button');b.type='button';b.className='skill-file-btn';
-                b.innerHTML=`<span>${esc(f.filename)}</span><small>${esc(fmtSize(f.size||0))}</small>`;
-                const ext=(f.filename.split('.').pop()||'bin').toLowerCase();
-                b.onclick=()=>saveOutput(b,accountId,alive,'outputs',f.id,ext,f.filename);
-                fileBox.append(b);
-              }
-            }
+            showOutputs(finalRes.outputs);
           }
         }catch(e){
           globalThis.turnAction?.(card,'failed',e.message);
@@ -779,7 +790,8 @@
         if(!alive())return;
         globalThis.turnAction?.(card,'executing');
         const response=await fetch(url+'/approvals/'+encodeURIComponent(art.id)+'/deny',{method:'POST',headers:{'X-MailAI-Account':accountId}}).catch(()=>null);
-        if(!response?.ok){
+        const decision=response?.ok?await response.json().catch(()=>null):null;
+        if(decision?.state!=='denied'){
           globalThis.turnAction?.(card,'failed');
           actions.querySelectorAll('button').forEach(b=>b.disabled=false);
           toast(mailaiText('操作执行失败，请稍后重试。'),'error');

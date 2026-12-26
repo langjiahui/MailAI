@@ -81,8 +81,11 @@ def initialize(c):
         id TEXT PRIMARY KEY, name TEXT NOT NULL, digest TEXT NOT NULL,
         script TEXT NOT NULL, args TEXT NOT NULL, email_ids TEXT NOT NULL,
         input_json TEXT, state TEXT NOT NULL, created TEXT NOT NULL)""")
-    if "include_attachments" not in {r[1] for r in c.execute("PRAGMA table_info(skill_script_approvals)")}:
+    columns = {r[1] for r in c.execute("PRAGMA table_info(skill_script_approvals)")}
+    if "include_attachments" not in columns:
         c.execute("ALTER TABLE skill_script_approvals ADD COLUMN include_attachments INTEGER NOT NULL DEFAULT 0")
+    if "evidence" not in columns:
+        c.execute("ALTER TABLE skill_script_approvals ADD COLUMN evidence TEXT NOT NULL DEFAULT '{}'")
 
 
 def unpack(raw):

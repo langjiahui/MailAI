@@ -4,7 +4,7 @@ import json
 import re
 from datetime import date, timedelta
 
-from .. import assistant_context, db, mail_assistant
+from .. import assistant_context, assistant_runs, db, mail_assistant
 from ..llm import client
 from . import script_runner, skill_runtime, weekly_review, instruction, skills, skill_runs, reports, tasks, workiq
 
@@ -598,18 +598,22 @@ def _invoke(payload, q, skill, previous):
     return _analyze(skill, week, request, payload.skill_only)
 
 
-def _save(conversation, question, result):
+def _save(conversation, question, result, payload=None):
     answer, card = result
     if not conversation or not db.assistant_conversation_exists(conversation):
         conversation = db.create_assistant_conversation(question[:36])
-    db.add_assistant_message(conversation, "user", question)
+    user_id = db.add_assistant_message(conversation, "user", question)
     items = [card] if card else []
-    mid = db.add_assistant_message(conversation, "assistant", answer, harness_meta=dict(artifacts=items))
+    meta = dict(artifacts=items)
+    if payload:
+        meta = assistant_runs.linked(payload, user_id, meta)
+    mid = db.add_assistant_message(conversation, "assistant", answer, harness_meta=meta)
     return dict(
         answer=answer,
         conversation_id=conversation,
         sources=[],
         artifacts=[dict(a, message_id=mid) for a in items],
+        **(dict(message_id=mid) if payload and payload.run_id else {}),
     )
 
 
@@ -624,10 +628,11 @@ def respond(payload, *, streaming=False):
         cid = payload.conversation_id
         if not cid or not db.assistant_conversation_exists(cid):
             cid = db.create_assistant_conversation(question[:36])
-        db.add_assistant_message(cid, "user", question)
+        user_id = db.add_assistant_message(cid, "user", question)
         answer = work_assistant.memory_reply(question)["answer"]
-        db.add_assistant_message(cid, "assistant", answer)
-        return dict(answer=answer, conversation_id=cid, sources=[], artifacts=[])
+        mid = db.add_assistant_message(cid, "assistant", answer, harness_meta=assistant_runs.linked(payload, user_id))
+        return dict(answer=answer, conversation_id=cid, sources=[], artifacts=[],
+                    **(dict(message_id=mid) if payload.run_id else {}))
     try:
         result = _route(payload)
     except ValueError as exc:
@@ -643,7 +648,7 @@ def respond(payload, *, streaming=False):
     if isinstance(result, instruction.Run):
         return result if streaming else result.response()
     if result is not None:
-        return _save(payload.conversation_id, payload.question.strip(), result)
+        return _save(payload.conversation_id, payload.question.strip(), result, payload)
 
 
 def supplement(data):
@@ -667,7 +672,7 @@ def stream(reply):
         dict(type="meta", conversation_id=reply["conversation_id"]),
         dict(type="delta", content=reply["answer"]),
         *(dict(type="artifact", artifact=a) for a in reply["artifacts"]),
-        dict(type="done", auto_filter=False),
+        dict(type="done", auto_filter=False, **(dict(message_id=reply["message_id"]) if reply.get("message_id") else {})),
     ]
     if any(a.get("kind") == "skill_chat" and a.get("run_id") for a in reply["artifacts"]):
         events.insert(1, dict(type="status", intent="mailbox", email_ids=None, message="正在核对当前收件箱"))

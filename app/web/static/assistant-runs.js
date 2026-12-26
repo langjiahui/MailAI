@@ -18,12 +18,26 @@ window.mailaiRuns = (() => {
   context.type='button';context.className='run-context';context.setAttribute('aria-haspopup','dialog');
   context.append(mailaiMenuIcon('context'));
   panel.querySelector('.assistant-context-row').append(context);
+  const toolsLabel = document.createElement('span');
+  toolsLabel.className='mail-tools-label';
+  context.append(toolsLabel);
+  function setMailTools(enabled){
+    if(enabled && context.parentElement!==input.form)document.getElementById('assistant-send').before(context);
+    if(!enabled && context.parentElement===input.form)document.getElementById('assistant-scope').after(context);
+    const label=t('tools');
+    context.title=label;
+    context.setAttribute('aria-label',label);
+    // WebKit drops a pending click if a refresh replaces the pressed text node.
+    if(toolsLabel.textContent!==label)toolsLabel.textContent=label;
+  }
   const dialog = document.createElement('dialog');
   dialog.className='tool-sheet run-sheet';
   dialog.addEventListener('close',()=>{if(!dialog.open)dialog.remove();});
-  const local = () => [...records.values()].filter(j=>j.owner===owner()).reverse();
+  const local = () => [...records.values()].filter(j=>j.owner===owner()).reverse()
+    .sort((a,b)=>Number(!!a.restored)-Number(!!b.restored));
+  const recordKey = id => owner()+'/'+id;
   const live = j => j.state==='running';
-  const labelOf = j => t(live(j)&&j.held?'held':j.state);
+  const labelOf = j => t(live(j)&&j.held?'held':j.state==='executing'?'running':j.state);
   function summary(){
     const jobs=local(), active=jobs.filter(live);
     return {running:active.filter(j=>!j.held).length,held:active.filter(j=>j.held).length,
@@ -41,7 +55,7 @@ window.mailaiRuns = (() => {
   }
   function status(cid) {
     const job = local().find(j=>j.cid===cid);
-    return job && (live(job)||job.unread||job.queue.length||job.state==='review') ? labelOf(job) : '';
+    return job && (live(job)||job.unread||job.queue.length||['executing','review'].includes(job.state)) ? labelOf(job) : '';
   }
   function render() {
     if(lastOwner!==owner()){
@@ -62,7 +76,7 @@ window.mailaiRuns = (() => {
     }
     panel.classList.toggle('run-held',!!job?.held);
     panel.classList.toggle('run-editable',!!job?.editable&&live(job));
-    context.title=t('context');context.setAttribute('aria-label',t('context'));
+    setMailTools(context.parentElement===input.form);
     bar.hidden=!parts.length;
     bar.innerHTML=parts.length?`<button type="button" data-run="list" aria-haspopup="dialog"><i></i>${esc(parts.join(' · '))}  ›</button>`+
       (job?.editable&&live(job)?button(job.held?'unhold':'pause',job.id):'')+
@@ -88,7 +102,12 @@ window.mailaiRuns = (() => {
       stopAnchor=null;
     };
   }
-  dialog.addEventListener('close',()=>{if(!dialog.open)stopAnchor?.();});
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
+    stopAnchor?.();
+    if(mode==='context'&&document.activeElement===document.body&&context.getClientRects().length)
+      context.focus({preventScroll:true});
+  });
   function open(kind){
     stopAnchor?.();
     if(!dialog.open)window.mailaiSheet?.close();
@@ -107,6 +126,18 @@ window.mailaiRuns = (() => {
     return job.stage;
   }
   let interrupted=[];
+  const needsReview = point => point.manual || point.missing || point.changed;
+  const pointNote = point => t(point.changed?'sourceChanged':needsReview(point)?'reselect':'resumeNote');
+  const stepTitle = item => currentI18nLanguage().startsWith('en')&&item.title_en||item.title;
+  const filesOf = refs => (refs||[]).map(({email_id,index,digest})=>({email_id,index,digest}));
+  const mailOf = data => data?{email_id:data.email_id,pinned:!!data.pinned,excluded:[...(data.excluded||[])].sort((a,b)=>a-b)}:null;
+  const hasDraft = () => input.value.trim() || window.assistantImages?.busy() ||
+    window.assistantImages?.snapshot().length || window.assistantAttachments?.snapshot().length;
+  function openList(){
+    openAssistant();
+    open('list');
+    void restore();
+  }
   async function checkpoints(){
     const accountId=owner();if(!accountId)return;
     try{
@@ -123,9 +154,9 @@ window.mailaiRuns = (() => {
         '<small>'+esc(p.scope)+' · '+esc(fmtDate(new Date(p.updated*1000).toISOString()))+'</small>'+
         (p.progress?'<small>'+esc(stageLabel({progress:p.progress}))+'</small>':'')+
         (p.partial?'<details><summary>'+esc(t('partialAnswer'))+'</summary><p>'+esc(p.partial)+'</p></details>':'')+
-        details.map(i=>'<p>'+esc((i.status==='done'?'✓ ':i.status==='error'?'! ':'○ ')+i.title+(i.detail?' · '+i.detail:''))+'</p>').join('')+
-        '<small>'+esc(t(p.manual||p.missing?'reselect':'resumeNote'))+'</small><nav>'+
-        button('prepare',String(p.mid))+button('viewPoint',String(p.mid))+button('endPoint',String(p.mid))+'</nav></section>';
+        details.map(i=>'<p>'+esc((i.status==='done'?'✓ ':i.status==='error'?'! ':'○ ')+stepTitle(i)+(i.detail?' · '+i.detail:''))+'</p>').join('')+
+        '<small>'+esc(pointNote(p))+'</small><nav>'+
+        (needsReview(p)?'':button('prepare',String(p.mid)))+button('viewPoint',String(p.mid))+button('endPoint',String(p.mid))+'</nav></section>';
     }).join('');
   }
   async function recoverPoint(key,mid){
@@ -137,31 +168,57 @@ window.mailaiRuns = (() => {
       if(owner()===accountId)await checkpoints();
       return;
     }
-    if(key==='prepare'&&input.value.trim())return toast(t('draftBusy'),'warn');
+    return recover(mid,accountId,key==='viewPoint',p);
+  }
+  async function recover(mid,accountId=owner(),viewOnly=false,original=null){
+    if(!accountId||owner()!==accountId)return;
+    const revision=assistantRevision;
+    if(hasDraft()||assistantController)return toast(t('draftBusy'),'warn');
     const latest=await api('/api/assistant/checkpoints',{accountId});
-    const point=latest.find(r=>r.mid===p.mid);
-    if(!point||owner()!==accountId||!dialog.open||blocked(p.cid))return;
-    dialog.close();window.showSecretaryChat();
-    await loadAssistantConversation(p.cid);
-    if(owner()!==accountId||assistantConversationId!==p.cid||key==='viewPoint')return;
-    const done=point.steps.filter(i=>i.status==='done').map(i=>[i.title,i.detail].filter(Boolean).join(' '));
-    const remaining=point.plan.filter(i=>i.status!=='done').map(i=>i.title);
-    if(!point.manual&&!point.missing&&point.email_ids?.length){
+    if(owner()!==accountId||revision!==assistantRevision||(original&&(!dialog.open||mode!=='list')))return;
+    const point=latest.find(r=>r.mid===Number(mid));
+    if(!point||original&&(point.cid!==original.cid||point.run_id!==original.run_id)){
+      void checkpoints();return toast(t('sourceChanged'),'warn');
+    }
+    if(hasDraft()||assistantController||blocked(point.cid))return toast(t('draftBusy'),'warn');
+    dialog.close();openAssistant();window.showSecretaryChat?.();
+    const loading=loadAssistantConversation(point.cid,point.mid),requestRevision=assistantRevision;
+    await loading;
+    if(owner()!==accountId||requestRevision!==assistantRevision||assistantConversationId!==point.cid||blocked(point.cid))return;
+    if(needsReview(point))return toast(pointNote(point),'warn');
+    if(viewOnly)return;
+    if(hasDraft()||assistantController)return toast(t('draftBusy'),'warn');
+    const mail=window.assistantMail?.snapshot();
+    if(assistantSearchMode||assistantReportScope||JSON.stringify(mailOf(mail))!==JSON.stringify(mailOf(point.mail))||
+       mail?.excluded.length && (point.email_ids?.length!==1||point.email_ids[0]!==mail.email_id))
+      return toast(t('sourceChanged'),'warn');
+    const done=point.steps.filter(i=>i.status==='done').map(stepTitle);
+    const remaining=point.plan.filter(i=>i.status!=='done').map(stepTitle);
+    if(point.email_ids?.length){
       assistantPinnedScope=point.email_ids;
       document.getElementById('assistant-scope').value='selected';
       assistantScopeKey=JSON.stringify([accountId,'selected',assistantPinnedScope,false]);
       updateAssistantScopeControl();
     }
-    input.value=[t('resumeQuestion'),point.question,done.length?t('checked')+' '+done.join(' · '):'',
-      remaining.length?t('remaining')+' '+remaining.join(' · '):''].filter(Boolean).join('\n').slice(0,12000);
+    // Never turn source snippets, partial model output or tool arguments into a user instruction.
+    const draft=[t('resumeQuestion'),point.question,done.length?t('checked')+' '+done.join(' · '):'',
+      remaining.length?t('remaining')+' '+remaining.join(' · '):''].filter(Boolean).join('\n');
+    input.value=draft.length<=12000?draft:point.question;
     resizeAssistantInput();input.focus();input.setSelectionRange(0,0);
-    toast(t(point.manual||point.missing?'reselect':'resumeNote'),'warn');
+    toast(pointNote(point),'warn');
   }
-  const rank=j=>live(j)?0:j.state==='review'||j.queue.length||j.state==='failed'?1:2;
+  const rank=j=>live(j)||j.state==='executing'?0:j.state==='review'||j.queue.length||j.state==='failed'?1:2;
   function drawList(){
+    const active=document.activeElement;
+    const focused=dialog.querySelector('.tool-body')?.contains(active);
+    const focusKey=el=>[el.closest('[data-checkpoint]')?.dataset.checkpoint,
+      el.closest('[data-job]')?.dataset.job,el.closest('[data-qid]')?.dataset.qid,
+      el.closest('[data-step]')?.dataset.step,el.dataset.run,el.tagName].join('/');
+    const key=focused&&focusKey(active);
     const ids=new Set();
     const expanded=new Set([...dialog.querySelectorAll('[data-job] details[open]')].map(d=>d.closest('[data-job]').dataset.job));
     const jobs=local().sort((a,b)=>rank(a)-rank(b)).filter(j=>{
+      if(!live(j)&&!j.queue.length&&interrupted.some(point=>point.run_id===j.id))return false;
       if(j.cid&&ids.has(j.cid)&&j.state!=='review'&&!j.unread&&!j.queue.length&&!live(j))return false;
       if(j.cid)ids.add(j.cid);
       return true;
@@ -176,6 +233,10 @@ window.mailaiRuns = (() => {
       ${j.queue.map(q=>`<div data-qid="${q.id}"><textarea maxlength="12000" rows="1" aria-label="${esc(t('queued'))}">${esc(q.text)}</textarea><nav>${button('up',j.id)}${button('remove',j.id)}</nav></div>`).join('')}
     </section>`).join('')||`<p>${esc(t('empty'))}</p>`;
     for(const d of dialog.querySelectorAll('[data-job] .step-results'))if(expanded.has(d.closest('[data-job]').dataset.job))d.open=true;
+    if(focused){
+      const next=[...dialog.querySelectorAll('.tool-body button, .tool-body summary')].find(el=>focusKey(el)===key);
+      (next||dialog.querySelector('[data-run=close]')).focus({preventScroll:true});
+    }
   }
   function drawContext(){
     const job=here(), mail=window.assistantMail?.snapshot(), refs=window.assistantAttachments?.snapshot()||[];
@@ -192,7 +253,7 @@ window.mailaiRuns = (() => {
       ${refs.map((file,i)=>`<div class="run-ref">${esc(file.name)} ${!locked?button('removeFile',String(i)):''}</div>`).join('')}
       ${other?'<small>'+esc(t('different'))+'</small>'+(!locked?button('switchMail'):''):''}
       ${!locked && !document.getElementById('assistant-work-context-pill')?.hidden?button('work'):''}
-      <nav>${button('scope')}${button('list')}</nav></section>`;
+      <nav>${button('skills')}${button('scope')}${button('list')}</nav></section>`;
     window.mailaiReading.extraContext(dialog.querySelector('.tool-body section'),ids,locked,()=>dialog.close());
   }
   function detach() {
@@ -202,7 +263,9 @@ window.mailaiRuns = (() => {
     assistantController=null;
     render();
   }
-  function fresh(){
+  function fresh({park=false}={}){
+    // Internal view resets may intentionally keep a prepared checkpoint.
+    if(park)window.mailaiDrafts?.park();
     resetAssistantConversation();
     assistantPinnedScope=null;assistantScopeKey='';
     document.getElementById('assistant-scope').value='account';
@@ -244,7 +307,7 @@ window.mailaiRuns = (() => {
       state:'running',cid:payload.conversation_id,queue:previous?.queue||[],detached:!!previous,fromQueue:!!previous,answer:'',stage:'',unread:false};
     if(previous){motion(bar,messages);previous.queue=[];delete previous.payload;delete previous.answer;delete previous.controller;seen(previous);}
     interrupted=interrupted.filter(r=>r.cid!==job.cid);
-    records.set(id,job);controllers.set(controller,job);
+    records.set(account+'/'+id,job);controllers.set(controller,job);
     controller.signal.addEventListener('abort',()=>{
       if(!live(job))return;
       api('/api/assistant/runs/'+id+'/stop',{accountId:account,method:'POST'}).catch(()=>{});
@@ -257,6 +320,10 @@ window.mailaiRuns = (() => {
     const job=controllers.get(controller);
     if(!job)return;
     if(event.type==='meta'){job.cid=event.conversation_id;if(job.owner===owner())saveQueue(job.owner);}
+    if(event.type==='mail-context'){
+      job.payload.mail_context=mailOf(event.context);
+      if(job.owner===owner())saveQueue(job.owner);
+    }
     if(event.type==='holding')return;
     if(event.type==='controllable'){job.editable=true;if(job.owner===owner())render();}
     if(event.type==='plan'){job.plan=event.plan;}
@@ -275,8 +342,8 @@ window.mailaiRuns = (() => {
     }
     if(event.type==='action'){job.review=true;job.action=event.action;}
     if(event.type==='artifact'&&(event.artifact.proposal_id||['script_approval','ui_preference'].includes(event.artifact.kind)))job.review=true;
-    if(event.type==='error')job.error=event.message;
-    if(event.type==='done'){job.done=true;job.messageId=event.message_id;}
+    if(event.type==='error'){job.error=event.message;job.messageId=event.message_id;}
+    if(event.type==='done'){job.done=!event.failed;job.messageId=event.message_id;}
     if(job.detached && job.owner===owner() && job.cid===assistantConversationId){
       const el=messages.querySelector('.run-live');
       if(el)el.textContent=job.answer||job.stage||t('running');
@@ -326,7 +393,7 @@ window.mailaiRuns = (() => {
     }
     delete job.controller;
     if(!job.queue.length){delete job.payload;delete job.answer;}
-    for(const item of local().slice(25))if(!live(item)&&!item.queue.length&&!item.unread)records.delete(item.id);
+    for(const item of local().slice(25))if(!live(item)&&!item.queue.length&&!item.unread)records.delete(recordKey(item.id));
   }
   function view(job){
     if(!job?.cid||owner()!==job.owner)return;
@@ -337,18 +404,24 @@ window.mailaiRuns = (() => {
   }
   function resolved(node,state){
     const bubble=node.closest('.assistant-bubble');
-    const job=records.get(bubble?.dataset.runId);
+    const job=records.get(recordKey(bubble?.dataset.runId));
     if(job && job.owner===owner() && ['applied','cancelled'].includes(state)){
       job.resolved=true;job.state=state==='applied'?'done':'cancelled';
       try{sessionStorage.setItem(stamp(job)+'.resolved',job.state);}catch{}
       render();
     }
+    if(job&&['applied','cancelled','partial','failed'].includes(state))void restore();
   }
   function enqueue(text){
     const job=here();
     if(!job)return false;
     if(!text.trim())return true;
     if(!job.payload||job.queue.length>=20||text.trim().length>12000){toast(t('limit'),'warn');return true;}
+    // A queued text turn cannot carry an image upload or change its predecessor's materials.
+    if(job.payload.images?.length||window.assistantImages?.busy()||window.assistantImages?.snapshot().length||
+       JSON.stringify(filesOf(job.payload.attachments))!==JSON.stringify(filesOf(window.assistantAttachments?.snapshot()))){
+      toast(t('reselect'),'warn');return true;
+    }
     motion(input,bar);job.queue.push({id:uid(),text:text.trim()});
     input.value='';resizeAssistantInput();render();
     return true;
@@ -361,8 +434,23 @@ window.mailaiRuns = (() => {
       job.loading=true;
       const head=job.queue[0].text;
       try{
-        const data=await api('/api/assistant/conversations/'+job.cid,{accountId:job.owner});
+        const [data,points]=await Promise.all([
+          api('/api/assistant/conversations/'+job.cid,{accountId:job.owner}),
+          api('/api/assistant/checkpoints',{accountId:job.owner})
+        ]);
         if(owner()!==job.owner||live(job)||job.queue[0]?.text!==head)return;
+        const point=points.find(item=>item.cid===job.cid);
+        const mail=mailOf(job.payload.mail_context);
+        // Older conversations can omit the default whole-message context. An explicit
+        // exclusion or pin must still be present and identical before we continue.
+        const compareMail=data.mail_context||mail?.pinned||mail?.excluded.length;
+        if(point&&(point.run_id!==job.id||needsReview(point))||
+           job.messageId&&data.messages.at(-1)?.id!==job.messageId||
+           data.attachments?.some(item=>item.unavailable)||
+           JSON.stringify(filesOf(job.payload.attachments))!==JSON.stringify(filesOf(data.attachments))||
+           data.mail_context?.unavailable||compareMail&&JSON.stringify(mail)!==JSON.stringify(mailOf(data.mail_context))){
+          toast(t('sourceChanged'),'warn');return;
+        }
         job.payload.history=data.messages.map(({role,content})=>({role,content}));
       }catch{toast(t('failed'),'warn');return;}
       finally{job.loading=false;}
@@ -402,7 +490,7 @@ window.mailaiRuns = (() => {
     try{
       const rows=local().filter(j=>j.queue.length&&j.payload).map(j=>{
         const {email_ids,open_email_id,scope_label,include_mail_attachments,mail_context,attachments,report_message_id,search_mode,task_ref}=j.payload;
-        return {id:j.id,cid:j.cid,queue:j.queue,payload:{email_ids,open_email_id,scope_label,include_mail_attachments,mail_context,attachments,report_message_id,search_mode,task_ref}};
+        return {id:j.id,cid:j.cid,messageId:j.messageId,queue:j.queue,payload:{email_ids,open_email_id,scope_label,include_mail_attachments,mail_context:mailOf(mail_context),attachments:filesOf(attachments),report_message_id,search_mode,task_ref}};
       });
       if(rows.length)sessionStorage.setItem(draftsKey(account),JSON.stringify(rows));
       else sessionStorage.removeItem(draftsKey(account));
@@ -413,8 +501,8 @@ window.mailaiRuns = (() => {
     restored.add(account);
     try{
       for(const row of JSON.parse(sessionStorage.getItem(draftsKey(account))||'[]')){
-        if(records.has(row.id)||!/^[a-f0-9]{32}$/.test(row.id))continue;
-        records.set(row.id,{...row,owner:account,remote:true,paused:true,detached:true,
+        if(records.has(recordKey(row.id))||!/^[a-f0-9]{32}$/.test(row.id))continue;
+        records.set(recordKey(row.id),{...row,owner:account,remote:true,paused:true,detached:true,
           title:row.queue[0].text,scope:row.payload.scope_label,state:'stopped'});
       }
     }catch{}
@@ -429,39 +517,48 @@ window.mailaiRuns = (() => {
       if(account!==owner())return;
       const reported=new Set(data.map(row=>row.key));
       for(const j of local()){
+        if(j.restored&&!j.queue.length&&!reported.has(j.id))records.delete(recordKey(j.id));
         if(j.remote&&live(j)&&!reported.has(j.id)){
           j.state='stopped';j.held=false;j.editable=false;j.paused=true;
         }
       }
       for(const row of data){
-        const existing=records.get(row.key);
-        if(existing && (!existing.remote || (!live(existing)&&!existing.paused)))continue;
+        const existing=records.get(recordKey(row.key));
+        if(existing && (!existing.remote || (!live(existing)&&!existing.paused))){
+          if(!live(existing)&&row.receipt&&row.message_id===existing.messageId){
+            existing.state=row.state;
+            existing.resolved=row.state!=='review';
+          }
+          continue;
+        }
         const liveBefore=existing&&live(existing);
         const job=existing||{id:row.key,owner:account,queue:[],remote:true,detached:true};
         Object.assign(job,{held:row.held,editable:row.editable,plan:row.plan,cid:row.conversation,state:row.state,title:row.title,stage:row.stage,progress:row.progress,messageId:row.message_id});
-        if(job.state==='review'){
+        job.restored=!!row.restored;
+        if(row.scope)job.scope=row.scope;
+        if(job.state==='review'&&!row.receipt){
           try{const state=sessionStorage.getItem(stamp(job)+'.resolved');if(['done','cancelled'].includes(state)){job.state=state;job.resolved=true;}}catch{}
         }
-        records.set(row.key,job);
+        records.set(recordKey(row.key),job);
         if(live(job)&&job.cid===assistantConversationId){
           const line=messages.querySelector('.run-live');
           if(line)line.textContent=stageLabel(job)||t('running');
         }
         if(!live(job)){
-          try{job.unread=!sessionStorage.getItem(stamp(job));}catch{}
+          try{job.unread=!row.restored&&!sessionStorage.getItem(stamp(job));}catch{}
           if(existing&&liveBefore)settle(job);
         }
       }
       render();
     }catch{}
     clearTimeout(refreshTimer);
-    if(local().some(j=>j.remote&&live(j)))refreshTimer=setTimeout(restore,2000);
+    if(local().some(j=>j.remote&&live(j)||j.state==='executing'))refreshTimer=setTimeout(restore,2000);
   }
   async function handle(e){
     const b=e.target.closest('[data-run],[data-email]');
     if(!b)return;
     const {run:key,key:id}=b.dataset;
-    const j=records.get(id);
+    const j=records.get(recordKey(id));
     if(j && j.owner!==owner())return;
     if(b.dataset.email){dialog.close();goToAssistantEmail(Number(b.dataset.email));return;}
     if(['prepare','viewPoint','endPoint'].includes(key)){
@@ -482,8 +579,8 @@ window.mailaiRuns = (() => {
       await change(j,{op:'order',before,ids});
     }
     if(key==='close')dialog.close();
-    if(key==='list'){open('list');void checkpoints();}
-    if(key==='background'){motion(bar,context);fresh();}
+    if(key==='list')openList();
+    if(key==='background'){motion(bar,context);fresh({park:true});}
     if(key==='view')view(j);
     if(key==='read'){seen(j);render();}
     if(key==='stop'){
@@ -500,7 +597,21 @@ window.mailaiRuns = (() => {
       render();
     }
     if(key==='work'){dialog.close();document.getElementById('assistant-work-context-pill')?.click();}
-    if(key==='scope'){dialog.close();document.getElementById('assistant-scope-picker').open=true;}
+    if(key==='skills'){dialog.close();document.getElementById('assistant-skill-trigger')?.click();}
+    if(key==='scope'){
+      // This click started outside the picker. Do not let the global outside-click
+      // handler close it again before the user can choose a scope.
+      e.stopPropagation();
+      dialog.close();
+      const picker=document.getElementById('assistant-scope-picker');
+      picker.open=true;
+      requestAnimationFrame(()=>{
+        if(!picker.open||panel.inert)return;
+        (picker.querySelector('[data-assistant-scope][aria-pressed=true]:enabled')||
+          picker.querySelector('[data-assistant-scope]:enabled'))?.focus({preventScroll:true});
+      });
+      return;
+    }
     if(key==='switchMail'&&selectedEmailDetail){dialog.close();openAssistantForEmail(selectedEmailDetail);}
     if(key==='removeFile'||key==='removeMail'){
       const refs=window.assistantAttachments?.snapshot()||[];
@@ -529,14 +640,29 @@ window.mailaiRuns = (() => {
         if(window.assistantMail?.id()===Number(id))window.assistantMail.clear();
         for(let k=refs.length-1;k>=0;k--)if(refs[k].email_id===Number(id))refs.splice(k,1);
       }
-      if(refs.length!==window.assistantAttachments?.snapshot().length){window.assistantAttachments?.retain(refs);window.assistantAttachments?.persist();}updateAssistantScopeControl();drawContext();
+      if(refs.length!==window.assistantAttachments?.snapshot().length){window.assistantAttachments?.retain(refs);window.assistantAttachments?.persist();}
+      if(!refs.length && assistantPinnedScope?.length===1 && !window.assistantMail?.id()){
+        const id=assistantPinnedScope[0];
+        const open=selectedEmailDetail?.id===id&&(!selectedEmailAccountId||selectedEmailAccountId===owner());
+        window.assistantMail?.bind(open?selectedEmailDetail:{id},true);
+      }
+      updateAssistantScopeControl();
+      if(!dialog.open||mode!=='context'||!b.isConnected)return;
+      const selector='[data-run=removeMail],[data-run=removeFile]';
+      const index=[...dialog.querySelectorAll(selector)].indexOf(b);
+      drawContext();
+      const remaining=dialog.querySelectorAll(selector);
+      (remaining[Math.min(index,remaining.length-1)]||dialog.querySelector('[data-run=close]')).focus();
     }
   }
   dialog.addEventListener('input',e=>{
-    if(e.target.matches('[data-file-index]'))window.assistantMail?.select(Number(e.target.dataset.fileIndex),e.target.checked);
+    if(e.target.matches('[data-file-index]')){
+      window.assistantMail?.select(Number(e.target.dataset.fileIndex),e.target.checked);
+      dialog.querySelector('[data-scope-conflict]')?.remove();
+    }
     if(!e.target.matches('textarea'))return;
     if(!e.target.closest('[data-job]'))return;
-    const job=records.get(e.target.closest('[data-job]').dataset.job);
+    const job=records.get(recordKey(e.target.closest('[data-job]').dataset.job));
     const item=job.queue.find(q=>q.id===e.target.closest('[data-qid]').dataset.qid);
     if(item){item.text=e.target.value;saveQueue(job.owner);}
   });
@@ -703,8 +829,8 @@ window.mailaiRuns = (() => {
   window.addEventListener('online',restore);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&panel.classList.contains('layout-stable'))void restore();});
   document.addEventListener('mailai:language-changed',render);
-  return {motion,summary,branchLink,versions,fresh,begin,observe,finish,leave,resolved,restore,focus,blocked,status,enqueue,render,busy:()=>!!here(),
+  return {motion,summary,branchLink,versions,fresh,begin,observe,finish,leave,resolved,restore,recover,openList,focus,blocked,status,enqueue,render,setMailTools,busy:()=>!!here(),
     detached:c=>!!controllers.get(c)?.detached,
     background:()=>local().filter(j=>j.detached&&live(j)).length,
-    forget:cid=>{for(const job of local())if(job.cid===cid)records.delete(job.id);render();}};
+    forget:cid=>{for(const job of local())if(job.cid===cid)records.delete(recordKey(job.id));render();}};
 })();

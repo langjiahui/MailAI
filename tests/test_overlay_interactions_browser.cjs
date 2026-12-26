@@ -46,8 +46,17 @@ const{chromium,webkit}=require('playwright');
  assert(await p.evaluate(()=>document.querySelector('.email-body')===mailBodyBeforeLanguage&&document.querySelector('.message-recipients details').open),'Language switching must preserve the body and expanded recipients');
  for(const[width,scale]of[[390,1],[390,1.25],[720,1.25],[900,1.25]]){
   await p.setViewportSize({width,height:844});await p.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale)},scale);
+  const more=p.locator('#btn-mobile-more');
+  if(width<=760) await more.click();
   await p.locator('#btn-security-menu').click();const menu=await p.locator('#security-menu-popover').boundingBox();
   assert(menu.x>=0&&menu.y>=0&&menu.x+menu.width<=width+1&&menu.y+menu.height<=844,JSON.stringify({width,scale,menu}));await p.keyboard.press('Escape');
+  assert.equal(await p.locator('#btn-security-menu').getAttribute('aria-expanded'),'false');
+  if(width<=760){
+   assert.equal(await more.getAttribute('aria-expanded'),'true');
+   await p.keyboard.press('Escape');
+   assert.equal(await more.getAttribute('aria-expanded'),'false');
+   assert(await more.evaluate(button=>document.activeElement===button));
+  }
   await p.locator('#btn-compose').click();await p.locator('#compose-subject').fill('Keep this subject');await p.locator('#btn-save-draft').click();
  }
  assert.deepEqual(errors,[]);console.log('PASS nested preview Escape/focus, inside padding vs backdrop, 125% floating drag, real toolbar clicks and menus above reading layers ('+(process.env.MAILAI_BROWSER||'chromium')+').');

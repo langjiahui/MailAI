@@ -163,7 +163,49 @@ def test_atomic_outfit_undo():
             except ValidationError: pass
 
 
+def test_growth_album():
+    with tempfile.TemporaryDirectory() as root:
+        account = {'ACCOUNT_ID':'album', 'DB_PATH':str(Path(root)/'mailai.db'), 'IMAP_USER':'album@example.test'}
+        with use(account):
+            db.init_db()
+            with growth.connection() as c:
+                day = growth._day(c, '2026-01-01')
+                growth._credit(c, day, growth.STAGES[1]-1, 100)
+                growth._save_day(c, day)
+            before = growth.snapshot()
+            assert growth.purchase_status('scarf', 'album-scarf') == {'receipt': None, 'stamps': 100}
+            assert growth.snapshot() == before
+            paid = growth.purchase('scarf', token='album-scarf', include_receipt=True)
+            assert paid['receipt']['cost'] == 80
+            assert growth.purchase_status('scarf', 'album-scarf')['receipt'] == paid['receipt']
+            assert growth.purchase('scarf', 'album-duplicate', True)['receipt']['cost'] == 0
+            assert growth.purchase_status('scarf', 'album-duplicate')['stamps'] == 20
+            with growth.connection() as c:
+                c.execute("UPDATE companion_profile SET style='ranger'")
+                day = growth._day(c, '2026-01-02')
+                growth._credit(c, day, 1, 0)
+                growth._save_day(c, day)
+                c.execute("UPDATE companion_profile SET style='nature', equipped='{}'")
+                for n in range(3, 22):
+                    day = growth._day(c, f'2026-01-{n:02d}')
+                    growth._credit(c, day, 1, 0)
+                    growth._save_day(c, day)
+            profile = growth.snapshot()
+            assert profile['history'][-1]['day'] > '2026-01-02'
+            assert profile['milestones'][-1] == {
+                'stage':2, 'day':'2026-01-02', 'style':'ranger', 'look':{'neck':'scarf'}}
+            # An older profile can recover the date but has no historical outfit.
+            with growth.connection() as c:
+                c.execute("DELETE FROM companion_milestones WHERE stage=1")
+                c.execute("DELETE FROM companion_imports WHERE id='album:dates:v1'")
+            restored = growth.snapshot()['milestones']
+            assert restored[0] == {'stage':1, 'day':'2026-01-01', 'style':None, 'look':None}
+            assert restored[1] == profile['milestones'][1]
+            assert growth.snapshot()['milestones'] == restored
+
+
 def main():
+    test_growth_album()
     test_outfit_collections()
     test_atomic_outfit_undo()
     with tempfile.TemporaryDirectory() as root:

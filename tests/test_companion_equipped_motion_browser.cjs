@@ -131,10 +131,17 @@ async function checkRestEffect(page, host, part, context) {
       await page.setViewportSize({width,height:1000});
       for(const language of ['zh-CN','en'])for(const theme of ['','theme_monochrome','theme_baowu'])for(const mode of ['light','dark'])for(const scale of [1,1.35,2]) {
         await page.evaluate(({language,theme,mode,scale})=>{setI18nLanguage(language);applyTheme(mode);document.documentElement.dataset.rewardTheme=theme;document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale);},{language,theme,mode,scale});
-        const confirm=firstDialog.locator('.pet-backpack-confirm');
-        assert.match(await confirm.textContent(),/80/);
-        assert.match(await confirm.textContent(),/9,920|9920/);
-        const result=await confirm.evaluate((n,{language})=>({clipped:n.scrollWidth>n.clientWidth+1||[...n.querySelectorAll('button')].some(b=>b.scrollWidth>b.clientWidth+1),hasZh:language==='en'&&/[\u3400-\u9fff]/.test(n.closest('dialog').textContent)}),{language});
+        // Zoom can repaginate the shelf and replace the confirmation. Read the
+        // price and bounds from the same live panel after its resize frame.
+        const result=await firstDialog.evaluate(async (dialog,language)=>{
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+          const n=dialog.querySelector('.pet-backpack-confirm');
+          if(!dialog.open||!n?.getClientRects().length)throw new Error('Missing purchase confirmation after zoom');
+          return {text:n.textContent,clipped:n.scrollWidth>n.clientWidth+1||[...n.querySelectorAll('button')].some(b=>b.scrollWidth>b.clientWidth+1),
+            hasZh:language==='en'&&/[\u3400-\u9fff]/.test(dialog.textContent)};
+        },language);
+        assert.match(result.text,/80/);
+        assert.match(result.text,/9,920|9920/);
         assert.equal(result.clipped,false,JSON.stringify({language,theme,mode,width,scale}));
         assert.equal(result.hasZh,false,JSON.stringify({language,theme,mode,width,scale}));
       }
@@ -215,9 +222,22 @@ async function checkRestEffect(page, host, part, context) {
         await settled(dialog);
         await page.waitForFunction(clip=>document.querySelector('.pet-showcase .mail-companion')?.dataset.motionClip===clip,
           ({post:'fitCap',cloud:'foldWings',star:'openMantle'})[set]);
-        await dialog.locator('[data-pet-corner-post]').click();
         const actor=page.locator('#assistant-orb .mail-companion');
         const held=actor.locator('.companion-post-letter');
+        // Read the clip at the actual release. A later trip through the
+        // automation process can already see the landing pose on a busy host.
+        await actor.evaluate(svg=>{
+          const observer=new MutationObserver(records=>{
+            for(const record of records)for(const node of record.removedNodes){
+              if(!node.querySelector?.('.companion-post-letter')&&!node.matches?.('.companion-post-letter'))continue;
+              observer.disconnect();
+              svg.clipAtRelease=svg.getAttribute('data-motion-clip');
+            }
+          });
+          delete svg.clipAtRelease;
+          observer.observe(svg,{childList:true,subtree:true});
+        });
+        await dialog.locator('[data-pet-corner-post]').click();
         await held.waitFor({state:'attached'});
         const expected=(set==='post'?'courier':set)+(style==='ranger'?'Fish':'')+'PostLeft';
         assert.equal(await actor.getAttribute('data-motion-clip'),expected);
@@ -228,7 +248,7 @@ async function checkRestEffect(page, host, part, context) {
           assert.equal(movingWings,2,'The cloud choreography drives both visible costume wings');
         }
         await held.waitFor({state:'detached'});
-        assert.equal(await actor.getAttribute('data-motion-clip'),expected,'The wing releases the letter before the character lands');
+        assert.equal(await actor.evaluate(svg=>svg.clipAtRelease),expected,'The wing releases the letter before the character lands');
         await page.evaluate(()=>mailaiPet.open());
       }
     }
@@ -244,6 +264,7 @@ async function checkRestEffect(page, host, part, context) {
     const outfitAction=id=>page.locator(`.pet-shop [data-pet-item-action="${id}"]`);
     const removeAction=id=>dialog.locator(`.pet-backpack-detail [data-pet-item-action="${id}"]`);
     for(const id of ['mech_wings','lightning','midnight']) {
+      await revealItem(dialog,id);
       assert.equal(await outfitAction(id).getAttribute('aria-pressed'),'true');
       assert(await outfitAction(id).isEnabled());
       assert.match(await outfitAction(id).textContent(),/穿戴中/);
@@ -278,6 +299,10 @@ async function checkRestEffect(page, host, part, context) {
     for(const language of ['zh-CN','en']) for(const theme of ['', 'theme_monochrome','theme_baowu']) for(const mode of ['light','dark']) for(const width of [390,1440]) {
       await page.setViewportSize({width,height:1000});
       await page.evaluate(({language,theme,mode})=>{setI18nLanguage(language);applyTheme(mode);if(theme)document.documentElement.dataset.rewardTheme=theme;else delete document.documentElement.dataset.rewardTheme;},{language,theme,mode});
+      // The shelf mounts controls on the current page only. Its page size
+      // changes on resize, so navigate to the worn item before reading it.
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+      await revealItem(dialog,'lightning');
       assert.match(await outfitAction('lightning').textContent(),language==='en'?/Equipped/:/穿戴中/);
       assert.equal(await outfitAction('lightning').getAttribute('aria-pressed'),'true');
       const clipped=await page.locator('.pet-shop [data-pet-item-action]').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length&&!n.closest('[hidden]')&&(n.scrollWidth>n.clientWidth+1||n.getBoundingClientRect().right>innerWidth+1)).map(n=>n.dataset.petItemAction));

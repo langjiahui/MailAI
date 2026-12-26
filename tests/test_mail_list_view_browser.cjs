@@ -12,6 +12,15 @@ const {auditMailCardEdges}=require('./helpers/mail-card-edges.cjs');
     await page.goto(process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18797/');
     await page.locator('#app-preloader').waitFor({state:'detached'});
     await page.evaluate(()=>setI18nLanguage('zh-CN'));
+    await page.setViewportSize({width:1366,height:768});
+    await page.locator('#email-list .email-item').first().waitFor();
+    const initial=await page.locator('#email-list').evaluate(list=>{
+      const viewport=list.getBoundingClientRect();
+      const rows=[...list.querySelectorAll('.email-item')].map(node=>node.getBoundingClientRect());
+      return {height:rows[0].height,visible:rows.filter(r=>r.top>=viewport.top-1&&r.bottom<=viewport.bottom+1).length};
+    });
+    assert(initial.height>=88&&initial.height<=96&&initial.visible>=6,'Comfortable inbox should fit six ordinary cards: '+JSON.stringify(initial));
+    await page.setViewportSize({width:1440,height:1000});
     await page.locator('.sidebar-account-folders [data-account-action="inbox"]').first().click();
     await page.locator('.email-item').first().waitFor();
     const setView=async value=>{
@@ -128,7 +137,7 @@ const {auditMailCardEdges}=require('./helpers/mail-card-edges.cjs');
             if(style.boxShadow!=='none'||['Top','Right','Bottom','Left'].some(side=>parseFloat(style['border'+side+'Width'])>0))throw Error('Workspace regions must stay free of permanent rules: '+JSON.stringify({selector,width:innerWidth,mode:document.documentElement.dataset.theme,reward:document.documentElement.dataset.rewardTheme,shadow:style.boxShadow,borders:style.border}));
           }
           const results=[];
-          for(const selector of ['.sender-name','.email-subject','.email-preview','.email-date','.group-title','.group-count','.mail-list-attachment']){
+          for(const selector of ['.sender-name','.email-subject','.email-preview','.email-date','.group-title','.group-count','.mail-list-attachment','.email-meta .mail-priority']){
             const n=list.querySelector(selector),style=getComputedStyle(n);if(!n.getClientRects().length)continue;
             results.push({selector,ratio:Math.min(contrast(rgba(style.color),paper),contrast(rgba(style.color),selected))});
           }

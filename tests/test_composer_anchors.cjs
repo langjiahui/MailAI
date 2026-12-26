@@ -15,8 +15,9 @@ const assert=require('node:assert/strict');
   await p.setViewportSize({width,height});
   await p.emulateMedia({reducedMotion:width===900?'reduce':'no-preference'});
   await p.evaluate(({zoom,mode,theme})=>{applyTheme(mode);document.documentElement.dataset.rewardTheme=theme;document.body.style.zoom=zoom;document.documentElement.style.setProperty('--fz',zoom);updateAssistantPlacement()}, {zoom,mode,theme});
-  for(const [trigger,menu,edge] of [['#assistant-scope-picker summary','.assistant-scope-options','left'],['#assistant-skill-trigger','#skill-options','right'],['.run-context','.run-sheet','right']]){
+  for(const [trigger,menu,edge] of [['#assistant-scope-picker summary','.assistant-scope-options','left'],['.run-context','#skill-options','right'],['.run-context','.run-sheet','right']]){
    await p.locator(trigger).click();
+   if(menu==='#skill-options')await p.locator('.run-sheet [data-run=skills]').click();
    await p.locator(menu+'.composer-surface').waitFor();
    await p.waitForTimeout(320);
    const v=await p.evaluate(([trigger,menu,edge])=>{

@@ -168,6 +168,18 @@ const engine = process.env.MAILAI_BROWSER === 'webkit' ? webkit : chromium;
   await page.locator('#todo-options>summary').click();
   assert(await page.locator('#todo-extra-actions').evaluate(node=>{const r=node.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}),'Options remain reachable at 150%');
   await page.keyboard.press('Escape');
+  await page.setViewportSize({width:320,height:600});
+  await page.evaluate(()=>{document.documentElement.style.setProperty('--fz','1.25');document.body.style.zoom='1.25';});
+  assert(await page.locator('#todo-list').evaluate(list=>{
+   const r=list.getBoundingClientRect();
+   return list.scrollWidth<=list.clientWidth+1 && r.height>=140 && r.top+140<=innerHeight+1;
+  }),'Quick add and management controls must leave usable space for tasks');
+  await tabs.locator('[data-todo-view="all"]').focus();
+  await page.keyboard.press('End');
+  assert(await tabs.locator('[data-todo-view="followups"]').evaluate(button=>document.activeElement===button && button.getBoundingClientRect().right<=innerWidth+1));
+  assert.equal(await tabs.locator('[data-todo-view="all"]').getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Home');
+  await group.locator('[data-todo-group-remind]').click({trial:true});
   await page.evaluate(()=>{setI18nLanguage('zh-CN');document.documentElement.style.removeProperty('--fz');document.body.style.zoom='';});
   await page.setViewportSize({width:1440,height:1000});
   await page.evaluate(()=>document.documentElement.dataset.theme='light');

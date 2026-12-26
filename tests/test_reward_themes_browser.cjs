@@ -17,11 +17,22 @@ const {chromium,webkit} = require('playwright');
       const css=getComputedStyle(document.querySelector(selector));
       return {selector,background:css.backgroundColor,color:css.color,shadow:css.boxShadow,blur:css.backdropFilter || css.webkitBackdropFilter};
     }));
-    const defaults={};
+    // The default reading paper differs from the empty workspace. Capture
+    // both states so a trip through the theme picker must restore each one.
+    const defaults={}, readingDefaults={};
+    await page.evaluate(() => initialLoad);
+    await page.locator('#reading-empty').waitFor();
     for(const mode of ['light','dark']) {
       await page.evaluate(mode=>applyTheme(mode),mode);
       defaults[mode]=await snapshot();
     }
+    await page.evaluate(()=>selectEmail(1,{forceFresh:true}));
+    await page.locator('#reading-content .reading-header').waitFor();
+    for(const mode of ['light','dark']) {
+      await page.evaluate(mode=>applyTheme(mode),mode);
+      readingDefaults[mode]=await snapshot();
+    }
+    await page.evaluate(()=>resetReadingPane());
     await page.evaluate(async()=>{
       setI18nLanguage('zh-CN');applyTheme('light');
       await api('/api/companion/preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:false})});
@@ -36,6 +47,10 @@ const {chromium,webkit} = require('playwright');
     assert.match(await dialog.locator('[data-pet-buy="theme_baowu"]').textContent(),/480/);
     const before=await page.evaluate(()=>api('/api/companion/growth'));
     await dialog.locator('[data-pet-buy="theme_monochrome"]').click();
+    await dialog.locator('[data-pet-sheet-close]').click();
+    assert.deepEqual(await page.evaluate(()=>api('/api/companion/growth')),before);
+    await dialog.locator('[data-pet-buy="theme_monochrome"]').click();
+    await dialog.locator('[data-pet-submit="theme_monochrome"]').click();
     await page.waitForFunction(()=>document.documentElement.dataset.rewardTheme === 'theme_monochrome');
     const mono=await page.evaluate(()=>api('/api/companion/growth'));
     assert.equal(mono.stamps,before.stamps-300);assert.equal(mono.xp,before.xp);
@@ -51,6 +66,7 @@ const {chromium,webkit} = require('playwright');
       await route.fulfill({status:503,contentType:'application/json',body:'{"detail":"fixture theme response lost"}'});
     });
     await dialog.locator('[data-pet-buy="theme_baowu"]').click();
+    await dialog.locator('[data-pet-submit="theme_baowu"]').click();
     await dialog.locator('[data-pet-reconcile]').waitFor({state:'visible'});
     const committed=await page.evaluate(()=>api('/api/companion/growth'));
     assert.equal(committed.stamps,mono.stamps-480);
@@ -58,10 +74,14 @@ const {chromium,webkit} = require('playwright');
     await page.reload();await page.locator('#app-preloader').waitFor({state:'detached'});
     await page.waitForFunction(()=>document.documentElement.dataset.rewardTheme === 'theme_baowu');
     await page.evaluate(()=>window.mailaiPet.openThemes());
-    const retries=[];page.on('request',request=>{if(request.url().endsWith('/api/companion/purchase'))retries.push(request.postDataJSON().token);});
+    const retries=[],submissions=[];page.on('request',request=>{
+      if(request.url().endsWith('/api/companion/purchase/status'))retries.push(request.postDataJSON().token);
+      if(request.url().endsWith('/api/companion/purchase'))submissions.push(request.postDataJSON().token);
+    });
     await dialog.locator('[data-pet-reconcile]').click();
     await page.waitForFunction(()=>!document.querySelector('[data-pet-reconcile]'));
     assert.equal(retries[0],token);
+    assert.deepEqual(submissions,[]);
     assert.equal((await page.evaluate(()=>api('/api/companion/growth'))).stamps,committed.stamps);
     // Both styles and both brightness modes share the redeemed workspace skin.
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -216,6 +236,13 @@ const {chromium,webkit} = require('playwright');
       await mailaiPet.refresh();hideSystemView(true);
     });
     await page.keyboard.press('Escape');await page.setViewportSize({width:1440,height:960});await page.mouse.move(1400,50);
+    await page.locator('#reading-content .reading-header').waitFor();
+    for(const mode of ['light','dark']) {
+      await page.evaluate(mode=>applyTheme(mode),mode);
+      assert.deepEqual(await snapshot(),readingDefaults[mode],`Default ${mode} theme must restore the open message`);
+    }
+    await page.evaluate(()=>resetReadingPane());
+    await page.locator('#reading-empty').waitFor();
     for(const mode of ['light','dark']) {
       await page.evaluate(mode=>applyTheme(mode),mode);
       assert.deepEqual(await snapshot(),defaults[mode],`Default ${mode} theme must fully restore its materials`);
@@ -245,6 +272,8 @@ const {chromium,webkit} = require('playwright');
       }
       assert.equal(await wallet(), initialStamps-spent);
       await dialog.locator(`[data-pet-buy="${id}"]`).click();
+      assert.equal(await wallet(),initialStamps-spent);
+      await dialog.locator(`[data-pet-submit="${id}"]`).click();
       await page.waitForFunction(([slot,id]) => document.documentElement.dataset[slot] === id, [slot,id]);
       spent += price;
       assert.equal(await wallet(), initialStamps-spent);

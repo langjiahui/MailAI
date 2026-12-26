@@ -98,7 +98,7 @@ def prepare(key, revision, selected=None):
         or result.get("pending")
     ):
         raise ValueError(STALE)
-    rows = [r for r in result["rows"] if r["state"] == "received"]
+    rows = tasks.collection.report_rows(result)
     if selected is not None and selected != [r["email_id"] for r in rows]:
         raise ValueError(STALE)
     if not rows or not client.available():

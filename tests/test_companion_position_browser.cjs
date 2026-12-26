@@ -45,9 +45,6 @@ const key='mailai-companion-position-v1';
      }
     },true);
    });
-   await page.goto(`http://127.0.0.1:${port}/?shell=macos`);
-   await page.locator('#app-preloader').waitFor({state:'detached'});
-   await page.evaluate(k=>localStorage.removeItem(k),key);await page.reload();await page.locator('#app-preloader').waitFor({state:'detached'});
    const orb=page.locator('#assistant-orb'),root=page.locator('#mail-assistant');
    const box=()=>orb.boundingBox();
    const saved=()=>page.evaluate(k=>localStorage.getItem(k),key);
@@ -62,15 +59,72 @@ const key='mailai-companion-position-v1';
     assert(bounds.every(Boolean),'The bubble, system toast and workspace notice are visible');
     return bounds;
    };
-   await page.evaluate(()=>{
+   const showNotices=()=>page.evaluate(()=>{
     document.dispatchEvent(new CustomEvent('mailai:companion-idle',{
      detail:{svg:document.querySelector('#assistant-orb .mail-companion')},
     }));
     window.toast('操作未完成，请稍后重试。','error');
     taskNotice('邮件已移至垃圾箱','撤销',()=>{window.noticeUndid=true;});
    });
-   await page.waitForFunction(()=>[...document.querySelectorAll('.companion-life-bubble,#toast,#workspace-notice')]
-    .every(node=>node.hasAttribute('data-companion-anchored')&&!node.getAnimations().length));
+   const waitAnchored=primary=>page.waitForFunction(selector=>[selector,'#toast','#workspace-notice'].every(s=>{
+    const node=document.querySelector(s);
+    return node?.hasAttribute('data-companion-anchored') && getComputedStyle(node).visibility==='visible' &&
+     node.getClientRects().length && !node.getAnimations().length;
+   }),primary);
+   const setReminders=daily=>page.evaluate(enabled=>{
+    const prefs='mailai.action-notices.v1.'+activeMailAccount().id;
+    localStorage.setItem(prefs,JSON.stringify({time:'00:00',daily:enabled,deadline:false}));
+    // Reproduce a reload with no delivery receipt, even after the control case.
+    if(!enabled)localStorage.removeItem(prefs+'.delivered');
+   },daily);
+
+   // The splash can disappear before the first todo request returns. Fetch
+   // before starting the short-lived idle bubble, then deliver the real plan
+   // only after all three notices are anchored.
+   const insights='**/api/todo-insights';
+   let release,signalReady;
+   const held=new Promise(resolve=>{release=resolve;});
+   const planReady=new Promise(resolve=>{signalReady=resolve;});
+   await page.route(insights,async route=>{
+    const response=route.fetch();
+    signalReady(response);
+    await held;
+    await route.fulfill({response:await response});
+   });
+   try {
+    const [response]=await Promise.all([
+     planReady,page.waitForRequest(insights),page.goto(`http://127.0.0.1:${port}/?shell=macos`),
+    ]);
+    assert(response.ok(),'The fixture must supply a real daily plan');
+    await page.locator('#app-preloader').waitFor({state:'detached'});
+    // Keep the plan current even if midnight passes while its response is held.
+    const {today}=await response.json();
+    // WebKit can use the OS time zone even when Node and the fixture use TZ.
+    const noon=await page.evaluate(day=>Date.parse(day+'T12:00:00'),today);
+    await page.clock.setFixedTime(noon);
+    await setReminders(true);
+    await showNotices();
+    await waitAnchored('.companion-life-bubble');
+   } finally {
+    release();
+    await page.unroute(insights);
+   }
+   await waitAnchored('#mail-action-bubble');
+   assert.match(await page.locator('#mail-action-bubble').innerText(),/今日安排/);
+   assert(await bubble.evaluate(n=>!n.hidden && getComputedStyle(n).visibility==='hidden' &&
+    !n.hasAttribute('data-companion-anchored')),'A late daily plan replaces the idle bubble before it expires');
+
+   // Drag with the original three notices, independently of delivery receipts
+   // and of the fixture task entering its final hour before midnight.
+   await page.clock.setSystemTime(new Date());
+   await setReminders(false);
+   await page.evaluate(k=>localStorage.removeItem(k),key);
+   await page.reload();
+   await page.locator('#app-preloader').waitFor({state:'detached'});
+   await page.waitForFunction(()=>window.todoInsights?.count()!=null);
+   assert(await page.locator('#mail-action-bubble').isHidden());
+   await showNotices();
+   await waitAnchored('.companion-life-bubble');
    const beforeNotices=await noticeBounds();
    let writes=0;page.on('request',r=>{if(r.url().endsWith('/api/ui-preferences')&&r.method()==='POST'&&r.postDataJSON()?.key===key)writes++;});
    const initial=await begin(-380,-230);
@@ -305,7 +359,7 @@ const key='mailai-companion-position-v1';
    await page.evaluate(k=>localStorage.setItem(k,'{"version":1,"x":null,"y":-400}'),key);await page.reload();await page.locator('#app-preloader').waitFor({state:'detached'});await settled();
    b=await box();assert(b.x>=0&&b.y>=0&&b.x+b.width<=1280&&b.y+b.height<=900,'Invalid stored position uses the default');
    assert.deepEqual(errors,[]);
-   console.log(`PASS ${engine.name()}: following notices, free placement, native titlebar exclusion, top-strip arbitration, one release save, reload, click/keyboard, cancel, boundary, zoom, four attached dock poses, resize and save failure`);
+   console.log(`PASS ${engine.name()}: late reminder priority, following notices, free placement, native titlebar exclusion, top-strip arbitration, one release save, reload, click/keyboard, cancel, boundary, zoom, four attached dock poses, resize and save failure`);
    await browser.close();browser=null;
   }
  } finally {fs.rmSync(faultFile,{force:true});if(browser)await browser.close();const done=once(fixture,'exit');fixture.kill('SIGTERM');await done;}

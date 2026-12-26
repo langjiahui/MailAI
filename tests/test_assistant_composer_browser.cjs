@@ -17,6 +17,9 @@ const path=require('node:path');
     await page.locator('#assistant-orb').click();
     await page.locator('.assistant-welcome').waitFor();
     assert.equal(await page.locator('#assistant-quick button').count(),4);
+    assert(await page.locator('#assistant-quick').isHidden());
+    await page.locator('.assistant-examples summary').click();
+    assert(await page.locator('#assistant-quick').isVisible());
     assert(await page.locator('#assistant-quick button').evaluateAll(nodes=>nodes.every(n=>{
       const css=getComputedStyle(n);
       return parseFloat(css.borderTopWidth)>0 && css.borderTopColor!=='transparent' && css.borderTopColor!==css.backgroundColor;
@@ -68,9 +71,9 @@ const path=require('node:path');
     await page.route('**/api/assistant/conversations/17',route=>route.fulfill({json:{messages:[{role:'user',content:'之前的问题'},{role:'assistant',content:'之前的回复'}]}}));
     await page.evaluate(()=>loadAssistantConversation(17));
     assert.equal(await page.locator('#assistant-quick').count(),0,'History replaces the welcome');
-    await page.locator('[data-secretary-view="briefing"]').click();
+    await page.locator('#assistant-overflow').click();await page.locator('[data-secretary-view="briefing"]').click();
     assert.equal(await card.isVisible(),false);
-    await page.locator('[data-secretary-view="chat"]').click();
+    await page.locator('#assistant-overflow').click();await page.locator('[data-secretary-view="chat"]').click();
     assert.ok(await card.isVisible());
     await page.evaluate(()=>appendAssistantMessage('assistant','这封邮件需要核对交期。',[{id:1,subject:'项目安排',from_addr:'colleague@example.test'}]));
     for(const theme of ['light','dark']) {

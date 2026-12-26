@@ -14,9 +14,11 @@
       const width = parseFloat(getComputedStyle(list).width);
       if (!list.getBoundingClientRect().width || !Number.isFinite(width)) return;
       const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
-      root.style.setProperty('--workspace-list-inset', getComputedStyle(list.querySelector('.list-header')).paddingLeft);
+      const inset = getComputedStyle(list.querySelector('.list-header')).paddingLeft;
+      const readingLeft = reading.getBoundingClientRect().left / zoom;
+      root.style.setProperty('--workspace-list-inset', inset);
       root.style.setProperty('--workspace-list-width', `${width}px`);
-      root.style.setProperty('--workspace-reading-left', `${reading.getBoundingClientRect().left / zoom}px`);
+      root.style.setProperty('--workspace-reading-left', `${readingLeft}px`);
     });
   }
   const sizes = new ResizeObserver(update);

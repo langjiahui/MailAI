@@ -3129,12 +3129,17 @@ html[data-theme="dark"] .diagnostic-item .diagnostic-action{background:#294d39;c
   opacity: 1;
   transition: opacity .95s cubic-bezier(.22,.7,.2,1) .12s;
 }
-.app-preloader.leaving { visibility: hidden; pointer-events: none; }
+.app-preloader.leaving { visibility:hidden; }
+.app-preloader:is(.workspace-ready,.leaving) { pointer-events:none; }
 .app-preloader.leaving::before { opacity: 0; }
 /* Keep content measurable without painting it through the startup layer.
    The empty state waits until the central brand has finished docking. */
 body:has(#app-preloader) .layout { opacity:0; }
 body:has(#app-preloader.leaving) .layout { opacity:1; transition:opacity .28s ease .24s; }
+/* The list can be used while the greeting finishes in the reading pane.
+   Keep the real wordmark hidden until its animated counterpart takes off. */
+body:has(#app-preloader.workspace-ready) .layout { opacity:1; transition:opacity .16s ease .1s; }
+body:has(#app-preloader.workspace-ready:not(.leaving)) .topbar .brand { opacity:0; }
 body:has(#app-preloader) #reading-empty { opacity:0; visibility:hidden; pointer-events:none; }
 #reading-empty { transition:opacity .24s ease; }
 body:has(#app-preloader:not(.handoff-active):not(.leaving)) #assistant-orb { opacity:0; pointer-events:none; }
@@ -3398,9 +3403,9 @@ body:has(#onboarding-overlay:not(.hidden)) .preloader-workspace { display:none; 
 .preloader-companion.introducing .companion-head,
 .preloader-companion.introducing .companion-gaze { transform:none; }
 .preloader-companion.introducing :is(.companion-torso,.companion-foot-left,.companion-foot-right,.companion-arm-left,.companion-carry,.companion-leaves) { animation:none; transform:none; }
-.preloader-companion.introducing .companion-figure { animation:startup-birth .65s both; }
-.preloader-companion.introducing .companion-shadow { animation:startup-birth-shadow .65s both; }
-.preloader-companion.introducing .companion-arm-left { animation:startup-welcome .85s .65s both; }
+.preloader-companion.introducing .companion-figure { animation:startup-birth var(--startup-birth-time) both; }
+.preloader-companion.introducing .companion-shadow { animation:startup-birth-shadow var(--startup-birth-time) both; }
+.preloader-companion.introducing .companion-arm-left { animation:startup-welcome var(--startup-wave-time) var(--startup-birth-time) both; }
 .preloader-companion.introducing .companion-smile { transform:translateY(1px) scaleY(1.2); transform-origin:56px 60px; }
 .preloader-companion.arriving .mail-companion { transform-origin:50% 55%; }
 .preloader-companion.arriving .mail-companion * { animation:none; transition:none; }
@@ -5564,7 +5569,7 @@ html[data-theme] body #update-dialog footer { background:var(--desk-surface,var(
 .mail-plan .plan-preview {color:inherit;font-size:12px}
 .mail-plan .plan-preview button {color:inherit;font:inherit;line-height:1.6}
 .mail-plan .plan-step:has(input[type=checkbox]) {cursor:pointer}
-.mail-plan .plan-step:has(input:not(:checked)) span {opacity:.8}
+.mail-plan .plan-step > input:not(:checked) + span {opacity:.8}
 .mail-plan .plan-rule small {display:block;margin-bottom:4px}
 .mail-plan .plan-head small {font-size:11px}
 @media(prefers-reduced-motion:no-preference){
@@ -5755,8 +5760,6 @@ html[data-theme] body #assistant-panel .assistant-answer .assistant-callout-labe
 html[data-theme] body #assistant-panel .assistant-answer .assistant-callout.is-conclusion .assistant-callout-label {display:none}
 #assistant-panel .assistant-answer .assistant-callout p {font-size:inherit;line-height:1.75}
 #assistant-panel #assistant-quick .assistant-quick-cap {display:none!important}
-#assistant-panel .assistant-welcome .desk-hint {border:0;border-top:1px solid var(--tool-line);border-radius:0;background:none;text-align:left;padding:9px 0}
-#assistant-panel .assistant-welcome .desk-hint button {background:transparent;color:var(--desk-accent);border:0;cursor:pointer;font-size:13px}
 #assistant-panel .tool-launch {cursor:pointer;display:inline-flex;gap:9px;align-items:center;padding:6px 0;margin:6px 0;border:0;background:transparent;color:var(--desk-accent,#167465);font:inherit;font-weight:600}
 #assistant-panel .tool-launch::after {content:'↗'}
 #assistant-panel .tool-launch:hover {text-decoration:underline;text-underline-offset:4px}

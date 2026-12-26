@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({headless:true});try{
  const p=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.goto('http://127.0.0.1:18795');await p.locator('.email-item').first().waitFor();await p.locator('#app-preloader').waitFor({state:'hidden'});
+ await p.goto(process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18795');await p.locator('.email-item').first().waitFor();await p.locator('#app-preloader').waitFor({state:'hidden'});
  await p.locator('#btn-attachments').click();await p.locator('.attachment-open').first().waitFor();await p.locator('button[data-file-view=cards]').click();
  await p.locator('.attachment-preview-action').first().click();await p.locator('.file-preview').waitFor({state:'visible'});
  await p.locator('.file-preview header>button').click();
@@ -29,6 +29,29 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
  assert(await p.locator('.attachment-risk').isVisible(),'Risk label stays visible in a small window');
  assert(await p.locator('.attachment-card').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  assert(await p.locator('#attachment-center .attachment-center-card').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+ // The filter bar used to consume the entire dialog at 125% in English.
+ await p.setViewportSize({width:320,height:600});
+ await p.evaluate(()=>{
+  setI18nLanguage('en');document.body.style.zoom='1.25';document.documentElement.style.setProperty('--fz','1.25');
+  attachmentItems[0].status='quarantine';renderAttachmentCenter();
+ });
+ const firstFilter=p.locator('[data-attachment-type=all]');
+ await firstFilter.focus();await p.keyboard.press('End');
+ assert(await p.locator('[data-attachment-type=other]').evaluate(n=>document.activeElement===n && n.getBoundingClientRect().right<=innerWidth+1));
+ assert.equal(await firstFilter.getAttribute('aria-pressed'),'true','Changing keyboard focus does not reload the files');
+ await p.keyboard.press('Home');
+ for(const view of ['list','cards']) {
+  await p.locator('button[data-file-view='+view+']').click();
+  const files=p.locator('#attachment-grid');
+  assert(await files.evaluate(grid=>{
+   const box=grid.getBoundingClientRect();
+   return box.height>=130 && box.top+130<=innerHeight+1 && grid.scrollWidth<=grid.clientWidth+1;
+  }),'The file list must have usable space at 320px');
+  assert(await files.locator('.attachment-status-pill').isVisible(),'Mailbox state must stay visible alongside the risk label');
+  assert(await files.locator('.attachment-risk').isVisible());
+  await files.locator('.attachment-download-action').click({trial:true});
+ }
+ await p.evaluate(()=>{setI18nLanguage('zh-CN');delete attachmentItems[0].status;});
  // Regression: long lists previously compressed each grid row to just its padding.
  await p.evaluate(()=>{const base=attachmentItems[0];attachmentItems=Array.from({length:148},(_,i)=>({...base,email_id:i+1,name:i%3?'天气与旅行.pdf':'2026年跨部门项目合作安排及风险评估附件资料（第三次修订与最终审批意见）.pdf'}));renderAttachmentCenter();});
  for (const [width,height,scale,theme] of [[1512,875,1,'light'],[1100,760,1.2,'light'],[560,800,1,'dark'],[390,844,1.2,'dark']]) {

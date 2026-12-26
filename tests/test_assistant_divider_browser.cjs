@@ -147,7 +147,7 @@ async function run(engine){
   const normal=await composerWidth();
   for(const [view,selector] of [['briefing','#secretary-content'],['tasks','.task-lib-body'],['skills','.skill-body'],['outcomes','.result-body'],['chat','.assistant-welcome']]){
    const tab=p.locator('[data-secretary-view="'+view+'"]');
-   await tab.focus();await tab.click();
+   await p.locator('#assistant-overflow').click();await tab.focus();await tab.click();
    const content=panel.locator(selector);
    await content.waitFor();await settle();
    const box=await content.evaluate(el=>{

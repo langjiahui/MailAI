@@ -86,7 +86,9 @@
           // subsequent longhands at the same specificity so icons do not tile.
           if (!/^(?:--|color$|background(?:-color|-image|-repeat|-position(?:-x|-y)?|-size|-attachment|-origin|-clip)?$|border(?:-(?:top|right|bottom|left))?(?:-color)?$|outline(?:-color)?$|box-shadow$|text-shadow$|fill$|stroke$|caret-color$|accent-color$|text-decoration-color$)/.test(property)) continue;
           if (/^--.*(?:success|danger|warn)/.test(property)) continue;
-          const value=rule.style.getPropertyValue(property),mapped=translate(value,property,onAccent);
+          const value=rule.style.getPropertyValue(property);
+          if (!value || (value==='initial' && /^border(?:-(?:top|right|bottom|left))?-color$/.test(property))) continue;
+          const mapped=translate(value,property,onAccent);
           // Keep later transparent/currentColor resets in the same cascade as
           // mapped rules; otherwise an earlier fixed background can reappear.
           if (value!==mapped || !property.startsWith('--')) declarations+=`${property}:${mapped}!important;`;
@@ -99,29 +101,42 @@
     }
     return result;
   }
-  let css='';
-  const skipSheet = /(?:skills|todo-(?:center|insights|quick-actions)|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/;
-  for (const sheet of document.styleSheets) {
-    // Skills and the todo center use adaptive tokens directly. Replaying the transparent button reset
-    // as !important can erase a var()-based background shorthand in WebKit.
-    if (!sheet.href?.includes('/static/') || skipSheet.test(sheet.href)) continue;
-    let rules;
-    try { rules = sheet.cssRules; } catch (_) { continue; /* A non-local stylesheet is outside the workspace. */ }
-    if (!/\/bundle\.css(?:\?|$)/.test(sheet.href)) {
-      css+=bridge(rules);
-      continue;
-    }
-    let skipping = false;
-    for (const rule of rules) {
-      if (rule instanceof CSSStyleRule) {
-        const marker = rule.selectorText.match(/^mailai-sheet\[data-s="([^"]+)"\]$/);
-        if (marker) { skipping = skipSheet.test(marker[1]); continue; }
+  // Only an equipped reward palette needs the CSSOM scan. Install before
+  // theme listeners read colors, including direct root attribute changes.
+  const root = document.documentElement;
+  const observer = new MutationObserver(install);
+  observer.observe(root, {attributes:true, attributeFilter:['data-reward-theme']});
+  document.addEventListener('mailai:reward-themechange', install, true);
+  install();
+
+  function install() {
+    if (!root.hasAttribute('data-reward-theme')) return;
+    observer.disconnect();
+    document.removeEventListener('mailai:reward-themechange', install, true);
+    let css='';
+    const skipSheet = /(?:skills|todo-(?:center|insights|quick-actions)|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/;
+    for (const sheet of document.styleSheets) {
+      // Skills and the todo center use adaptive tokens directly. Replaying the transparent button reset
+      // as !important can erase a var()-based background shorthand in WebKit.
+      if (!sheet.href?.includes('/static/') || skipSheet.test(sheet.href)) continue;
+      let rules;
+      try { rules = sheet.cssRules; } catch (_) { continue; /* A non-local stylesheet is outside the workspace. */ }
+      if (!/\/bundle\.css(?:\?|$)/.test(sheet.href)) {
+        css+=bridge(rules);
+        continue;
       }
-      if (!skipping) css+=bridge([rule]);
+      let skipping = false;
+      for (const rule of rules) {
+        if (rule instanceof CSSStyleRule) {
+          const marker = rule.selectorText.match(/^mailai-sheet\[data-s="([^"]+)"\]$/);
+          if (marker) { skipping = skipSheet.test(marker[1]); continue; }
+        }
+        if (!skipping) css+=bridge([rule]);
+      }
     }
+    const style=document.createElement('style');
+    style.id='reward-theme-legacy-bridge';style.textContent=css;
+    (document.querySelector('link[href*="/reward-themes.css"]') || document.querySelector('link[href*="/bundle.css"]'))?.before(style);
   }
-  const style=document.createElement('style');
-  style.id='reward-theme-legacy-bridge';style.textContent=css;
-  (document.querySelector('link[href*="/reward-themes.css"]') || document.querySelector('link[href*="/bundle.css"]'))?.before(style);
   // Brand geometry and adaptive favicon are owned by brand.js.
 })();

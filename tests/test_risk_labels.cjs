@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../app/web/static/app.js'), 'utf8');
+const listView = fs.readFileSync(require('node:path').join(__dirname, '../app/web/static/mail-list-view.js'), 'utf8');
 const start = source.indexOf('function getRiskLabel(');
 const end = source.indexOf('// ===== 数据加载', start);
 const context = vm.createContext(i18nContext({mailaiT: () => null}));
@@ -22,5 +23,5 @@ assert.ok(context.buildRiskGauge(95, context.getRiskLabel(95, 'clean', {feedback
 assert.ok(!context.buildRiskGauge(0, context.getRiskLabel(0, 'unreviewed')).includes('undefined'));
 assert.match(source, /class="phishing-alert-banner"/, 'Phishing detail must show a prominent safety alert');
 assert.match(source, /risk-attention-intro/, 'Phishing safety result must receive a finite attention animation');
-assert.match(source, /risk-alert-dot/, 'Phishing list badge must include an animated alert marker');
+assert.match(listView, /risk\.class === 'danger' \? '<i class="risk-alert-dot"/, 'Phishing list badge must include an animated alert marker');
 console.log('Human feedback precedence, original score labeling and neutral gauge passed');

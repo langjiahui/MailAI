@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ...agent import tasks, outcomes, reports, outcome_library
 from ... import db
+from ..schemas import CollectionRef
 
 router = APIRouter(prefix="/api/assistant/tasks")
 
@@ -34,8 +35,16 @@ class TaskSpec(BaseModel):
     start: str = Field(max_length=10)
     end: str = Field(default="", max_length=10)
     due: str = Field(default="", max_length=19)
+    deadline: str = Field(default="", max_length=19)
+    origin_mid: int | None = Field(default=None, ge=1, le=2**63 - 1, strict=True)
+    origin_mail_id: int | None = Field(default=None, ge=1, le=2**63 - 1, strict=True)
     roster: str = Field(default="", max_length=26000)
+    materials: list[str] = Field(default_factory=list, max_length=12)
     notice_id: int | None = Field(default=None, ge=1, le=2**63 - 1)
+
+
+class Preview(TaskSpec):
+    ids: list[int] = Field(default_factory=list, max_length=100)
 
 
 class Mutation(BaseModel):
@@ -44,11 +53,46 @@ class Mutation(BaseModel):
     data: TaskSpec | None = None
     email_id: int | None = Field(default=None, ge=1)
     address: str = Field(default="", max_length=254)
+    language: Literal["zh-CN", "en"] = "zh-CN"
 
 
 @router.get("")
 def list_tasks():
     return tasks.listing()
+
+
+@router.get("/links")
+def task_links():
+    """Account-local progress for the original message, without rosters or task contents."""
+    links = []
+    for row in tasks.listing():
+        spec = row["spec"]
+        mail_id = spec.get("notice_id") or spec.get("origin_mail_id")
+        answer = spec.get("origin_mid")
+        if mail_id or answer:
+            links.append(dict(
+                id=row["id"], mail_id=mail_id, answer=answer, state=row["state"],
+                checklist=bool(spec.get("materials")), keyword=spec["keyword"], counts=row["counts"],
+                due=row["due"], checking=row["dirty"] or row["partial"] or row["pending"],
+            ))
+    return links
+
+
+@router.post("/preview")
+def preview_scope(payload: Preview):
+    try:
+        return tasks.preview_scope(payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/collection-review")
+def review_collection(payload: CollectionRef):
+    try:
+        tasks.validate_collection_ref(payload.model_dump())
+    except ValueError:
+        return {"current": False}
+    return {"current": True}
 
 
 @router.get("/notice/{email_id}")
@@ -125,7 +169,9 @@ def save_table_outcome(payload: SaveTableOutcome):
     summary = f"已保存汇总表「{title}」（共 {len(rows)} 行）。"
     with db.conn() as c:
         cid = outcomes.save(c, card, summary)
-    return dict(ok=True, conversation_id=cid, title=title)
+        mid = c.execute("SELECT id FROM assistant_messages WHERE conversation_id=? ORDER BY id LIMIT 1",
+                        (cid,)).fetchone()[0]
+    return dict(ok=True, conversation_id=cid, mid=mid, title=title)
 
 
 @router.get("/outcomes/library")
@@ -206,14 +252,16 @@ def task_action(key: str, payload: Mutation):
 
             return reports.generate(key, payload.revision)
         if payload.action == "draft":
-            return tasks.draft(key, payload.revision, payload.address)
+            return tasks.draft(key, payload.revision, payload.address, language=payload.language)
         if payload.action == "edit" and not payload.data:
             raise HTTPException(400, "请填写任务的主题关键词")
         return tasks.change(
             key,
             payload.revision,
             payload.action,
-            data=payload.data.model_dump() if payload.data else None,
+            data=payload.data.model_dump(
+                exclude={"materials", "deadline"} - payload.data.model_fields_set
+            ) if payload.data else None,
             email_id=payload.email_id,
         )
     except ValueError as exc:

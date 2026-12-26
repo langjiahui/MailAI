@@ -131,6 +131,40 @@ function renderAssistantActionCard(bubble, action, account) {
       catch (error) { console.debug('Assistant animation unavailable', error); }
     }
   };
+  const receiptLink = result => {
+    const owner=account?.id, draft=action.type==='draft_reply' && Number(result.draft_id);
+    if(!owner || (action.type!=='create_todo' && !(draft>0 && Number.isSafeInteger(draft))))return;
+    const link=document.createElement('button');
+    link.type='button';
+    link.dataset.actionReceipt=draft?'draft':'todo';
+    mailaiBindUI(link,'textContent',()=>draft?mailaiText('打开草稿'):mailaiText('查看待办'));
+    card.append(link);
+    link.onclick=async()=>{
+      if(owner!==activeMailAccount()?.id)return toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
+      link.disabled=true;
+      try{
+        if(!draft){
+          await openTodoCenter();
+          if(owner!==activeMailAccount()?.id || todoCenterAccountId!==owner)return;
+          const row=todoCenterRows.find(t=>t.title===result.title && (t.deadline||'')===(result.deadline||'')
+            && Number(t.email_id||0)===Number(action.params?.email_id||0));
+          const item=row&&document.querySelector('#todo-list [data-todo-id="'+Number(row.id)+'"]');
+          if(item){
+            const group=item.closest('details');
+            if(group)group.open=true;
+            item.scrollIntoView({block:'nearest'});
+            item.querySelector('.todo-title-input')?.focus({preventScroll:true});
+          }
+          return;
+        }
+        const data=await api('/api/drafts/'+draft,{accountId:owner});
+        if(link.isConnected&&activeMailAccount()?.id===owner&&Number(data.id)===draft)
+          await openCompose({...data,account_id:owner,assistant_review:true});
+      }catch(error){
+        if(owner===activeMailAccount()?.id)toast(mailaiSystemMessage(error.message),'warn');
+      }finally{link.disabled=false;}
+    };
+  };
   card.querySelector('[data-action-dismiss]').addEventListener('click', () => {
     finish(mailaiText('已取消，未执行任何操作。'), '', 'cancelled');
   });
@@ -139,6 +173,8 @@ function renderAssistantActionCard(bubble, action, account) {
     button.disabled = true;
     try {
       if (memoryAction && activeMailAccount()?.id !== account?.id) throw new Error(memoryCopy('work.accountChanged'));
+      if (['create_todo','draft_reply'].includes(action.type) && (!account?.id || activeMailAccount()?.id!==account.id))
+        throw new Error(mailaiText('邮箱账号已切换，请重新开始。'));
       if (action.type === 'fill_attachment_reply') {
         await window.startAssistantDocumentReply?.(action.params?.email_id, account?.id || '', action.params?.instruction || '');
         button.disabled = false;
@@ -201,6 +237,7 @@ function renderAssistantActionCard(bubble, action, account) {
       else if (action.type === 'draft_reply') finish(mailaiTemplate`回复草稿已创建（收件人 ${esc(result.to_addr || '')}），可在草稿箱中继续编辑。`, 'draft_reply');
       else finish(mailaiText('操作已完成。'));
       if(account?.id===activeMailAccount()?.id){
+        if(action.type==='create_todo'||action.type==='draft_reply')receiptLink(result);
         if(action.type==='mark_read')await window.mailaiLifecycle.mailbox(account.id);
         if(action.type==='draft_reply')void refreshDraftList(account.id).catch(()=>{if(activeMailAccount()?.id===account.id)toast(runCopy('syncIssue'),'warn');});
       }

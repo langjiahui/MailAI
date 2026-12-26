@@ -15,7 +15,7 @@
   const format = value => Number(value || 0).toLocaleString(currentI18nLanguage());
   const compact = value => Intl.NumberFormat('en', {notation:'compact',maximumFractionDigits:1}).format(value || 0);
   async function refresh() {
-    if (busy || document.hidden) return;
+    if (busy || document.hidden || (!dialog.open && trigger.closest('#system-view.hidden, .system-panel.hidden'))) return;
     const visible = dialog.open || trigger.getClientRects().length;
     if (!visible) return;
     busy = true;

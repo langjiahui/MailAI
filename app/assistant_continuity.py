@@ -1,5 +1,7 @@
 """Mailbox-local reading notes and resumable analysis. Never persist tool arguments."""
+import hashlib
 import json
+import os
 import re
 import time
 
@@ -83,15 +85,62 @@ def compact(payload):
         payload.history = [dict(role='assistant',content=text)]+payload.history[-5:]
 
 
+MAX_REFERENCES = 100
+
+
+def _references(data):
+    ids = set(data.get('email_ids') or []) | set(data.get('sources') or [])
+    if data.get('mail'):
+        ids.add(data['mail']['email_id'])
+    return ids
+
+
+def fingerprints(c, ids):
+    """Keep only a digest. Never retain bodies, filenames, raw paths or tool inputs."""
+    result = {}
+    if not ids or len(ids) > MAX_REFERENCES:
+        return result
+    rows = c.execute("""SELECT id,uid,folder,message_id,subject,from_addr,to_addr,cc_addr,date,
+                      status,body_text,body_html,attachments,raw_path FROM emails
+                      WHERE id IN (SELECT value FROM json_each(?)) AND remote_missing=0""",
+                     (json.dumps(list(ids)),))
+    for row in rows:
+        identity = list(row)
+        if row['raw_path']:
+            try:
+                stat = os.stat(row['raw_path'])
+                identity.extend((stat.st_size, stat.st_mtime_ns))
+            except (OSError, ValueError):
+                identity.append(None)
+        result[str(row['id'])] = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
+    return result
+
+
 class Checkpoint:
-    def __init__(self, cid, mid, payload):
+    def __init__(self, cid, mid, payload, *, manual=False):
         self.cid, self.mid = cid,mid
         self.saved_at=0
-        self.data = dict(question=payload.question,steps=[],plan=[],email_ids=payload.email_ids,
-                         scope=payload.scope_label, manual=bool(payload.images or payload.attachments or
-                         payload.task_ref or payload.search_action or payload.report_message_id),
-                         mail=payload.mail_context.model_dump() if payload.mail_context else None)
+        self.data = dict(question=payload.question, steps=[], plan=[], email_ids=payload.email_ids,
+                         run_id=payload.run_id, scope=payload.scope_label, mail=db.get_assistant_mail_context(cid),
+                         manual=bool(manual or payload.images or payload.attachments or payload.skill_ref or
+                                     payload.skill_only or payload.task_ref or payload.search_mode or
+                                     payload.search_action or payload.report_message_id or payload.alert_context or
+                                     payload.email_ids == [] or not payload.include_mail_attachments))
+        self._capture()
         self.flush()
+
+    def _capture(self):
+        ids = _references(self.data)
+        saved = self.data.setdefault('fingerprints', {})
+        if len(ids) > MAX_REFERENCES:
+            self.data['manual'] = True
+            return
+        # Later citations must not overwrite the identity captured at the start.
+        new = {i for i in ids if str(i) not in saved}
+        if new:
+            with db.conn(notify=False) as c:
+                current = fingerprints(c, new)
+            saved.update({str(i): current.get(str(i)) for i in new})
 
     def flush(self):
         with db.conn(notify=False) as c:
@@ -115,11 +164,15 @@ class Checkpoint:
                 return
             self.saved_at=time.monotonic()
         elif event=='plan':
-            self.data['plan']=[dict(title=i.get('title','')[:160],status=i.get('status')) for i in value[:16]]
+            self.data['plan']=[dict(title=i.get('title','')[:160], title_en=(i.get('title_en') or '')[:160],
+                                    status=i.get('status')) for i in value[:16]]
         elif event=='tool_step' and value.get('status') in ('done','error'):
-            self.data['steps'].append({k:str(value.get(k) or '')[:200] for k in ('title','detail','status')})
+            self.data['steps'].append({k:str(value.get(k) or '')[:200] for k in ('title','title_en','detail','status')})
         elif event=='sources':
-            self.data['sources']=[r['id'] for r in value[:60] if isinstance(r,dict) and r.get('id')]
+            self.data['sources']=[r['id'] for r in value[:MAX_REFERENCES] if isinstance(r,dict) and type(r.get('id')) is int]
+            if len(value) > MAX_REFERENCES:
+                self.data['manual'] = True
+            self._capture()
         elif event=='status' and value.get('progress'):
             self.data['progress']=value['progress']
         else:
@@ -133,18 +186,22 @@ def forget(cid,mid):
 
 
 def checkpoints():
-    active={r['conversation'] for r in assistant_runs.listing() if r['state']=='running'}
+    active={r['conversation'] for r in assistant_runs.live_status() if r['state']=='running'}
     with db.conn(notify=False) as c:
         rows=c.execute("""SELECT * FROM assistant_checkpoint p WHERE NOT EXISTS
-            (SELECT 1 FROM assistant_messages WHERE conversation_id=p.cid AND id>coalesce(json_extract(p.snapshot,'$.error_mid'),p.mid) AND role='assistant')
+            (SELECT 1 FROM assistant_messages WHERE conversation_id=p.cid AND id>coalesce(json_extract(p.snapshot,'$.error_mid'),p.mid))
             ORDER BY updated DESC LIMIT 30""").fetchall()
         result=[]
         for row in rows:
             if row['cid'] in active:
                 continue
             data=json.loads(row['snapshot'])
-            ids=set(data.get('email_ids') or [])|set(data.get('sources') or [])
-            missing = ids-{r[0] for r in c.execute('SELECT id FROM emails WHERE id IN (SELECT value FROM json_each(?))',
-                                                   (json.dumps(list(ids)),))}
-            result.append(dict(**data,cid=row['cid'],mid=row['mid'],updated=row['updated'],missing=len(missing)))
+            ids = _references(data)
+            saved = data.pop('fingerprints', None)
+            current = fingerprints(c, ids)
+            missing = sum(str(i) not in current for i in ids) if len(ids) <= MAX_REFERENCES else 0
+            changed = bool(len(ids) > MAX_REFERENCES or (ids and not saved)
+                           or any((saved or {}).get(k) != v for k, v in current.items())
+                           or data.get('mail') != db.get_assistant_mail_context(row['cid']))
+            result.append(dict(**data,cid=row['cid'],mid=row['mid'],updated=row['updated'],missing=missing,changed=changed))
         return result

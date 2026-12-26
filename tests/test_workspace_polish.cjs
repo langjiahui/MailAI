@@ -48,6 +48,13 @@ ctx.assistantPinnedScope=[7,8]; ctx.updateAssistantScopeControl(); assert.equal(
 ctx.assistantPinnedScope=null; nodes['assistant-scope'].value='filtered'; ctx.updateAssistantScopeControl();
 assert.equal(nodes['assistant-scope-label'].textContent,'当前列表 · 本邮箱');
 ctx.updateAssistantPlacement(); assert.ok(classes.has('assistant-home')); assert.ok(!classes.has('assistant-docked'));
+const priorStyle=ctx.getComputedStyle;
+ctx.getComputedStyle=()=>({zoom:'0.92'});
+for(const width of [960,1000,1024,1025]){
+  ctx.innerWidth=width;ctx.updateAssistantPlacement();
+  assert.equal(classes.has('assistant-home'),width>1024,'Empty reader visibility must follow the CSS breakpoint at small font sizes');
+}
+ctx.innerWidth=1440;ctx.getComputedStyle=priorStyle;
 nodes['reading-content'].classList.contains=()=>false; ctx.updateAssistantPlacement(); assert.ok(!classes.has('assistant-home')); assert.ok(classes.has('assistant-split'));
 nodes['email-list'].scrollTop=0;
 ctx.innerWidth=1800; ctx.updateAssistantPlacement(); assert.ok(classes.has('assistant-docked')); assert.equal(nodes['email-list'].scrollTop,250);

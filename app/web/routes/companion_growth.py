@@ -84,7 +84,12 @@ def heartbeat(payload: Heartbeat):
 
 @router.post('/api/companion/purchase')
 def purchase(payload: Purchase):
-    return checked(growth.purchase, payload.item, payload.token)
+    return checked(growth.purchase, payload.item, payload.token, True)
+
+
+@router.post('/api/companion/purchase/status')
+def purchase_status(payload: Purchase):
+    return checked(growth.purchase_status, payload.item, payload.token)
 
 
 @router.post('/api/companion/equip')

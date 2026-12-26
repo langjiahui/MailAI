@@ -54,9 +54,11 @@ let log=''; fixture.stdout.on('data',chunk=>log+=chunk); fixture.stderr.on('data
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const geometry=await panel.locator('.assistant-conversation-guide').evaluate(welcome=>{
         const box=welcome.getBoundingClientRect(),portrait=welcome.querySelector('.assistant-welcome-portrait').getBoundingClientRect(),title=welcome.querySelector('h3').getBoundingClientRect();
-        return {width:box.width,portrait:portrait.width,titleLeft:title.left,portraitRight:portrait.right,overflow:welcome.scrollWidth-welcome.clientWidth,escaped:[...welcome.querySelectorAll('h3,p,button')].some(n=>{const r=n.getBoundingClientRect();return r.left<box.left-2||r.right>box.right+2;})};
+        const choices=[...welcome.querySelectorAll('.assistant-quick button')];
+        const readable=choices.length===2&&choices.every(n=>n.getBoundingClientRect().width>=box.width*.65);
+        return {readable,width:box.width,portrait:portrait.width,titleLeft:title.left,portraitRight:portrait.right,overflow:welcome.scrollWidth-welcome.clientWidth,escaped:[...welcome.querySelectorAll('h3,p,button')].some(n=>{const r=n.getBoundingClientRect();return r.left<box.left-2||r.right>box.right+2;})};
       });
-      assert(geometry.portrait<=geometry.width*.35&&!geometry.escaped&&geometry.overflow<=2&&geometry.titleLeft>=geometry.portraitRight,JSON.stringify({theme,mode,language,scale,geometry}));
+      assert(geometry.readable&&geometry.portrait<=geometry.width*.35&&!geometry.escaped&&geometry.overflow<=2&&geometry.titleLeft>=geometry.portraitRight,JSON.stringify({theme,mode,language,scale,geometry}));
     }
     await page.setViewportSize({width:1440,height:1000});
     await page.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');document.documentElement.removeAttribute('data-reward-theme');applyTheme('light');setI18nLanguage('zh-CN');});
@@ -156,10 +158,12 @@ let log=''; fixture.stdout.on('data',chunk=>log+=chunk); fixture.stderr.on('data
     if(await page.locator('#system-view').isVisible())await page.locator('#btn-close-system').click();
     await page.evaluate(async()=>{await composeFromEmail('reply');toggleComposeAiPanel(true);});
     await page.locator('#compose-ai-panel').waitFor({state:'visible'});
+    assert.equal(await page.locator('#btn-compose-ai .compose-ai-label').innerText(),'帮我拟回复');
     assert(await page.locator('#work-use-preferences').isChecked());
     // The added writing checks share the panel's painted surface and readable ink.
     for(const theme of ['', 'theme_monochrome','theme_baowu'])for(const mode of ['light','dark'])for(const language of ['zh-CN','en']){
       await page.evaluate(({theme,mode,language})=>{document.documentElement.dataset.rewardTheme=theme;applyTheme(mode);setI18nLanguage(language);},{theme,mode,language});
+      assert.equal(await page.locator('#btn-compose-ai .compose-ai-label').innerText(),language==='en'?'Draft a reply':'帮我拟回复');
       const palette=await page.locator('.work-compose').evaluate(root=>{
         const ctx=document.createElement('canvas').getContext('2d');
         const paint=color=>{ctx.fillStyle=color;ctx.fillRect(0,0,1,1);};

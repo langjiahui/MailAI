@@ -1,6 +1,7 @@
 // Run against tests/workspace_preview.py; the fixture uses example.test accounts.
 const assert = require('node:assert/strict');
 const {chromium,webkit} = require('playwright');
+const {withRewardThemes} = require('./helpers/reward-themes.cjs');
 
 (async () => {
   const browser = await (process.env.MAILAI_BROWSER === 'webkit' ? webkit : chromium).launch({headless:true});
@@ -120,37 +121,45 @@ const {chromium,webkit} = require('playwright');
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-filter-panel');
     await button.click();
-    for (const width of [400,1280]) for (const language of ['zh-CN','en']) for (const theme of ['','theme_monochrome','theme_baowu']) for (const mode of ['light','dark']) {
-      await page.setViewportSize({width,height:800});
-      await page.evaluate(({language,theme,mode}) => {
-        applyTheme(mode);
-        setI18nLanguage(language);
-        if (theme) document.documentElement.dataset.rewardTheme = theme;
-        else delete document.documentElement.dataset.rewardTheme;
-      }, {language,theme,mode});
-      assert.equal(await page.evaluate(() => document.documentElement.dataset.rewardTheme || ''), theme);
-      const layout = await panel.evaluate(root => {
-        const body=root.querySelector('.filter-panel-content');
-        return {aligned:[...root.querySelectorAll('.filter-block')].every(row=>{const label=row.querySelector('legend').getBoundingClientRect(),options=row.querySelector('.filter-segments').getBoundingClientRect();return label.right<=options.left+1 || label.bottom<=options.top+1;}),overflow:body.scrollWidth > body.clientWidth+1,rows:[...root.querySelectorAll('.filter-form>*')].map(node=>getComputedStyle(node).borderBottomWidth)};
-      });
-      assert.equal(layout.overflow,false, `filter overflow: ${width}/${language}/${theme}/${mode}`);
-      assert(layout.aligned, `filter labels must not overlap options: ${width}/${language}/${theme}/${mode}`);
-      assert(layout.rows.every(value=>value === '0px'), 'filter rows must not regain separating rules in any theme');
-      const contrast = await panel.evaluate(root => {
-        const input=root.querySelector('#filter-unread'),track=input.nextElementSibling,previous=input.checked;
-        const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
-        const context=canvas.getContext('2d');
-        const luminance=color=>{context.fillStyle=color;context.fillRect(0,0,1,1);const rgb=[...context.getImageData(0,0,1,1).data].slice(0,3).map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
-        const measure=checked=>{input.checked=checked;const a=luminance(getComputedStyle(track).backgroundColor),b=luminance(getComputedStyle(track,'::after').backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
-        const values={off:measure(false),on:measure(true)};input.checked=previous;return values;
-      });
-      assert(contrast.on>=3 && contrast.off>=1.2, `switch thumb must remain visible: ${width}/${language}/${theme}/${mode} ${JSON.stringify(contrast)}`);
-      if (language === 'en') {
-        const untranslated=await panel.evaluate(root=>[...root.querySelectorAll('*')].flatMap(node=>[...[...node.childNodes].filter(child=>child.nodeType===3).map(child=>child.textContent),node.title,node.getAttribute('aria-label')].filter(text=>/[\u3400-\u9fff]/.test(text || ''))));
-        assert.deepEqual(untranslated,[], 'the filter panel must switch fully to English');
+    await withRewardThemes(page, async setReward => {
+      for (const theme of ['', 'theme_monochrome', 'theme_baowu']) {
+        await setReward(theme);
+        for (const width of [400,1280]) for (const language of ['zh-CN','en']) for (const mode of ['light','dark']) {
+          await page.setViewportSize({width,height:800});
+          await page.evaluate(({language,mode}) => {
+            applyTheme(mode);
+            setI18nLanguage(language);
+          }, {language,mode});
+          assert.equal(await page.evaluate(() => document.documentElement.dataset.rewardTheme || ''), theme);
+          const layout = await panel.evaluate(root => {
+            const body=root.querySelector('.filter-panel-content');
+            return {aligned:[...root.querySelectorAll('.filter-block')].every(row=>{const label=row.querySelector('legend').getBoundingClientRect(),options=row.querySelector('.filter-segments').getBoundingClientRect();return label.right<=options.left+1 || label.bottom<=options.top+1;}),overflow:body.scrollWidth > body.clientWidth+1,rows:[...root.querySelectorAll('.filter-form>*')].map(node=>getComputedStyle(node).borderBottomWidth)};
+          });
+          assert.equal(layout.overflow,false, `filter overflow: ${width}/${language}/${theme}/${mode}`);
+          assert(layout.aligned, `filter labels must not overlap options: ${width}/${language}/${theme}/${mode}`);
+          assert(layout.rows.every(value=>value === '0px'), 'filter rows must not regain separating rules in any theme');
+          const contrast = await panel.evaluate(root => {
+            const input=root.querySelector('#filter-unread'),track=input.nextElementSibling,previous=input.checked;
+            const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+            const context=canvas.getContext('2d');
+            const luminance=color=>{context.fillStyle=color;context.fillRect(0,0,1,1);const rgb=[...context.getImageData(0,0,1,1).data].slice(0,3).map(value=>{value/=255;return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
+            const measure=checked=>{input.checked=checked;const a=luminance(getComputedStyle(track).backgroundColor),b=luminance(getComputedStyle(track,'::after').backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+            const values={off:measure(false),on:measure(true)};input.checked=previous;return values;
+          });
+          assert(contrast.on>=3 && contrast.off>=1.2, `switch thumb must remain visible: ${width}/${language}/${theme}/${mode} ${JSON.stringify(contrast)}`);
+          if (language === 'en') {
+            const untranslated=await panel.evaluate(root=>[...root.querySelectorAll('*')].flatMap(node=>[...[...node.childNodes].filter(child=>child.nodeType===3).map(child=>child.textContent),node.title,node.getAttribute('aria-label')].filter(text=>/[\u3400-\u9fff]/.test(text || ''))));
+            assert.deepEqual(untranslated,[], 'the filter panel must switch fully to English');
+          }
+        }
+        // Deliver any pending interaction heartbeat as well as a passive read.
+        await page.evaluate(() => mailaiEnergy.run('companion-growth', true));
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.rewardTheme || ''), theme);
+        await page.evaluate(() => mailaiPet.refresh());
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.rewardTheme || ''), theme);
       }
-    }
-    await page.evaluate(() => {setI18nLanguage('zh-CN');applyTheme('light');delete document.documentElement.dataset.rewardTheme;});
+    });
+    await page.evaluate(() => {setI18nLanguage('zh-CN');applyTheme('light');});
     await page.locator('#btn-collapse-filters').click();
     await page.locator('[data-account-action="sent"]').first().click();
     await button.click();

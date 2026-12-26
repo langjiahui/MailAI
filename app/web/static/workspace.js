@@ -3,7 +3,8 @@ let unifiedReaderRevision = 0;
 async function selectUnifiedEmail(id, accountId) {
   const matches = item => Number(item.id) === Number(id) && item._account_id === accountId;
   const retained = retainedUnreadReading()?.row;
-  const row = allEmails.find(matches) || (retained && matches(retained) ? retained : null);
+  const row = (currentFilter.search && searchResults?.find(matches)) || allEmails.find(matches) ||
+    (retained && matches(retained) ? retained : null);
   if (!row) return;
   const navigation = mailboxNavigationRevision;
   const revision = ++unifiedReaderRevision;
@@ -13,7 +14,7 @@ async function selectUnifiedEmail(id, accountId) {
   syncSelectedEmailVisual(id, intent);
   const activation = mailboxActivationQueue.then(async () => {
     if (isCurrent() && pendingUnifiedRead === intent && accountId !== activeMailAccount()?.id) {
-      await activateMailAccount(accountId, {keepMailbox:true, quiet:true});
+      await activateMailAccount(accountId, {keepMailbox:true, quiet:true, isCurrent:()=>isCurrent() && pendingUnifiedRead === intent});
     }
   });
   mailboxActivationQueue = activation.catch(() => {});
@@ -22,7 +23,10 @@ async function selectUnifiedEmail(id, accountId) {
     if (isCurrent() && pendingUnifiedRead === intent) {
       pendingUnifiedRead = null;
       syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
-      toast(mailaiText('无法打开该账号的邮件：') + mailaiSystemMessage(err.message), 'error');
+      taskNotice(mailaiText('未能切换邮箱') + ' · ' + mailaiSystemMessage(err.message), mailaiText('重试'), async () => {
+        hideTaskNotice(document.getElementById('workspace-notice'));
+        if (isCurrent()) await selectUnifiedEmail(id, accountId);
+      }, 10000);
     }
     return;
   }
@@ -799,13 +803,18 @@ function openAssistantForEmail(row) {
   const scopeKey = JSON.stringify([activeMailAccount()?.id, 'selected', ids, false]);
   // An explicit mail entry starts a new context; reopening the same one keeps
   // its conversation. Invalidate any pending history restore before opening.
-  if (assistantScopeKey !== scopeKey) resetAssistantConversation({focus:false});
+  const changed=assistantScopeKey!==scopeKey;
+  if (changed) {
+    window.mailaiDrafts?.park();
+    resetAssistantConversation({focus:false});
+  }
   assistantHistoryLoaded = true;
   assistantPinnedScope = ids;
   assistantScopeKey = scopeKey;
   document.getElementById('assistant-scope').value = 'selected';
   updateAssistantScopeControl();
   window.assistantMail?.bind(row,true);
+  if(changed)window.mailaiDrafts?.forMail(ids[0]);
   window.showSecretaryChat?.();
   openAssistant();
 }
@@ -932,14 +941,28 @@ function addReadingActions() {
   };
 }
 
+function assistantFilteredMailIds(){
+  const owner=activeMailAccount()?.id;
+  return [...document.querySelectorAll('#email-list .email-item')]
+    .filter(node=>!node.dataset.accountId||node.dataset.accountId===owner)
+    .map(node=>assistantReadingEmailId(node.dataset.id)).filter(Boolean);
+}
+
 function updateAssistantScopeControl() {
   const mode = document.getElementById('assistant-scope').value;
   const selectedEmailId = assistantReadingEmailId();
   const ids = assistantPinnedScope || (mode === 'selected' && selectedEmailId ? [selectedEmailId] : null);
   const scopeLabel = () => {
     let label = mode === 'filtered' ? mailaiText('当前列表 · 本邮箱') : mode === 'selected' ? mailaiText('正在阅读的邮件') : mailaiText('当前邮箱');
+    const account=activeMailAccount();
+    if(account?.id && account.user && mode!=='selected'){
+      const name=account.user.split('@')[0];
+      const duplicate=_systemConfig.accounts.some(a=>a.id!==account.id&&a.user?.split('@')[0]===name);
+      const key=mode==='filtered'?'questionDraft.filtered':'questionDraft.account';
+      label=(mailaiT(key)||MAILAI_UI_COPY[key][0]).replace('{name}',()=>duplicate?account.user:name);
+    }
     if (ids?.length === 1) {
-      const row = selectedEmailDetail?.id === ids[0] ? selectedEmailDetail : allEmails.find(item => {
+      const row = selectedEmailDetail?.id === ids[0] && (typeof selectedEmailAccountId==='undefined'||!selectedEmailAccountId||selectedEmailAccountId===account?.id) ? selectedEmailDetail : allEmails.find(item => {
         const owner = item._account_id || item.account_id;
         return item.id === ids[0] && (!owner || owner === activeMailAccount()?.id);
       });
@@ -1046,7 +1069,9 @@ function updateAssistantPlacement() {
     !automatic || chatHome ? width : undefined, chatHome);
   const rail = innerWidth > 1024 && layout.classList?.contains('sidebar-compact');
   const railOverlay = automatic && !chat && rail && width < railMinimum && !visiting;
-  const home = chatHome || (automatic && !chat && !rail && !reading && width > 1024);
+  // At the compact CSS breakpoint the empty reader has no box to dock into,
+  // even when a smaller font makes the zoom-adjusted width exceed 1024.
+  const home = chatHome || (automatic && !chat && !rail && !reading && innerWidth > 1024 && width > 1024);
   const docked = automatic && !chat && (rail ? width >= railMinimum : reading && width >= 1600);
   const split = automatic && !chat && (!rail || (visiting && width < railMinimum)) && reading && width >= 1024 && width < 1600;
   const compact = chat ? !chatHome : automatic && !rail && reading && width < 1024;
@@ -1079,6 +1104,7 @@ function updateAssistantPlacement() {
   displayButton.title = displayLabel;
   displayButton.setAttribute('aria-label', displayLabel);
   window.mailaiAssistantDivider?.update();
+  if (modeChanged) window.mailaiFitReadingActions?.();
   // Wait for the dock to apply its width before restoring scroll anchors.
   if ((modeChanged && readingNode) || messages) requestAnimationFrame(() => {
     if (modeChanged && readingNode && document.getElementById('reading-content').firstElementChild === readingNode)
@@ -1100,10 +1126,13 @@ function initializeAssistantPolish() {
   const scope = document.getElementById('assistant-scope');
   scope.onchange = () => {
     const selectedEmailId = assistantReadingEmailId();
+    const skill=window.mailaiSkillPicker?.draft();
     assistantPinnedScope = scope.value === 'selected' && selectedEmailId ? [selectedEmailId] : null;
     assistantScopeKey = '';
     resetAssistantConversation();
+    if(skill)window.mailaiSkillPicker.restoreDraft(skill);
     if (scope.value==='selected'&&selectedEmailDetail) window.assistantMail?.bind(selectedEmailDetail,true);
+    window.mailaiDrafts?.scopeChosen();
     updateAssistantScopeControl();
   };
   document.querySelectorAll('[data-assistant-scope]').forEach(button => button.onclick = () => {
@@ -1158,11 +1187,18 @@ function initializeAssistantPolish() {
     document.querySelectorAll('.account-menu[open], .assistant-menu[open], .assistant-scope-picker[open]').forEach(menu => { menu.open = false; menu.querySelector('summary').focus(); });
   });
   const layout = document.querySelector('.layout');
-  const observer = new MutationObserver(updateAssistantPlacement);
+  const reader = document.getElementById('reading-content');
+  const observer = new MutationObserver(records => {
+    // The reader only changes docking while the assistant is open. Keep
+    // body/layout changes (including panel close and rail changes) immediate.
+    if (!document.body.classList.contains('assistant-visible') &&
+        records.every(record => record.target === reader)) return;
+    updateAssistantPlacement();
+  });
   observer.observe(document.body, {attributes:true,attributeFilter:['class']});
   observer.observe(layout, {attributes:true,attributeFilter:['class']});
-  observer.observe(document.getElementById('reading-content'), {attributes:true,attributeFilter:['class']});
-  new MutationObserver(updateAssistantScopeControl).observe(document.getElementById('reading-content'), {childList:true});
+  observer.observe(reader, {attributes:true,attributeFilter:['class']});
+  new MutationObserver(updateAssistantScopeControl).observe(reader, {childList:true});
   let placementFrame=0;
   const schedulePlacement=()=>{
     if (layout.classList.contains('pane-resize-preview')) return;

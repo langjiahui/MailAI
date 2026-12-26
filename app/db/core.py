@@ -588,6 +588,8 @@ def _run_migrations(c):
     for column in ("in_reply_to", "references_header"):
         if column not in _columns_of(c, "drafts"):
             c.execute(f"ALTER TABLE drafts ADD COLUMN {column} TEXT DEFAULT ''")
+    if 'collection_ref' not in _columns_of(c, 'drafts'):
+        c.execute('ALTER TABLE drafts ADD COLUMN collection_ref TEXT')
     if 'document_reply_key' not in _columns_of(c, 'drafts'):
         c.execute('ALTER TABLE drafts ADD COLUMN document_reply_key TEXT')
     if 'revision' not in _columns_of(c, 'drafts'):
@@ -660,6 +662,9 @@ def _run_migrations(c):
         c.execute('ALTER TABLE assistant_conversations ADD COLUMN open_email_id INTEGER')
     if 'harness_meta' not in _columns_of(c, 'assistant_messages'):
         c.execute("ALTER TABLE assistant_messages ADD COLUMN harness_meta TEXT DEFAULT ''")
+    c.execute("""CREATE INDEX IF NOT EXISTS idx_assistant_run_key
+        ON assistant_messages(json_extract(harness_meta,'$.assistant_run.key'))
+        WHERE role='assistant' AND instr(harness_meta,'"assistant_run"')>0 AND json_valid(harness_meta)""")
     if 'uid_validity' not in _columns_of(c, 'sync_state'):
         c.execute('ALTER TABLE sync_state ADD COLUMN uid_validity INTEGER DEFAULT 0')
     if "source_draft_email_id" not in _columns_of(c, "drafts"):

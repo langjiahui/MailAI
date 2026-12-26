@@ -1,0 +1,281 @@
+/* One conversation, with secondary destinations in the existing overflow menu. */
+html[data-theme] body #assistant-panel .assistant-head :is(#companion-growth-launch,#assistant-history,#assistant-layout,#assistant-float,#assistant-view-back[hidden]) {
+  display:none!important;
+}
+html[data-theme] body #assistant-panel #assistant-view-back {
+  display:grid; place-items:center; width:var(--assistant-tool-size); height:var(--assistant-tool-size);
+  background:transparent; color:var(--desk-ink); cursor:pointer; padding:0; border:0; border-radius:10px; flex:none;
+}
+#assistant-panel #assistant-view-back svg {
+  width:18px; height:18px; stroke:currentColor; stroke-width:1.6; fill:none; stroke-linejoin:round; stroke-linecap:round;
+}
+html[data-theme] body #assistant-panel #assistant-view-back:is(:hover,:focus-visible) { background:var(--desk-hover); }
+/* Keep the three dots optically centered inside the full toolbar target. */
+#assistant-panel #assistant-overflow { display:grid; place-items:center; }
+#assistant-panel #assistant-overflow > svg {
+  width:18px; height:18px; fill:currentColor; stroke:none; overflow:visible; pointer-events:none;
+}
+html[data-theme] body #assistant-panel #assistant-overflow:is([aria-expanded=true],:focus-visible) {
+  background:var(--desk-selected)!important; color:var(--desk-accent)!important;
+}
+html[data-theme] body #assistant-panel #assistant-overflow-list {
+  grid-template-columns:minmax(0,1fr); gap:6px; padding:5px; min-width:min(10.25rem,70vw);
+  max-height:calc(100dvh - 90px); border-radius:13px; scrollbar-width:thin;
+  box-shadow:0 4px 10px -4px rgb(0 0 0 / 9%),0 12px 36px -10px rgb(0 0 0 / 16%);
+}
+html[data-theme] body #assistant-panel #assistant-overflow-list :is(.secretary-tabs,.assistant-menu-actions) {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; padding:0; margin:0; min-width:0;
+}
+html[data-theme] body #assistant-panel #assistant-overflow-list button {
+  color:var(--desk-ink)!important; min-width:0; border:0; box-shadow:none!important;
+  justify-content:flex-start; white-space:normal; overflow-wrap:anywhere; line-height:1.4;
+  padding:5px 9px!important; min-height:30px; gap:9px; border-radius:8px;
+}
+html[data-theme] body #assistant-panel #assistant-overflow-list button[aria-pressed=true] {
+  color:var(--desk-accent)!important; font-weight:600;
+}
+html[data-theme] body #assistant-panel #assistant-overflow-list button[aria-pressed=true]::after {
+  content:""; width:8px; height:4px; flex:none; margin-inline:auto 3px;
+  border-left:1.6px solid; border-bottom:1.6px solid; transform:translateY(-1px) rotate(-45deg);
+}
+html[data-theme] body #assistant-panel #assistant-overflow-list button:is(:hover,:focus-visible) {
+  background:var(--desk-hover)!important;
+}
+#assistant-panel #assistant-overflow-list svg { flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+@media (pointer:coarse) {
+  html[data-theme] body #assistant-panel #assistant-overflow-list button { min-height:var(--assistant-tool-size)!important; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #assistant-overflow circle { --toolbar-icon-peak:translateY(-3px); --toolbar-icon-duration:280ms; }
+  #assistant-overflow circle:nth-child(2) { --toolbar-icon-delay:55ms; }
+  #assistant-overflow circle:nth-child(3) { --toolbar-icon-delay:110ms; }
+  #assistant-overflow:focus-visible:not([aria-expanded=true]) circle {
+    animation:toolbarIconNudge var(--toolbar-icon-duration) ease-in-out var(--toolbar-icon-delay,0ms);
+  }
+  #assistant-panel #assistant-overflow-list button {
+    transition:background-color 110ms ease,color 110ms ease;
+  }
+  /* Translate, never scale the measured popover. Its width determines the UI zoom. */
+  #assistant-panel #assistant-overflow-list {
+    --overflow-offset:-5px;
+    opacity:1; translate:0 0;
+    transition:opacity 150ms ease-out,translate 180ms cubic-bezier(.2,.8,.25,1);
+  }
+  #assistant-panel #assistant-overflow-list[data-side="above"] { --overflow-offset:5px; }
+  #assistant-panel #assistant-overflow-list[inert] {
+    opacity:0; translate:0 var(--overflow-offset); pointer-events:none;
+    transition:opacity 110ms ease-in,translate 110ms ease-in;
+  }
+  @starting-style {
+    #assistant-panel #assistant-overflow-list:not([hidden]) { opacity:0; translate:0 var(--overflow-offset); }
+  }
+}
+#assistant-panel .assistant-examples { width:100%; margin:12px auto 0; min-width:0; }
+#assistant-panel .assistant-examples summary {
+  cursor:pointer; width:fit-content; max-width:100%; margin:auto; padding:7px 12px;
+  font-size:13px; line-height:1.55; font-weight:550; color:var(--desk-accent); border-radius:10px;
+}
+#assistant-panel .assistant-examples summary:is(:hover,:focus-visible) { background:var(--desk-hover); }
+#assistant-panel .assistant-conversation-guide .assistant-examples > :is(summary,.assistant-context-hud) { display:none!important; }
+#assistant-panel .assistant-examples .assistant-context-hud { margin:14px 0 0; }
+#assistant-panel .assistant-examples .assistant-quick { margin:10px auto 0; }
+@media (pointer:coarse) {
+  html[data-theme] body #assistant-panel #assistant-view-back { width:40px; height:40px; }
+  #assistant-panel .assistant-examples summary { padding-block:12px; }
+}
+html[data-theme] body #assistant-panel #assistant-skill-trigger { display:none; }
+html[data-theme] body #assistant-panel .assistant-context-row .run-context {
+  display:flex; align-items:center; gap:4px; padding:2px 6px; font-size:12px;
+  font-weight:550; letter-spacing:normal;
+}
+#assistant-panel .assistant-context-row .run-context .mail-tools-label { display:inline-flex; align-items:center; }
+#assistant-panel .assistant-context-row .run-context > svg { display:none; }
+@container assistant-pane (max-width:340px) {
+  html[data-theme] body #assistant-panel .assistant-title #assistant-view-back:not([hidden]) + .assistant-mini { display:none!important; }
+}
+#agent-tasks .watch-extra { grid-column:1/-1; min-width:0; }
+#agent-tasks .watch-extra summary { cursor:pointer; color:var(--desk-accent); padding-block:6px; font-weight:600; }
+#agent-tasks .watch-extra > :not(summary) { margin-block:10px; }
+#agent-tasks .watch-delegation .watch-roster { display:grid; gap:8px; }
+#agent-tasks .watch-delegation .watch-roster[hidden] { display:none; }
+#agent-tasks .watch-delegation small { font-weight:400; line-height:1.55; overflow-wrap:anywhere; }
+#agent-tasks .watch-delegation > :first-child { font-weight:550; }
+#agent-tasks .watch-manage summary { cursor:pointer; color:var(--desk-accent); width:fit-content; padding:7px 0; font-weight:600; }
+#agent-tasks .watch-brief { line-height:1.65; overflow-wrap:anywhere; }
+#agent-tasks .watch-brief strong { font-size:1.15em; }
+#agent-tasks header nav button[hidden] { display:none!important; }
+#agent-tasks .watch-form.watch-delegation .watch-handoff { gap:4px; }
+#agent-tasks .watch-form.watch-delegation .watch-handoff > small { font-weight:400; }
+#agent-tasks .watch-form.watch-delegation .watch-roster label { min-width:0; }
+#agent-tasks .watch-form.watch-delegation .watch-roster textarea { min-height:4.4em; }
+
+/* Keep the mail-specific guide aligned to the full conversation column. */
+#assistant-panel .assistant-welcome.assistant-conversation-guide .assistant-examples {
+  grid-column:1/-1; margin:0; width:100%; min-width:0;
+}
+#assistant-panel .assistant-welcome.assistant-conversation-guide > p { max-width:100%; text-wrap:pretty; line-height:1.75; font-size:13px; }
+#assistant-panel .assistant-conversation-guide .assistant-examples .assistant-quick { margin:0; }
+html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation-guide .assistant-quick button {
+  width:100%; justify-content:space-between; padding:12px 15px; border-radius:12px;
+  line-height:1.55; font-size:13px; text-align:start; min-height:44px;
+}
+#assistant-panel .assistant-conversation-guide .assistant-quick button svg { flex:none; color:var(--desk-accent); }
+html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation-guide .assistant-quick button:is(:hover,:focus-visible){
+  background:var(--desk-hover)!important; color:var(--desk-accent)!important;
+}
+#assistant-panel .assistant-welcome.assistant-conversation-guide .assistant-welcome-stage .organize-hint { display:none!important; }
+/* A single hit target for the daily reminder, even when the counts wrap. */
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage:has(> .desk-hint) { gap:8px; }
+html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > details.desk-hint {
+  min-width:0; width:fit-content; max-width:min(410px,100%); padding:0;
+  border-radius:21px; text-align:start; animation:none;
+  border-color:color-mix(in srgb,var(--desk-accent) 16%,transparent)!important;
+  background:color-mix(in srgb,var(--desk-accent) 6%,var(--desk-surface))!important;
+  box-shadow:0 3px 12px -7px color-mix(in srgb,var(--desk-ink) 14%,transparent)!important;
+}
+html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > details.desk-hint[open] {
+  border-radius:17px; padding-bottom:8px; max-width:min(300px,100%);
+}
+#assistant-panel .desk-hint > summary {
+  display:flex; align-items:center; gap:8px; list-style:none; padding:9px 12px 9px 14px;
+  min-height:40px; box-sizing:border-box; cursor:pointer; border-radius:inherit;
+  color:var(--desk-accent); outline-offset:3px;
+}
+#assistant-panel .desk-hint > summary::-webkit-details-marker { display:none; }
+#assistant-panel .desk-hint > summary:focus-visible { outline:2px solid var(--desk-accent); }
+#assistant-panel .desk-hint > summary:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--desk-accent) 7%,transparent);
+}
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint > summary strong {
+  display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:3px 14px; min-width:0;
+  font-size:13px; font-weight:550; line-height:1.5; overflow-wrap:anywhere;
+}
+#assistant-panel .desk-hint > summary strong > span { min-width:0; text-wrap:balance; }
+#assistant-panel .desk-hint > summary svg { flex:none; width:16px; height:16px; }
+#assistant-panel .desk-hint > summary .desk-chevron { color:var(--desk-muted); }
+#assistant-panel .desk-hint > summary:is(:hover,:focus-visible) .desk-chevron { color:var(--desk-accent); }
+#assistant-panel .desk-hint[open] > summary .desk-chevron { transform:rotate(180deg); }
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint > :is(p,.assistant-action-buttons) {
+  margin:4px 12px 0; padding:0;
+}
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons button {
+  max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.45; padding-block:5px;
+}
+#assistant-panel .desk-hint .assistant-action-buttons > button { flex:1 1 auto; }
+#assistant-panel .desk-reminder-options {
+  display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:center; gap:3px;
+}
+#assistant-panel .desk-reminder-options button { flex:1 1 auto; }
+@container assistant-pane (max-width:520px) {
+  #assistant-panel .assistant-welcome-stage:has(> .desk-hint[open]) .assistant-welcome-portrait {
+    width:min(130px,80%); height:104px; margin-bottom:0;
+  }
+  #assistant-panel .assistant-welcome:has(.desk-hint[open]) > .assistant-examples { margin-top:0; }
+}
+@media (pointer:coarse) {
+  #assistant-panel .desk-hint > summary { min-height:44px; }
+  html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons button { min-height:40px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.companion-still,.companion-paused) #assistant-panel .desk-hint > summary .desk-chevron { transition:transform 160ms ease; }
+}
+#assistant-panel .assistant-examples > summary { list-style:none; display:flex; align-items:center; gap:8px; }
+#assistant-panel .assistant-examples > summary::-webkit-details-marker { display:none; }
+#assistant-panel .assistant-examples > summary::after { content:""; width:6px; height:6px; border-inline-end:1.5px solid currentColor; border-bottom:1.5px solid currentColor; rotate:45deg; }
+#assistant-panel .assistant-examples[open] > summary::after { rotate:225deg; }
+#assistant-panel .assistant-conversation-guide .assistant-examples > summary { display:none; }
+
+/* The task editor and its receipt share the same heading, spacing and action order. */
+#agent-tasks:has(.watch-delegation) { max-width:min(750px,96vw); }
+#agent-tasks:has(.watch-delegation,.watch-manage) > header {
+  padding:20px 26px 0; gap:12px; border:0; align-items:center; flex-wrap:nowrap;
+}
+#agent-tasks:has(.watch-delegation,.watch-manage) > header > div { min-width:0; display:flex; flex-direction:column-reverse; gap:3px; }
+#agent-tasks:has(.watch-delegation,.watch-manage) > header small { font-size:12px; color:var(--desk-muted); overflow-wrap:anywhere; }
+#agent-tasks:has(.watch-delegation,.watch-manage) > header h2 { font-size:20px; letter-spacing:.01em; line-height:1.45; }
+#agent-tasks:has(.watch-delegation,.watch-manage) > header nav { flex:none; }
+#agent-tasks:has(.watch-delegation,.watch-manage) > header nav button { border:0; color:var(--desk-muted); }
+#agent-tasks:has(.watch-delegation,.watch-manage) main { padding:16px 26px 24px; }
+#agent-tasks .watch-delegation > :first-child { color:var(--desk-muted); font-weight:400; line-height:1.6; }
+#agent-tasks .watch-delegation .watch-subject { grid-column:1/-1; }
+#agent-tasks .watch-delegation label { align-content:start; min-width:0; font-size:13px; gap:7px; }
+#agent-tasks .watch-delegation :is(input,textarea,select) {
+  min-width:0; width:100%; max-width:100%; font:inherit; font-weight:400; color:var(--desk-ink);
+  background:var(--desk-surface); border-radius:9px; padding:9px 12px; line-height:1.55;
+}
+#agent-tasks .watch-delegation :is(input,select) { min-height:40px; }
+#agent-tasks .watch-delegation [type=checkbox] { width:auto; min-height:auto; }
+#agent-tasks .watch-delegation textarea { resize:vertical; }
+#agent-tasks .watch-delegation .watch-roster { gap:14px; }
+#agent-tasks .watch-delegation :is(.watch-extra,.watch-handoff) { font-size:12.5px; line-height:1.5; }
+#agent-tasks .watch-delegation .watch-handoff { align-self:center; display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+#agent-tasks .watch-delegation .watch-handoff strong { color:var(--desk-ink); }
+#agent-tasks .watch-delegation footer .watch-primary { border-radius:10px; padding:10px 20px; font-size:14px; }
+#agent-tasks .watch-brief { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 18px; margin-block:4px; }
+#agent-tasks .watch-brief strong { font-size:16px; color:var(--desk-ink); }
+#agent-tasks .watch-brief > div { font-size:14px; color:var(--desk-accent); font-weight:600; }
+#agent-tasks .watch-manage { margin-block:6px; }
+#agent-tasks .watch-manage summary { padding-block:6px; }
+#agent-tasks .watch-manage .watch-stats { margin-top:12px; }
+#agent-tasks:has(.watch-manage) .watch-table { margin:18px 0; }
+#agent-tasks:has(.watch-manage) td { vertical-align:top; padding-block:14px; }
+#agent-tasks:has(.watch-manage) td [data-watch=source] { border:0; background:transparent; font-weight:500; text-align:start; padding:4px; }
+#agent-tasks:has(.watch-manage) td [data-watch=source]:is(:focus-visible,:hover) { text-decoration:underline; text-underline-offset:3px; }
+#agent-tasks:has(.watch-manage) [data-watch=draft] { background:var(--desk-accent); color:var(--desk-surface); padding:8px 11px; border:0; }
+#agent-tasks:has(.watch-manage) [data-watch=draft]:is(:hover,:focus-visible) { filter:brightness(1.08); }
+#agent-tasks:has(.watch-delegation,.watch-manage) :is(input,textarea,button,summary,select):focus-visible {
+  outline:2px solid var(--desk-accent); outline-offset:2px;
+}
+@media (max-width:680px) {
+  #agent-tasks:has(.watch-delegation,.watch-manage) > header { padding:16px 16px 0; }
+  #agent-tasks:has(.watch-delegation,.watch-manage) main { padding:14px 16px 18px; }
+  #agent-tasks:has(.watch-delegation,.watch-manage) > header h2 { font-size:17px; }
+  #agent-tasks:has(.watch-manage) td { padding-block:5px; }
+  #agent-tasks:has(.watch-manage) .watch-table { max-height:none; }
+}
+
+#agent-tasks:has(.watch-delegation) { width:min(45rem,calc(100vw - 32px)); }
+#agent-tasks:has(.watch-reviewing) { width:min(39rem,calc(100vw - 32px)); }
+#agent-tasks .watch-titlebar .watch-mark {
+  display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:13px;
+  background:color-mix(in srgb,var(--desk-accent) 10%,transparent); color:var(--desk-accent);
+}
+#agent-tasks .watch-titlebar .watch-mark svg { width:23px; height:23px; }
+#agent-tasks .watch-titlebar > div { flex:1; }
+#agent-tasks .watch-titlebar nav [data-watch=close] {
+  display:grid; place-items:center; padding:0; width:36px; height:36px; border-radius:10px; background:transparent;
+}
+#agent-tasks .watch-titlebar nav [data-watch=close]:is(:hover,:focus-visible) { background:var(--desk-hover); }
+#agent-tasks .watch-form.watch-reviewing > :not(:first-child,.watch-overview,.watch-handoff,.watch-roster-check,footer) { display:none; }
+#agent-tasks .watch-form.watch-delegation .watch-roster-check:not([hidden]) { align-items:flex-start; color:var(--desk-ink); }
+#agent-tasks .watch-form.watch-delegation .watch-roster-check input[type=checkbox] { margin-top:max(0px,calc(.775em - 8px)); }
+#agent-tasks .watch-reviewing { grid-template-columns:minmax(0,1fr); gap:16px; }
+#agent-tasks .watch-overview { margin:2px 0 0; display:grid; gap:20px; }
+#agent-tasks .watch-line { display:grid; grid-template-columns:18px minmax(5em,auto) minmax(0,1fr); align-items:baseline; gap:5px 10px; }
+#agent-tasks .watch-line svg { align-self:start; margin-top:2px; color:var(--desk-muted); }
+#agent-tasks .watch-line dt { color:var(--desk-muted); }
+#agent-tasks .watch-line dd { margin:0; min-width:0; line-height:1.65; font-size:14px; font-weight:550; overflow-wrap:anywhere; }
+#agent-tasks .watch-line small { display:block; font-size:12px; margin:3px 0 0; color:var(--desk-muted); }
+#agent-tasks .watch-form.watch-delegation .watch-handoff { gap:6px 14px; }
+#agent-tasks .watch-form.watch-delegation .watch-handoff details { min-width:0; max-width:100%; }
+#agent-tasks .watch-reviewing footer { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; }
+#agent-tasks .watch-reviewing footer .watch-edit { background:transparent; padding:9px 16px; border-radius:10px; }
+#agent-tasks .watch-reviewing footer .watch-edit:is(:hover,:focus-visible) { background:var(--desk-hover); }
+#agent-tasks .watch-file { display:flex; align-items:center; gap:7px; line-height:1.6; margin-bottom:4px; }
+#agent-tasks .watch-file svg { width:16px; height:16px; flex:none; color:var(--desk-muted); }
+#agent-tasks .watch-file.is-linked svg { color:var(--desk-accent); }
+#agent-tasks .watch-file > :not(svg) { min-width:0; overflow-wrap:anywhere; }
+#agent-tasks .watch-file + details { margin-top:7px; }
+#agent-tasks:has(.watch-manage) td details summary { cursor:pointer; color:var(--desk-muted); font-size:12px; }
+#agent-tasks:has(.watch-manage) td details summary:is(:hover,:focus-visible) { color:var(--desk-accent); }
+#agent-tasks:has(.watch-manage) td [data-watch=source] { padding:3px 0; }
+@media (max-width:540px) {
+  #agent-tasks .watch-overview { gap:12px; }
+  #agent-tasks .watch-line { grid-template-columns:18px minmax(0,1fr); gap:2px 8px; }
+  #agent-tasks .watch-line dd { grid-column:2; font-size:13px; }
+  #agent-tasks .watch-line dt { font-size:12px; }
+  #agent-tasks .watch-line svg { width:16px; height:16px; }
+  #agent-tasks .watch-titlebar .watch-mark { display:none; }
+  #agent-tasks .watch-reviewing footer { justify-content:stretch; gap:8px; }
+  #agent-tasks .watch-reviewing footer button { flex:auto; }
+}

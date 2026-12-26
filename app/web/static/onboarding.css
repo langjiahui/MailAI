@@ -95,7 +95,8 @@ html[data-theme] body:has(#global-search:not(:placeholder-shown)) .start-card { 
 }
 body:not(.assistant-visible,.compose-open,.mobile-nav-open):has(
   .layout:not(.hidden) > .reading-pane.show .reading-header
-):not(:has(#reading-content[aria-busy],#assistant-nudge:not(.hidden))) #reading-assistant-tip:not([hidden]) { display:flex; }
+):not(:has(#reading-content[aria-busy],#assistant-nudge:not(.hidden),
+  #reading-content .primary-summary.is-expanded,#reading-content .reading-more-actions[open])) #reading-assistant-tip:not([hidden]) { display:flex; }
 .mail-assistant[data-pet-edge-x="left"] #reading-assistant-tip { left:0; right:auto; }
 .mail-assistant[data-pet-edge-y="top"] #reading-assistant-tip { top:calc(100% + 8px); bottom:auto; }
 #reading-assistant-tip button {

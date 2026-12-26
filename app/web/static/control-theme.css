@@ -459,13 +459,7 @@ html[data-theme][data-theme][data-theme] body #security-analysis-panel .security
 html[data-theme][data-theme][data-theme] body #security-analysis-panel .gauge-svg circle:first-child { stroke:var(--desk-line)!important; }
 html[data-theme][data-theme][data-theme] body #security-analysis-panel .gauge-arc { stroke:var(--result-accent)!important; }
 html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(.evidence-dimension b,.finding-weight) { color:var(--security-danger)!important; }
-/* The hover label is its own surface; the pet's avatar stays transparent. */
-html[data-theme][data-theme][data-theme] body #btn-compose-ai .compose-ai-label {
-  background:var(--desk-selected)!important;
-  color:var(--desk-ink)!important;
-  border:1px solid var(--desk-line)!important;
-  box-shadow:0 3px 10px rgba(0,0,0,.08)!important;
-}
+html[data-theme] body #btn-compose-ai .compose-ai-label { color:var(--desk-ink)!important; }
 html[data-theme][data-theme][data-theme] body #btn-compose-ai:focus-visible { outline:2px solid var(--desk-accent)!important; outline-offset:3px; }
 /* Only the on-screen signature inherits the workspace palette. CSS does not
  * rewrite saved HTML, outgoing signatures, links or embedded image data. */

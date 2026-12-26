@@ -92,6 +92,17 @@ const {chromium, webkit} = require('playwright');
       assert.equal(await calls(),2,'double-click is inert in full screen');
       await page.locator('#btn-window-fullscreen').click();
       await page.waitForFunction(()=>!document.documentElement.classList.contains('windows-native-fullscreen'));
+      await page.setViewportSize({width:320,height:740});
+      const more = page.locator('#btn-mobile-more');
+      await more.click();
+      const fullscreen = page.locator('#mobile-more-panel #btn-window-fullscreen');
+      assert(await fullscreen.isVisible());
+      await fullscreen.click();
+      await page.waitForFunction(()=>document.documentElement.classList.contains('windows-native-fullscreen'));
+      await page.keyboard.press('F11');
+      await page.waitForFunction(()=>!document.documentElement.classList.contains('windows-native-fullscreen'));
+      await page.setViewportSize({width:1512,height:949});
+      await page.locator('.global-actions>#btn-window-fullscreen').waitFor();
       for (const theme of ['light','dark']) {
         await page.evaluate(theme=>applyTheme(theme),theme);
         await page.waitForFunction(theme=>nativeCalls.some(call=>call[0]==='theme' && call[1]===theme),theme);

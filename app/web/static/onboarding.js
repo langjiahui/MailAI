@@ -109,7 +109,8 @@
   }
   function inviteAi() {
     readingTip.hidden = !(assistantHistoryChecked && state.mailboxDone && !state.aiDone &&
-      !state.deferred && _systemConfig?.mail?.logged_in && ready() && selectedEmailDetail);
+      !state.deferred && _systemConfig?.mail?.logged_in && ready() && selectedEmailDetail &&
+      !String(selectedEmailDetail.summary ?? '').trim());
   }
   el('reading-assistant-try').onclick = async ({currentTarget:button}) => {
     if (readingTip.hidden || !selectedEmailDetail) return;

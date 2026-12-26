@@ -9,7 +9,9 @@ attachment-preview.js
 interaction-core.js
 energy-ui.js
 mailai-state.js
+reply-guard.js
 app.js
+compose-draft.js
 assistant-actions.js
 assistant-plans.js
 assistant-organize.js
@@ -33,7 +35,10 @@ assistant-search.js
 assistant-lifecycle.js
 assistant-reading.js
 assistant-runs.js
+agent-handoff.js
+agent-delegation.js
 agent-tasks.js
+task-origins.js
 skill-picker.js
 skills.js
 outcome-library.js
@@ -49,6 +54,7 @@ experience-polish.js
 assistant-images.js
 assistant-attachments.js
 assistant-mail-context.js
+assistant-drafts.js
 assistant-document-reply.js
 companion.js
 companion-position.js
@@ -94,3 +100,6 @@ backup-migration.js
 pane-resizers.js
 dashboard-charts.js
 native-menu.js
+compact-toolbar.js
+auxiliary-views.js
+reading-position.js

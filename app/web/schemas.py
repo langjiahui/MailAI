@@ -124,7 +124,15 @@ class SignatureGenerateRequest(BaseModel):
     style: str = "专业简洁"
 
 
+class CollectionRef(BaseModel):
+    task_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+    revision: int = Field(ge=1, strict=True)
+    address: str = Field(min_length=1, max_length=512)
+    account_id: str
+
+
 class MailPreflightRequest(BaseModel):
+    collection_ref: CollectionRef | None = None
     attachment_digests: list[str] = Field(default_factory=list)
     to_addr: str = ""
     cc_addr: str = ""
@@ -193,6 +201,7 @@ class ModelConfigRequest(BaseModel):
 
 
 class DraftRequest(BaseModel):
+    collection_ref: CollectionRef | None = None
     writing_sample: Any = None
     expected_revision: int | None = Field(default=None, ge=1)
     send_at: str = ''

@@ -99,6 +99,13 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
     // A controlled clock covers minutes of ambient behavior without wall-clock sleeps.
     await page.evaluate(async()=>{await closeCompose();closeAssistant();});
     await page.clock.install();
+    // WebKit can scroll the reader when compose closes. Start the reading
+    // cooldown on this clock so its timer is advanced along with idle time.
+    await page.locator('.reading-pane').first().evaluate(n=>n.dispatchEvent(new Event('scroll')));
+    assert(await page.evaluate(()=>document.body.classList.contains('companion-reading')));
+    await page.clock.runFor(35001);
+    assert.equal(await page.evaluate(()=>document.body.classList.contains('companion-reading')),false,
+      'The reading cooldown must expire before testing ambient gestures');
     await page.evaluate(()=>{
       Math.random=()=>.5;
       // The preceding heartbeat test advances performance.now independently.
@@ -112,7 +119,20 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
       }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-motion-active']});
     });
     await reducedMotion('no-preference');
-    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    // Auto detail depends on the runner's CPU and memory. Exercise both
+    // policies with the launcher in the foreground and motion allowed.
+    await page.evaluate(()=>{
+      mailaiPetDetail.set('economy',false);
+      window.dispatchEvent(new Event('focus'));
+    });
+    await page.clock.runFor(15001);
+    assert.equal(await page.evaluate(()=>ambientClips.length),0,'Economy keeps the idle launcher still');
+    await page.evaluate(()=>{
+      window.dispatchEvent(new Event('blur'));
+      mailaiPetDetail.set('full',false);
+      document.dispatchEvent(new Event('input'));
+      window.dispatchEvent(new Event('focus'));
+    });
     await page.clock.runFor(11501);
     assert.equal(await page.locator('#assistant-orb .mail-companion').getAttribute('data-motion-kind'),'ambient');
     assert.equal(await page.locator('#assistant-orb .pet-mech-left').evaluate(n=>getComputedStyle(n).animationPlayState),'paused','Ambient motion must not wake outfit loops');

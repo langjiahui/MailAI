@@ -63,21 +63,45 @@ def draft_pending(draft_id):
         return bool(c.execute("SELECT 1 FROM outbox WHERE status IN ('queued','sending','unknown') AND json_extract(payload,'$.id')=? LIMIT 1", (draft_id,)).fetchone())
 
 
+def check_collection_delivery(payload, *, connection=None):
+    """Check again after any undo window or scheduled delay, before contacting SMTP."""
+    ref = payload.get('collection_ref')
+    if ref is None:
+        return
+    from . import smtp_client
+    from .agent import tasks
+    try:
+        tasks.validate_collection_ref(ref, connection=connection)
+    except Exception as exc:
+        # No SMTP attempt has occurred. Keep the editable draft on any refresh error.
+        raise ValueError('提交情况可能已变化，请回到原任务核对后重新起草') from exc
+    envelope = smtp_client.normalize_recipient_fields(payload)
+    if (not envelope['to_addr'] or envelope['cc_addr'] or envelope['bcc_addr']
+            or [addr.casefold() for addr in envelope['recipients']] != [ref['address'].casefold()]):
+        raise ValueError('催交收件人已变化，请回到原任务核对')
+
+
 def enqueue(token, payload, delay=10):
     if not token or len(token) > 100:
         raise ValueError('缺少发送请求编号')
     now = datetime.now()
+    if 'collection_ref' in payload and payload['collection_ref'] is None:
+        payload = {k: v for k, v in payload.items() if k != 'collection_ref'}
     body = json.dumps(payload, ensure_ascii=False, sort_keys=True)
     with db.conn() as c:
         c.execute('BEGIN IMMEDIATE')
         old = c.execute('SELECT payload,status FROM outbox WHERE token=?', (token,)).fetchone()
         if not old and payload.get('id'):
-            draft = c.execute('SELECT revision FROM drafts WHERE id=?', (payload['id'],)).fetchone()
+            draft = c.execute('SELECT revision,collection_ref FROM drafts WHERE id=?', (payload['id'],)).fetchone()
             if not draft or (payload.get('expected_revision') is not None and draft['revision'] != payload['expected_revision']):
                 raise ValueError('草稿已在其他窗口更新或已移除，请核对最新内容后发送')
+            if json.loads(draft['collection_ref'] or 'null') != payload.get('collection_ref'):
+                raise ValueError('请重新核对提交情况')
             pending = c.execute("SELECT token FROM outbox WHERE status IN ('queued','sending','unknown') AND json_extract(payload,'$.id')=?", (payload['id'],)).fetchone()
             if pending:
                 raise ValueError('这份草稿已有发送任务，请先在任务与发件箱中撤销或确认发送结果')
+        if not old:
+            check_collection_delivery(payload, connection=c)
         if old and old['payload'] != body:
             raise ValueError('发送内容已变化，请重新创建发送任务')
         if old:
@@ -116,6 +140,7 @@ def reschedule(token, at):
         if not row:
             raise ValueError('任务已开始发送或已结束，不能修改时间')
         payload = json.loads(row['payload'])
+        check_collection_delivery(payload, connection=c)
         if payload.get('followup_at') and datetime.fromisoformat(local_time(payload['followup_at'])) <= datetime.fromisoformat(due):
             raise ValueError('跟进时间必须晚于新的发送时间，请编辑邮件重新安排跟进')
         payload['send_at'] = due
@@ -322,6 +347,7 @@ def _deliver(token, payload, send, *, raise_error=False):
     result, error, status, failure = {}, '', 'sent', None
     context_token = current_send_token.set(token)
     try:
+        check_collection_delivery(payload)
         result = send(payload)
     except Exception as exc:
         import smtplib

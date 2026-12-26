@@ -98,6 +98,8 @@
         resize.observe(target);
         observedTarget = target;
       }
+      // Read scroll offsets with the two rects, before inserting the overlay.
+      const bounds = boundsFor(host, rect, frame);
       if (!plate?.isConnected) {
         plate = document.createElement('div');
         plate.className = 'selection-glass-plate';
@@ -107,7 +109,6 @@
         lastBounds = null;
       }
       const key = surface.key(target);
-      const bounds = boundsFor(host, rect, frame);
       // ResizeObserver and list updates can run immediately after selection.
       // Do not cancel an in-flight slide when its destination did not move.
       if (key === lastKey && sameBounds(lastBounds, bounds) && !plate.hidden) return;

@@ -66,6 +66,14 @@ const {chromium,webkit}=require('playwright');const assert=require('node:assert/
    await page.locator('#cleanup-auto-save').click();await page.waitForFunction(()=>!document.getElementById('cleanup-auto-dialog').open);
    await page.unroute('**/api/mail/folders');
    assert.equal(await page.locator('#cleanup-mode-badge').innerText(),'自动清理已关闭');
+   // The folder 503 leaves a persistent account alert after the dialog closes.
+   const recovery=page.locator('#connection-recovery');
+   await recovery.waitFor({state:'visible'});
+   const notice=await recovery.getByRole('status').innerText();
+   assert.match(notice,/邮箱操作未完成/);
+   assert.ok(notice.includes(config.accounts[index].user),notice);
+   await recovery.getByRole('button',{name:'关闭连接提示',exact:true}).click();
+   await recovery.waitFor({state:'hidden'});
    await page.locator('#btn-server-cleanup').click();
    await page.waitForFunction(()=>!cleanupBusy);
    assert.equal(await page.locator('#cleanup-age').inputValue(),'30');

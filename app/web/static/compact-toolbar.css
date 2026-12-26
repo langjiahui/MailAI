@@ -1,0 +1,63 @@
+#btn-mobile-more, #mobile-more-panel, #btn-task-center>span { display:none; }
+@media(max-width:760px) {
+  html[data-theme] body #app .topbar #btn-mobile-more {
+    display:inline-flex; align-items:center; justify-content:center; padding:0;
+    width:var(--narrow-action-width); height:var(--narrow-action-height);
+    border:1px solid var(--desk-line); border-radius:calc(9px / var(--fz,1));
+    color:var(--desk-ink)!important; background:var(--desk-muted-surface)!important;
+  }
+  #btn-mobile-more svg { width:calc(20px / var(--fz,1)); fill:currentColor; }
+  html[data-theme] body #app .topbar #mobile-more-panel:not([hidden]) {
+    display:grid; position:fixed; z-index:30; gap:3px;
+    top:calc(98px / var(--fz,1)); right:calc(12px / var(--fz,1));
+    width:min(270px,calc((100vw - 24px) / var(--fz,1)));
+    max-height:calc((100dvh - 110px) / var(--fz,1)); overflow:auto;
+    padding:6px; border:1px solid var(--desk-line); border-radius:15px;
+    color:var(--desk-ink); background:var(--desk-surface); box-shadow:0 8px 30px #0002;
+    overscroll-behavior:contain;
+  }
+  html[data-theme] body #app .topbar #mobile-more-panel .nav-action {
+    width:100%!important; min-width:0!important; height:auto!important; min-height:max(40px,calc(44px / var(--fz,1)))!important;
+    display:flex!important; align-items:center; justify-content:flex-start; gap:12px;
+    padding:8px 12px!important; border:0; border-radius:9px; font-size:14px; line-height:1.4;
+    white-space:normal; text-align:start; text-wrap:pretty;
+  }
+  html[data-theme] body #app #mobile-more-panel .nav-action>span {
+    display:block!important; width:auto; height:auto; position:static; clip-path:none; overflow-wrap:anywhere;
+    font-size:14px; white-space:normal; color:inherit;
+  }
+  html[data-theme][data-theme] body #app .topbar :is(#mobile-more-panel .nav-action,#btn-mobile-more):is(:hover,:focus-visible,[aria-expanded="true"]) {
+    background:var(--desk-selected)!important; color:var(--desk-ink)!important;
+  }
+  #app .topbar :is(#mobile-more-panel button,#btn-mobile-more):focus-visible {
+    outline:2px solid var(--desk-accent)!important; outline-offset:-2px;
+  }
+  #mobile-more-panel .nav-security-menu { min-width:0; }
+  #app .topbar #mobile-more-panel #btn-window-fullscreen[hidden] { display:none!important; }
+  #app .topbar #mobile-more-panel #btn-window-fullscreen::after {
+    display:block!important; content:attr(aria-label); font-size:14px;
+  }
+  html[data-theme] body #app .topbar #mobile-more-panel #security-menu-popover {
+    position:static; width:100%; min-width:0; max-width:none; max-height:none;
+    padding:6px; overflow:visible; box-shadow:none; transform:none;
+  }
+  #app #mobile-more-panel .security-menu-grid { grid-template-columns:minmax(0,1fr); }
+  #app #mobile-more-panel .policy-control { flex-wrap:wrap; white-space:normal; }
+  #app #mobile-more-panel .top-menu-heading { display:none; }
+}
+
+/* Keep a usable search field at laptop and tablet widths. The existing
+   header container owns the breakpoints for expanding work labels. */
+@media(min-width:761px) {
+  @container mac-header (max-width:1140px) {
+    html[data-theme] body #app .topbar .global-actions { gap:2px; }
+    html[data-theme] body #app .topbar .nav-cluster { gap:0; margin-left:0; }
+    html[data-theme] body #app .topbar .nav-system-cluster .nav-action {
+      width:32px; min-width:32px; padding:0!important;
+    }
+    html[data-theme] body #app .topbar #btn-compose,
+    html[data-theme] body #app .topbar .nav-work-cluster .nav-action {
+      gap:3px; padding-inline:4px!important;
+    }
+  }
+}

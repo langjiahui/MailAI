@@ -28,14 +28,14 @@ async function verifyNarrowReadHeader(browser, url) {
     },{scale,language,theme,tone});
     const result = await sender.evaluate(async row=>{
      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-     const buttonRects=[...document.querySelectorAll('#btn-mobile-nav,.topbar .global-actions .nav-action')]
+     const buttonRects=[...document.querySelectorAll('#btn-mobile-nav,#btn-mobile-more,.topbar .global-actions .nav-action')]
       .filter(node=>node.getClientRects().length).map(node=>({node,box:node.getBoundingClientRect()}))
       .sort((a,b)=>a.box.left-b.box.left);
      const first=buttonRects[0].box;
      const displaced=buttonRects.filter(({node,box},index)=>{
       const prev=buttonRects[index-1]?.box;
       return Math.abs(box.top-first.top)>1 || Math.abs(box.width-first.width)>1 ||
-       Math.abs(box.height-first.height)>1 || box.right>innerWidth+1 ||
+       Math.abs(box.height-first.height)>1 || box.right>innerWidth+1 || box.width<43.9 || box.height<43.9 ||
        (prev&&prev.right>=box.left) ||
        !node.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
      }).map(({node})=>node.id);
@@ -48,11 +48,63 @@ async function verifyNarrowReadHeader(browser, url) {
       (sameLine ? nameBox.right<addressBox.left : nameBox.bottom<=addressBox.top && Math.abs(addressBox.left-nameBox.left)<=1) &&
       addressBox.right<=row.getBoundingClientRect().right+1 &&
       new Set([label,name,address].map(node=>getComputedStyle(node).fontSize)).size===1;
-     return {commands:buttonRects.length,displaced,senderAligned};
+     const more=document.getElementById('btn-mobile-more');
+     more.click();
+     const secondary=[...document.querySelectorAll('#mobile-more-panel .nav-action')];
+     for(const button of secondary) {
+       const b=button.getBoundingClientRect();
+       if(b.width<43.9 || b.height<43.9 || b.right>innerWidth+1 || !button.innerText.trim() ||
+          !button.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))) displaced.push(button.id);
+     }
+     more.click();
+     return {primary:buttonRects.length,commands:[...buttonRects.map(r=>r.node),...secondary].map(n=>n.id).sort(),displaced,senderAligned};
     });
-    assert(result.commands===10 && !result.displaced.length && result.senderAligned, JSON.stringify({width,scale,language,theme,tone,result}));
+    assert.deepEqual(result.commands,['btn-compose','btn-contacts','btn-attachments','btn-todos','btn-security-menu','btn-task-center','btn-poll','btn-digest','btn-preferences','btn-mobile-nav','btn-mobile-more'].sort());
+    assert([5,6].includes(result.primary) && !result.displaced.length && result.senderAligned, JSON.stringify({width,scale,language,theme,tone,result}));
    }
   }
+  await page.setViewportSize({width:320,height:844});
+  await page.evaluate(()=>{document.body.style.zoom=1.25;document.documentElement.style.setProperty('--fz',1.25);});
+  const more=page.locator('#btn-mobile-more');
+  await more.press('Enter');
+  await page.keyboard.press('End');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-preferences');
+  await page.keyboard.press('Escape');
+  assert(await more.evaluate(n=>n===document.activeElement));
+  await page.locator('#btn-mobile-nav').tap();
+  await page.locator('body.mobile-nav-open').waitFor();
+  await page.locator('#sidebar-backdrop').tap({position:{x:310,y:190}});
+  for(const [entry,target,exit] of [
+    ['btn-compose','compose-modal','#btn-close-compose'],
+    ['btn-todos','todo-center','#btn-close-todos'],
+    ['btn-contacts','contact-center','#btn-close-contacts'],
+    ['btn-attachments','attachment-center','#btn-close-attachments'],
+    ['btn-task-center','task-center','#close-task-center'],
+    ['btn-digest','digest-modal','#digest-modal .modal-close'],
+  ]) {
+   const button=page.locator('#'+entry);
+   if(!await button.isVisible())await more.tap();
+   await button.tap();
+   await page.locator('#'+target).waitFor();
+   await page.locator(exit).tap();
+   await page.locator('#'+target).waitFor({state:'hidden'});
+  }
+  await more.tap();
+  await page.locator('#btn-security-menu').tap();
+  await page.locator('#security-menu-popover').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-security-menu');
+  await page.keyboard.press('Escape');
+  assert(await more.evaluate(n=>n===document.activeElement));
+  await page.evaluate(()=>mailaiTaskActivity.update(activeMailAccount().id,{attention:1}));
+  assert(await page.locator('.nav-system-cluster #btn-task-center').isVisible());
+  assert(await more.evaluate(n=>{const b=n.getBoundingClientRect();return b.right<=innerWidth && b.width>=43.9 && n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}));
+  await page.route('**/api/poll',route=>route.fulfill({json:{ok:true}}));
+  const polled=page.waitForRequest('**/api/poll');
+  await page.locator('#btn-poll').tap();await polled;
+  await more.tap();
+  await page.locator('#btn-preferences').tap();
+  await page.locator('#system-view').waitFor();
  } finally { await page.close(); }
  console.log('PASS narrow touch toolbar and sender alignment: 48 language/background/width combinations');
 }
@@ -117,7 +169,13 @@ async function verifyDismissal(page) {
   ]);
   const closeSize = selector === '#assistant-panel' ? 32 : 40;
   assert.deepEqual(closeState,[closeSize,closeSize,true,true],name+' uses the shared, labelled close button');
-  for(const[width,height,scale]of widths) {
+  const sizes=name==='compose-preview' ? [...widths,[740,360,1],[640,320,1.25]] : widths;
+  for(const[width,height,scale]of sizes) {
+   if(name==='compose-preview' && width===740) await p.evaluate(()=>{
+    document.getElementById('compose-cc').value='copy@example.test';
+    document.getElementById('compose-message').replaceChildren();
+    openComposePreview();
+   });
    await p.setViewportSize({width,height});await p.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale)},scale);
    // WebKit delivers resize events on the next frame; measure the settled layout.
    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -131,7 +189,8 @@ async function verifyDismissal(page) {
       const r=n.getBoundingClientRect();
       const scrollRail=b=>{for(let a=b.parentElement;a&&a!==n;a=a.parentElement)if(['auto','scroll'].includes(getComputedStyle(a).overflowX)&&a.scrollWidth>a.clientWidth)return true;return false};
       const clipped=[...n.querySelectorAll('button')].filter(b=>b.getClientRects().length&&!scrollRail(b)).filter(b=>{const q=b.getBoundingClientRect();return q.left< -1||q.right>innerWidth+1}).map(b=>b.id||b.textContent.trim().slice(0,40));
-      return{x:r.x,y:r.y,right:r.right,bottom:r.bottom,overflow:n.scrollWidth>n.clientWidth+2,clipped};
+      const overflow=[n,...n.querySelectorAll('.compose-preview-meta')].some(box=>box.scrollWidth>box.clientWidth+2);
+      return{x:r.x,y:r.y,right:r.right,bottom:r.bottom,overflow,clipped};
      });
      assert(metrics.x>=-1&&metrics.y>=-1&&metrics.right<=width+1&&metrics.bottom<=height+1&&!metrics.overflow&&!metrics.clipped.length,JSON.stringify({context,metrics}));
      if(name==='compose'&&width===390)assert((await p.locator('.compose-editor').boundingBox()).height>=120,'Narrow composer needs usable writing space');

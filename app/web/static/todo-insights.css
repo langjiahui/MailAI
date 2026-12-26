@@ -5,6 +5,33 @@
   display: block;
   padding-top: 16px;
 }
+#btn-todos[data-reminder] {
+  position: relative;
+}
+/* The compact title bar suppresses nav-action::after. Keep the reminder independent. */
+#btn-todos[data-reminder]::before {
+  content: "!" / "";
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -1px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  color: var(--desk-surface);
+  background: var(--desk-accent);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  #btn-todos[data-reminder]::before {
+    inset-block-start: 2px;
+    inset-inline-end: max(-1px, calc(50% - 23px));
+  }
+}
 .ia-view,
 #mail-action-bubble {
   color: var(--desk-ink);
@@ -79,7 +106,7 @@ html[data-theme] body #mail-action-bubble button.ia-primary {
 html[data-theme='dark'] body #mail-action-bubble button.ia-primary {
   color: var(--desk-surface);
 }
-html[data-theme] body #mail-action-bubble button:hover {
+html[data-theme] body #mail-action-bubble button:is(:hover, :focus-visible) {
   box-shadow: inset 0 0 0 1px var(--desk-accent);
 }
 

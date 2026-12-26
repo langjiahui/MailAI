@@ -7,20 +7,25 @@
   const path = '/api/assistant/tasks';
   let accountId, task, timer, epoch = 0, page = 0;
   const pageSize = 100;
+  const reviewText=key=>window.mailaiDelegation.reviewText(key);
   const labels = () => ({
     collection:mailaiText('材料收集与催交'), quotes:mailaiText('供应商报价对比'), project:mailaiText('项目进展跟踪'),
     weekly:mailaiText('工作周报'), unread:mailaiText('未读邮件统计'), cleanup:mailaiText('未读通知整理'), received:mailaiText('已收到'), missing:mailaiText('未找到'),
-    unmatched:mailaiText('名单外'), review:mailaiText('待核实'), pending:mailaiText('待解析'), reply:mailaiText('仅回复'),
+    unmatched:mailaiText('名单外'), review:mailaiText('待核实'), pending:mailaiText('待解析'), reply:mailaiText('仅回复'), incomplete:mailaiText('缺件'),
     active:mailaiText('跟进中'), paused:mailaiText('已暂停'), complete:mailaiText('已完成'), canceled:mailaiText('已取消'),
     pause:mailaiText('暂停'), resume:mailaiText('继续跟进'), cancel:mailaiText('停止跟进'), edit:mailaiText('编辑范围')
   });
   const current = () => accountId && accountId === activeMailAccount()?.id;
   const button = (action,text,value='') => `<button type="button" data-watch="${action}" data-value="${esc(String(value))}">${esc(text)}</button>`;
   const title = s => [s.recipe_title||labels()[s.skill],s.keyword].filter(Boolean).join(' · ');
-  const countText = counts => Object.entries(counts || {}).map(([key,n])=>labels()[key]+' '+n).join(' · ');
+  const countText = (counts,checklist) => {
+    const names=labels();
+    if(checklist)names.received=reviewText('files');
+    return Object.entries(counts || {}).filter(([,n])=>n>0).map(([key,n])=>names[key]+' '+n).join(' · ');
+  };
   const progress = x => [timing(x.spec),scanProgress(x)].filter(Boolean).join(" · ");
-  const scanProgress = x => x.state!=='active' ? countText(x.counts) : x.dirty ? mailaiText('正在更新') : x.partial || x.pending
-    ? mailaiTemplate`正在核对 · ${x.scanned}/${x.total} 封` : countText(x.counts);
+  const scanProgress = x => x.state!=='active' ? countText(x.counts,x.spec.materials?.length) : x.dirty ? mailaiText('正在更新') : x.partial || x.pending
+    ? mailaiTemplate`正在核对 · ${x.scanned}/${x.total} 封` : countText(x.counts,x.spec.materials?.length);
   function summary(list=[]) {
     const active = list.filter(x=>x.state==='active');
     if (!active.length) {
@@ -52,7 +57,8 @@
     try {
       const list = await api(path, {accountId: panelOwner});
       if (ticket !== panelEpoch || panelOwner !== activeMailAccount()?.id) return;
-      const activeList = list.filter(x => x.state === 'active');
+      const attention=x=>x.due?2:x.counts?.review||x.counts?.unmatched?1:0;
+      const activeList = list.filter(x => x.state === 'active').sort((a,b)=>attention(b)-attention(a));
       const otherList = list.filter(x => x.state !== 'active');
       const renderCard = x => `<button type="button" class="task-lib-card is-${esc(x.state)}" data-task-open="${esc(x.id)}">
         <div class="task-lib-card-top">
@@ -80,13 +86,26 @@
           ${activeList.length ? `<section class="task-lib-section"><h3>${esc(mailaiText('进行中'))} · ${activeList.length}</h3><div class="task-lib-grid">${activeList.map(renderCard).join('')}</div></section>` : ''}
           ${otherList.length ? `<section class="task-lib-section"><h3>${esc(mailaiText('历史与已暂停'))} · ${otherList.length}</h3><div class="task-lib-grid">${otherList.map(renderCard).join('')}</div></section>` : ''}
         ` : `<section class="task-lib-zero">
-          <p>${esc(mailaiText('还没有持续任务。选择一个常用场景快速开始，或在对话中直接说“每周五下午五点帮我汇总周报”。'))}</p>
+          <div class="work-intro"><strong>${esc(mailaiText('还没有持续任务'))}</strong>
+            <p>${esc(mailaiText('试着对小邮说「每周五下午五点帮我汇总周报」。'))}</p></div>
+          <details class="task-choices"><summary>${esc(mailaiText('从模板开始'))}</summary>
           <div class="task-lib-templates">${templates.map(tpl => `<button type="button" class="task-lib-template" data-task-template="${esc(tpl.skill)}"><b>${esc(tpl.title)}</b><small>${esc(tpl.desc)}</small></button>`).join('')}</div>
+          </details>
         </section>`}
         <p class="task-lib-note">${esc(mailaiText('任务仅在本机核对已同步邮件；发送催交与状态变更均需你手动确认。'))}</p>
       </div>`;
-      window.mailaiFollow?.list(host.querySelector('.task-lib-head'),panelOwner,true);
-      window.mailaiCases?.mount(host.querySelector('.task-lib-head'),panelOwner,null,true);
+      // Keep the existing boards and controls reachable, but only expand work needing attention.
+      const extra = label => {
+        const group = document.createElement('details');
+        group.className = 'task-choices';
+        const caption = document.createElement('summary');
+        caption.textContent = label;
+        group.append(caption);
+        host.querySelector('.task-lib-note').before(group);
+        return caption;
+      };
+      window.mailaiCases?.mount(extra(mailaiText('事项与记录')),panelOwner,null,true);
+      window.mailaiFollow?.list(extra(mailaiText('跟进偏好与记录')),panelOwner,true);
     } catch (err) {
       if (ticket === panelEpoch && panelOwner === activeMailAccount()?.id) {
         host.innerHTML = `<div class="task-lib-body"><p class="task-lib-empty">${esc(mailaiSystemMessage(err.message))}</p><button type="button" class="task-lib-primary" data-task-retry>${esc(mailaiText('重试'))}</button></div>`;
@@ -110,10 +129,10 @@
     dialog.replaceChildren();
     accountId = task = null;
   }
-  dialog.addEventListener('close',()=>{ if (!dialog.open) { reset(); window.reloadSecretaryWatches?.(); } });
+  dialog.addEventListener('close',()=>{ if (!dialog.open) { reset(); window.reloadSecretaryWatches?.(); window.mailaiTaskLinks?.refresh(); } });
   function shell(heading, body) {
     dialog.innerHTML = `<header><div><small>${esc(activeMailAccount()?.user || '')}</small><h2 id="watch-title">${esc(heading)}</h2></div>
-      <nav>${button('outcomes',mailaiText('成果中心'))}${button('home',mailaiText('全部任务'))}${button('new',mailaiText('新建任务'))}${button('close',mailaiText('关闭'))}</nav></header>
+      <nav>${button('outcomes',mailaiText('成果中心'))}${button('home',mailaiText('全部任务'))}${button('new',mailaiText('新建任务'))}${button('close',mailaiT('dlg.close')||mailaiText('关闭'))}</nav></header>
       <p role="alert" hidden></p><main>${body}</main>`;
     if (!dialog.open) dialog.showModal();
   }
@@ -286,6 +305,10 @@
   }
   async function editor(spec={},editing=false) {
     const ticket=epoch;
+    if(spec.delegation) {
+      const notice=spec.notice_id?await request('/notice/'+spec.notice_id):null;
+      spec=window.mailaiDelegation.prefill(spec,notice);
+    }
     const preferences=await request('/preferences');
     let available=[];
     if(!editing){
@@ -309,11 +332,17 @@
       <label>${esc(mailaiText('邮件主题包含'))}<input name="keyword" maxlength="120" value="${esc(spec.keyword || '')}"></label>
       <label>${esc(mailaiText('开始日期'))}<input name="start" type="date" required value="${esc(spec.start || localDay(today))}"></label>
       <label>${esc(mailaiText('结束日期（留空持续跟进）'))}<input name="end" type="date" value="${esc(spec.end||'')}"></label>
+      <label class="watch-deadline">${esc(reviewText('deadline'))}<input name="deadline" type="datetime-local" value="${esc(spec.deadline?.slice(0,16)||'')}"></label>
       <label>${esc(mailaiText('简报提醒时间（可选）'))}<input name="due" type="datetime-local" value="${esc(spec.due?.slice(0,16)||'')}"></label>
+      <small class="watch-timing">${esc(reviewText('timing'))}</small>
       <div class="watch-roster"><label>${esc(mailaiText('应交名单（邮箱地址，用逗号或换行分隔）'))}<textarea name="roster" rows="4" maxlength="26000">${esc((spec.roster||[]).join('\n'))}</textarea></label>
+      <div class="watch-count-only" hidden><small>${esc(reviewText('noRoster'))}</small>
+        <label class="watch-consent"><input type="checkbox">${esc(reviewText('countOnly'))}</label></div>
       <input type="hidden" name="notice_id" value="${Number(spec.notice_id)||''}">
       ${hasOpen?button('notice',mailaiText('从当前通知提取收件人'),selectedEmailId):''}
-      <small>${esc(mailaiText('请核实名单和主题，群组地址不会自动展开。未填名单时仅列收到的材料。'))}</small></div>
+      <small>${esc(mailaiText('请核实名单和主题，群组地址不会自动展开。未填名单时仅列收到的材料。'))}</small>
+      <label>${esc(mailaiText('应交材料（可选）'))}<input name="materials" maxlength="1100" aria-describedby="watch-materials-tip" value="${esc((spec.materials||[]).join(', '))}"></label>
+      <small id="watch-materials-tip">${esc(mailaiText('用逗号分隔文件名，如合同、验收表。最多 12 项，留空时只检查有无可读附件。'))}</small></div>
       <p>${esc(mailaiText('按主题和日期分批核对当前收件箱的已同步邮件。附件只在本地提取节选。'))}</p>
       ${scheduleFields(spec.schedule)}
       ${preferences.length?`<label class="watch-pref">${esc(mailaiText('AI 报告偏好（可选）'))}
@@ -322,6 +351,14 @@
         <small>${esc(mailaiText('仅在生成 AI 报告时将选中的偏好交给模型。关闭记忆、修改或删除这条偏好后停止使用。'))}</small></label>`:''}
       <footer><button class="watch-primary" type="submit">${esc(editing?mailaiText('保存并重新核对'):mailaiText('开始跟进'))}</button></footer></form>`);
     const form=dialog.querySelector('form'), f=form.elements;
+    const countOnly=form.querySelector('.watch-count-only'),onlyReceived=countOnly.querySelector('input');
+    function rosterStatus(){
+      const missing=f.skill.value==='collection'&&!/[^,，;；\s]/u.test(f.roster.value);
+      countOnly.hidden=!missing;
+      onlyReceived.required=missing;
+      if(!missing)onlyReceived.checked=false;
+    }
+    f.roster.addEventListener('input',rosterStatus);
     if(spec.recipe){f.skill.disabled=true;if(f.binding)f.binding.parentElement.hidden=true;}
     if(spec.schedule&&f.binding&&!spec.recipe&&spec.skill!=='unread'){
       const topic=spec.keyword?.toLowerCase();
@@ -352,6 +389,9 @@
     form.addEventListener('input',event=>{if(event.target!==f.confirmed)f.confirmed.checked=false;});
     function adjust() {
       form.querySelector('.watch-roster').hidden=f.skill.value!=='collection';
+      f.deadline.parentElement.hidden=f.deadline.disabled=f.skill.value!=='collection';
+      form.querySelector('.watch-timing').hidden=f.deadline.disabled;
+      rosterStatus();
       refreshPlan();
       f.keyword.required=general()||!['weekly','cleanup','unread'].includes(f.skill.value);
     }
@@ -366,8 +406,11 @@
     };
     f.skill.onchange=adjust;
     if(f.binding?.value)f.binding.onchange();else adjust();
+    if(spec.handoff)window.mailaiAgentHandoff.mount(form,spec.handoff);
+    if(spec.delegation)window.mailaiDelegation.review(form,spec);
     form.onsubmit=e=>{
       e.preventDefault();
+      if(!form.reportValidity()||!current())return;
       run(async()=>{
         const data=Object.fromEntries(new FormData(form));
         data.skill=f.skill.value;
@@ -380,13 +423,36 @@
         if(selected)Object.assign(data,{recipe:selected.name,recipe_digest:selected.digest});
         else if(spec.recipe)Object.assign(data,{recipe:spec.recipe,recipe_digest:spec.recipe_digest});
         data.notice_id=data.skill==='collection'?Number(data.notice_id)||null:null;
-        detail(editing?await mutate('edit',{data}):await request('',data));
+        data.materials=data.skill==='collection'?f.materials.value.split(/[,，、;；\n]/).map(name=>name.trim()).filter(Boolean):[];
+        if(!editing && spec.handoff?.accountId===accountId){
+          const {origin_mid,origin_mail_id}=spec.handoff;
+          if(origin_mid)data.origin_mid=origin_mid;
+          if(origin_mail_id)data.origin_mail_id=origin_mail_id;
+        }
+        const created=editing?await mutate('edit',{data}):await request('',data);
+        if(spec.delegation)window.mailaiDelegation.completed(spec);
+        detail(created);
       });
     };
   }
   const mutate=(action,more={})=>request('/'+task.id,{action,revision:task.revision,...more});
   function output(row) {
     return [row.excerpt,...row.files.map(f=>f.name+' · '+(f.excerpt || labels()[f.state] || mailaiText('待核实')))].filter(Boolean).join('\n');
+  }
+  const reportIds = rows => rows.filter(row=>row.email_id&&row.state==='received').flatMap(row=>row.source_ids||[row.email_id]);
+  function evidence(row,messages,active) {
+    const reason=row.review_reason==='subject_changed'?reviewText('changedSubject'):
+      row.review_reason==='processing'?reviewText('processing'):
+      row.review_reason==='revision'?reviewText('version'):'';
+    const notice=reason?'<strong>'+esc(reason)+'</strong>':'';
+    if(!row.materials&&notice&&!row.email_id)return notice;
+    if(!row.materials)return notice+`${row.email_id?button('source',row.subject||mailaiText('（无主题）'),row.email_id):'—'}<div>${esc(output(row))}</div>`;
+    const list=notice+
+      row.materials.map(item=>window.mailaiDelegation.material(item,labels()[item.state])).join('');
+    if(!messages?.length)return list;
+    return list+`<details><summary>${esc(mailaiText('来源邮件'))} · ${messages.length}</summary>${messages.map(m=>
+      `<p>${button('source','#'+m.email_id+' '+(m.subject||mailaiText('（无主题）')),m.email_id)}
+      ${active?button('exclude',mailaiText('排除'),m.email_id):''}</p><div>${esc(output(m))}</div>`).join('')}</details>`;
   }
   function detail(value) {
     if (value.id!==task?.id) page=0;
@@ -399,11 +465,18 @@
     const start=page*pageSize;
     const incomplete=r.partial||r.pending||(active&&task.dirty);
     const pending=active&&incomplete;
-    const eligible=rows.filter(row=>row.email_id&&row.state==='received');
+    const eligible=reportIds(rows);
+    const submissions=new Map();
+    for(const m of r.submissions||[]){
+      if(!submissions.has(m.address))submissions.set(m.address,[]);
+      submissions.get(m.address).push(m);
+    }
     const canAnalyze=s.skill!=='unread'&&active&&!pending&&eligible.length>0;
     const report=incomplete?null:r.report;
     const head=[mailaiText('联系人'),mailaiText('核对结果'),mailaiText('邮件与材料节选'),mailaiText('操作')];
     const native=s.schedule?.mode==='native';
+    const checklist=s.skill==='collection'&&s.materials?.length;
+    const statusLabel=key=>checklist&&key==='received'?reviewText('files'):labels()[key];
     const tools=`<div class="watch-tools">${active&&!native?button('refresh',mailaiText('重新核对')):''}${actions.map(k=>button(k,k==='complete'?mailaiText('标记完成'):labels()[k])).join('')}
       ${rows.length&&!incomplete?button('export',mailaiText('导出 Excel')):''}${canAnalyze?button('analyze',s.skill==='cleanup'?mailaiText('准备整理建议'):mailaiText('交给小邮分析')):''}${canAnalyze&&s.skill!=='cleanup'?button('report',report?mailaiText('重新生成报告'):mailaiText('生成 AI 报告')):''}</div>
       ${planStatus(s,task.plan,task.runs)}${runHistory(task.runs)}`;
@@ -423,25 +496,28 @@
         </section>`:''}
       ${s.skill==='unread'? `<p>${esc(mailaiTemplate`范围内未读邮件共 ${r.total||0} 封`)}</p>`:''}
       <p>${esc(labels()[state])} · ${esc(s.start)} — ${esc(s.end||mailaiText('至今'))} · ${r.scanned||0}/${r.total||0} ${esc(mailaiText('封邮件'))}
-      ${s.due?' · '+esc(r.due?mailaiText('已到提醒时间'):s.due.replace('T',' ').slice(0,16)):''} · v${task.revision}</p>
+      ${s.deadline?' · '+esc(reviewText(new Date(s.deadline)<new Date()?'missed':'deadline')+' '+s.deadline.replace('T',' ').slice(0,16)):''}
+      ${s.due?' · '+esc((r.due?mailaiText('已到提醒时间'):mailaiText('提醒时间'))+' '+s.due.replace('T',' ').slice(0,16)):''} · v${task.revision}</p>
+      <small class="watch-checked">${esc(task.checked_at?reviewText('checked')+' '+task.checked_at.replace('T',' ').slice(0,16):reviewText('waiting'))} · ${esc(reviewText('boundary'))}</small>
       ${canAnalyze&&s.skill==='cleanup'&&eligible.length>20?`<p>${esc(mailaiText('每次最多选择 20 封通知，确认后才会标为已读。'))}</p>`:''}
-      <div class="watch-stats">${Object.entries(r.counts||{}).map(([k,n])=>`<span data-state="${k}">${esc(labels()[k])} <b>${n}</b></span>`).join('')}</div>
+      <div class="watch-stats">${Object.entries(r.counts||{}).map(([k,n])=>`<span data-state="${k}">${esc(statusLabel(k))} <b>${n}</b></span>`).join('')}</div>
       ${pending?`<p role="status">${esc(mailaiText('正在分批核对，新结果会自动更新。'))}</p>`:''}
       ${r.partial&&!active?`<p>${esc(mailaiText('核对尚未完成，请继续跟进。'))}</p>`:''}
-      ${s.skill==='collection'?`<p>${esc(mailaiText('按发件人保留最新材料。已收到表示有可读附件，请核对内容。未找到仅指当前范围。'))}</p>`:''}
+      ${s.skill==='collection'?`<p>${esc(checklist?reviewText('check')+(r.counts?.missing||r.counts?.incomplete?' '+reviewText('scopeNote'):''):mailaiText('按发件人保留最新材料。已收到表示有可读附件，请核对内容。未找到仅指当前范围。'))}</p>`:''}
       ${rows.length>pageSize?`<nav>${page?button('page',mailaiText('上一页'),page-1):''}
         <small>${start+1}–${Math.min(start+pageSize,rows.length)} / ${rows.length}</small>
         ${start+pageSize<rows.length?button('page',mailaiText('下一页'),page+1):''}</nav>`:''}
       <div class="watch-table"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
       <tbody>${rows.slice(start,start+pageSize).map((row,i)=>`<tr data-state="${row.state}"><td>${esc(row.name||'')}<small>${esc(row.address||'—')}</small>
         ${history.length>1&&changes.has(['collection','quotes'].includes(s.skill)?row.address:String(row.email_id))?`<em>${esc(mailaiText('有更新'))}</em>`:''}</td>
-        <td><strong>${esc(labels()[row.state])}</strong><small>${esc(row.date?.slice(0,10)||'')}</small>${row.versions>1?`<small>${row.versions} ${esc(mailaiText('封邮件'))}</small>`:''}</td>
-        <td>${row.email_id?button('source',row.subject||mailaiText('（无主题）'),row.email_id):'—'}<div>${esc(output(row))}</div></td>
-        <td>${active && row.email_id?button('exclude',mailaiText('排除'),row.email_id):''}
-        ${active && row.state==='missing' && !pending && !r.partial?button('draft',mailaiText('审阅催交草稿'),start+i):''}</td></tr>`).join('')}</tbody></table></div>
+        <td><strong>${esc(statusLabel(row.state))}</strong><small>${esc(row.date?.slice(0,10)||'')}</small>${row.versions>1?`<small>${row.versions} ${esc(mailaiText('封邮件'))}</small>`:''}</td>
+        <td>${evidence(row,submissions.get(row.address),active)}</td>
+        <td>${active && row.email_id && !row.materials?button('exclude',mailaiText('排除'),row.email_id):''}
+        ${active && ['missing','incomplete'].includes(row.state) && s.roster.includes(row.address) && !pending && !r.partial?button('draft',mailaiText('审阅催交草稿'),start+i):''}</td></tr>`).join('')}</tbody></table></div>
       ${!rows.length?`<p>${esc(mailaiText('当前范围没有匹配的邮件'))}</p>`:''}
       ${active?s.excluded.map(id=>button('restore',mailaiText('恢复邮件')+' #'+id,id)).join(''):''}
-      <details><summary>${esc(mailaiText('最近的核对记录'))}</summary>${history.map(h=>`<p>v${h.revision} · ${esc(h.at.replace('T',' '))} · ${esc(countText(h.counts))}<small>${esc(h.changes.join(' · '))}</small></p>`).join('')}</details>`);
+      <details><summary>${esc(mailaiText('最近的核对记录'))}</summary>${history.map(h=>`<p>v${h.revision} · ${esc(h.at.replace('T',' '))} · ${esc(countText(h.counts,checklist))}<small>${esc(h.changes.join(' · '))}</small></p>`).join('')}</details>`);
+    if(s.skill==='collection'&&s.materials?.length)window.mailaiDelegation.progress(dialog,task);
     if (active) poll(pending?5500:20000);
   }
   function poll(delay=20000) {
@@ -485,17 +561,20 @@
       if(action==='source') { reset(); return goToAssistantEmail(Number(value)); }
       if(action==='notice'){
         const hint=await request('/notice/'+value), f=dialog.querySelector('form').elements;
-        f.keyword.value=hint.subject.slice(0,120); f.roster.value=hint.addresses.join('\n');
+        f.keyword.value=hint.subject.slice(0,120);
+        window.mailaiDelegation.contacts(f,hint);
+        f.roster.dispatchEvent(new Event('input',{bubbles:true}));
         if(hint.date)f.start.value=hint.date;
         f.notice_id.value=value;
+        f.keyword.dispatchEvent(new Event('input',{bubbles:true}));
         f.confirmed.checked=false;
         return;
       }
       if(action==='draft'){
-        const seed=await mutate('draft',{address:task.result.rows[Number(value)].address});
+        const seed=await mutate('draft',{address:task.result.rows[Number(value)].address,language:currentI18nLanguage().startsWith('en')?'en':'zh-CN'});
         const id=accountId;
         reset();
-        return openCompose({account_id:id,to_addr:seed.to_addr,subject:seed.subject,
+        return openCompose({account_id:id,to_addr:seed.to_addr,subject:seed.subject,collection_ref:seed.collection_ref,
           message_html:esc(seed.body_text).replace(/\n/g,'<br>'),assistant_review:true});
       }
       if(action==='report'){
@@ -512,7 +591,7 @@
           reset(); openAssistant(); window.showSecretaryChat?.();
           return loadAssistantConversation(result.conversation_id);
         }
-        const ids=task.result.rows.filter(r=>r.email_id&&r.state==='received').map(r=>r.email_id);
+        const ids=reportIds(task.result.rows);
         if(!ids.length) throw Error(mailaiText('请重新核对提交情况'));
         const prompt={quotes:mailaiText('对比这些邮件的附件，列出金额、税率、币种、交期和来源，标明无法核实的字段。'),
           project:mailaiText('汇总这些邮件中的项目进展，按时间列出决策、风险和下一步，附原信引用。'),
@@ -560,6 +639,7 @@
   }
   function command(question) {
     const q=String(question||'').trim();
+    if(window.mailaiDelegation.command(q))return true;
     if(/^(?:请|帮我)?(?:打开|查看)?(?:我的)?成果中心[。！!]?$/u.test(q)){openAssistant();window.showSecretaryOutcomes();return true;}
     const pair=q.match(/^(?:请|帮我)?(?:对比|比较)(?:一下)?[「“"]([^」”"]{1,120})[」”"](?:和|与|、)[「“"]([^」”"]{1,120})[」”"](?:的)?(?:报告|成果)[。！!]?$/u);
     if(pair){open('compare',{queries:pair.slice(1)});return true;}
@@ -572,11 +652,11 @@
     const draft=scheduledDraft(q);
     if(draft){open('new',draft);return true;}
     if (/^(?:小邮[，, ]*)?(?:请|帮我)?(?:打开|查看|管理)(?:我的)?持续任务[。！!]?$/u.test(q)) { open(); return true; }
-    if (!/^(?:小邮[，, ]*)?(?:请)?(?:帮我)?(?:持续跟进|跟进收集|新建持续任务|跟踪收集|收集并催交|跟进本周.*周报)/u.test(q)) return false;
+    if (!/^(?:小邮[，, ]*)?(?:请)?(?:帮我)?(?:持续跟进|新建持续任务|跟进本周.*周报)/u.test(q)) return false;
     const skill=/报价/u.test(q)?'quotes':/项目/u.test(q)?'project':'collection';
     const keyword=q.match(/[「“"]([^」”"]+)[」”"]/u)?.[1]||q.match(/周报|报价|月报|工作总结/u)?.[0]||'';
     open('new',{skill,keyword,roster:q.match(/[\w.+-]+@[\w.-]+\.\w+/g)||[]});
     return true;
   }
-  window.mailaiWatches={open,summary,command,reset,openResult,showPanel,resetPanel};
+  window.mailaiWatches={open,countText,summary,command,reset,openResult,showPanel,resetPanel};
 })();

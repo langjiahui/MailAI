@@ -1,6 +1,42 @@
 // Run against the isolated workspace_preview fixture; no live mailbox is used.
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
+async function verifyReadingPosition(page){
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:1366,height:768});
+ const settle=()=>page.evaluate(()=>new Promise(resolve=>{
+   let frames=0;
+   function tick(){if(++frames>6)resolve();else requestAnimationFrame(tick);}
+   requestAnimationFrame(tick);
+ }));
+ const offset=()=>page.evaluate(()=>{
+   const frame=document.querySelector('#rich-email-body iframe');
+   const body=frame?frame.contentDocument.body:document.querySelector('.plain-email-body');
+   const pane=document.getElementById('reading-pane');
+   const top=body.querySelectorAll('p')[16].getBoundingClientRect().top;
+   return (frame?frame.getBoundingClientRect().top+top*frame.getBoundingClientRect().width/frame.offsetWidth:top)-pane.getBoundingClientRect().top;
+ });
+ for(const rich of [false,true]){
+   await page.evaluate(rich=>{
+     const lines=Array.from({length:52},(_,n)=>'No. '+n+' '+('发件人及其关联信息这是一段测试文本。'.repeat(8)));
+     document.getElementById('reading-pane').scrollTop=0;
+     renderReadingPane({...selectedEmailDetail,has_rich_body:rich,body_html:rich?lines.map(t=>'<p>'+t+'</p>').join(''):'',body_text:lines.join('\n\n')});
+   },rich);
+   if(rich)await page.waitForFunction(()=>document.querySelector('#rich-email-body iframe')?.offsetHeight>3000);
+   await settle();
+   await page.evaluate(d=>document.getElementById('reading-pane').scrollTop+=d-90,await offset());
+   await settle();
+   const start=await offset();
+   const before=await page.locator('#reading-pane').evaluate(n=>n.clientWidth);
+   for(const change of [()=>{openAssistant()},()=>{closeAssistant()},()=>applyPaneSizes({list:630,sidebar:215}),()=>applyPaneSizes({list:405,sidebar:226})]){
+     await page.evaluate(change);await settle();
+     assert(Math.abs(await offset()-start)<7,'keep the reading paragraph in view after a column resize, rich='+rich);
+   }
+   assert.equal(await page.locator('#reading-pane').evaluate(n=>n.clientWidth),before);
+ }
+ await page.evaluate(()=>selectEmail(4,{forceFresh:true}));
+ assert.equal(await page.locator('#reading-pane').evaluate(n=>n.scrollTop),0,'a new message starts at the top');
+}
 (async()=>{
  for(const engine of [chromium,webkit]){
   const browser=await engine.launch();
@@ -61,6 +97,35 @@ const {chromium,webkit}=require('playwright');
     assert.deepEqual(early.whiteFrames,[],'no visible white frame before image completion');
     await page.evaluate(()=>applyTheme('light'));
     assert.equal(await page.frameLocator('#rich-email-body iframe').locator('#slow-white-panel').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
+    // A tinted reading surface must not erase white panels in the original letter.
+    const panels=await page.evaluate(()=>{
+     const root=document.documentElement,previous=root.dataset.rewardTheme;
+     const doc=slowReaderFrame.contentDocument,node=doc.getElementById('slow-white-panel');
+     const read=el=>doc.defaultView.getComputedStyle(el).backgroundColor;
+     try{
+      return ['', 'theme_monochrome', 'theme_baowu'].map(theme=>{
+       if(theme)root.dataset.rewardTheme=theme;else delete root.dataset.rewardTheme;
+       syncRichEmailFrameTheme();
+       const initial=read(node);
+       applyTheme('dark');
+       const dark=read(node);
+       applyTheme('light');
+       return {theme,initial,dark,restored:read(node),paper:read(doc.documentElement),
+        priority:node.style.getPropertyPriority('background-color'),color:doc.defaultView.getComputedStyle(node).color};
+      });
+     }finally{
+      if(previous)root.dataset.rewardTheme=previous;else delete root.dataset.rewardTheme;
+      syncRichEmailFrameTheme();
+     }
+    });
+    for(const panel of panels){
+     assert.equal(panel.initial,'rgb(255, 255, 255)',JSON.stringify(panel));
+     assert.notEqual(panel.dark,panel.initial,JSON.stringify(panel));
+     assert.equal(panel.restored,panel.initial,JSON.stringify(panel));
+     assert.equal(panel.priority,'important');
+     assert.equal(panel.color,'rgb(17, 17, 17)');
+     if(panel.theme==='theme_baowu')assert.notEqual(panel.paper,panel.initial,'Baowu keeps its own reading surface');
+    }
     await page.evaluate(()=>applyTheme('dark'));
    }finally{
     await page.evaluate(()=>{window.readerObserve=false;});
@@ -135,6 +200,7 @@ const {chromium,webkit}=require('playwright');
     assert((await plain.innerText()).includes('完整历史引用'));
     assert.equal(await plain.locator('details,summary').count(),0);
    }
+   await verifyReadingPosition(page);
    assert.deepEqual(errors,[]);
    console.log(`PASS ${engine.name()}: complete signatures and nested quotes, original HTML order, plain-text body, no format badge in reader/drawer, light/dark and Chinese/English`);
   }finally{await browser.close();}

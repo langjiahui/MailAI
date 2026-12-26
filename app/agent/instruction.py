@@ -359,7 +359,7 @@ class Run:
         return session.execute(name, args)
 
     def events(self):
-        from .. import assistant_harness
+        from .. import assistant_continuity, assistant_harness, assistant_runs
 
         p = self.payload
         cid = p.conversation_id
@@ -369,7 +369,8 @@ class Run:
         db.set_assistant_mail_context(cid, context)
         db.set_assistant_attachment_refs(cid, [])
         db.set_assistant_alert_context(cid, [])
-        db.add_assistant_message(cid, "user", p.question)
+        user_id = db.add_assistant_message(cid, "user", p.question)
+        point = assistant_continuity.Checkpoint(cid, user_id, p, manual=True) if p.run_id else None
         yield dict(type="meta", conversation_id=cid)
         step = dict(
             id="skills",
@@ -388,6 +389,8 @@ class Run:
         try:
             self.verify()
             steps["skills"] = dict(step, status="done")
+            if point:
+                point.observe("tool_step", steps["skills"])
             yield dict(type="tool_step", step=steps["skills"])
             for event, value in assistant_harness.run_stream(
                 p.question,
@@ -396,6 +399,8 @@ class Run:
                 excluded={context["email_id"]: context["excluded"]} if context else {},
                 skill_run=self,
             ):
+                if point:
+                    point.observe(event, value)
                 if event == "tool_step":
                     steps[value["id"]] = value
                     yield dict(type=event, step=value)
@@ -433,14 +438,19 @@ class Run:
             "assistant",
             answer,
             sources,
-            harness_meta=dict(artifacts=items, tool_steps=list(steps.values())),
+            harness_meta=assistant_runs.linked(p, user_id, dict(artifacts=items, tool_steps=list(steps.values())), failed=retry),
         )
+        if point:
+            if retry:
+                point.fail(mid)
+            else:
+                assistant_continuity.forget(cid, user_id)
         yield dict(type="sources", sources=sources)
         if not streamed:
             yield dict(type="delta", content=answer)
         for item in items:
             yield dict(type="artifact", artifact=dict(item, message_id=mid))
-        yield dict(type="done", auto_filter=False)
+        yield dict(type="done", auto_filter=False, **(dict(message_id=mid, failed=retry) if p.run_id else {}))
 
     async def stream(self):
         # The HTTP client can leave while a blocking model request is still in flight.

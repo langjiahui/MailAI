@@ -195,7 +195,7 @@ def _report(job, day):
         if not result["partial"] and not result["pending"]:
             break
     job["scanned"] = result["scanned"]
-    rows = [r for r in result["rows"] if r["state"] == "received"]
+    rows = tasks.collection.report_rows(result)
     label = f"{outcomes.title(spec)} · {day}"
     text = f"已核对 {result['scanned']} 封，可用 {len(rows)} 封。范围为 {scope['start']} 至 {day} 的本机已同步邮件。"
     if spec["skill"] == "unread":
@@ -210,7 +210,7 @@ def _report(job, day):
         text += " 已按节选生成报告，请核实原信。"
     else:
         labels = dict(received="已收到", review="待核实", missing="当前范围未找到",
-                      unmatched="名单外", reply="仅回复", pending="待解析")
+                      unmatched="名单外", reply="仅回复", pending="待解析", incomplete="缺件")
         counts = [[labels[k], str(n), ""] for k, n in result["counts"].items()]
         card = dict(kind="skill_report", title=label, headers=["核对结果", "数量", "原信 ID"],
                     rows=counts or [["匹配邮件", "0", ""]],

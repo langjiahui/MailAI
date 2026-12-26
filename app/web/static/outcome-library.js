@@ -26,7 +26,27 @@
     owner=activeMailAccount()?.id;
     if(!owner){ panel.textContent=mailaiText('请先选择邮箱账号'); return; }
     filter={q:String(opts?.keyword||'').trim(),category:opts?.category||'all',offset:0};
+    if(opts?.savedMid && opts.accountId===owner && /^\d+$/.test(opts.savedMid)){
+      return run(()=>openSaved('report-'+opts.savedMid));
+    }
+    if(opts?.accountId && opts.accountId!==owner)toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
     load();
+  }
+  async function openSaved(key){
+    // Keep a real list to return to. An older receipt may no longer be the latest version.
+    const ticket=epoch;
+    await refresh();
+    if(!current(ticket))return;
+    let item=items.find(r=>r.key===key);
+    if(item)focusKey=String(items.indexOf(item));
+    for(let offset=0;!item;offset+=30){
+      const versions=await request(base+'/library?'+new URLSearchParams({anchor:key,offset}));
+      item=versions.items.find(r=>r.key===key);
+      if(!versions.more)break;
+    }
+    if(!item)throw new Error(mailaiText('报告不存在'));
+    await details(item);
+    if(current(ticket))panel.querySelector('.result-reader .result-back')?.focus({preventScroll:true});
   }
   async function request(path,post=false){
     const ticket=epoch;
@@ -238,10 +258,18 @@
       path:skills+'/'+source+'/'+id+'/'+ext,nativeSave:bridge=>bridge.save_skill_output(accountId,source,id,ext)});
   }
   async function composeOutcome(item){
+    const ticket=epoch,accountId=owner;
     const preview=await request(base+'/preview?key='+encodeURIComponent(item.key));
-    if(typeof openCompose==='function'){
-      await openCompose({subject:item.title,body:preview?.text||''});
-    }
+    const plain=value=>String(value||'').replace(/[ \t]*\[email_id:\d+\]/g,'').trim();
+    const text=plain(preview?.text);
+    if(!text)throw new Error(mailaiText('这份成果暂无可起草的正文。'));
+    if(preview.excerpt && !await mailaiAsk({
+      title:runCopy('composeResult'),message:mailaiText('仅能带入这份成果的节选，请在发送前核对并补全正文。'),
+      confirmText:mailaiText('用节选起草')
+    }))return;
+    if(!current(ticket)||reader?.item.key!==item.key)return;
+    await openCompose({account_id:accountId,subject:plain(item.title),
+      message_html:esc(text).replace(/\r\n?|\n/g,'<br>'),assistant_review:true});
   }
   let lastCompareData=null;
   async function compare(){

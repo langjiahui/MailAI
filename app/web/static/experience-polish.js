@@ -5,10 +5,10 @@
   switcher.innerHTML="<button type=\"button\" data-file-view=\"cards\"><span data-i18n=\"ui.fb5640f8e12e\">卡片</span></button><button type=\"button\" data-file-view=\"list\"><span data-i18n=\"ui.a92bf42ee499\">紧凑列表</span></button>";
   const filters=document.getElementById('attachment-type-filters'), bar=document.createElement('div');bar.className='attachment-view-bar';filters.before(bar);bar.append(filters,switcher);
   function fileView(view, save=false) {
-    const top=grid.scrollTop;
+    const top=grid.childElementCount ? grid.scrollTop : 0;
     center.dataset.fileView=view==='list'?'list':'cards';
     switcher.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fileView===center.dataset.fileView)));
-    grid.scrollTop=top;
+    if (top) grid.scrollTop=top;
     if(save) try { localStorage.setItem('mailai.attachments.view.v1',center.dataset.fileView); } catch {}
   }
   const columns=document.createElement('div');columns.className='attachment-list-columns';columns.setAttribute('aria-hidden','true');
@@ -70,6 +70,7 @@
     if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === 'Enter') {
       if (document.querySelector('dialog[open], .compose-subdialog:not(.hidden), #contact-suggestions:not(.hidden)')) return;
       if (document.body.classList.contains('productivity-compose-minimized')) return;
+      if (mailaiReplyGuard.blocked()) { event.preventDefault(); return; }
       const sendBtn = document.getElementById('btn-send-mail');
       if (sendBtn && !sendBtn.disabled) { event.preventDefault(); sendBtn.click(); }
     }
@@ -77,7 +78,7 @@
 
   const todo=document.getElementById('todo-center'), list=document.getElementById('todo-list');
   const tabs=document.createElement('nav');tabs.className='todo-view-tabs';mailaiBindUI(tabs, "@aria-label", () => (mailaiText('待办视图')));
-  const names={get all() { return mailaiText('全部待办'); },get insights() { return mailaiText('待处理'); },get today() { return mailaiText('今天'); },get overdue() { return mailaiText('已逾期'); },get later() { return mailaiText('以后'); },get unplanned() { return mailaiText('未安排'); },get followups() { return mailaiText('发信跟进'); }};
+  const names={get all() { return mailaiText('全部待办'); },get insights() { return mailaiText('待确认建议'); },get today() { return mailaiText('今天'); },get overdue() { return mailaiText('已逾期'); },get later() { return mailaiText('以后'); },get unplanned() { return mailaiText('未安排'); },get followups() { return mailaiText('发信跟进'); }};
   tabs.innerHTML=Object.entries(names).map(([key,label])=>`<button type="button" data-todo-view="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('');
   todo.querySelector('.todo-center-tools').before(tabs);
   const noticeButton=document.getElementById('btn-task-notices');noticeButton.setAttribute('aria-pressed','false');
@@ -336,7 +337,20 @@
   document.addEventListener('mailai:language-changed', () => {
     sentActionsWidth = 0;
     layoutSentActions();
+    scheduleReadingLayout();
   });
+  // Leave the real links in place so opening, previewing and locating a file
+  // all refer to the same node, even after the reading pane changes width.
+  let fileToggle, files;
+  function layoutReadingFiles() {
+    if (!fileToggle || !files?.offsetWidth) return;
+    const wraps = files.lastElementChild.offsetTop !== files.firstElementChild.offsetTop;
+    if (wraps === !fileToggle.hidden) return;
+    const focused = document.activeElement === fileToggle;
+    if (wraps && files.contains(document.activeElement)) fileToggle.setAttribute('aria-expanded','true');
+    fileToggle.hidden = !wraps;
+    if (!wraps && focused) files.querySelector('a')?.focus({preventScroll:true});
+  }
   function scheduleReadingLayout() {
     if(readingLayoutFrame)return;
     // Moving toolbar buttons changes the observed toolbar's own height. Commit
@@ -345,11 +359,13 @@
   }
   function layoutReading() {
     const host=observedHost;if(!host?.isConnected)return;
-    const width=host.getBoundingClientRect().width;
-    const compact = narrowReader.matches && host.clientWidth <= 440;
+    layoutReadingFiles();
+    const width=host.clientWidth;
+    const compact = narrowReader.matches && width <= 440;
+    const english = currentI18nLanguage().startsWith('en');
     const more = host.querySelector('.reading-more-actions');
-    for (const {node, home, before, threshold} of moving) {
-      const overflow = threshold === null ? compact : width < threshold;
+    for (const {node, home, before, threshold, englishThreshold} of moving) {
+      const overflow = width < (english ? englishThreshold : threshold) || compact;
       const anchor = overflow ? before : home;
       if (node.parentNode !== anchor.parentNode) {
         const focused = document.activeElement === node;
@@ -362,6 +378,15 @@
     host.querySelectorAll('.reading-action-group').forEach(group=>group.classList.toggle('empty-actions',!group.querySelector('button')));
     if (more?.open) positionReadingMorePanel(more);
   }
+  // A dock switch changes both column widths and available actions. Move the
+  // real buttons before that frame is painted. Keep regular resizes deferred
+  // so a height change inside ResizeObserver cannot create a resize loop.
+  window.mailaiFitReadingActions = () => {
+    cancelAnimationFrame(readingLayoutFrame);
+    readingLayoutFrame = 0;
+    layoutReading();
+    layoutSentActions();
+  };
   const observer=new MutationObserver(()=>{
     const nextSentHost = document.querySelector('.special-mail-actions:has(> .special-mail-direct-actions)');
     if (nextSentHost !== sentHost) {
@@ -373,29 +398,46 @@
         layoutSentActions();
       }
     }
-    const host=document.querySelector('.reading-header .reading-actions');if(!host||host===observedHost||!host.querySelector('.reading-work-actions'))return;
+    const host=document.querySelector('.reading-header .reading-actions');if(host===observedHost||host && !host.querySelector('.reading-work-actions'))return;
     resize?.disconnect();cancelAnimationFrame(readingLayoutFrame);readingLayoutFrame=0;observedHost=host;moving=[];
+    fileToggle = document.querySelector('#reading-content .reading-attachment-toggle');
+    files = fileToggle?.nextElementSibling.querySelector('.attachments');
+    if (!host) return;
+    if (fileToggle) {
+      const button = fileToggle;
+      button.addEventListener('click', () => button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded') !== 'true')));
+      button.parentNode.addEventListener('keydown',event=>{
+        if(event.key !== 'Escape' || button.hidden || button.getAttribute('aria-expanded') !== 'true') return;
+        if(event.target !== button && !button.nextElementSibling.contains(event.target)) return;
+        event.stopPropagation();
+        button.setAttribute('aria-expanded','false');
+        button.focus();
+      });
+    }
     const remind = host.querySelector('.reading-organize-actions [data-reading-action="remind"]');
     const image = host.querySelector('.reading-secondary-actions [data-reading-action="image"]');
-    for (const [selector, threshold, before] of [
-      ['[data-reading-action="favorite"]', 850, remind],
-      ['[data-reading-action="todo"]', 740, remind],
-      ['[onclick*="reply_all"]', 660, remind],
-      ['.reading-forward', null, remind],
-      ['[data-edit-mail-tags]', null, remind],
-      ['[data-summary-toggle]', null, image],
-      ['[data-reading-action="summary"]', 980, image],
+    // Thresholds are the unscaled pane widths for each set of visible labels.
+    for (const [selector, threshold, englishThreshold, before] of [
+      ['[data-reading-action="favorite"]', 850, 935, remind],
+      ['[data-reading-action="todo"]', 740, 810, remind],
+      ['[onclick*="reply_all"]', 660, 710, remind],
+      ['.reading-forward', 340, 396, remind],
+      ['[data-edit-mail-tags]', 500, 590, remind],
+      ['[data-summary-toggle]', 460, 515, image],
+      ['[data-reading-action="summary"]', 980, 1080, image],
     ]) {
       const node = host.querySelector(selector);
       if (node && before) {
         const home = document.createComment('toolbar position');
         node.before(home);
-        moving.push({node, home, before, threshold});
+        moving.push({node, home, before, threshold, englishThreshold});
       }
     }
     // Apply pending responsive moves before keyboard navigation selects a row.
     host.addEventListener('keydown',layoutReading);
-    resize=new ResizeObserver(scheduleReadingLayout);resize.observe(host);layoutReading();
+    resize=new ResizeObserver(scheduleReadingLayout);resize.observe(host);
+    if(files)resize.observe(files);
+    layoutReading();
   });
   observer.observe(document.getElementById('reading-content'),{childList:true,subtree:true});
   narrowReader.addEventListener('change', scheduleReadingLayout);
