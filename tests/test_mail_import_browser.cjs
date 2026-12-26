@@ -425,17 +425,38 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     const largeCounts=await page.evaluate(id=>api('/api/mailbox/counts',{accountId:id}),target.id);
     assert.equal(largeCounts.totals.inbox,retriedCounts.totals.inbox+1,'Direct Inbox selection and automatic large attachments must agree');
     await page.unroute('**/api/mail/client-imports/*/files?*');
-    // Accelerate only the import inactivity watchdog; ordinary request timers
-    // and retry backoff retain their real behavior.
-    await page.evaluate(()=>{
-      window.importTestTimeout=window.setTimeout;
-      window.setTimeout=(callback,delay,...args)=>window.importTestTimeout(callback,
-        callback?.name==='onUploadStalled'&&delay===30000?120:delay,...args);
-    });
+    // Only accelerate the attempts deliberately held by the route below. Each
+    // XHR resets its watchdog on progress, so keep the decision for its lifetime.
+    // A healthy retry or another file can legitimately take longer than 120 ms.
+    const simulateStalls=(attempts,index=0,slowStatus=false)=>page.evaluate(({attempts,index,slowStatus})=>{
+      const originalOpen=XMLHttpRequest.prototype.open, originalTimeout=window.setTimeout;
+      let stalled=false;
+      XMLHttpRequest.prototype.open=function(method,url,...args){
+        const target=new URL(url,location.href);
+        if(method==='PUT'&&target.pathname.endsWith('/files')) {
+          stalled=target.searchParams.get('index')===String(index)&&attempts>0;
+          if(stalled) attempts--;
+        }
+        return originalOpen.call(this,method,url,...args);
+      };
+      window.setTimeout=(callback,delay,...args)=>{
+        if(stalled&&callback?.name==='onUploadStalled'&&delay===30000) delay=120;
+        if(slowStatus&&stalled&&delay===5000&&String(callback).includes('controller.abort()')) {
+          slowStatus=false; delay=120;
+        }
+        return originalTimeout(callback,delay,...args);
+      };
+      window.restoreImportTimers=()=>{
+        XMLHttpRequest.prototype.open=originalOpen;
+        window.setTimeout=originalTimeout;
+        delete window.restoreImportTimers;
+      };
+    },{attempts,index,slowStatus});
     for(const committed of [false,true]) {
       await dialog.locator('[data-import-reset]').click();
       const filename=committed?'stalled-receipt.eml':'stalled-transfer.eml';
       await dialog.locator('#mail-import-files').setInputFiles({name:filename,mimeType:'message/rfc822',buffer:raw(filename)});
+      await simulateStalls(1);
       let attempts=0;
       await page.route('**/api/mail/client-imports/*/files?*',async route=>{
         attempts++;
@@ -443,7 +464,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
           if(committed) await route.fetch();
           await sleep(600);
           await route.abort('failed').catch(()=>{});
-        } else await route.continue();
+        } else {
+          // A slow but successful second response must not trigger a third PUT.
+          const response=await route.fetch();
+          await sleep(200);
+          await route.fulfill({response});
+        }
       });
       await action.click();
       await dialog.locator('[data-import-current]').filter({hasText:filename}).waitFor({state:'visible'});
@@ -452,6 +478,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
       assert.equal(await dialog.locator('[data-count=new]').textContent(),'1','A lost receipt cannot create a second mail');
       assert.equal(await dialog.locator('[data-count=failed]').textContent(),'0','Stalls must not skip a valid file');
       await page.unroute('**/api/mail/client-imports/*/files?*');
+      await page.evaluate(()=>window.restoreImportTimers());
     }
     // Persistent stalls stop after bounded retries and unlock Continue. A user
     // cancellation must stop retries immediately and retain the same checkpoint.
@@ -459,6 +486,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
       await dialog.locator('[data-import-reset]').click();
       const filename=cancel?'cancel-stalled.eml':'persistent-stall.eml';
       await dialog.locator('#mail-import-files').setInputFiles({name:filename,mimeType:'message/rfc822',buffer:raw(filename)});
+      await simulateStalls(cancel?1:3);
       let attempts=0;
       await page.route('**/api/mail/client-imports/*/files?*',async route=>{
         attempts++; await sleep(600); await route.abort('failed').catch(()=>{});
@@ -470,6 +498,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
       assert.equal(attempts,cancel?1:3,'Cancellation and exhausted retries must not leave a hanging upload');
       assert.match(await dialog.locator('[data-import-error]').textContent(),cancel?/已停止添加/:/没有进展/);
       await page.unroute('**/api/mail/client-imports/*/files?*');
+      await page.evaluate(()=>window.restoreImportTimers());
       await action.click();
       await page.waitForFunction(()=>document.querySelector('[data-import-action]').textContent==='查看导入邮件');
       assert.equal(await dialog.locator('[data-count=new]').textContent(),'1');
@@ -477,10 +506,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     }
     // A long directory must survive a lost receipt around the screenshot's
     // checkpoint, slow/unavailable status reads, and an old writer releasing.
-    await page.evaluate(()=>{
-      window.setTimeout=(callback,delay,...args)=>window.importTestTimeout(callback,
-        callback?.name==='onUploadStalled'&&delay===30000 || delay===5000&&String(callback).includes('controller.abort()') ? 120 : delay,...args);
-    });
+    await simulateStalls(1,439,true);
     await dialog.locator('[data-import-reset]').click();
     const bulkCount=450, bulkRaw=raw('bulk-directory');
     await dialog.locator('#mail-import-files').setInputFiles(Array.from({length:bulkCount},(_,i)=>({
@@ -514,6 +540,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     assert.equal(await dialog.locator('[data-count=failed]').textContent(),'0');
     await page.unroute('**/api/mail/client-imports/*/files?*');
     await page.unroute('**/api/mail/client-imports/*');
+    await page.evaluate(()=>window.restoreImportTimers());
 
     // Same name with changed content belongs to a different batch. Do not
     // automatically skip it and proceed with the old content as if it matched.
@@ -543,7 +570,6 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     assert.equal(unchangedBatch.skipped_files||0,0);
     assert.equal(unchangedBatch.state,'collecting');
     await dialog.locator('[data-import-reset]').click();
-    await page.evaluate(()=>{window.setTimeout=window.importTestTimeout;delete window.importTestTimeout;});
     await dialog.locator('[data-import-close]').last().click();
     fs.rmSync(placementRoot,{recursive:true,force:true});
     console.log('Mail import browser: EML/MBOX, account isolation, dedup, pause/resume, corrupt files, large attachments, stalled uploads/receipts, slow status recovery, 450-file directory, batch mismatch, bounded retries, cancellation, dark/mobile UI passed');

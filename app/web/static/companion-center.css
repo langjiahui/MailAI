@@ -395,7 +395,9 @@ body.companion-still .pet-item-art.pet-item-art[data-fitting-outfits] .pet-rewar
 .pet-journal[data-pet-space] .pet-journal-head h2 {font-size:21px;letter-spacing:0;}
 .pet-space-subtitle {font-size:11px;color:var(--pet-muted);}
 .pet-journal[data-pet-space] .pet-journal-body {display:flex;flex-direction:column;overflow:hidden;}
-.pet-journal[data-pet-space] .pet-tabs {flex:none;display:flex;padding:0 28px 8px;gap:0;}
+/* The glide still has the previous tab position until the resize frame.
+   Contain it horizontally without clipping focus rings above the buttons. */
+.pet-journal[data-pet-space] .pet-tabs {flex:none;display:flex;padding:0 28px 8px;gap:0;overflow-x:clip;}
 .pet-journal[data-pet-space] .pet-primary-nav {gap:28px;flex-basis:auto;display:flex;}
 .pet-journal[data-pet-space] .pet-primary-nav button {position:relative;min-height:40px;padding:9px 0;border-radius:0;background:none;font-size:13px;}
 .pet-journal[data-pet-space] .pet-primary-nav button[aria-pressed="true"] {background:none;color:var(--pet-ink);}

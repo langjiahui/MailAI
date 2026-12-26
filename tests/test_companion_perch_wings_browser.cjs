@@ -32,12 +32,21 @@ const port = Number(process.env.MAILAI_PERCH_FIXTURE_PORT || 18813);
     // Capture the one-shot entrance in the same task as opening. Waiting for a
     // particular animation frame makes the assertion depend on runner speed.
     const trigger=page.locator('#btn-compose-ai');
-    const lift=await page.evaluate(async()=>{
+    // Auto detail can select economy on a small runner. Verify the actual
+    // automatic choice as well as the two explicit motion policies.
+    const openPortrait=detail=>page.evaluate(async detail=>{
+      mailaiPetDetail.set(detail,false);
       await openCompose();
       const portrait=document.querySelector('#btn-compose-ai .mail-companion');
-      return portrait.getAnimations().some(a=>a.effect.getKeyframes().some(frame=>frame.translate));
-    });
-    assert(lift,'The portrait rises once when the compose card opens');
+      const lifts=portrait.getAnimations().filter(a=>a.effect.getKeyframes().some(frame=>frame.translate));
+      return {mode:document.documentElement.dataset.petRender,lifts:lifts.length};
+    },detail);
+    const automatic=await openPortrait('auto');
+    assert.equal(automatic.lifts,automatic.mode==='economy'?0:1,'Automatic detail respects the selected power policy');
+    assert(await page.evaluate(()=>closeCompose()));
+    assert.deepEqual(await openPortrait('economy'),{mode:'economy',lifts:0},'Economy keeps the portrait still');
+    assert(await page.evaluate(()=>closeCompose()));
+    assert.deepEqual(await openPortrait('full'),{mode:'full',lifts:1},'The portrait rises once when the compose card opens');
     await page.waitForFunction(()=>!document.querySelector('#btn-compose-ai .mail-companion').getAnimations().length);
     const onLedge=()=>trigger.evaluate(button=>{
       const paw=button.querySelector('.perch-paw').getBoundingClientRect();
