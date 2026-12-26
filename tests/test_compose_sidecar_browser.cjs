@@ -14,6 +14,11 @@ const fs=require('fs'), path=require('path'), assert=require('node:assert/strict
   await page.evaluate(()=>{document.querySelector('#app-preloader').remove();document.querySelector('#compose-modal').classList.remove('hidden');document.body.classList.add('compose-open');});
   await page.addScriptTag({path:path.join(__dirname,'../app/web/static/companion.js')});
   assert.equal(await page.locator('#btn-compose-ai .mail-companion').count(),1);
+  await page.evaluate(()=>mailaiPetDetail.set('economy',false));
+  await page.locator('#btn-compose-ai').hover();
+  assert.equal(await page.locator('#btn-compose-ai').evaluate(el=>el.style.getPropertyValue('--look-x')),'','Economy disables pointer tracking');
+  await page.mouse.move(0,0);
+  await page.evaluate(()=>mailaiPetDetail.set('full',false));
   await page.locator('#btn-compose-ai').hover();
   assert.ok(await page.locator('#btn-compose-ai').evaluate(el=>el.style.getPropertyValue('--look-x')));
   await page.emulateMedia({reducedMotion:'reduce'});
