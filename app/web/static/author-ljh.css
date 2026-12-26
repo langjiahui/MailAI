@@ -1,0 +1,362 @@
+/* Scoped to About. Only requested the first time the panel is opened. */
+#system-view .author-page {
+  --ljh-ground: color-mix(in srgb, var(--desk-surface, var(--surface)) 34%, white);
+  --ljh-shadow: rgb(12 20 24 / 19%);
+  --ljh-cast: rgb(9 19 26 / 23%);
+  --ljh-light: color-mix(in srgb, var(--desk-accent) 12%, transparent);
+}
+html[data-theme='dark'] #system-view .author-page {
+  --ljh-ground: color-mix(in srgb, var(--desk-surface, var(--surface)) 54%, black);
+  --ljh-shadow: rgb(0 0 0 / 85%);
+  --ljh-cast: rgb(0 0 0 / 78%);
+  --ljh-light: color-mix(in srgb, var(--desk-accent) 20%, transparent);
+}
+html:root body #system-view .author-page .about-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(355px, 1fr);
+  grid-template-rows: auto auto auto;
+  gap: 16px 25px;
+  align-items: center;
+  padding: 8px clamp(23px, 3vw, 50px) 8px;
+  border-radius: 17px;
+  background: var(--ljh-ground) !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html:root body #system-view .author-page .about-overview .app-update-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  grid-template-rows: none;
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  gap: 21px;
+  padding: 20px 0 0 4px;
+}
+#system-view .author-page .about-overview #app-release-summary {
+  grid-column: 1;
+  grid-row: 2;
+  padding-left: 4px;
+  align-self: start;
+}
+html:root body #system-view .author-page .about-overview .app-update-policy {
+  grid-column: 1;
+  grid-row: 3;
+  align-self: start;
+  padding: 0 6px 18px 4px;
+  margin: 0;
+}
+html:root body #system-view .author-page .about-overview .author-hero {
+  --signature-ink: var(--desk-ink);
+  --signature-dim: var(--desk-muted);
+  --signature-edge: var(--desk-hover);
+  position: relative;
+  align-self: stretch;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto;
+  grid-row: 1 / 4;
+  grid-column: 2;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  overflow: visible;
+  border-radius: 0;
+  isolation: isolate;
+  padding: 0 0 18px;
+  border: 0 !important;
+  background: transparent !important;
+}
+@container settings-content (width > 920px) {
+  #system-view .author-page .about-overview .author-hero::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    top: -8px;
+    width: min(95%, 510px);
+    height: 10px;
+    background:
+      linear-gradient(90deg, transparent, color-mix(in srgb, var(--desk-accent) 46%, transparent), transparent) 50%
+        0 / 100% 1px no-repeat,
+      radial-gradient(ellipse 48% 100% at 50% 0%, var(--ljh-light), transparent);
+  }
+}
+
+#system-view .author-page .about-overview .author-hero .author-logo {
+  grid-column: 1;
+  grid-row: 1;
+  /* Only the sculpture is a button. The envelope trails can fly beyond it. */
+  --ljh-overhang-limit: 65px;
+  width: min(56%, 330px);
+  height: auto;
+  aspect-ratio: 1.67;
+  margin: max(-12.6%, calc(-1 * var(--ljh-overhang-limit))) 0 12px;
+  min-width: 0;
+  overflow: visible;
+  border-radius: 14px;
+  touch-action: pan-y;
+  display: block;
+  position: relative;
+}
+#system-view .author-hero .author-logo .author-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Reflected light falls on the card lip. The shadow stays on the card as the mark tilts. */
+#system-view .author-hero .author-logo::before,
+#system-view .author-hero .author-logo::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+#system-view .author-hero .author-logo::before {
+  inset: -9% -22% -14%;
+  background: radial-gradient(ellipse closest-side, var(--ljh-light), transparent);
+}
+#system-view .author-logo .ljh-receiver {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* The mark can cross the top of the card; its shadow cannot. */
+  clip-path: inset(calc(min(37.575%, var(--ljh-overhang-limit)) - 8px) -20% -20%);
+}
+#system-view .author-logo .ljh-shadow {
+  position: absolute;
+  inset: 0;
+  filter: blur(7px);
+  transform: translate(calc(5% + var(--ljh-shift, 0px)), 10%);
+}
+#system-view .author-logo .ljh-shadow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: var(--ljh-outline);
+  background: var(--ljh-cast);
+}
+#system-view .author-logo.ljh-tilted .ljh-shadow {
+  transform: translate(calc(7% + var(--ljh-shift, 0px)), 13%) scale(0.95);
+  opacity: 0.72;
+}
+#system-view .author-logo:is(.ljh-pending, .ljh-forming) .ljh-shadow {
+  opacity: 0;
+  transform: scale(0.83);
+}
+#system-view .author-logo:is(.ljh-economy, [data-logo-state='fallback']) .ljh-receiver {
+  display: none;
+}
+#system-view .author-hero .author-logo::after {
+  left: 7%;
+  bottom: -10%;
+  width: 86%;
+  height: 21%;
+  background:
+    radial-gradient(ellipse 23% 24% at 35% 47%, var(--ljh-shadow), transparent),
+    radial-gradient(ellipse closest-side, var(--ljh-shadow), transparent);
+  transform: translateX(var(--ljh-shift, 0px));
+  opacity: 0.53;
+}
+#system-view .author-hero .author-logo.ljh-tilted::after {
+  opacity: 0.35;
+}
+#system-view .author-hero .author-logo:is(.ljh-pending, .ljh-forming)::after {
+  opacity: 0;
+}
+html:root body #system-view .author-hero .author-logo :is(canvas, .ljh-sheet) {
+  transform: translate(-50%, -50%);
+  filter: none !important;
+  pointer-events: none;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: calc(100% / 0.56);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 1120 / 540;
+  display: block;
+}
+html:root body #system-view .author-hero .author-logo.ljh-tilted canvas {
+  transform: translate(-50%, -50%) perspective(700px) rotateX(var(--ljh-pitch, 0deg)) rotateY(var(--ljh-yaw, 0deg));
+}
+html:root body #system-view .author-hero .author-logo.ljh-tilted .ljh-sheet {
+  transform: translate(-50%, -52%) scale(1.055);
+}
+html:root body #system-view .author-hero .author-logo {
+  cursor: grab;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html:root body #system-view .author-hero .author-logo:disabled {
+  cursor: default;
+}
+#system-view .author-logo[data-logo-state='ready'] canvas {
+  opacity: 0 !important;
+  object-fit: contain;
+}
+#system-view .author-logo.ljh-live[data-logo-state='ready'] canvas {
+  opacity: 1 !important;
+}
+#system-view .author-logo:is(.ljh-live, .ljh-pending, [data-logo-state='fallback']) .ljh-sheet {
+  visibility: hidden;
+}
+@media (forced-colors: active) {
+  #system-view .author-logo .ljh-receiver,
+  #system-view .author-hero .author-logo::before,
+  #system-view .author-hero .author-logo::after,
+  .ljh-sheet .ljh-sides {
+    display: none;
+  }
+  .ljh-sheet polygon {
+    fill: CanvasText !important;
+    stroke: Canvas !important;
+  }
+}
+#system-view .author-page .about-overview .author-hero .author-copy {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: center;
+  text-align: center;
+  max-width: 100%;
+}
+html:root body #system-view .about-overview .author-hero .author-copy .author-eyebrow {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+html:root body #system-view .about-overview .author-hero .author-copy h3 {
+  color: var(--signature-ink) !important;
+  font-size: clamp(21px, 2.2cqi, 26px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: 0 0 3px;
+}
+html:root body #system-view .about-overview .author-hero .author-copy .author-role {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--signature-dim) !important;
+}
+html:root body #system-view .about-overview .author-hero .author-motto {
+  grid-row: 3;
+  grid-column: 1;
+  margin: 2px 0 3px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--signature-dim) !important;
+  font-size: 13px;
+  line-height: 1.65;
+}
+#system-view .author-page .about-overview .author-hero .author-links {
+  grid-row: 4;
+  grid-column: 1;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+html:root body #system-view .about-overview .author-hero .author-links :is(.action-btn, .author-guide) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--signature-ink) !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 8px;
+  min-height: 36px;
+  line-height: 1.45;
+  padding: 6px 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  cursor: pointer;
+}
+
+html:root
+  body
+  #system-view
+  .about-overview
+  .author-hero
+  :is(.author-links button, .author-links a):is(:hover, :focus-visible) {
+  background: var(--signature-edge) !important;
+}
+
+@container settings-content (max-width:920px) {
+  html:root body #system-view .author-page .about-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  html:root body #system-view .author-page .about-overview .app-update-card {
+    padding-top: 0;
+    gap: 15px;
+  }
+  html:root body #system-view .author-page .about-overview .app-update-policy {
+    padding-bottom: 2px;
+  }
+  html:root body #system-view .author-page .about-overview .author-hero {
+    grid-row: 4;
+    grid-column: 1;
+    padding: 15px 0 0;
+    overflow-x: clip;
+  }
+  #system-view .author-page .about-overview .author-hero .author-logo {
+    margin-top: 0;
+    width: min(56%, 222px);
+  }
+  #system-view .author-logo .ljh-receiver {
+    clip-path: none;
+  }
+}
+@media (pointer: coarse) {
+  html:root body #system-view .about-overview .author-hero .author-links :is(.action-btn, .author-guide) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+html[data-theme='light'] body #system-view .author-page .about-overview {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06) !important;
+}
+@container settings-content (max-width:920px) {
+  html:root body #system-view .author-page .about-overview {
+    padding: 20px clamp(12px, 3vw, 24px);
+  }
+}
+@container settings-content (max-width:450px) {
+  html:root body #system-view .author-page .about-overview {
+    padding: 0;
+    background: none !important;
+    box-shadow: none !important;
+  }
+}
+
+html:root body #system-view .author-hero .author-logo.is-rotating {
+  cursor: grabbing;
+}
+#system-view .author-hero .author-logo:focus-visible {
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #system-view .author-logo:not(.is-rotating) :is(canvas, .ljh-sheet) {
+    transition: transform 0.16s ease-out;
+  }
+  #system-view .author-hero .author-logo::after {
+    transition:
+      transform 0.18s ease-out,
+      opacity 0.28s ease-out;
+  }
+  #system-view .author-logo .ljh-shadow {
+    transition:
+      transform 0.24s ease-out,
+      opacity 0.24s ease-out;
+  }
+  #system-view .author-logo.ljh-live .ljh-shadow {
+    transition-duration: 0.85s;
+  }
+}

@@ -61,9 +61,17 @@ app.mount("/static", StaticFiles(directory=_STATIC), name="static")
 
 @app.on_event("startup")
 def startup_init():
-    db.init_db()
-    system_settings.initialize_current_account()
-    job = db.get_sync_job()
+    # The desktop launcher has already opened the account on the main thread.
+    # Consume this once, never across a restart, restore or database switch.
+    prepared = getattr(app.state, "desktop_startup", None)
+    if prepared is not None:
+        del app.state.desktop_startup
+    if prepared is not None and prepared[0] == config.DB_PATH:
+        job = prepared[1]
+    else:
+        db.init_db()
+        system_settings.initialize_current_account()
+        job = db.get_sync_job()
     if config.IMAP_USER and config.IMAP_PASSWORD:
         start_account_thread(pipeline.repair_local_mail_data,
                              name="mailai-repair-local-data")

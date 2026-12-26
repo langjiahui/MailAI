@@ -193,7 +193,7 @@ def start_local_server(asgi_app, preferred_port: int = 0, timeout: float = 12.0)
         if not thread.is_alive():
             listener.close()
             raise RuntimeError("MailAI 本地服务启动失败")
-        time.sleep(0.05)
+        thread.join(timeout=0.01)
     server.should_exit = True
     thread.join(timeout=2)
     listener.close()
@@ -850,19 +850,24 @@ class DesktopApi:
         return {"ok": True, "filename": target.name, "path": str(target)}
 
 
+def prepare_macos_window():
+    """Load Cocoa on the main thread without opening a window or a listener."""
+    import webview
+    from webview.platforms import cocoa
+    return webview, cocoa
+
+
 def run_macos_window(asgi_app, preferred_port: int = 0,
                      poll_callback: Callable[[], dict] | None = None) -> None:
     """Run the ASGI app inside a native Cocoa window with background residency."""
     global _runtime
-    register_installed_application()
     local_server = start_local_server(asgi_app, preferred_port)
     url = f"http://127.0.0.1:{local_server.port}/"
     log.info("桌面窗口服务: %s", url)
     runtime = DesktopRuntime(poll_callback)
     _runtime = runtime
     try:
-        import webview
-        from webview.platforms import cocoa
+        webview, cocoa = prepare_macos_window()
         from .macos_menu import install_menu_factory
         native_menu = install_menu_factory(runtime, cocoa)
         from .mail_navigation import navigation_delegate
@@ -944,6 +949,9 @@ def run_macos_window(asgi_app, preferred_port: int = 0,
             '初始化窗口节能状态', lambda: runtime.sync_native_foreground(force=True))
 
         def ready():
+            # LaunchServices may block on its cache. It does not gate mail or the window.
+            threading.Thread(target=register_installed_application,
+                             name="mailai-register-icon", daemon=True).start()
             runtime._call_after_safely("刷新 Dock 图标", refresh_macos_dock_icon)
             runtime._call_after_safely("安装菜单栏控件", runtime.install_native_controls)
             threading.Thread(target=runtime.refresh_dock_badge,
