@@ -242,6 +242,7 @@ html[data-theme="dark"] .mail-companion .portrait-lens {opacity:.76}
   }
 }
 body.companion-quiet :is(.mail-assistant,#compose-modal) .mail-companion,
-body.companion-quiet :is(.mail-assistant,#compose-modal) .mail-companion *,
-html[data-pet-render="economy"] .mail-companion .companion-eyes {animation:none!important}
+body.companion-quiet :is(.mail-assistant,#compose-modal) .mail-companion * {animation:none!important}
+/* Suppress blinking without resetting the fitting room's paused play state. */
+html[data-pet-render="economy"] .mail-companion .companion-eyes {animation-name:none!important}
 body.companion-quiet :is(.mail-assistant,#compose-modal) .mail-companion {--look-x:0px;--look-y:0px;--portrait-x:0px;--portrait-y:0px}

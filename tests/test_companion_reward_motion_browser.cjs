@@ -47,6 +47,20 @@ const {chromium,webkit} = require('playwright');
     await page.waitForTimeout(180);
     assert.equal(await wing.evaluate(n=>getComputedStyle(n).transform),frozen,'Pause must freeze the preview');
     assert.deepEqual(await art.evaluate(host=>[...host.querySelectorAll('.growth-wings .pet-reward-motion')].map(n=>getComputedStyle(n).transform)),frozenParts,'Pause freezes distal feather motion too');
+    // Automatic detail can change during a paused preview, including on low-core CI runners.
+    const blinkStates=await art.locator('.companion-eyes').evaluate(eyes=>{
+      const original=mailaiPetDetail.mode;
+      try {
+        return ['economy','balanced','full'].map(mode=>{
+          mailaiPetDetail.set(mode,false);
+          const style=getComputedStyle(eyes);
+          return {mode:document.documentElement.dataset.petRender,name:style.animationName,state:style.animationPlayState};
+        });
+      } finally {mailaiPetDetail.set(original,false);}
+    });
+    assert.deepEqual(blinkStates.map(s=>s.mode),['economy','balanced','full']);
+    assert.equal(blinkStates[0].name,'none','Economy keeps blinking disabled');
+    for(const blink of blinkStates)assert.equal(blink.state,'paused',blink.mode+' preserves preview pause');
     await preview.locator('[data-pet-preview-play]').click();
     const clips=new Set();
     const rewards=before.items.filter(item=>['accessory','palette','effect','consumable'].includes(item.slot));
