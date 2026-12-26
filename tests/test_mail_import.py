@@ -128,18 +128,21 @@ def test_interruption_retry_and_live_dedup():
         real_insert = imp._insert
         def stop_after_one(*args):
             result = real_insert(*args)
+            assert count() == 1, 'A separate reader must see the commit before the next message'
             imp._update(token, cancel=True)
             return result
         imp._update(token, phase='import', state='importing', cancel=False)
         with patch.object(imp,'_insert',side_effect=stop_after_one): imp._run(token,'import')
-        assert imp.status(token)['state'] == 'paused' and count() == 1
+        paused = imp.status(token)
+        assert paused['state'] == 'paused' and count() == 1
+        assert paused['processed'] == paused['imported'] == 1
         assert apply(token)['imported'] == 2 and count() == 2
         # A candidate failing to write can be retried; prior successful rows stay.
         retry = imp.create()['token']; upload(retry,'3.eml',message('three')); upload(retry,'4.eml',message('four'))
         scan(retry)
-        def disk_failure(token,item,raw):
+        def disk_failure(c,job,item,raw):
             if item['key'] == '00000001.eml': raise OSError('disk full')
-            return real_insert(token,item,raw)
+            return real_insert(c,job,item,raw)
         with patch.object(imp,'_insert',side_effect=disk_failure): result = apply(retry)
         assert result['state'] == 'failed' and result['imported'] == 1 and result['failed'] == 1
         with open(imp.report(retry), encoding='utf-8-sig', newline='') as report:
@@ -168,6 +171,82 @@ def test_interruption_retry_and_live_dedup():
             raises(imp.discard, partial)
         queued[0]()
         assert imp.status(partial)['state'] == 'ready'
+
+
+def test_import_rollback_on_shared_connection():
+    from app.db import mail_tags
+    with fixture() as (_, account), account('work'):
+        token = imp.create()['token']
+        for i in range(3):
+            upload(token, f'{i}.eml', message(f'rollback-{i}'))
+        assert scan(token)['new'] == 3
+        # Tagging happens after INSERT INTO emails, before the fingerprint.
+        with patch.object(mail_tags, 'apply_to_email', side_effect=[0, ValueError('tag failed'), 0]):
+            result = apply(token)
+        assert result['state'] == 'failed' and result['processed'] == 3
+        assert result['imported'] == 2 and result['failed'] == 1
+        originals = Path(config.RAW_DIR) / 'client-import'
+        with db.conn() as c:
+            saved = c.execute('''SELECT e.message_id, e.raw_path FROM emails e
+                JOIN mail_client_fingerprints f ON f.email_id=e.id ORDER BY e.id''').fetchall()
+        assert count() == 2 and [r['message_id'] for r in saved] == ['<rollback-0>', '<rollback-2>']
+        assert set(originals.glob('*.eml')) == {Path(r['raw_path']) for r in saved}
+        result = apply(token)
+        assert result['state'] == 'completed' and result['imported'] == count() == 3
+        assert len(list(originals.glob('*.eml'))) == 3
+
+
+def test_import_connection_and_progress_cost():
+    with fixture() as (root, account), account('work'):
+        path = root / 'bulk.mbox'
+        box = mailbox.mbox(path)
+        for i in range(53):
+            box.add(BytesIO(message(f'bulk-{i}', attachment=False)))
+        box.close()
+        token = imp.create()['token']
+        upload(token, 'bulk.mbox', path.read_bytes())
+        assert scan(token)['new'] == 53
+        # Freeze only the progress timer. Count work instead of depending on
+        # CI machine speed, and exercise a final partial group.
+        with (patch.object(imp, 'time', wraps=imp.time) as clock,
+              patch.object(db, 'conn', wraps=db.conn) as connections,
+              patch.object(imp, '_write', wraps=imp._write) as writes):
+            clock.monotonic.return_value = 0
+            result = apply(token)
+        assert result['state'] == 'completed' and result['processed'] == result['imported'] == 53
+        assert connections.call_count <= 5, 'Do not reopen the mailbox per message'
+        assert writes.call_count < 10, 'Do not rewrite job.json on every commit'
+        progress = [call.args[0]['processed'] for call in writes.call_args_list]
+        assert any(0 < n < 53 for n in progress) and progress[-1] == 53
+        # A mailbox with no fingerprint cache must also reuse its connection.
+        with db.conn() as c:
+            c.execute('DELETE FROM mail_client_fingerprints')
+        again = imp.create()['token']
+        upload(again, 'again.mbox', path.read_bytes())
+        with patch.object(db, 'conn', wraps=db.conn) as connections:
+            assert scan(again)['duplicates'] == 53
+        assert connections.call_count <= 3
+
+
+def test_fingerprint_lookup_cost():
+    with fixture() as (_, account), account('work'), db.conn() as c:
+        imp._table(c)
+        c.executemany('INSERT INTO emails(uid) VALUES(?)', ((i,) for i in range(1024)))
+        c.execute("""INSERT INTO mail_client_fingerprints(email_id,digest,raw_digest,batch_token)
+                     SELECT id,'digest-'||uid,'raw-'||uid,'batch' FROM emails""")
+        # A miss is the common case. A scan of either table costs thousands
+        # of SQLite instructions even on a very fast machine.
+        ticks = []
+        c.set_progress_handler(lambda: ticks.append(1), 100)
+        try:
+            assert imp._duplicate(c, dict(digest='new', raw_digest='new')) is None
+        finally:
+            c.set_progress_handler(None, 0)
+        assert len(ticks) < 10, 'Fingerprint miss scanned the mailbox'
+        for item in (dict(digest='digest-1', raw_digest='new'), dict(digest='new', raw_digest='raw-1')):
+            assert imp._duplicate(c, item)['batch_token'] == 'batch'
+        c.execute('UPDATE emails SET remote_missing=1 WHERE uid=1')
+        assert imp._duplicate(c, dict(digest='digest-1', raw_digest='raw-1')) is None
 
 
 def test_invalid_inputs_and_forwarded_identity():
@@ -776,6 +855,9 @@ if __name__ == '__main__':
             test_round_trip_and_dedup()
             test_duplicate_progress_and_complete_reports()
     test_interruption_retry_and_live_dedup()
+    test_import_rollback_on_shared_connection()
+    test_import_connection_and_progress_cost()
+    test_fingerprint_lookup_cost()
     test_invalid_inputs_and_forwarded_identity()
     test_upload_disconnect_and_limits()
     test_upload_idle_timeout_and_progress()

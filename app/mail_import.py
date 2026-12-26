@@ -421,10 +421,14 @@ def skip_upload(token, index, name, reason=''):
         return _public(job)
 
 
-def _check(token):
+def _cancelled(token):
     with _lock:
-        if _read(token)['cancel']:
-            raise Paused()
+        return _read(token)['cancel']
+
+
+def _check(token):
+    if _cancelled(token):
+        raise Paused()
 
 
 def pause(token):
@@ -577,11 +581,10 @@ def _table(c):
     c.execute('CREATE INDEX IF NOT EXISTS idx_client_batch ON mail_client_fingerprints(batch_token)')
 
 
-def _existing(token):
-    with db.conn() as c:
-        _table(c)
-        rows = c.execute('SELECT id,message_id,raw_path FROM emails WHERE remote_missing=0').fetchall()
-        cached = {row['email_id']: dict(row) for row in c.execute('SELECT * FROM mail_client_fingerprints')}
+def _existing(token, c):
+    _table(c)
+    rows = c.execute('SELECT id,message_id,raw_path FROM emails WHERE remote_missing=0').fetchall()
+    cached = {row['email_id']: dict(row) for row in c.execute('SELECT * FROM mail_client_fingerprints')}
     raw_set, digest_set, unknown_ids = set(), set(), set()
     for i, row in enumerate(rows):
         _check(token)
@@ -594,7 +597,8 @@ def _existing(token):
             if not cache or (cache['raw_path'], cache['size'], cache['mtime']) != (path, stat.st_size, stat.st_mtime_ns):
                 raw_digest, digest, _ = signature(Path(path))
                 cache = dict(raw_digest=raw_digest, digest=digest)
-                with db.conn() as c:
+                # Release the write lock before reading another original.
+                with c:
                     c.execute('''INSERT INTO mail_client_fingerprints(email_id,raw_digest,digest,raw_path,size,mtime)
                         VALUES(?,?,?,?,?,?) ON CONFLICT(email_id) DO UPDATE SET
                         raw_digest=excluded.raw_digest,digest=excluded.digest,raw_path=excluded.raw_path,
@@ -675,7 +679,8 @@ def scan(token):
     _update(token, found=0, new=0, duplicates=0, failed=0, samples=[], errors=[], processed=0,
             folders=[], issue_count=0, current_source='', source_processed=0, source_total=0,
             total=job['files'], message='正在核对已有邮件，随后扫描所选文件')
-    raw_set, digest_set, unknown_ids = _existing(token)
+    with db.conn() as c:
+        raw_set, digest_set, unknown_ids = _existing(token, c)
     counters = dict(found=0, new=0, duplicates=0, failed=0)
     samples, errors, folder_counts = [], [], {}
     issue_count = 0
@@ -776,9 +781,18 @@ def scan(token):
                 current_source='', message='扫描完成，请核对结果后开始导入')
 
 
-def _insert(token, item, raw):
+def _duplicate(c, item):
+    # Start at the two fingerprint indexes. A join can walk all live emails
+    # via the mail list index on every miss, making the whole import quadratic.
+    return c.execute('''SELECT f.batch_token FROM mail_client_fingerprints f
+        WHERE (f.digest=? OR f.raw_digest=?) AND EXISTS (
+            SELECT 1 FROM emails e WHERE e.id=f.email_id AND e.remote_missing=0
+        ) LIMIT 1''', (item['digest'], item['raw_digest'])).fetchone()
+
+
+def _insert(c, job, item, raw):
     parsed = _parse_exported(raw)
-    job = _read(token)
+    token = job['token']
     folder = 'LOCAL_IMPORT/' + job['label'] + ('/' + item['folder'] if item['folder'] else '')
     directory = Path(config.RAW_DIR) / 'client-import'
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -787,11 +801,11 @@ def _insert(token, item, raw):
     try:
         ensure_space(directory, raw.stat().st_size if isinstance(raw, Path) else len(raw))
         shutil.copyfile(raw, target) if isinstance(raw, Path) else target.write_bytes(raw)
-        with db.conn() as c:
+        # Share the connection, never the transaction. Commit the original,
+        # tags and fingerprint together before reporting success or pausing.
+        with c:
             c.execute('BEGIN IMMEDIATE')
-            duplicate = c.execute('''SELECT f.batch_token FROM mail_client_fingerprints f JOIN emails e ON e.id=f.email_id
-                WHERE e.remote_missing=0 AND (f.digest=? OR f.raw_digest=?) LIMIT 1''',
-                (item['digest'], item['raw_digest'])).fetchone()
+            duplicate = _duplicate(c, item)
             if duplicate:
                 return 'owned' if duplicate['batch_token'] == token else 'duplicate'
             # Sync may have downloaded a matching mail after the preview/index.
@@ -830,8 +844,8 @@ def _insert(token, item, raw):
 
 def execute(token):
     job = _read(token)
-    _existing(token)  # Refresh after preview; another client may have synced mail.
     with db.conn() as c:
+        _existing(token, c)  # Another client may have synced mail after preview.
         imported = c.execute('''SELECT COUNT(*) FROM mail_client_fingerprints f
             JOIN emails e ON e.id=f.email_id WHERE f.batch_token=?''', (token,)).fetchone()[0]
     duplicates, failed, errors = job.get('scan_duplicates', 0), job.get('scan_failed', 0), job.get('scan_errors', [])[:30]
@@ -839,27 +853,45 @@ def execute(token):
     _update(token, imported=imported, duplicates=duplicates, failed=failed, errors=errors,
             issue_count=issue_count, processed=0, total=job['new'], current_source='',
             message='正在核对新增邮件，随后逐封保存')
-    with (_path(token) / 'plan.jsonl').open(encoding='utf-8') as plan, \
-            (_path(token) / 'import-issues.jsonl').open('w', encoding='utf-8') as issues:
-        for i, line in enumerate(plan):
-            _check(token)
-            item = json.loads(line)
-            try:
-                raw = _path(token) / 'messages' / item['key']
-                if signature(raw)[:2] != (item['raw_digest'], item['digest']):
-                    raise ValueError('文件内容发生变化，请重新选择')
-                result = _insert(token, item, raw)
-                imported += int(result == 'imported'); duplicates += int(result == 'duplicate')
-            except (OSError, ValueError, UnicodeError) as exc:
-                if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                    raise
-                failed += 1
-                issue_count += 1
-                reason = file_error(exc) if isinstance(exc, OSError) else '邮件内容无法解析，请重新导出此邮件' if isinstance(exc, UnicodeError) else str(exc)
-                _record_issue(issues, errors, item.get('source') or item['subject'], reason)
-            _update(token, imported=imported, duplicates=duplicates, failed=failed, errors=errors,
-                    issue_count=issue_count, current_source=item.get('source') or item['subject'], processed=i + 1,
-                    message=f"正在导入：{i + 1} / {job['new']} · 已新增 {imported} 封")
+    directory = _path(token)
+    pending = None
+    last_update = time.monotonic()
+    # Opening, checkpointing and closing the mailbox (and checking its
+    # notification outbox) once per message dominates small MBOX imports.
+    with (db.conn() as c, (directory / 'plan.jsonl').open(encoding='utf-8') as plan,
+          (directory / 'import-issues.jsonl').open('w', encoding='utf-8') as issues):
+        try:
+            for processed, line in enumerate(plan, 1):
+                if _cancelled(token):
+                    break
+                item = json.loads(line)
+                source = item.get('source') or item['subject']
+                try:
+                    raw = directory / 'messages' / item['key']
+                    if signature(raw)[:2] != (item['raw_digest'], item['digest']):
+                        raise ValueError('文件内容发生变化，请重新选择')
+                    result = _insert(c, job, item, raw)
+                    imported += int(result == 'imported')
+                    duplicates += int(result == 'duplicate')
+                except (OSError, ValueError, UnicodeError) as exc:
+                    if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+                        raise
+                    failed += 1
+                    issue_count += 1
+                    reason = file_error(exc) if isinstance(exc, OSError) else '邮件内容无法解析，请重新导出此邮件' if isinstance(exc, UnicodeError) else str(exc)
+                    _record_issue(issues, errors, source, reason)
+                pending = dict(imported=imported, duplicates=duplicates, failed=failed, errors=errors,
+                               issue_count=issue_count, current_source=source, processed=processed,
+                               message=f"正在导入：{processed} / {job['new']} · 已新增 {imported} 封")
+                if processed % 25 == 0 or time.monotonic() - last_update >= 0.25:
+                    _update(token, **pending)
+                    pending = None
+                    last_update = time.monotonic()
+        finally:
+            # Only the progress file is coalesced. Flush the last committed
+            # prefix on pause, disk failure and normal completion alike.
+            if pending:
+                _update(token, **pending)
     _check(token)
     retry = failed > job.get('scan_failed', 0)
     db.add_audit_log(None, 'client_mail_import', actor='user', reason='导入旧邮件，仅保存在本机',
