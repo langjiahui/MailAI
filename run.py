@@ -29,7 +29,6 @@ if __name__ != "__mp_main__":
 import logging
 logging.getLogger("run").info("启动阶段：正在加载应用模块")
 from app import config, db, pipeline, system_settings
-from app.web.server import app as web_app
 
 log = logging.getLogger("run")
 
@@ -107,11 +106,36 @@ def _start_scheduler():
     return scheduler
 
 
+def _load_web_app():
+    from app.web.server import app
+    return app
+
+
+def _prepare_web_app():
+    if not (getattr(sys, "frozen", False) and sys.platform == "darwin"):
+        return _load_web_app()
+
+    # Cocoa must initialize on the main thread. Build the HTTP routes in
+    # parallel, then join before touching credentials or starting mail workers.
+    from concurrent.futures import ThreadPoolExecutor
+    from app.desktop import prepare_macos_window
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="mailai-routes") as pool:
+        routes = pool.submit(_load_web_app)
+        prepare_macos_window()
+        return routes.result()
+
+
 def _run_app(server_socket=None):
+    web_app = _prepare_web_app()
     log.info("启动阶段：初始化数据库")
     db.init_db()
     log.info("启动阶段：恢复账号配置")
     system_settings.initialize_current_account()
+    prepared = None
+    if getattr(sys, "frozen", False) and sys.platform in ("darwin", "win32"):
+        # Capture interrupted work before the scheduler's immediate poll can
+        # overwrite it or itself look like an interrupted history import.
+        prepared = (config.DB_PATH, db.get_sync_job())
 
     if not config.IMAP_PASSWORD:
         log.warning("未配置 IMAP_PASSWORD，邮件拉取将不可用（请先复制 .env.example 为 .env 并填写）")
@@ -121,6 +145,8 @@ def _run_app(server_socket=None):
     log.info("启动阶段：启动后台调度")
     scheduler = _start_scheduler()
     try:
+        if prepared is not None:
+            web_app.state.desktop_startup = prepared
         if getattr(sys, "frozen", False) and sys.platform == "darwin":
             from app.desktop import run_macos_window
             run_macos_window(web_app, config.WEB_PORT, _poll_if_configured)
@@ -137,6 +163,10 @@ def _run_app(server_socket=None):
         server = uvicorn.Server(uvicorn.Config(web_app, host=config.WEB_HOST, port=config.WEB_PORT, log_level="warning"))
         server.run(sockets=[server_socket] if server_socket is not None else None)
     finally:
+        # A failed listener may never reach ASGI startup. A later launch must
+        # initialize its own account and read the current sync job.
+        if prepared is not None and getattr(web_app.state, "desktop_startup", None) is prepared:
+            del web_app.state.desktop_startup
         from app.dingtalk_remote import stop as stop_remote
         stop_remote()
         from app.weixin_remote import stop as stop_weixin

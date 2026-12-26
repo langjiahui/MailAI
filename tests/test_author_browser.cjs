@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const {reducedMotion}=require('./helpers/media.cjs');
 const root = path.resolve(__dirname, '../app/web/static');
 (async () => {
-  const browser = await chromium.launch({headless:true, args:['--enable-unsafe-swiftshader'], ...(process.env.MAILAI_TEST_BROWSER_CHANNEL ? {channel:process.env.MAILAI_TEST_BROWSER_CHANNEL} : {})});
+  const browser = await chromium.launch({headless:true, ...(process.env.MAILAI_TEST_BROWSER_CHANNEL ? {channel:process.env.MAILAI_TEST_BROWSER_CHANNEL} : {})});
   try {
     const page = await browser.newPage({viewport:{width:1280,height:1000}});
     const requests = [], errors = [];
@@ -15,13 +15,41 @@ const root = path.resolve(__dirname, '../app/web/static');
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.addInitScript(() => {
       window.authorDraws = 0;
-      for (const method of ['drawArrays','drawElements']) {
-        const draw = WebGL2RenderingContext.prototype[method];
-        WebGL2RenderingContext.prototype[method] = function(...args) {
-          window.authorDraws++;
-          return draw.apply(this,args);
-        };
-      }
+      window.activeLogoWorkers = 0;
+      window.logoLevels = [];
+      // Expose the logo's own media query without changing the browser's
+      // notification order or the independent query in reducedMotion().
+      const media = window.matchMedia.bind(window);
+      window.matchMedia = query => {
+        const result = media(query);
+        if (query === '(prefers-reduced-motion: reduce)') window.logoMotion ??= result;
+        return result;
+      };
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function(...args) {
+        if (this.canvas.closest('[data-author-logo]')) window.authorDraws++;
+        return draw.apply(this,args);
+      };
+      window.Worker = class extends Worker {
+        constructor(...args) {
+          super(...args);
+          window.activeLogoWorkers++;
+          this.addEventListener('message', ({data})=>{
+            if (data.bmp && window.logoLevels.at(-1)!==data.level) window.logoLevels.push(data.level);
+          });
+        }
+        postMessage(data, ...args) {
+          if (window.slowLogo && data === 'ok') {
+            setTimeout(()=>super.postMessage(data, ...args),95);
+          } else {
+            super.postMessage(data, ...args);
+          }
+        }
+        terminate() {
+          window.activeLogoWorkers--;
+          super.terminate();
+        }
+      };
     });
     await page.route('http://mailai.test/**', route => {
       const url = new URL(route.request().url());
@@ -32,6 +60,7 @@ const root = path.resolve(__dirname, '../app/web/static');
     await page.goto('http://mailai.test/');
     await page.addScriptTag({url:'http://mailai.test/static/i18n.js'});
     assert(!requests.some(url=>url.includes('/vendor/three/')),'hidden author panel must not load the 3D runtime');
+    assert(!requests.some(url=>/author-logo-(scene|mark)|author-ljh/.test(url)),'defer all logo assets until the panel is opened');
     const js = fs.readFileSync(path.join(root,'app.js'),'utf8');
     const select = js.slice(js.indexOf('function selectSystemTab('),js.indexOf('async function loadSystemConfig('));
     const handlers = js.slice(js.indexOf("document.getElementById('system-tabs').addEventListener"),js.indexOf("document.getElementById('show-server-folders').addEventListener"));
@@ -45,6 +74,7 @@ const root = path.resolve(__dirname, '../app/web/static');
     assert(await page.locator('.author-page').isVisible());
     const logo = page.locator('[data-author-logo]');
     await page.waitForFunction(()=>document.querySelector('[data-author-logo]').dataset.logoState==='ready');
+    await page.waitForFunction(()=>window.authorDraws>0);
     assert(await page.locator('.author-avatar').evaluate(el => el.complete && el.naturalWidth > 0));
     assert.equal(await logo.getAttribute('aria-pressed'),'true');
     const frameA = await logo.screenshot();
@@ -55,6 +85,7 @@ const root = path.resolve(__dirname, '../app/web/static');
     await page.mouse.move(0,0);
     await page.waitForTimeout(900);
     assert.equal(await logo.getAttribute('aria-pressed'),'false');
+    assert.equal(await page.evaluate(()=>window.activeLogoWorkers),0,'paused animation releases the worker');
     const pausedA = await logo.screenshot();
     await page.waitForTimeout(150);
     assert(pausedA.equals(await logo.screenshot()),'pause must freeze the logo');
@@ -69,6 +100,38 @@ const root = path.resolve(__dirname, '../app/web/static');
     await page.mouse.move(0,0);
     await page.waitForTimeout(1000);
     assert(pausedA.equals(await logo.screenshot()),'leaving the logo must restore its exact front view');
+    await logo.press('Enter');
+    await page.waitForFunction(()=>document.querySelector('[data-author-logo]').getAttribute('aria-pressed')==='true');
+    await page.waitForFunction(()=>window.activeLogoWorkers===0);
+    assert(await logo.locator('.ljh-sheet').isVisible(),'finishing leaves the vector mark');
+    assert.equal(await logo.locator('canvas').evaluate(c=>c.width),1,'release the drawing buffer');
+    const edge=logo.locator('.ljh-sides polygon').first();
+    const front=await edge.getAttribute('points');
+    const bevel=logo.locator('.ljh-sheet > g > polygon').last();
+    const silhouette=await bevel.getAttribute('points');
+    const cast=logo.locator('.ljh-shadow');
+    const shadowAtRest=await cast.evaluate(el=>getComputedStyle(el).transform);
+    await logo.hover({position:{x:logoBounds.width*.8,y:logoBounds.height*.35}});
+    await page.waitForFunction(original=>document.querySelector('.ljh-sides polygon').getAttribute('points')!==original,front);
+    assert.notEqual(await edge.getAttribute('points'),front,'the back edge follows the viewing angle');
+    assert.notEqual(await bevel.getAttribute('points'),silhouette,'the face itself is perspective projected');
+    if(await cast.isVisible()){
+      await page.waitForFunction(original=>getComputedStyle(document.querySelector('.ljh-shadow')).transform!==original,shadowAtRest);
+    }
+    await page.mouse.move(0,0);
+    await page.waitForFunction(original=>document.querySelector('.ljh-sides polygon').getAttribute('points')===original,front);
+    assert.equal(await edge.getAttribute('points'),front,'the extruded sides settle back into alignment');
+    assert.equal(await bevel.getAttribute('points'),silhouette,'no accumulated projection drift');
+    assert.equal(await page.evaluate(()=>window.activeLogoWorkers),0,'parallax does not restart playback');
+    await page.evaluate(()=>{
+      window.slowLogo = true;
+      window.logoLevels = [];
+    });
+    await logo.press('Enter');
+    await page.waitForFunction(()=>window.logoLevels.length>0 && window.activeLogoWorkers===0,null,{timeout:3000});
+    const levels = await page.evaluate(()=>{ window.slowLogo=false; return window.logoLevels; });
+    assert.equal(levels.at(-1),0,'under sustained backpressure the worker must reach the lightest tier and stop early');
+    assert(await logo.locator('.ljh-sheet').isVisible());
     await page.evaluate(()=>setI18nLanguage('en'));
     assert.match(await logo.getAttribute('aria-label'),/play animation/);
     await page.evaluate(()=>setI18nLanguage('zh-CN'));
@@ -104,6 +167,15 @@ const root = path.resolve(__dirname, '../app/web/static');
       assert(layout.edgeGap>=0 && layout.contentWidth>=800 && layout.contentWidth<=1808,`${width}px: content stays inside the workspace at a bounded reading width`);
       assert(layout.navGap<=32,`${width}px: content must use available width`);
       assert(layout.overflow<=1,`${width}px: no horizontal overflow`);
+      const overlaps=await logo.evaluate(el=>{
+        const panel=el.closest('.author-page').getBoundingClientRect();
+        const card=el.closest('.about-overview').getBoundingClientRect();
+        const mark=el.querySelector('.ljh-sheet > g').getBoundingClientRect();
+        const name=el.parentElement.querySelector('.author-copy').getBoundingClientRect();
+        return mark.top>=panel.top && mark.top<card.top && mark.bottom>card.top &&
+          mark.left>card.left+card.width/2 && mark.bottom<name.top;
+      });
+      assert(overlaps,`${width}px: the relief crosses the top right edge, clear of the title and author name`);
       if (width===1920) await page.screenshot({path:path.resolve(__dirname,'../build/author-wide.png'),fullPage:true});
     }
     await page.setViewportSize({width:1920,height:700});
@@ -122,28 +194,85 @@ const root = path.resolve(__dirname, '../app/web/static');
     assert(await page.locator('[data-system-panel="maintenance"]').isVisible());
     assert.equal(await page.evaluate(()=>window.backupLoads),1);
     await page.locator('[data-system-tab="about"]').click();
-    await logo.click();
+    const waitForPlayback = () => page.waitForFunction(() =>
+      window.activeLogoWorkers === 1 && document.querySelector('[data-author-logo].ljh-live[aria-pressed="true"]'));
+    await waitForPlayback();
     await page.locator('[data-about-target="guide"]').click();
     assert(await page.locator('[data-system-panel="guide"]').isVisible());
     await page.waitForTimeout(200);
     const hiddenDraws = await page.evaluate(()=>window.authorDraws);
     await page.waitForTimeout(200);
     assert.equal(await page.evaluate(()=>window.authorDraws),hiddenDraws,'hidden panels must stop GPU rendering');
+    assert.equal(await page.evaluate(()=>window.activeLogoWorkers),0,'hidden panels must not keep workers');
+    // Simulate a media query changing at the queued frame, before its change event.
+    await logo.evaluate(button => {
+      const raf = window.requestAnimationFrame;
+      const proto = MediaQueryList.prototype;
+      const matches = Object.getOwnPropertyDescriptor(proto,'matches');
+      window.requestAnimationFrame = callback => raf.call(window, time => {
+        if (!button.classList.contains('ljh-pending')) return callback(time);
+        Object.defineProperty(proto,'matches',{...matches,get() {
+          if (this.media !== '(prefers-reduced-motion: reduce)') return matches.get.call(this);
+          window.reducedAtLogoFrame = true;
+          return true;
+        }});
+        try { callback(time); } finally {
+          Object.defineProperty(proto,'matches',matches);
+          if (window.reducedAtLogoFrame) window.requestAnimationFrame = raf;
+        }
+      });
+    });
     await page.locator('[data-system-tab="about"]').click();
+    await page.waitForFunction(()=>window.reducedAtLogoFrame);
+    assert(await logo.locator('.ljh-sheet').isVisible(),'cancelled startup must reveal the static mark before the change event');
+    assert(await logo.isDisabled(),'cancelled startup must disable animation controls');
+    assert.equal(await page.evaluate(()=>window.activeLogoWorkers),0,'cancelled startup must not create a worker');
+    await page.locator('[data-about-target="guide"]').click();
+    await page.locator('[data-system-tab="about"]').click();
+    await waitForPlayback();
+    // The value can be observable before change is delivered. The very next
+    // bitmap must be discarded, even if the notification never arrives.
+    const beforeReduction = await page.evaluate(() => {
+      Object.defineProperty(window.logoMotion, 'matches', {configurable:true, value:true});
+      return window.authorDraws;
+    });
+    await page.waitForFunction(n => !window.activeLogoWorkers || window.authorDraws > n, beforeReduction);
+    assert.equal(await page.evaluate(()=>window.authorDraws),beforeReduction,'a late bitmap must not reach the canvas');
+    assert.equal(await page.evaluate(()=>window.activeLogoWorkers),0);
+    assert.equal(await logo.getAttribute('aria-pressed'),'false');
+    assert(await logo.isDisabled());
+    assert(await logo.locator('.ljh-sheet').isVisible());
+    assert.equal(await logo.locator('canvas').evaluate(c=>c.width),1);
+    await page.evaluate(()=>{delete window.logoMotion.matches;});
+    await page.locator('[data-about-target="guide"]').click();
+    await page.locator('[data-system-tab="about"]').click();
+    await waitForPlayback();
     await reducedMotion(page,'reduce');
     await page.waitForFunction(()=>document.querySelector('[data-author-logo]').getAttribute('aria-pressed')==='false');
     assert.equal(await logo.getAttribute('aria-pressed'),'false','reduced motion must stop playback');
+    assert.equal(await page.evaluate(()=>window.activeLogoWorkers),0);
+    assert(await logo.locator('.ljh-sheet').isVisible(),'reduced motion displays the finished mark');
+    assert(await logo.isDisabled());
+    await reducedMotion(page,'no-preference');
+    assert(await logo.isEnabled());
+    assert.equal(await logo.getAttribute('aria-pressed'),'false','do not restart automatically');
+    await logo.press('Enter');
+    await waitForPlayback();
+    await reducedMotion(page,'reduce');
+    assert(await logo.isDisabled());
+    assert.equal(await page.evaluate(()=>window.activeLogoWorkers),0);
     await page.setViewportSize({width:390,height:844});
     await page.waitForTimeout(450);
     assert(await page.locator('.author-page').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    assert(await logo.evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.app-update-policy').getBoundingClientRect().bottom),'stacked mark stays below update controls');
     await page.screenshot({path:path.resolve(__dirname,'../build/author-mobile.png'),fullPage:true});
     assert(!requests.some(url=>!url.startsWith('http://mailai.test/')),'logo must use only bundled local resources');
     assert.deepEqual(errors,[]);
-    await logo.locator('canvas').evaluate(canvas=>canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await logo.locator('canvas').evaluate(canvas=>canvas.dispatchEvent(new Event('contextlost')));
     await page.waitForFunction(()=>document.querySelector('[data-author-logo]').dataset.logoState==='fallback');
-    assert(await page.locator('.author-avatar').isVisible(),'lost WebGL context must restore the static logo');
+    assert(await page.locator('.author-avatar').isVisible(),'lost canvas context must restore the static logo');
     assert(await logo.isDisabled());
     await page.screenshot({path:path.resolve(__dirname,'../build/author-fallback.png'),fullPage:true});
-    console.log('Author: local 3D assets, lazy load, visible animation, pause, reduced motion, context fallback, hidden-panel suspension, navigation, 1920/2560/3440px layout, short-window scrolling, mobile, light/dark contrast passed');
+    console.log('Author: local assets, lazy load, particle assembly, pause, reduced motion, context fallback, worker cleanup, navigation, 1920/2560/3440px layout, short-window scrolling, mobile, light/dark contrast passed');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});
