@@ -167,16 +167,29 @@ async function run(engine){
   const toggleReportWidth=async()=>{await p.evaluate(()=>mailaiAssistantDivider.toggleExpanded());await settle();};
   const composerWidth=async()=> (await panel.locator('.assistant-composer').boundingBox()).width;
   const normal=await composerWidth();
-  for(const [view,selector] of [['briefing','#secretary-content'],['tasks','.task-lib-body'],['skills','.skill-body'],['outcomes','.result-body'],['chat','.assistant-welcome']]){
+  // Tasks and skills replace their loading placeholders with a new body.
+  // Wait for the actual controls before measuring the usable content width.
+  for(const [view,selector] of [
+   ['briefing','#secretary-content'],
+   ['tasks','.task-lib-body:has(> .task-lib-head)'],
+   ['skills','.skill-body:has(.skill-tools)'],
+   ['outcomes','.result-body'],
+   ['chat','.assistant-welcome'],
+  ]){
    const tab=p.locator('[data-secretary-view="'+view+'"]');
    await p.locator('#assistant-overflow').click();await tab.focus();await tab.click();
    const content=panel.locator(selector);
    await content.waitFor();await settle();
-   const box=await content.evaluate(el=>{
-    const outer=el.closest('#assistant-panel').getBoundingClientRect(),r=el.getBoundingClientRect(),s=getComputedStyle(el);
+   // An async refresh can replace the child between locating it and evaluating
+   // its bounds. Read both rectangles from the live panel in the same task.
+   const box=await panel.evaluate((root,selector)=>{
+    const elements=root.querySelectorAll(selector);
+    if(elements.length!==1)throw new Error('Expected a single live view for '+selector);
+    const el=elements[0];
+    const outer=root.getBoundingClientRect(),r=el.getBoundingClientRect(),s=getComputedStyle(el);
     const left=r.left-outer.left+parseFloat(s.paddingLeft),right=outer.right-r.right+parseFloat(s.paddingRight);
     return {left,right,width:outer.width-left-right,panel:outer.width,overflow:el.scrollWidth-el.clientWidth};
-   });
+   },selector);
    const message=JSON.stringify({view,box,normal});
    assert(box.width>box.panel*.85&&Math.abs(box.width-normal)<20,message);
    assert(Math.min(box.left,box.right)>=30&&Math.abs(box.left-box.right)<20&&box.overflow<=1,message);
