@@ -1,13 +1,32 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../app/web/static/app.js'), 'utf8');
 
 assert.match(source, /function resetReadingPane\(\)[\s\S]*readingLoadRevision \+= 1[\s\S]*selectedEmailId = null[\s\S]*selectedEmailDetail = null[\s\S]*content\.replaceChildren\(\)/,
   'Resetting the reading pane must invalidate requests and remove stale detail content');
-assert.match(source, /function reconcileReadingPane\(emails\)[\s\S]*emails\.some[\s\S]*else resetReadingPane\(\)/,
-  'A selected message that leaves the visible result set must be cleared');
+// Test the actual decision for normal selection and a source outside the results.
+const reconcile = source.match(/function reconcileReadingPane\([^]*?\n\}/)[0];
+for (const active of [false, true]) {
+  for (const silent of [false, true]) {
+    const calls = [];
+    const context = {
+      pendingUnifiedRead: null, selectedEmailId: 5, selectedEmailAccountId: 'a',
+      mailaiSourceVisit: {active: () => active},
+      resetReadingPane: () => calls.push('clear'),
+      syncSelectedEmailVisual: id => calls.push(id),
+    };
+    vm.runInNewContext(reconcile, context);
+    context.reconcileReadingPane([{id: 5, _account_id: 'b'}], silent);
+    assert.deepEqual(calls, active && silent ? [] : ['clear'],
+      'A selection outside the results must clear unless refreshing an open citation in the background');
+    calls.length = 0;
+    context.reconcileReadingPane([{id: 5, _account_id: 'a'}], silent);
+    assert.deepEqual(calls, [5], 'Keep a visible selection in the correct account');
+  }
+}
 assert.match(source, /async function onNavClick\(e\)[\s\S]*e\.stopPropagation\(\);\s*resetReadingPane\(\);/,
   'Every left-navigation context switch must clear the reading pane immediately');
 assert.match(source, /async function loadServerFolder\(folder[\s\S]*?\{[\s\S]*?resetReadingPane\(\);/,

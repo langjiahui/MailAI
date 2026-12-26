@@ -1,53 +1,93 @@
 /* 小邮 · shared vector rig. Body choreography is owned by companion-motion.js. */
-/* Keep the writing assistant beside the subject when recipient rows scroll. */
+/* Size the perch from the card. Scrollbars in the recipient list must
+   not change the breakpoint and in turn change the list height. */
+.compose-modal > .compose-card { container:compose-ledge / inline-size; }
 .compose-card .compose-fields {
   position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto;
-  container:compose-fields / inline-size;
-  grid-auto-rows:max-content; overflow:auto; overscroll-behavior:contain;
+  grid-template-rows:minmax(0,1fr) auto; min-height:166px; overflow:hidden;
 }
-.compose-fields > :is(.compose-from-picker,.compose-recipient-field,.compose-extra-recipients) { grid-column:1/-1; }
-.compose-fields > label:last-of-type { min-width:0; grid-template-columns:62px minmax(0,1fr); }
+#compose-modal .compose-card .compose-fields { padding-bottom:0; }
+/* Only the subject shares a row with the perch. Addresses use the full width
+   and scroll above it in short windows, keeping all contact buttons reachable. */
+.compose-addresses {
+  grid-column:1/-1; min-width:0; overflow:hidden auto; overscroll-behavior:contain;
+}
+.compose-fields > label:last-of-type { grid-column:1; min-width:0; grid-template-columns:62px minmax(0,1fr); margin-bottom:8px; }
 .compose-fields .compose-edge-tools {
-  align-self:center; margin-inline-start:6px; padding:0; border:1px solid var(--desk-line);
-  background:var(--desk-muted-surface); border-radius:11px;
+  --perch-width:76px;
+  position:relative; align-self:end; margin-inline:8px 14px;
+  padding:0; border:0; background:transparent; z-index:1;
 }
-.compose-fields .compose-edge-tools:has(:hover,:focus-visible,[aria-expanded=true]) {
-  background:var(--desk-selected); border-color:var(--desk-accent);
+@media (max-height:760px) {
+  @container compose-ledge (width > 488px) {
+    #compose-modal .compose-addresses :is(.compose-from-picker,input,summary) { padding-block:5px; }
+  }
 }
-/* The name and the character form a single target, including on touch. */
+/* The portrait and contextual label are one accessible button. */
 .compose-edge-tools #btn-compose-ai {
-  display:inline-flex; align-items:center; gap:5px; padding:0 10px 0 6px; margin:0;
-  width:auto; min-width:0; min-height:38px; cursor:pointer;
+  display:flex; flex-direction:row-reverse; align-items:center; gap:16px;
+  padding:0; margin:0; width:auto; min-width:0; min-height:44px; cursor:pointer;
   border:0; border-radius:10px; background:transparent!important; box-shadow:none;
 }
 #btn-compose-ai .compose-perch-art {
-  position:relative; display:block; align-self:end; flex:none; width:42px; height:34px; margin:0; border:0;
+  position:relative; display:block; align-self:end; flex:none; width:var(--perch-width);
+  height:auto; aspect-ratio:76 / 58; margin:0; border:0;
+  /* Keep hats and spread wings free above the sill. Only the bottom is masked. */
+  clip-path:inset(-100% -100% 0); pointer-events:none;
 }
 #btn-compose-ai .compose-ai-label {
   display:block; white-space:nowrap; font:inherit; font-weight:600;
-  line-height:1.5; padding:0; margin:0;
+  line-height:1.45; padding:3px 7px; margin:0; border-radius:8px;
+  background:var(--desk-muted-surface);
 }
-/* On compact cards the disclosure row has room for the same trigger.
-   Keep the subject and both expanded address inputs at full width. */
-@container compose-fields (max-width:440px) {
-  .compose-fields > label:last-of-type { grid-column:1/-1; }
-  .compose-fields > .compose-extra-recipients { grid-row:3; min-width:0; }
-  .compose-extra-recipients > summary { width:fit-content; min-height:46px; line-height:30px; }
-  .compose-fields .compose-edge-tools { grid-area:3 / 2; align-self:start; z-index:1; }
-}
-@container compose-fields (max-width:290px) {
-  #btn-compose-ai .compose-perch-art { display:none; }
-  .compose-edge-tools #btn-compose-ai { padding-inline:7px; }
-  #btn-compose-ai .compose-ai-label { font-size:12px; }
-}
-@media(pointer:coarse) {
-  .compose-edge-tools #btn-compose-ai { min-height:max(44px,calc(44px / var(--fz,1))); }
-}
-@media(prefers-reduced-motion:no-preference) {
-  body:not(.companion-still,.companion-paused) .compose-fields .compose-edge-tools {
-    transition:background-color 140ms ease,border-color 140ms ease;
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  @container compose-ledge (width > 488px) {
+    #btn-compose-ai .compose-ai-label { transition:translate 180ms ease-out,opacity 140ms ease; }
+    #btn-compose-ai:not(:hover,:focus-visible,[aria-expanded=true]) .compose-ai-label {
+      /* A hidden translation must not reserve a column or intercept a subject click. */
+      position:absolute; inset-inline-end:calc(var(--perch-width) + 16px); pointer-events:none;
+      opacity:0; translate:4px 0;
+    }
   }
 }
+/* A short ledge on the Cc row keeps the full subject width available on
+   phones. The label remains visible without hover, including on touch. */
+@container compose-ledge (max-width:488px) {
+  .compose-card .compose-fields {
+    grid-template-rows:none; grid-auto-rows:max-content; overflow:hidden auto; overscroll-behavior:contain;
+  }
+  .compose-addresses { display:contents; }
+  .compose-addresses > :is(.compose-from-picker,.compose-recipient-field,.compose-extra-recipients),
+  .compose-fields > label:last-of-type { grid-column:1/-1; }
+  .compose-addresses > .compose-recipient-field {
+    display:flex; align-items:center; min-height:44px;
+  }
+  .compose-addresses > .compose-extra-recipients { grid-row:3; min-width:0; }
+  .compose-extra-recipients > summary { width:fit-content; min-height:48px; line-height:30px; }
+  .compose-fields .compose-edge-tools {
+    --perch-width:clamp(38px,16cqi,54px);
+    grid-area:3 / 2; align-self:start; justify-self:end; margin-inline:0 4px;
+  }
+  .compose-edge-tools #btn-compose-ai { gap:8px; height:48px; }
+  #btn-compose-ai .compose-perch-art::after {
+    content:""; position:absolute; inset:auto -10% 0; height:1px;
+    background:linear-gradient(to right,transparent,var(--desk-line) 18% 82%,transparent);
+  }
+  #btn-compose-ai .compose-ai-label {
+    padding:0; font-size:12px; line-height:1.25; background:transparent; text-align:end;
+    white-space:normal; max-inline-size:10em;
+  }
+}
+/* Leave room for Cc / Bcc even at the narrowest English layout and 125% zoom. */
+@container compose-ledge (max-width:300px) {
+  .compose-fields .compose-edge-tools { --perch-width:38px; }
+  #btn-compose-ai .compose-ai-label { max-inline-size:5.5em; }
+}
+/* Keep the moving feather fan clear of the hint and tuck the longer
+   mechanical cape behind the shoulders, without cropping the wing tips. */
+#btn-compose-ai .growth-wings { transform-origin:56px 66px; scale:.72 .78; translate:0 -2px; }
+#btn-compose-ai :is(.pet-wing-left,.pet-wing-right) { --pet-rest-transform:rotate(5deg) scale(.87,.68); }
+#btn-compose-ai .growth-mech-wings { transform-origin:56px 69px; scale:1 .55; translate:0 -12px; }
 .compose-perch-art .mail-companion { overflow:visible; transform-origin:50% 100%; animation:none; }
 .compose-perch-art .mail-companion :is(.companion-foot-left,.companion-foot-right,.companion-tail) { display:none; }
 .compose-perch-art .companion-bag,.compose-perch-art .companion-shadow,
@@ -58,21 +98,20 @@
 body[data-pet-style="ranger"] .perch-claw-bird { display:none; }
 body[data-pet-style="ranger"] .perch-claw-fish { display:inline; }
 .perch-paw-left { left:9px; } .perch-paw-right { right:9px; }
-.compose-edge-tools .perch-paw { width:9px; height:5px; bottom:-1px; }
-.compose-edge-tools .perch-paw-left { left:10px; }
-.compose-edge-tools .perch-paw-right { right:10px; }
+.compose-edge-tools .perch-paw { width:19%; height:15%; bottom:-1px; }
+.compose-edge-tools .perch-paw-left { left:21%; }
+.compose-edge-tools .perch-paw-right { right:21%; }
 .compose-perch:hover .mail-companion,.compose-perch:focus-visible .mail-companion { animation:none; transform:none; }
 .compose-perch:active .mail-companion { transform:translateY(1px) scale(.96); }
 .compose-perch:focus-visible { outline:2px solid #438e6d; outline-offset:3px; }
-.compose-perch.active .companion-eyes { display:none; }
-.compose-perch.active .companion-happy-eyes { display:block; }
-@keyframes perch-peek { 0%,65%,100% { transform:translateY(0); } 72%,82% { transform:translateY(-2px) rotate(3deg); } 90% { transform:rotate(-2deg); } }
+.compose-perch.active .mail-companion:not([data-expression="focus"]) .companion-eyes { display:none; }
+.compose-perch.active .mail-companion:not([data-expression="focus"]) .companion-happy-eyes { display:block; }
 .companion-still .compose-perch .mail-companion,.companion-paused .compose-perch .mail-companion { animation:none; transform:none; }
 @media(prefers-reduced-motion:reduce) { .compose-perch .mail-companion { animation:none!important; transform:none!important; } }
 .mail-assistant { right:20px; bottom:16px; }
 .mail-assistant .assistant-orb,.mail-assistant .assistant-orb:hover { display:grid; place-items:center; width:72px; height:80px; padding:0; border:0; background:transparent; border-radius:22px; box-shadow:none; backdrop-filter:none; transform:none; cursor:pointer; }
 .mail-assistant .assistant-orb:focus-visible { outline:2px solid #418666; outline-offset:3px; }
-.mail-assistant .assistant-orb { touch-action:none; user-select:none; -webkit-user-select:none; }
+.mail-assistant .assistant-orb { transition-property:opacity,transform; touch-action:none; user-select:none; -webkit-user-select:none; }
 body.companion-dragging,body.companion-dragging .mail-assistant .assistant-orb { cursor:grabbing; user-select:none; -webkit-user-select:none; }
 body.companion-dragging #assistant-orb .mail-companion * { animation-play-state:paused!important; }
 .mail-assistant[data-pet-edge-x="left"] :is(.companion-caption,.companion-life-bubble,.assistant-nudge) { left:0; right:auto; }

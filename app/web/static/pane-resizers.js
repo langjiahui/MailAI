@@ -76,8 +76,11 @@ function applyPaneSizes(sizes, totalWidth, sidebarMode) {
   const layout = document.querySelector('.layout');
   if (!layout) return;
   const value = constrainPaneSizes(sizes, totalWidth, sidebarMode);
-  layout.style.setProperty('--sidebar-width', value.sidebar + 'px');
-  layout.style.setProperty('--list-width', value.list + 'px');
+  // Scope widths to their own columns. Collapsing the sidebar should not
+  // invalidate the style of every message in the list and reader.
+  document.getElementById('mailbox-sidebar').style.setProperty('--sidebar-width', value.sidebar + 'px');
+  document.getElementById('mailbox-rail').style.setProperty('--sidebar-width', value.sidebar + 'px');
+  layout.querySelector(':scope > .list-pane').style.setProperty('--list-width', value.list + 'px');
   if (sidebarMode === 'preview') {
     const opacity = Math.max(0, Math.min(1, (SIDEBAR_MIN_WIDTH - value.sidebar) / (SIDEBAR_MIN_WIDTH - 90)));
     layout.style.setProperty('--sidebar-rail-opacity', opacity);
@@ -197,7 +200,15 @@ function initPaneResizers() {
   let sidebarSnap;
   let facet, facetOpenTimer, facetCloseTimer;
   let accountAction = null;
-  const renderCompact = value => layout.classList.toggle('sidebar-compact', value);
+  const header = document.querySelector('.topbar');
+  const temporaryRail = () => compact && !preferredCompact;
+  const renderCompact = value => {
+    layout.classList.toggle('sidebar-compact', value);
+    // A temporary dock changes only the header alignment. Keep the user's
+    // measured sidebar width on the root for when the reader expands again.
+    if (temporaryRail()) header?.style.setProperty('--mac-sidebar-width', SIDEBAR_RAIL_WIDTH + 'px');
+    else header?.style.removeProperty('--mac-sidebar-width');
+  };
   const positionRailPopup = (panel, trigger) => {
     const railBounds = rail.getBoundingClientRect();
     const scale = railBounds.height / rail.offsetHeight || 1;
@@ -672,14 +683,14 @@ function initPaneResizers() {
     chatRail = chat;
     compact = active || preferredCompact;
     renderCompact(compact);
-    sizes = applyPaneSizes(preferredSizes, restoreWidth);
+    sizes = applyPaneSizes(preferredSizes, restoreWidth || viewport);
     if (!compact) {
       closeFacet();
       setAccountsOpen(false);
     }
     syncMailboxRail();
   }
-  window.mailaiMailboxRail = {sync:syncMailboxRail, setAssistantCompact};
+  window.mailaiMailboxRail = {sync:syncMailboxRail, setAssistantCompact, temporaryRail};
   document.addEventListener('mailai:language-changed', () => {
     if (facet) facetPanel.setAttribute('aria-label', facet.trigger.getAttribute('aria-label'));
     syncMailboxRail();

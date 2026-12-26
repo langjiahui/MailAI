@@ -321,8 +321,11 @@ def test_upload_disconnect_and_limits():
             assert job['state'] == 'collecting' and job['files'] == job['bytes'] == 0
             assert list((imp._path(token)/'sources').iterdir()) == [], 'Partial uploads must be removed'
         raw = message('valid-upload')
-        result = asyncio.run(api_mail_import_upload(token, Request([raw[:100], raw[100:]]), '收件箱/old.eml'))
+        with patch.object(imp, '_read', wraps=imp._read) as read_job:
+            result = asyncio.run(api_mail_import_upload(token, Request([raw[:100], raw[100:]]), '收件箱/old.eml', 0))
+            assert read_job.call_count <= 2, 'Only claim and commit need to read the job for a successful upload'
         assert result['files'] == 1 and result['bytes'] == len(raw)
+        assert imp.status(token)['state'] == 'collecting'
         assert scan(token)['new'] == 1 and apply(token)['imported'] == 1
 
 

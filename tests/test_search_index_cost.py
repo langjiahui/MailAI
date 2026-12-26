@@ -1,6 +1,7 @@
 """Search must not transliterate stored bodies during reads, including upgrades."""
 import json
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
 import time
@@ -51,6 +52,60 @@ def main():
         registry = {'accounts': {'search-fixture': {'db_path': config.DB_PATH, 'user': 'fixture@example.test'}}}
         with patch.object(system_settings, '_load_registry', return_value=registry):
             assert len(system_settings.list_unified_inbox(q='合同')) == 19
+        # Give two synthetic accounts identical IDs and dates so every page
+        # crosses an account tie. Only the selected page may decode metadata
+        # and build body previews, even for a deep offset or an empty tail.
+        registry = {'accounts': {name: {'db_path': config.DB_PATH, 'user': name + '@example.test',
+                                       'visible': name != 'hidden'} for name in ('a', 'b', 'hidden')}}
+        legacy = str(Path(directory) / 'unmigrated.db')
+        with system_settings._sqlite_connection(legacy) as c:
+            c.execute('CREATE TABLE emails(id INTEGER PRIMARY KEY, date TEXT, created_at TEXT, remote_missing INTEGER, status TEXT)')
+            c.execute("INSERT INTO emails VALUES(1,'2026-12-10','2026-12-10',0,'inbox')")
+        registry['accounts']['legacy'] = {'db_path': legacy}
+        expected = [(mid, owner) for mid in range(387, 0, -1) for owner in ('b', 'a')]
+        with patch.object(system_settings, '_load_registry', return_value=registry), \
+             patch.object(db, '_decode_rows', wraps=db._decode_rows) as decode, \
+             patch.object(mail_search, 'match_preview', wraps=mail_search.match_preview) as preview:
+            assert [row['_account_id'] for row in system_settings.list_unified_inbox(limit=1)] == ['b']
+            decode.reset_mock()
+            for offset in (0, 240, 701, 774):
+                rows = system_settings.list_unified_inbox(q='项目', limit=240, offset=offset)
+                assert [(row['id'], row['_account_id']) for row in rows] == expected[offset:offset + 240]
+                assert all('body_text' not in row and '_sort_at' not in row for row in rows)
+                assert sum(len(call.args[0]) for call in decode.call_args_list) == len(rows)
+                assert preview.call_count == len(rows)
+                decode.reset_mock()
+                preview.reset_mock()
+        # The newest account may have a complete emails table but incomplete
+        # supporting tables. It must not consume slots on this or later pages.
+        incomplete = str(Path(directory) / 'incomplete.db')
+        with use({'ACCOUNT_ID':'incomplete', 'DB_PATH':incomplete}):
+            db.init_db()
+            with db.conn() as c:
+                c.execute("INSERT INTO emails(uid,from_addr,subject,date,status) "
+                          "VALUES(1,'sender@example.test','项目通知','2026-12-11','inbox')")
+                c.execute('DROP TABLE contacts')
+        registry['accounts']['incomplete'] = {'db_path':incomplete}
+        with patch.object(system_settings, '_load_registry', return_value=registry):
+            for offset in (0, 1, 240, 773, 774):
+                rows = system_settings.list_unified_inbox(limit=1, offset=offset)
+                assert [(row['id'], row['_account_id']) for row in rows] == expected[offset:offset+1]
+
+        # A late read error can also surface after sorting. Fill the holes
+        # from the healthy account and reuse rows already decoded for it.
+        decode_rows = db._decode_rows
+        decoded = []
+        def fail_first_account(rows, connection):
+            if not decoded:
+                decoded.append(None)
+                raise sqlite3.OperationalError('metadata read failed')
+            decoded.extend(row['id'] for row in rows)
+            return decode_rows(rows, connection=connection)
+        with patch.object(system_settings, '_load_registry', return_value=registry), \
+             patch.object(db, '_decode_rows', side_effect=fail_first_account):
+            rows = system_settings.list_unified_inbox(limit=4, offset=2)
+            assert [(row['id'], row['_account_id']) for row in rows] == [(mid,'a') for mid in range(385,381,-1)]
+            assert len(decoded[1:]) == len(set(decoded[1:])), 'Do not decode a healthy row twice on retry'
         with db.conn() as c:
             c.execute("UPDATE emails SET body_text='新的独特标记' WHERE uid=20")
             c.execute('DELETE FROM emails WHERE uid=40')

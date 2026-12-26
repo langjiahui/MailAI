@@ -2067,36 +2067,6 @@ body { font-size: 13px; background: var(--bg); }
 @keyframes securityAttention { 0%,100%{transform:translateY(0);box-shadow:0 0 0 0 rgba(206,85,81,0)} 45%{transform:translateY(-2px);box-shadow:0 0 0 5px rgba(206,85,81,.13),0 11px 24px rgba(164,55,52,.13)} }
 @keyframes phishingBannerEnter { 0%{opacity:0;transform:translateY(-8px) scale(.985)} 100%{opacity:1;transform:translateY(0) scale(1)} }
 @keyframes phishingIconRing { 0%{opacity:.85;transform:scale(.72)} 75%,100%{opacity:0;transform:scale(1.3)} }
-.security-flyout-backdrop { position:fixed; z-index:840; inset:66px 0 0; border:0; background:rgba(34,49,43,.18); backdrop-filter:blur(5px); cursor:default; }
-.security-flyout { position:fixed; z-index:850; top:82px; right:18px; bottom:18px; width:min(440px,calc(calc(100vw / var(--fz,1)) - 28px)); display:flex; flex-direction:column; overflow:hidden; border:1px solid rgba(255,255,255,.82); border-radius:22px; background:rgba(244,249,247,.94); box-shadow:0 28px 80px rgba(28,55,44,.24),inset 0 1px white; backdrop-filter:blur(28px) saturate(135%); animation:securityFlyIn .2s ease-out; }
-.security-flyout:focus { outline:none; }
-@keyframes securityFlyIn{from{opacity:0;transform:translateX(16px) scale(.985)}to{opacity:1;transform:none}}
-.security-flyout-head { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:17px 18px 14px; border-bottom:1px solid rgba(82,112,99,.12); }
-.security-flyout-head h3 { margin:3px 0 0; font-size:17px; }
-.security-flyout-head button { width:30px; height:30px; padding:0; border:1px solid rgba(56,105,86,.11); border-radius:9px; color:#697871; background:rgba(255,255,255,.56); cursor:pointer; }
-.security-flyout-result { flex:0 0 auto; display:grid; grid-template-columns:76px minmax(0,1fr); align-items:center; gap:12px; margin:14px 14px 10px; padding:13px; border:1px solid rgba(55,129,99,.15); border-radius:15px; background:rgba(235,247,241,.72); }
-.security-flyout-result .gauge-wrap,.security-flyout-result .gauge-svg { width:72px; height:72px; }
-.security-flyout-result .gauge-score { font-size:18px; }
-.security-flyout-result span { color:#728078; font-size:9.5px; }
-.security-flyout-result h4 { margin:2px 0 4px; color:#2c7156; font-size:16px; }
-.security-flyout-result p { margin:0; color:#65746d; font-size:10.5px; line-height:1.5; }
-.security-flyout-result.security-warn { border-color:rgba(202,139,48,.22); background:rgba(253,247,233,.78); }
-.security-flyout-result.security-warn h4 { color:#94611d; }
-.security-flyout-result.security-danger { border-color:rgba(207,75,75,.22); background:rgba(253,239,238,.8); }
-.security-flyout-result.security-danger h4 { color:#a03d39; }
-.security-analysis-grid { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:10px; padding:4px 14px 22px; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none; mask-image:linear-gradient(to bottom,transparent 0,#000 10px,#000 calc(100% - 20px),transparent 100%); -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 10px,#000 calc(100% - 20px),transparent 100%); }
-.security-analysis-grid::-webkit-scrollbar { display:none; width:0; height:0; }
-.security-analysis-grid>.reading-section { flex:0 0 auto; min-width:0; margin:0; padding:13px; border:1px solid rgba(255,255,255,.8); border-radius:13px; background:rgba(255,255,255,.52); }
-.security-flyout,.security-analysis-grid { max-width:100%; overflow-x:hidden; }
-.security-analysis-grid>.reading-section,.security-flyout .att-analysis,.security-flyout .info-grid { max-width:100%; overflow:hidden; }
-.security-analysis-grid * { min-width:0; }
-.security-flyout .att-analysis { padding:12px; border-radius:12px; }
-.security-flyout .att-analysis-name { overflow-wrap:anywhere; word-break:break-word; line-height:1.55; }
-.security-flyout .info-grid { grid-template-columns:minmax(0,1fr); gap:9px; padding:11px 12px; }
-.security-flyout .info-grid>div { overflow-wrap:anywhere; word-break:break-word; line-height:1.55; }
-.security-flyout .info-grid code { display:inline; max-width:100%; padding:2px 4px; white-space:normal; overflow-wrap:anywhere; word-break:break-all; font-size:10px; }
-.security-flyout .thread-summary,.security-flyout .thread-item,.security-flyout .finding-detail { overflow-wrap:anywhere; word-break:break-word; }
-.security-flyout .chain-flow { max-width:100%; overflow-x:auto; }
 .mail-assistant { transition:opacity .18s ease,transform .18s ease; }
 .primary-summary { position:relative; padding:18px!important; }
 .primary-summary .section-title>span { font-size:14px; color:#345c4c; }
@@ -2104,10 +2074,9 @@ body { font-size: 13px; background: var(--bg); }
 .summary-quick-meta:empty { display:none; }
 .summary-quick-meta span { padding:3px 7px; border-radius:999px; color:#537267; background:rgba(221,238,230,.7); font-size:9.5px; font-weight:650; }
 .primary-summary .summary-box { padding:17px 18px; font-size:13.5px; line-height:1.75; }
-@media(max-width:760px){.reading-meta{align-items:flex-start;flex-wrap:wrap}.security-result-trigger{margin-left:58px}.security-flyout{top:70px;right:8px;bottom:8px;width:calc(calc(100vw / var(--fz,1)) - 16px);border-radius:18px}.security-flyout-backdrop{inset:60px 0 0}.security-flyout-head{padding:14px}.security-flyout-result{margin:11px 11px 8px}.security-analysis-grid{padding:3px 11px 14px}}
+@media(max-width:760px){.reading-meta{align-items:flex-start;flex-wrap:wrap}.security-result-trigger{margin-left:58px}}
 @media(max-width:620px){.phishing-alert-banner{grid-template-columns:32px minmax(0,1fr);margin-bottom:15px}.phishing-alert-banner>em{display:none}.phishing-alert-copy small{white-space:normal;line-height:1.4}}
 @media(prefers-reduced-motion:reduce){.risk-alert-dot,.security-result-trigger.risk-attention-intro,.phishing-alert-banner,.phishing-alert-icon::after{animation:none!important}.phishing-alert-banner:hover{transform:none}}
-@media(max-width:480px){.security-flyout{top:62px;right:6px;bottom:6px;width:calc(calc(100vw / var(--fz,1)) - 12px);border-radius:16px}.security-flyout-result{grid-template-columns:58px minmax(0,1fr);gap:9px;padding:10px}.security-flyout-result .gauge-wrap,.security-flyout-result .gauge-svg{width:56px;height:56px}.security-flyout-result .gauge-score{font-size:15px}.security-flyout-result p{font-size:10px}.security-analysis-grid>.reading-section{padding:11px}}
 
 /* Compose: local-first mail authoring surface. */
 .compose-modal { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 24px; }

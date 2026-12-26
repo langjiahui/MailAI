@@ -390,7 +390,11 @@ let log=''; fixture.stdout.on('data',chunk=>log+=chunk); fixture.stderr.on('data
     assert(!writes.some(url=>url.endsWith('/api/mail/send')||url.endsWith('/api/mail/outbox')),'One-click AI nudge must never auto-send');
     await page.evaluate(()=>hideCompose());
     await page.evaluate(()=>openTodoCenter());
-    await page.locator('#todo-center button[data-todo-view="followups"]').click();
+    const followupsTab=page.locator('#todo-center button[data-todo-view="followups"]');
+    // A late insights response refreshes counts between pointerdown and click.
+    await followupsTab.evaluate(tab=>tab.addEventListener('pointerdown',()=>window.mailaiTodoCounts(),{once:true}));
+    await followupsTab.locator('span').click();
+    assert.equal(await followupsTab.getAttribute('aria-pressed'),'true');
     await followupCard.locator('[data-followup-cancel]').click();
     await page.locator('#todo-list .todo-empty-state').waitFor({state:'visible'});
     assert.equal(await page.locator('#todo-center button[data-todo-view="followups"] small').innerText(),'0');

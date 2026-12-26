@@ -28,7 +28,10 @@
     domain:currentFilter.domain || '',unread:Boolean(currentFilter.unread),attachments:Boolean(currentFilter.attachments),
     tags:[...(currentFilter.mailTags || [])].sort(),tag_mode:currentFilter.mailTagMode || 'any',sort:currentFilter.sort==='subject-first'?'date-desc':currentFilter.sort || 'date-desc',
     workflow:specialMailbox?'all':workflow().workflow || 'all',unified:Boolean(unifiedMailbox),special:specialMailbox || '',conversations:Boolean(!specialMailbox && workflow().conversations)});
-  const keyOf = q => JSON.stringify([owner(),q]);
+  // A unified cursor belongs to the set of visible mailboxes. Reading a
+  // message changes the active sending account, not that cursor's scope.
+  const keyOf = q => JSON.stringify([q.unified ? _systemConfig.accounts.map(a=>a.id).sort() : owner(),q]);
+  const requestAccount = entry => entry.query.unified ? owner() : entry.owner;
   const rowKey = row => `${row._account_id || ''}:${row.id}`;
   const rowsOf = entry => [...entry.pages].sort((a,b)=>a[0]-b[0]).flatMap(([,page])=>page.items);
   const live = (key,nav) => supports() && keyOf(query())===key && mailboxNavigationRevision===nav;
@@ -36,7 +39,7 @@
     if(q.assistant_query || q.special || q.conversations || !['','all'].includes(q.workflow))return null;
     const source=[...entries.values()].reverse().find(entry=>{
       const base=entry.query;
-      return !base.assistant_query && entry.owner===owner() && entry.data && !entry.invalid && !entry.anchor && entry.pages.has(0) && !entry.data.next &&
+      return !base.assistant_query && entry.key===keyOf(base) && entry.data && !entry.invalid && !entry.anchor && entry.pages.has(0) && !entry.data.next &&
         rowsOf(entry).length===entry.data.total && !base.special && !base.conversations &&
         base.status===q.status && base.folder===q.folder && base.unified===q.unified &&
         (base.days===9999 || base.days===365000 || base.days===q.days) &&
@@ -72,7 +75,7 @@
     }
   }
   function remember() {
-    if(!current || current.owner!==owner())return;
+    if(!current || current.key!==keyOf(current.query))return;
     current.scroll=document.getElementById('email-list')?.scrollTop || 0;
     current.renderLimit=mailRenderLimit;
     const detail=selectedEmailDetail;
@@ -88,6 +91,10 @@
     clearListPending();
     painting=true;
     try {
+      // Replacing even one paging button can invalidate the entire scroll
+      // container in WebKit. Preserve matching controls during paging as well
+      // as background refreshes that land between pointerdown and click.
+      const sameEntry=current===entry;
       current=entry;const rows=rowsOf(entry);mailboxLocalCounts=entry.data.counts;
       if(entry.query.assistant_query){
         searchResults=rows;
@@ -106,21 +113,31 @@
           names.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');domain.value=chosen;
       }
       applyFilters({silent,page:entry.data});
-      list.querySelectorAll('[data-mail-page]').forEach(node=>node.remove());
       const indices=[...entry.pages.keys()].sort((a,b)=>a-b),first=indices[0],last=indices.at(-1);
+      const hasNext=entry.pages.get(last)?.next && rows.length<=mailRenderLimit;
+      const controls=new Map([...list.querySelectorAll('[data-mail-page]')].map(node=>[node.dataset.mailPage,node]));
       function button(text,action,atStart=false){
+        const prior=controls.get(action);
+        if(sameEntry && prior && prior.hasAttribute('data-mail-retry')===(entry.error===action)){
+          controls.delete(action);
+          return;
+        }
         const node=document.createElement('button');node.type='button';node.className='email-render-more';node.dataset.mailPage=action;
+        if(entry.error===action){
+          node.dataset.mailRetry='';
+          text=mailaiText('继续加载失败，点击重试');
+        }
         const source=mailaiCopySource(text);mailaiBindUI(node,'textContent',()=>mailaiText(source));node.onclick=()=>navigate(entry,action);
         atStart?list.prepend(node):list.append(node);
       }
       if(first>0 || entry.anchor){button(mailaiText('返回列表开头'),'first',true);if(first>0 && entry.cursors.has(first-1))button(entry.query.assistant_query?mailaiText('上一页'):mailaiText('显示上一批'),'previous',true);}
-      if(entry.pages.get(last)?.next && rows.length<=mailRenderLimit)button(entry.query.assistant_query?mailaiText('下一页'):mailaiText('显示更多'),'next');
-      if(entry.error)button(mailaiText('继续加载失败，点击重试'),'next');
+      if(hasNext)button(entry.query.assistant_query?mailaiText('下一页'):mailaiText('显示更多'),'next');
+      for(const node of controls.values())node.remove();
       if(fromStart){
         list.scrollTop=0;
       }else if(restore){
         const reading=entry.reading;
-        if(reading && reading.owner===entry.owner && allEmails.some(row=>row.id===reading.id && (!row._account_id || row._account_id===reading.account))){
+        if(reading && reading.owner===requestAccount(entry) && allEmails.some(row=>row.id===reading.id && (!row._account_id || row._account_id===reading.account))){
           selectedEmailId=reading.id;selectedEmailAccountId=reading.account;selectedEmailDetail=reading.detail;
           document.querySelector('.reading-pane')?.classList.add('show');renderReadingPane(reading.detail);syncSelectedEmailVisual(reading.id,{accountId:reading.account});
         }
@@ -134,11 +151,11 @@
     } finally {painting=false;}
   }
   async function fetchPage(entry,index,cursor,nav){
-    const readSeq=window.mailaiReadMutationSeq?.() || 0;
+    const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
     const result=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor || ''),
-      {accountId:entry.owner});
+      {accountId:account});
     if(!live(entry.key,nav))return;
-    window.mailaiPreserveLocalReadState?.(result.items,entry.owner,readSeq);
+    window.mailaiPreserveLocalReadState?.(result.items,account,readSeq);
     // Reuse unchanged objects so local read/star state and selection stay stable.
     const known=new Map(rowsOf(entry).map(row=>[rowKey(row),row]));
     result.items=result.items.map(row=>{const previous=known.get(rowKey(row));return previous && JSON.stringify(previous)===JSON.stringify(row)?previous:row;});
@@ -188,10 +205,10 @@
         const controller=new AbortController();
         entry.controller=controller;activeRequest=entry;
         entry.pending=(async()=>{
-          const readSeq=window.mailaiReadMutationSeq?.() || 0;
-          const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q)),{accountId:entry.owner,signal:controller.signal});
+          const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
+          const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q)),{accountId:account,signal:controller.signal});
           if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
-          window.mailaiPreserveLocalReadState?.(response.items,entry.owner,readSeq);
+          window.mailaiPreserveLocalReadState?.(response.items,account,readSeq);
           entry.anchor=0;
           entry.pages=new Map([[0,response]]);entry.cursors=new Map([[0,''],[1,response.next]]);
           entry.data=response;entry.invalid=false;entry.error=false;entry.checked=Date.now();trim(entry);
@@ -206,7 +223,7 @@
       paint(entry,{silent:Boolean(old) || silent,fromStart});
       finishMailboxTransition(nav);
       // These catalogues have their own failure and stale-response handling.
-      void window.mailaiRefreshTags?.(entry.owner).then(()=>{
+      void window.mailaiRefreshTags?.(requestAccount(entry)).then(()=>{
         if(current===entry && live(key,nav) && !entry.query.special)window.mailaiRenderMailTags?.(rowsOf(entry),entry.data.facets.tags);
       }).catch(()=>{});
       return true;
@@ -220,14 +237,39 @@
     }finally{if(token===sequence){clearListPending();if(live(key,nav))finishMailboxTransition(nav);}}
   }
   async function refresh(entry,key,nav){
-    const state=await api('/api/mailbox/list-revision?unified='+entry.query.unified,{accountId:entry.owner});
+    const account=requestAccount(entry);
+    const state=await api('/api/mailbox/list-revision?unified='+entry.query.unified,{accountId:account});
     if(!live(key,nav))return false;
     entry.checked=Date.now();
     if(JSON.stringify(state.revision)===JSON.stringify(entry.data.revision))return false;
-    for(const candidate of entries.values())if(candidate.owner===entry.owner || candidate.query.unified){candidate.invalid=true;candidate.reading=null;}
-    window.mailaiDetailCache?.invalidate(entry.owner);
+    invalidate(entry.query.unified ? undefined : account);
+    window.mailaiDetailCache?.invalidate(entry.query.unified ? undefined : account);
     await refreshWindow(entry,key,nav);
     return true;
+  }
+  // Capture just before painting, after the network wait. The user may have
+  // moved in the meantime. Rects are zoomed but scrollTop uses layout pixels.
+  function captureListAnchor(list) {
+    const bounds=list.getBoundingClientRect();
+    if(!bounds.height)return null;
+    const rows=list.querySelectorAll('.email-item');
+    let lo=0,hi=rows.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(rows[mid].getBoundingClientRect().bottom<=bounds.top)lo=mid+1;
+      else hi=mid;
+    }
+    const node=rows[lo];
+    if(!node)return null;
+    return {node,top:node.getBoundingClientRect().top-bounds.top};
+  }
+  function restoreListAnchor(list,anchor) {
+    if(!anchor)return;
+    const {node,top}=anchor;
+    const retained=list.contains(node)?node:mailListItem(node.dataset.id,node.dataset.accountId);
+    if(!retained)return;
+    const delta=retained.getBoundingClientRect().top-list.getBoundingClientRect().top-top;
+    if(delta)list.scrollTop+=delta/(parseFloat(getComputedStyle(document.body).zoom)||1);
   }
   async function refreshWindow(entry,key,nav,fromPaging=false){
     if(entry.paging && !fromPaging){entry.refreshAfterPage=nav;return;}
@@ -238,10 +280,10 @@
       async function readWindow(){
         const pages=new Map(),cursors=new Map(entry.cursors);
         let cursor=entry.cursors.get(first) || '',data;
-        const readSeq=window.mailaiReadMutationSeq?.() || 0;
+        const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
         for(let offset=0;offset<indices.length;offset++){
-          data=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor)+'&refresh='+(offset===0)+(!cursor && entry.anchor?'&around_id='+entry.anchor:''),{accountId:entry.owner});
-          window.mailaiPreserveLocalReadState?.(data.items,entry.owner,readSeq);
+          data=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor)+'&refresh='+(offset===0)+(!cursor && entry.anchor?'&around_id='+entry.anchor:''),{accountId:account});
+          window.mailaiPreserveLocalReadState?.(data.items,account,readSeq);
           pages.set(first+offset,data);cursors.set(first+offset,cursor);cursors.set(first+offset+1,data.next);
           cursor=data.next;if(!cursor)break;
         }
@@ -253,26 +295,28 @@
         throw error;
       });
       if(!live(key,nav))return;
-      const list=document.getElementById('email-list'),bounds=list.getBoundingClientRect();
-      const keepAnchor=list.scrollTop>0 || first>0 || entry.anchor;
-      const anchor=keepAnchor ? [...list.querySelectorAll('.email-item')].find(node=>node.getBoundingClientRect().bottom>bounds.top) : null;
-      const anchorKey=anchor?`${anchor.dataset.accountId || ''}:${anchor.dataset.id}`:'',top=anchor?.getBoundingClientRect().top;
+      const list=document.getElementById('email-list');
+      const anchor=list.scrollTop>0 || first>0 || entry.anchor ? captureListAnchor(list) : null;
       entry.pages=pages;entry.cursors=cursors;entry.data=data;entry.invalid=false;entry.checked=Date.now();
       paint(entry);
-      const retained=[...list.querySelectorAll('.email-item')].find(node=>`${node.dataset.accountId || ''}:${node.dataset.id}`===anchorKey);
-      if(retained && top!==undefined)list.scrollTop+=retained.getBoundingClientRect().top-top;
+      restoreListAnchor(list,anchor);
     })().catch(error=>{if(live(key,nav)){report('page',error);toast(mailaiText('刷新失败，已保留当前邮件，请重试'),'warn');}}).finally(()=>{entry.refreshing=null;});
     return entry.refreshing;
   }
   async function navigate(entry,action,retried=false){
     const key=entry.key,nav=mailboxNavigationRevision;
-    if(!live(key,nav) || entry.paging || entry.refreshing)return;
+    // A click during a heartbeat should use its refreshed cursor, not vanish.
+    if(entry.refreshing)await entry.refreshing;
+    if(!live(key,nav) || current!==entry || entry.paging)return;
     const indices=[...entry.pages.keys()].sort((a,b)=>a-b),first=indices[0],last=indices.at(-1);
     const index=action==='first'?0:action==='previous'?first-1:last+1;
+    // A refresh after a cursor conflict can remove the very last page.
+    // An empty next cursor would otherwise fetch the first page a second time.
+    if(action==='next' && !entry.pages.get(last)?.next)return;
+    if(action==='previous' && (index<0 || !entry.cursors.has(index)))return;
     entry.paging=true;
     const buttons=[...document.querySelectorAll('[data-mail-page]')];buttons.forEach(node=>node.disabled=true);
-    const list=document.getElementById('email-list'),anchor=[...list.querySelectorAll('.email-item')].find(node=>node.getBoundingClientRect().bottom>list.getBoundingClientRect().top);
-    const anchorKey=anchor?`${anchor.dataset.accountId || ''}:${anchor.dataset.id}`:'',top=anchor?.getBoundingClientRect().top;
+    const list=document.getElementById('email-list');
     try{
       if(action==='first'){await load({silent:true,force:true,fromStart:true});return;}
       await fetchPage(entry,index,entry.cursors.get(index),nav);
@@ -285,18 +329,18 @@
         list.focus({preventScroll:true});
         return;
       }
+      const anchor=captureListAnchor(list);
       mailRenderLimit=rowsOf(entry).length;paint(entry);
-      const retained=[...list.querySelectorAll('.email-item')].find(node=>`${node.dataset.accountId || ''}:${node.dataset.id}`===anchorKey);
-      if(retained && top!==undefined)list.scrollTop+=retained.getBoundingClientRect().top-top;
+      restoreListAnchor(list,anchor);
     }catch(error){
       if(!live(key,nav))return;
       report('page',error);
       if(error.status===409){
         entry.invalid=true;await refreshWindow(entry,key,nav,true);
         if(!retried && !entry.invalid && live(key,nav)){entry.paging=false;await navigate(entry,action,true);}
-        else if(live(key,nav)){entry.error=true;paint(entry);}
+        else if(live(key,nav)){entry.error=action;paint(entry);}
       }
-      else {entry.error=true;paint(entry);toast(mailaiText('继续加载失败，点击重试'),'warn');}
+      else {entry.error=action;paint(entry);toast(mailaiText('继续加载失败，点击重试'),'warn');}
     }finally{
       entry.paging=false;buttons.forEach(node=>{if(node.isConnected)node.disabled=false;});
       const refreshNav=entry.refreshAfterPage;

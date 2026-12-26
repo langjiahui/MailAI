@@ -11,7 +11,7 @@ import tempfile
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -330,6 +330,39 @@ def current_smtp_verified() -> bool:
     return bool(account.get('smtp_verified', True))
 
 
+def _check_unified_list_schema(connection, columns):
+    # An incomplete account may fall entirely before this page. Check the
+    # columns used for tags and identities before it can consume any offsets.
+    connection.execute(f"SELECT {columns},raw_path FROM emails LIMIT 0")
+    connection.execute("SELECT email,name,source,hidden FROM contacts LIMIT 0")
+    tables = {row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('mail_tags','mail_identity_cache')")}
+    if 'mail_tags' in tables:
+        connection.execute("SELECT et.email_id,t.id,t.name,t.color FROM email_tags et "
+                           "JOIN mail_tags t ON t.id=et.tag_id LIMIT 0")
+    if 'mail_identity_cache' in tables:
+        connection.execute("SELECT email_id,sender_name,recipient_names FROM mail_identity_cache LIMIT 0")
+        connection.execute("SELECT value FROM mail_identity_revision WHERE id=1 LIMIT 0")
+    else:
+        connection.execute("SELECT value FROM mailbox_sequence WHERE id=1 LIMIT 0")
+
+
+def _unified_list_rows(connection, columns, ids):
+    account_rows = []
+    for start in range(0, len(ids), 900):
+        chunk = ids[start:start + 900]
+        placeholders = ','.join('?' for _ in chunk)
+        account_rows.extend(connection.execute(
+            f"SELECT {columns} FROM emails WHERE id IN ({placeholders})", chunk))
+    decoded_rows = db._decode_rows(account_rows, connection=connection)
+    contact_names = db.contact_display_names(
+        [value for message in decoded_rows
+         for value in (message.get("from_addr"), message.get("to_addr")) if value],
+        connection=connection, allow_raw=False,
+    )
+    return decoded_rows, contact_names
+
+
 def list_unified_inbox(days: int = 9999, limit: int = 1000, offset: int = 0, q: str = '') -> list[dict]:
     """只读聚合所有可见账号的本地收件箱，不改变当前发信账号。"""
     from .search_query import interpret_query
@@ -339,23 +372,29 @@ def list_unified_inbox(days: int = 9999, limit: int = 1000, offset: int = 0, q: 
     criteria = parsed['criteria'] if parsed['structured'] else None
     terms = parsed['criteria']['terms']
     registry = _load_registry()
-    rows: list[dict] = []
     bounded_days = max(1, min(int(days or 9999), 9999))
     bounded_limit = max(1, min(int(limit or 1000), 3000))
     offset = max(0, int(offset))
-    for account_id, item in registry.get("accounts", {}).items():
-        if not item.get("visible", True):
-            continue
-        path = item.get("db_path") or ""
-        if not path or not os.path.isfile(path):
-            continue
-        try:
-            from .mail_search import predicate, match_preview, register
-            with _sqlite_connection(path) as connection:
+    from .mail_search import predicate, match_preview
+    # Merge only sort keys. Decoding every preceding page (including body
+    # previews, tags and contacts) in every account made deep searches quadratic.
+    # Keep the key and row reads in the same per-account SQLite snapshot.
+    candidates = []
+    accounts = {}
+    messages = {}
+    columns = db.EMAIL_LIST_COLUMNS + (',body_text' if q.strip() else '')
+    with ExitStack() as stack:
+        for account_id, item in registry.get("accounts", {}).items():
+            path = item.get("db_path") or ""
+            if not item.get("visible", True) or not path or not os.path.isfile(path):
+                continue
+            try:
+                connection = stack.enter_context(_sqlite_connection(path))
                 connection.row_factory = sqlite3.Row
+                connection.execute("BEGIN")
+                _check_unified_list_schema(connection, columns)
                 if criteria:
                     from .productivity import search_conditions
-                    register(connection)
                     condition, search_args, _, _ = search_conditions(criteria, connection=connection)
                     if criteria.get('mailbox', 'all') not in {'all','inbox'}:
                         condition += ' AND 0=1'
@@ -363,38 +402,51 @@ def list_unified_inbox(days: int = 9999, limit: int = 1000, offset: int = 0, q: 
                     condition, search_args = predicate(connection, terms)
                 time_condition = f" AND {sort_at} >= datetime('now','localtime', ?)" if bounded_days < 9999 else ''
                 time_args = [f'-{bounded_days} days'] if time_condition else []
-                account_rows = connection.execute(
-                    f"SELECT {db.EMAIL_LIST_COLUMNS}{',body_text' if q.strip() else ''}, {sort_at} AS _sort_at FROM emails WHERE remote_missing=0 AND status='inbox' "
+                keys = connection.execute(
+                    f"SELECT id, {sort_at} AS _sort_at FROM emails WHERE remote_missing=0 AND status='inbox' "
                     + time_condition + ' '
                     f"AND {condition} ORDER BY _sort_at DESC,id DESC LIMIT ?",
                     [*time_args, *search_args, bounded_limit + offset],
                 ).fetchall()
-                decoded_rows = db._decode_rows(account_rows, connection=connection)
-                if q.strip():
-                    for message in decoded_rows:
-                        message['search_match'] = match_preview(message, terms) or (
-                            {'field':'from_name','text':message.get('from_name') or message.get('from_addr') or ''}
-                            if criteria and criteria.get('sender') else None)
-                        message.pop('body_text', None)
-                contact_names = db.contact_display_names(
-                    [value for message in decoded_rows
-                     for value in (message.get("from_addr"), message.get("to_addr")) if value],
-                    connection=connection, allow_raw=False,
-                )
-        except (OSError, sqlite3.Error):
-            continue
-        for message in decoded_rows:
-            message["_account_id"] = account_id
-            message["_account_user"] = item.get("user", "")
-            address = str(message.get("from_addr") or "").strip().casefold()
-            match = contact_names.get(address)
-            message["_contact_names"] = {address: match} if match else {}
-            rows.append(message)
-    rows.sort(key=lambda item: (item.get("_sort_at") or "", int(item.get("id") or 0), item['_account_id']), reverse=True)
-    page = rows[offset:offset + bounded_limit]
-    for item in page:
-        item.pop("_sort_at", None)
-    return page
+            except (OSError, sqlite3.Error):
+                continue
+            accounts[account_id] = (connection, item.get("user", ""))
+            candidates.extend((key['_sort_at'] or '', key['id'], account_id) for key in keys)
+        candidates.sort(reverse=True)
+        while True:
+            page = candidates[offset:offset + bounded_limit]
+            by_account = {}
+            for _, message_id, account_id in page:
+                if (account_id, message_id) not in messages:
+                    by_account.setdefault(account_id, []).append(message_id)
+            failed = set()
+            for account_id, ids in by_account.items():
+                connection, user = accounts[account_id]
+                try:
+                    decoded_rows, contact_names = _unified_list_rows(connection, columns, ids)
+                except (OSError, sqlite3.Error):
+                    failed.add(account_id)
+                    continue
+                for message in decoded_rows:
+                    message["_account_id"] = account_id
+                    message["_account_user"] = user
+                    address = str(message.get("from_addr") or "").strip().casefold()
+                    match = contact_names.get(address)
+                    message["_contact_names"] = {address: match} if match else {}
+                    messages[(account_id, message['id'])] = message
+            if not failed:
+                break
+            # A short page means end-of-results to the caller. Recompute the
+            # slice without failed accounts, reusing healthy rows already read.
+            candidates = [key for key in candidates if key[2] not in failed]
+    rows = [messages[(account, mid)] for _, mid, account in page]
+    if q.strip():
+        for message in rows:
+            message['search_match'] = match_preview(message, terms) or (
+                {'field':'from_name','text':message.get('from_name') or message.get('from_addr') or ''}
+                if criteria and criteria.get('sender') else None)
+            message.pop('body_text', None)
+    return rows
 
 
 def test_mail_connection(values: dict) -> dict:

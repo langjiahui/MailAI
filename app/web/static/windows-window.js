@@ -31,11 +31,12 @@
       if (layout?.classList.contains('pane-resize-preview')) return;
       const sidebar = layout?.classList.contains('sidebar-compact') && innerWidth > 1024
         ? document.getElementById('mailbox-rail') : document.querySelector('.layout>.sidebar:not(.rail-flyout)');
-      if (!sidebar?.getBoundingClientRect().width) return;
+      if (window.mailaiMailboxRail?.temporaryRail() || !sidebar?.getBoundingClientRect().width) return;
       const style = getComputedStyle(sidebar), width = parseFloat(style.width);
       if (Number.isFinite(width)) {
+        const railWidth = style.position === 'fixed' ? '0px' : `${width}px`;
         root.style.setProperty('--mac-sidebar-width', `${width}px`);
-        root.style.setProperty('--mac-rail-width', style.position === 'fixed' ? '0px' : `${width}px`);
+        root.style.setProperty('--mac-rail-width', railWidth);
       }
     });
   }

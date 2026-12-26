@@ -342,6 +342,9 @@
       [.74,{figure:pose(1.5,-2.5,-2),shadow:pose(1.5,0,0,.85,.92)}],
       [.85,{torso:pose(0,.7)}], [1,{}],
     ]},
+    perchLook: {duration:680,frames:[
+      [0,{}], [.36,{head:pose(-1,-2,-6)}], [.62,{head:pose(-1,-1.5,-5)}], [1,{}],
+    ]},
     tilt: {duration:1800,frames:[
       [0,{}], [.35,{head:pose(1.5,-1,8),torso:pose(0,0,3),wave:pose(0,0,-12)}],
       [.65,{head:pose(1.5,-1,8)}], [1,{}],
@@ -524,7 +527,7 @@
   const enabled = () => !document.hidden && !reduced.matches && !document.body.classList.contains('companion-still') && !document.body.classList.contains('companion-paused') && !document.body.classList.contains('companion-dragging');
   const visible = rig => rig.svg.isConnected && rig.intersecting &&
     (!document.querySelector('dialog[open]') || !!rig.svg.closest('dialog[open]')) &&
-    (!rig.welcome || document.body.classList.contains('assistant-visible')) &&
+    (document.body.classList.contains('assistant-visible') || !rig.svg.closest('#assistant-panel')) &&
     !(orb.contains(rig.svg) && document.body.classList.contains('assistant-visible')) &&
     rig.svg.getClientRects().length && getComputedStyle(rig.svg).visibility !== 'hidden';
   let awakeUntil = 0, awakeTimer = 0, ambientTimer = 0;
@@ -542,7 +545,7 @@
   const stop = (rig,rest=false) => {
     // Preserve continuous turn progress on interruption, including a partly
     // occluded tail and a face already looking toward the next direction.
-    for(const part of ['heading','look']) {
+    if(!rest) for(const part of ['heading','look']) {
       const node=rig.parts[part], value=getComputedStyle(node).transform;
       node.style.transform=value;
     }
@@ -831,7 +834,13 @@
     },clip.duration+25);
   };
   const quiet=()=>document.body.classList.contains('companion-quiet');
-  const idleRigs = () => enabled() && !quiet() && !document.body.matches('.companion-no-idle,.companion-reading') ? rigs.filter(rig=>!rig.welcome && !rig.svg.closest('.compose-perch') && visible(rig) && rig.mode==='off'
+  let perchBlink;
+  const blinkAtLedge=(svg,delay=0)=>{
+    const eyes=svg.querySelector('.companion-eyes');
+    if(eyes) perchBlink=eyes.animate([{scale:'1 1'},{scale:'1 .12'},{scale:'1 1'}],
+      {duration:150,delay,easing:'ease-in-out'});
+  };
+  const idleRigs = () => enabled() && !quiet() && !document.body.matches('.companion-no-idle,.companion-reading') ? rigs.filter(rig=>!rig.welcome && !rig.svg.closest('.compose-perch.active') && visible(rig) && rig.mode==='off'
     && (document.documentElement.dataset.petRender!=='economy' || rig.svg.closest('.pet-showcase'))) : [];
   let scheduledHabitat = null;
   const scheduleAmbient = () => {
@@ -853,8 +862,13 @@
       const rig=habitat || candidates.find(item=>item.svg.closest('.pet-hero-portrait,.compose-perch')) || candidates[0];
       if(!candidates.includes(rig) || previewRig) return;
       const now=performance.now(), route=style(rig.svg);
+      if(rig.svg.closest('.compose-perch')) {
+        // A quiet blink between edits, never a full-body idle gesture.
+        if(now-activityAt>3000) blinkAtLedge(rig.svg);
+        scheduleAmbient();return;
+      }
       const browsing=rig.svg.closest('[data-pet-view="shop"]');
-      const large=now>=gestureAt && now-activityAt>=15000 && !browsing && !rig.svg.closest('.compose-perch');
+      const large=now>=gestureAt && now-activityAt>=15000 && !browsing;
       const profile=profiles[route];
       let choices=large ? profile.gestures : profile.micro;
       if (habitat) {
@@ -1071,6 +1085,11 @@
   const greet=event=>{
     if(quiet())return;
     const rig=rigs.find(item=>item.svg.closest('#assistant-orb,.assistant-mini,.compose-perch,.assistant-welcome-portrait')?.contains(event.target));
+    if(rig?.svg.closest('.compose-perch')) {
+      if(!enabled() || !visible(rig) || rig.mode!=='off' || performance.now()-rig.reactedAt<1200) return;
+      rig.reactedAt=performance.now();
+      rig.mode='manual';play(rig,'perchLook');return;
+    }
     if(rig?.welcome) {
       if(!enabled() || !visible(rig) || rig.mode!=='off' || performance.now()-rig.reactedAt<3000) return;
       rig.welcomePending=0;rig.reactedAt=performance.now();
@@ -1078,7 +1097,8 @@
     }
     if(!rig || !enabled() || !visible(rig) || rig.mode==='posting' || rig.mode==='work' || rig.mode==='happy' ||
       (rig.mode==='manual' && rig.finite && rig.svg.dataset.motionActive==='true') || performance.now()-greetingAt<2200) return;
-    greetingAt=performance.now();wake();play(rig,'greet');
+    // Greet is the wake gesture here. Don't start and immediately discard a peek.
+    greetingAt=performance.now();rig.mode='peek';play(rig,'greet');wake();
   };
   // The artwork intentionally ignores pointer events. Listen on its actual
   // button as well so a real mouse/keyboard greeting works, not just SVG events.
@@ -1110,7 +1130,24 @@
     refresh();
   }
   let chatOpen = document.body.classList.contains('assistant-visible');
+  // Lift the portrait behind the ledge once per compose session. Paws stay
+  // planted, and resuming the app or changing an outfit never replays it.
+  let composing=false, perchArrival;
   const sync = () => {
+    const writing=document.body.classList.contains('compose-open');
+    if(!writing || !enabled() || quiet()) {
+      perchArrival?.cancel();perchBlink?.cancel();
+      perchArrival=perchBlink=undefined;
+    } else if(!composing && document.documentElement.dataset.petRender!=='economy') {
+      const portrait=document.querySelector('#btn-compose-ai .mail-companion');
+      if(portrait?.getClientRects().length) {
+        perchArrival=portrait.animate([
+          {translate:'0 58%'},{translate:'0 -2%',offset:.77},{translate:'0 0'}
+        ],{duration:340,easing:'cubic-bezier(.22,.7,.28,1)'});
+        blinkAtLedge(portrait,245);
+      }
+    }
+    composing=writing;
     const open = document.body.classList.contains('assistant-visible');
     const opened = open && !chatOpen;
     chatOpen = open;
@@ -1126,10 +1163,15 @@
     if (opened && !rigs.some(rig=>rig.welcome)) wake();
     refresh();
   };
-  const observer=new MutationObserver(sync);
+  // Ignore panel sizing and transition markers. Only hiding the panel
+  // or switching its content can change which portrait is visible.
+  const panelView=classes=>(classes||'').split(/\s+/).filter(name=>name==='hidden'||name.startsWith('secretary-show-')).join(' ');
+  const observer=new MutationObserver(records=>{
+    if(records.some(({target,oldValue})=>target.id!=='assistant-panel' || panelView(oldValue)!==panelView(target.className))) sync();
+  });
   observer.observe(document.body,{attributes:true,attributeFilter:['class','data-pet-style']});
   observer.observe(root,{attributes:true,attributeFilter:['class']});
-  document.querySelectorAll('.assistant-panel,.compose-ai-panel').forEach(el=>observer.observe(el,{attributes:true,attributeFilter:['class']}));
+  document.querySelectorAll('.assistant-panel,.compose-ai-panel').forEach(el=>observer.observe(el,{attributes:true,attributeFilter:['class'],attributeOldValue:true}));
   reduced.addEventListener('change',sync);
   document.addEventListener('visibilitychange',sync);
   document.addEventListener('mailai:foreground-changed',sync);

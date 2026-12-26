@@ -21,7 +21,7 @@ const element = id => {
   return elements.get(id);
 };
 Object.assign(ctx, {
-  bulkOperationActive:false, resetReadingPane(){}, clearMailSelection(){}, activateMailAccount:async()=>{
+  bulkOperationActive:false, resetReadingPane(){}, clearMailSelection(){}, clearMailSelectionForNavigation(){}, activateMailAccount:async()=>{
     assert.ok(sidebarRenders>=1, 'sidebar should render before the activation round-trip');
     assert.equal(ctx.selectedMailboxAccountId,'a','clicked account should be selected before activation');
     assert.equal(ctx.currentFilter.status,expectedMailbox === 'trash' ? 'trash' : '','clicked standard folder should be selected before activation');
@@ -106,5 +106,51 @@ vm.runInContext(open,ctx);
  assert.equal(ctx.selectedMailboxAccountId,'a','last click must keep its account selected');
  assert.equal(ctx.specialMailbox,'drafts','last click must keep its mailbox selected');
  assert.equal(ctx.unifiedMailbox,false);
+ // B's preference POST is already in flight when the user clicks C (then
+ // optionally D). If the last activation fails, A's row 3 must never be
+ // exposed as B's row 3, even while loading B takes another round trip.
+ for(const skipOne of [false,true]){
+   ctx.mailboxNavigationRevision++;
+   activeId='a';
+   ctx.selectedMailboxAccountId='a';
+   ctx.specialMailbox='';
+   ctx.currentFilter.status='inbox';
+   let commit, listReady, covered=false, scope='';
+   const list=element('email-list');
+   list.innerHTML='a:3';
+   list.replaceChildren=()=>{list.innerHTML='';};
+   ctx.allEmails=[{id:3,subject:'A'}];
+   ctx.renderedEmailIds=[3];
+   ctx.beginMailboxTransition=()=>{covered=true;};
+   ctx.finishMailboxTransition=()=>{covered=false;};
+   ctx.rememberMailboxScope=id=>{scope=id;};
+   ctx.activateMailAccount=async id=>{
+     if(id!=='b')throw new Error('capability offline');
+     await new Promise(resolve=>{commit=resolve;});
+     activeId='b';
+   };
+   ctx.loadData=async()=>{
+     await new Promise(resolve=>{listReady=resolve;});
+     list.innerHTML=activeId+':3';
+     return true;
+   };
+   const earlier=ctx.openAccountMailbox('b','inbox');
+   await new Promise(resolve=>setImmediate(resolve));
+   const skipped=skipOne && ctx.openAccountMailbox('c','sent');
+   const failed=assert.rejects(ctx.openAccountMailbox(skipOne?'d':'c','drafts'),/capability offline/);
+   commit();
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(ctx.selectedMailboxAccountId,'b');
+   assert.equal(ctx.currentFilter.status,'inbox');
+   assert.equal(ctx.specialMailbox,'');
+   assert.equal(scope,'b');
+   assert.equal(covered,true);
+   assert.equal(list.innerHTML,'');
+   assert.equal(ctx.allEmails.length+ctx.renderedEmailIds.length,0);
+   listReady();
+   await Promise.all([earlier,skipped,failed]);
+   assert.equal(list.innerHTML,'b:3');
+   assert.equal(covered,false);
+ }
  console.log('Trash local-first navigation, timeout fallback and stale-sync protection passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -105,12 +105,11 @@ class _Upload:
         self.succeeded = False
 
     def open(self, declared):
-        skipped = call(importer.skipped_upload, self.token, self.index, self.name)
-        if skipped is not None:
-            return skipped
-        self.key, self.path, self.name = call(importer.begin_upload, self.token, self.name, self.index)
+        writer, job = call(importer.prepare_upload, self.token, self.name, self.index)
+        if writer is None:
+            return job
+        self.key, self.path, self.name = writer
         self.limit = importer.MAX_LARGE_MESSAGE_SIZE if self.path.suffix == '.eml' else importer.MAX_SOURCE_SIZE
-        job = importer.status(self.token)
         if declared.isdigit():
             if int(declared) > self.limit:
                 raise ValueError(f'文件大小超过 {self.limit // 1024**2} MB，请在原客户端分开导出')
@@ -149,7 +148,7 @@ class _Upload:
                     if not self.succeeded:
                         self.path.unlink(missing_ok=True)
                 finally:
-                    importer.end_upload(self.token)
+                    importer.end_upload(self.token, committed=self.succeeded)
 
 
 @router.put('/api/mail/client-imports/{token}/files')

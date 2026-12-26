@@ -24,6 +24,9 @@ const {chromium,webkit}=require('playwright');
   assert(await page.locator('.search-empty-ai').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   await page.screenshot({path:`build/search-loop-entry-${process.env.MAILAI_BROWSER||'chromium'}-390.png`});
   await page.setViewportSize({width:1440,height:1000});
+  // The background workflow can finish between pressing and releasing the button.
+  await page.locator('[data-search-recover=assistant]').evaluate(button=>
+    button.addEventListener('pointerdown',()=>applyFilters({silent:true}),{once:true}));
   await page.locator('[data-search-recover=assistant]').click();
   const last=()=>page.locator('.assistant-search-result').last();
   async function ready(){await page.waitForFunction(()=>!assistantController&&document.getElementById('mail-assistant').dataset.answerComplete==='true'&&!document.querySelector('.assistant-search-result.is-delivering'));}
@@ -52,6 +55,16 @@ const {chromium,webkit}=require('playwright');
   assert.equal(await input.inputValue(),previousQuery,'Mailbox filters change only after landing');
   assert.equal(await page.evaluate(()=>searchRevision),previousRevision);
   assert(await last().locator('header').isVisible(),'The result remains visible in flight');
+  assert(await last().evaluate(card=>{
+    const sender=card.querySelector('[data-search-edit=set_sender]');
+    const status=card.querySelector('.assistant-delivery-status[role=status]');
+    if(!sender||!status)return false;
+    const top=sender.getBoundingClientRect().top;
+    status.style.display='none';
+    const delta=sender.getBoundingClientRect().top-top;
+    status.style.removeProperty('display');
+    return Math.abs(delta)<1;
+  }),'Completing delivery must not move the sender editor under the pointer');
   await page.waitForFunction(()=>document.querySelector('#email-list').getAnimations().some(a=>a.id==='assistant-list-leave'));
   assert.equal(await input.inputValue(),previousQuery,'Old rows fade before the query changes');
   await page.waitForFunction(()=>document.querySelector('#email-list').getAnimations().some(a=>a.id==='assistant-list-arrive'));
@@ -214,7 +227,15 @@ const {chromium,webkit}=require('playwright');
   assert.equal(await last().locator('[data-search-next-page]').count(),0);
   await last().locator('[data-search-source-details]').last().click();
   await last().locator('[data-search-loop-source]').last().click();
+  // Type in the same turn as returning, before the two-frame scroll restoration.
+  await page.locator('[data-search-return]').evaluate(button=>button.addEventListener('click',()=>{
+    const input=document.getElementById('assistant-input');
+    input.value='只看有附件的呢？';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  },{once:true}));
   await page.locator('[data-search-return]').click();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'assistant-input','Returning must not steal focus from a new question');
   assert.equal(await last().locator('[data-search-source-details]:visible').count(),40);
   async function askInPanel(question){
     await page.locator('#assistant-input').fill(question);

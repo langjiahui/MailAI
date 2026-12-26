@@ -409,12 +409,17 @@ const {chromium} = require('playwright');
     });
     // Switching mailboxes retains the client companion and its outfit.
     const shared = await page.evaluate(()=>api('/api/companion/growth'));
-    await page.evaluate(async()=>{
+    const switched = await page.evaluate(async()=>{
       const config = await api('/api/system/config');
       const other = config.accounts.find(a=>!a.active);
-      await api('/api/system/mail/switch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:other.id})});
+      // Polling can hold the account guard even with pet heartbeats disabled.
+      // Only a pre-handler guard rejection is safe to repeat.
+      const result = await postWithAccountGuardRetry('/api/system/mail/switch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:other.id})});
       await loadSystemConfig();
+      return {target:other.id,account:result.account_id,active:result.config.accounts.find(a=>a.active)?.id};
     });
+    assert.equal(switched.account,switched.target);
+    assert.equal(switched.active,switched.target);
     await page.waitForFunction(stage=>document.body.dataset.petStage === String(stage),shared.stage);
     assert.equal(await page.evaluate(()=>document.body.dataset.petPalette),shared.equipped.palette || 'mint');
     await page.evaluate(()=>window.mailaiPet.open());

@@ -273,13 +273,22 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
      await setReward(reward);
      for(const language of ['zh-CN','en'])for(const theme of ['light','dark']) {
       await page.evaluate(({language,theme})=>{setI18nLanguage(language);applyTheme(theme);},{language,theme});
-      for(const [width,height,scale]of [[1440,1000,1],[1280,900,1.5],[800,650,1],[390,844,1],[390,844,1.35],[360,740,2]]) {
+      const layouts=[[1440,1000,1],[1280,900,1.5],[800,650,1],[390,844,1],[390,844,1.35],[360,740,2]];
+      // A direct desktop-to-phone resize can leave the indicator at its old position for one frame.
+      if(!reward && language==='en' && theme==='light') layouts.push([1440,1000,1],[360,740,2]);
+      for(const [width,height,scale]of layouts) {
        await page.setViewportSize({width,height});
-       await page.evaluate(scale=>{document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale);},scale);
-       const bounds=await dialog.evaluate((d,reward)=>{
+       const bounds=await dialog.evaluate((d,{reward,scale})=>{
+        document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale);
         const body=d.querySelector('.pet-journal-body'),main=d.querySelector('.pet-center-main'),nav=d.querySelector('.pet-tabs');
-        return {palette:(document.documentElement.dataset.rewardTheme||'')===reward,dialog:d.scrollWidth<=d.clientWidth+1,body:body.scrollWidth<=body.clientWidth+1,main:main.scrollWidth<=main.clientWidth+1,bounded:body.scrollHeight<=body.clientHeight+1,nav:nav.getBoundingClientRect().bottom<=body.getBoundingClientRect().bottom+1};
-       },reward);
+        const box=body.getBoundingClientRect();
+        const tabs=[...nav.querySelectorAll('button')].filter(button=>button.offsetWidth);
+        const buttons=tabs.length>0 && tabs.every(button=>{
+         const rect=button.getBoundingClientRect();
+         return rect.left>=box.left-1 && rect.right<=box.right+1;
+        });
+        return {buttons,palette:(document.documentElement.dataset.rewardTheme||'')===reward,dialog:d.scrollWidth<=d.clientWidth+1,body:body.scrollWidth<=body.clientWidth+1,main:main.scrollWidth<=main.clientWidth+1,bounded:body.scrollHeight<=body.clientHeight+1,nav:nav.getBoundingClientRect().bottom<=body.getBoundingClientRect().bottom+1};
+       },{reward,scale});
        assert(Object.values(bounds).every(Boolean),JSON.stringify({language,theme,reward,width,height,scale,bounds}));
        assert.equal(await dialog.locator('[data-pet-wear-collection="star"]').count(),0,'An unowned full-set preview cannot equip items');
        assert(await dialog.locator('[data-pet-collection]').isEnabled(),'The first-piece preview is reachable at every size');

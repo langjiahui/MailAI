@@ -64,17 +64,19 @@ function draftEditingFingerprint() {
 }
 
 function draftHasContent(payload) {
+  // A reply may quote an entire HTML thread. Only parse the body if the
+  // remaining fields cannot establish that the draft has content.
+  if (payload.to_addr || payload.cc_addr || payload.bcc_addr || payload.subject || payload.attachments?.length) return true;
   const content = document.createElement('div');
   content.innerHTML = payload.body_html || '';
   content.querySelectorAll('[data-mailai-signature], [data-mailai-quote], [data-compose-section="quote"]').forEach(node => node.remove());
-  return Boolean(payload.to_addr || payload.cc_addr || payload.bcc_addr || payload.subject || payload.attachments?.length ||
-    content.textContent.replace(/[\s\u200b]/g, '') || content.querySelector('img,table,hr'));
+  return Boolean(content.textContent.replace(/[\s\u200b]/g, '') || content.querySelector('img,table,hr'));
 }
 
-function draftNeedsSave(session = draftSession, payload = draftPayload(), force = false) {
+function draftNeedsSave(session = draftSession, payload = draftPayload(), force = false, fingerprint = null) {
   if (session.canceled) return false;
   if (!session.id && !session.queued && ((!draftHasContent(payload) && !session.sharedFiles?.length) || (!force && draftEditingFingerprint() === session.initialEdit))) return false;
-  const fingerprint = draftFingerprint(payload);
+  fingerprint ??= draftFingerprint(payload);
   return fingerprint !== session.savedFingerprint || Boolean(session.queued && fingerprint !== session.latestQueuedFingerprint);
 }
 
@@ -109,7 +111,7 @@ async function saveCurrentDraft({force = false} = {}) {
   if (session.canceled || session.busy) return;
   const currentPayload = draftPayload();
   const fingerprint = draftFingerprint(currentPayload);
-  if (!draftNeedsSave(session, currentPayload, force) && !session.queued) {
+  if (!draftNeedsSave(session, currentPayload, force, fingerprint) && !session.queued) {
     await session.pending.catch(() => {});
     setDraftStatus(session, session.id ? 'saved' : 'idle');
     return;
@@ -150,15 +152,18 @@ async function saveCurrentDraft({force = false} = {}) {
   return session.pending;
 }
 
-function queueDraftSave() {
+function queueDraftSave({typing = false} = {}) {
   if (draftSession.canceled || draftSession.busy || draftSession.switching) return;
-  if (!draftNeedsSave()) {
+  // Don't serialize the message, signature and quoted thread on each key.
+  // Undo, programmatic edits and every actual save still compare live content.
+  if (!typing && !draftNeedsSave()) {
     clearDraftSaveTimers();
     setDraftStatus(draftSession, draftSession.id ? 'saved' : 'idle');
     return;
   }
   clearTimeout(draftSaveTimer);
-  if (document.getElementById('draft-state').dataset.state !== 'error') setDraftStatus(draftSession, 'pending');
+  const state = document.getElementById('draft-state').dataset.state;
+  if (state !== 'error' && state !== 'pending') setDraftStatus(draftSession, 'pending');
   const save = () => saveCurrentDraft().catch(() => {}); // Persistent retry status, no repeated toast.
   draftSaveTimer = setTimeout(save, 3000);
   if (!draftMaxSaveTimer) draftMaxSaveTimer = setTimeout(save, 15000);
