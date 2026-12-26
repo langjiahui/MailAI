@@ -275,8 +275,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     await fillLabel(resumeLabel);
     await dialog.locator('#mail-import-files').setInputFiles({name:'many.mbox',mimeType:'application/mbox',buffer:many});
     await action.click();
-    await dialog.locator('[data-import-pause]').waitFor({state:'visible'});
-    await dialog.locator('[data-import-pause]').click();
+    // Upload cancellation uses the same button before scanning starts.
+    const pauseScan=dialog.locator('[data-import-pause]').filter({hasText:/^暂停$/});
+    await pauseScan.waitFor({state:'visible'});
+    const pausedResponse=page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname.endsWith('/pause'));
+    await pauseScan.click();
+    assert.equal((await pausedResponse).status(),200);
     await page.waitForFunction(()=>document.querySelector('[data-import-action]').textContent==='继续');
     assert.match(await dialog.locator('[data-import-status]').textContent(),/扫描已暂停/);
     assert.equal(await dialog.locator('[data-import-live]').isVisible(),true);

@@ -19,7 +19,7 @@ const {chromium,webkit} = require('playwright');
           return {
             rail:style('.sidebar').backgroundColor,list:style('.list-pane').backgroundColor,
             footer:style('.list-footer').backgroundColor,corner:style('.sidebar').borderTopRightRadius,
-            top:style('.topbar').backgroundImage,search:style('.global-search').backgroundColor,
+            top:style('.topbar').backgroundImage,header:style('.topbar').backgroundColor,search:style('.global-search').backgroundColor,
             join:document.querySelector('.list-pane').getBoundingClientRect().top-document.querySelector('.topbar').getBoundingClientRect().bottom,
           };
         });
@@ -27,7 +27,9 @@ const {chromium,webkit} = require('playwright');
         assert.equal(surfaces.list,surfaces.footer);
         assert.equal(surfaces.corner,'0px');
         assert.equal(surfaces.join,0);
-        assert.match(surfaces.top,/linear-gradient\(90deg/);
+        // The header and navigation have shared a single surface since v3.4.0.
+        assert.equal(surfaces.top,'none');
+        assert.equal(surfaces.header,surfaces.rail);
         assert.notEqual(surfaces.search,surfaces.rail);
         const searchWidths=[];
         for(const list of [320,405,480]) {
@@ -66,11 +68,14 @@ const {chromium,webkit} = require('playwright');
         await page.waitForTimeout(200);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         assert(await page.locator('.global-search').isVisible());
+        await page.locator('#btn-mobile-more').click();
         assert(await page.locator('#btn-preferences').isVisible());
+        await page.locator('#btn-preferences').click();
+        await page.locator('#system-view').waitFor();
       }
       await page.close();
     }
     assert.deepEqual(errors,[]);
-    console.log('Workspace shell: unified surfaces, toolbar gradient, adaptive search width after pane resizing, desktop font scaling and mobile controls passed for browser/macOS/Windows');
+    console.log('Workspace shell: continuous header and navigation, adaptive search width after pane resizing, desktop font scaling and mobile controls passed for browser/macOS/Windows');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1});

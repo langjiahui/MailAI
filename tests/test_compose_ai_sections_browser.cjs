@@ -16,6 +16,27 @@ const assert = require('node:assert/strict');
     await page.evaluate(() => openCompose());
     const expand = page.locator('[data-productivity-action="expand"]');
     const sidecar = page.locator('#compose-ai-panel');
+    const label = page.locator('#btn-compose-ai .compose-ai-label');
+    assert.equal(await label.innerText(),'小邮帮写');
+    assert(await label.evaluate(n=>n.offsetWidth>0&&getComputedStyle(n).opacity==='1'),'The writing action is visible without hover');
+    await page.evaluate(()=>{
+      setI18nLanguage('en');
+      document.body.style.zoom='1.25';document.documentElement.style.setProperty('--fz','1.25');
+    });
+    for(const [width,height] of [[390,780],[320,630]]){
+      await page.setViewportSize({width,height});
+      assert.equal(await label.innerText(),'Write with XiaoYou');
+      assert(await label.evaluate(n=>{
+        const bounds=selector=>document.querySelector(selector).getBoundingClientRect();
+        const button=bounds('#btn-compose-ai'),subject=bounds('#compose-subject'),cc=bounds('.compose-extra-recipients>summary');
+        return button.left>=cc.right&&subject.width>120&&subject.top>=button.bottom-1&&
+          n.closest('button').contains(document.elementFromPoint(button.left+button.width/2,button.top+button.height/2));
+      }),'A long writing label must not obscure the subject or Cc controls at '+width);
+    }
+    await page.setViewportSize({width:1280,height:720});
+    await page.evaluate(()=>{
+      document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');setI18nLanguage('zh-CN');
+    });
     await expand.click();
     await page.locator('#btn-compose-ai').click();
     assert(await sidecar.locator('.compose-ai-expanded-title').isVisible());
@@ -67,6 +88,8 @@ const assert = require('node:assert/strict');
         marker: getComputedStyle(label.querySelector('span'), '::before').content})));
     assert.ok(emptyContext.length > 0);
     assert.ok(emptyContext.every(item => item.native === 'none' && item.marker === 'none'));
+    assert(!await sidecar.locator('.compose-ai-context-block').isVisible(),'Blank drafts should not display unavailable references');
+    assert(!await sidecar.locator('[data-work="review"]').isVisible(),'Only replies can be checked against an original message');
     const requests = [];
     await page.route('**/api/mail/compose/assist-stream', route => route.fulfill({status:404, body:'{}'}));
     await page.route('**/api/mail/compose/assist', route => {
@@ -89,6 +112,8 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('[data-ai-fill=subject]').isVisible(), true);
     await page.locator('[data-ai-fill=subject]').click();
     assert.equal(await page.locator('#compose-subject').inputValue(), '项目材料');
+    assert.equal(await sidecar.locator('.compose-ai-context-options label:visible').count(),1);
+    assert(await sidecar.locator('.compose-ai-context-options input[value=subject]').isChecked());
     assert.equal((await page.locator('#compose-message').innerText()).trim(), '');
     assert.equal((await page.locator('#compose-signature-content').innerText()).trim(), '');
     await page.locator('#btn-ai-replace').click();

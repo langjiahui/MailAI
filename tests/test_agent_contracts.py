@@ -13,6 +13,7 @@ from app import (
     assistant_actions,
     assistant_harness as harness,
     assistant_context,
+    assistant_runs,
     companion_growth,
     db,
     triage_rules,
@@ -86,7 +87,7 @@ def check_instruction(temp, a, b):
     other = skills.install(secondary, skills.inspect_package(secondary)["digest"], "")
     ref = dict(name=name, digest=doc["digest"])
     question = "哪些设备的服务在下月到期？请同时整理明细"
-    request = AssistantRequest(question=question)
+    request = AssistantRequest(question=question, run_id=uuid.uuid4().hex)
     report = dict(
         title="到期核对",
         headers=["合同", "金额"],
@@ -119,6 +120,8 @@ def check_instruction(temp, a, b):
     assert "来源未核实" in message["content"] and len(message["tool_steps"]) == 4
     assert message["artifacts"][0]["rows"] == [["甲", "=1+1", f"{a}, {b}"]]
     mid = message["id"]
+    assert events[-1]["message_id"] == mid
+    assert next(r for r in assistant_runs.listing() if r["key"] == request.run_id)["message_id"] == mid
 
     def export(fmt):
         return io.BytesIO(download_report(mid, fmt).body)
@@ -348,9 +351,13 @@ def main():
             ("propose_mail_actions", dict(email_ids=ids, action="archive_batch")),
             ("propose_triage_rule", dict(name="报价", subject_contains="报价", mark_read=True)),
         )
+        request = AssistantRequest(question="帮我起草催交邮件并整理这两封周报", run_id="review-transaction")
         with patch.object(client, "chat_completion", side_effect=[plan, model_turn({"content": "确认"})]):
-            events = asyncio.run(collect(AssistantRequest(question="帮我起草催交邮件并整理这两封周报")))
+            events = asyncio.run(collect(request))
         batch, archive, rule = [x["artifact"] for x in events if x["type"] == "artifact"]
+
+        def review_state():
+            return next(r for r in assistant_runs.listing() if r["key"] == request.run_id)["state"]
 
         def confirm(item, chosen):
             return assistant.api_assistant_confirm(
@@ -371,12 +378,16 @@ def main():
             else:
                 raise AssertionError("expired proposal")
         assert confirm(batch, [b, other])["count"] == 2
+        assert review_state() == "review"
         assert {r["title"] for r in db.list_todos() if r["email_id"] != a} == {"报价2", "报价3"}
         assert confirm(archive, [a])["count"] == 1
         db.sync_mail_flags(a, is_read=False, is_starred=False)
         assert db.get_email(a)["is_read"] and not db.get_email(b)["is_read"]
         assert confirm(rule, []) == confirm(rule, [])
         assert len(triage_rules.list_rules()) == 1
+        assert review_state() == "done"
+        with patch.object(assistant_runs, "_runs", {}):
+            assert review_state() == "done"
         history = db.get_assistant_messages(next(e["conversation_id"] for e in events if e["type"] == "meta"))
         assert history[-1]["artifacts"][0]["receipt"]["email_ids"] == [b, other]
     print("PASS harness scope, evidence, privacy, tool protocol, transactional confirmations and receipts")

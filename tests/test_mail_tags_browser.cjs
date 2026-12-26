@@ -52,6 +52,8 @@ const {chromium,webkit}=require('playwright');
     }
     await form.locator('[name=name]').fill('客户');await form.locator('[type=submit]').click();
     await dialog.locator('[data-edit-tag]').nth(1).waitFor();
+    assert.equal(await form.evaluate(node=>!node.closest('[inert]') && !node.elements.name.disabled),true,
+      'The next label form must be usable as soon as the new label appears');
     // A rejected mutation keeps the form intact and supports an explicit retry.
     await page.route('**/api/mail/tags',async route=>{if(route.request().method()==='POST'){await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'模拟保存失败'})});}else await route.continue();});
     await form.locator('[name=name]').fill('失败重试');await form.locator('[type=submit]').click();

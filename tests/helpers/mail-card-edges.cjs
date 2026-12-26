@@ -9,11 +9,17 @@ async function auditMailCardEdges(page) {
    await page.setViewportSize({width,height:1000});
    await page.evaluate(({language,mode,reward,scale,avatars,density})=>{setI18nLanguage(language);applyTheme(mode);reward?document.documentElement.dataset.rewardTheme=reward:delete document.documentElement.dataset.rewardTheme;document.body.dataset.mailListAvatars=avatars;document.body.dataset.density=density;document.body.style.zoom=String(scale);document.documentElement.style.setProperty('--fz',scale);},{language,mode,reward,scale,avatars,density});
    const issues=await page.locator('#email-list').evaluate(list=>{
-    const problems=[],host=document.createElement('div'),search=currentFilter.search,placeholder=mailaiText('（无主题）');
+    const problems=[],host=document.createElement('div'),search=currentFilter.search,placeholder=mailaiText('（无主题）'),wasUnified=unifiedMailbox;
     const cases=[];
     for(const kind of ['received','sent','draft'])for(const subject of ['',null,undefined,' \t\n\u3000'])cases.push({kind,subject,summary:'Preview starts here',snippet:''});
     cases.push({kind:'sent',subject:'A long subject '.repeat(30),summary:'Preview starts here'}, {kind:'received',subject:'<img src=x onerror=alert(1)>',summary:'Preview starts here'}, {kind:'draft',subject:'',summary:' \n ',snippet:'Fallback snippet'}, {kind:'received',subject:'',summary:null,snippet:'Fallback snippet'}, {kind:'sent',subject:'',summary:'',snippet:''}, {kind:'received',subject:'',summary:'',search_match:{field:'body_text',text:'A needle in the message',highlight:'needle'}});
+    cases.push(
+      {kind:'received',subject:'Ordinary',summary:'Summary',priority:'中',category:'项目工作',_account_user:'team@example.test',score:0,verdict:'clean',is_read:true,attachments:[]},
+      {kind:'received',subject:'Important',counterpart_name:'Alexandra '.repeat(9),summary:'Summary',priority:'高',_account_user:'work@another.example.test',score:90,verdict:'phishing',is_favorite:true,is_starred:true,attachments:[{}]},
+      {kind:'sent',subject:'Queued '.repeat(30),summary:'Summary',status:'queued',_outbox:true,outbox_token:'synthetic',scheduled:true,due_at:'2030-01-10T09:00:00'}
+    );
     try {
+     unifiedMailbox=true;
      list.prepend(host);
      for(const [index,item]of cases.entries()){
       currentFilter.search=item.search_match?'needle':'';
@@ -25,10 +31,28 @@ async function auditMailCardEdges(page) {
       if(a.width>0&&(a.right>t.left-1||p.height>0&&p.top<a.bottom-1))problems.push({index,reason:'avatar overlap',avatar:a.toJSON(),title:t.toJSON(),preview:p.toJSON()});
       const tags=row.querySelector('.email-tags').getBoundingClientRect();if(a.width>0&&tags.height>0&&tags.top<a.bottom-1)problems.push({index,reason:'tags overlap avatar'});
       if(t.right>bounds.right+1||row.scrollWidth>row.clientWidth+1)problems.push({index,reason:'row overflow'});
+      if(p.height>0&&Math.abs(p.left-t.left)>1)problems.push({index,reason:'preview misaligned'});
+      if(item._account_user){
+       const account=row.querySelector('.email-sender .mail-account-tag');
+       if(!account?.getClientRects().length||!account.title.includes(item._account_user)||account.textContent!==(item.is_starred?item._account_user:'team'))problems.push({index,reason:'account identity'});
+       if(row.querySelector('.sender-name').getBoundingClientRect().width<16)problems.push({index,reason:'sender squeezed out'});
+      }
+      if(item.subject==='Ordinary'){
+       if(tags.height>0||row.querySelector('.email-meta .mail-priority')||!title.title.includes(mailCategoryLabel(item.category))||!title.title.includes(mailPriorityLabel(item.priority)))problems.push({index,reason:'ordinary metadata'});
+      }
+      if(item.is_starred){
+       for(const selector of ['.mail-state-bookmark','.mail-state-star','.risk-badge.danger','.email-meta .mail-priority','.mail-list-attachment','.email-date']){
+        const node=row.querySelector(selector),rect=node?.getBoundingClientRect();
+        if(!rect?.width||rect.right>bounds.right+1||rect.left<bounds.left-1||rect.bottom>t.top+1)problems.push({index,reason:selector+' clipped or hidden'});
+       }
+       const labels=[...row.querySelectorAll('.mail-state-icons [role="img"]')].map(n=>n.getAttribute('aria-label'));
+       if(new Set(labels.filter(Boolean)).size!==2)problems.push({index,reason:'ambiguous state icons'});
+      }
+      if(item._outbox&&!row.querySelector('.sent-inline-undo')?.getClientRects().length)problems.push({index,reason:'missing undo'});
       const expected=(String(item.summary??'').trim()||String(item.snippet??'').trim()).slice(0,120);
       if(item.search_match?!preview.textContent.includes('needle')||!preview.querySelector('mark'):preview.textContent!==expected)problems.push({index,reason:'missing preview fallback or search highlight'});
      }
-    }finally{currentFilter.search=search;host.remove();}
+    }finally{currentFilter.search=search;unifiedMailbox=wasUnified;host.remove();}
     return problems;
    });
    assert.deepEqual(issues,[],JSON.stringify({language,mode,reward,width,scale,avatars,density}));checked++;

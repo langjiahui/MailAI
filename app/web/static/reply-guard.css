@@ -1,0 +1,42 @@
+/* Reply-all verification stays with the editable address fields. */
+#compose-reply-check:not([hidden]) {
+  display:flex; flex:none; align-items:center; flex-wrap:wrap;
+  width:100%; box-sizing:border-box; min-width:0; gap:4px 10px; padding:4px 24px 8px;
+  color:var(--desk-ink); font-size:13px; line-height:1.55;
+  overflow-wrap:anywhere;
+}
+#reply-check-status { min-width:0; }
+#compose-reply-check:not([data-state="checking"]) #reply-check-status { font-weight:600; }
+#compose-reply-check details { min-width:0; width:100%; max-height:calc(22dvh / var(--fz,1)); overflow:auto; }
+#compose-reply-check details>div { user-select:text; }
+/* Make all address fields available together during explicit review. */
+.compose-card:has(#compose-reply-check[data-state="manual"]) .compose-fields {
+  flex:none; max-height:calc(52dvh / var(--fz,1));
+}
+#compose-modal .productivity-recipient-list button {
+  min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+}
+#compose-reply-check :is(button,summary) {
+  cursor:pointer; min-width:44px; max-width:100%; padding:6px 9px;
+  border-radius:7px; color:var(--desk-accent); font:inherit; font-weight:600;
+  white-space:normal; background:transparent;
+}
+#compose-reply-check button { border:1px solid var(--desk-line); }
+#compose-reply-check summary { width:fit-content; }
+#compose-reply-check :is(button,summary):is(:focus-visible,:hover) {
+  background:var(--desk-hover); outline:2px solid var(--desk-accent); outline-offset:1px;
+}
+@media (pointer:coarse), (max-width:760px) {
+  #compose-reply-check :is(button,summary) {
+    min-width:max(44px,calc(44px / var(--fz,1))); min-height:max(44px,calc(44px / var(--fz,1)));
+  }
+}
+@media (max-width:760px) {
+  #compose-reply-check:not([hidden]) { padding:2px 12px 6px; }
+}
+@media (max-width:520px) {
+  #compose-reply-check:not([hidden]) {
+    display:grid; grid-template-columns:auto minmax(0,1fr); justify-items:start;
+  }
+  #reply-check-status, #compose-reply-check :is([data-reply-check="confirm"],details) { grid-column:1/-1; }
+}

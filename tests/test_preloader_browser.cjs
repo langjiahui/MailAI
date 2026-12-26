@@ -86,12 +86,30 @@ const {chromium, webkit} = require('playwright');
     await page.waitForTimeout(700);
     await page.screenshot({path:path.resolve(__dirname,'../build/preloader-welcome.png')});
     await page.waitForTimeout(1200);
-    const poses = [];
-    for (let i=0;i<3;i++) {
-      poses.push(await mascot.locator('.companion-torso').evaluate(el=>getComputedStyle(el).transform));
-      await page.waitForTimeout(90);
-    }
+    // The one-shot shift can finish while the screenshot is being encoded.
+    // Inspect its real CSS timeline in one task, including the held end pose.
+    const poses = await mascot.locator('.companion-torso').evaluate(el => {
+      const shift = el.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === 'startup-ready');
+      if (!shift) throw new Error('The greeting must transition to startup-ready');
+      const {duration, iterations} = shift.effect.getTiming();
+      const {currentTime, playState} = shift;
+      if (!Number.isFinite(duration) || duration <= 0 || iterations !== 1 ||
+          !['running', 'finished'].includes(playState) || shift.playbackRate <= 0)
+        throw new Error('The weight shift must play forward exactly once');
+      shift.pause();
+      try {
+        return [0, .2, 1].map(progress => {
+          shift.currentTime = progress * duration;
+          return getComputedStyle(el).transform;
+        });
+      } finally {
+        shift.currentTime = currentTime;
+        if (playState === 'finished') shift.finish();
+        else shift.play();
+      }
+    });
     assert(new Set(poses).size>1, 'the wave should flow into a single weight shift');
+    await page.waitForTimeout(270); // Preserve the original settling period before the turn checks.
     assert(await mascot.evaluate(svg=>['left','right'].every(side=>!svg.querySelector('.companion-foot-'+side).getAnimations().length)),
       'Feet stay planted instead of walking in place');
     // A turn must never squeeze the new round body or detach its holding wing.
@@ -328,6 +346,31 @@ const {chromium, webkit} = require('playwright');
     // Measure cleanup against the actual handoff duration including the wind-up.
     await preloader.waitFor({state:'detached',timeout:1400});
     assert.equal(await preloader.count(), 0, 'handoff should remove its overlay and animation effects');
+
+    // Hold the welcome pose so a successful click cannot be due to the animation ending.
+    await page.reload();
+    for (const file of ['i18n.js','i18n-catalog.js','i18n-runtime.js','companion.js','brand.js']) {
+      await page.addScriptTag({path:path.join(root,file)});
+    }
+    await page.addScriptTag({content:hidePreloaderSource});
+    await page.waitForFunction(()=>parseFloat(document.getElementById('app-preloader').style.getPropertyValue('--startup-reading-left'))>0);
+    await page.evaluate(()=>{
+      const button=document.createElement('button');
+      button.className='email-item';
+      button.textContent='Open message';
+      window.openCount=0;
+      button.addEventListener('click',()=>window.openCount++);
+      document.getElementById('email-list').replaceChildren(button);
+      document.getElementById('app-preloader').dataset.introUntil=String(performance.now()+5000);
+      hideAppPreloader();
+    });
+    await page.waitForFunction(()=>document.querySelector('#app-preloader.workspace-ready') &&
+      Number(getComputedStyle(document.querySelector('.layout')).opacity)>.9);
+    assert.equal(await preloader.getAttribute('data-handoff'),'welcome');
+    assert.equal(await preloader.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+    await page.locator('#email-list .email-item').click({timeout:1200});
+    assert.equal(await page.evaluate(()=>window.openCount),1,'the very first click must activate the message once');
+    assert.equal(await preloader.count(),0,'opening the message releases the reader immediately');
 
     await page.reload();
     for (const file of ['i18n.js','i18n-catalog.js','i18n-runtime.js']) await page.addScriptTag({path:path.join(root,file)});

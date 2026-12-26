@@ -110,9 +110,9 @@ const {chromium,webkit}=require('playwright');
    assert(await page.locator('#assistant-jump-latest').evaluate(button=>{const b=button.getBoundingClientRect(),p=document.getElementById('assistant-panel').getBoundingClientRect();return b.left>=p.left&&b.right<=p.right&&b.bottom<=p.bottom;}));
    await page.screenshot({path:`build/assistant-feedback-${process.env.MAILAI_BROWSER||'chromium'}-${width}.png`});
   }
-  await page.locator('[data-secretary-view=briefing]').click();
+  await page.locator('#assistant-overflow').click();await page.locator('[data-secretary-view=briefing]').click();
   assert.equal(await page.locator('#assistant-jump-latest').isVisible(),false);
-  await page.locator('[data-secretary-view=chat]').click();
+  await page.locator('#assistant-overflow').click();await page.locator('[data-secretary-view=chat]').click();
   await page.evaluate(()=>{resetAssistantConversation();askAssistant('继续核对');});
   await page.locator('#assistant-stop').waitFor();
   await page.evaluate(()=>fixtureAssistantStream.emit({type:'delta',content:'这部分已完成核对。'}));

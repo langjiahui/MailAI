@@ -4,6 +4,7 @@ const {revealItem,selectTab}=require('./helpers/companion-ui.cjs');
 const {partition}=require('./helpers/ci-shard.cjs');
 const {openStageFitting}=require('./helpers/companion-backpack.cjs');
 const {auditSpaceThemes}=require('./helpers/companion-themes.cjs');
+const {withRewardThemes}=require('./helpers/reward-themes.cjs');
 const {spawn}=require('node:child_process');
 const {once}=require('node:events');
 const {chromium,webkit}=require('playwright');
@@ -267,24 +268,29 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    await stage.locator('[data-pet-set-compare]').click();
    assert.equal(await stage.locator('[data-pet-set-compare]').getAttribute('aria-pressed'),'true');
    await stage.locator('[data-pet-set-compare]').click();
-   for(const language of ['zh-CN','en'])for(const theme of ['light','dark'])for(const reward of ['','theme_monochrome','theme_baowu']) {
-    await page.evaluate(({language,theme,reward})=>{setI18nLanguage(language);document.documentElement.dataset.theme=theme;if(reward)document.documentElement.dataset.rewardTheme=reward;else delete document.documentElement.dataset.rewardTheme;},{language,theme,reward});
-    for(const [width,height,scale]of [[1440,1000,1],[1280,900,1.5],[800,650,1],[390,844,1],[390,844,1.35],[360,740,2]]) {
-     await page.setViewportSize({width,height});
-     await page.evaluate(scale=>{document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale);},scale);
-     const bounds=await dialog.evaluate(d=>{
-      const body=d.querySelector('.pet-journal-body'),main=d.querySelector('.pet-center-main'),nav=d.querySelector('.pet-tabs');
-      return {dialog:d.scrollWidth<=d.clientWidth+1,body:body.scrollWidth<=body.clientWidth+1,main:main.scrollWidth<=main.clientWidth+1,bounded:body.scrollHeight<=body.clientHeight+1,nav:nav.getBoundingClientRect().bottom<=body.getBoundingClientRect().bottom+1};
-     });
-     assert(Object.values(bounds).every(Boolean),JSON.stringify({language,theme,reward,width,height,scale,bounds}));
-     assert.equal(await dialog.locator('[data-pet-wear-collection="star"]').count(),0,'An unowned full-set preview cannot equip items');
-     assert(await dialog.locator('[data-pet-collection]').isEnabled(),'The first-piece preview is reachable at every size');
+   await withRewardThemes(page,async setReward=>{
+    for(const reward of ['','theme_monochrome','theme_baowu']) {
+     await setReward(reward);
+     for(const language of ['zh-CN','en'])for(const theme of ['light','dark']) {
+      await page.evaluate(({language,theme})=>{setI18nLanguage(language);applyTheme(theme);},{language,theme});
+      for(const [width,height,scale]of [[1440,1000,1],[1280,900,1.5],[800,650,1],[390,844,1],[390,844,1.35],[360,740,2]]) {
+       await page.setViewportSize({width,height});
+       await page.evaluate(scale=>{document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale);},scale);
+       const bounds=await dialog.evaluate((d,reward)=>{
+        const body=d.querySelector('.pet-journal-body'),main=d.querySelector('.pet-center-main'),nav=d.querySelector('.pet-tabs');
+        return {palette:(document.documentElement.dataset.rewardTheme||'')===reward,dialog:d.scrollWidth<=d.clientWidth+1,body:body.scrollWidth<=body.clientWidth+1,main:main.scrollWidth<=main.clientWidth+1,bounded:body.scrollHeight<=body.clientHeight+1,nav:nav.getBoundingClientRect().bottom<=body.getBoundingClientRect().bottom+1};
+       },reward);
+       assert(Object.values(bounds).every(Boolean),JSON.stringify({language,theme,reward,width,height,scale,bounds}));
+       assert.equal(await dialog.locator('[data-pet-wear-collection="star"]').count(),0,'An unowned full-set preview cannot equip items');
+       assert(await dialog.locator('[data-pet-collection]').isEnabled(),'The first-piece preview is reachable at every size');
+      }
+     }
     }
-   }
+   });
    await page.evaluate(()=>{document.documentElement.style.setProperty('--fz','1');document.body.style.zoom='1';setI18nLanguage('zh-CN');});
    await page.setViewportSize({width:1280,height:1000});
    assert.deepEqual(await page.evaluate(()=>api('/api/companion/growth')),before,'Layout and full-set previews never mutate progress');
-   await auditSpaceThemes(page,dialog);
+   await withRewardThemes(page,setReward=>auditSpaceThemes(page,dialog,setReward));
    // Drain live profile reads before the synthetic legacy-equipment matrix; a
    // late real response must not overwrite the mocked cross-slot outfit.
    await page.evaluate(()=>mailaiEnergy.reschedule('companion-growth',3600000));

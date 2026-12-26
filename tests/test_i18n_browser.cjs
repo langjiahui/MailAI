@@ -96,6 +96,10 @@ const han=/[\u3400-\u9fff]/;
     assert.equal(await page.evaluate(()=>currentFilter.priority),'高','Translated filter labels must keep the backend enum value');
     await page.locator('#btn-reset-filter').click();
     await page.locator('[data-account-action="local_archive"]').first().click();
+    // The old inbox stays visible while the archive loads. Its message text
+    // is user content, not part of the translated archive empty state.
+    await page.waitForFunction(() => currentFilter.status === 'local_archive' &&
+      document.querySelector('.list-pane:not([aria-busy="true"])'));
     await audit('#email-list');await audit('.mail-filter-group');
     assert.equal(await page.locator('#list-title').textContent(), 'Local archive', 'Dynamic mailbox title must not revert to its static startup label');
     await page.evaluate(()=>setI18nLanguage('zh-CN'));await page.waitForTimeout(80);

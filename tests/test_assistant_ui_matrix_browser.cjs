@@ -13,6 +13,9 @@ async function run(engine){
    openAssistant();
    resetAssistantConversation();
    appendAssistantMessage('assistant','合成摘要',[...document.querySelectorAll('.email-item[data-id]')].slice(0,2).map(row=>({id:Number(row.dataset.id),subject:'合同'})));
+   const draft='### 周五前确认两件事\n\n1. 下周二上午 10 点是拟定时间，需要核对现场排班。\n2. 确认当天由谁负责验收。\n\n### 建议回复\n\n同事，你好！\n\n我会核对下周二上午的现场排班，并在周五前回复交付时间和验收人。如需改期，我会附上可选时段。';
+   const reply=appendAssistantMessage('assistant',draft,[{id:selectedEmailDetail.id,subject:selectedEmailDetail.subject}]);
+   decorateAssistantBotTurn(reply,draft); // Restoring history re-runs the turn decoration.
    const node=document.createElement('div');node.className='assistant-message bot';node.innerHTML='<div class="assistant-bubble"></div>';document.getElementById('assistant-messages').append(node);
    mailaiAssistantSearch.restore(node,{id:'ui-release-audit',conversation_id:assistantConversationId,status:'complete',account_user:'audit@example.test',conditions:[{field:'sender',value:'合成同事'}],keywords:['合同'],actions:[]},[{id:9001,subject:'合成采购合同及交付安排 / Synthetic contract and delivery schedule '.repeat(4),from_name:'合成同事',from_addr:'client@example.test',date:'2026-10-17T12:30:00',preview:'合成邮件片段：请核对采购合同和项目交付日期。'.repeat(5)}]);
   });
@@ -36,12 +39,26 @@ async function run(engine){
    assert.deepEqual(failures,[],JSON.stringify({context,failures}));
   }
   const card=p.locator('[data-search-run-id=ui-release-audit] .assistant-search-candidate');
+  const reply=p.locator('.assistant-message.bot:has(.assistant-reply-sheet)');
   for(const language of ['zh-CN','en'])for(const theme of ['','theme_monochrome','theme_baowu'])for(const mode of ['light','dark'])for(const [width,height,zoom]of [[1440,1000,1],[900,640,1.25],[390,800,1.2]]){
    const context={surface:'candidate',language,theme,mode,width,height,zoom};await frame(language,theme,mode,width,height,zoom);
    const link=p.locator('.turn-sources');
    assert.match(await link.innerText(),language==='en'?/View source mail in list.*2/:/在列表中查看来源邮件.*2/);
    assert(await link.evaluate(n=>n.clientWidth>0 && n.scrollWidth<=n.clientWidth+1),JSON.stringify(context));
    await contrast(p.locator('#assistant-messages'),'.turn-sources',context);
+   const evidence=reply.locator('.assistant-sources summary');
+   assert.equal(await evidence.innerText(),language==='en'?'View source · 1 email':'查看依据 · 1 封邮件');
+   assert.equal(await reply.locator('[data-draft-open-compose]').innerText(),language==='en'?'Use in reply draft':'填入回复草稿');
+   assert.deepEqual(await reply.locator('.assistant-turn-footer button:visible span').allInnerTexts(),
+    language==='en'?['Copy full reply','Save to Outcomes','Regenerate']:['复制全文','存入成果','重新生成']);
+   assert(await reply.evaluate(n=>{
+    const sheet=n.querySelector('.assistant-reply-sheet');
+    const labels=n.querySelectorAll('.assistant-turn-footer button:not([data-turn-task],.digest-link) span');
+    return sheet.previousElementSibling.matches('details.assistant-sources')&&getComputedStyle(sheet).boxShadow==='none'
+     &&[...labels].every(label=>label.offsetWidth>10&&label.offsetHeight>5)
+     &&[n,...n.querySelectorAll('section,summary,header,footer,.assistant-turn-footer,button')].every(el=>el.scrollWidth<=el.clientWidth+1);
+   }),JSON.stringify({...context,surface:'reply'}));
+   await contrast(reply,'li,summary,.assistant-reply-sheet-meta,.assistant-reply-sheet-actions button,.assistant-turn-btn span',context);
    const toggle=card.locator('[data-search-source-details]');if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
    assert(await card.evaluate(n=>[n,...n.querySelectorAll('button,dl,dd,p')].every(x=>x.scrollWidth<=x.clientWidth+1)),JSON.stringify(context));
    await contrast(card,'b,small,dt,dd,p strong,.assistant-search-open-mail',context);
@@ -50,6 +67,30 @@ async function run(engine){
    assert(await p.locator('#assistant-jump-latest').evaluate(n=>{if(n.hidden)return true;const r=n.getBoundingClientRect(),a=n.parentElement.getBoundingClientRect();return r.top>=a.top-1&&r.bottom<=a.bottom+1;}),'Jump control fits its own space: '+JSON.stringify(context));
    checked++;
   }
+  await frame('zh-CN','','light',1440,1000,1);
+  const summary=reply.locator('.assistant-sources summary');
+  await summary.press('Enter');await reply.locator('.assistant-source-list [data-email-id]').waitFor();
+  await summary.press('Space');assert.equal(await reply.locator('.assistant-sources[open]').count(),0);
+  assert(await reply.evaluate(async n=>{
+   const original=selectedEmailDetail,compose=openCompose;
+   const clipboard=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+   let seed,copied;
+   try{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{copied=text;}}});
+    n.querySelector('[data-draft-copy]').click();
+    if(!copied.startsWith('同事，你好！')||copied.includes('查看依据'))return false;
+    n.querySelector('[data-turn-copy]').click();
+    if(copied!==n.dataset.rawAnswer)return false;
+    selectedEmailDetail={id:99999,from_addr:'other@example.test'};
+    openCompose=data=>{seed=data;};
+    n.querySelector('[data-draft-open-compose]').click();
+    return seed.mode==='reply'&&seed.assistant_review&&seed.reply_to_email_id===original.id
+     &&seed.to_addr===(original.reply_to||original.from_addr)&&seed.message_html.startsWith('同事，你好！');
+   }finally{
+    selectedEmailDetail=original;openCompose=compose;
+    if(clipboard)Object.defineProperty(navigator,'clipboard',clipboard);else delete navigator.clipboard;
+   }
+  }),'Copying and inserting must keep draft, whole answer, and original recipient distinct');
   await p.evaluate(()=>closeAssistant());await p.locator('#assistant-panel').waitFor({state:'hidden'});
   for(const language of ['zh-CN','en']){
    await frame(language,'','light',1440,1000,1);await p.evaluate(()=>mailaiProductivity.palette());const palette=p.locator('#productivity-dialog');await palette.waitFor();
@@ -67,7 +108,7 @@ async function run(engine){
   assert(await p.locator('#global-search').evaluate(n=>n===document.activeElement&&n.getClientRects().length>0),'Compact search must retain a visible editing field');
   // Check actual hit targets. scrollWidth alone missed the title/toolbar collision.
   await p.evaluate(()=>openAssistant());
-  await p.locator('#assistant-outcomes').click();
+  await p.locator('#assistant-overflow').click();await p.locator('#assistant-outcomes').click();
   for(const language of ['zh-CN','en'])for(const [width,height] of [[1440,960],[900,640],[390,800]]){
    await p.setViewportSize({width,height});
    await p.evaluate(language=>setI18nLanguage(language),language);
@@ -77,8 +118,12 @@ async function run(engine){
      select.value=String(z);select.onchange();updateAssistantPlacement();
     },zoom);
     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
+    await p.locator('#assistant-overflow').click();
     const issues=await p.evaluate(()=>{
      const root=document.documentElement,issues=[];
+     const menu=document.getElementById('assistant-overflow-list');
+     const bounds=menu.getBoundingClientRect();
+     if(menu.hidden||bounds.left<0||bounds.top<0||bounds.right>innerWidth+1||bounds.bottom>innerHeight+1)issues.push(['menu bounds',bounds]);
      for(const mode of ['light','dark'])for(const theme of ['','theme_monochrome','theme_baowu']){
       root.dataset.theme=mode;
       if(theme)root.dataset.rewardTheme=theme;else delete root.dataset.rewardTheme;
@@ -91,21 +136,55 @@ async function run(engine){
        const r=b.getBoundingClientRect();
        if(!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))issues.push([theme,mode,b.id]);
       }
-      for(const tab of document.querySelectorAll('.secretary-tabs button')){
+      for(const tab of menu.querySelectorAll('button')){
        if(tab.scrollWidth>tab.clientWidth+2)issues.push([theme,mode,tab.textContent]);
       }
      }
      return issues;
     });
+    await p.keyboard.press('Escape');
     assert.deepEqual(issues,[],JSON.stringify({language,width,zoom,issues}));
    }
   }
   await p.locator('#assistant-overflow').click();
-  assert.equal(await p.locator('#assistant-overflow-list button').count(),4);
+  assert.equal(await p.locator('#assistant-overflow-list [data-command]').count(),4);
+  assert.equal(await p.locator('#assistant-overflow-list [data-secretary-view]').count(),5);
+  assert(await p.locator('#assistant-recovery').isVisible());
+  await p.keyboard.press('End');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.command),'assistant-float');
+  await p.keyboard.press('Home');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.secretaryView),'chat');
   await p.keyboard.press('Escape');
   assert(await p.locator('#assistant-overflow-list').isHidden());
   assert(await p.locator('#assistant-overflow').evaluate(el=>el===document.activeElement));
   await p.evaluate(()=>{const f=document.getElementById('font-size');f.value='1';f.onchange();setI18nLanguage('zh-CN');applyTheme('light');delete document.documentElement.dataset.rewardTheme;});
+  await p.setViewportSize({width:1440,height:900});
+  const more=p.locator('#assistant-overflow'),menu=p.locator('#assistant-overflow-list');
+  await more.click();
+  assert(await more.evaluate(n=>n.offsetWidth>=32&&n.offsetHeight>=32&&n.querySelector('svg').getBoundingClientRect().width<=20));
+  assert(await menu.evaluate(n=>n.offsetHeight<=340&&n.scrollHeight<=n.clientHeight+1&&!n.getAnimations().length),'Compact desktop menu with reduced motion');
+  await p.keyboard.press('Escape');
+  assert(await menu.evaluate(n=>n.hidden&&!n.inert));
+  await p.mouse.move(1,1);
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  await more.hover();
+  assert(await more.evaluate(n=>{
+   const dots=[...n.querySelectorAll('circle')].map(dot=>getComputedStyle(dot));
+   return dots.length===3&&dots.every(dot=>dot.animationName!=='none')&&new Set(dots.map(dot=>dot.animationDelay)).size===3;
+  }),'Each dot should move once in sequence');
+  await more.click();
+  await menu.evaluate(n=>Promise.allSettled(n.getAnimations().map(a=>a.finished)));
+  assert(await more.evaluate(n=>{
+   n.click();
+   const box=document.getElementById(n.getAttribute('aria-controls'));
+   const fading=box.inert&&box.getAnimations().some(a=>a.transitionProperty==='opacity');
+   n.click();
+   return fading&&!box.inert&&n.getAttribute('aria-expanded')==='true';
+  }),'Reopening during a fade should cancel dismissal');
+  await menu.evaluate(n=>Promise.allSettled(n.getAnimations().map(a=>a.finished)));
+  assert(await menu.isVisible());
+  await p.keyboard.press('Escape');await menu.waitFor({state:'hidden'});
+  assert(await more.evaluate(n=>n===document.activeElement&&n.getAttribute('aria-expanded')==='false'));
   assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: ${checked} candidate/command layouts, 6 palettes, 2 languages, compact/zoom, 4.5:1 text contrast, action reachability and compact search`);
  }finally{await browser.close();}
 }

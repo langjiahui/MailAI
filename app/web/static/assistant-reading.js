@@ -109,49 +109,59 @@ window.mailaiReading=(()=>{
       head.className='assistant-reply-sheet-head';
       const title=document.createElement('span');
       title.className='assistant-reply-sheet-title';
-      title.textContent=labelText;
-      const recipient=selectedEmailDetail?.from_name||selectedEmailDetail?.from_addr||'';
+      if(!labelText)title.dataset.i18n='harnessUx.replyDraft';
+      title.textContent=labelText||mailaiText('回复草稿');
+      // Keep the displayed recipient and reply headers together if another email opens.
+      const account=owner(),selected=selectedEmailDetail;
+      const contextId=window.assistantMail?.id();
+      const ids=turnSourceIds(body.closest('.assistant-message'));
+      const matches=selected&&(!selectedEmailAccountId||selectedEmailAccountId===account)
+        &&(contextId?contextId===Number(selected.id):!ids.length||ids.includes(Number(selected.id)));
+      const recipient=matches&&(selected.from_name||selected.from_addr);
+      const reply=matches?{
+        to_addr:selected.reply_to||selected.from_addr||'',
+        subject:subjectOverride||(/^(?:re|回复)\s*[:：]/i.test(selected.subject||'')?(selected.subject||''):`Re: ${selected.subject||''}`),
+        in_reply_to:selected.message_id||'',
+        references:[selected.references,selected.message_id].filter(Boolean).join(' '),
+        mode:'reply',
+        reply_to_email_id:selected.id,
+      }:null;
       const meta=document.createElement('small');
       meta.className='assistant-reply-sheet-meta';
-      meta.textContent=subjectOverride||((recipient?mailaiText('致 ')+recipient:mailaiText('可直接采用')));
+      if(subjectOverride)meta.textContent=subjectOverride;
+      else mailaiBindUI(meta,'textContent',()=>recipient?mailaiText('致 ')+recipient:mailaiText('可直接采用'));
       head.append(title,meta);
       const bodyWrap=document.createElement('div');
       bodyWrap.className='assistant-reply-sheet-body';
       const actions=document.createElement('footer');
       actions.className='assistant-reply-sheet-actions';
-      const fillBtn=button(mailaiText('填入回复'),()=>{
-        if(typeof openCompose!=='function')return;
-        const mail=selectedEmailDetail;
+      const fillBtn=button(mailaiText('填入回复草稿'),()=>{
+        if(typeof openCompose!=='function'||account!==owner())return;
         const htmlText=esc(draftText).replace(/\r?\n/g,'<br>');
-        if(mail&&(!selectedEmailAccountId||selectedEmailAccountId===owner())){
-          openCompose({
-            account_id:owner()||'',
-            to_addr:mail.reply_to||mail.from_addr||'',
-            subject:subjectOverride||(/^(?:re|回复)\s*[:：]/i.test(mail.subject||'')?(mail.subject||''):`Re: ${mail.subject||''}`),
-            message_html:htmlText,
-            assistant_review:true,
-            in_reply_to:mail.message_id||'',
-            references:[mail.references,mail.message_id].filter(Boolean).join(' '),
-            mode:'reply',
-            reply_to_email_id:mail.id,
-          });
-        }else{
-          openCompose({account_id:owner()||'',subject:subjectOverride||'',message_html:htmlText,assistant_review:true,mode:'compose'});
-        }
+        openCompose({account_id:account||'',message_html:htmlText,assistant_review:true,
+          ...(reply||{subject:subjectOverride||'',mode:'compose'})});
         window.mailaiMotion?.settleComposeDraft?.();
       });
       fillBtn.className='assistant-reply-sheet-primary';
+      fillBtn.dataset.i18n='answer.fillReplyDraft';
       fillBtn.dataset.draftOpenCompose='1';
+      let copiedTimer;
       const copyBtn=button(mailaiText('复制正文'),async()=>{
         try{
           await navigator.clipboard.writeText(draftText);
-          const original=copyBtn.textContent;
-          copyBtn.textContent=mailaiText('已复制');
+          clearTimeout(copiedTimer);
+          copyBtn.dataset.i18n='runs.copied';
+          applyI18n(copyBtn);
           copyBtn.dataset.copied='1';
-          setTimeout(()=>{if(copyBtn.isConnected){copyBtn.textContent=original;delete copyBtn.dataset.copied;}},1500);
+          copiedTimer=setTimeout(()=>{
+            delete copyBtn.dataset.copied;
+            copyBtn.dataset.i18n='harnessUx.copyBody';
+            applyI18n(copyBtn);
+          },1500);
         }catch{toast(mailaiText('复制失败'),'warn');}
       });
       copyBtn.className='assistant-reply-sheet-secondary';
+      copyBtn.dataset.i18n='harnessUx.copyBody';
       copyBtn.dataset.draftCopy='1';
       actions.append(fillBtn,copyBtn);
       anchor.before(sheet);
@@ -192,14 +202,18 @@ window.mailaiReading=(()=>{
         cursor=cursor.nextElementSibling;
       }
       if(contentNodes.length>=2){
-        buildSheet(subjectPara,true,mailaiText('回复草稿'),subText,contentNodes);
+        buildSheet(subjectPara,true,'',subText,contentNodes);
       }
     }
   }
   function decorate(row){
-    const body=row.querySelector('.assistant-answer');
+    const body=row.querySelector('.assistant-bubble > .assistant-answer');
     if(!body)return;
     decorateReplyDrafts(body);
+    // Evidence belongs to the preceding analysis, outside the text of the reply.
+    const draft=body.querySelector(':scope > .assistant-reply-sheet');
+    const sources=row.querySelector('.assistant-bubble > :is(.assistant-sources,.turn-sources)');
+    if(draft?.previousElementSibling&&sources)draft.before(sources);
     row.querySelector('.read-tools')?.remove();
     const bar=row.querySelector('.assistant-followup-bar');
     if(bar){
@@ -211,8 +225,8 @@ window.mailaiReading=(()=>{
       }
       if(!allowed('followup')||row.querySelector('.assistant-action-card,.tool-launch,[data-approval=pending]'))bar.remove();
     }
-    const blocks=Array.from(body.children);
-    if(blocks.length<3||body.textContent.length<420)return;
+    const blocks=Array.from(body.children).filter(el=>!el.matches('.assistant-sources,.turn-sources'));
+    if(blocks.length<3||blocks.reduce((size,el)=>size+el.textContent.length,0)<420)return;
     const sections=[];
     for(const el of blocks){
       if(!sections.length||el.matches('h2,h3,h4,.assistant-callout')||sections.at(-1).size>850)
@@ -287,7 +301,7 @@ window.mailaiReading=(()=>{
     el.append(block);
   }
   function hint(kind,el){
-    if(!allowed(kind)||busy()||host.querySelector('.assistant-welcome .organize-hint'))return false;
+    if(!allowed(kind)||busy()||host.querySelector('.assistant-conversation-guide,.assistant-welcome .organize-hint'))return false;
     if(el.querySelector('[data-org="later"]')&&el.querySelector('[data-org="mute"]')){
       el.addEventListener('click',e=>{
         const mode=e.target.closest('[data-org]')?.dataset.org;
@@ -383,7 +397,7 @@ window.mailaiReading=(()=>{
   function extraContext(root,ids,locked,close){
     preferences(root);
     notes(root,assistantConversationId,locked);
-    const links=[...host.querySelectorAll('.assistant-answer [data-email-id]')].reverse();
+    const links=[...host.querySelectorAll('.assistant-answer .assistant-source-link[data-email-id]')].reverse();
     const known=new Set(ids);
     const list=document.createElement('details');list.className='read-options';
     const label=document.createElement('summary');label.textContent=t('found');list.append(label);
@@ -400,10 +414,28 @@ window.mailaiReading=(()=>{
     if(locked)return;
     function pin(scope){
       if(assistantController||window.mailaiRuns.busy())return;
+      const next=[...new Set(scope)];
+      const mail=window.assistantMail?.snapshot();
+      // Multi-message requests cannot express per-file exclusions. Never broaden
+      // a user's selection silently, or hide a manually attached file.
+      const conflict=window.assistantAttachments?.snapshot().length
+        ?mailaiText('已绑定附件，请先移除附件再添加邮件。')
+        :next.length>1&&mail?.excluded.length?mailaiText('多封邮件无法沿用单封附件选择。请先核对附件或清空引用。'):'';
+      if(conflict){
+        const note=root.querySelector('[data-scope-conflict]')||document.createElement('p');
+        note.dataset.scopeConflict='';
+        note.setAttribute('role','status');
+        note.textContent=conflict;
+        root.append(note);
+        note.scrollIntoView({block:'nearest'});
+        return;
+      }
       close();
-      assistantPinnedScope=[...new Set(scope)];
+      assistantPinnedScope=next;
+      if(mail&&next.length>1)window.assistantMail.clear();
       document.getElementById('assistant-scope').value='selected';
       updateAssistantScopeControl();
+      input.focus({preventScroll:true});
     }
     const nav=document.createElement('nav');
     const current=selectedEmailDetail?.id&&(!selectedEmailAccountId||selectedEmailAccountId===owner())?Number(selectedEmailDetail.id):null;
@@ -438,17 +470,43 @@ window.mailaiReading=(()=>{
   const panel=document.getElementById('assistant-panel');
   const head=panel.querySelector('.assistant-head'),tools=head.querySelector('.assistant-head-actions');
   const space=document.getElementById('companion-growth-launch');
-  const more=document.createElement('button'),menu=document.createElement('div');
+  const more=document.createElement('button'),menu=document.getElementById('assistant-overflow-list');
+  const actions=menu.querySelector('.assistant-menu-actions');
   const commands=[space,...['history','layout','float'].map(id=>document.getElementById('assistant-'+id))];
-  more.type='button';more.id='assistant-overflow';more.textContent='···';
-  menu.id='assistant-overflow-list';menu.hidden=true;
+  more.type='button';more.id='assistant-overflow';
+  more.innerHTML=`<svg viewBox="0 0 20 20" aria-hidden="true">
+    <circle class="hover-icon-part" cx="5" cy="10" r="1.5"/>
+    <circle class="hover-icon-part" cx="10" cy="10" r="1.5"/>
+    <circle class="hover-icon-part" cx="15" cy="10" r="1.5"/>
+  </svg>`;
   more.setAttribute('aria-controls',menu.id);more.setAttribute('aria-expanded','false');
   tools.insertBefore(more,document.getElementById('assistant-close'));
-  head.append(menu);
+  menu.addEventListener('click',event=>{
+    if(!menu.hidden&&event.target.closest('[data-secretary-view]'))close(true);
+  });
+  document.getElementById('assistant-recovery').onclick=()=>{
+    close(true);
+    window.mailaiRuns.openList();
+  };
+  let leaving;
   function close(focus=false){
+    leaving=null;
     if(menu.showPopover&&menu.matches(':popover-open'))menu.hidePopover();
-    menu.hidden=true;more.setAttribute('aria-expanded','false');
+    menu.hidden=true;menu.inert=false;more.setAttribute('aria-expanded','false');
     if(focus)more.focus({preventScroll:true});
+  }
+  // WebKit removes the popover from the top layer immediately on hidePopover().
+  // Disable interaction now, then hide after the fade. Commands still close synchronously.
+  function dismiss(focus=false){
+    if(menu.hidden||menu.inert)return;
+    more.setAttribute('aria-expanded','false');
+    if(focus)more.focus({preventScroll:true});
+    menu.inert=true;
+    const fade=menu.getAnimations().find(a=>a.transitionProperty==='opacity');
+    if(!fade)return close();
+    leaving=fade;
+    const finish=()=>{if(leaving===fade)close();};
+    fade.finished.then(finish,finish);
   }
   const switcher=document.getElementById('assistant-layout');
   const picker=document.getElementById('assistant-layout-menu');
@@ -511,38 +569,39 @@ window.mailaiReading=(()=>{
     if(head.dataset.fit!==mode){close();closePicker();head.dataset.fit=mode;}
     const wideHead=width>=(english?830:750);
     panel.classList.toggle('is-wide-head',wideHead);
-    const tabs=panel.querySelector('.secretary-tabs');
-    tabs.classList.toggle('tight-tabs',!wideHead&&tabs.clientWidth<(english?355:275));
   }
   more.onclick=()=>{
-    if(!menu.hidden)return close();
-    menu.replaceChildren();
+    if(menu.inert)close();
+    if(!menu.hidden)return dismiss();
+    closePicker();
+    actions.replaceChildren();
     for(const source of commands){
       if(source.offsetWidth||source.disabled)continue;
       const b=document.createElement('button');
       b.type='button';b.dataset.command=source.id;b.textContent=source.title||source.getAttribute('aria-label')||source.textContent;
       b.onclick=()=>{close(true);source.click();};
       b.prepend(mailaiMenuIcon(source===space?'context':'',source===space?null:source.querySelector('svg')));
-      menu.append(b);
+      actions.append(b);
     }
-    if(!menu.childElementCount)return;
     menu.hidden=false;
     if(menu.showPopover){
-      menu.popover='manual';menu.showPopover();placeMailaiPopup(menu,more);
+      menu.popover='manual';menu.showPopover();placeMailaiPopup(menu,more,false,285,560);
     }
-    more.setAttribute('aria-expanded','true');menu.firstElementChild?.focus();
+    more.setAttribute('aria-expanded','true');menu.scrollTop=0;menu.querySelector('button').focus({preventScroll:true});
   };
   document.addEventListener('pointerdown',event=>{
-    if(!menu.hidden&&!menu.contains(event.target)&&!more.contains(event.target))close();
+    if(!menu.contains(event.target)&&!more.contains(event.target))dismiss();
   },true);
-  head.addEventListener('focusout',e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget)&&e.relatedTarget!==more)close();});
+  head.addEventListener('focusout',e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget)&&e.relatedTarget!==more)dismiss();});
   head.addEventListener('keydown',e=>{
-    if(menu.hidden)return;
-    if(e.key==='Escape'){e.stopPropagation();close(true);}
-    if(['ArrowUp','ArrowDown'].includes(e.key)){
+    if(menu.hidden||menu.inert)return;
+    if(e.key==='Escape'){e.stopPropagation();dismiss(true);}
+    if(['ArrowUp','ArrowDown','Home','End'].includes(e.key)){
       e.preventDefault();
-      const buttons=[...menu.children],index=buttons.indexOf(document.activeElement);
-      buttons[(index+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length]?.focus();
+      const buttons=[...menu.querySelectorAll('button')].filter(b=>!b.disabled&&b.offsetWidth);
+      const index=buttons.indexOf(document.activeElement);
+      const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:index+(e.key==='ArrowUp'?-1:1);
+      buttons[(next+buttons.length)%buttons.length]?.focus();
     }
   });
   let layoutFrame=0;
@@ -551,7 +610,8 @@ window.mailaiReading=(()=>{
     layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;layout();});
   }
   const observer=new ResizeObserver(scheduleLayout);
-  observer.observe(head);observer.observe(panel.querySelector('.secretary-tabs'));
+  observer.observe(head);
+  window.addEventListener('resize',()=>close());
   document.addEventListener('mailai:language-changed',()=>{close();closePicker();layout();});
   function cancelFlights(){
     for(const node of document.querySelectorAll('.assistant-flying-mail,.organize-flight,.run-flight,.case-flight,.follow-flight')){
@@ -665,7 +725,10 @@ window.mailaiSourceVisit=(()=>{
       let target=area;
       const links=[...root.querySelectorAll('.reading-attachments [data-preview-attachment]')];
       const file=Number.isInteger(options.index)?links.find(a=>new URL(a.href).pathname.endsWith('/attachments/'+options.index)):null;
-      if(file)target=file.closest('.attachment-row')||file;
+      if(file){
+        root.querySelector('.reading-attachment-toggle')?.setAttribute('aria-expanded','true');
+        target=file.closest('.attachment-row')||file;
+      }
       else if(options.trigger?.matches('.assistant-source-link')&&window.mailaiReview?.highlightSource){
         return window.mailaiReview.highlightSource(root,options.trigger,()=>ticket===serial&&owner()===v.owner&&selectedEmailId===id);
       }
@@ -756,7 +819,7 @@ window.mailaiSourceVisit=(()=>{
       const link=[...root.querySelectorAll('.reading-attachments [data-preview-attachment]')].find(a=>{
         try{return new URL(a.href).pathname.endsWith('/attachments/'+idx);}catch{return false;}
       });
-      const row=link?.closest('.attachment-row');
+      const row=link && (root.querySelector('.reading-attachment-toggle:not([hidden])[aria-expanded="false"]') || link.closest('.attachment-row'));
       if(row){row.classList.add('mailai-evidence-spotlight');spotlightNodes=[row];}
       return;
     }

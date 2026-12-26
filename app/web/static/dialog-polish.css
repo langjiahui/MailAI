@@ -85,7 +85,8 @@ html[data-theme] body #assistant-panel .assistant-bubble { background:var(--desk
 html[data-theme] body #assistant-panel .assistant-message.user .assistant-bubble { background:var(--desk-selected)!important; color:var(--desk-ink)!important; }
 html[data-theme] body #assistant-panel .assistant-form { background:var(--desk-muted-surface)!important; border:1px solid var(--desk-line)!important; border-radius:10px; box-shadow:none!important; }
 html[data-theme] body #assistant-input { background:transparent!important; color:var(--desk-ink)!important; font-size:14px; line-height:1.6; }
-html[data-theme] body #assistant-input::placeholder { color:var(--desk-muted); }
+/* WebKit otherwise scales the placeholder width twice at large font sizes. */
+html[data-theme] body #assistant-input::placeholder { color:var(--desk-muted); max-width:100%; }
 @media(max-width:760px) {
   html[data-theme] body .compose-card { border-radius:10px; }
   html[data-theme] body :is(.compose-card,.attachment-center-card)>header { padding:14px 16px; }
@@ -140,6 +141,14 @@ html[data-theme] body #assistant-panel .assistant-scope-options :is(small,b) { c
 /* Group the compose controls with spacing instead of stacked rules. */
 html[data-theme] body .compose-card>header { border-bottom:0!important; padding-bottom:10px; }
 html[data-theme] body .compose-card .compose-fields { border:0!important; padding-bottom:8px; }
+html[data-theme] body .compose-card:has(.compose-extra-recipients[open]) { overflow:auto; }
+html[data-theme] body .compose-card:has(.compose-extra-recipients[open]) .compose-editor { min-height:120px; }
+html[data-theme] body .compose-card:has(.compose-extra-recipients[open])>footer { position:sticky; bottom:0; }
+@media (max-height:840px) {
+  html[data-theme] body .compose-card:has(.compose-extra-recipients[open])>:is(header,footer) { padding-block:7px; }
+  html[data-theme] body .compose-card:has(.compose-extra-recipients[open]) .compose-toolbar-actions { padding-block:6px; }
+}
+html[data-theme] body .compose-card .compose-fields :is(input,select) { min-width:0; }
 html[data-theme] body .compose-card .compose-fields label { border:0!important; }
 html[data-theme] body .compose-card .compose-fields label:focus-within { background:var(--desk-muted-surface)!important; border-radius:6px; }
 html[data-theme] body .compose-card .compose-fields :is(input,select):focus { outline:none!important; }
@@ -284,10 +293,18 @@ html[data-theme] body #attachment-center .attachment-download-action:hover { bac
 @media(prefers-reduced-motion:reduce) { #attachment-center .attachment-card { transition:none!important; } }
 
 /* The composer preview is an email sheet inside the current app theme. */
+/* Keep wrapped address rows and the preview frame at a stable width when
+   WebKit adds a vertical scrollbar after a zoom or language change. */
+#compose-preview-modal>section, #compose-preview-modal .compose-preview-meta {
+  scrollbar-width:thin;
+  scrollbar-gutter:stable;
+}
 html[data-theme] body #compose-preview-modal>section {
   width:min(860px,calc(100% - 32px));
   height:min(790px,calc(100% - 36px));
   max-height:none;
+  overflow:auto;
+  container:compose-review / size;
   border:1px solid var(--desk-line)!important;
   border-radius:16px;
   background:var(--desk-surface)!important;
@@ -295,11 +312,11 @@ html[data-theme] body #compose-preview-modal>section {
 }
 html[data-theme] body #compose-preview-modal>section>header {
   min-height:70px;
-  padding:17px 22px;
+  padding:17px 25px;
   background:var(--desk-surface)!important;
-  border-bottom:1px solid var(--desk-line)!important;
+  border-bottom:0!important;
 }
-#compose-preview-modal>section>header h3 { margin-top:2px; font-size:19px; }
+#compose-preview-modal>section>header h3 { margin-top:2px; font-size:21px; }
 html[data-theme] body #compose-preview-modal>section>header .eyebrow {
   color:var(--desk-muted)!important;
   font-size:11px;
@@ -319,27 +336,49 @@ html[data-theme] body #compose-preview-modal>section>header>button:hover {
 }
 html[data-theme] body #compose-preview-modal .compose-preview-meta {
   display:grid;
-  gap:7px;
-  padding:17px 26px;
-  border-bottom:1px solid var(--desk-line)!important;
-  background:var(--desk-surface)!important;
+  flex:none;
+  max-height:42%;
+  overflow:auto;
+  gap:10px;
+  margin:0 20px;
+  padding:17px 19px;
+  border:1px solid var(--desk-line)!important;
+  border-radius:11px;
+  background:color-mix(in srgb,var(--desk-surface) 10%,white)!important;
+}
+#compose-preview-status {
+  color:var(--desk-ink);
+  font-size:13px;
+  font-weight:550;
+  line-height:1.45;
+  overflow-wrap:anywhere;
 }
 #compose-preview-modal .compose-preview-meta p {
   display:grid;
-  grid-template-columns:54px minmax(0,1fr);
+  grid-template-columns:58px minmax(0,1fr);
   align-items:baseline;
   gap:12px;
   margin:0;
-  font-size:12px;
-  line-height:1.45;
+  font-size:14px;
+  line-height:1.4;
 }
-html[data-theme] body #compose-preview-modal .compose-preview-meta span { color:var(--desk-muted)!important; }
+html[data-theme="dark"] body #compose-preview-modal .compose-preview-meta { background:var(--desk-muted-surface)!important; }
+#compose-preview-modal .compose-preview-meta p[hidden] { display:none; }
+html[data-theme] body #compose-preview-modal .compose-preview-meta p>span { color:var(--desk-muted)!important; }
 html[data-theme] body #compose-preview-modal .compose-preview-meta b {
   color:var(--desk-ink)!important;
-  font-weight:600;
+  font-weight:500;
   overflow-wrap:anywhere;
   white-space:normal;
 }
+html[data-theme] body #compose-preview-modal .compose-preview-meta #compose-preview-subject { font-weight:650; }
+#compose-preview-files { display:flex; flex-wrap:wrap; gap:6px 10px; }
+#compose-preview-modal .compose-preview-meta p:has(#compose-preview-files) { align-items:center; }
+#compose-preview-files span {
+  display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:5px 8px;
+  border-radius:6px; font-size:13px; font-weight:550; color:var(--desk-accent); background:var(--desk-hover);
+}
+#compose-preview-files svg, #compose-preview-private svg { flex:none; width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.6; }
 html[data-theme] body #compose-preview-modal .compose-preview-note {
   margin:12px 20px 0;
   padding:9px 12px;
@@ -354,7 +393,7 @@ html[data-theme] body #compose-preview-frame {
   display:block;
   flex:1 1 auto;
   width:calc(100% - 40px);
-  min-height:0;
+  min-height:86px;
   margin:16px 20px;
   border:1px solid #e1e7e3;
   border-radius:10px;
@@ -368,31 +407,58 @@ html[data-theme] body #compose-preview-modal>section>footer {
   justify-content:space-between;
   gap:12px;
   min-height:56px;
-  padding:10px 20px;
-  border-top:1px solid var(--desk-line)!important;
+  padding:0 24px 17px;
+  border-top:0!important;
   color:var(--desk-muted);
   background:var(--desk-surface)!important;
-  font-size:11px;
+  font-size:13px;
 }
+#compose-preview-private { min-width:0; overflow-wrap:anywhere; }
+#compose-preview-private summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 12px; padding:5px 0; list-style:none; cursor:pointer; }
+#compose-preview-private summary::-webkit-details-marker { display:none; }
+#compose-preview-private strong { color:var(--desk-ink); }
+#compose-preview-private summary b { display:inline-flex; align-items:center; gap:4px; color:var(--desk-accent); font-weight:600; }
+#compose-preview-private summary:is(:hover,:focus-visible) b { text-decoration:underline; }
+#compose-preview-private[open] summary b span:first-child,
+#compose-preview-private:not([open]) summary b span:last-of-type { display:none; }
+#compose-preview-private[open] svg { transform:rotate(180deg); }
+#compose-preview-bcc { max-height:14cqh; overflow:auto; color:var(--desk-ink); line-height:1.55; }
 html[data-theme] body #compose-preview-modal>section>footer>button {
   min-height:34px;
-  padding:7px 13px;
-  border:1px solid var(--desk-line)!important;
+  flex:none;
+  margin-left:auto;
+  padding:9px 18px;
+  border:0!important;
   border-radius:8px;
-  color:var(--desk-ink)!important;
-  background:var(--desk-muted-surface)!important;
-  font-size:12px;
+  color:var(--reward-on-accent,var(--desk-surface))!important;
+  background:var(--desk-accent)!important;
+  font-size:13px;
   font-weight:650;
   cursor:pointer;
 }
-html[data-theme] body #compose-preview-modal>section>footer>button:hover { background:var(--desk-hover)!important; }
-#compose-preview-modal :is(button):focus-visible { outline:2px solid var(--desk-accent); outline-offset:2px; }
+html[data-theme] body #compose-preview-modal>section>footer>button:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--desk-accent) 84%,var(--desk-ink))!important; }
+#compose-preview-modal :is(button,summary):focus-visible { outline:2px solid var(--desk-accent); outline-offset:2px; }
 @media(max-width:760px) {
   html[data-theme] body #compose-preview-modal>section { width:100%; height:100%; max-height:100%; }
-  #compose-preview-modal .compose-preview-meta { padding-inline:16px; }
-  html[data-theme] body #compose-preview-frame { width:calc(100% - 24px); margin:12px; }
-  #compose-preview-modal>section>footer span { display:none; }
-  #compose-preview-modal>section>footer { justify-content:flex-end; }
+}
+@container compose-review (max-width:560px) or (max-height:560px) {
+  html[data-theme] body #compose-preview-modal>section>header { min-height:48px; padding:6px 14px; }
+  #compose-preview-modal>section>header .eyebrow, #compose-preview-modal>section>footer>span { display:none; }
+  #compose-preview-modal>section>header h3 { font-size:17px; }
+  html[data-theme] body #compose-preview-modal .compose-preview-meta { padding:10px; margin-inline:10px; gap:6px; }
+  #compose-preview-modal .compose-preview-meta p { gap:6px; font-size:13px; }
+  html[data-theme] body #compose-preview-frame { width:calc(100% - 20px); margin:10px; }
+  html[data-theme] body #compose-preview-modal>section>footer { padding:0 12px 10px; min-height:44px; font-size:12px; gap:8px; }
+  html[data-theme] body #compose-preview-modal>section>footer>button { padding:8px 10px; }
+}
+@container compose-review (max-width:400px) {
+  #compose-preview-private strong { display:none; }
+}
+@container compose-review (max-height:490px) {
+  html[data-theme] body #compose-preview-modal .compose-preview-meta { max-height:30%; }
+  html[data-theme] body #compose-preview-modal .compose-preview-note { margin:6px 10px 0; padding:4px 6px; }
+  #compose-preview-private summary { padding:2px 0; }
+  #compose-preview-bcc { max-height:10cqh; }
 }
 
 /* Keep close controls consistent across the older modal-specific button rules. */

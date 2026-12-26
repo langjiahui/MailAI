@@ -5,13 +5,51 @@ assert.equal(await p.locator('[data-assistant-attachments],[data-file-analyze]')
 assert.equal(await p.locator('.reading-actions [data-reading-action=summary]').count(),1,'Preserve the existing summarize action');
 assert.equal(await p.locator('.reading-actions [data-summary-toggle]').count(),1,'Preserve the existing AI summary disclosure in the toolbar');
 await p.locator('[data-reading-action=ask]').click();await p.locator('#assistant-mail-context').waitFor({state:'visible'});assert.equal(sent.length,0,'Opening a mail chat does not call the model');assert.equal(await p.locator('#assistant-attachment-picker').isVisible(),false);
+const tools=p.locator('#assistant-form .run-context');
+assert.equal(await tools.innerText(),'工具');
+await tools.click();
+await p.locator('.run-sheet [data-run=skills]').click();
+await p.locator('#skill-options.composer-surface').waitFor();
+await p.keyboard.press('Escape');
+await p.locator('#skill-options').waitFor({state:'hidden'});
+assert.equal(sent.length,0,'Choosing tools must not submit a question');
+for(const [width,height,scale,lang] of [[320,568,1.25,'en'],[390,844,1.12,'zh-CN'],[1366,768,.92,'en'],[1512,1000,1,'zh-CN']]){
+  await p.setViewportSize({width,height});
+  await p.evaluate(({scale,lang})=>{
+    document.body.style.zoom=String(scale);
+    document.documentElement.style.setProperty('--fz',String(scale));
+    setI18nLanguage(lang);
+    updateAssistantPlacement();
+  },{scale,lang});
+  const clipped=await p.locator('.has-mail-context').evaluate(async composer=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const bounds=composer.getBoundingClientRect();
+    return [...composer.querySelectorAll('#assistant-input,.run-context,#assistant-send,[data-mail-materials],#assistant-scope-label')].filter(n=>{
+      const r=n.getBoundingClientRect();
+      return r.width<20||r.left<bounds.left-1||r.right>bounds.right+1||
+        (n.id!=='assistant-scope-label'&&n.scrollWidth>n.clientWidth+2);
+    }).map(n=>n.id||n.className||n.tagName);
+  });
+  assert.deepEqual(clipped,[],JSON.stringify({width,height,scale,lang,clipped}));
+}
 await p.locator('[data-mail-materials]').click();await p.locator('[data-mail-include]').first().waitFor();const initial=await p.evaluate(()=>assistantMail.snapshot());assert.equal(initial.email_id,1);assert.deepEqual(initial.excluded,[]);assert.equal(initial.pinned,true);
+const checkbox=p.locator('[data-mail-include]').first();
+const choice=p.locator('[data-mail-choice]').first();
+await checkbox.focus();
+await p.keyboard.press('Space');
+assert.equal(await choice.innerText(),'下次不包含');
+assert(await checkbox.evaluate(n=>n===document.activeElement));
+await p.keyboard.press('Space');
+assert.equal(await choice.innerText(),'下次包含');
+assert.deepEqual(await p.evaluate(()=>assistantMail.snapshot().excluded),[]);
 await p.keyboard.press('Escape');await p.locator('#assistant-input').fill('这封邮件要我做什么？');await p.locator('#assistant-send').click();await p.waitForFunction(()=>!assistantController);
 assert.equal(sent.length,1);assert.equal(sent[0].mail_context.email_id,1);assert.equal(sent[0].include_mail_attachments,true);assert.deepEqual(sent[0].attachments,[],'A mail conversation needs no explicit file preparation');
 await p.locator('[data-mail-materials]').click();assert(await p.locator('[data-mail-status=read]').count()>0,await p.locator('#assistant-mail-context').innerText());await p.keyboard.press('Escape');
 await p.evaluate(()=>{assistantMail.coverage([{index:0,status:'partial',reason:'PDF 图文分析未完整返回。',detail:'图文读取 1 页；另有 1 页仅提供本地文字，0 页未读取。仅文字部分不含页面图像、表格排版或图表。'}]);setI18nLanguage('en');});
 await p.locator('[data-mail-materials]').click();
 const partialCoverage=await p.locator('[data-mail-status="partial"]').first().locator('..').innerText();
+assert.equal(await tools.innerText(),'Tools');
+assert.equal(await choice.innerText(),'Include next time');
 assert.match(partialCoverage,/did not return a complete visual reading/);
 assert.match(partialCoverage,/1 more supplied as local text only; 0 unread/);
 await p.keyboard.press('Escape');await p.evaluate(()=>setI18nLanguage('zh-CN'));
@@ -23,5 +61,7 @@ const saved=await p.evaluate(()=>({email_id:1,subject:'采购合同交期确认'
 await p.evaluate(async()=>{const assertFixture=_systemConfig.accounts.every(a=>a.user.endsWith('@example.test'));if(!assertFixture)throw Error('not fixture');const growth=await api('/api/companion/growth');for(const item of ['theme_monochrome','theme_baowu'])if(!growth.items.find(i=>i.id===item)?.owned)await api('/api/companion/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item,token:crypto.randomUUID()})});await mailaiPet.refresh();});
 let layouts=0;for(const theme of ['','theme_monochrome','theme_baowu'])for(const mode of ['light','dark'])for(const language of ['zh-CN','en'])for(const width of [390,1512]){await p.setViewportSize({width,height:1000});await p.evaluate(async({theme,mode,language})=>{await api('/api/companion/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:'theme',item:theme})});await mailaiPet.refresh();applyTheme(mode);setI18nLanguage(language);},{theme,mode,language});await p.locator('[data-mail-materials]').click();const geometry=await p.locator('.assistant-mail-materials').evaluate(n=>{const rect=n.getBoundingClientRect(),panel=document.getElementById('assistant-panel').getBoundingClientRect();return{overflow:n.scrollWidth>n.clientWidth+1,inside:rect.left>=panel.left&&rect.right<=panel.right&&rect.top>=panel.top,composer:document.querySelector('.assistant-composer').getBoundingClientRect().height};});assert(!geometry.overflow&&geometry.inside,JSON.stringify({theme,mode,language,width,geometry}));if(width===1512)assert(geometry.composer<=120,JSON.stringify(geometry));await p.keyboard.press('Escape');layouts++;if(engine===chromium&&width===1512&&language==='zh-CN'){fs.mkdirSync('build/whole-mail-preview',{recursive:true});await p.locator('#assistant-panel').screenshot({path:`build/whole-mail-preview/conversation-${theme||'default'}-${mode}.png`});}}
 await p.setViewportSize({width:1512,height:1000});await p.locator('[data-mail-switch]').first().click();assert.equal(await p.evaluate(()=>assistantMail.id()),2);assert.equal(await p.evaluate(()=>assistantConversationId),null);
-await p.locator('#assistant-new').click();assert.equal(await p.evaluate(()=>assistantMail.snapshot()),null);await p.evaluate(async()=>{await api('/api/companion/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:'theme',item:''})});await mailaiPet.refresh();applyTheme('light');setI18nLanguage('zh-CN');});assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: whole-mail entry, no file staging, follow-up, scope pinning, reopen, exclude/restore, explicit switch and ${layouts} theme layouts`);
+await p.locator('#assistant-new').click();assert.equal(await p.evaluate(()=>assistantMail.snapshot()),null);await p.evaluate(async()=>{await api('/api/companion/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:'theme',item:''})});await mailaiPet.refresh();applyTheme('light');setI18nLanguage('zh-CN');});
+await require('./helpers/assistant-unsent.cjs')(p,sent);
+assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: whole-mail entry, no file staging, follow-up, scope pinning, reopen, exclude/restore, explicit switch and ${layouts} theme layouts`);
 }finally{await browser.close();}}})().catch(e=>{console.error(e);process.exitCode=1});

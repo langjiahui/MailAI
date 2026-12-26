@@ -1,9 +1,50 @@
 // Run only against tests/workspace_preview.py; fixture accounts use example.test.
 const assert = require('node:assert/strict');
-const {chromium} = require('playwright');
+const {chromium,webkit} = require('playwright');
+
+async function checkUnifiedReader(page, accounts) {
+  const [a,b]=accounts.map(account=>account.id);
+  await page.locator('[data-account-action="unified"]').click();
+  await page.waitForFunction(()=>unifiedMailbox && allEmails[0]?._account_id && !document.querySelector('.list-pane[aria-busy=true]'));
+  const row=owner=>page.locator('#email-list .email-item[data-id="3"][data-account-id="'+owner+'"]');
+  const aligned=async owner=>{
+    await page.waitForFunction(owner=>!pendingUnifiedRead && selectedEmailDetail?.id===3 &&
+      selectedEmailDetail._account_id===owner && activeMailAccount().id===owner,owner);
+    assert.equal(await row(owner).getAttribute('aria-current'),'true');
+    assert.equal(await page.locator('#email-list .email-item.selected').count(),1);
+    assert.equal(await page.evaluate(()=>selectedEmailDetail.to_addr),accounts.find(item=>item.id===owner).user);
+  };
+  await row(a).click();await aligned(a);
+  for (const endpoint of ['**/api/system/mail/preferred','**/api/mail/send-capability']) {
+    await page.route(endpoint,r=>r.fulfill({status:503,json:{detail:'Fixture offline'}}));
+    await row(b).click();
+    const retry=page.locator('#workspace-notice:not(.hidden):not(.is-fading) button').first();
+    await retry.waitFor();
+    assert.match(await retry.innerText(),/重试/);
+    await aligned(a);
+    await page.unroute(endpoint);
+    await retry.click();await aligned(b);
+    await page.evaluate(()=>composeFromEmail('reply'));
+    assert.equal(await page.locator('#compose-from').inputValue(),b);
+    await page.evaluate(()=>closeCompose());
+    await row(a).click(); await aligned(a);
+  }
+  let resume;
+  const gate=new Promise(resolve=>{resume=resolve});
+  await page.route('**/api/mail/send-capability',async route=>{await gate;await route.continue()});
+  try {
+    const requested=page.waitForRequest('**/api/mail/send-capability');
+    await row(b).click();await requested;
+    await row(a).click();
+  } finally {resume()}
+  await aligned(a);
+  await page.unroute('**/api/mail/send-capability');
+  console.log('PASS unified same-ID mail, failed switches, retry, late response, reply sender');
+}
 
 (async () => {
-  const browser = await chromium.launch({...(!process.env.CI ? {channel:'chrome'} : {})});
+  const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
+  const browser = await engine.launch({...(!process.env.CI && engine===chromium ? {channel:'chrome'} : {})});
   try {
     const page = await browser.newPage();
     await page.goto('http://127.0.0.1:18795/?shell=macos');
@@ -12,6 +53,7 @@ const {chromium} = require('playwright');
     const accounts = await page.evaluate(() => _systemConfig.accounts.map(({id,user}) => ({id,user})));
     assert.equal(accounts.length, 2);
     assert(accounts.every(account => account.user.endsWith('@example.test')));
+    await checkUnifiedReader(page, accounts);
     await page.route(/\/api\/mailbox\/list\?/, async route => {
       await new Promise(resolve => setTimeout(resolve, 350));
       await route.continue();

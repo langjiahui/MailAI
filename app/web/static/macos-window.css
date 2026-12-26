@@ -152,6 +152,12 @@ html:is(.desktop-native-window,.integrated-workspace)[data-theme] .preloader-wor
  color:var(--mac-separator);
  transition:opacity .2s ease;
 }
+html:is(.desktop-native-window,.integrated-workspace)[data-theme] .app-preloader.workspace-ready .preloader-workspace {
+ opacity:0; transition:opacity .09s ease;
+}
+html:is(.desktop-native-window,.integrated-workspace)[data-theme] .app-preloader.workspace-ready::before {
+ opacity:0; transition:opacity .16s ease .1s;
+}
 html:is(.desktop-native-window,.integrated-workspace)[data-theme] .preloader-frame {
  border:0; background:var(--mac-canvas);
 }
@@ -292,4 +298,11 @@ html.macos-native-window.macos-native-fullscreen .topbar .logo img { width:24px;
   width:24px; min-width:24px; flex-basis:24px;
  }
  html.integrated-workspace:not(.desktop-native-window) .topbar .brand-copy { display:none!important; }
+}
+
+/* At phone widths the macOS window controls compete with the query. The result
+   header repeats the scope, so keep the full edit field while that label is visible. */
+@media (max-width:360px) {
+ html.desktop-native-window[data-theme] body:has(#search-progress:not(.hidden) #search-result-scope:not(:empty))
+ .topbar .global-search:focus-within #search-scope { display:none; }
 }

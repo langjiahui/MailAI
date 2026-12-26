@@ -103,22 +103,23 @@ const organizeSeen=new Map();
 window.mailaiOrganizeHint=async()=>{
   const host=document.querySelector('#assistant-messages .assistant-welcome');
   const owner=activeMailAccount()?.id;
-  if(!host||!owner||!document.body.classList.contains('assistant-visible')||host.querySelector('.organize-hint:not(.desk-hint)')||
+  if(!host||host.classList.contains('assistant-conversation-guide')||!owner||!document.body.classList.contains('assistant-visible')||host.querySelector('.organize-hint:not(.desk-hint)')||
     (organizeSeen.get(owner)||0)>Date.now())return;
   organizeSeen.set(owner,Date.now()+60000);
   try{
     const hint=await api(organizeBase+'/suggestion',{accountId:owner});
     if(!hint.kind||!host.isConnected||activeMailAccount()?.id!==owner)return;
     organizeSeen.set(owner,Date.now()+86400000);
-    const box=document.createElement('div');
+    const box=document.createElement('details');
     box.className='organize-hint';
-    box.innerHTML=`<strong>${esc(planText(hint.kind==='rule'?'ruleHint':'noticeHint'))}</strong>
+    box.innerHTML=`<summary><strong>${esc(planText(hint.kind==='rule'?'ruleHint':'noticeHint'))}</strong></summary>
       <p>${esc(hint.sender)} · ${esc(planText('month'))} ${Number(hint.count)} ${esc(planText('messages'))}
       ${hint.target?' → '+esc(hint.target):''}</p>
       <div class="assistant-action-buttons">${orgButton('suggest')}${orgButton('later')}${orgButton('mute')}</div>`;
     if(window.mailaiReading&&!window.mailaiReading.hint('organize',box)){organizeSeen.delete(owner);return;}
     const portrait=host.querySelector('.assistant-welcome-portrait');
     glideWelcomeBird(host, () => {
+      if(host.classList.contains('assistant-conversation-guide'))return;
       if(portrait)portrait.after(box);
       else host.prepend(box);
     }, true);

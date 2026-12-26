@@ -27,6 +27,23 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   const overlay=page.locator('#mailbox-transition');await overlay.waitFor({state:'hidden'});
   assert.match(await page.locator('#list-count').textContent(),/5012/);
   assert.equal(await page.evaluate(()=>allEmails.length),200);
+  // Repainting an unchanged window must not publish page-only counts first
+  // or replace the tag controls when the catalogue hasn't changed.
+  const repaint=await page.evaluate(()=>{
+    const categories=document.getElementById('category-nav');
+    const tags=document.getElementById('mail-tag-nav');
+    const original=tags.firstElementChild;
+    const changes=new MutationObserver(()=>{});
+    changes.observe(categories,{childList:true});
+    mailaiMailboxStore.rendered();
+    const writes=changes.takeRecords().length;
+    changes.disconnect();
+    return {writes,sameTags:!!original && original===tags.firstElementChild,
+      count:document.getElementById('list-count').textContent};
+  });
+  assert(repaint.writes<=1,'Category counts should be rendered at most once per window');
+  assert(repaint.sameTags,'An unchanged label catalogue should keep its DOM nodes');
+  assert.match(repaint.count,/5012/);
   await page.evaluate(async()=>{const id=allEmails[0].id;await api('/api/emails/'+id+'/read',{method:'POST'});await mailaiMailboxStore.heartbeat(true);await selectEmail(id);});
   await page.waitForFunction(()=>Boolean(selectedEmailDetail));
   const selected=await page.evaluate(()=>selectedEmailId);

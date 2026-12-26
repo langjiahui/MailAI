@@ -69,6 +69,29 @@ function resolveUnreadReadingRow(list) {
   return reading.row;
 }
 
+// Plain searches have a complete result list. Never re-rank a partial server page.
+let mailboxSortBeforeSearch='date-desc';
+function syncSubjectSort() {
+  const select=document.getElementById('list-sort');
+  const supported=currentFilter.search && !specialMailbox && !mailSearchState.projection;
+  const option=select.querySelector('[value="subject-first"]');
+  if(supported && currentFilter.sort!=='subject-first')mailboxSortBeforeSearch=currentFilter.sort;
+  if(supported && !option){
+    const item=document.createElement('option');
+    item.value='subject-first';
+    mailaiBindUI(item,'textContent',()=>mailaiText('主题匹配优先'));
+    select.append(item);
+  }else if(!supported){
+    if(currentFilter.sort==='subject-first')currentFilter.sort=mailboxSortBeforeSearch;
+    if(option){option.remove();select.value=currentFilter.sort;}
+  }
+}
+
+function subjectMatch(row) {
+  return row.search_match?.field==='subject' ||
+    (row.subject||'').toLowerCase().includes(currentFilter.search.trim().toLowerCase());
+}
+
 function groupMailListRows(emails, retainedRead) {
   const grouped = window.mailaiProductivityList?.(emails) || emails;
   if (retainedRead && !grouped.some(row => row.id === retainedRead.id && row._account_id === retainedRead._account_id)) {
@@ -80,6 +103,7 @@ function groupMailListRows(emails, retainedRead) {
 function mailListSignature(emails) {
   return JSON.stringify({
     context:[currentI18nLanguage(), document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, [...selectedMailIds].sort((a,b)=>a-b)],
+    accounts:unifiedMailbox ? _systemConfig?.accounts?.map(account => account.user) : undefined,
     rows:emails.slice(0, mailRenderLimit).map(e => [
       e.id, e._account_id, e._account_user, e._kind, e.status, e.direction,
       e.is_favorite, e.is_starred, e.score, e.verdict, e.feedback, e.reviewed,
@@ -296,9 +320,104 @@ function mailTableHeader() {
   const keys = ['sender','recipient','subject','date'];
   const labels = {sender:mailaiText('发件人'),recipient:mailaiText('收件人'),subject:mailaiText('主题'),date:mailaiText('日期')};
   return `<div class="mail-table-header">${keys.map((key,index) => `<div class="mail-table-heading">
-    ${key === 'date' ? `<button type="button" data-table-date-sort title="${esc(mailaiText('切换日期排序'))}" aria-label="${esc(mailaiText('切换日期排序'))}"><span data-i18n="mailView.date">${esc(mailaiText('日期'))}</span><span aria-hidden="true">${currentFilter.sort === 'score-desc' ? '↕' : ascending ? '↑' : '↓'}</span></button>` : `<span data-i18n="mailView.${key}" title="${esc(labels[key])}">${esc(labels[key])}</span>`}
+    ${key === 'date' ? `<button type="button" data-table-date-sort title="${esc(mailaiText('切换日期排序'))}" aria-label="${esc(mailaiText('切换日期排序'))}"><span data-i18n="mailView.date">${esc(mailaiText('日期'))}</span><span aria-hidden="true">${['score-desc','subject-first'].includes(currentFilter.sort) ? '↕' : ascending ? '↑' : '↓'}</span></button>` : `<span data-i18n="mailView.${key}" title="${esc(labels[key])}">${esc(labels[key])}</span>`}
     ${index < 3 ? `<i class="mail-table-column-resizer" data-mail-column="${index}" tabindex="0" role="separator" aria-orientation="vertical" aria-label="${esc(mailaiText('调整列宽') + ' · ' + labels[key])}" title="${esc(mailaiText('拖动调整列宽，双击恢复默认；也可使用左右方向键'))}"></i>` : ''}
   </div>`).join('')}</div>`;
+}
+
+function renderSearchPreview(email) {
+  const match = currentFilter.search && email.search_match;
+  if (!match) return esc((String(email.summary ?? '').trim() || String(email.snippet ?? '').trim()).slice(0, 120));
+  const labels = {get subject() { return mailaiText('主题匹配'); },get from_addr() { return mailaiText('发件人匹配'); },get from_name() { return mailaiText('发件人匹配'); },get summary() { return mailaiText('摘要匹配'); },get snippet() { return mailaiText('内容匹配'); },get body_text() { return mailaiText('正文匹配'); },get category() { return mailaiText('分类匹配'); },get semantic() { return mailaiText('相关邮件'); }};
+  const text = String(match.text || '');
+  const terms = currentFilter.search.toLowerCase().split(/\s+/).filter(Boolean);
+  if (match.highlight) terms.push(String(match.highlight).toLowerCase());
+  // Escape each fragment before adding markup, including content from email HTML.
+  let output = '', position = 0;
+  const lower = text.toLowerCase();
+  while (position < text.length) {
+    const found = terms.map(term => ({term, index:lower.indexOf(term, position)})).filter(hit => hit.index >= 0).sort((a,b) => a.index-b.index || b.term.length-a.term.length)[0];
+    if (!found) { output += esc(text.slice(position)); break; }
+    output += esc(text.slice(position, found.index)) + '<mark>' + esc(text.slice(found.index, found.index + found.term.length)) + '</mark>';
+    position = found.index + found.term.length;
+  }
+  return `<span class="search-match-label">${labels[match.field] || mailaiText('内容匹配')}${match.pinyin ? mailaiText(' · 拼音') : ''}</span>${output}`;
+}
+
+function mailCardAccount(user) {
+  if (!unifiedMailbox || !user) return '';
+  const address = String(user).trim();
+  const name = address.split('@')[0];
+  const ambiguous = (_systemConfig?.accounts || []).some(({user: other}) =>
+    other && other.toLowerCase() !== address.toLowerCase() && other.split('@')[0].toLowerCase() === name.toLowerCase());
+  const label = esc(mailaiTemplate`所属邮箱 ${address}`);
+  return `<span class="mail-account-tag${ambiguous ? ' show-domain' : ''}" title="${label}" aria-label="${label}">${esc(ambiguous ? address : name || address)}</span>`;
+}
+
+function renderEmailItem(e, idx = 0) {
+  const risk = getRiskLabel(e.score, e.verdict, e);
+  const subject = String(e.subject ?? '').trim() || mailaiText('（无主题）');
+  const selected = selectedEmailId !== null && String(selectedEmailId) === String(e.id) && (!selectedEmailAccountId || e._account_id === selectedEmailAccountId) ? 'selected' : '';
+  const bulkSelected = selectedMailIds.has(Number(e.id)) ? 'bulk-selected' : '';
+  const hasAtt = e.attachments && e.attachments.length > 0;
+  const outgoing = e.direction === 'outgoing';
+  // “已读/未读”只描述收到的邮件。服务端有时会给已发送文件夹返回
+  // 未设置 Seen 的记录，不能据此把用户自己发出的邮件画成未读。
+  const unread = !e._kind && !outgoing && !e.is_read;
+  const counterpartyAddr = e.counterpart_addr || (outgoing ? e.to_addr || e.cc_addr || e.bcc_addr : e.from_addr) || '';
+  const counterparty = e.counterpart_name || (outgoing ? counterpartyAddr : e.from_name || counterpartyAddr) || (outgoing ? mailaiText('尚未填写收件人') : mailaiText('未知联系人'));
+  const directionBadge = outgoing
+    ? "<span class=\"mail-direction-label\"><span data-i18n=\"ui.c7378a8741ff\">发给</span></span>" : '';
+  const moreRecipients = outgoing && Number(e.counterpart_count || 0) > 1
+    ? `<span class="recipient-more"><span data-i18n="ui.97521ee87be0">等 ${Number(e.counterpart_count)} 人</span></span>` : '';
+  if (document.body.dataset.mailListView === 'table') return renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, outgoing});
+  const category = e.category ? mailCategoryLabel(e.category) : '';
+  const priority = e.priority ? mailPriorityLabel(e.priority) : '';
+  const important = mailPriorityKeys[e.priority] === 'prio.high';
+  const subjectHint = [subject, [category, priority].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+  const date=mailCardDate(e.date || e.created_at);
+  const sentBadgeClass = ['failed','unknown'].includes(e.status) ? 'high' : ['queued','sending'].includes(e.status) ? 'warn' : 'normal';
+  const sentBadgeLabel = e.status === 'queued'
+    ? (e.scheduled ? mailaiText('定时发送') : mailaiText('发送中'))
+    : ({get failed() { return mailaiText('失败'); },get unknown() { return mailaiText('待确认'); },get sending() { return mailaiText('发送中'); },get sent() { return mailaiText('已发送'); },get accepted() { return mailaiText('已接受'); }})[e.status] || mailaiText('待确认');
+  return `
+    <div class="email-item ${selected} ${bulkSelected} ${e.status} ${outgoing ? 'outgoing-mail' : ''} ${unread ? 'unread' : ''} risk-${risk.class}" data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''} style="animation-delay:${Math.min(idx, 12) * 0.035}s">
+      ${mailSenderAvatar(counterparty,counterpartyAddr)}
+      <div class="email-row-top">
+        <div class="email-sender">
+          ${unread ? "<span class=\"unread-marker\" title=\"未读邮件\" aria-label=\"未读\" data-i18n-title=\"ui.ef3356ba548c\" data-i18n-aria=\"ui.4d0680f9efae\"></span>" : ''}
+          ${directionBadge}
+          <span class="sender-name" title="${esc(counterpartyAddr || counterparty)}">${esc(counterparty)}</span>
+          ${moreRecipients}
+          ${mailCardAccount(e._account_user)}
+        </div>
+        <div class="email-meta">
+          ${important ? `<span class="mail-priority tag-priority-高">${esc(priority)}</span>` : ''}
+          <span class="mail-state-icons">${e.is_favorite ? `<span class="mail-state-bookmark" role="img" title="${esc(mailaiText('已收藏'))}" aria-label="${esc(mailaiText('已收藏'))}"><svg viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M3 1h10a1 1 0 0 1 1 1v15l-6-4-6 4V2a1 1 0 0 1 1-1Z"/></svg></span>` : ''}${e.is_starred ? `<span class="mail-state-star" role="img" title="${esc(mailaiText('已加星标'))}" aria-label="${esc(mailaiText('已加星标'))}">★</span>` : ''}</span>
+          ${e._kind === 'draft' ? "<span class=\"risk-badge normal\"><span data-i18n=\"ui.2a2fd29bd27a\">草稿</span></span>" : e._kind === 'sent' ? `<span class="risk-badge ${sentBadgeClass}">${sentBadgeLabel}</span>` : `<span class="risk-badge ${risk.class}">${risk.class === 'danger' ? '<i class="risk-alert-dot" aria-hidden="true">!</i>' : ''}${risk.text}${risk.class === 'muted' ? '' : ` ${e.score}`}</span>`}${e.pending_action ? `<span class="tag">${e.pending_action === 'trash_local' ? mailaiText('已在本地删除') : e.pending_error ? mailaiText('后台重试中') : e.pending_action === 'trash' ? mailaiText('待同步删除 · 可取消') : mailaiText('正在同步删除')}</span>` : ''}
+          ${hasAtt ? `<span class="mail-list-attachment tag-attachment" title="${esc(mailaiT('list.tagAttachment') || '附件')}" aria-label="${esc(mailaiT('list.tagAttachment') || '附件')}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4.5 4.5 0 0 1-6-6l7-7m-5 9 7-7"/></svg></span>` : ''}
+          <time class="email-date" ${date.iso?`datetime="${date.iso}"`:''} title="${esc(date.title)}">${esc(date.text)}</time>
+        </div>
+      </div>
+      <div class="email-subject" title="${esc(subjectHint)}">${esc(subject)}</div>
+      <div class="email-preview ${currentFilter.search && e.search_match ? 'search-match-preview' : ''}">${renderSearchPreview(e)}</div>
+      ${category || (priority && !important) ? `<div class="mail-card-classification">
+        ${category ? `<span class="mail-category">${esc(category)}</span>` : ''}
+        ${priority && !important ? `<span class="mail-priority">${esc(priority)}</span>` : ''}
+      </div>` : ''}
+      <div class="email-tags">
+        ${e._kind === 'sent' && e._outbox && e.status === 'queued' && e.outbox_token ? `<button type="button" class="tag sent-inline-undo" data-cancel-outbox="${esc(e.outbox_token)}"><span data-i18n="ui.dd8e7a3dcc88">${esc(mailaiText('撤销发送'))}</span></button>` : ''}
+        ${e._kind === 'sent' && e._outbox && e.status === 'queued' && e.scheduled && e.due_at ? `<span class="tag">${esc(fmtDate(e.due_at))}</span>` : ''}
+        ${e.is_local_archive && e.folder?.startsWith('LOCAL_IMPORT/') ? `<span class="tag mail-import-origin" title="本地归档 / ${esc(e.folder.slice('LOCAL_IMPORT/'.length))}" data-i18n-title="ui.5b919f20e24b"><span data-i18n="ui.d8b9213d566b">归档 / ${esc(e.folder.slice('LOCAL_IMPORT/'.length))}</span></span>` : ''}
+        ${typeof window !== 'undefined' ? window.mailaiProductivityTags?.(e) || '' : ''}
+        ${typeof window !== 'undefined' ? window.mailaiMailTagChips?.(e, 3) || '' : ''}
+        ${e.status === 'quarantine' ? "<span class=\"tag tag-danger\"><span data-i18n=\"ui.0603e9908fa2\">已隔离</span></span>" : ''}
+        ${e.status === 'spam' ? "<span class=\"tag tag-warn\"><span data-i18n=\"ui.73c996531fe0\">垃圾邮件</span></span>" : ''}
+        ${e.status === 'inbox' && needsRiskAttention(e) && e.recommended_status === 'quarantine' ? "<span class=\"tag tag-danger\"><span data-i18n=\"ui.87c999a1a97b\">待确认隔离</span></span>" : ''}
+        ${e.status === 'inbox' && needsRiskAttention(e) && e.recommended_status === 'spam' ? "<span class=\"tag tag-warn\"><span data-i18n=\"ui.720aa801f6a9\">待确认垃圾</span></span>" : ''}
+      </div>
+    </div>
+  `;
 }
 
 function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, outgoing}) {
@@ -334,8 +453,9 @@ function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, o
     data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''}>
     <span class="mail-table-sender" title="${esc(senderAddress && sender !== senderAddress ? `${sender} <${senderAddress}>` : sender)}">${esc(sender)}</span>
     <span class="mail-table-recipient" title="${esc(recipients)}"><span class="mail-table-recipient-full">${esc(recipients || '—')}</span><span class="mail-table-recipient-short" aria-hidden="true">${esc(recipientShort)}</span></span>
-    <span class="mail-table-subject" title="${esc([subject, chips, e.summary || e.snippet].filter(Boolean).join('\n'))}"><span>${esc(subject)}</span>${e._conversationCount > 1 ? `<small> ${Number(e._conversationCount)}</small>` : ''}${inlineUndo}</span>
+    <span class="mail-table-subject" title="${esc([subject, chips, e.summary || e.snippet].filter(Boolean).join('\n'))}"><span>${esc(subject)}</span>${e._conversationCount > 1 ? `<small> ${Number(e._conversationCount)}</small>` : ''}</span>
     <time class="mail-table-date" title="${esc(dateText)}"><span class="mail-table-date-full">${dateText}</span><span class="mail-table-date-short" aria-hidden="true">${esc(dateShort)}</span></time>
+    ${inlineUndo}
     ${currentFilter.search && e.search_match ? `<div class="mail-table-match">${renderSearchPreview(e)}</div>` : ''}
   </div>`;
 }

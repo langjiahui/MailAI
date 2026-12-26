@@ -609,7 +609,10 @@ def api_generate_mail_signature(payload: SignatureGenerateRequest):
 
 @router.post("/api/mail/preflight")
 def api_mail_preflight(payload: MailPreflightRequest):
+    from ...outbox import check_collection_delivery
     try:
+        if payload.collection_ref:
+            check_collection_delivery(payload.model_dump())
         normalized = smtp_client.normalize_recipient_fields(payload.model_dump())
     except ValueError as exc:
         raise HTTPException(400, str(exc))
@@ -637,7 +640,7 @@ def api_send_mail(payload: SendMailRequest):
 
 
 def _send_mail(payload: SendMailRequest):
-    data = payload.model_dump(exclude={'writing_sample'})
+    data = payload.model_dump(exclude={'writing_sample', 'collection_ref'})
     data["from_addr"] = config.IMAP_USER
     try:
         normalized = smtp_client.normalize_recipient_fields(data)

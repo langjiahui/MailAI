@@ -3,6 +3,7 @@
   const state = {account:'', tags:[], rules:[], revision:0, query:'', rows:[]};
   const group = document.getElementById('mail-tag-group');
   const nav = document.getElementById('mail-tag-nav');
+  let renderedTags = null;
   const ordered = tags => [...tags].sort((a,b)=>a.name.localeCompare(b.name,currentI18nLanguage(),{numeric:true,sensitivity:'base'}));
   const post = body => ({method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
   const selected = () => currentFilter.mailTags || [];
@@ -48,11 +49,17 @@
     if(counts)for(const [name,count] of Object.entries(counts))tags.set(name,{...(tags.get(name) || {name,color:'#548879'}),count});
     if(counts)for(const tag of tags.values())tag.count=counts[tag.name] || 0;
     for (const name of selected()) if (!tags.has(name)) tags.set(name, {name, color:'#548879', count:0});
-    const scroll=nav.scrollTop, focus=nav.querySelector('button:focus')?.dataset.mailTag;
+    const markup = [...tags.values()].filter(tag=>!state.query || tag.name.toLocaleLowerCase().includes(state.query)).sort((a,b) => a.name.localeCompare(b.name,currentI18nLanguage(),{numeric:true,sensitivity:'base'})).map(tag => `<button type="button" class="nav-item mail-tag-filter ${selected().includes(tag.name) ? 'active' : ''}" data-mail-tag="${esc(tag.name)}" aria-pressed="${selected().includes(tag.name)}"><span class="mail-label-check" aria-hidden="true">${selected().includes(tag.name) ? '✓' : ''}</span><span class="mail-label-dot" style="--mail-label-color:${color(tag)}"></span><span class="mail-tag-name" data-user-content>${esc(tag.name)}</span><span class="count">${tag.count}</span></button>`).join('') || `<p class="mail-tags-empty">${state.query ? mailaiText('没有匹配的标签') : mailaiText("用标签整理项目、客户和日常邮件")}</p>`;
+    // The page and the async tag catalogue often resolve to the same controls.
+    if (markup !== renderedTags || !nav.firstElementChild) {
+      const scroll = nav.querySelector('button') ? nav.scrollTop : 0;
+      const focus = nav.querySelector('button:focus')?.dataset.mailTag;
+      nav.innerHTML = markup;
+      renderedTags = markup;
+      if (scroll) nav.scrollTop = scroll;
+      if (focus) nav.querySelector(`[data-mail-tag="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
+    }
     search.hidden=tags.size<7 && !state.query;
-    nav.innerHTML = [...tags.values()].filter(tag=>!state.query || tag.name.toLocaleLowerCase().includes(state.query)).sort((a,b) => a.name.localeCompare(b.name,currentI18nLanguage(),{numeric:true,sensitivity:'base'})).map(tag => `<button type="button" class="nav-item mail-tag-filter ${selected().includes(tag.name) ? 'active' : ''}" data-mail-tag="${esc(tag.name)}" aria-pressed="${selected().includes(tag.name)}"><span class="mail-label-check" aria-hidden="true">${selected().includes(tag.name) ? '✓' : ''}</span><span class="mail-label-dot" style="--mail-label-color:${color(tag)}"></span><span class="mail-tag-name" data-user-content>${esc(tag.name)}</span><span class="count">${tag.count}</span></button>`).join('') || `<p class="mail-tags-empty">${state.query ? mailaiText('没有匹配的标签') : mailaiText("用标签整理项目、客户和日常邮件")}</p>`;
-    nav.scrollTop=scroll;
-    if(focus)nav.querySelector(`[data-mail-tag="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
     group.querySelector('[data-mail-tag-selection]').hidden = !selected().length;
     group.querySelector('[data-mail-tag-mode]').value = currentFilter.mailTagMode || 'any';
     group.querySelector('[data-mail-tag-mode]').hidden = selected().length < 2;
@@ -283,6 +290,17 @@
           panel.innerHTML = `<div class="mail-tags-list">${state.tags.map(tag => `<article>${chip(tag)}<small>${tag.count}<span data-i18n="ui.a5a7f147d294">${mailaiText(" 封")}</span></small><button type="button" data-edit-tag="${tag.id}"><span data-i18n="mailTags.051836569928">${mailaiText("编辑")}</span></button><button type="button" data-delete-tag="${tag.id}"><span data-i18n="ui.2f9daa828907">${mailaiText("删除")}</span></button></article>`).join('') || `<p class="mail-tags-empty"><span data-i18n="mailTags.fd8d47324bff">${mailaiText("创建标签后，可手动设置或按规则自动添加。")}</span></p>`}</div><form data-tag-form><h3 data-tag-form-title><span data-i18n="mailTags.040692852ad5">${mailaiText("新建标签")}</span></h3><div class="mail-tags-create"><label class="mail-tags-field"><span data-i18n="mailTags.88ca83c0374a">${mailaiText("标签名称")}</span><input name="name" required maxlength="80" placeholder="${mailaiText("例如：客户、项目 A、发票")}" data-i18n-placeholder="mailTags.0fff42b8624f"></label><label class="mail-tags-field"><span data-i18n="mailTags.070a8016fcc3">${mailaiText("颜色")}</span><input type="color" name="color" value="#548879"></label><button class="primary-action" type="submit"><span data-i18n="ui.a3030bf8f16d">${mailaiText("保存")}</span></button><button type="button" data-reset-tag hidden><span data-i18n="mailTags.4b29ce8e4093">${mailaiText("取消编辑")}</span></button></div></form>`;
           let editing = null;
           const form = panel.querySelector('form');
+          async function finishTagChange(text) {
+            // Leave the original disabled form in place until the refresh settles.
+            // A successful write still needs to show its local result if refresh fails.
+            try { await refreshMailbox(account); }
+            finally {
+              if (dialog.open && panel.isConnected && isCurrent(account)) {
+                renderPanel('tags');
+                dialog.querySelector('.mail-tags-message').textContent=text;
+              }
+            }
+          }
           const reset = () => { dirty=false;editing=null; form.reset(); panel.querySelector('[data-tag-form-title]').textContent=mailaiText("新建标签"); panel.querySelector('[data-reset-tag]').hidden=true; };
           panel.querySelector('[data-reset-tag]').onclick = reset;
           for (const button of panel.querySelectorAll('[data-edit-tag]')) button.onclick = () => { if(dirty){requestDiscard(()=>button.click());return;} const tag=state.tags.find(t=>t.id===Number(button.dataset.editTag)); editing=tag.id; form.elements.name.value=tag.name; form.elements.color.value=tag.color; panel.querySelector('[data-tag-form-title]').textContent=mailaiText("编辑标签"); panel.querySelector('[data-reset-tag]').hidden=false; form.elements.name.focus(); };
@@ -291,8 +309,7 @@
             const previous = state.tags.find(t=>t.id===editing)?.name;
             void mutate(account, () => write('/api/mail/tags',{...post({id:editing,name:form.elements.name.value,color:form.elements.color.value}),accountId:account}), async result => {
               if(previous) currentFilter.mailTags=selected().map(name=>name===previous?result.name:name);
-              renderPanel('tags'); await refreshMailbox(account);
-              dialog.querySelector('.mail-tags-message').textContent=mailaiText("标签已保存");
+              await finishTagChange(mailaiText("标签已保存"));
             });
           };
           for (const button of panel.querySelectorAll('[data-delete-tag]')) button.onclick = () => {
@@ -300,8 +317,8 @@
             const tag=state.tags.find(t=>t.id===Number(button.dataset.deleteTag));
             const affected=state.rules.filter(rule=>rule.tag_ids.includes(tag.id)).length;
             confirmInline(button, mailaiTemplate`删除“${tag.name}”？将移除邮件上的此标签${affected ? mailaiText("，并更新相关自动规则") : ''}。邮件会保留。`, () => void mutate(account, () => write(`/api/mail/tags/${tag.id}`,{method:'DELETE',accountId:account}), async () => {
-              currentFilter.mailTags=selected().filter(name=>name!==tag.name); renderPanel('tags'); await refreshMailbox(account);
-              dialog.querySelector('.mail-tags-message').textContent=mailaiText("标签已删除");
+              currentFilter.mailTags=selected().filter(name=>name!==tag.name);
+              await finishTagChange(mailaiText("标签已删除"));
             }));
           };
         } else {

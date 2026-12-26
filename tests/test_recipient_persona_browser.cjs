@@ -112,6 +112,9 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     const stripText = await strip.textContent();
     assert(stripText.includes('角色：领导') && stripText.includes('管理汇报签名') && stripText.includes('陈总您好：'), stripText);
 
+    assert.equal(await strip.evaluate(n=>n.open),false);
+    await strip.locator('summary').press('Enter');
+    assert.equal(await strip.evaluate(n=>n.open),true);
     // Click insert-salutation
     await strip.locator('[data-persona-action="insert-salutation"]').click();
     const editorText = await page.locator('#compose-body').innerText();

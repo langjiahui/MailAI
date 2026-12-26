@@ -295,7 +295,7 @@
     <linearGradient id="pet-tide-tip" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#7494ba"/><stop offset=".42" stop-color="#99d4ce"/><stop offset=".77" stop-color="#e2ecdf"/><stop offset="1" stop-color="#b8c8df"/></linearGradient>
     <linearGradient id="pet-wax" x2=".7" y2="1"><stop stop-color="#edbd89"/><stop offset=".42" stop-color="#cb795f"/><stop offset="1" stop-color="#914c4a"/></linearGradient>
     <linearGradient id="pet-collar" x2="0" y2="1"><stop stop-color="#fff7de"/><stop offset=".57" stop-color="#e4f0e9"/><stop offset="1" stop-color="#a3c9cb"/></linearGradient>
-    <linearGradient id="pet-letter" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FFFCF0"/><stop offset="1" stop-color="#F3E7C9"/></linearGradient>
+    <linearGradient id="pet-letter" x2=".36" y2="1"><stop stop-color="#fffffa"/><stop offset=".25" stop-color="#fff4d4"/><stop offset=".58" stop-color="#f6cf95"/><stop offset=".85" stop-color="#b9834b"/><stop offset="1" stop-color="#ffe5ad"/></linearGradient>
     <radialGradient id="pet-mannequin-fade" cx="50%" cy="50%" r="50%"><stop offset=".42" stop-color="#fff"/><stop offset=".78" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
     <mask id="pet-mannequin-mask" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#pet-mannequin-fade)"/></mask>
   </defs>`;
@@ -332,7 +332,7 @@
       <path d="${path}" stroke="${band}" stroke-width="${width - 1.2}"/>
     </g>`;
   };
-  const art = `<svg class="mail-companion" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+  const rigSource = `<svg class="mail-companion" viewBox="0 0 112 112" fill="none" aria-hidden="true">
     <ellipse class="companion-shadow" cx="56" cy="102" rx="30" ry="4.5" fill="url(#pet-ground)" opacity=".16"/>
     ${orbit(true)}
     <g class="growth-aura" fill="none" stroke-linecap="round">
@@ -601,20 +601,317 @@
     <g class="companion-thinking" fill="#5B9477"><circle cx="85" cy="23" r="2"/><circle cx="92" cy="17" r="2.7"/><circle cx="101" cy="14" r="3.3"/></g>
     <g class="companion-alert"><circle cx="92" cy="32" r="8" fill="currentColor"/><path d="M92 28v4M92 35h.01" stroke="white" stroke-width="2" stroke-linecap="round"/></g>
   </svg>`;
+  const stops = colors => colors.map(([offset,color,alpha=1]) =>
+    `<stop offset="${offset}" stop-color="${color}" stop-opacity="${alpha}"/>`).join('');
+  const radial = (key,focus,colors) =>
+    `<radialGradient id="portrait-${key}" ${focus}>${stops(colors)}</radialGradient>`;
+  const linear = (key,x,y,colors,origin='') =>
+    `<linearGradient id="portrait-${key}" x2="${x}" y2="${y}" ${origin}>${stops(colors)}</linearGradient>`;
+
+  // Resolve the shared character once, including thumbnails and gift previews.
+  // All instances reference one paint server. Only the welcome has a glass base.
+  const art = prepareArtwork();
   window.mailaiCompanionArt = art;
-  // Owner gift previews reuse this rig without starting the mail assistant.
   if (document.currentScript?.hasAttribute('data-art-only')) return;
-  document.querySelectorAll('.companion-art, .assistant-mini').forEach(host => {
+
+  const device = document.documentElement;
+  const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
+  const constrained = (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4)
+    || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4);
+  const detailKey='mailai.pet.detail.v1';
+  const profiles=['economy','balanced','full'];
+  const detailMode=value=>profiles.includes(value)?value:'auto';
+  const powerSaving=matchMedia('(prefers-reduced-data: reduce)');
+  let mode='auto', battery, adaptiveLimit=2, slowSamples=0, fastSamples=0, sampling=false, nextSample=0;
+  try {mode=detailMode(localStorage.getItem(detailKey));} catch {}
+  function chooseDetail() {
+    const tier=device.dataset.perfTier;
+    const economy=tier==='low' || (!tier && constrained) || powerSaving.matches ||
+      navigator.connection?.saveData || (battery && !battery.charging && battery.level<=.2);
+    const onBattery=battery && !battery.charging;
+    const maximum=economy ? 0 : onBattery || tier==='medium' || device.classList.contains('windows-performance') ? 1 : 2;
+    const level=mode==='auto' ? Math.min(maximum,adaptiveLimit) : profiles.indexOf(mode);
+    const change=device.dataset.petRender!==profiles[level];
+    if (change) device.dataset.petRender=profiles[level];
+    document.dispatchEvent(new CustomEvent('mailai:pet-detail',{detail:{change}}));
+  }
+  function setDetail(value,save=true) {
+    mode=detailMode(value);
+    adaptiveLimit=2; slowSamples=fastSamples=nextSample=0;
+    if (save) {try {localStorage.setItem(detailKey,mode);} catch {}}
+    chooseDetail();
+  }
+  // Sample only during an actual visible gesture. Ignore suspended frames,
+  // require two slow samples before stepping down and recover conservatively.
+  function sampleGesture(svg) {
+    if (sampling || mode!=='auto' || performance.now()<nextSample || document.hidden) return;
+    let start, previous, frames=0, late=0;
+    sampling=true;
+    const step=now=>{
+      sampling=false;
+      if (mode!=='auto' || document.hidden || !svg.isConnected || svg.dataset.motionActive!=='true'
+          || now-previous>220 || document.body.matches('.companion-paused,.companion-still')) return;
+      if (start===undefined) start=now;
+      else {frames++; if (now-previous>44) late++;}
+      previous=now;
+      if (now-start < 550) {sampling=true;requestAnimationFrame(step);return;}
+      nextSample=now+6000;
+      slowSamples=late>frames*.45 ? slowSamples+1 : 0;
+      fastSamples=frames>=24 && late<2 ? fastSamples+1 : 0;
+      const current=profiles.indexOf(device.dataset.petRender);
+      if (slowSamples>=2 && current>0) {
+        adaptiveLimit=current-1; slowSamples=0; chooseDetail();
+      } else if (fastSamples>=4 && adaptiveLimit<2) {
+        adaptiveLimit++; fastSamples=0; chooseDetail();
+      }
+    };
+    requestAnimationFrame(step);
+  }
+  window.mailaiPetDetail={get mode(){return mode;},set:setDetail,sampleGesture};
+  chooseDetail();
+  new MutationObserver(chooseDetail).observe(device,{attributes:true,attributeFilter:['data-perf-tier']});
+  window.addEventListener('storage',event=>{
+    if (event.key===detailKey || event.key===null) setDetail(event.newValue,false);
+  });
+  powerSaving.addEventListener('change',chooseDetail);
+  navigator.connection?.addEventListener?.('change',chooseDetail);
+  if (navigator.getBattery) {
+    navigator.getBattery().then(value=>{
+      battery=value;
+      for(const event of ['chargingchange','levelchange']) battery.addEventListener(event,chooseDetail);
+      chooseDetail();
+    }).catch(()=>{}); // Unsupported or restricted by the desktop webview.
+  }
+
+  function prepareArtwork() {
+    const rigTemplate = document.createElement('template');
+    rigTemplate.innerHTML = rigSource;
+    const svg = rigTemplate.content.firstElementChild;
+    const get = selector => svg.querySelector(selector);
+    const paint = (selector, fill) => {
+      for (const node of svg.querySelectorAll(selector)) node.setAttribute('fill', 'url(#portrait-' + fill + ')');
+    };
+    // The light comes from the upper left. The return to a lighter stop at the
+    // silhouette is reflected light from the floor, also visible on dark desks.
+    const dome = 'cx=".48" cy=".47" r=".55" fx=".26" fy=".17"';
+    paints.insertAdjacentHTML('beforeend', `<defs>
+      ${radial('ceramic',dome,[
+        [0,'#fff'],[.28,'#fffef6'],[.56,'#fbf3e6'],[.72,'#e2e2db'],
+        [.84,'#b0c5d0'],[.94,'#85a5bd'],[1,'#d3e8eb']])}
+      ${radial('shell',dome,[
+        [0,'#fff'],[.14,'#fff',.58],[.39,'#fff',.04],[.62,'#375e83',.1],
+        [.87,'#203b60',.6],[.95,'#35547d',.6],[1,'#daffff',.56]])}
+      ${radial('flipper','cx=".52" cy=".48" r=".57" fx=".26" fy=".23"',[
+        [0,'#fff',.93],[.24,'#fff',.48],[.47,'#fff',.06],[.78,'#284668',.37],[.91,'#1d3b5b',.51],[1,'#386282',.42]])}
+      ${radial('face','cx=".48" cy=".47" r=".55" fx=".24" fy=".26"',[
+        [0,'#fffffe'],[.36,'#fffdf3'],[.65,'#f1eee3'],[.83,'#c2cfd0'],[.96,'#86a2b6'],[1,'#b3ced6']])}
+      ${radial('iris','cx=".48" cy=".34" r=".65" fx=".52" fy=".27"',[
+        [0,'#030f22'],[.48,'#0d2034'],[.73,'#184459'],[.88,'#3b9aaf'],[.95,'#366377'],[1,'#142d42']])}
+      ${linear('glass',.25,1,[[0,'#fff',.86],[.42,'#d7efff',.08],[.67,'#6eb6dc',.04],[1,'#98f0f3',.42]])}
+      ${linear('beak',.2,1,[[0,'#fff0a6'],[.28,'#ffbe5d'],[.69,'#ee813c'],[.9,'#b65028'],[1,'#fca96a']])}
+      ${linear('metal',.4,1,[[0,'#fff8d9'],[.18,'#ffc673'],[.39,'#a65a28'],[.5,'#ffdda2'],[.6,'#fff6d9'],[.9,'#c57938'],[1,'#713a24']])}
+      ${linear('jacket',.28,1,[[0,'#6fabb0'],[.32,'#3a7281'],[.7,'#1f485f'],[.94,'#122c45'],[1,'#598298']])}
+      ${radial('fabric','cx=".45" cy=".65" r=".72" fx=".28" fy=".3"',[
+        [0,'#fff',.57],[.38,'#fff',.04],[.73,'#0e2745',.24],[1,'#0c263f',.62]])}
+      ${linear('feather',.06,.72,[[0,'#ebc484'],[.18,'#fff3c8'],[.34,'#fffef2'],[.53,'#fdf5d9'],[.74,'#becfd5'],[.93,'#7694b0'],[1,'#e8faff']],'x1=".4" y1=".08"')}
+      ${radial('shade','',[[0,'#0b1e39',.76],[.44,'#10213c',.5],[1,'#10213c',0]])}
+      ${radial('light','',[[0,'#fff',.92],[.36,'#fff',.49],[1,'#fff',0]])}
+      ${radial('rouge','',[[0,'#ff957b',.87],[.58,'#ffa787',.6],[1,'#ffb3a0',0]])}
+    </defs>`);
+    const before = (selector,html) => get(selector).insertAdjacentHTML('beforebegin',html);
+    const shade = (x,y,rx,ry,opacity=1) =>
+      `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#portrait-shade)" opacity="${opacity}"/>`;
+    paint('.companion-face','ceramic');
+    paint('.ranger-face','face');
+    paint('.growth-body .evolution-fish-body path:nth-child(2)','shell');
+    paint('.companion-face + path','shell');
+    get('.companion-face + path').setAttribute('opacity','.42');
+    paint('[fill="url(#pet-feather-light)"]:not(.growth-body path)','flipper');
+    paint('.growth-wings [fill="url(#pet-messenger-feather)"]','feather');
+    paint('.companion-foot-left,.companion-foot-right','beak');
+    paint('.growth-jacket>path:first-child','jacket');
+    paint('.growth-jacket [fill="#d6a86d"],.growth-cap [fill="#d5aa69"]','metal');
+    before('.pet-palette-shine',`<ellipse cx="38" cy="36.5" rx="11" ry="4.5" transform="rotate(-27 38 36.5)" fill="url(#portrait-light)" opacity=".65"/>`);
+    // Recessed eyes with a glossy cornea and a pair of distinct catchlights.
+    get('.companion-eyes').innerHTML = [43,67].map(x=>`
+      <g transform="translate(${x} 53.5)">
+        ${shade(.2,-.7,7.4,8.5,.66)}
+        <ellipse cy=".6" rx="5.6" ry="6.8" fill="#fffefa"/>
+        <g class="portrait-pupil"><ellipse rx="5.2" ry="6.3" fill="url(#portrait-iris)" stroke="#172f40" stroke-width=".35"/>
+        <ellipse cx="-.6" cy="-3.5" rx="3.7" ry="1.9" fill="url(#portrait-glass)" opacity=".6"/>
+        <circle cx="-1.8" cy="-2.85" r="1.58" fill="white"/>
+        <circle cx="2.35" cy=".7" r=".76" fill="#edffff"/>
+        <path d="M-2.6 3.4q2 2.2 4.3 1.1" fill="none" stroke="#aef6f2" stroke-width=".72" stroke-linecap="round"/></g>
+      </g>`).join('');
+    paint('.companion-cheek','rouge');
+    paint('.companion-smile .companion-nature-only path:first-child','beak');
+    get('.companion-smile .companion-nature-only').insertAdjacentHTML('afterbegin',shade(55.5,63,6,3.4,.53));
+    get('.companion-smile>.companion-ranger-only').setAttribute('fill','#8c412d');
+    get('.companion-smile').insertAdjacentHTML('beforeend',
+      '<path class="companion-ranger-only" d="M52.5 64q2.5-2 5 0-2.5 2.2-5 0" fill="#ff9a7f"/>');
+
+    // The frame casts a soft edge onto the cheeks. Its original rim keeps
+    // the equipped colour, with a thin bevel on the lit side.
+    for (const lens of get('.growth-visor').querySelectorAll('g')) {
+      const rim = lens.firstElementChild;
+      const cast = rim.cloneNode(false);
+      cast.setAttribute('fill','none');
+      cast.setAttribute('stroke','#2d3446');
+      cast.setAttribute('opacity','.21');
+      cast.setAttribute('transform','translate(.6 1.55)');
+      rim.before(cast);
+      rim.setAttribute('fill','url(#portrait-glass)');
+      rim.nextElementSibling.setAttribute('stroke','url(#portrait-metal)');
+    }
+    // Secondary light on the edge of the shell follows the scene. The
+    // original palette is visible through each translucent reflection.
+    for (const body of svg.querySelectorAll('.growth-body > g')) {
+      const rim=body.firstElementChild.cloneNode(false);
+      rim.setAttribute('class','portrait-rim');
+      rim.setAttribute('fill','none');
+      rim.setAttribute('stroke','var(--pet-rim,#d0ebff)');
+      rim.setAttribute('stroke-width','1.1');
+      rim.setAttribute('opacity','var(--pet-reflect,.24)');
+      body.append(rim);
+    }
+    for (const glasses of svg.querySelectorAll('.growth-visor,[data-outfit-piece="bronze_frames"],[data-outfit-piece="silver_frames"]')) {
+      glasses.insertAdjacentHTML('beforeend',`<path class="portrait-lens" d="M36 49q1.5-2.6 4.4-2.7l-4.3 7.4ZM60 49q1.5-2.6 4.4-2.7l-4.3 7.4Z" fill="#fff" stroke="none" opacity=".54"/>`);
+    }
+    // Clothing contacts sit inside the slot, following its visibility. Keep
+    // these ellipses off the separate product artwork in the catalog.
+    for (const [selector,x,y,rx,ry] of [
+      ['.growth-scarf',54,80,30,6],['.growth-cap',52,36,31,6],
+      ['.growth-jacket',54,90,30,6],['.growth-armor',55,92,30,5],
+      ['.growth-postbag',30,95,18,8],['.growth-star-crest',56,34,19,6],
+      ['[data-outfit-piece="linen_beret"]',54,37,30,5],
+      ['[data-outfit-piece="ribbon"]',55,78,18,5],['[data-outfit-piece="pendant"]',55,77,13,6],
+      ['[data-outfit-piece="raincoat"]',55,92,29,5],
+      ['[data-outfit-piece="canvas_bag"]',29,95,16,7],['[data-outfit-piece="field_case"]',29,95,16,7]
+    ]) {
+      const slot=get(selector);
+      slot?.insertAdjacentHTML('afterbegin',`<g class="portrait-seam">${shade(x,y,rx,ry,.65)}</g>`);
+    }
+    // Local occlusion follows the brim, buckle and folded scarf even on software rendering.
+    for(const [slot,d] of [
+      ['.growth-cap','M21 39q15 7 39-6-5 10-27 12l-9-1Z'],
+      ['.growth-scarf','M28 75q26 10 55-1l-3 6q-22 9-49 0Z'],
+      ['.growth-postbag','M15 84q15 5 26 2l-1 6q-15 5-25-1Z']
+    ]) {
+      get(slot).querySelector('.portrait-seam').insertAdjacentHTML('beforeend',
+        `<path d="${d}" stroke="none" fill="#1e2a43" opacity=".16"/>`);
+    }
+    for (const fan of svg.querySelectorAll('.pet-feather-fan')) {
+      fan.insertAdjacentHTML('beforeend','<path d="M-7 49Q9 63 29 68M0 65Q14 73 28 74" stroke="#5a657e" stroke-width="1.4" opacity=".23" fill="none"/>');
+    }
+    before('.companion-dock-free',`<g class="portrait-contact">
+      ${shade(27,76,11,12,.48)}${shade(69,84,18,14,.8)}
+    </g>`);
+    get('.companion-wave').insertAdjacentHTML('afterbegin',shade(79,80,10,9,.5));
+    // A translucent light pass lets the fabric keep the selected palette.
+    for (const part of svg.querySelectorAll('.growth-cap > path:first-of-type,.growth-scarf > path:first-of-type,.growth-armor > path:first-of-type,.growth-postbag > g[transform] > path:first-of-type')) {
+      const highlight = part.cloneNode(false);
+      highlight.setAttribute('fill','url(#portrait-fabric)');
+      highlight.setAttribute('stroke','none');
+      part.after(highlight);
+    }
+    for(const part of svg.querySelectorAll('[data-outfit-piece="linen_beret"] > path:first-of-type,[data-outfit-piece="raincoat"] > path:first-of-type,.growth-postbag > g[transform] > rect:first-of-type')) {
+      const light=part.cloneNode(false);
+      light.setAttribute('fill','url(#portrait-fabric)');
+      light.setAttribute('stroke','none');
+      light.setAttribute('opacity','.52');
+      part.after(light);
+    }
+    // Pivot from the strap on a separate layer so the fitted rotation stays intact.
+    const satchel=get('.growth-postbag > g[transform]');
+    const swing=document.createElementNS('http://www.w3.org/2000/svg','g');
+    swing.setAttribute('class','portrait-satchel');
+    satchel.replaceWith(swing);
+    swing.append(satchel);
+    before('.companion-airmail',`<path d="M57 72l11 9 11-9" stroke="#845331" stroke-width="2" opacity=".38" stroke-linejoin="round"/>
+      <path d="M56.7 72Q57 69 60 69h16q3 0 3.5 3L69 79q-1 1-2 0Z" fill="#fff4d9" stroke="#fffcf1" stroke-width=".55"/>`);
+    get('.companion-airmail').insertAdjacentHTML('afterbegin',shade(12.25,12.2,5.3,4,.8));
+    get('.growth-collection-seal').setAttribute('transform','translate(67.7 79.4) scale(1.16) translate(-69 -81)');
+    get('.growth-collection-seal circle').setAttribute('stroke','url(#portrait-metal)');
+    return svg.outerHTML;
+  }
+  function landingPaint() {
+    return `<defs>
+      ${radial('glow','',[[0,'var(--portrait-tint)',.47],[.48,'var(--portrait-tint)',.16],[1,'var(--portrait-tint)',0]])}
+      ${linear('surface',.26,1,[[0,'#fff',.42],[.45,'var(--portrait-tint)',.18],[1,'var(--portrait-tint)',.38]])}
+      ${linear('rim',1,.25,[[0,'#fff',.6],[.32,'var(--portrait-tint)',.29],[.68,'var(--portrait-tint)',.13],[1,'#fff',.4]])}
+      ${radial('floor','',[[0,'var(--portrait-ground)',.81],[.4,'var(--portrait-ground)',.46],[1,'var(--portrait-ground)',0]])}
+    </defs>
+    <g class="portrait-landing" pointer-events="none">
+      <ellipse cx="56" cy="59" rx="82" ry="59" fill="url(#portrait-glow)"/>
+      <ellipse cx="56" cy="104" rx="83" ry="13" fill="url(#portrait-glow)"/>
+      <ellipse cx="56" cy="106" rx="57" ry="10" fill="url(#portrait-floor)" opacity=".42"/>
+      <ellipse cx="56" cy="103.5" rx="45" ry="7" fill="var(--portrait-ground)" opacity=".45"/>
+      <ellipse cx="56" cy="102" rx="45" ry="7" fill="url(#portrait-surface)" stroke="url(#portrait-rim)" stroke-width=".55"/>
+    </g>`;
+  }
+  const landing = landingPaint();
+  function addLanding(svg) {
+    const shadow = svg.querySelector('.companion-shadow');
+    shadow.insertAdjacentHTML('beforebegin',landing);
+    shadow.setAttribute('rx','41');
+    shadow.setAttribute('ry','6.6');
+    shadow.style.fill = 'url(#portrait-floor)';
+    shadow.style.opacity = '1';
+  }
+  // Move the near and far layers relative to each other without changing any
+  // of the joint transforms used by the one-shot greeting or hover gestures.
+  function followPortrait(host) {
+    let frame=0,wait=0,last;
+    const reset = () => {
+      cancelAnimationFrame(frame);frame=0;
+      clearTimeout(wait);
+      host.style.removeProperty('--portrait-turn');
+      host.style.removeProperty('--portrait-x');
+      host.style.removeProperty('--portrait-y');
+    };
+    host.addEventListener('pointermove', event => {
+      if (device.dataset.petRender !== 'full' || !finePointer.matches || !toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons
+          || document.body.matches('.companion-still,.companion-paused,.companion-quiet')) return;
+      last=event;
+      if(frame)return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        if(!host.isConnected || document.hidden || device.dataset.petRender!=='full' || reducedMotion.matches
+            || document.body.matches('.companion-still,.companion-paused,.companion-quiet'))return reset();
+        const {left,top,width,height} = host.getBoundingClientRect();
+        if(!width || !height)return;
+        const event=last;
+        const offset = value => Math.max(-1,Math.min(1,value * 2 - 1));
+        host.style.setProperty('--portrait-turn',offset((event.clientX-left)/width)*1.8+'deg');
+        host.style.setProperty('--portrait-x',offset((event.clientX - left) / width) * 1.8 + 'px');
+        host.style.setProperty('--portrait-y',offset((event.clientY - top) / height) * 1.1 + 'px');
+        clearTimeout(wait);
+        wait=setTimeout(reset,1050);
+      });
+    });
+    for (const type of ['pointerleave','pointerdown','pointercancel']) host.addEventListener(type,reset);
+  }
+  function mountArt(host) {
     host.classList.add('companion-avatar');
     host.innerHTML = art;
+    if (host.classList.contains('assistant-welcome-portrait')) {
+      addLanding(host.querySelector('.mail-companion'));
+      if (!host.closest('.assistant-conversation-guide')) followPortrait(host);
+    }
+  }
+  document.querySelectorAll('.companion-art, .assistant-mini').forEach(host => {
+    mountArt(host);
     if (host.classList.contains('preloader-companion')) {
+      const birth = 480, wave = 640, turn = 140;
+      host.style.setProperty('--startup-birth-time', birth+'ms');
+      host.style.setProperty('--startup-wave-time', wave+'ms');
       host.classList.add('introducing');
-      startup.dataset.introUntil = String(performance.now() + 1750);
+      startup.dataset.introUntil = String(performance.now() + birth + wave + turn);
       // Greet with the free wing; the letter and holding wing stay in one rig.
       setTimeout(() => {
         if (!host.isConnected) return;
         host.classList.remove('introducing');
-      }, 1500);
+      }, birth + wave);
     }
   });
   // New conversations clone the welcome template after initial artwork setup.
@@ -622,8 +919,7 @@
   new MutationObserver(() => {
     const host = document.querySelector('.assistant-welcome-portrait');
     if (host && !host.querySelector('.mail-companion')) {
-      host.classList.add('companion-avatar');
-      host.innerHTML = art;
+      mountArt(host);
     }
     document.dispatchEvent(new Event('mailai:assistant-portrait'));
   }).observe(document.getElementById('assistant-messages'), {childList:true});
@@ -667,27 +963,54 @@
     perchArt.innerHTML = art.replace('viewBox="0 0 112 112"', 'viewBox="15 6 82 70"') + `<i class="perch-paw perch-paw-left">${perchClaw}</i><i class="perch-paw perch-paw-right">${perchClaw}</i>`;
     const perchSvg = perchArt.querySelector('.mail-companion');
     perchSvg.insertAdjacentHTML('afterbegin', '<defs><clipPath id="mailai-perch-body-clip" clipPathUnits="userSpaceOnUse"><rect x="-112" y="-112" width="336" height="188"/></clipPath></defs>');
-    const perchTorso = perchSvg.querySelector('.companion-torso');
-    const perchBody = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    perchBody.setAttribute('class', 'companion-perch-body');
-    perchBody.setAttribute('clip-path', 'url(#mailai-perch-body-clip)');
-    for (const part of Array.from(perchTorso.children)) {
-      if (!part.matches('.growth-wings,.growth-mech-wings,[data-outfit-piece="leaf_cape"]')) perchBody.appendChild(part);
+    // The actual compose dialog is display:none while shopping. Keep the
+    // preview's clip in the shared paint server so it still resolves then.
+    const perchClip=perchSvg.querySelector('#mailai-perch-body-clip');
+    const studioClip=perchClip.cloneNode(true);
+    studioClip.id='mailai-preview-perch-clip';
+    paints.querySelector('defs').append(studioClip);
+    preparePerchBody(perchSvg,perchClip);
+    function preparePerchBody(svg,clip) {
+      const perchTorso = svg.querySelector('.companion-torso');
+      const perchBody = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      perchBody.setAttribute('class', 'companion-perch-body');
+      perchBody.setAttribute('clip-path',`url(#${clip.id})`);
+      for (const part of Array.from(perchTorso.children)) {
+        if (!part.matches('.growth-wings,.growth-mech-wings,[data-outfit-piece="leaf_cape"]')) perchBody.appendChild(part);
+      }
+      perchTorso.appendChild(perchBody);
     }
-    perchTorso.appendChild(perchBody);
+    // Use the real perch cutout and paws without cloning any clip path IDs.
+    window.mailaiPerchPreview=(svg,enabled)=>{
+      const host=svg.parentElement;
+      host.classList.toggle('compose-perch-art',enabled);
+      if(enabled===Boolean(svg.querySelector('.companion-perch-body')))return;
+      svg.setAttribute('viewBox',enabled?'15 6 82 70':'0 0 112 112');
+      if(enabled) {
+        preparePerchBody(svg,studioClip);
+        for(const paw of perchArt.querySelectorAll('.perch-paw'))host.append(paw.cloneNode(true));
+      } else {
+        const body=svg.querySelector('.companion-perch-body');
+        if(body)body.replaceWith(...body.childNodes);
+        for(const paw of host.querySelectorAll('.perch-paw'))paw.remove();
+      }
+    };
     const resetLook = () => { perch.style.removeProperty('--look-x'); perch.style.removeProperty('--look-y'); };
     document.querySelector('.compose-card').addEventListener('pointermove', event => {
-      if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch') return resetLook();
+      if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || device.dataset.petRender==='economy'
+          || document.body.matches('.companion-quiet,.companion-paused') || event.target.closest('input,textarea,[contenteditable]'))return resetLook();
       const bounds = perch.getBoundingClientRect();
       perch.style.setProperty('--look-x', `${Math.max(-3, Math.min(3, (event.clientX - bounds.left - bounds.width / 2) / 55))}px`);
       perch.style.setProperty('--look-y', `${Math.max(-2, Math.min(2, (event.clientY - bounds.top - bounds.height / 2) / 65))}px`);
     });
     document.querySelector('.compose-card').addEventListener('pointerleave', resetLook);
+    document.querySelector('.compose-card').addEventListener('input',resetLook);
     toggle.addEventListener('change', resetLook);
     reducedMotion.addEventListener('change', resetLook);
   }
   orb.addEventListener('pointermove', event => {
-    if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons) return;
+    if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons ||
+        device.dataset.petRender==='economy' || document.body.matches('.companion-quiet,.companion-paused'))return;
     const bounds = orb.getBoundingClientRect();
     orb.style.setProperty('--look-x', `${Math.max(-2, Math.min(2, (event.clientX - bounds.left - bounds.width / 2) / 12))}px`);
     orb.style.setProperty('--look-y', `${Math.max(-1.5, Math.min(1.5, (event.clientY - bounds.top - bounds.height / 2) / 18))}px`);

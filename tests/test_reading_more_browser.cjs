@@ -1,6 +1,43 @@
 // Isolated workspace: menu geometry, inherited toolbar styles and keyboard use.
 const assert = require('node:assert/strict');
 const {chromium, webkit} = require('playwright');
+async function checkReadingFiles(page) {
+  await page.setViewportSize({width:1440,height:900});
+  await page.evaluate(async () => { setI18nLanguage('en'); await selectEmail(1,{forceFresh:true}); });
+  const control=page.locator('.reading-attachment-toggle');
+  const rows=page.locator('#reading-files .attachment-row');
+  const first=rows.first().locator('a.attachment');
+  await first.waitFor();
+  assert.equal(await rows.count(),3);
+  assert.equal(await control.isVisible(),false,'A single row keeps all three files directly actionable');
+  assert.equal(await rows.evaluateAll(items=>new Set(items.map(row=>row.offsetTop)).size),1);
+  const original=await first.elementHandle();
+  await page.setViewportSize({width:1366,height:768});
+  await page.evaluate(()=>{setI18nLanguage('zh-CN');openAssistant();});
+  await page.locator('.reading-more-panel [data-summary-toggle]').waitFor({state:'attached'});
+  await control.waitFor();
+  assert.equal(await control.getAttribute('aria-expanded'),'false');
+  assert.equal(await first.isVisible(),false);
+  assert.match(await control.innerText(),/3 个附件/);
+  assert(await page.locator('.reading-more-panel [data-edit-mail-tags]').count());
+  await control.focus();
+  await page.keyboard.press('Enter');
+  // macOS WebKit uses Option+Tab for keyboard traversal of links.
+  await page.keyboard.press(process.env.MAILAI_BROWSER==='webkit' && process.platform==='darwin' ? 'Alt+Tab' : 'Tab');
+  assert(await first.evaluate((a,original)=>a===original && a===document.activeElement,original));
+  await page.keyboard.press('Escape');
+  assert(await control.evaluate(n=>n===document.activeElement && n.getAttribute('aria-expanded')==='false'));
+  await page.evaluate(()=>{applyTheme('dark');setI18nLanguage('en');});
+  assert.match(await control.innerText(),/3 attachments/);
+  assert.match(await control.innerText(),/Show all/);
+  await page.evaluate(()=>mailaiSourceVisit.open(1,{index:0}));
+  await rows.last().waitFor();
+  assert.equal(await control.getAttribute('aria-expanded'),'true','An assistant citation reveals the target file');
+  await page.locator('.file-preview pre').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.file-preview').waitFor({state:'hidden'});
+  await page.evaluate(()=>{mailaiSourceVisit.finish();closeAssistant();setI18nLanguage('zh-CN');applyTheme('light');});
+}
 (async () => {
   const browser = await (process.env.MAILAI_BROWSER === 'webkit' ? webkit : chromium).launch();
   try {
@@ -78,6 +115,20 @@ const {chromium, webkit} = require('playwright');
     ]);
     assert(await panel.evaluate(n=>n.scrollHeight<=n.clientHeight && n.offsetHeight<=400),'All actions including toolbar overflow fit the desktop disclosure');
     await page.keyboard.press('Escape');
+    // A new dock width and its overflow set must appear in the same frame.
+    for(const open of [true,false]){
+      const frames=await page.evaluate(async open=>{
+        const ask=document.querySelector('.reading-actions [data-reading-action="ask"]');
+        if(open)openAssistantForEmail(selectedEmailDetail);else await closeAssistant();
+        const xs=[];
+        for(let i=0;i<4;i++){
+          await new Promise(requestAnimationFrame);
+          xs.push(Math.round(ask.getBoundingClientRect().x));
+        }
+        return xs;
+      },open);
+      assert.equal(new Set(frames).size,1,'Toolbar moved after dock layout '+JSON.stringify({open,frames}));
+    }
     // Keep an open disclosure usable as overflow actions move during resize/zoom.
     await page.setViewportSize({width:1920,height:900}); await trigger.click();
     await page.setViewportSize({width:390,height:600});
@@ -107,6 +158,7 @@ const {chromium, webkit} = require('playwright');
     assert(!(await first.evaluate(n=>document.activeElement===n)),'Keyboard navigation skips disabled actions');
     await first.evaluate(n=>n.disabled=false);
     await page.keyboard.press('Escape');
+    await checkReadingFiles(page);
     await page.setViewportSize({width:390,height:700});
     await page.route(/\/api\/emails\/3$/, async route => {
       const received = await route.fetch();

@@ -49,14 +49,30 @@
     contextPill.hidden = !state;
 
     const welcome = document.querySelector('#assistant-messages .assistant-welcome');
-    if (!welcome || (welcome.dataset.workScope || '') === (state?.key || '')) return;
+    if (!welcome) return;
+    const different=Boolean(state&&window.assistantMail?.different?.()&&window.assistantMail.id()===state.id);
+    const scopeKey=state?state.key+(different?':pinned:'+currentI18nLanguage():''):'';
+    if ((welcome.dataset.workScope || '') === scopeKey) return;
     const title = welcome.querySelector('h3'), hint = welcome.querySelector(':scope>p'), quick = welcome.querySelector('.assistant-quick');
+    welcome.querySelector('.assistant-examples').open = Boolean(state);
     if (state) {
-      welcome.dataset.workScope = state.key;
+      welcome.dataset.workScope = scopeKey;
       welcome.classList.add('assistant-conversation-guide');
-      title.dataset.i18n = 'work.welcomeTitle'; title.textContent = w('welcomeTitle');
-      hint.dataset.i18n = 'work.welcomeHint'; hint.textContent = w('welcomeHint');
-      quick.innerHTML = `<button type="button" data-assistant-question="${esc(w('understandPrompt'))}"><span data-i18n="work.talkUnderstand">${esc(w('talkUnderstand'))}</span></button><button type="button" data-assistant-question="${esc(w('replyPrompt'))}"><span data-i18n="work.talkReply">${esc(w('talkReply'))}</span></button>`;
+      welcome.querySelector('[data-context-hud]')?.replaceChildren();
+      welcome.querySelectorAll('.organize-hint').forEach(node=>node.remove());
+      const subject=different&&(window.assistantMail.subject(state.id)||state.row?.subject||mailaiText('（无主题）'));
+      if(subject){
+        delete title.dataset.i18n;
+        const chars=Array.from(subject);
+        title.textContent=w('boundSubject').replace('{subject}',()=>chars.length>48?chars.slice(0,47).join('')+'…':subject);
+      }else{
+        title.dataset.i18n='work.welcomeTitle';
+        title.textContent=w('welcomeTitle');
+      }
+      hint.dataset.i18n=different?'work.boundHint':'work.welcomeHint';
+      hint.textContent=w(different?'boundHint':'welcomeHint');
+      const arrow='<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      quick.innerHTML = `<button type="button" data-assistant-question="${esc(w('understandPrompt'))}"><span data-i18n="work.talkUnderstand">${esc(w('talkUnderstand'))}</span>${arrow}</button><button type="button" data-assistant-question="${esc(w('replyPrompt'))}"><span data-i18n="work.talkReply">${esc(w('talkReply'))}</span>${arrow}</button>`;
     } else {
       delete welcome.dataset.workScope;
       welcome.classList.remove('assistant-conversation-guide');
@@ -64,10 +80,12 @@
       title.replaceWith(template.querySelector('h3').cloneNode(true));
       hint.replaceWith(template.querySelector('.assistant-welcome>p').cloneNode(true));
       quick.replaceChildren(...template.querySelector('.assistant-quick').cloneNode(true).childNodes);
+      window.mailaiRefreshHarnessHud?.();
+      window.mailaiDesk?.daily();
     }
     applyI18n(welcome);
   }
-  window.mailaiWorkGuide = {refresh};
+  window.mailaiWorkGuide = {refresh, target};
   assistant.addEventListener('click', event => {
     if (!event.target.closest('[data-work-context]')) return;
     const state = target();
@@ -84,8 +102,27 @@
 
   const memoryControls=document.getElementById('xiaoyou-memory-controls');
   const memoryPanel=document.querySelector('[data-system-panel="xiaoyou"]');
+  const systemView=memoryPanel.closest('#system-view');
+  const memoryAccountLabel=memoryControls.querySelector('[data-memory-account]');
+  const companionSettings=memoryPanel.querySelector('.companion-preferences');
   const memoryUse=memoryControls.querySelector('[data-memory-enabled]'), memoryAuto=memoryControls.querySelector('[data-memory-auto]'), memoryClear=memoryControls.querySelector('[data-memory-clear]'), memoryStatus=memoryControls.querySelector('[data-memory-control-status]');
   let memoryState=null,memoryAccount=null,memoryBusy=false,memoryTicket=0;
+  function renderMemoryAccount(){
+    const account=activeMailAccount();
+    if(!account?.id || account.id!==memoryAccount)return;
+    const label=w('memoryAccount')+(account.user||account.id);
+    if(memoryAccountLabel.textContent!==label)memoryAccountLabel.textContent=label;
+  }
+  function updateMemoryPanel(update){
+    // On narrow screens the summary loads above the companion controls. Keep
+    // a scrolled or pressed control in place, accounting for native anchoring.
+    if(!memoryPanel.scrollTop && !companionSettings.matches(':active, :focus-within'))return update();
+    const bounds=companionSettings.getBoundingClientRect(), viewport=memoryPanel.getBoundingClientRect();
+    if(bounds.top>=viewport.bottom || bounds.bottom<=viewport.top)return update();
+    update();
+    const shift=companionSettings.getBoundingClientRect().top-bounds.top;
+    if(Math.abs(shift)>1)memoryPanel.scrollTop+=shift/(memoryPanel.currentCSSZoom||1);
+  }
   function renderMemoryState(data){
     memoryState=data;memoryUse.checked=data.enabled;memoryAuto.checked=data.auto_analyze;
     memoryUse.disabled=false;memoryAuto.disabled=!data.enabled;memoryClear.disabled=false;
@@ -96,17 +133,28 @@
   async function loadMemoryState(){
     const account=activeMailAccount()?.id;if(!account)return;
     const ticket=++memoryTicket,switched=memoryAccount!==account;memoryAccount=account;
-    memoryControls.querySelector('[data-memory-account]').textContent=`${w('memoryAccount')}${activeMailAccount()?.user||account}`;
+    renderMemoryAccount();
     if(switched){memoryState=null;memoryControls.querySelector('[data-memory-summary]').textContent='';}
     clearConfirm.hidden=true;
     memoryUse.disabled=memoryAuto.disabled=memoryClear.disabled=true;
     try{
       const data=await api('/api/work/memory/settings',{accountId:account});
       if(ticket!==memoryTicket||activeMailAccount()?.id!==account)return;
-      renderMemoryState(data);memoryStatus.textContent='';
-    }catch(error){if(ticket===memoryTicket)memoryStatus.textContent=mailaiSystemMessage(error.message);}
+      updateMemoryPanel(()=>{renderMemoryState(data);memoryStatus.textContent='';});
+    }catch(error){
+      if(ticket===memoryTicket && activeMailAccount()?.id===account)
+        updateMemoryPanel(()=>{memoryStatus.textContent=mailaiSystemMessage(error.message);});
+    }
   }
-  new MutationObserver(()=>{if(!memoryPanel.classList.contains('hidden'))loadMemoryState();}).observe(memoryPanel,{attributes:true,attributeFilter:['class']});
+  // A scrollbar also toggles classes on the panel. Reload only on entry;
+  // resetting the controls mid-click can move the gift button in WebKit.
+  let memoryVisible=false;
+  const memoryVisibility=new MutationObserver(()=>{
+    const visible=!systemView.classList.contains('hidden') && !memoryPanel.classList.contains('hidden');
+    if(visible && (!memoryVisible || memoryAccount!==activeMailAccount()?.id))void loadMemoryState();
+    memoryVisible=visible;
+  });
+  for(const node of [systemView,memoryPanel])memoryVisibility.observe(node,{attributes:true,attributeFilter:['class']});
   for(const control of[memoryUse,memoryAuto])control.onchange=async()=>{
     if(!memoryState||memoryBusy||activeMailAccount()?.id!==memoryAccount)return;
     const account=memoryAccount,previous=memoryState;
@@ -130,7 +178,10 @@
     }catch(error){if(activeMailAccount()?.id===account){renderMemoryState(memoryState);memoryStatus.textContent=mailaiSystemMessage(error.message);}}
     finally{memoryBusy=false;memoryControls.querySelectorAll('[data-memory-clear-confirm] button').forEach(node=>node.disabled=false);}
   };
-  document.addEventListener('mailai:language-changed',()=>{if(memoryState)renderMemoryState(memoryState);});
+  document.addEventListener('mailai:language-changed',()=>{
+    renderMemoryAccount();
+    if(memoryState)renderMemoryState(memoryState);
+  });
   // Run only after a completed conversation, while this window remains idle.
   // The server rechecks switches, account, idle sources and generation revision.
   let learnTimer=null,lastInteraction=Date.now();

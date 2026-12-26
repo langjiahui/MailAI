@@ -14,6 +14,10 @@ def save_draft(data: dict, draft_id: int | None = None, *, document_reply_key: s
               "reply_to_email_id", "mode", "in_reply_to", "references_header", "source_draft_email_id", "send_at", "followup_days", "followup_at",
               "writing_sample")
     data = dict(data)
+    if data.get('collection_ref') is not None:
+        from .. import config
+        if data['collection_ref'].get('account_id') != str(getattr(config, 'ACCOUNT_ID', '') or ''):
+            raise ValueError('催交草稿需使用原任务的邮箱')
     data["references_header"] = data.get("references", "")
     data["attachments_json"] = json.dumps(data.get("attachments") or [], ensure_ascii=False)
     data['send_at'] = data.get('send_at') or ''
@@ -29,7 +33,9 @@ def save_draft(data: dict, draft_id: int | None = None, *, document_reply_key: s
         if draft_id:
             if strict and c.execute("SELECT 1 FROM outbox WHERE status IN ('queued','sending','unknown') AND json_extract(payload,'$.id')=?", (draft_id,)).fetchone():
                 raise ValueError('草稿已有发送任务，请先取消发送或核对结果')
-            current = c.execute('SELECT revision FROM drafts WHERE id=?', (draft_id,)).fetchone()
+            current = c.execute('SELECT revision,collection_ref FROM drafts WHERE id=?', (draft_id,)).fetchone()
+            if current and data.get('collection_ref') is not None and json.loads(current['collection_ref'] or 'null') != data['collection_ref']:
+                raise ValueError('请重新核对提交情况')
             if strict and not current:
                 raise ValueError('草稿已发送或删除，请重新打开')
             if current and expected_revision is not None and current['revision'] != expected_revision:
@@ -53,8 +59,9 @@ def save_draft(data: dict, draft_id: int | None = None, *, document_reply_key: s
                 return existing['id']
             raise RuntimeError('无法保存回复草稿')
         cur = c.execute(
-            "INSERT INTO drafts(to_addr,cc_addr,bcc_addr,subject,body_html,attachments_json,reply_to_email_id,mode,in_reply_to,references_header,source_draft_email_id,send_at,followup_days,followup_at,writing_sample,created_at,updated_at) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (*values, now, now),
+            "INSERT INTO drafts(to_addr,cc_addr,bcc_addr,subject,body_html,attachments_json,reply_to_email_id,mode,in_reply_to,references_header,source_draft_email_id,send_at,followup_days,followup_at,writing_sample,created_at,updated_at,collection_ref) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (*values, now, now,
+                json.dumps(data['collection_ref'], sort_keys=True) if data.get('collection_ref') else None),
         )
         return (cur.lastrowid, 1) if return_revision else cur.lastrowid
 
@@ -87,6 +94,9 @@ def get_draft(draft_id: int, *, include_writing_sample=False):
         row = c.execute("SELECT * FROM drafts WHERE id=?", (draft_id,)).fetchone()
         result = dict(row) if row else None
     if result:
+        ref = result.pop('collection_ref', None)
+        if ref:
+            result['collection_ref'] = json.loads(ref)
         if not include_writing_sample:
             result.pop('writing_sample', None)
         result["references"] = result.get("references_header") or ""

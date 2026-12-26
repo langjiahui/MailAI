@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {revealItem,selectTab}=require('./helpers/companion-ui.cjs');
 const {selectItem}=require('./helpers/companion-backpack.cjs');
 const {chromium} = require('playwright');
-const base = 'http://127.0.0.1:18795/';
+const base = process.env.MAILAI_TEST_BASE_URL || 'http://127.0.0.1:18795/';
 (async()=>{
   const browser = await chromium.launch({headless:true});
   try {
@@ -63,8 +63,23 @@ const base = 'http://127.0.0.1:18795/';
     assert(resumedBatches.length,'Resuming should allow new heartbeat batches: '+JSON.stringify(await page.evaluate(()=>({active:window.mailaiEnergy.active(),focused:document.hasFocus(),hidden:document.hidden,now:performance.now(),day:Date.now(),account:activeMailAccount()?.id,paused:!!document.querySelector('.pet-paused')}))));
     assert(resumedBatches.every(batch=>batch.clicks===0 && !batch.learn),'Paused clicks and learning must not be awarded after resuming');
     await page.evaluate(()=>hideSystemView(true));
-    // Committed purchase whose response is lost: recover the SAME request after reload.
     await selectTab(dialog,'wardrobe');
+    // The first submission never reached the server. A read-only lookup and
+    // dismissing the retry offer must leave the daily allowance intact.
+    const allowance=await page.evaluate(async()=>(await api('/api/companion/growth')).berry_today);
+    let attempts=0;
+    await page.route('**/api/companion/purchase',route=>{attempts++;return route.abort();});
+    await selectItem(dialog,'berry');
+    await dialog.locator('[data-pet-purchase-open="berry"]').click();
+    await dialog.locator('[data-pet-buy="berry"]').click();
+    await dialog.locator('[data-pet-reconcile]').click();
+    await dialog.locator('[data-pet-submit="berry"]').waitFor({state:'visible'});
+    await dialog.locator('[data-pet-sheet-close]').click();
+    assert.equal(attempts,1);
+    assert.equal(await dialog.locator('[data-pet-reconcile]').count(),0);
+    assert.equal(await page.evaluate(async()=>(await api('/api/companion/growth')).berry_today),allowance);
+    await page.unroute('**/api/companion/purchase');
+    // Committed purchase whose response is lost: look up the same token after reload.
     const before=await page.evaluate(()=>api('/api/companion/growth'));
     assert(before.berry_today<3);
     let purchaseToken;
@@ -89,14 +104,17 @@ const base = 'http://127.0.0.1:18795/';
     await page.locator('#app-preloader').waitFor({state:'detached'});
     await page.evaluate(()=>window.mailaiPet.open());
     await dialog.locator('[data-pet-reconcile]').waitFor({state:'visible'});
-    const replayTokens=[];
-    page.on('request',request=>{if(request.url().endsWith('/api/companion/purchase'))replayTokens.push(request.postDataJSON().token);});
+    const replayTokens=[],writes=[];
+    page.on('request',request=>{
+      if(request.url().endsWith('/api/companion/purchase/status'))replayTokens.push(request.postDataJSON().token);
+      if(request.url().endsWith('/api/companion/purchase'))writes.push(request.postDataJSON().token);
+    });
     // Permission/network errors cannot prove whether the ORIGINAL purchase committed.
-    await page.route('**/api/companion/purchase',route=>route.fulfill({status:403,contentType:'application/json',body:'{"detail":"fixture temporary permission failure"}'}));
+    await page.route('**/api/companion/purchase/status',route=>route.fulfill({status:403,contentType:'application/json',body:'{"detail":"fixture temporary permission failure"}'}));
     await dialog.locator('[data-pet-reconcile]').click();
     await page.waitForFunction(()=>document.querySelector('[data-pet-message]')?.classList.contains('is-error'));
     assert(await dialog.locator('[data-pet-reconcile]').isVisible(),'A permission error must preserve the original intent');
-    await page.unroute('**/api/companion/purchase');
+    await page.unroute('**/api/companion/purchase/status');
     await dialog.locator('[data-pet-reconcile]').click();
     await page.waitForFunction(()=>!document.querySelector('[data-pet-reconcile]'));
     const recovered=await page.evaluate(()=>api('/api/companion/growth'));
@@ -104,6 +122,7 @@ const base = 'http://127.0.0.1:18795/';
     assert.equal(recovered.berry_today,committed.berry_today);
     assert.equal(replayTokens[0],purchaseToken);
     assert.equal(replayTokens[1],purchaseToken);
+    assert.deepEqual(writes,[],'A status check never submits a purchase');
     await selectTab(dialog,'history');
     assert.match(await dialog.textContent(),/兑换记录/);
     assert.match(await dialog.textContent(),/−120 邮票/);

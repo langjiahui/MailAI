@@ -3,15 +3,17 @@ import asyncio
 import json
 import logging
 import queue
+import re
 import threading
 import time
 from contextlib import nullcontext
 from contextvars import copy_context
+from pathlib import Path
 
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
-from . import account_context, config
+from . import account_context, config, db
 
 _lock = threading.RLock()
 _runs = {}
@@ -19,6 +21,98 @@ _runs = {}
 
 def _owner():
     return (str(config.DB_PATH), (account_context.current.get() or {}).get('ACCOUNT_ID', ''))
+
+
+def linked(payload, user_id, meta=None, *, failed=False):
+    """Save the navigation link in the same transaction as the final answer."""
+    if not payload.run_id:
+        return meta
+    link = dict(key=payload.run_id, user_id=user_id, account=_owner()[1], failed=failed,
+                title=payload.question[:72], scope=payload.scope_label[:200])
+    return {**(meta or {}), 'assistant_run': link}
+
+
+def _script_states(c, artifacts, *, with_outputs=False):
+    scripts = [a for a in artifacts if a.get('kind') == 'script_approval']
+    if not scripts:
+        return
+    states = {row['id']: row for row in c.execute("SELECT id,state,evidence FROM skill_script_approvals")}
+    outputs = {row['id']: dict(row) for row in c.execute(
+        "SELECT id,filename,size FROM skill_script_outputs")} if with_outputs else {}
+    for art in scripts:
+        row = states.get(art.get('id'))
+        art['approval_state'] = row['state'] if row else 'expired'
+        if row and with_outputs and row['state'] in ('done', 'failed'):
+            art['outputs'] = [outputs[key] for key in json.loads(row['evidence']).get('outputs', []) if key in outputs]
+
+
+def restore_scripts(messages):
+    """Expose the saved decision only. Never restore a command from history."""
+    artifacts = [a for m in messages for a in m.get('artifacts', []) if a.get('kind') == 'script_approval']
+    if artifacts:
+        with db.conn(notify=False) as c:
+            _script_states(c, artifacts, with_outputs=True)
+
+
+def _receipt_state(meta, plan):
+    states = []
+    if meta.get('mail_plan_token'):
+        states.append({'pending': 'review', 'done': 'done', 'cancelled': 'cancelled',
+                       'running': 'executing', 'expired': 'stopped'}.get(plan.get('state'), 'failed'))
+    for art in meta.get('artifacts', []):
+        if art.get('kind') == 'script_approval':
+            # An interrupted approval has no proof of completion.
+            states.append({'pending': 'review', 'denied': 'cancelled', 'done': 'done',
+                           'failed': 'failed'}.get(art.get('approval_state'), 'stopped'))
+        elif art.get('proposal_id'):
+            receipt = art.get('receipt')
+            if receipt:
+                states.append('done' if receipt.get('ok') and not receipt.get('unavailable') else 'failed')
+            else:
+                states.append('review' if art.get('expires_at', 0) > time.time() else 'stopped')
+    # No single confirmation can resolve another proposal in the same answer.
+    return next((s for s in ('executing', 'review', 'failed', 'stopped', 'cancelled', 'done') if s in states), None)
+
+
+def _recent():
+    """Bound reads to the most recent messages, including after a process restart."""
+    if not Path(config.DB_PATH).is_file():
+        return []
+    account = _owner()[1]
+    rows = []
+    with db.conn(notify=False) as c:
+        for mid, cid, raw in c.execute("""SELECT id,conversation_id,harness_meta FROM
+            (SELECT id,role,conversation_id,harness_meta FROM assistant_messages ORDER BY id DESC LIMIT 256)
+            WHERE role='assistant' AND instr(harness_meta,'"assistant_run"')>0 AND json_valid(harness_meta)
+            ORDER BY id DESC LIMIT 100"""):
+            meta = json.loads(raw)
+            link = meta.get('assistant_run')
+            if (not isinstance(link, dict) or link.get('account') != account
+                    or not re.fullmatch(r'[A-Za-z0-9_-]{16,64}', str(link.get('key')))):
+                continue
+            rows.append((dict(id=mid, mail_plan_token=meta.get('mail_plan_token')), cid, meta, link))
+        _script_states(c, [a for _, _, meta, _ in rows for a in meta.get('artifacts', [])])
+    from . import assistant_plans
+    assistant_plans.restore([msg for msg, *_ in rows])
+    result = []
+    for msg, cid, meta, link in reversed(rows):
+        receipt = _receipt_state(meta, msg.get('mail_plan', {}))
+        state = 'failed' if link.get('failed') else (receipt or 'done')
+        result.append(dict(key=link['key'], conversation=cid, title=link['title'], scope=link['scope'],
+                           state=state, stage='', progress=None, message_id=msg['id'], user_id=link['user_id'],
+                           held=False, editable=False, plan=[], restored=True, receipt=bool(receipt)))
+    return result
+
+
+def _already_saved(key):
+    """Don't replay a retried POST after the worker or its process disappeared."""
+    if not Path(config.DB_PATH).is_file():
+        return False
+    with db.conn(notify=False) as c:
+        return bool(c.execute("""SELECT 1 FROM assistant_checkpoint WHERE json_extract(snapshot,'$.run_id')=?
+            UNION ALL SELECT 1 FROM assistant_messages WHERE role='assistant' AND instr(harness_meta,'"assistant_run"')>0
+                AND json_valid(harness_meta) AND json_extract(harness_meta,'$.assistant_run.key')=?
+            LIMIT 1""", (key, key)).fetchone())
 
 
 def _prune():
@@ -113,8 +207,9 @@ class Run:
                     self.review = True
                 elif kind == 'done':
                     self.message_id = event.get('message_id')
-                    self.state = 'review' if self.review else 'done'
+                    self.state = 'failed' if event.get('failed') else ('review' if self.review else 'done')
                 elif kind == 'error':
+                    self.message_id = event.get('message_id')
                     self.state = 'failed'
             if self.output is not None:
                 self.output.put(line)
@@ -182,6 +277,8 @@ def dispatch(payload, prepare):
             raise HTTPException(429, '正在处理的对话较多，请稍后继续。')
         run = _runs[key] = Run(payload)
     try:
+        if _already_saved(payload.run_id):
+            raise HTTPException(409, '计划已更新，请重新查看。')
         return prepare(payload, run)
     except Exception:
         with _lock:
@@ -189,11 +286,25 @@ def dispatch(payload, prepare):
         raise
 
 
-def listing():
+def live_status():
     owner = _owner()
     with _lock:
         _prune()
         return [r.status() for (who,_),r in _runs.items() if who==owner]
+
+
+def listing():
+    current = {row['key']: row for row in live_status()}
+    history = []
+    for saved in _recent():
+        row = current.get(saved['key'])
+        if row is None:
+            history.append(saved)
+        elif row['state'] != 'running' and row['message_id'] == saved['message_id']:
+            row.update(user_id=saved['user_id'], scope=saved['scope'], receipt=saved['receipt'])
+            if saved['receipt']:
+                row['state'] = saved['state']
+    return history + list(current.values())
 
 
 def stop(key):
@@ -208,7 +319,7 @@ def stop(key):
 
 
 def active(cid):
-    return any(r['conversation']==cid and r['state']=='running' for r in listing())
+    return any(r['conversation']==cid and r['state']=='running' for r in live_status())
 
 
 def forget(cid):

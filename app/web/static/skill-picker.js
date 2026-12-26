@@ -7,8 +7,6 @@
   if(!input||!menu||!chip||!trigger)return;
   let bound=null,items=[],matches=[],index=0,ticket=0,fetching=false,browsing=false;
   const owner=()=>activeMailAccount()?.id;
-  // Only retain unsent questions in this window. Never persist them in browser storage.
-  const drafts=new Map();
   const query=()=>input.value.match(/^\/([^\s/]*)$/u)?.[1];
   let releaseMenu;
   const dismiss=()=>{
@@ -20,25 +18,19 @@
   };
   function reset(){
     dismiss();bound=null;chip.hidden=true;chip.replaceChildren();
+    window.mailaiDrafts?.render();
   }
   function renderChip(s){
     chip.innerHTML=`<button type="button" aria-label="${esc(mailaiText('取消指定技能'))} · ${esc(s.base==='workiq'?mailaiText(s.title):s.title)}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><span aria-hidden="true">×</span></button>`;
     chip.hidden=false;
     if(s.invalid)chip.querySelector('button').classList.add('is-stale');
   }
-  function switchAccount(next){
-    const previous=owner();
-    if(previous===next)return;
-    if(previous&&(input.value||bound))drafts.set(previous,{text:input.value,bound});
-    const draft=drafts.get(next);
-    drafts.delete(next);
+  function restoreDraft(skill){
     reset();
-    input.value=draft?.text||'';
-    if(draft?.bound?.account===next){
-      bound=draft.bound;
+    if(skill&&skill.account===owner()){
+      bound=skill;
       renderChip(bound);
     }
-    window.resizeAssistantInput?.();
   }
   function select(s,example=''){
     if(!s?.enabled||!owner())return;
@@ -71,7 +63,8 @@
     menu.innerHTML=matches.map((s,i)=>`<button type="button" role="option" id="skill-option-${i}" data-index="${i}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><small>${esc(s.name)}</small></button>`).join('')||
       `<button type="button" data-library>${esc(mailaiText('未找到启用的技能，前往技能页'))}</button>`;
     for(const option of menu.querySelectorAll('button'))option.prepend(mailaiMenuIcon('skill'));
-    releaseMenu??=anchorComposerSurface(menu,trigger);
+    const anchor=trigger.offsetWidth?trigger:document.querySelector('#assistant-panel .run-context')||input;
+    releaseMenu??=anchorComposerSurface(menu,anchor);
     highlight(0);
   }
   async function update(){
@@ -143,5 +136,5 @@
     bound.invalid=true;
     chip.querySelector('button').classList.add('is-stale');
   }
-  window.mailaiSkillPicker={select,selection,dismiss,reset,disabled,switchAccount};
+  window.mailaiSkillPicker={select,selection,dismiss,reset,disabled,draft:()=>bound,restoreDraft};
 })();

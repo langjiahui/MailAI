@@ -102,6 +102,17 @@ window.mailaiCases=(()=>{
       const optionalCount=(data.reviews||[]).length+data.work.length+plans.length+data.groups.length+automatic.length;
       const counts={queue:urgentCount+optionalCount,
         active:data.items.filter(i=>!i.closed).length,later:later.length,log:history.length};
+      if(inPanel && host.parentElement?.matches('details.task-choices')){
+        const group=host.parentElement;
+        const attention=Boolean(urgentCount||card||pendingFocus);
+        const total=counts.queue+counts.active+counts.later;
+        host.textContent=mailaiText('事项与记录')+(total?' · '+total:'');
+        if(attention&&!group.hasAttribute('data-urgent')){
+          group.open=true;
+          group.closest('.task-lib-body').querySelector('.task-lib-head').after(group);
+        }
+        group.toggleAttribute('data-urgent',attention);
+      }
       const row=c=>`<article><b>${esc(c.title)}</b><small>${esc(t(c.kind))} · ${esc(t(c.state==='dismiss'?'dismissed':c.state))} · ${esc(new Date(c.updated*1000).toLocaleString())}</small>
       ${['later','pending'].includes(c.state)?btn('open',c.token)+(c.state==='pending'?btn('quickDismissCard',c.token,'dismiss'):''):drafts(c.result.drafts||[])}
       ${c.result.id?btn('show',c.result.id,'timeline'):''}</article>`;
@@ -122,7 +133,7 @@ window.mailaiCases=(()=>{
         if(optionalHtml)content+=`<section class="case-group case-group-optional"><div class="case-group-head"><h4>${esc(t('optionalGroup'))} · ${optionalCount}</h4><small>${esc(t('optionalHint'))}</small></div>${optionalHtml}</section>`;
       }
       box.innerHTML=`<header><strong>${esc(t('center'))}</strong>${btn('refresh')}</header>
-        <nav>${Object.entries(counts).map(([k,v])=>`<button type="button" data-case="tab" data-key="${k}" aria-pressed="${!card&&section===k}">${esc(t(k))} ${v}</button>`).join('')}</nav>
+        <nav>${Object.entries(counts).map(([k,v])=>`<button type="button" data-case="tab" data-key="${k}" aria-pressed="${!card&&section===k}">${esc(t(k))}${v?' '+v:''}</button>`).join('')}</nav>
         ${receipt?`<div class="case-receipt" role="status">✓ ${esc(t(receipt.state==='dismiss'?'dismissed':receipt.state==='done'?'executed':receipt.state))} ${receipt.state==='done'?esc(t(receipt.kind))+' · ':''}${esc(receipt.title||'')}${drafts(receipt.drafts||[])}</div>`:''}
         <div class="case-content">${content||`<p>${esc(t(section==='queue'?'none':'empty'))}</p>`}</div>
         <small>${esc(t('prompt'))}</small><small>${esc(t('scope'))}</small><div role="status" class="case-note"></div>`;
@@ -162,6 +173,7 @@ window.mailaiCases=(()=>{
     if(inPanel){
       panelFocus=()=>{
         if(!current())return false;
+        if(host.parentElement?.matches('details.task-choices'))host.parentElement.open=true;
         section='queue';card=null;pendingFocus=true;
         void load();
         return true;

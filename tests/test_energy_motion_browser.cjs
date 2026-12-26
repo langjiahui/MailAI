@@ -99,6 +99,13 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
     // A controlled clock covers minutes of ambient behavior without wall-clock sleeps.
     await page.evaluate(async()=>{await closeCompose();closeAssistant();});
     await page.clock.install();
+    // WebKit can scroll the reader when compose closes. Start the reading
+    // cooldown on this clock so its timer is advanced along with idle time.
+    await page.locator('.reading-pane').first().evaluate(n=>n.dispatchEvent(new Event('scroll')));
+    assert(await page.evaluate(()=>document.body.classList.contains('companion-reading')));
+    await page.clock.runFor(35001);
+    assert.equal(await page.evaluate(()=>document.body.classList.contains('companion-reading')),false,
+      'The reading cooldown must expire before testing ambient gestures');
     await page.evaluate(()=>{
       Math.random=()=>.5;
       // The preceding heartbeat test advances performance.now independently.

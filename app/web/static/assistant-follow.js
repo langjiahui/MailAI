@@ -162,6 +162,12 @@ window.mailaiFollow=(()=>{
         const data=await api(base,{accountId:owner});
         if(ticket!==revision||!local(owner)||!box.isConnected)return;
         const active=data.tracks.filter(r=>r.state==='active').length;
+        if(inPanel && host.parentElement?.matches('details.task-choices')){
+          const group=host.parentElement;
+          host.textContent=active?t('title')+' · '+active:mailaiText('跟进偏好与记录');
+          if(active&&!group.hasAttribute('data-active'))group.open=true;
+          group.toggleAttribute('data-active',Boolean(active));
+        }
         const row=r=>`<details data-follow-id="${r.email_id}" ${r.due?'open':''}>
           <summary><b>${esc(r.goal)}</b><small data-signal="${esc(r.signal||'waiting')}">${esc(t(r.unavailable?'missing':r.state==='complete'?'closed':r.state!=='active'?r.state:r.signal))}</small></summary>
           <div class="follow-meta">${esc(r.sender)} · ${esc(r.deadline.replace('T',' '))} ${r.due?' · '+esc(t(r.signal==='resolved'?'verify':r.signal==='waiting'?'nudge':'due')):''}</div>

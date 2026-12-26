@@ -5,12 +5,18 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
  try{
   const page=await browser.newPage({viewport:{width:1360,height:1000},reducedMotion:'reduce'});const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('http://127.0.0.1:18795');await page.locator('.email-item').first().waitFor();await page.locator('#app-preloader').waitFor({state:'hidden'});
+  await page.goto(process.env.MAILAI_FIXTURE_URL||'http://127.0.0.1:18795');await page.locator('.email-item').first().waitFor();await page.locator('#app-preloader').waitFor({state:'hidden'});
+  await page.evaluate(()=>openUnifiedInbox());
   const originalAccount=await page.evaluate(()=>activeMailAccount().id);
   await page.locator('.search-filter-button').click();
   const dialog=page.locator('#productivity-dialog'),sender=page.locator('[data-criterion=sender]'),subject=page.locator('[data-criterion=subject]');
   const submit=page.locator('#productivity-search-form [type=submit]');
+  assert(await page.locator('#productivity-all-accounts').isChecked());
+  assert.equal(await page.locator('[data-criterion=mailbox]').inputValue(),'inbox');
   await sender.fill('项目同事');await submit.click();await page.locator('.productivity-result').first().waitFor();
+  assert.equal(await page.locator('.productivity-result').count(),24,'Empty search starts within the unified inbox');
+  await page.locator('#productivity-all-accounts').uncheck();await submit.click();
+  await page.waitForFunction(()=>document.querySelector('#productivity-search-results').getAttribute('aria-busy')==='false');
   assert.equal(await page.locator('.productivity-result').count(),12);assert(await sender.isVisible(),'Searching must keep conditions visible');
   assert.match(await page.locator('[data-search-applied]').innerText(),/项目同事/);assert.match(await page.locator('.productivity-result').first().innerText(),/项目同事/);
   await page.screenshot({path:'build/advanced-search-name-light.png'});

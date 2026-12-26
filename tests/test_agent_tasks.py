@@ -15,6 +15,8 @@ from app.web.routes import assistant
 from app.web.schemas import AssistantRequest
 from openpyxl import load_workbook
 from app.account_context import use
+from helpers.collection_materials import verify_collection_materials
+from helpers.collection_delivery import verify_collection_delivery
 
 
 def rejected(fn, *args):
@@ -174,6 +176,10 @@ def main():
     ):
         db.init_db()
         verify_outcome_versions(root)
+        verify_collection_materials(root)
+        with use(dict(ACCOUNT_ID="delivery", DB_PATH=root + "/delivery.db", IMAP_USER="me@example.test")):
+            db.init_db()
+            verify_collection_delivery()
         people = [f"team{i}@example.test" for i in range(10)]
 
         def mail(person, uid, file=True):

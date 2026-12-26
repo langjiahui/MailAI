@@ -161,6 +161,25 @@
 .workspace-notice.is-fading { opacity:0; transform:translateY(8px); pointer-events:none; }
 .workspace-notice span { flex:1; }
 .workspace-notice button { flex-shrink:0; }
+/* A centered fixed box otherwise shrinks to half the viewport. Keep the copy
+   and the undo action on separate rows before they compete for that space. */
+@media (max-width:600px) {
+  .workspace-notice:not(.hidden) {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px;
+    width:max-content; max-width:calc(100vw / var(--fz,1) - 24px / var(--fz,1));
+    bottom:12px; padding:8px 10px; line-height:1.5;
+  }
+  .workspace-notice>span { grid-column:1; grid-row:1; max-height:calc(22dvh / var(--fz,1)); overflow:auto; }
+  .workspace-notice>button {
+    max-width:100%; min-width:max(44px,calc(44px / var(--fz,1))); min-height:max(44px,calc(44px / var(--fz,1)));
+    white-space:normal; overflow-wrap:anywhere;
+  }
+  .workspace-notice>button:last-child { grid-column:2; grid-row:1; align-self:start; font-size:18px; }
+  .workspace-notice > span:has(+ button + button) { grid-column:1/-1; }
+  .workspace-notice>button:not(:last-child) { grid-column:1; grid-row:2; justify-self:start; }
+  .workspace-notice>button+button:last-child { grid-row:2; }
+  body.compose-open:not(.productivity-compose-minimized) .workspace-notice { bottom:min(130px,calc(24dvh / var(--fz,1))); }
+}
 .task-center-backdrop{position:fixed;inset:0;z-index:10990;background:rgba(24,39,32,.18);backdrop-filter:blur(2px)}
 .task-center{position:fixed;z-index:11000;top:88px;right:16px;bottom:18px;width:min(470px,calc(calc(100vw / var(--fz,1)) - 32px));display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(210,223,214,.9);border-radius:18px;background:#f6f9f7;box-shadow:0 24px 72px rgba(24,47,51,.22);animation:taskCenterIn .16s ease-out}
 @keyframes taskCenterIn{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}

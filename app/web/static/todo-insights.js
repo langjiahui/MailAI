@@ -220,7 +220,7 @@
       ${error ? `<p role="alert">${esc(error)}</p>` : ''}
       ${d && !history ? plan(d) : ''}
       <div class="ia-toolbar">
-        <h3>${history ? mailaiText('稍后与已收起') : mailaiText('待处理建议')} ${d ? items.length : ''}</h3>
+        <h3>${history ? mailaiText('稍后与已收起') : mailaiText('待确认建议')} ${d ? items.length : ''}</h3>
         <div class="ia-controls">
           ${button('history', history ? mailaiText('返回待处理') : mailaiText('稍后与已收起'), false, history ? 'back' : 'history')}
           ${button('reload', mailaiText('刷新'), false, 'reload')}
@@ -481,11 +481,88 @@
     seen[key] = until;
     write(noticeKey(), seen);
   }
-  function hideBubble() {
+  // Fold a non-urgent reminder into the existing Todo control while reading results.
+  // Its original expiry and snooze state remain authoritative.
+  const todoButton=document.getElementById('btn-todos');
+  const workspace=document.querySelector('.layout');
+  let quietUntil=0, idleTimer=0, pressedPointer=null;
+  function syncBubble() {
+    if(!shown||bubble.contains(document.activeElement))return;
+    if(shown.kind==='code'){startDisplayTimer();return;}
+    const editing=document.activeElement?.matches('input:not([type=button]),textarea,[contenteditable=true]');
+    // A focus change between pointerdown and pointerup must never put a new
+    // hit target under the pointer. Editing and setup stay quiet until closed.
+    const remaining=quietUntil-Date.now();
+    const quiet=Boolean(editing || currentFilter.search || remaining>0 ||
+      document.body.classList.contains('compose-open') || workspace?.classList.contains('hidden') ||
+      (bubble.hidden && pressedPointer!==null));
+    clearTimeout(idleTimer);
+    if(remaining>0)idleTimer=setTimeout(syncBubble,remaining+20);
+    bubble.hidden=quiet;
+    if(quiet){
+      todoButton.dataset.reminder=labels[shown.kind]();
+      todoButton.setAttribute('aria-description',labels[shown.kind]());
+    }else{
+      clearMarker();
+      startDisplayTimer();
+    }
+  }
+  // Don't consume a reminder's display time if it first arrived during a search.
+  function startDisplayTimer(){
+    if(shown.displayed)return;
+    shown.displayed=true;
+    const now=Date.now();
+    remember(shown.key,shown.expires||now+32*86400000);
+    nextAllowed=now+60000;
+    const duration=shown.kind==='code'?Math.min(45000,shown.expires-now):16000;
+    timer=setTimeout(()=>{
+      hideBubble(true);
+      schedule();
+    },duration);
+  }
+  function clearMarker(){
+    delete todoButton.dataset.reminder;
+    todoButton.removeAttribute('aria-description');
+  }
+  function readingResults(){
+    if(!shown||shown.kind==='code')return;
+    quietUntil=Date.now()+1300;
+    syncBubble();
+  }
+  document.addEventListener('pointerdown',event=>{
+    if(event.isPrimary&&!bubble.contains(event.target))pressedPointer=event.pointerId;
+  },true);
+  function endPress(event){
+    if(event.type!=='blur'&&pressedPointer!==event.pointerId)return;
+    pressedPointer=null;
+    if(shown&&bubble.hidden&&shown.kind!=='code'){
+      quietUntil=Math.max(quietUntil,Date.now()+250);
+      syncBubble();
+    }
+  }
+  document.addEventListener('pointerup',endPress,true);
+  document.addEventListener('pointercancel',endPress,true);
+  window.addEventListener('blur',endPress);
+  document.getElementById('email-list').addEventListener('scroll',readingResults,{passive:true});
+  document.addEventListener('focusin',syncBubble);
+  document.addEventListener('focusout',()=>{if(shown)queueMicrotask(syncBubble);});
+  // Remember the entry point only when the user actually enters the notification.
+  bubble.addEventListener('focusin', (event) => {
+    if (shown && !bubble.contains(event.relatedTarget)) shown.returnFocus = event.relatedTarget;
+  });
+  function hideBubble(restoreFocus = false) {
+    const shouldRestore = restoreFocus && shown?.id === account() && bubble.contains(document.activeElement) && !blocked();
+    const target = shown?.returnFocus;
     clearTimeout(timer);
+    clearTimeout(idleTimer);
+    clearMarker();
     shown = null;
     bubble.hidden = true;
     bubble.replaceChildren();
+    if (shouldRestore) {
+      if (target?.isConnected) target.focus?.({ preventScroll: true });
+      if (document.activeElement === document.body) document.getElementById('assistant-orb')?.focus({ preventScroll: true });
+    }
   }
   function reset() {
     ++generation;
@@ -548,14 +625,29 @@
         mailaiText('待办') + ' ' + d.due.length,
         mailaiText('日程') + ' ' + d.events.length,
         mailaiText('待催办') + ' ' + d.followups.length,
-        mailaiText('待处理') + ' ' + active().length,
+        mailaiText('待确认建议') + ' ' + active().length,
       ];
       add('daily', 'daily:' + d.today, counts.join(' · '), { first });
     }
     return items;
   }
+  let waitingForDock = false;
   function schedule() {
     clearTimeout(nextTimer);
+    // Start the reminder's display time only once the real companion is visible.
+    if (waitingForDock) return;
+    const splash = document.getElementById('app-preloader');
+    if (splash) {
+      waitingForDock = true;
+      const dock = new MutationObserver(() => {
+        if (splash.isConnected) return;
+        dock.disconnect();
+        waitingForDock = false;
+        schedule();
+      });
+      dock.observe(splash.parentNode, { childList: true });
+      return;
+    }
     const p = prefs(),
       now = Date.now();
     if (blocked() || !allowed(p) || !account()) {
@@ -579,7 +671,6 @@
     shown = { ...item, id: account() };
     const otp = item.kind === 'code',
       parcel = item.kind === 'parcel';
-    const duration = otp ? Math.min(45000, item.expires - now) : 16000;
     const identity = activeMailAccount()?.user || '';
     bubble.innerHTML = `<div class="ia-bubble-head"><b>${labels[item.kind]()}</b>${button('close', '×')}</div>
       <small data-user-content>${esc(identity)}</small><div data-user-content>${esc(item.text)}</div>
@@ -590,33 +681,29 @@
         ${otp ? (p.privacy ? button('show', mailaiText('显示')) : '') : button('open', item.first ? mailaiText('查看今日安排') : mailaiText('查看'), !parcel)}
         ${otp ? '' : button('delay', mailaiText('稍后提醒'))}</div>`;
     bubble.querySelector('[data-insight=close]').setAttribute('aria-label', mailaiText('关闭'));
-    bubble.hidden = false;
-    remember(item.key, item.expires || now + 32 * 86400000);
-    nextAllowed = now + 60000;
-    timer = setTimeout(() => {
-      hideBubble();
-      schedule();
-    }, duration);
+    bubble.hidden = !otp && pressedPointer!==null;
+    syncBubble();
   }
   bubble.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-insight]'),
       item = shown;
     if (!btn || !item || item.id !== account() || item.expires <= Date.now()) {
-      hideBubble();
+      hideBubble(true);
       return;
     }
     try {
       const op = btn.dataset.insight;
       if (op === 'show') {
         bubble.querySelector('.ia-number').textContent = item.code;
+        if (document.activeElement === btn) bubble.querySelector('[data-insight=copy]').focus({ preventScroll: true });
         btn.remove();
         return;
       }
       if (op === 'copy') {
         await copy(item.code || item.card.number);
-        if (item !== shown) return;
+        if (item !== shown || item.id !== account()) return;
       }
-      hideBubble();
+      hideBubble(op !== 'open');
       if (op === 'delay') remember(item.key, Date.now() + (item.kind === 'soon' ? 300000 : 600000));
       if (op === 'open') {
         if (item.calendar) return window.openCalendarTimeline();
@@ -669,13 +756,19 @@
     hideBubble();
     render();
   });
-  new MutationObserver(() => {
-    if (shown && blocked()) hideBubble();
-  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  const visibilityObserver=new MutationObserver(()=>{
+    if(!shown)return;
+    if(blocked())hideBubble();
+    else syncBubble();
+  });
+  for(const host of [document.body,workspace]){
+    if(host)visibilityObserver.observe(host,{attributes:true,attributeFilter:['class']});
+  }
   window.addEventListener('mailai-tasks-changed', () => {
     if (!visible()) void load(account(), true);
   });
   window.todoInsights = {
+    syncBubble,
     load,
     render,
     closeSettings,

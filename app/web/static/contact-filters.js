@@ -89,14 +89,15 @@
 
   function renderTags() {
     const previous=bar.querySelector('[data-tag-options] input:focus')?.value;
-    const scroll=bar.querySelector('[data-tag-options]').scrollTop;
+    const options=bar.querySelector('[data-tag-options]');
+    const scroll=options.childElementCount ? options.scrollTop : 0;
     const search=bar.querySelector('[data-tag-search]').value.trim().toLocaleLowerCase();
     const tags=state.facets.tags.filter(t => !search || t.name.toLocaleLowerCase().includes(search));
-    bar.querySelector('[data-tag-options]').innerHTML=['personal','directory'].map(source => {
+    options.innerHTML=['personal','directory'].map(source => {
       const rows=tags.filter(t=>t.source===source);
       return rows.length ? `<p class="contact-tag-section">${source==='personal' ? mailaiText('个人标签') : mailaiText('导入标签')}</p>`+rows.map(t=>`<label class="contact-tag-option"><input type="checkbox" value="${esc(t.id)}" ${state.tags.has(t.id)?'checked':''}><span>${esc(t.name)}</span><small>${t.count}</small></label>`).join('') : '';
     }).join('') || '<p class="contact-filter-hint">'+(search ? mailaiText('没有匹配的标签') : mailaiText('暂无标签，可先创建个人标签'))+'</p>';
-    bar.querySelector('[data-tag-options]').scrollTop=scroll;
+    if (scroll) options.scrollTop=scroll;
     if(previous)bar.querySelector(`[data-tag-options] input[value="${CSS.escape(previous)}"]`)?.focus({preventScroll:true});
   }
   function renderControls() {

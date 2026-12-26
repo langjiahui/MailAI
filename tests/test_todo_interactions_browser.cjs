@@ -50,6 +50,24 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     assert.equal(await page.evaluate(()=>window.lastCopy),'867219');
     assert(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('867219'));
 
+    // A second, isolated profile exercises the keyboard path without consuming the first profile's receipts.
+    const narrow = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await narrow.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => { window.lastCopy = value; } } });
+    });
+    await narrow.goto(base + '/?shell=macos');
+    const notice = narrow.locator('#mail-action-bubble');
+    const show = notice.locator('[data-insight=show]');
+    await show.waitFor({ timeout: 7000 });
+    await narrow.locator('#global-search').focus();
+    await show.press('Enter');
+    assert.equal(await narrow.evaluate(() => document.activeElement.dataset.insight), 'copy');
+    await narrow.keyboard.press('Enter');
+    await notice.waitFor({ state: 'hidden' });
+    assert.equal(await narrow.evaluate(() => window.lastCopy), '867219');
+    assert.equal(await narrow.evaluate(() => document.activeElement.id), 'global-search');
+    await narrow.close();
+
     // 1. Cmd+K entry opens Todo Center and focuses #todo-quick-title
     await page.click('#btn-command-palette');
     await page.waitForSelector('#productivity-command-query');
@@ -74,6 +92,10 @@ fixture.stderr.on('data', chunk => { log += chunk; });
 
     // 3. Quick snooze (+3 天) shifts deadline without horizontal overflow
     await createdCard.locator('.todo-snooze-menu > summary').click();
+    assert(await createdCard.locator('.todo-snooze-menu').evaluate(async menu => {
+      await loadTodoCenter();
+      return menu.isConnected && menu.open;
+    }), 'Refreshing unchanged tasks must keep the open snooze menu attached');
     await createdCard.locator('[data-snooze-preset="plus_3d"]').click();
     const expectedPlus3 = await page.evaluate(() => {
       const d = new Date(); d.setDate(d.getDate() + 3);
@@ -224,6 +246,30 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     await bubble.locator('[data-insight=open]').waitFor({timeout:7000});
     assert.match(await bubble.innerText(),/今日安排/);
     if(shotDir) await page.screenshot({path:shotDir+'/plan.png'});
+    const originalSize = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 730 });
+    await page.locator('#global-search').focus();
+    assert(await bubble.isHidden());
+    const todos = page.locator('#btn-todos[data-reminder]');
+    assert(await todos.isVisible());
+    assert.equal(await todos.getAttribute('aria-description'), '今日安排');
+    assert(await todos.evaluate(button => {
+      const marker = getComputedStyle(button, '::before');
+      return marker.content.includes('!') && marker.display !== 'none' && marker.visibility === 'visible';
+    }));
+    // Leaving the input during a press must not move a reminder over the click.
+    const field=await page.locator('#global-search').boundingBox();
+    await page.mouse.move(field.x+5,field.y+field.height/2);
+    await page.mouse.down();
+    await todos.focus();
+    assert(await bubble.isHidden(),'No new hit target between press and release');
+    await page.mouse.move(1,1);
+    await page.mouse.up();
+    await todos.focus();
+    await bubble.waitFor();
+    assert.equal(await todos.count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-todos');
+    await page.setViewportSize(originalSize);
     await bubble.locator('[data-insight=open]').click();
     await page.locator('#todo-center[data-todo-view=insights] .ia-plan').waitFor();
     await page.click('#btn-close-todos');

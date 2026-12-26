@@ -156,27 +156,28 @@ document.addEventListener('submit', event => {
   };
 
   let banner, checking = false, dismissedIssue = '', currentIssue = '', targetAccount = '';
-  let leavingPage = false;
+  let pageHidden = false, unloadEvent = null;
+  // Draft and todo protection run later in the same event dispatch. Check the
+  // final cancellation state when a read is requested, including after a dialog.
+  const leavingPage = () => pageHidden || Boolean(unloadEvent && !unloadEvent.defaultPrevented &&
+    !(typeof unloadEvent.returnValue === 'string' && unloadEvent.returnValue));
   const activeGetControllers = new Set();
   window.mailaiTrackGetRequest = (controller, active) => {
+    if (active && leavingPage()) return false;
     if (active) activeGetControllers.add(controller);
     else activeGetControllers.delete(controller);
+    return true;
   };
-  window.addEventListener('beforeunload', event => {
-    leavingPage = true;
-    // Draft protection may cancel navigation in a later event listener.
-    queueMicrotask(() => {
-      if (event.defaultPrevented || (typeof event.returnValue === 'string' && event.returnValue)) leavingPage = false;
-    });
-  });
+  window.addEventListener('beforeunload', event => { unloadEvent = event; });
   // A fetch canceled by navigation can reject after pagehide. Do not start a
   // new recovery request in a document which is already being discarded.
   window.addEventListener('pagehide', () => {
-    leavingPage = true;
+    pageHidden = true;
+    unloadEvent = null;
     for (const c of activeGetControllers) c.abort();
     activeGetControllers.clear();
   });
-  window.addEventListener('pageshow', () => { leavingPage = false; });
+  window.addEventListener('pageshow', () => { pageHidden = false; unloadEvent = null; });
   let recoveryAction = null;
   function getBanner() {
     if (banner) return banner;
@@ -187,7 +188,7 @@ document.addEventListener('submit', event => {
     document.body.append(banner); return banner;
   }
   async function check() {
-    if (leavingPage || checking) return; checking = true;
+    if (leavingPage() || checking) return; checking = true;
     const bar = getBanner(), button = bar.querySelector('button'); recoveryAction = null; currentIssue = 'local'; mailaiBindUI(button, "textContent", () => (mailaiText('检查连接'))); button.disabled = true;
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(),5000);
     try {
@@ -198,7 +199,7 @@ document.addEventListener('submit', event => {
       mailaiBindUI(bar.querySelector('span'), "textContent", () => (mailaiText('本地服务已连接。请重试未完成的操作；发送状态不明时，先到任务与发件箱核对。')));
       bar.hidden = false;
     } catch (_) {
-      if (leavingPage) return;
+      if (leavingPage()) return;
       mailaiBindUI(bar.querySelector('span'), "textContent", () => (mailaiText('暂时连接不到本地服务。请确认 MailAI 正在运行，并使用启动时显示的地址。当前页面内容已保留。')));
       bar.hidden = false;
     } finally { clearTimeout(timeout); checking = false; button.disabled = false; }

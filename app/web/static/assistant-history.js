@@ -1,5 +1,6 @@
 /* Restore account-bound conversations and their saved result cards. */
-async function loadAssistantConversation(id, targetMessage=null) {
+async function loadAssistantConversation(id, targetMessage=null, resuming=false) {
+  if(!resuming)window.mailaiDrafts?.park();
   window.mailaiSkillPicker?.dismiss(); assistantLastSkill=null; assistantLastTask=null;
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
   assistantSearchMode = false;
@@ -26,6 +27,7 @@ async function loadAssistantConversation(id, targetMessage=null) {
   (data.messages || []).forEach(message => {
     const element = appendAssistantMessage(message.role, message.content, message.sources || []);
     if (message.id) element.dataset.messageId=message.id;
+    if(message.role==='assistant')window.mailaiTaskLinks?.bind(element,'answer',message.id,owner);
     if (message.created_at) element.dataset.turnAt = message.created_at;
     if(message.id===targetMessage)target=element;
     if (message.tool_steps?.length) {
@@ -88,11 +90,12 @@ async function loadAssistantConversation(id, targetMessage=null) {
   assistantAlertContextIds = selected?[]:data.alert_email_ids || [];
   reconcileAssistantRiskAnalysis(data.pending_alert_ids);
   document.getElementById('assistant-history-panel').classList.add('hidden'); assistantHistoryLoaded = true;
+  if(!resuming)await window.mailaiDrafts?.forHistory(Number(id));
 }
 async function restoreLatestAssistantConversation() {
   const revision = assistantRevision;
   assistantHistoryLoaded = true;
-  try { const list = await api('/api/assistant/conversations?limit=1'); if (list.length && revision === assistantRevision) await loadAssistantConversation(list[0].id); }
+  try { const list = await api('/api/assistant/conversations?limit=1'); if (list.length && revision === assistantRevision && !window.mailaiDrafts?.hasInput()) await loadAssistantConversation(list[0].id); }
   catch (_) {}
 }
 let assistantHistoryItems = [];

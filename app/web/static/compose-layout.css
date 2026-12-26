@@ -1,0 +1,81 @@
+/* Keep the draft state independent of a scrolling or wrapping tool row. */
+#compose-modal .compose-card { overflow-y:auto; }
+#compose-modal .compose-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+#compose-modal .compose-toolbar-status { display:flex!important; padding-inline:0 20px; }
+#compose-modal .compose-toolbar-status #draft-state { white-space:normal; text-align:start; line-height:1.45; min-height:28px; }
+#compose-modal .compose-format-tools { grid-column:1/-1; }
+#compose-modal .compose-editor { min-height:75px; }
+#compose-modal .compose-card>footer { position:sticky; bottom:0; }
+#compose-persona-strip {
+  display:block; min-width:0; padding-block:0 4px; flex:none; border:0;
+  max-height:min(225px,calc(32dvh / var(--fz,1))); overflow:auto;
+}
+#compose-persona-strip>summary, #compose-writing-style>summary {
+  font-size:12px; color:var(--desk-ink); font-weight:550; line-height:1.6;
+  border-radius:6px; padding:5px 0; cursor:pointer; overflow-wrap:anywhere;
+}
+#compose-modal :is(#compose-persona-strip,#compose-writing-style)>summary:is(:hover,:focus-visible),
+#compose-persona-strip button:is(:hover,:focus-visible) { color:var(--desk-accent); background:var(--desk-selected); }
+#compose-modal :is(#compose-persona-strip,#compose-writing-style)>summary:focus-visible,
+#compose-persona-strip button:focus-visible { outline:2px solid var(--desk-accent); outline-offset:-2px; }
+#compose-persona-strip>div { display:flex; flex-wrap:wrap; gap:8px; padding:4px 0 8px; }
+#compose-persona-strip .compose-persona-chip { max-width:100%; overflow-wrap:anywhere; }
+/* Keep unavailable options in the form so their checked state survives edits. */
+#compose-ai-panel .compose-ai-context-options label.unavailable,
+#compose-ai-panel .compose-ai-context-block:not(:has(label:not(.unavailable))) { display:none; }
+#compose-ai-panel:not(.can-review-reply) .work-compose > :is(p,[data-work="review"],[data-work-review]) { display:none; }
+#compose-ai-panel .compose-ai-privacy { margin-top:4px; font-size:11px; line-height:1.6; color:var(--desk-muted); }
+#compose-ai-panel .work-compose { margin-top:2px; border-top:0; padding-top:0; }
+#compose-ai-panel .compose-ai-controls { grid-template-columns:minmax(0,1fr); gap:10px; }
+#compose-style-value { margin-inline-start:10px; font-weight:400; color:var(--desk-muted); }
+#compose-writing-style .compose-style-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(106px,100%),1fr)); gap:10px; padding-block:6px; }
+#compose-ai-panel .compose-ai-quick-actions { flex-wrap:wrap; }
+#compose-ai-panel .compose-ai-quick-actions button { flex:1 1 auto; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+#compose-ai-panel .compose-ai-persona-note { padding:0; margin:8px 0 0; background:none; border:0; overflow-wrap:anywhere; color:var(--desk-muted); }
+#compose-ai-panel .compose-ai-scroll>* { flex-shrink:0; }
+@media(max-width:760px) {
+  #compose-modal .compose-card>header { gap:4px; padding:6px 8px 4px 12px; }
+  #compose-modal .compose-card>header h2 { font-size:16px; line-height:1.28; overflow-wrap:normal; }
+  #compose-modal .productivity-compose-window-actions { gap:2px; }
+  #compose-modal .productivity-compose-window-actions button {
+    width:max(32px,calc(40px / var(--fz,1))); min-width:0; font-size:0; padding:0;
+    display:flex; align-items:center; justify-content:center; height:40px;
+  }
+  #compose-modal .productivity-compose-window-actions button::before {
+    content:""; display:block; width:12px; border-bottom:1.6px solid currentColor;
+  }
+  #compose-modal [data-productivity-action="expand"]::before { border:1.6px solid currentColor; height:11px; border-radius:2px; }
+  #compose-modal [data-productivity-action="expand"][aria-pressed="true"]::before { box-shadow:3px -3px 0 -1px var(--desk-surface),3px -3px currentColor; }
+  #compose-modal .compose-card .compose-fields { padding:2px 12px 6px; min-height:158px; }
+  #compose-modal .compose-fields .compose-from-picker { padding-block:4px; min-width:0; overflow-x:clip; }
+  #compose-modal .compose-fields :is(input,summary) { padding-block:7px; }
+  #compose-modal .compose-card .compose-editor { padding:12px; min-height:120px; }
+  #compose-modal .compose-toolbar { grid-template-columns:minmax(0,1fr); }
+  #compose-modal .compose-toolbar-actions { flex-wrap:nowrap; overflow-x:auto; padding:4px 10px; gap:4px; }
+  #compose-modal .compose-toolbar-actions>* { flex:none; }
+  #compose-modal .compose-toolbar-status { padding:0 12px 3px; justify-content:flex-start; }
+  #compose-modal .compose-toolbar-status #draft-state { min-height:20px; padding:1px 0; }
+  #compose-modal .compose-toolbar-status #draft-state:disabled { min-height:24px!important; }
+  #compose-modal .compose-toolbar-status #draft-state[data-state=error] { min-height:36px; }
+  #compose-modal .compose-card>footer { padding:6px 8px; gap:4px; }
+  #compose-modal .compose-card>footer button { min-width:0; min-height:36px; padding:6px; white-space:normal; line-height:1.25; }
+  #compose-modal .compose-card>footer #btn-send-mail { padding-inline:10px; }
+  #compose-persona-strip { padding-inline:12px; }
+  #compose-persona-strip summary,#compose-writing-style summary { min-height:32px; }
+  #compose-ai-panel .compose-ai-scroll { padding:12px; }
+  #compose-ai-panel :is(.compose-ai-context-block,.compose-ai-request) { grid-template-columns:minmax(0,1fr); }
+  #compose-ai-panel .compose-ai-context-title { flex-wrap:wrap; gap:4px 8px; }
+  #compose-ai-panel #compose-ai-basis { white-space:normal; overflow-wrap:anywhere; }
+  #compose-ai-panel .compose-ai-context-options :is(label,span) { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+  #compose-ai-panel .compose-ai-context-options span { flex-wrap:wrap; }
+  html[data-theme] body #compose-modal #compose-ai-panel .compose-ai-panel-head { gap:8px; padding:10px 12px; }
+  #compose-ai-panel .compose-ai-panel-head :is(.compose-ai-kicker,#compose-ai-scene-title) { display:none; }
+  #compose-ai-panel .compose-ai-panel-head .compose-ai-expanded-title { display:block; margin:0; }
+  #compose-ai-panel .compose-ai-identity { min-width:0; }
+  #compose-ai-panel .compose-ai-panel-head .compose-ai-avatar { display:none; }
+}
+@media(max-width:610px) {
+  #compose-modal .compose-card>footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #compose-modal .compose-card>footer>div { display:contents; }
+  #compose-modal .compose-card>footer button { width:100%; align-self:stretch; }
+}

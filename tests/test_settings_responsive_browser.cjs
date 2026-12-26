@@ -112,6 +112,28 @@ const {chromium, webkit} = require('playwright');
     assert.equal(await page.locator('#mail-list-view').inputValue(),'table');
     await page.locator('input[name="mail-list-view-choice"][value="cards"]').check();
     const avatars=page.locator('#show-mail-list-avatars');const originalAvatars=await avatars.isChecked();
+    // A failed local write restores the control. Retry must use the user's
+    // requested value and only acknowledge it after the real store accepts it.
+    await page.evaluate(()=>{
+      const set=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value) {
+        if(key==='mailai-mail-list-avatars') {
+          Storage.prototype.setItem=set;
+          throw new Error('fixture write failure');
+        }
+        return set.call(this,key,value);
+      };
+    });
+    await page.locator('label[for="show-mail-list-avatars"]').click();
+    const feedback=page.locator('label[for="show-mail-list-avatars"] + .device-save-feedback');
+    await feedback.getByRole('button',{name:'Retry'}).waitFor();
+    assert.equal(await avatars.isChecked(),originalAvatars);
+    await feedback.getByRole('button',{name:'Retry'}).click();
+    await feedback.getByRole('status').filter({hasText:/Saved/i}).waitFor();
+    assert.equal(await avatars.isChecked(),!originalAvatars);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('mailai-mail-list-avatars')),String(!originalAvatars));
+    await page.locator('label[for="show-mail-list-avatars"]').click();
+    assert.equal(await avatars.isChecked(),originalAvatars);
     await page.locator('label[for="show-mail-list-avatars"]').click();
     assert.equal(await avatars.isChecked(),!originalAvatars);
     await page.locator('label[for="show-mail-list-avatars"]').click();

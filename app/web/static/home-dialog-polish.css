@@ -138,9 +138,9 @@ html[data-theme] body .compose-card>footer { flex-shrink:0; }
    window. Settings uses its own compact header and return action. */
 @media(max-width:760px) {
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar {
-    --narrow-action-gap:clamp(2px,calc((100vw - 320px) / 35),4px);
-    /* Ten slots share the available width, including the import action. */
-    --narrow-action-width:calc(min(44px,(100vw - 24px - var(--narrow-action-gap) * 9) / 10) / var(--fz,1));
+    --narrow-count:5;
+    --narrow-action-gap:max(clamp(2px,calc((100vw - 320px) / 35),4px),calc((100vw - 24px - var(--narrow-count) * 78px) / (var(--narrow-count) - 1)));
+    --narrow-action-width:calc(min(78px,(100vw - 24px + var(--narrow-action-gap)) / var(--narrow-count) - var(--narrow-action-gap)) / var(--fz,1));
     --narrow-action-height:calc(44px / var(--fz,1));
     display:grid!important; grid-template-columns:var(--narrow-action-width) minmax(0,1fr);
     grid-template-rows:calc(32px / var(--fz,1)) var(--narrow-action-height);
@@ -148,6 +148,7 @@ html[data-theme] body .compose-card>footer { flex-shrink:0; }
     padding:calc(8px / var(--fz,1)) calc(12px / var(--fz,1)); align-content:center;
     gap:calc(4px / var(--fz,1)) calc(var(--narrow-action-gap) / var(--fz,1));
   }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar:has(.has-task-alert) { --narrow-count:6; }
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .brand { display:none!important; }
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-search {
     grid-column:1/-1; grid-row:1; width:100%; min-width:0; max-width:none; margin:0; height:calc(32px / var(--fz,1));
@@ -163,7 +164,7 @@ html[data-theme] body .compose-card>footer { flex-shrink:0; }
   }
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(.global-actions,.nav-cluster) { gap:calc(var(--narrow-action-gap) / var(--fz,1)); }
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .nav-cluster { margin:0; padding:0; flex:none; }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(#btn-mobile-nav,#btn-compose,.nav-action) {
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(#btn-mobile-nav,#btn-compose,#btn-mobile-more,.nav-cluster .nav-action) {
     flex:none; box-sizing:border-box; place-content:center; padding:0!important; gap:0;
     transition-property:border-color,box-shadow!important;
     width:var(--narrow-action-width)!important; min-width:var(--narrow-action-width)!important;

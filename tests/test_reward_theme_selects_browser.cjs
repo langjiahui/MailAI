@@ -40,6 +40,8 @@ const fixture = `<!doctype html><html data-theme="light"><head><meta charset="ut
         return route.fulfill({status: 404, body: ''});
       });
       await page.goto('http://selects.test/');
+      const paletteBridge = page.locator('#reward-theme-legacy-bridge');
+      assert.equal(await paletteBridge.count(), 0, 'default startup should skip the palette stylesheet');
       for (const theme of ['', 'theme_monochrome', 'theme_baowu', '']) {
         for (const mode of ['light', 'dark']) {
           await page.evaluate(({theme, mode}) => {
@@ -47,6 +49,7 @@ const fixture = `<!doctype html><html data-theme="light"><head><meta charset="ut
             if (theme) document.documentElement.dataset.rewardTheme = theme;
             else delete document.documentElement.dataset.rewardTheme;
           }, {theme, mode});
+          if (theme) assert.equal(await paletteBridge.count(), 1, 'first activation installs the bridge only once');
           for (const state of ['normal', 'hover', 'focus']) {
             if (state === 'normal') await page.locator('h2').click();
             if (state === 'hover') await page.locator('#mailbox').hover();

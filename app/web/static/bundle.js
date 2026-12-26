@@ -215,8 +215,7 @@ const I18N_MESSAGES = {
     'compose.optional': 'Optional',
     'compose.subject': 'Subject',
     'compose.subjectPh': 'Subject',
-    'compose.aiLabel': 'AI Compose',
-    'compose.aiAria': 'AI compose: expand or collapse the writing panel',
+    'compose.aiLabel': 'Write with XiaoYou',
     'compose.format': 'Body format',
     'compose.formatToggle': 'Format',
     'compose.toolbar': 'Writing tools',
@@ -293,11 +292,8 @@ const I18N_MESSAGES = {
     'fmt.imageText': 'Image',
     'fmt.clear': 'Clear formatting',
     'fmt.clearText': 'Clear',
-    'copilot.kicker': 'MailAI Copilot · Writing',
-    'copilot.panelAria': 'AI writing assistant',
-    'copilot.scene': 'Tell me what this mail should achieve',
-    'copilot.status': 'Same AI as the mailbox guardian; drafts go to preview only, never overwrite your text.',
-    'copilot.close': 'Collapse AI writing assistant',
+    'copilot.status': 'Preview the draft, then choose what to insert into the subject, body and sign-off.',
+    'copilot.close': 'Close Write with XiaoYou',
     'copilot.request': 'What should this mail achieve?',
     'copilot.requestPh': "E.g.: invite the project team to Friday's review and remind everyone to prepare demo materials",
     'copilot.context': 'Reference content',
@@ -329,8 +325,8 @@ const I18N_MESSAGES = {
     'copilot.replaceSubject': 'Replace subject',
     'copilot.replace': 'Replace body',
     'copilot.privacy': 'Only checked content is sent to your configured AI model; attachment names are shared, not their content.',
-    'preview.eyebrow': 'Sending Preview',
-    'preview.title': 'Mail Preview',
+    'preview.eyebrow': 'Mail preview',
+    'preview.title': 'Review before sending',
     'preview.from': 'From',
     'preview.to': 'To',
     'preview.subject': 'Subject',
@@ -1196,8 +1192,8 @@ const I18N_MESSAGES = {
     'att.typeArchive': 'Archive',
     'att.typeOther': 'Other',
     'att.typeFile': 'File',
-    'att.countLine': '{n} attachments · from {m} mails',
-    'att.countShown': 'Showing {n} attachments · from {m} mails',
+    'att.countLine': 'Attachments {n} · Messages {m}',
+    'att.countShown': 'Attachments shown {n} · Messages {m}',
     'att.previewTitle': 'Preview {name}',
     'att.source': 'Source',
     'att.noSubject': '(no subject)',
@@ -1610,11 +1606,149 @@ if (typeof document !== 'undefined') {
 /* ---- i18n-catalog.js ---- */
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
+  "workView.examples": ["从模板开始", "Start from a template"],
+  "workView.empty": ["还没有持续任务", "No ongoing tasks yet"],
+  "workView.example": ["试着对小邮说「每周五下午五点帮我汇总周报」。", "Try asking XiaoYou “Summarize my weekly reports every Friday at 5 pm.”"],
+  "workView.preferences": ["跟进偏好与记录", "Follow-up preferences and history"],
+  "workView.other": ["事项与记录", "Items and history"],
+  "workView.suggestions": ["待确认建议", "Suggestions to review"],
+  "workView.bySubject": ["主题匹配优先", "Subject matches first"],
+  "workView.otherMatches": ["其他匹配", "Other matches"],
+  "workView.link": ["查看跟进进度", "View progress"],
+  "workView.more": ["其他关联任务", "Other linked tasks"],
+  "watchReview.deadline": ["材料截止时间", "Submission deadline"],
+  "watchReview.cutoff": ["材料截止", "Files due"],
+  "watchReview.alert": ["简报提醒", "Brief reminder"],
+  "watchReview.same": ["截止时提醒我", "At the deadline"],
+  "watchReview.deadlineError": ["请检查材料截止时间", "Check the submission deadline"],
+  "watchReview.timing": ["截止后仍跟进补交。催交稿需逐封审阅，不会自动发送。", "Late submissions are still tracked. Review each reminder draft. Nothing is sent automatically."],
+  "watchReview.boundary": ["仅在本机服务运行时核对已同步的收件箱。", "Checks the synced inbox only while the local service is running."],
+  "watchReview.noRoster": ["请填写应交名单，才能知道谁没交。", "Add the expected senders to see who is missing."],
+  "watchReview.countOnly": ["仅统计已收材料，不核对缺交人", "Count received files only, without checking who is missing"],
+  "watchReview.omitted": ["我已核对新范围，同意不沿用上述条件", "I reviewed the new scope and agree to omit the listed filters"],
+  "watchReview.other": ["其他条件", "Other filters"],
+  "watchReview.limit": ["我已确认持续任务按新范围核对，不限于本轮邮件", "I understand this task covers the new scope, beyond the messages in this turn"],
+  "watchReview.files": ["文件名已匹配", "File names matched"],
+  "watchReview.check": ["只匹配可读附件的文件名，内容待核。点击文件名查看原信。", "Only readable file names are matched. Check the contents by opening the source message."],
+  "watchReview.changedSubject": ["原通知有改过主题的回复，未计入清单。请先核实。", "A reply changed the subject and is outside this checklist. Check it before following up."],
+  "watchReview.processing": ["新邮件正在入库，核对完成后再决定是否催交。", "New mail is being processed. Wait for verification before following up."],
+  "watchReview.matchingReplies": ["主题内回复", "Replies matching the subject"],
+  "watchReview.scopeNote": ["改题、代交或未同步的来信可能遗漏，催交前请核实。", "Check before sending reminders. A changed subject, another sender or unsynced mail can hide a submission."],
+  "watchReview.version": ["有补交、修订或旧版线索，请核对原信。", "A resubmission or version change needs review. Check the original messages."],
+  "watchReview.checked": ["上次核对", "Last checked"],
+  "watchReview.waiting": ["尚未完成首次核对", "First check pending"],
+  "watchReview.missed": ["已过截止时间", "Past deadline"],
+  "watchReview.editTime": ["未明确的时刻暂按本地时间 17 点，可修改。", "Unspecified times default to 5 PM local time and can be changed."],
+  "work.boundSubject": ["仍在讨论《{subject}》", "Still discussing “{subject}”"],
+  "work.boundHint": ["换到正在阅读的邮件，请点下方的「改问这封」。", "To discuss the email you’re reading, choose “Use open mail” below."],
+  "questionDraft.document": ["正在阅读的邮件与引用的邮件不同。请先打开原邮件，或选择「改问这封」再填写附件。", "The open email differs from the reference. Open the original or choose “Use open mail” before filling the attachment."],
+  "questionDraft.resume": ["恢复未发问题", "Resume unsent question"],
+  "questionDraft.checking": ["正在核对原来的参考范围…", "Checking previous sources…"],
+  "questionDraft.changed": ["原来的参考范围已变化，请重新选择。", "Previous sources changed. Choose the scope again."],
+  "questionDraft.image": ["请重新添加图片或选择参考范围。", "Reattach images or choose the scope again."],
+  "questionDraft.choose": ["重新选择", "Choose scope"],
+  "questionDraft.skill": ["这项技能需要查询当前邮箱。", "This skill needs mailbox access."],
+  "questionDraft.useAccount": ["切到邮箱范围", "Use mailbox"],
+  "questionDraft.switch": ["改问这封", "Use open mail"],
+  "questionDraft.account": ["{name} 邮箱", "{name} mailbox"],
+  "questionDraft.filtered": ["当前列表 · {name}", "This list · {name}"],
+  "delegation.reviewTitle": ["跟进材料收集", "Track submissions"],
+  "delegation.subjectField": ["邮件主题", "Subject"],
+  "delegation.contacts": ["应交名单", "Expected senders"],
+  "delegation.rosterCount": ["名单数量不符（预期 {0}，实际 {1}）。", "List size differs. Expected {0}, found {1}."],
+  "delegation.unknownExclusion": ["无法确定要排除的邮箱，请核对名单。", "Check the list. The address to exclude is unclear."],
+  "delegation.includedAgain": ["名单中包含你要求排除的邮箱。", "The list includes an address you asked to exclude."],
+  "delegation.acceptRoster": ["我已核对，按此名单跟进", "I’ve checked the list and want to use it"],
+  "delegation.materials": ["应交材料", "Files to collect"],
+  "delegation.remind": ["提醒时间", "Remind me"],
+  "delegation.track": ["跟进范围", "Mail to track"],
+  "delegation.fromDay": ["起，持续核对已同步的收件箱", "onward, synced inbox only"],
+  "delegation.inbox": ["持续核对已同步的收件箱", "Track the synced inbox"],
+  "delegation.autotime": ["默认时间", "Default time"],
+  "delegation.edit": ["修改条件", "Edit details"],
+  "delegation.caution": ["有缺件时可审阅催交稿，小邮不会自动发送。", "You can review reminders for missing files. Nothing is sent automatically."],
+  "delegation.noCopy": ["不含抄送人", "Excluding Cc"],
+  "delegation.group": ["群组地址不会自动展开。", "Group addresses will not be expanded."],
+  "delegation.matches": ["已匹配的文件", "Matched files"],
+  "runs.exclusions": ["多封邮件无法沿用单封附件选择。请先核对附件或清空引用。", "A multi-message request cannot preserve per-file exclusions. Review the attachments or clear references first."],
+  "runs.filesFirst": ["已绑定附件，请先移除附件再添加邮件。", "Remove the selected attachments before adding another email."],
+  "delegation.manage": ["任务操作", "Task actions"],
+  "delegation.ready": ["材料已匹配，仍需核对内容。", "Files matched. Review their contents."],
+  "delegation.responded": ["已回复", "Replied"],
+  "delegation.done": ["材料齐全", "All files matched"],
+  "delegation.pending": ["请核对进度", "Review progress"],
+  "delegation.missing": ["尚缺", "Missing"],
+  "delegation.origin": ["按原通知跟进", "Track from notice"],
+  "collection.offline": ["暂时无法复核。可继续编辑，发送前会重新检查。", "Could not verify submissions. You can keep editing. They will be checked again before sending."],
+  "delegation.advanced": ["其他设置", "More options"],
+  "delegation.cc": ["抄送人未列入名单。需要提交的人可手动添加。", "Cc recipients are excluded. Add anyone who should submit."],
+  "delegation.limit": ["仅显示前 100 个地址，请核实名单。", "Only the first 100 addresses are shown. Check the list."],
+  "delegation.review": ["核对收件人和材料后开始跟进。催交邮件需要逐封审阅，不会自动发送。", "Review recipients and files before tracking. Review each reminder separately. Nothing is sent automatically."],
+  "delegation.due": ["未指定时刻，暂按本地时间 17 点提醒，可修改。", "No time specified. The reminder defaults to 5 PM local time. You can change it."],
+  "delegation.three": ["确认收集要求", "Review collection request"],
+  "delegation.subject": ["原通知", "Original notice"],
+  "delegation.draft": ["时间不明确，请核对截止和提醒时间，缺失项请手动设置。", "Check the deadline and reminder. Set any missing times manually."],
+  "handoff.empty": ["这份成果暂无可起草的正文。", "There is no content to draft from yet."],
+  "handoff.excerpt": ["仅能带入这份成果的节选，请在发送前核对并补全正文。", "Only an excerpt of this result is available. Review and complete the draft before sending."],
+  "handoff.excerptAction": ["用节选起草", "Draft from excerpt"],
+  "handoff.selected": ["所选邮件", "Selected messages"],
+  "handoff.info": ["按本轮对话预填，仅核对已同步的收件箱。", "Prefilled from this turn. Only synced inbox messages are checked."],
+  "handoff.noDate": ["未识别开始日期，默认从本周一开始。", "No start date found. The default is this Monday."],
+  "handoff.noSubject": ["未识别主题，请核对邮件范围。", "No subject found. Check the mail scope."],
+  "handoff.omitted": ["未沿用的条件包括 {0}。", "Filters not carried over include {0}."],
+  "handoff.matches": ["收件箱匹配 {0} 封", "Inbox matches · {0}"],
+  "handoff.overlap": ["本轮邮件匹配 {0}/{1} 封", "Matches from this turn · {0}/{1}"],
+  "handoff.sample": ["查看匹配示例", "View sample matches"],
+  "handoff.unavailable": ["暂时无法预览匹配邮件，请核对条件。", "Preview unavailable. Check the filters."],
+  "handoff.start": ["请填写开始日期", "Enter a start date"],
+  "handoff.limit": ["仅核对本轮前 100 封邮件。", "Only the first 100 messages from this turn are compared."],
+  "handoff.until": ["已沿用结束日期，清空可持续跟进。", "End date carried over. Clear it for ongoing tracking."],
+  "collection.review": ["催交草稿已关联原任务。发送前将复核收件人和最新提交情况。", "This draft is linked to its task. The recipient and latest submissions will be checked before sending."],
+  "collection.invalid": ["提交情况可能已变化，请回到原任务核对后重新起草", "Submissions may have changed. Review the original task and prepare a new draft."],
+  "collection.recipient": ["催交收件人已变化，请回到原任务核对", "Recipients have changed. Review the original task."],
+  "collection.sender": ["催交草稿需使用原任务的邮箱", "Use the original task’s mailbox for this reminder."],
+  "collection.incomplete": ["缺件", "Incomplete"],
+  "collection.required": ["应交材料（可选）", "Required files (optional)"],
+  "collection.hint": ["用逗号分隔文件名，如合同、验收表。最多 12 项，留空时只检查有无可读附件。", "Enter up to 12 file names separated by commas, e.g. Contract, Acceptance form. Leave blank to check for any readable attachment."],
+  "collection.explain": ["按可读附件的文件名核对，同一发件人可分封提交。仅限已同步邮件，请打开原信核实内容。", "Readable attachments are matched by file name across messages from the same sender. Only synced mail is checked. Open the originals to verify the contents."],
+  "collection.limit": ["每项材料请输入不超过 80 个字符的文件名，最多 12 项", "Enter up to 12 file names of at most 80 characters each"],
+  "collection.matched": ["已匹配", "Matched"],
+  "runs.sourceChanged": ["来源或范围已变化，请在原对话中重新选择材料。", "Sources or scope have changed. Select the material again in the original conversation."],
+  "runs.scriptUnknown": ["已授权，尚未收到执行结果，请勿重复运行。", "Authorized. The result is still unknown. Do not run this again."],
+  "runs.recovery": ["运行与恢复", "Activity & recovery"],
+  "asst.backChat": ["返回对话", "Back to chat"],
+  "asst.examples": ["试试这样问", "See examples"],
+  "asst.delegateHint": ["查邮件、拟回复，或交代一件需要持续跟进的事。", "Find mail, draft a reply, or ask me to follow up on a task."],
+  "nav.switchingMailbox": ["正在切换邮箱，请稍后再试", "Switching mailboxes. Try again in a moment."],
+  "search.widen": ["扩大范围", "Broaden search"],
+  "search.unmapped": ["以下条件无法完全沿用，请确认后再搜索", "Review the adjusted or omitted filters before searching"],
+  "search.wholeDate": ["开始日期按整天计算", "Start date includes the entire day"],
+  "search.returnResults": ["返回高级搜索结果", "Back to advanced search results"],
+  "search.clearKeepWords": ["保留关键词和邮件范围，清除其他筛选", "Keep keywords and search scope, clear other filters"],
+  "reply.checking": ["正在核对收件人，可继续写信或保存草稿", "Checking recipients. You can keep writing or save this draft."],
+  "reply.incomplete": ["收件人未核全", "Recipient list incomplete"],
+  "reply.manual": ["手动核对", "Review manually"],
+  "reply.review": ["请检查收件人、抄送和密送，再确认名单", "Review To, Cc and Bcc, then confirm the list."],
+  "reply.confirm": ["已核对名单", "Confirm recipients"],
+  "reply.kept": ["已保留现有地址，请核对名单", "Current addresses kept. Check the recipient list."],
+  "reply.original": ["查看原邮件名单", "View original recipients"],
+  "nav.moreActions": ["更多操作", "More actions"],
+  "compose.writingStyle": ["语气与篇幅", "Tone and length"],
+  "compose.recipientProfile": ["收件人画像", "Recipient profile"],
+  "nav.switchFailed": ["未能切换邮箱", "Couldn’t switch mailboxes"],
   "skills.zip": ["直接导入 ZIP", "Import ZIP"],
   "compose.sendShortcut": ["发送当前邮件", "Send current email"],
   "compose.loadingForwardAttachments": ["正在载入原邮件附件…", "Loading original attachments…"],
   "preview.prevAttachment": ["上一个附件", "Previous attachment"],
   "preview.nextAttachment": ["下一个附件", "Next attachment"],
+  "preview.private": ["发件人自查", "Sender only"],
+  "preview.checkingRecipients": ["正在核对收件人…", "Checking recipients…"],
+  "preview.reviewRecipients": ["请返回编辑，核对收件人", "Return to the draft to check recipients."],
+  "preview.forwardIncomplete": ["原邮件附件未全部载入，请返回编辑核对", "Some original attachments could not be loaded. Check the draft before sending."],
+  "preview.showBcc": ["查看地址", "Show addresses"],
+  "preview.hideBcc": ["收起地址", "Hide addresses"],
+  "preview.bccCount": ["密送 {0} 人", "Bcc ({0})"],
+  "preview.fileCount": ["附件 {0}", "Files ({0})"],
   "skills.zipMax": ["ZIP 文件不能超过 24 MB", "ZIP files cannot exceed 24 MB"],
   "skills.zipTip": ["选择或拖入 SKILL.md、JSON 或 ZIP。ZIP 最大 24 MB，单个技能最大 8 MB。", "Select or drop SKILL.md, JSON or ZIP. Up to 24 MB per ZIP and 8 MB per skill."],
   "skills.docOnly": ["仅导入 SKILL.md，不包含脚本、依赖声明和配套资料", "Import SKILL.md only, without scripts, dependency declarations or resources"],
@@ -1749,6 +1883,9 @@ const MAILAI_UI_COPY = {
   "harnessUx.replyReady": ["可直接采用", "Ready to use"],
   "harnessUx.replyDraft": ["回复草稿", "Reply draft"],
   "harnessUx.fillReply": ["填入回复", "Use in reply"],
+  "answer.fillReplyDraft": ["填入回复草稿", "Use in reply draft"],
+  "answer.sourceOne": ["查看依据 · 1 封邮件", "View source · 1 email"],
+  "answer.sourceMany": ["查看依据 · {0} 封邮件", "View sources · {0} emails"],
   "harnessUx.copiedDraft": ["已复制草稿正文", "Draft body copied"],
   "harnessUx.selectAll": ["全选", "Select all"],
   "harnessUx.selectNone": ["全不选", "Deselect all"],
@@ -2431,6 +2568,8 @@ const MAILAI_UI_COPY = {
   "read.reanalyze": ["重新分析", "Analyze again"],
   "read.analysisStageRules": ["正在检查邮件安全规则…", "Checking message security rules…"],
   "read.analysisStageAttachments": ["正在检查链接和附件…", "Checking links and attachments…"],
+  "read.showFiles": ["展开全部", "Show all"],
+  "read.otherFiles": [" 等", "…"],
   "read.analysisStageModel": ["正在进行模型复核并生成摘要…", "Reviewing with the model and preparing a summary…"],
   "read.analysisStageSaving": ["正在保存分析结果…", "Saving analysis results…"],
   "read.analysisResult": ["分析完成 · {result}（{score} 分）", "Analysis completed · {result} ({score})"],
@@ -2474,7 +2613,10 @@ const MAILAI_UI_COPY = {
   "mailContext.loading": ["正在准备邮件材料…", "Preparing email materials…"],
   "mailContext.body": ["邮件正文已纳入参考。", "The email body is included."],
   "mailContext.bodyPartial": ["正文较长，本轮提供前 {count} 字符，其余正文尚未读取。", "This email is long. The first {count} characters are provided; the rest has not been read."],
-  "mailContext.notice": ["发送问题后，小邮会读取本封邮件及勾选的附件。可直接连续追问；未读或不完整的材料会明确说明。", "Sending a question reads this email and the checked files. Follow-up questions keep this context; unread or incomplete materials are identified."],
+  "mailContext.next": ["下次提问", "Next question"],
+  "mailContext.includeNext": ["下次包含", "Include next time"],
+  "mailContext.excludeNext": ["下次不包含", "Skip next time"],
+  "mailContext.notice": ["下次提问会使用正文和已勾选的附件。", "Your next question will use the message body and checked files."],
   "mailContext.pending": ["随提问自动读取", "Read automatically when you ask"],
   "mailContext.prepared": ["已准备，等待模型读取", "Prepared; awaiting model reading"],
   "mailContext.read": ["本轮已读取", "Read in this request"],
@@ -2746,7 +2888,7 @@ const MAILAI_UI_COPY = {
   "work.talkUnderstand": ["这封邮件要我确认什么？", "What does this email ask me to confirm?"],
   "work.talkReply": ["我想先聊聊怎么回应", "I'd like to discuss how to respond"],
   "work.replyPrompt": ["我想先聊聊怎么回应这封邮件。", "I'd like to discuss how to respond to this email first."],
-  "work.talkPlaceholder": ["说说你的想法…", "Tell me what you have in mind…"],
+  "work.talkPlaceholder": ["继续询问这封邮件…", "Ask about this email…"],
   "work.savedContext": ["聊聊这件事已保存的背景", "Discuss the saved context for this matter"],
   "work.contextPrompt": ["这件事已经保存了哪些背景？请区分我确认的记录和邮件原文。", "What context has been saved for this matter? Distinguish my confirmed notes from the original email."],
   "work.settingsTitle": ["小邮记忆", "XiaoYou memory"],
@@ -2968,6 +3110,9 @@ const MAILAI_UI_COPY = {
   "desk.reply": ["可能需回复", "Review replies"],
   "desk.due": ["今日及逾期待办", "Due or overdue"],
   "desk.wait": ["等待核实", "Awaiting review"],
+  "desk.nextMeeting": ["下一场会议", "Next meeting"],
+  "desk.openFollow": ["查看跟进邮件", "View follow-up"],
+  "desk.openReply": ["查看待回复邮件", "Review email"],
   "desk.meet": ["今日日程", "Today’s calendar"],
   "desk.refresh": ["刷新", "Refresh"],
   "desk.scope": ["仅分析本机最近 500 封邮件与 80 条发件记录。回复状态为线索，请核实。", "Based on 500 local messages and 80 sent records. Verify inferred replies."],
@@ -3019,6 +3164,8 @@ const MAILAI_UI_COPY = {
   "runs.view": ["查看", "Open"],
   "runs.list": ["工作进度", "Activity"],
   "runs.context": ["本次上下文", "Context"],
+  "runs.tools": ["工具", "Tools"],
+  "runs.skills": ["选择技能", "Choose skill"],
   "runs.close": ["关闭", "Close"],
   "runs.read": ["已阅", "Dismiss"],
   "runs.done": ["已完成", "Completed"],
@@ -3438,6 +3585,139 @@ const MAILAI_UI_COPY = {
   "pet.nav.home": ["陪伴", "Together"],
   "pet.nav.settings": ["陪伴设置", "Companion settings"],
   "pet.task.shop": ["套装", "Collections"],
+  "pet.filter.favorites": ["收藏夹", "Favorites"],
+  "pet.filter.wishes": ["心愿单", "Wishlist"],
+  "pet.saveItem": ["收藏{0}", "Favorite {0}"],
+  "pet.wishItem": ["将{0}加入心愿单", "Add {0} to wishlist"],
+  "pet.unsaveItem": ["取消收藏{0}", "Remove {0} from saved items"],
+  "pet.savedEmpty": ["还没有符合条件的收藏", "No saved items match"],
+  "pet.savedHint": ["点爱心保存到本机。心愿单里的装扮兑换后会移入收藏夹。", "Tap a heart to save on this device. Redeemed wishes move to Favorites."],
+  "pet.savedSession": ["本机存储不可用，本次收藏仅在当前窗口有效。", "Storage unavailable. Saved items will last for this window only."],
+  "pet.singleCost": ["本次只兑换选中的单品。", "Redeem only the selected item."],
+  "pet.pocket": ["查看试穿", "View try-on"],
+  "pet.quality": ["画面与动效", "Visual quality"],
+  "pet.detail.auto": ["自动", "Automatic"],
+  "pet.detail.full": ["精致", "High"],
+  "pet.detail.balanced": ["均衡", "Balanced"],
+  "pet.detail.economy": ["节能", "Energy saver"],
+  "pet.qualityHint": ["当前为{0}。自动模式会根据设备和运行流畅度调整动效。", "Using {0}. Automatic mode adapts to your device and animation smoothness."],
+  "pet.motionReduced": ["已按系统或小邮设置减少动效。", "Motion is reduced by your system or companion settings."],
+  "pet.stampMark": ["集齐纪念邮戳", "Collection postmark"],
+  "pet.trail": ["成长进度", "Growth progress"],
+  "pet.trailFull": ["已到达最后一站", "All stages reached"],
+  "pet.trailLater": ["待解锁", "Upcoming"],
+  "pet.balanceOk": ["余额足够","Enough stamps"],
+  "pet.finishLevel": ["{0} 级可集齐","Requires level {0}"],
+  "pet.life.focus": ["专注模式","Focus mode"],
+  "pet.life.focusHelp": ["暂停主动动作、闲聊和轻提示音，保留工作提醒。","Pause idle gestures, chatter and sounds. Work alerts stay on."],
+  "pet.life.minutesLeft": ["还剩 {0} 分钟", "{0} min left"],
+  "pet.life.focusStart": ["开始专注", "Start focus"],
+  "pet.life.duration": ["专注时长", "Focus duration"],
+  "pet.life.focus.15": ["15 分钟", "15 min"],
+  "pet.life.focus.30": ["30 分钟", "30 min"],
+  "pet.life.focus.60": ["1 小时", "1 hour"],
+  "pet.life.focus.today": ["今天剩余时间", "Rest of today"],
+  "pet.life.habits": ["自动专注与动作", "Schedule and gestures"],
+  "pet.life.focus.start": ["开始", "From"],
+  "pet.life.focus.end": ["结束", "Until"],
+  "pet.life.focus.gestures": ["空闲时做小动作", "Idle gestures"],
+  "pet.life.focus.schedule": ["每天自动专注", "Focus daily"],
+  "pet.life.hoursHint": ["按本机时间，可跨午夜。起止相同则不启动。", "Uses local time. Overnight schedules work. Equal times disable the schedule."],
+  "pet.life.wish": ["心愿装扮可以兑换了。", "Your wish is ready to redeem."],
+  "pet.skip": ["跳过", "Skip"],
+  "pet.plainLook": ["初始装扮", "Original outfit"],
+  "pet.searchPieces": ["搜索装扮、部位或套装", "Find a piece, slot or set"],
+  "pet.quickFilter": ["筛选条件", "Availability"],
+  "pet.quick.any": ["不限条件", "All statuses"],
+  "pet.quick.wearable": ["可直接穿戴", "Ready to wear"],
+  "pet.quick.next": ["下一级解锁", "Next level"],
+  "pet.quick.close": ["还差 50 邮票以内", "Within 50 stamps"],
+  "pet.noMatch": ["没有符合条件的装扮", "No matching pieces"],
+  "pet.trySearch": ["试试其他关键词，或清除筛选。", "Try another search or clear your filters."],
+  "pet.mixPreview": ["自由搭配预览", "Mix preview"],
+  "pet.noPayment": ["暂未查到这笔兑换，没有发起新扣费。若需继续，请确认重新提交。","No receipt was found. Checking did not spend stamps. Confirm to resubmit."],
+  "pet.retryTitle": ["重新提交兑换？","Resubmit redemption?"],
+  "pet.retryPayment": ["重新提交 · {0} 邮票","Resubmit · {0} stamps"],
+  "pet.skipPayment": ["暂不重试","Skip retry"],
+  "pet.confirmEnable": ["确认兑换并启用 · {0} 邮票","Redeem and enable · {0} stamps"],
+  "pet.checkingPayment": ["正在查询兑换记录…","Checking the receipt…"],
+  "pet.checkFailed": ["暂时无法核对，原记录已保留，请稍后再查。","Could not check the receipt. Your request is saved. Check again later."],
+  "pet.checkHistory": ["已收到响应，请在兑换记录中核对。","Review this transaction in your redemption history."],
+  "pet.receipt.duplicate": ["已拥有「{0}」，本次未扣邮票。","You already own {0}. No stamps spent."],
+  "pet.receipt.verified": ["已核对「{0}」 · 实付 {1} 邮票 · 当前余额 {2} 邮票","Verified {0} · Paid {1} stamps · Current balance {2}"],
+  "pet.receipt.enabled": ["已兑换并启用「{0}」 · 花费 {1} 邮票 · 剩余 {2} 邮票","Enabled {0} · Spent {1} stamps · {2} remaining"],
+  "pet.undoMix": ["上一步","Undo"],
+  "pet.clearMix": ["清空搭配","Clear mix"],
+  "pet.saveMix": ["另存搭配","Save mix"],
+  "pet.trialLayer": ["试穿只覆盖预览，结束试穿后会恢复搭配。","Trials overlay your preview. End them to reveal your mix."],
+  "pet.reviewMix": ["返回搭配","Review mix"],
+  "pet.mixSaveHint": ["另存搭配只保存已拥有的单品。保存当前穿戴会记录正在使用的装扮。","Save mix stores owned selections. Save current outfit records what you are wearing."],
+  "pet.setRemove": ["将取下「{0}」", "Removes {0}"],
+  "pet.pieceSeparator": ["、", ", "],
+  "pet.emptySetSlots": ["未收集部位留空", "Unowned slots stay empty"],
+  "pet.freeWear": ["不扣邮票", "Free"],
+  "pet.lookMatches": ["与当前穿戴一致", "Matches your current outfit"],
+  "pet.preserveOther": ["保留其他部位、配色和光效","Keep other pieces, colors and effects"],
+  "pet.seeOwned": ["预览穿戴效果","Review outfit"],
+  "pet.previewSpecies": ["仅预览形象。穿戴后仍是{0}。","Preview only. Your companion will remain {0}."],
+  "pet.fullMode": ["完整套装","Full set"],
+  "pet.ownedMode": ["已拥有","Collected"],
+  "pet.nowMode": ["当前","Current"],
+  "pet.ownedPreview": ["应用后效果","After applying"],
+  "pet.memoryKeep": ["恢复时仅换上当时的装扮，保留当前的{0}，不扣邮票。","Restoring changes only your outfit. You keep {0} and spend no stamps."],
+  "pet.memoryRestore": ["恢复当时装扮","Restore outfit"],
+  "pet.life.focusAuto": ["自动专注至 {0}","Scheduled until {0}"],
+  "pet.life.focusManual": ["手动专注至 {0}","Manual focus until {0}"],
+  "pet.life.focusSkipped": ["本次已提前结束，{0} 前不再自动启动。","Skipped this interval until {0}."],
+  "pet.life.skipScheduled": ["结束本次","End session"],
+  "pet.life.unschedule": ["关闭自动专注","Turn off schedule"],
+  "pet.findJump": ["找单品","Find items"],
+  "pet.backAlbum": ["返回纪念册","Back to album"],
+  "pet.freeMix": ["自由搭配", "Mix and match"],
+  "pet.exitMix": ["退出搭配", "Exit mix"],
+  "pet.mixHint": ["点选已拥有的单品进行搭配，再点一次取下。未拥有的单品仅供试穿。", "Select owned pieces to preview together. Select again to remove. Unowned pieces are preview only."],
+  "pet.applyMix": ["应用 {0} 处更改", "Apply changes ({0})"],
+  "pet.mixApplied": ["已应用搭配，未消耗邮票。", "Outfit applied without spending stamps."],
+  "pet.selectedMix": ["已选入搭配", "In mix"],
+  "pet.removedMix": ["搭配中已取下", "Removed in preview"],
+  "pet.recentLooks": ["最近穿戴", "Recently worn"],
+  "pet.mixBusy": ["请先完成或取消当前编辑。", "Save or cancel the current edit first."],
+  "pet.restoreTrial": ["返回试穿", "Back to try-on"],
+  "pet.life.resumeFocus": ["结束专注","End focus"],
+  "pet.life.focusLocal": ["本次专注设置仅在当前窗口有效。","Focus changes apply only to this window."],
+  "pet.myLooks": ["我的搭配","My looks"],
+  "pet.looksHint": ["只保存当前穿戴，不含试穿、主题和角色。搭配保存在本机。","Saves equipped pieces on this device. Trials, themes and the character stay separate."],
+  "pet.saveLook": ["保存当前穿戴","Save equipped look"],
+  "pet.defaultLook": ["恢复默认装扮","Reset outfit"],
+  "pet.lookName": ["搭配名称","Look name"],
+  "pet.renameLook": ["重命名","Rename"],
+  "pet.deleteLook": ["删除","Delete"],
+  "pet.deleteLookPrompt": ["删除搭配「{0}」？已拥有的物品会保留。","Delete “{0}”? You’ll keep all your pieces."],
+  "pet.confirmName": ["保存","Save"],
+  "pet.lookApplied": ["搭配已应用，试穿已结束。","Outfit applied. Try-on ended."],
+  "pet.looksUpdated": ["已更新本机搭配。","Looks updated on this device."],
+  "pet.wearLook": ["一键穿戴","Wear look"],
+  "pet.missingLook": ["有物品暂不可用","Some pieces are unavailable"],
+  "pet.storageError": ["无法保存到本机，请检查存储空间和浏览器设置。","Couldn’t save on this device. Check storage and browser settings."],
+  "pet.pinGoal": ["设为心愿目标","Set as goal"],
+  "pet.removeGoal": ["取消心愿目标","Clear goal"],
+  "pet.myGoal": ["心愿目标","My goal"],
+  "pet.goalReady": ["已解锁，邮票足够","Unlocked with enough stamps"],
+  "pet.goalSet": ["心愿目标已设为「{0}」，可在成长页查看。","Goal set to “{0}”. Track it in Growth."],
+  "pet.goalCleared": ["已取消目标，仍保留在心愿单里。","Goal cleared. The piece stays on your wish list."],
+  "pet.goalUnlocked": ["「{0}」现在可以兑换了","“{0}” is ready to redeem"],
+  "pet.visitGoal": ["去试穿","Try on"],
+  "pet.scenePreview": ["预览场景","Preview"],
+  "pet.scene.large": ["大图展示","Studio"],
+  "pet.scene.chat": ["对话头像","Chat avatar"],
+  "pet.scene.corner": ["邮箱角落","Mailbox corner"],
+  "pet.scene.compose": ["写信助手","Compose assistant"],
+  "pet.album": ["成长纪念册","Milestones"],
+  "pet.compareEvolution": ["查看形态变化","See evolution"],
+  "pet.collectionCost": ["剩余商品共 {0} 邮票", "{0} stamps to finish"],
+  "pet.unlockLevel": ["{0} 级解锁", "Unlock at level {0}"],
+  "pet.shopTry": ["免费试穿", "Try for free"],
+  "pet.equippedCount": ["搭配部位 · {0} / {1}", "Outfit slots · {0} / {1}"],
   "pet.task.wardrobe": ["衣橱", "Wardrobe"],
   "pet.task.today": ["今日成长", "Today"],
   "pet.task.journey": ["成长旅程", "Journey"],
@@ -3516,8 +3796,8 @@ const MAILAI_UI_COPY = {
   "pet.wearCollected": ["穿戴已收藏部件", "Wear collected pieces"],
   "pet.wearSet": ["穿戴整套", "Wear full set"],
   "pet.setCompletedOn": ["收藏完成于 {0}", "Completed on {0}"],
-  "pet.setKeepsakeHint": ["集齐后点亮收藏邮戳，穿戴全套时获得专属信封封签。", "Complete the collection to unlock its stamp and an envelope seal when wearing the full set."],
-  "pet.setKeepsake": ["集齐，留下你们的纪念", "A keepsake for completing your collection"],
+  "pet.setKeepsakeHint": ["集齐可点亮收藏邮戳，穿上全套可用专属封签。", "Collect the set for a postmark. Wear it for a special seal."],
+  "pet.setKeepsake": ["集齐奖励", "Collection rewards"],
   "pet.setComplete": ["整套已集齐 · 纪念邮戳已点亮", "Collection complete · Keepsake unlocked"],
   "pet.collectionSeries": ["成套收藏", "COLLECTION"],
   "pet.flagship": ["旗舰套系", "FLAGSHIP COLLECTION"],
@@ -3561,7 +3841,7 @@ const MAILAI_UI_COPY = {
   "pet.setAction": ["寄出纪念信", "Send a keepsake letter"],
   "pet.collectionUnowned": ["请先收藏此套系中的装扮", "Collect a piece from this collection first"],
   "pet.collectionMissing": ["套系不存在", "Collection not found"],
-  "pet.setWearHint": ["套系穿戴会替换当前装扮、配色和光效；未收藏的部位留空，不扣邮票。", "Replaces your outfit, palette and effects. Uncollected slots are left empty. No stamps are spent."],
+  "pet.setWearHint": ["穿戴套装会替换当前装扮、配色和光效。未收集的部位留空，不扣邮票。", "Replaces your outfit, palette and effects. Uncollected slots are left empty. No stamps are spent."],
   "pet.giftViewThemes": ["查看礼包主题", "View gifted themes"],
   "pet.giftOutfitContext": ["礼包中的收藏已标记", "Gift items are highlighted"],
   "mailRecovery.historyFailure": ["历史大邮件下载失败：{0}", "Large historical message download failed: {0}"],
@@ -4223,6 +4503,7 @@ const MAILAI_UI_COPY = {
   "nativeMenu.0572f0d56683": ["反馈问题…", "Report an Issue…"],
   "nativeMenu.ae796be1813e": ["请先完成或关闭当前弹窗，再使用此菜单", "Finish or close the current dialog before using this menu."],
   "notify.submitFailed": ["未能提交系统通知，请稍后重试", "The system notification could not be submitted. Please try again later."],
+  "compose.draftReply": ["帮我拟回复", "Draft a reply"],
   "compose.truncatedDraft": ["模型输出达到长度上限，草稿未完成，请缩短写作要求后重试", "The model reached its output limit. The draft is incomplete; shorten your writing instructions and try again."],
   "modelResult.connection": ["模型连接", "Model connection"],
   "modelResult.failed": ["连接验证失败", "Connection verification failed"],
@@ -18659,8 +18940,8 @@ const MAILAI_UI_COPY = {
     "Growth service timed out. Please try again shortly."
   ],
   "pet.purchaseUncertain": [
-    "兑换结果待核对，重试会核对同一笔兑换，不会重复扣分。",
-    "Purchase outcome is pending. Retry checks the same purchase without charging twice."
+    "兑换结果待核对。查询不会扣邮票。",
+    "Redemption pending. Checking the receipt does not spend stamps."
   ],
   "pet.purchasePending": [
     "「{0}」的兑换结果待核对。",
@@ -19926,7 +20207,6 @@ const MAILAI_I18N_CHINESE = {
   "compose.bccBook": "从通讯录添加密送人",
   "compose.subject": "主题",
   "compose.subjectPh": "邮件主题",
-  "compose.aiAria": "小邮帮写，展开或收起帮写窗口",
   "compose.aiLabel": "小邮帮写",
   "compose.format": "正文格式",
   "compose.formatToggle": "格式",
@@ -19987,11 +20267,8 @@ const MAILAI_I18N_CHINESE = {
   "compose.saveDraft": "存草稿并关闭",
   "compose.sendNoSmtpTitle": "配置 SMTP 后启用",
   "compose.sendNoSmtp": "发送（待配置 SMTP）",
-  "copilot.panelAria": "AI 写作助手",
-  "copilot.kicker": "MailAI Copilot · 写作模式",
-  "copilot.scene": "告诉我这封邮件想达到什么目的",
-  "copilot.status": "与邮箱守护助手是同一个 AI；草稿只进入预览，不会直接覆盖正文。",
-  "copilot.close": "收起 AI 写作助手",
+  "copilot.status": "草稿先进入预览，确认后再分别填写主题、正文和落款。",
+  "copilot.close": "收起小邮帮写",
   "copilot.request": "这封邮件想达到什么目的？",
   "copilot.requestPh": "例如：邀请项目组参加周五评审，并提醒大家提前准备演示材料",
   "copilot.context": "参考内容",
@@ -20024,8 +20301,8 @@ const MAILAI_I18N_CHINESE = {
   "copilot.append": "追加到正文",
   "copilot.replace": "替换正文",
   "preview.close": "关闭预览",
-  "preview.eyebrow": "发送效果",
-  "preview.title": "邮件预览",
+  "preview.eyebrow": "邮件预览",
+  "preview.title": "发送前核对",
   "preview.from": "发件人",
   "preview.to": "收件人",
   "preview.subject": "主题",
@@ -21978,27 +22255,28 @@ document.addEventListener('submit', event => {
   };
 
   let banner, checking = false, dismissedIssue = '', currentIssue = '', targetAccount = '';
-  let leavingPage = false;
+  let pageHidden = false, unloadEvent = null;
+  // Draft and todo protection run later in the same event dispatch. Check the
+  // final cancellation state when a read is requested, including after a dialog.
+  const leavingPage = () => pageHidden || Boolean(unloadEvent && !unloadEvent.defaultPrevented &&
+    !(typeof unloadEvent.returnValue === 'string' && unloadEvent.returnValue));
   const activeGetControllers = new Set();
   window.mailaiTrackGetRequest = (controller, active) => {
+    if (active && leavingPage()) return false;
     if (active) activeGetControllers.add(controller);
     else activeGetControllers.delete(controller);
+    return true;
   };
-  window.addEventListener('beforeunload', event => {
-    leavingPage = true;
-    // Draft protection may cancel navigation in a later event listener.
-    queueMicrotask(() => {
-      if (event.defaultPrevented || (typeof event.returnValue === 'string' && event.returnValue)) leavingPage = false;
-    });
-  });
+  window.addEventListener('beforeunload', event => { unloadEvent = event; });
   // A fetch canceled by navigation can reject after pagehide. Do not start a
   // new recovery request in a document which is already being discarded.
   window.addEventListener('pagehide', () => {
-    leavingPage = true;
+    pageHidden = true;
+    unloadEvent = null;
     for (const c of activeGetControllers) c.abort();
     activeGetControllers.clear();
   });
-  window.addEventListener('pageshow', () => { leavingPage = false; });
+  window.addEventListener('pageshow', () => { pageHidden = false; unloadEvent = null; });
   let recoveryAction = null;
   function getBanner() {
     if (banner) return banner;
@@ -22009,7 +22287,7 @@ document.addEventListener('submit', event => {
     document.body.append(banner); return banner;
   }
   async function check() {
-    if (leavingPage || checking) return; checking = true;
+    if (leavingPage() || checking) return; checking = true;
     const bar = getBanner(), button = bar.querySelector('button'); recoveryAction = null; currentIssue = 'local'; mailaiBindUI(button, "textContent", () => (mailaiText('检查连接'))); button.disabled = true;
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(),5000);
     try {
@@ -22020,7 +22298,7 @@ document.addEventListener('submit', event => {
       mailaiBindUI(bar.querySelector('span'), "textContent", () => (mailaiText('本地服务已连接。请重试未完成的操作；发送状态不明时，先到任务与发件箱核对。')));
       bar.hidden = false;
     } catch (_) {
-      if (leavingPage) return;
+      if (leavingPage()) return;
       mailaiBindUI(bar.querySelector('span'), "textContent", () => (mailaiText('暂时连接不到本地服务。请确认 MailAI 正在运行，并使用启动时显示的地址。当前页面内容已保留。')));
       bar.hidden = false;
     } finally { clearTimeout(timeout); checking = false; button.disabled = false; }
@@ -22241,6 +22519,193 @@ document.addEventListener('submit', event => {
     state: window.MailAIState,
     core: window.MailAICore,
   });
+})();
+
+;
+/* ---- reply-guard.js ---- */
+/* A reply can have a Reply-To distinct from From. Only the current draft may
+ * accept the lookup. Never silently rewrite a saved reply-all. */
+const mailaiReplyGuard = (() => {
+  const to = document.getElementById('compose-to');
+  const cc = document.getElementById('compose-cc');
+  const extra = document.querySelector('.compose-extra-recipients');
+  const bar = document.createElement('div');
+  bar.id = 'compose-reply-check';
+  bar.hidden = true;
+  bar.innerHTML = `<span role="status" aria-live="polite" tabindex="-1" id="reply-check-status"></span>
+    <button type="button" data-reply-check="retry"></button>
+    <button type="button" data-reply-check="review"></button>
+    <button type="button" data-reply-check="confirm"></button>
+    <details><summary></summary><div></div><div></div></details>`;
+  const fields = extra.closest('.compose-fields');
+  fields.after(bar);
+  const status = bar.querySelector('[role=status]');
+  const retry = bar.querySelector('[data-reply-check=retry]');
+  const review = bar.querySelector('[data-reply-check=review]');
+  const confirm = bar.querySelector('[data-reply-check=confirm]');
+  const list = bar.querySelector('details');
+  const [sourceTo, sourceCc] = list.querySelectorAll('div');
+  mailaiBindUI(retry, 'textContent', () => mailaiText('重试'));
+  mailaiBindUI(review, 'textContent', () => mailaiText('手动核对'));
+  mailaiBindUI(confirm, 'textContent', () => mailaiText('已核对名单'));
+  mailaiBindUI(list.querySelector('summary'), 'textContent', () => mailaiText('查看原邮件名单'));
+
+  function syncButtons() {
+    const send = document.getElementById('btn-send-mail');
+    const schedule = document.getElementById('productivity-schedule-button');
+    const blocked = Boolean(draftSession.replyCheck);
+    send.disabled = blocked || !draftSession.sendConfigured || send.classList.contains('loading');
+    if (schedule) schedule.disabled = blocked;
+    for (const button of [send, schedule]) {
+      if (blocked) button?.setAttribute('aria-describedby', status.id);
+      else button?.removeAttribute('aria-describedby');
+    }
+  }
+
+  function render() {
+    syncButtons();
+    const check = draftSession.replyCheck;
+    bar.hidden = !check;
+    const state = check?.state || '';
+    bar.dataset.state = state;
+    mailaiBindUI(status, 'textContent', () => {
+      if (state === 'checking') return mailaiText('正在核对收件人，可继续写信或保存草稿');
+      if (state === 'failed') return mailaiText('收件人未核全');
+      if (state === 'different') return mailaiText('已保留现有地址，请核对名单');
+      if (state === 'manual') return mailaiText('请检查收件人、抄送和密送，再确认名单');
+      return '';
+    });
+    retry.hidden = state !== 'failed' || !check.emailId;
+    review.hidden = state !== 'failed' && state !== 'different';
+    confirm.hidden = state !== 'manual';
+    list.hidden = !check?.resolved;
+    if (list.hidden) list.open = false;
+    const resolved = check?.resolved;
+    mailaiBindUI(sourceTo, 'textContent', () => resolved?.to_addr ? mailaiText('收件人') + ' ' + resolved.to_addr : '');
+    mailaiBindUI(sourceCc, 'textContent', () => resolved?.cc_addr ? mailaiText('抄送') + ' ' + resolved.cc_addr : '');
+    if (!document.getElementById('compose-preview-modal').classList.contains('hidden')) refreshComposePreviewMeta();
+  }
+
+  function finish(restoreFocus = bar.contains(document.activeElement)) {
+    draftSession.replyCheck = null;
+    render();
+    if (restoreFocus) composeMessageElement().focus();
+  }
+
+  async function verify() {
+    const session = draftSession, check = session.replyCheck;
+    check.controller?.abort();
+    const controller = check.controller = new AbortController();
+    check.state = 'checking';
+    render();
+    let resolved;
+    try {
+      resolved = await api(`/api/emails/${check.emailId}/reply-recipients?reply_all=${check.all}`,
+        {accountId:session.accountId, signal:controller.signal, timeoutMs:12000});
+    } catch (_) {
+      // Keep the local draft and offer a retry or an explicit manual review.
+    }
+    if (controller.signal.aborted || session !== draftSession || session.replyCheck !== check ||
+        session.accountId !== composeAccountId || session.attachmentsClosed) return;
+    if (session.switching || session.canceled || session.closing ||
+        typeof resolved?.to_addr !== 'string' || typeof resolved?.cc_addr !== 'string' ||
+        (!resolved.to_addr.trim() && !resolved.cc_addr.trim())) {
+      check.state = 'failed';
+      render();
+      return;
+    }
+    if (!check.all) {
+      // A direct reply resolves To only. A user-added Cc must neither be
+      // cleared nor prevent an untouched To from receiving Reply-To.
+      if (check.edited || to.value !== check.to) return finish();
+      resolved.cc_addr = cc.value;
+    }
+    if (normalizeRecipientText(to.value) === normalizeRecipientText(resolved.to_addr) &&
+        normalizeRecipientText(cc.value) === normalizeRecipientText(resolved.cc_addr)) {
+      finish();
+      return;
+    }
+    if (check.all && (check.edited || to.value !== check.to || cc.value !== check.cc)) {
+      check.resolved = resolved;
+      check.state = 'different';
+      render();
+      return;
+    }
+    const pristine = !session.id && !session.queued && draftEditingFingerprint() === session.initialEdit;
+    to.value = resolved.to_addr;
+    cc.value = resolved.cc_addr;
+    if (cc.value) extra.open = true;
+    for (const field of [to, cc]) {
+      // A field can have rendered provisional chips simply by losing focus.
+      if (field.closest('.compose-recipient-field').querySelector('.productivity-recipient-list button')) {
+        field.dispatchEvent(new Event('change', {bubbles:true}));
+      }
+    }
+    // Resolving the initial addresses alone must not create an unwanted draft.
+    if (pristine) session.initialEdit = draftEditingFingerprint();
+    else queueDraftSave();
+    clearComposePreflight();
+    refreshComposeAiContext();
+    window.mailaiScheduleComposePersona?.(40);
+    finish();
+  }
+
+  function start(resolveReply = false) {
+    const all = composeContext.mode === 'reply_all';
+    if (all || resolveReply) {
+      // Keep recovery visible even when expanded Cc/Bcc fields scroll internally.
+      if (bar.previousElementSibling !== fields) fields.after(bar);
+      const emailId = composeContext.reply_to_email_id;
+      draftSession.replyCheck = {emailId, all, state:'failed', edited:Boolean(draftSession.id), to:to.value, cc:cc.value};
+      if (emailId) return void verify();
+    }
+    render();
+  }
+
+  function resume() {
+    if (draftSession.replyCheck?.state === 'checking') return void verify();
+    render();
+  }
+
+  function blocked() {
+    if (!draftSession.replyCheck) return false;
+    status.scrollIntoView({block:'nearest'});
+    return true;
+  }
+
+  for (const input of [to, cc]) {
+    const markEdited = () => {
+      const check = draftSession.replyCheck;
+      if (check && (check.all || input === to)) check.edited = true;
+    };
+    input.addEventListener('input', markEdited);
+    input.addEventListener('change', markEdited);
+  }
+  // Blurring an address can add chips and shift the button between press and
+  // release. Let the explicit click or keyboard action decide where focus goes.
+  bar.addEventListener('mousedown', event => {
+    if (event.target.closest('button,summary') && document.activeElement?.matches('.contact-input')) event.preventDefault();
+  });
+  retry.onclick = () => {
+    if (draftSession.replyCheck?.state !== 'failed') return;
+    void verify();
+    status.focus();
+  };
+  review.onclick = () => {
+    const check = draftSession.replyCheck;
+    if (!['failed','different'].includes(check?.state)) return;
+    check.state = 'manual';
+    extra.open = true;
+    render();
+    to.focus();
+    hideContactSuggestions();
+  };
+  confirm.onclick = () => {
+    if (draftSession.replyCheck?.state !== 'manual') return;
+    finish(true);
+  };
+
+  return {start, resume, syncButtons, blocked};
 })();
 
 ;
@@ -22747,8 +23212,9 @@ function assistantSourceItems(sources = []) {
 function assistantSourcesHtml(sources = [], accountId = '') {
   const items = assistantSourceItems(sources);
   if (!items.length) return '';
+  const sourceLabel = items.length === 1 ? 'answer.sourceOne' : 'answer.sourceMany';
   return `<details class="assistant-sources">
-    <summary><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v11H3zM3 5l7 6 7-6"/></svg><span><span data-i18n="ui.17f30557fb63">参考邮件</span></span><em><span data-i18n="ui.eca498c1d243">${items.length} 封</span></em><span class="source-disclosure"><span class="source-expand"><span data-i18n="ui.00bd3960fea8">展开</span></span><span class="source-collapse"><span data-i18n="ui.afd4b783536b">收起</span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6 3 3 3-3"/></svg></span></summary>
+    <summary><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 5 7 6 7-6"/></svg><span data-i18n="${sourceLabel}">查看依据 · ${items.length} 封邮件</span><span class="source-disclosure"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6 3 3 3-3"/></svg></span></summary>
     <div class="assistant-source-list" role="list" aria-label="本次回答的参考邮件" data-i18n-aria="ui.e127c0657d05">${items.map((source, index) => {
       const title = source.subject || mailaiText('（无主题）');
       const meta = [source.match_reason, source.from_addr, source.date ? String(source.date).slice(0, 10) : ''].filter(Boolean).join(' · ');
@@ -23151,7 +23617,8 @@ async function currentEmailInlineImages(emailId, accountId) {
 }
 
 async function askAssistant(question, explicitIds = null, images = [], attachments = [], alertContext = false, options = {}) {
-  if (!options.skill && !images.length && !attachments.length && !alertContext && !options.searchMode && (window.mailaiSkills?.command(question)||window.mailaiWatches?.command(question))) return;
+  if(window.mailaiDrafts?.blocked())return;
+  if (!explicitIds?.length && !options.displayQuestion && !options.skill && !images.length && !attachments.length && !alertContext && !options.searchMode && (window.mailaiSkills?.command(question)||window.mailaiWatches?.command(question))) return;
   const skillOnly=!(_systemConfig?.model?.available && _systemConfig?.model?.verified);
   if(skillOnly&&(images.length||attachments.length||alertContext||options.searchMode)){window.mailOnboarding?.openModel();return;}
   if(attachments.length && !String(question || '').trim())question=mailaiText('请结合所选附件与邮件正文，总结重点和待确认事项。');
@@ -23167,6 +23634,10 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     explicitIds = null; assistantPinnedScope = null;
     mode = document.getElementById('assistant-scope').value = 'account';
   }
+  const referencedMail = window.assistantMail?.snapshot();
+  const conflictsWithExclusions = ids => ids?.length > 1 && referencedMail?.excluded?.length && ids.some(id=>Number(id)===referencedMail.email_id);
+  const reviewExclusions = () => toast(mailaiText('多封邮件无法沿用单封附件选择。请先核对附件或清空引用。'), 'warn');
+  if (conflictsWithExclusions(explicitIds)) return reviewExclusions();
   if (explicitIds?.length) {
     assistantPinnedScope = [...explicitIds];
     mode = document.getElementById('assistant-scope').value = 'selected';
@@ -23176,6 +23647,10 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   // An older pinned scope must not silently redirect it to another message.
   if (!searchMode && !explicitIds?.length && assistantQuestionRequestsDocumentReply(question)
       && selectedEmailId && (!selectedEmailAccountId || selectedEmailAccountId === account?.id)) {
+    if(referencedMail?.pinned && referencedMail.email_id!==selectedEmailId && selectedEmailDetail?.id===selectedEmailId){
+      toast(mailaiText('正在阅读的邮件与引用的邮件不同。请先打开原邮件，或选择「改问这封」再填写附件。'),'warn');
+      return;
+    }
     assistantPinnedScope = [selectedEmailId];
     emailIds = [...assistantPinnedScope];
     mode = document.getElementById('assistant-scope').value = 'selected';
@@ -23191,8 +23666,9 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     assistantPinnedScope = [selectedEmailId];
     emailIds = [...assistantPinnedScope];
   } else if (!emailIds && mode === 'filtered') {
-    emailIds = [...document.querySelectorAll('#email-list .email-item')].filter(node => !node.dataset.accountId || node.dataset.accountId === account?.id).map(node => assistantReadingEmailId(node.dataset.id)).filter(Boolean);
+    emailIds = assistantFilteredMailIds();
   }
+  if (conflictsWithExclusions(emailIds)) return reviewExclusions();
   if(images.length && !emailIds) emailIds=[];
   let inlineImageCount = 0;
   if (!images.length && emailIds?.length === 1 && assistantQuestionReferencesEmailImage(question)) {
@@ -23282,7 +23758,10 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       if (revision !== assistantRevision) return;
       if(event.type==='amended'){clearTimeout(paintTimer);paintTimer=null;answer='';sources=[];pendingAction=null;suggestedActions=[];searchMeta=null;assistantLastQuestion=event.question;assistantHistory.at(-1).content=event.question;if(userMessage)userMessage.querySelector('.assistant-bubble').textContent=event.question;bubble.replaceChildren();turnPhase(bubble,'understanding',runCopy('revising'));return;}
       if(event.user_id&&userMessage)userMessage.dataset.messageId=event.user_id;
-      if(event.message_id&&event.type==='done')thinking.dataset.messageId=event.message_id;
+      if(event.message_id&&event.type==='done'){
+        thinking.dataset.messageId=event.message_id;
+        window.mailaiTaskLinks?.bind(thinking,'answer',event.message_id,account?.id);
+      }
       if (event.type === 'meta') { assistantConversationId = event.conversation_id; window.assistantAttachments?.conversation(assistantConversationId); window.assistantMail?.conversation(assistantConversationId); }
       else if (event.type === 'scope' && event.expanded) { scope = mailaiText('当前账号 · 已扩展至历史邮件进行比较'); document.getElementById('assistant-scope-note').textContent = scope; }
       else if (event.type === 'mail-context') { window.assistantMail?.restore(event.context, assistantConversationId); updateAssistantScopeControl(); }
@@ -23479,7 +23958,10 @@ async function loadAssistantAlerts() {
         document.getElementById('assistant-nudge').classList.add('hidden');
       }
       assistantNoticeKey = '';
-      if (incoming.length) showAssistantNudge(mailaiTemplate`收到 ${incoming.length} 封新邮件`);
+      if (incoming.length) {
+        showAssistantNudge(mailaiTemplate`收到 ${incoming.length} 封新邮件`);
+        window.mailaiCompanionLife?.arrival();
+      }
     }
   } catch (_) {}
 }
@@ -23605,28 +24087,6 @@ async function revealEmailFromSource(emailId) {
   toast(target ? mailaiText('已定位到来源邮件') : mailaiText('来源邮件已打开'), 'success');
 }
 
-function draftPayload() {
-  finishComposeAiTyping(); // Never save or send a partially animated suggestion.
-  return {
-    id: currentDraftId,
-    source_draft_email_id: composeContext.source_draft_email_id || null,
-    to_addr: normalizeRecipientText(document.getElementById('compose-to').value),
-    cc_addr: normalizeRecipientText(document.getElementById('compose-cc').value),
-    bcc_addr: normalizeRecipientText(document.getElementById('compose-bcc').value),
-    subject: document.getElementById('compose-subject').value.trim(),
-    body_html: composeBodyHtml(),
-    attachments: composeAttachments,
-    mode: composeContext.mode,
-    reply_to_email_id: composeContext.reply_to_email_id,
-    in_reply_to: composeContext.in_reply_to,
-    references: composeContext.references,
-    send_at: document.getElementById('compose-send-at')?.value || '',
-    followup_days: Number(document.getElementById('compose-followup-days')?.value || 0),
-    followup_at: document.getElementById('compose-followup-at')?.value || '',
-    ...(draftSession.writingSample ? {writing_sample:draftSession.writingSample} : {}),
-  };
-}
-
 function composeMessageElement() {
   return document.getElementById('compose-message');
 }
@@ -23739,7 +24199,7 @@ async function openCompose(seed = {}) {
   composeAccountId = seed.account_id || activeMailAccount()?.id || '';
   window.mailaiContactCache?.warm(composeAccountId);
   window.mailaiProductivityComposeReset?.(seed);
-  draftSession = {id: seed.id || null, revision:seed.revision || null, accountId:composeAccountId, pending: Promise.resolve(), canceled: false, busy: false, assistantReview: Boolean(seed.assistant_review)};
+  draftSession = {id: seed.id || null, collectionRef:seed.collection_ref || null, revision:seed.revision || null, accountId:composeAccountId, pending: Promise.resolve(), canceled: false, busy: false, assistantReview: Boolean(seed.assistant_review || seed.collection_ref)};
   if (seed.id && seed.writing_sample) {
     try { draftSession.writingSample = JSON.parse(seed.writing_sample); } catch (_) {}
   }
@@ -23748,7 +24208,7 @@ async function openCompose(seed = {}) {
   composeContext = {source_draft_email_id:seed.source_draft_email_id || null, mode: seed.mode || 'compose', reply_to_email_id: seed.reply_to_email_id || null, in_reply_to: seed.in_reply_to || '', references: seed.references || '', original_text: seed.original_text || ''};
   const titles = {get reply() { return mailaiText('回复邮件'); }, get reply_all() { return mailaiText('回复全部'); }, get forward() { return mailaiText('转发邮件'); }, get compose() { return mailaiText('写邮件'); }};
   mailaiBindUI(document.getElementById('compose-title'), "textContent", () => (seed.followup ? mailaiT('work.followup.title') || MAILAI_UI_COPY['work.followup.title'][0] : titles[composeContext.mode] || mailaiText('写邮件')));
-  document.getElementById('assistant-prepared-note').classList.toggle('hidden', !draftSession.assistantReview || Boolean(seed.followup));
+  document.getElementById('assistant-prepared-note').classList.toggle('hidden', Boolean(draftSession.collectionRef) || !draftSession.assistantReview || Boolean(seed.followup));
   document.getElementById('compose-to').value = seed.to_addr || '';
   document.getElementById('compose-cc').value = seed.cc_addr || '';
   document.getElementById('compose-bcc').value = seed.bcc_addr || '';
@@ -23763,7 +24223,8 @@ async function openCompose(seed = {}) {
   setDraftStatus(draftSession, seed.id ? 'saved' : 'idle');
   renderComposeAccountPicker(seed.account_id || activeMailAccount()?.id || '');
   const send = document.getElementById('btn-send-mail');
-  send.disabled = !sendCapability.configured;
+  if (send.classList.contains('loading')) setLoading(send, false);
+  send.disabled = true;
   mailaiBindUI(send, "textContent", () => (sendCapability.configured ? (draftSession.assistantReview ? mailaiText('确认发送') : mailaiText('发送')) : (sendCapability.identity_matched === false && sendCapability.smtp_configured ? mailaiText('发送（发件账号不匹配）') : mailaiText('发送（当前邮箱未配置）'))));
   mailaiBindUI(send, "title", () => (sendCapability.reason || mailaiText('发送邮件')));
   setComposeFollowupStage(seed.followup ? 'preparing' : '');
@@ -23771,11 +24232,13 @@ async function openCompose(seed = {}) {
   document.body.classList.add('compose-open');
   globalThis.MailAIState?.set('compose', {open:true, accountId:composeAccountId, mode:composeContext.mode, draftId:currentDraftId});
   const session = draftSession;
+  reviewCollectionDraft(session);
   restoreSharedFileTasks(session, composeAccountId);
-  send.disabled = true;
+  mailaiReplyGuard.start(seed.resolveReply);
   api('/api/mail/send-capability', {accountId:composeAccountId}).then(capability => {
     if (session !== draftSession) return;
-    sendCapability = capability; send.disabled = !capability.configured;
+    sendCapability = capability; session.sendConfigured = capability.configured;
+    mailaiReplyGuard.syncButtons();
     mailaiBindUI(send, "textContent", () => (capability.configured ? (session.assistantReview ? mailaiText('确认发送') : mailaiText('发送')) : mailaiText('发送（当前邮箱未配置）'))); mailaiBindUI(send, "title", () => (capability.reason || mailaiText('发送邮件')));
   }).catch(error => { if (session === draftSession) { send.disabled = true; send.title = mailaiSystemMessage(error.message); } });
   const initialSignatureRevision = composeSignatureRevision;
@@ -23851,20 +24314,56 @@ async function insertComposeImage(file) {
 
 }
 
-function openComposePreview() {
-  const from = document.getElementById('compose-from');
-  mailaiBindUI(document.getElementById('compose-preview-from'), "textContent", () => (from.selectedOptions[0]?.textContent?.trim() || from.value || mailaiText('（尚未选择）')));
+// Update just the changing rows. Reloading the frame would lose the reader's
+// position, focus and the sender's private Bcc disclosure.
+function refreshComposePreviewMeta() {
+  const status = document.getElementById('compose-preview-status');
+  status.hidden = !draftSession.replyCheck && !draftSession.forwardFiles;
+  mailaiBindUI(status, 'textContent', () => {
+    if (draftSession.replyCheck) return draftSession.replyCheck.state === 'checking'
+      ? mailaiText('正在核对收件人…') : mailaiText('请返回编辑，核对收件人');
+    if (draftSession.forwardFiles === 'loading') return mailaiText('正在载入原邮件附件…');
+    if (draftSession.forwardFiles === 'failed') return mailaiText('原邮件附件未全部载入，请返回编辑核对');
+    return '';
+  });
   mailaiBindUI(document.getElementById('compose-preview-to'), "textContent", () => (document.getElementById('compose-to').value.trim() || mailaiText('（尚未填写）')));
+  const cc = document.getElementById('compose-preview-cc');
+  cc.textContent = document.getElementById('compose-cc').value.trim();
+  cc.parentElement.hidden = !cc.textContent;
+  const files = document.getElementById('compose-preview-files');
+  files.parentElement.hidden = !composeAttachments.length;
+  mailaiBindUI(document.getElementById('compose-preview-file-count'), 'textContent', () => mailaiTemplate`附件 ${composeAttachments.length}`);
+  files.innerHTML = composeAttachments.map(item => `<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.2 10.7 12 5.9a2.5 2.5 0 0 1 3.5 3.5l-6.3 6.3a4 4 0 0 1-5.7-5.7l6-6"/></svg>${esc(item.filename || item.name || '')}</span>`).join('');
+}
+
+function openComposePreview() {
+  const sender = (_systemConfig?.accounts || []).find(account => account.id === composeAccountId)?.user;
+  mailaiBindUI(document.getElementById('compose-preview-from'), 'textContent', () => sender || mailaiText('（尚未选择）'));
   mailaiBindUI(document.getElementById('compose-preview-subject'), "textContent", () => (document.getElementById('compose-subject').value.trim() || mailaiText('（无主题）')));
+  refreshComposePreviewMeta();
+  // Keep Bcc confined to the sender's controls, outside the message document.
+  const privateCheck = document.getElementById('compose-preview-private');
+  const bcc = splitRecipientTokens(document.getElementById('compose-bcc').value);
+  const count = bcc.length;
+  privateCheck.open = false;
+  privateCheck.hidden = !count;
+  privateCheck.previousElementSibling.hidden = !!count;
+  mailaiBindUI(document.getElementById('compose-preview-bcc-count'), 'textContent', () => mailaiTemplate`密送 ${count} 人`);
+  document.getElementById('compose-preview-bcc').textContent = bcc.join(', ');
   document.getElementById('compose-preview-note').classList.toggle('hidden', Boolean(composeMessageText()));
   document.getElementById('compose-preview-frame').srcdoc = richEmailDocument(composeBodyHtml() || "<p><span data-i18n=\"ui.04667c5e6313\">正文为空</span></p>", true, true);
   document.getElementById('compose-preview-modal').classList.remove('hidden');
+  document.querySelector('#compose-preview-modal>section').scrollTop = 0;
+  document.querySelector('#compose-preview-modal .compose-preview-meta').scrollTop = 0;
   document.querySelector('#compose-preview-modal header [data-close-compose-preview]').focus({preventScroll:true});
 }
 
 function closeComposePreview() {
   document.getElementById('compose-preview-modal').classList.add('hidden');
   document.getElementById('compose-preview-frame').srcdoc = '';
+  document.getElementById('compose-preview-private').open = false;
+  document.getElementById('compose-preview-bcc').textContent = '';
+  document.getElementById('compose-preview-files').replaceChildren();
 }
 
 // 大附件共享、签名编辑器逻辑已模块化拆分至 share-links.js 与 signature-manager.js
@@ -23878,6 +24377,7 @@ function quoteOriginal(e, mode) {
 }
 
 async function composeFromEmail(mode) {
+  if (pendingUnifiedRead) return toast(mailaiText('正在切换邮箱，请稍后再试'));
   const e = selectedEmailDetail;
   if (!e) return;
   if (e._account_id && e._account_id !== activeMailAccount()?.id) {
@@ -23887,29 +24387,18 @@ async function composeFromEmail(mode) {
   const replySubject = /^(re|回复)\s*:/i.test(e.subject || '') ? e.subject : `Re: ${e.subject || ''}`;
   const forwardSubject = /^(fw|fwd|转发)\s*:/i.test(e.subject || '') ? e.subject : `Fwd: ${e.subject || ''}`;
   let recipients = {to_addr: '', cc_addr: ''};
-  let recipientsPromise = null;
   if (mode !== 'forward') {
     const optimisticTo = String(e.reply_to || e.from_addr || '').trim();
     const optimisticCc = mode === 'reply_all' ? String(e.cc_addr || '').trim() : '';
     recipients = {to_addr: optimisticTo, cc_addr: optimisticCc};
-    recipientsPromise = api(`/api/emails/${e.id}/reply-recipients?reply_all=${mode === 'reply_all'}`);
   }
-  const opened = await openCompose({mode, ...recipients, subject: mode === 'forward' ? forwardSubject : replySubject,
+  const opened = await openCompose({mode, resolveReply:mode === 'reply', ...recipients, subject: mode === 'forward' ? forwardSubject : replySubject,
     message_html: '', quote_html: quoteOriginal(e, mode), reply_to_email_id: e.id, in_reply_to: e.message_id || '',
     references: [e.references_header, e.message_id].filter(Boolean).join(' '), original_text: e.body_text || '', account_id:e._account_id || activeMailAccount()?.id});
   if (!opened) return;
-  if (recipientsPromise) {
-    const replySession = draftSession, initialTo = document.getElementById('compose-to').value, initialCc = document.getElementById('compose-cc').value;
-    recipientsPromise.then(resolved => {
-      if (replySession !== draftSession || replySession.canceled) return;
-      const toEl = document.getElementById('compose-to'), ccEl = document.getElementById('compose-cc');
-      if (toEl.value === initialTo && typeof resolved.to_addr === 'string') toEl.value = resolved.to_addr;
-      if (ccEl.value === initialCc && typeof resolved.cc_addr === 'string') { ccEl.value = resolved.cc_addr; if (resolved.cc_addr) document.querySelector('.compose-extra-recipients')?.setAttribute('open', ''); }
-      refreshComposeAiContext();
-    }).catch(() => {});
-  }
   if (mode === 'forward' && Array.isArray(e.attachments) && e.attachments.length) {
     const forwardSession = draftSession;
+    forwardSession.forwardFiles = 'loading';
     forwardSession.attachmentReads = (forwardSession.attachmentReads || 0) + 1;
     const attHost = document.getElementById('compose-attachments');
     attHost.classList.remove('hidden');
@@ -23938,16 +24427,18 @@ async function composeFromEmail(mode) {
         return;
       }
     }
-    if (forwardSession !== draftSession || forwardSession.canceled) return;
-    await addComposeAttachments(files);
+    if (forwardSession !== draftSession || forwardSession.canceled || forwardSession.attachmentsClosed) return;
+    if (await addComposeAttachments(files) === files.length) forwardSession.forwardFiles = '';
     } finally {
       forwardSession.attachmentReads -= 1;
-      if (forwardSession === draftSession && !forwardSession.canceled && !composeAttachments.length) renderComposeAttachments();
+      if (forwardSession.forwardFiles === 'loading') forwardSession.forwardFiles = 'failed';
+      if (forwardSession === draftSession && !forwardSession.canceled && !forwardSession.attachmentsClosed) renderComposeAttachments();
     }
   }
 }
 
 function hideCompose() {
+  draftSession.replyCheck?.controller?.abort();
   window.mailaiProductivityComposeClosed?.();
   composeDropHost.classList.remove('attachment-drag-over');
   draftSession.followupController?.abort();
@@ -24001,6 +24492,7 @@ function localDateKey(value = new Date()) {
 }
 
 function renderComposeAttachments() {
+  if (!document.getElementById('compose-preview-modal').classList.contains('hidden')) refreshComposePreviewMeta();
   const host = document.getElementById('compose-attachments');
   host.classList.toggle('hidden', !composeAttachments.length);
   host.innerHTML = composeAttachments.map((item, index) => `<span class="compose-attachment-chip"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.2 10.7 12 5.9a2.5 2.5 0 0 1 3.5 3.5l-6.3 6.3a4 4 0 0 1-5.7-5.7l6-6"/></svg><button type="button" class="compose-attachment-open" data-open-compose-attachment="${index}" title="${esc(mailaiText('用默认应用打开'))}"><b>${esc(item.filename)}</b><small>${formatFileSize(item.size || 0)}</small></button><button type="button" class="attachment-preview-action" data-preview-compose-attachment="${index}" title="${esc(mailaiText('预览附件'))}" aria-label="${esc(mailaiText('预览附件'))}">${attachmentEyeIcon()}</button><button type="button" data-remove-attachment="${index}" aria-label="移除 ${esc(item.filename)}" data-i18n-aria="ui.5ec00cbabf0b">×</button></span>`).join('');
@@ -24028,6 +24520,7 @@ async function addComposeAttachments(files) {
     else shared.push(file);
   }
   const reserved = direct.reduce((sum, file) => sum + file.size, 0);
+  let added = 0;
   if (session.busy || session.canceled) return;
   if (!direct.length && !shared.length) return;
   session.attachmentBytes = (session.attachmentBytes || 0) + reserved;
@@ -24046,6 +24539,7 @@ async function addComposeAttachments(files) {
     }
     if (!current()) return;
     composeAttachments.push(...batch);
+    added = batch.length;
     clearComposePreflight(); renderComposeAttachments(); queueDraftSave();
   } catch (error) {
     if (current()) toast(mailaiText('附件读取失败，请重新选择文件'), 'error');
@@ -24054,6 +24548,7 @@ async function addComposeAttachments(files) {
     session.attachmentReads -= 1;
   }
   if (shared.length && current()) await addLargeSharedFiles(shared);
+  return added;
 }
 
 function checkUnresolvedSharedFiles() {
@@ -24169,120 +24664,6 @@ function createFileList(files) {
   return transfer.files;
 }
 
-function draftFingerprint(payload) {
-  const {id, ...content} = payload;
-  // Attachment data is immutable after insertion; don't serialize up to 25 MB
-  // of base64 on every keystroke just to detect an editor change.
-  content.attachments = (payload.attachments || []).map(item => [item.sha256 || '', item.filename, item.size, item.content_type, item.data_base64?.length]);
-  return JSON.stringify(content);
-}
-
-function draftEditingFingerprint() {
-  return JSON.stringify(['compose-to','compose-cc','compose-bcc','compose-subject'].map(id => document.getElementById(id).value.trim())
-    .concat([composeMessageElement().innerHTML, draftFingerprint({attachments:composeAttachments})]));
-}
-
-function draftHasContent(payload) {
-  const content = document.createElement('div');
-  content.innerHTML = payload.body_html || '';
-  content.querySelectorAll('[data-mailai-signature], [data-mailai-quote], [data-compose-section="quote"]').forEach(node => node.remove());
-  return Boolean(payload.to_addr || payload.cc_addr || payload.bcc_addr || payload.subject || payload.attachments?.length ||
-    content.textContent.replace(/[\s\u200b]/g, '') || content.querySelector('img,table,hr'));
-}
-
-function draftNeedsSave(session = draftSession, payload = draftPayload(), force = false) {
-  if (session.canceled) return false;
-  if (!session.id && !session.queued && ((!draftHasContent(payload) && !session.sharedFiles?.length) || (!force && draftEditingFingerprint() === session.initialEdit))) return false;
-  const fingerprint = draftFingerprint(payload);
-  return fingerprint !== session.savedFingerprint || Boolean(session.queued && fingerprint !== session.latestQueuedFingerprint);
-}
-
-function setDraftStatus(session, state) {
-  if (session !== draftSession) return;
-  const status = document.getElementById('draft-state');
-  const labels = {get idle() { return mailaiText('草稿自动保存'); }, get pending() { return mailaiText('有修改 · 等待保存'); }, get saving() { return mailaiText('正在保存…'); }, get saved() { return mailaiText('已存至本地草稿'); }, get error() { return mailaiText('保存失败 · 点击重试'); }};
-  mailaiBindUI(status, "textContent", () => labels[state]);
-  status.dataset.state = state;
-  status.disabled = state !== 'error';
-  mailaiBindUI(status, "title", () => (state === 'error' ? mailaiText('内容仍在当前窗口，请重试保存') : mailaiText('草稿仅保存在本机，不会同步到邮箱服务器')));
-}
-
-function clearDraftSaveTimers() {
-  clearTimeout(draftSaveTimer); draftSaveTimer = null;
-  clearTimeout(draftMaxSaveTimer); draftMaxSaveTimer = null;
-}
-
-async function refreshDraftList(accountId) {
-  if (activeMailAccount()?.id !== accountId) return;
-  const revision = ++draftListRevision;
-  const rows = await api('/api/drafts', {accountId});
-  if (activeMailAccount()?.id !== accountId || revision !== draftListRevision) return;
-  savedDrafts = rows; updateSidebar();
-  if (specialMailbox === 'drafts') applyFilters();
-}
-
-async function saveCurrentDraft({force = false} = {}) {
-  clearDraftSaveTimers();
-  const session = draftSession;
-  const accountId = session.accountId || composeAccountId;
-  if (session.canceled || session.busy) return;
-  const currentPayload = draftPayload();
-  const fingerprint = draftFingerprint(currentPayload);
-  if (!draftNeedsSave(session, currentPayload, force) && !session.queued) {
-    await session.pending.catch(() => {});
-    setDraftStatus(session, session.id ? 'saved' : 'idle');
-    return;
-  }
-  const payload = JSON.parse(JSON.stringify(currentPayload));
-  session.queued = (session.queued || 0) + 1;
-  session.latestQueuedFingerprint = fingerprint;
-  session.pending = session.pending.catch(() => {}).then(async () => {
-    if (session.canceled) return;
-    if (fingerprint === session.savedFingerprint) return;
-    const indicator = setTimeout(() => setDraftStatus(session, 'saving'), 800);
-    payload.id = session.id;
-    payload.expected_revision = session.revision || null;
-    session.saving = true;
-    try {
-      const isNew = !session.id;
-      const result = await api('/api/drafts', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
-      session.id = result.id;
-      session.revision = result.revision || session.revision;
-      session.savedFingerprint = fingerprint;
-      if (session !== draftSession || session.canceled) return;
-      currentDraftId = result.id;
-      ++draftListRevision;
-      if (activeMailAccount()?.id === accountId) {
-        const row = {...payload, id:result.id, revision:session.revision, updated_at:new Date().toISOString()};
-        const index = savedDrafts.findIndex(item => item.id === result.id);
-        if (index === -1) savedDrafts = [row, ...savedDrafts];
-        else savedDrafts = savedDrafts.map(item => item.id === result.id ? {...item, ...row} : item);
-        if (isNew) updateSidebar();
-      }
-      setDraftStatus(session, draftNeedsSave(session) ? 'pending' : 'saved');
-      // Keep the cached draft current without rebuilding the mailbox while typing.
-    } catch (error) {
-      setDraftStatus(session, 'error');
-      throw error;
-    } finally { clearTimeout(indicator); session.saving = false; }
-  }).finally(() => { session.queued -= 1; });
-  return session.pending;
-}
-
-function queueDraftSave() {
-  if (draftSession.canceled || draftSession.busy || draftSession.switching) return;
-  if (!draftNeedsSave()) {
-    clearDraftSaveTimers();
-    setDraftStatus(draftSession, draftSession.id ? 'saved' : 'idle');
-    return;
-  }
-  clearTimeout(draftSaveTimer);
-  if (document.getElementById('draft-state').dataset.state !== 'error') setDraftStatus(draftSession, 'pending');
-  const save = () => saveCurrentDraft().catch(() => {}); // Persistent retry status, no repeated toast.
-  draftSaveTimer = setTimeout(save, 3000);
-  if (!draftMaxSaveTimer) draftMaxSaveTimer = setTimeout(save, 15000);
-}
-
 function composeRecipientFields() {
   return Object.fromEntries(['to','cc','bcc'].map(field => [field + '_addr', normalizeRecipientText(document.getElementById('compose-' + field).value)]));
 }
@@ -24344,7 +24725,6 @@ function refreshComposeAiContext() {
   const explicit = document.getElementById('compose-ai-instruction').value.trim();
   mailaiBindUI(document.getElementById('compose-ai-basis'), "textContent", () => (selected.length ? mailaiTemplate`将参考：${selected.join('、')}` : (explicit ? mailaiText('仅依据你的写作要求') : mailaiText('请填写写作要求或邮件内容'))));
   const scene = ['reply','reply_all'].includes(composeContext.mode) ? '回复' : (composeContext.mode === 'forward' ? '转发说明' : '正文');
-  mailaiBindUI(document.getElementById('compose-ai-scene-title'), "textContent", () => (scene === '回复' ? mailaiText('一起写好这封回复') : (scene === '转发说明' ? mailaiText('一起补充清楚转发说明') : mailaiText('告诉我这封邮件想达到什么目的'))));
   mailaiBindUI(document.getElementById('btn-ai-generate'), "textContent", () => (scene === '回复' ? mailaiText('生成回复草稿') : (scene === '转发说明' ? mailaiText('生成转发说明') : mailaiText('生成邮件草稿'))));
   mailaiBindUI(composeMessageElement(), "@data-placeholder", () => (scene === '回复' ? mailaiText('在这里输入回复内容…') : (scene === '转发说明' ? mailaiText('在这里输入转发说明…') : mailaiText('输入邮件正文…'))));
   window.syncComposeAiApplyControls?.(values);
@@ -24352,6 +24732,10 @@ function refreshComposeAiContext() {
 
 function resetComposeAiPanel() {
   ++composeAiRevision;
+  const reply = ['reply','reply_all'].includes(composeContext.mode);
+  mailaiBindUI(document.querySelector('#btn-compose-ai .compose-ai-label'), 'textContent', () =>
+    reply ? mailaiText('帮我拟回复') : mailaiT('compose.aiLabel') || MAILAI_I18N_CHINESE['compose.aiLabel']);
+  document.getElementById('compose-ai-panel').classList.toggle('can-review-reply', Boolean(composeContext.reply_to_email_id));
   document.getElementById('compose-ai-error').classList.add('hidden');
   document.getElementById('compose-ai-undo').classList.add('hidden');
   draftSession.aiUndo = null; draftSession.aiRetry = null;
@@ -24362,6 +24746,7 @@ function resetComposeAiPanel() {
   document.getElementById('compose-ai-instruction').value = '';
   document.getElementById('compose-ai-tone').value = '正式';
   document.getElementById('compose-ai-length').value = '适中';
+  document.getElementById('compose-writing-style').dispatchEvent(new Event('reset'));
   document.querySelectorAll('.compose-ai-context-options input').forEach(input => { input.checked = true; });
   document.getElementById('compose-ai-output').textContent = '';
   document.getElementById('btn-ai-replace-subject').classList.add('hidden');
@@ -24785,7 +25170,7 @@ async function runMailPreflight(payload) {
   let result;
   try {
   result = await api('/api/mail/preflight', {accountId, signal:controller.signal, method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-    to_addr:payload.to_addr,cc_addr:payload.cc_addr,bcc_addr:payload.bcc_addr,subject:payload.subject,
+    collection_ref:payload.collection_ref,to_addr:payload.to_addr,cc_addr:payload.cc_addr,bcc_addr:payload.bcc_addr,subject:payload.subject,
     body_text:composeMessageText(),attachment_count:composeAttachments.length,
     attachment_digests:composeAttachments.map(item=>item.sha256||''),
           attachment_names:composeAttachments.map(item => item.filename || item.name || ''),mode:composeContext.mode,
@@ -25149,9 +25534,12 @@ async function api(path, opts = {}) {
   delete opts.timeoutMs;
   const isGet = !opts.method || opts.method === 'GET';
   const timeout = isGet ? setTimeout(() => controller.abort(), timeoutMs) : null;
-  if (isGet) window.mailaiTrackGetRequest?.(controller, true);
   opts.signal = controller.signal;
   try {
+  // A timer or a just-resolved read can start another request during reload.
+  // WebKit reports even a caught fetch from that window as a page error.
+  if (isGet && window.mailaiTrackGetRequest?.(controller, true) === false)
+    throw new DOMException('Page is unloading', 'AbortError');
   const res = await fetch(API + path, opts);
   window.mailaiConnectionRestored?.();
   if (!res.ok) {
@@ -25792,7 +26180,9 @@ function hideDashboard() {
 }
 
 // ===== 筛选与排序 =====
-function applyFilters({silent = false, paged = false} = {}) {
+function applyFilters({silent = false, page = null, paged = Boolean(page)} = {}) {
+  syncSubjectSort();
+  window.todoInsights?.syncBubble?.();
   updateFilterSummary();
   window.mailaiMailboxRail?.sync();
   if (!paged && window.mailaiMailboxStore?.filterChanged()) return;
@@ -25806,7 +26196,8 @@ function applyFilters({silent = false, paged = false} = {}) {
   if (specialMailbox) { currentFilter.unread = false; document.getElementById('filter-unread').checked = false; }
   if (!currentFilter.search) document.getElementById('search-error').classList.add('hidden');
   const scope = document.getElementById('search-scope');
-  scope.textContent = currentMailboxScopeLabel().replace(/内$/, '');
+  mailaiBindUI(scope, 'textContent', () => currentMailboxScopeLabel().replace(/内$/, '').replace(/^In /, ''));
+  document.getElementById('global-search').setAttribute('aria-describedby', 'search-scope');
   mailaiBindUI(scope, "title", () => (mailaiTemplate`搜索范围：${currentMailboxScopeLabel()}，仅搜索已同步到本机的邮件`));
   document.getElementById('mail-tag-group').hidden = Boolean(specialMailbox);
   if (specialMailbox) {
@@ -25816,10 +26207,11 @@ function applyFilters({silent = false, paged = false} = {}) {
     }
     updateFacetScopeLabels();
     document.getElementById('category-nav').innerHTML = "<small><span data-i18n=\"ui.17a632f05fec\">当前文件夹不提供 AI 分类</span></small>";
-    renderSpecialMailbox({silent});
+    renderSpecialMailbox({silent, page});
     return;
   }
   let list = [...(currentFilter.search && searchResults !== null ? searchResults : allEmails)];
+  const pageRows = list;
   const retained = resolveUnreadReadingRow(list);
   if (!paged) list = window.mailaiProductivityFilter?.(list) || list;
 
@@ -25847,26 +26239,34 @@ function applyFilters({silent = false, paged = false} = {}) {
 
   // AI 分类是一个分面：统计必须遵守其他筛选条件，但不先套用分类自身，
   // 这样选中某一分类后，用户仍可看到并切换到同一筛选范围内的其他分类。
-  window.mailaiRenderMailTags?.(list.filter(e => (!currentFilter.verdict || mailVerdictKey(e) === currentFilter.verdict) &&
+  // A paged response already has counts for the full query, including unloaded rows.
+  if (page) window.mailaiRenderMailTags?.(pageRows, page.facets.tags);
+  else window.mailaiRenderMailTags?.(list.filter(e => (!currentFilter.verdict || mailVerdictKey(e) === currentFilter.verdict) &&
     (!currentFilter.category || (e.category || '未分类') === currentFilter.category)));
   list = list.filter(e => window.mailaiMatchMailTags?.(e) !== false);
-  const riskRows = currentFilter.category ? list.filter(e => (e.category || '未分类') === currentFilter.category) : list;
+  const riskRows = !page && currentFilter.category ? list.filter(e => (e.category || '未分类') === currentFilter.category) : list;
   for (const verdict of ['phishing','suspicious','clean','unreviewed']) {
     const badge = document.getElementById('count-' + verdict);
     if (badge) {
-      badge.textContent = riskRows.filter(e => mailVerdictKey(e) === verdict).length;
+      badge.textContent = page ? (page.facets.risk[verdict] || 0) : riskRows.filter(e => mailVerdictKey(e) === verdict).length;
       mailaiBindUI(badge, "title", () => (mailaiTemplate`${currentMailboxScopeLabel()}、当前其他条件下的邮件数量`));
     }
   }
   if (currentFilter.verdict) list = list.filter(e => mailVerdictKey(e) === currentFilter.verdict);
-  renderCategoryNav(list);
+  if (page) renderCategoryNav([], page.facets.categories);
+  else renderCategoryNav(list);
   if (currentFilter.category) list = list.filter(e => (e.category || '未分类') === currentFilter.category);
   const count = list.length, retainedRead = retained?.is_read ? retained : null;
   if (retainedRead) list.push(retainedRead);
-  list.sort((a, b) => currentFilter.sort === 'date-desc' ? mailTs(b) - mailTs(a) : currentFilter.sort === 'date-asc' ? mailTs(a) - mailTs(b) : currentFilter.sort === 'score-desc' ? (b.score || 0) - (a.score || 0) : 0);
+  list.sort((a,b)=>{
+    if(currentFilter.sort==='subject-first')return Number(subjectMatch(b))-Number(subjectMatch(a))||mailTs(b)-mailTs(a);
+    if(currentFilter.sort==='date-asc')return mailTs(a)-mailTs(b);
+    if(currentFilter.sort==='score-desc')return (b.score||0)-(a.score||0);
+    return mailTs(b)-mailTs(a);
+  });
 
-  renderEmailList(list, {silent, retainedRead});
-  updateListTitle(count);
+  renderEmailList(list, {silent, retainedRead, preserveScroll:silent && !page});
+  updateListTitle(page?.total ?? count);
 }
 
 function updateListTitle(count) {
@@ -25930,7 +26330,7 @@ function specialMailboxRows() {
   }));
 }
 
-function renderSpecialMailbox({silent = false} = {}) {
+function renderSpecialMailbox({silent = false, page = null} = {}) {
   let rows = specialMailboxRows();
   const query = (currentFilter.search || '').toLowerCase();
   if (query && searchResults === null) rows = rows.filter(row => [row.subject,row.to_addr,row.cc_addr,row.bcc_addr,row.counterpart_name,Object.values(row.recipient_names || {}).join(' '),row.summary].some(value => String(value || '').toLowerCase().includes(query)));
@@ -25938,14 +26338,15 @@ function renderSpecialMailbox({silent = false} = {}) {
   if (currentFilter.days !== 9999) rows = rows.filter(row => mailTs(row) >= Date.now() - currentFilter.days * 86400000);
   if (currentFilter.attachments) rows = rows.filter(row => row.attachments?.length);
   rows.sort((a,b) => (currentFilter.sort === 'date-asc' ? 1 : -1) * (mailTs(a) - mailTs(b)));
-  renderEmailList(rows, {silent});
+  renderEmailList(rows, {silent, preserveScroll:silent && !page});
+  const count = page?.total ?? rows.length;
   mailaiBindUI(document.getElementById('list-title'), "textContent", () => (specialMailbox === 'drafts' ? (mailaiT('side.drafts') || '草稿箱') : (mailaiT('side.sent') || '已发送')));
-  mailaiBindUI(document.getElementById('list-count'), "textContent", () => (rows.length + (specialMailbox === 'drafts' ? (mailaiT('list.countDraft') || ' 封草稿') : (mailaiT('list.countMail') || ' 封'))));
-  if (query) renderMailSearchStatus(rows.length);
+  mailaiBindUI(document.getElementById('list-count'), "textContent", () => (count + (specialMailbox === 'drafts' ? (mailaiT('list.countDraft') || ' 封草稿') : (mailaiT('list.countMail') || ' 封'))));
+  if (query) renderMailSearchStatus(count);
 }
 
 // ===== 渲染邮件列表 =====
-function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
+function renderEmailList(emails, {silent = false, retainedRead = null, preserveScroll = silent} = {}) {
   emails = groupMailListRows(emails, retainedRead);
   const container = document.getElementById('email-list');
   renderedEmailIds = emails.filter(item => specialMailbox === 'sent'
@@ -25962,7 +26363,7 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     updateBulkToolbar();
     return;
   }
-  const scrollTop = silent ? container.scrollTop : 0;
+  const scrollTop = preserveScroll ? container.scrollTop : 0;
   const focused = silent ? document.activeElement?.closest?.('#email-list .email-item') : null;
   const focusedId = focused?.dataset.id || '';
   const focusedAccountId = focused?.dataset.accountId || '';
@@ -25980,22 +26381,34 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     updateBulkToolbar(); return;
   }
   if (!emails.length) {
+    const hasFilters = currentFilter.unread || currentFilter.attachments || currentFilter.days !== 9999 ||
+      currentFilter.verdict || currentFilter.category || currentFilter.priority || currentFilter.domain ||
+      currentFilter.mailTags?.length || window.mailaiWorkflowFilterLabel?.();
     container.innerHTML = `<div class="email-empty">
       <div class="empty-icon empty-mail-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="34" rx="10"/><path d="m14 22 18 14 18-14M17 46l10-9M47 46l-10-9"/><path class="empty-mail-spark" d="M49 9v6M46 12h6"/></svg></div>
-      <div class="empty-text"><strong>${currentFilter.search ? mailaiText('没有找到匹配的邮件') : mailaiText('这里暂时没有邮件')}</strong><small>${currentFilter.search ? mailaiTemplate`已在${esc(currentMailboxScopeLabel())}搜索“${esc(currentFilter.search)}”` : mailaiText('可以调整筛选条件或切换文件夹')}</small></div>
+      <div class="empty-text"><strong>${currentFilter.search ? mailaiText('没有找到匹配的邮件') : mailaiText('这里暂时没有邮件')}</strong><small>${currentFilter.search ? mailaiTemplate`已在${esc(currentMailboxScopeLabel().replace(/^In /, ''))}搜索“${esc(currentFilter.search)}”` : mailaiText('可以调整筛选条件或切换文件夹')}</small></div>
       ${currentFilter.search ? '<p class="search-empty-help" data-i18n="search.quickAdvice">试试姓名、邮箱或主题中的关键词；也可以扩大范围继续查找。</p>' : ''}
-      <div class="search-empty-actions">${currentFilter.search?'<button type="button" data-search-recover="edit" data-i18n="searchLoop.editQuery">修改关键词</button>':'<button type="button" data-search-recover="clear" data-i18n="ui.b2f09a6bba8d">清除搜索和筛选</button>'}${!unifiedMailbox && (specialMailbox || currentServerFolder || currentFilter.status) ? "<button type=\"button\" data-search-recover=\"broaden\"><span data-i18n=\"ui.1e62738ff5c6\">搜索当前账号全部邮件</span></button>" : ''}</div>
+      <div class="search-empty-actions">
+        ${currentFilter.search ? '<button type="button" data-search-recover="edit" data-i18n="searchLoop.editQuery">修改关键词</button>' : ''}
+        ${specialMailbox || currentServerFolder || currentFilter.status || (currentFilter.search && unifiedMailbox)
+          ? '<button type="button" data-search-recover="broaden" data-i18n="search.widen">扩大范围</button>'
+          : currentFilter.search && _systemConfig?.accounts?.length > 1 ? '<button type="button" data-search-recover="broaden" data-i18n="ui.8d1630336cbf">搜索所有可见账号</button>' : ''}
+        ${currentFilter.search && hasFilters ? '<button type="button" data-search-recover="filters" data-i18n="ui.657d9cbf45ec" data-i18n-title="search.clearKeepWords" title="保留关键词和邮件范围，清除其他筛选">清除筛选</button>'
+          : '<button type="button" data-search-recover="clear" data-i18n="ui.b2f09a6bba8d">清除搜索和筛选</button>'}
+      </div>
       ${currentFilter.search ? `<div class="search-empty-ai"><b data-i18n="searchLoop.entryTitle">记得大概内容，也可以继续找</b><p data-i18n="searchLoop.entryHelp">小邮会理解你的描述，再找相关邮件。原问题会自动带入。</p><button type="button" data-search-recover="assistant" data-i18n="searchLoop.entryButton">让小邮帮我找</button><small>${esc(mailaiText(MAILAI_UI_COPY['searchLoop.entryScope'][0]).replace('{0}',activeMailAccount()?.user || mailaiText('当前邮箱')))}</small></div>` : ''}
     </div>`;
     updateBulkToolbar();
-    if (silent) container.scrollTop = scrollTop;
+    if (preserveScroll) container.scrollTop = scrollTop;
     return;
   }
 
   // 完整年月日作为身份，避免不同年份的同月同日被合并。
   const groups = new Map();
   visibleEmails.forEach(e => {
-    const group = mailDateGroup(e.date || e.created_at || '');
+    const group = currentFilter.sort==='subject-first'
+      ? subjectMatch(e) ? {key:'subject',label:mailaiText('主题匹配')} : {key:'other',label:mailaiText('其他匹配')}
+      : mailDateGroup(e.date || e.created_at || '');
     if (!groups.has(group.key)) groups.set(group.key, {label:group.label, items:[]});
     groups.get(group.key).items.push(e);
   });
@@ -26047,7 +26460,7 @@ function renderEmailList(emails, {silent = false, retainedRead = null} = {}) {
     if (window.mailaiMailboxStore?.supports()) window.mailaiMailboxStore.rendered(); else applyFilters();
   });
   if (silent) {
-    container.scrollTop = scrollTop;
+    if (preserveScroll) container.scrollTop = scrollTop;
     if (focusedId) container.querySelector(`.email-item[data-id="${CSS.escape(focusedId)}"][data-account-id="${CSS.escape(focusedAccountId)}"]`)?.focus({preventScroll:true});
   }
   syncBulkSelectionVisuals();
@@ -26068,87 +26481,9 @@ function mailCategoryLabel(c) {
   const keys = {'项目工作':'cat.work','会议安排':'cat.meeting','审批流程':'cat.approval','系统通知':'cat.system','外部客户':'cat.client','人事行政':'cat.hr','订阅推送':'cat.subscription','个人':'cat.personal','其他':'cat.other'};
   return (keys[c] && mailaiT(keys[c])) || c;
 }
+const mailPriorityKeys = {'高':'prio.high','中':'prio.medium','低':'prio.low'};
 function mailPriorityLabel(p) {
-  const keys = {'高':'prio.high','中':'prio.medium','低':'prio.low'};
-  return (keys[p] && mailaiT(keys[p])) || `${p}优先级`;
-}
-
-function renderSearchPreview(email) {
-  const match = currentFilter.search && email.search_match;
-  if (!match) return esc((String(email.summary ?? '').trim() || String(email.snippet ?? '').trim()).slice(0, 120));
-  const labels = {get subject() { return mailaiText('主题匹配'); },get from_addr() { return mailaiText('发件人匹配'); },get from_name() { return mailaiText('发件人匹配'); },get summary() { return mailaiText('摘要匹配'); },get snippet() { return mailaiText('内容匹配'); },get body_text() { return mailaiText('正文匹配'); },get category() { return mailaiText('分类匹配'); },get semantic() { return mailaiText('相关邮件'); }};
-  const text = String(match.text || '');
-  const terms = currentFilter.search.toLowerCase().split(/\s+/).filter(Boolean);
-  if (match.highlight) terms.push(String(match.highlight).toLowerCase());
-  // Escape each fragment before adding markup, including content from email HTML.
-  let output = '', position = 0;
-  const lower = text.toLowerCase();
-  while (position < text.length) {
-    const found = terms.map(term => ({term, index:lower.indexOf(term, position)})).filter(hit => hit.index >= 0).sort((a,b) => a.index-b.index || b.term.length-a.term.length)[0];
-    if (!found) { output += esc(text.slice(position)); break; }
-    output += esc(text.slice(position, found.index)) + '<mark>' + esc(text.slice(found.index, found.index + found.term.length)) + '</mark>';
-    position = found.index + found.term.length;
-  }
-  return `<span class="search-match-label">${labels[match.field] || mailaiText('内容匹配')}${match.pinyin ? mailaiText(' · 拼音') : ''}</span>${output}`;
-}
-
-function renderEmailItem(e, idx = 0) {
-  const risk = getRiskLabel(e.score, e.verdict, e);
-  const subject = String(e.subject ?? '').trim() || mailaiText('（无主题）');
-  const selected = selectedEmailId !== null && String(selectedEmailId) === String(e.id) && (!selectedEmailAccountId || e._account_id === selectedEmailAccountId) ? 'selected' : '';
-  const bulkSelected = selectedMailIds.has(Number(e.id)) ? 'bulk-selected' : '';
-  const hasAtt = e.attachments && e.attachments.length > 0;
-  const outgoing = e.direction === 'outgoing';
-  // “已读/未读”只描述收到的邮件。服务端有时会给已发送文件夹返回
-  // 未设置 Seen 的记录，不能据此把用户自己发出的邮件画成未读。
-  const unread = !e._kind && !outgoing && !e.is_read;
-  const counterpartyAddr = e.counterpart_addr || (outgoing ? e.to_addr || e.cc_addr || e.bcc_addr : e.from_addr) || '';
-  const counterparty = e.counterpart_name || (outgoing ? counterpartyAddr : e.from_name || counterpartyAddr) || (outgoing ? mailaiText('尚未填写收件人') : mailaiText('未知联系人'));
-  const directionBadge = outgoing
-    ? "<span class=\"mail-direction-label\"><span data-i18n=\"ui.c7378a8741ff\">发给</span></span>" : '';
-  const moreRecipients = outgoing && Number(e.counterpart_count || 0) > 1
-    ? `<span class="recipient-more"><span data-i18n="ui.97521ee87be0">等 ${Number(e.counterpart_count)} 人</span></span>` : '';
-  if (document.body.dataset.mailListView === 'table') return renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, outgoing});
-  const date=mailCardDate(e.date || e.created_at);
-  const sentBadgeClass = ['failed','unknown'].includes(e.status) ? 'high' : ['queued','sending'].includes(e.status) ? 'warn' : 'normal';
-  const sentBadgeLabel = e.status === 'queued'
-    ? (e.scheduled ? mailaiText('定时发送') : mailaiText('发送中'))
-    : ({get failed() { return mailaiText('失败'); },get unknown() { return mailaiText('待确认'); },get sending() { return mailaiText('发送中'); },get sent() { return mailaiText('已发送'); },get accepted() { return mailaiText('已接受'); }})[e.status] || mailaiText('待确认');
-  return `
-    <div class="email-item ${selected} ${bulkSelected} ${e.status} ${outgoing ? 'outgoing-mail' : ''} ${unread ? 'unread' : ''} risk-${risk.class}" data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''} style="animation-delay:${Math.min(idx, 12) * 0.035}s">
-      ${mailSenderAvatar(counterparty,counterpartyAddr)}
-      <div class="email-row-top">
-        <div class="email-sender">
-          ${unread ? "<span class=\"unread-marker\" title=\"未读邮件\" aria-label=\"未读\" data-i18n-title=\"ui.ef3356ba548c\" data-i18n-aria=\"ui.4d0680f9efae\"></span>" : ''}
-          ${directionBadge}
-          <span class="sender-name" title="${esc(counterpartyAddr || counterparty)}">${esc(counterparty)}</span>
-          ${moreRecipients}
-        </div>
-        <div class="email-meta">
-          <span class="mail-state-icons">${e.is_favorite ? "<span class=\"mail-state-star\" title=\"已收藏\" data-i18n-title=\"ui.471dd4d7f869\">★</span>" : ''}${e.is_starred ? "<span class=\"mail-state-star\" title=\"已加星标\" data-i18n-title=\"ui.0cd7bd093269\">★</span>" : ''}</span>
-          ${e._kind === 'draft' ? "<span class=\"risk-badge normal\"><span data-i18n=\"ui.2a2fd29bd27a\">草稿</span></span>" : e._kind === 'sent' ? `<span class="risk-badge ${sentBadgeClass}">${sentBadgeLabel}</span>` : `<span class="risk-badge ${risk.class}">${risk.class === 'danger' ? '<i class="risk-alert-dot" aria-hidden="true">!</i>' : ''}${risk.text}${risk.class === 'muted' ? '' : ` ${e.score}`}</span>`}${e.pending_action ? `<span class="tag">${e.pending_action === 'trash_local' ? mailaiText('已在本地删除') : e.pending_error ? mailaiText('后台重试中') : e.pending_action === 'trash' ? mailaiText('待同步删除 · 可取消') : mailaiText('正在同步删除')}</span>` : ''}
-          ${hasAtt ? `<span class="mail-list-attachment tag-attachment" title="${esc(mailaiT('list.tagAttachment') || '附件')}" aria-label="${esc(mailaiT('list.tagAttachment') || '附件')}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4.5 4.5 0 0 1-6-6l7-7m-5 9 7-7"/></svg></span>` : ''}
-          <time class="email-date" ${date.iso?`datetime="${date.iso}"`:''} title="${esc(date.title)}">${esc(date.text)}</time>
-        </div>
-      </div>
-      <div class="email-subject">${esc(subject)}</div>
-      <div class="email-preview ${currentFilter.search && e.search_match ? 'search-match-preview' : ''}">${renderSearchPreview(e)}</div>
-      <div class="email-tags">
-        ${e._kind === 'sent' && e._outbox && e.status === 'queued' && e.outbox_token ? `<button type="button" class="tag sent-inline-undo" data-cancel-outbox="${esc(e.outbox_token)}"><span data-i18n="ui.dd8e7a3dcc88">${esc(mailaiText('撤销发送'))}</span></button>` : ''}
-        ${e._kind === 'sent' && e._outbox && e.status === 'queued' && e.scheduled && e.due_at ? `<span class="tag">${esc(fmtDate(e.due_at))}</span>` : ''}
-        ${e.is_local_archive && e.folder?.startsWith('LOCAL_IMPORT/') ? `<span class="tag mail-import-origin" title="本地归档 / ${esc(e.folder.slice('LOCAL_IMPORT/'.length))}" data-i18n-title="ui.5b919f20e24b"><span data-i18n="ui.d8b9213d566b">归档 / ${esc(e.folder.slice('LOCAL_IMPORT/'.length))}</span></span>` : ''}
-        ${typeof window !== 'undefined' ? window.mailaiProductivityTags?.(e) || '' : ''}
-        ${unifiedMailbox && e._account_user ? `<span class="mail-account-tag" title="所属邮箱 ${esc(e._account_user)}" data-i18n-title="ui.49e516857c90">${esc(e._account_user)}</span>` : ''}
-        ${typeof window !== 'undefined' ? window.mailaiMailTagChips?.(e, 3) || '' : ''}
-        ${e.category ? `<span class="tag mail-category">${esc(mailCategoryLabel(e.category))}</span>` : ''}
-        ${e.priority ? `<span class="tag mail-priority tag-priority-${e.priority}">${esc(mailPriorityLabel(e.priority))}</span>` : ''}
-        ${e.status === 'quarantine' ? "<span class=\"tag tag-danger\"><span data-i18n=\"ui.0603e9908fa2\">已隔离</span></span>" : ''}
-        ${e.status === 'spam' ? "<span class=\"tag tag-warn\"><span data-i18n=\"ui.73c996531fe0\">垃圾邮件</span></span>" : ''}
-        ${e.status === 'inbox' && needsRiskAttention(e) && e.recommended_status === 'quarantine' ? "<span class=\"tag tag-danger\"><span data-i18n=\"ui.87c999a1a97b\">待确认隔离</span></span>" : ''}
-        ${e.status === 'inbox' && needsRiskAttention(e) && e.recommended_status === 'spam' ? "<span class=\"tag tag-warn\"><span data-i18n=\"ui.720aa801f6a9\">待确认垃圾</span></span>" : ''}
-      </div>
-    </div>
-  `;
+  return (mailPriorityKeys[p] && mailaiT(mailPriorityKeys[p])) || `${p}优先级`;
 }
 
 // ===== 阅读区 =====
@@ -27065,11 +27400,10 @@ async function selectEmail(id, options = {}) {
   const cached = !options.forceFresh ? window.mailaiDetailCache?.get(id, requestAccountId) : null;
   window.mailaiDetailCache?.cancelPrefetch?.(id, requestAccountId);
   const finishOpen = (raw, transition = null, fromCache = false) => {
-    const e = {...raw};
+    const e = options.accountId ? {...raw, _account_id:requestAccountId} : {...raw};
     const readOverride = typeof window !== 'undefined' ? window.mailaiReadMutationFor?.(id, requestAccountId, fromCache ? 0 : readSeqAtStart) : null;
     if (readOverride) e.is_read = readOverride.value;
     selectedEmailDetail = e; window.mailOnboarding?.opened(); globalThis.mailaiPet?.openedEmail(id, requestAccountId);
-    if (animateArrival) window.mailaiCompanionMotion?.wake();
     const mount = () => { renderReadingPane(e); options.onSourceReady?.(); };
     if (transition) transition.finish(mount);
     else {
@@ -27078,6 +27412,8 @@ async function selectEmail(id, options = {}) {
       content.inert = false; content.removeAttribute('aria-busy'); content.classList.remove('hidden');
       document.getElementById('reading-empty').classList.add('hidden'); readingPane.scrollTop = 0;
     }
+    // The companion measures visibility. Share the layout just committed by the reader.
+    if (animateArrival) window.mailaiCompanionMotion?.wake();
     if (!e.is_read && !(readOverride && !readOverride.value)) queueEmailReadSync(id, requestAccountId);
     window.mailaiDetailCache?.prefetchAdjacent(id, requestAccountId);
   };
@@ -27539,7 +27875,7 @@ function renderSidebarAccounts() {
     }).join('');
 }
 
-async function activateMailAccount(accountId, {keepMailbox = false, quiet = false} = {}) {
+async function activateMailAccount(accountId, {keepMailbox = false, quiet = false, isCurrent} = {}) {
   let account = (_systemConfig?.accounts || []).find(item => item.id === accountId);
   let preferenceSaved = false;
   if (!account) throw new Error(mailaiText('邮箱账号不存在'));
@@ -27556,7 +27892,11 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     throw new Error(mailaiText('该邮箱需要重新登录'));
   }
   if (!account.active) {
+    // Resolve scoped, fallible reads before changing the current account or clearing its conversation.
+    const capability = await api('/api/mail/send-capability', {accountId});
+    if (isCurrent && !isCurrent()) return account;
     if (!preferenceSaved) await api('/api/system/mail/preferred', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({account_id:accountId})});
+    window.mailaiDrafts?.park(true);
     window.assistantMail?.clear();
     window.assistantAttachments?.clear(); assistantLastAttachments=[];
     window.assistantImages?.clear(); assistantLastImages = []; assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
@@ -27579,16 +27919,15 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     renderAssistantWelcome();
     document.getElementById('assistant-alert-strip').classList.add('hidden');
     document.getElementById('assistant-badge').classList.add('hidden');
-    window.mailaiSkillPicker?.switchAccount(accountId);
     browsingAccountId = accountId;
     localStorage.setItem('mailai-browsing-account', accountId);
     _systemConfig.accounts.forEach(item => { item.active = item.id === accountId; });
     _systemConfig.mail.user = account.user;
+    window.mailaiDrafts?.forAccount();
+    if (typeof updateAssistantScopeControl === 'function') updateAssistantScopeControl();
     resetDigestAccountView();
     assistantLastSkill=null; assistantLastTask=null;
     window.refreshSecretaryAccount?.();
-    const capability = await api('/api/mail/send-capability', {accountId});
-    if (activeMailAccount()?.id !== accountId) return account;
     sendCapability = capability;
     loadAssistantAlerts();
     renderSidebarAccounts();
@@ -27603,6 +27942,8 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
 function beginMailboxTransition(revision, label) {
   const overlay = document.getElementById('mailbox-transition');
   if (!overlay) return;
+  const list = document.getElementById('email-list');
+  const top = list.offsetTop, height = list.clientHeight;
   mailboxTransitionStartedAt = performance.now();
   overlay.dataset.revision = String(revision);
   clearTimeout(overlay._loadWatchdog);
@@ -27616,9 +27957,8 @@ function beginMailboxTransition(revision, label) {
   document.getElementById('mailbox-transition-account').textContent = label;
   overlay.hidden = false;
   document.querySelector('.list-pane')?.setAttribute('aria-busy', 'true');
-  const list = document.getElementById('email-list');
-  overlay.style.top = `${list.offsetTop}px`;
-  overlay.style.height = `${list.clientHeight}px`;
+  overlay.style.top = `${top}px`;
+  overlay.style.height = `${height}px`;
 }
 
 function finishMailboxTransition(revision) {
@@ -28436,12 +28776,12 @@ function hideSystemView(force = false) {
   }
 }
 
-function renderMessageRecipients(e) {
+function renderMessageRecipients(e, {detail = '', trailing = ''} = {}) {
   const to = recipientEmails(e.to_addr);
   const cc = recipientEmails(e.cc_addr);
   const row = (label, addresses) => `<div class="meta-recipient-row"><span class="meta-label">${label}</span><span class="recipient-full-line">${renderRecipients(addresses.join(', '), e.recipient_names, true)}<span class="recipient-count">${(mailaiT('read.peopleCount') || '共 {n} 人').replace('{n}', addresses.length)}</span></span></div>`;
   const preview = to.map(address => esc(e.recipient_names?.[address.toLowerCase()] || address)).join('、');
-  return `<div class="message-recipients"><details><summary><span class="recipient-collapsed-copy"><span class="meta-label" data-i18n="read.to">${mailaiT('read.to') || '收件人：'}</span>${preview || '—'}</span><span class="recipient-expand-label" data-i18n="common.expand">${mailaiT('common.expand') || '展开'}</span><span class="recipient-collapse-label" data-i18n="common.collapse">${mailaiT('common.collapse') || '收起'}</span></summary><div class="recipient-details">${row(mailaiT('read.to') || '收件人：', to)}${cc.length ? row(mailaiT('read.cc') || '抄送：', cc) : ''}</div></details></div>`;
+  return `<div class="message-recipients"><details><summary><span class="recipient-collapsed-copy"><span class="meta-label" data-i18n="read.to">${mailaiT('read.to') || '收件人：'}</span>${preview || '—'}</span><span class="recipient-expand-label" data-i18n="common.expand">${mailaiT('common.expand') || '展开'}</span><span class="recipient-collapse-label" data-i18n="common.collapse">${mailaiT('common.collapse') || '收起'}</span></summary><div class="recipient-details">${row(mailaiT('read.to') || '收件人：', to)}${cc.length ? row(mailaiT('read.cc') || '抄送：', cc) : ''}${detail}</div></details>${trailing}</div>`;
 }
 
 function renderRecipients(raw, names = {}, full = false) {
@@ -28624,7 +28964,7 @@ function richEmailBasePalette(theme) {
   };
   const dark = theme === 'dark';
   return {
-    paper:token('--desk-surface', dark ? '#1c2227' : '#ffffff'),
+    paper:token('--reading-paper', token('--desk-surface', dark ? '#1c2227' : '#ffffff')),
     soft:token('--desk-muted-surface', dark ? '#232a30' : '#f5f7f9'),
     ink:token('--desk-ink', dark ? '#edf1f5' : '#20272e'),
     muted:token('--desk-muted', dark ? '#b4bfc9' : '#52606c'),
@@ -28730,6 +29070,9 @@ function applyRichEmailFrameTheme(frame, theme = document.documentElement.datase
     rewardSheet.textContent=`html[data-mailai-theme]{--mailai-paper:${paper};--mailai-soft:${quoteSoft};--mailai-ink:${ink};--mailai-muted:${quoteMuted};--mailai-accent:${link};--mailai-line:${quoteLine}}html[data-mailai-theme],html[data-mailai-theme] body{background:${paper}!important;color:${ink}}html[data-mailai-theme] body a{color:${link}${linkDecoration}}html[data-mailai-theme] body blockquote{color:${quoteMuted};border-color:${quoteLine}}`;
   } else rewardSheet?.remove();
   if (theme !== 'dark') {
+    // Baowu's pale blue is the page behind the letter. Keep sender-defined
+    // white panels intact, including when restoring a mounted dark frame.
+    if (rewardRoot?.dataset?.rewardTheme === 'theme_baowu') return;
     const lightPaper = paper || basePalette.paper;
     if (rewardSheet && lightPaper && !/^#fff(?:fff)?$/i.test(lightPaper) && typeof window !== 'undefined' && window.mailaiMeltLightEmailPatches) {
       const overrides = frame._mailThemeOverrides = [];
@@ -29269,8 +29612,19 @@ function renderReadingPane(e) {
   const risk = getRiskLabel(e.score, e.verdict, e);
   const riskScore = Number(e.score || 0);
   const riskNeedsAttention = needsRiskAttention(e);
+  const category = e.category ? `<span class="tag mail-category">${esc(mailCategoryLabel(e.category))}</span>` : '';
+  const priority = e.priority ? `<span class="tag mail-priority tag-priority-${esc(e.priority)}">${esc(mailPriorityLabel(e.priority))}</span>` : '';
+  const important = mailPriorityKeys[e.priority] === 'prio.high';
   const attachments = (e.attachments || []).length ? `
-    <div class="reading-section reading-attachments">
+    ${e.attachments.length > 1 ? `<button type="button" class="reading-attachment-toggle" aria-controls="reading-files" aria-expanded="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12 20.5a6 6 0 0 1-8.5-8.5l9.3-9.3a4 4 0 0 1 5.7 5.7l-9.4 9.4a2 2 0 0 1-2.8-2.9L15 6.2"/></svg>
+      <span class="attachment-total"></span>
+      <span class="attachment-example" aria-hidden="true"><bdi>${esc(e.attachments[0].name)}</bdi><span data-i18n="read.otherFiles"> 等</span></span>
+      <span class="attachment-expand" data-i18n="read.showFiles">展开全部</span>
+      <span class="attachment-collapse" data-i18n="common.collapse">收起</span>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+    </button>` : ''}
+    <div class="reading-section reading-attachments" id="reading-files">
       <div class="section-title"><span><span data-i18n="ui.c7225dbf105e">附件</span><span class="reading-attachment-count">${e.attachments.length}</span></span></div>
       <div class="attachments">${e.attachments.map((a, i) => `
         <div class="attachment-row"><a class="attachment" href="${mailboxResourceUrl(`/api/emails/${e.id}/attachments/${i}`)}" download="${esc(a.name)}" title="${esc(mailaiText('用默认应用打开'))}">
@@ -29335,15 +29689,15 @@ function renderReadingPane(e) {
           <div class="reading-meta">
             <div class="meta-avatar" data-avatar-tone="${mailAvatarTone(e.from_name, e.from_addr)}">${esc((e.from_name || e.from_addr || '?').charAt(0).toUpperCase())}</div>
             <div class="meta-fields">
-              <div class="meta-sender-row"><span class="meta-label" data-i18n="read.from">${mailaiT('read.from') || '发件人：'}</span>${renderSenderContact(e.from_name, e.from_addr)}</div>
-              ${renderMessageRecipients(e)}
+              <div class="meta-sender-row">
+                <span class="meta-label" data-i18n="read.from">${mailaiT('read.from') || '发件人：'}</span>${renderSenderContact(e.from_name, e.from_addr)}
+                <time class="reading-message-time" title="${esc(e.date || '')}"><span class="meta-label" data-i18n="read.time">${mailaiT('read.time') || '时间：'}</span><span class="reading-date-text">${fmtDate(e.date)}</span></time>
+              </div>
+              ${renderMessageRecipients(e, {detail:category + (important ? '' : priority), trailing:important ? priority : ''})}
             </div>
             <div class="meta-badges">
-              <time class="reading-message-time" title="${esc(e.date || '')}"><span class="meta-label" data-i18n="read.time">${mailaiT('read.time') || '时间：'}</span><span class="reading-date-text">${fmtDate(e.date)}</span></time>
               ${e.body_encoding_warning ? `<span class="tag" role="status">${esc(mailaiText('原始正文含无法还原的字符，请核对原件或联系发件人重新发送。'))}</span>` : ''}
               ${e.is_local_archive ? `<span class="tag" title="此邮件仅保存在本机" data-i18n-title="ui.7bfc5091b329"><span>${e.status === 'inbox' ? mailaiText('仅本机 · 收件箱') : mailaiText('本地归档')}${e.folder?.startsWith('LOCAL_IMPORT/') ? ' · ' + esc(e.folder.slice('LOCAL_IMPORT/'.length)) : ''}</span></span>` : ''}
-              ${e.category ? `<span class="tag mail-category">${esc(mailCategoryLabel(e.category))}</span>` : ''}
-              ${e.priority ? `<span class="tag mail-priority tag-priority-${e.priority}">${esc(mailPriorityLabel(e.priority))}</span>` : ''}
               <span data-reading-mail-tags>${window.mailaiMailTagChips?.(e, 2) || ''}</span>
             </div>
           </div>
@@ -29377,11 +29731,13 @@ function renderReadingPane(e) {
     </div>
   `;
   const readingContent = document.getElementById('reading-content');
+  window.mailaiTaskLinks?.bind(readingContent.querySelector('.reading-main'), 'mail_id', e.id, selectedEmailAccountId || activeMailAccount()?.id);
   for (const [selector, reader] of [
     ['.security-result-trigger>b', () => getRiskLabel(e.score, e.verdict, e).text],
     ['.reading-header .mail-category', () => mailCategoryLabel(e.category)],
     ['.reading-header .mail-priority', () => mailPriorityLabel(e.priority)],
     ['.reading-date-text', () => fmtDate(e.date)],
+    ['.reading-attachment-toggle .attachment-total', () => (mailaiT('read.attachCount') || '{n} 个附件').replace('{n}', e.attachments.length)],
   ]) {
     const node = readingContent.querySelector(selector);
     if (node) mailaiBindUI(node, 'textContent', reader);
@@ -30715,7 +31071,8 @@ function captureTodoEdit(article) {
   todoEdits.set(key,edit); paintTodoSave(article,edit); return edit;
 }
 
-function renderTodoCenter() {
+const todoListTemplates = new WeakMap();
+function renderTodoCenter({refresh = false} = {}) {
   if (todoCenterLoading) return;
   const host = document.getElementById('todo-list');
   const activeView = window.mailaiTodoCurrentView?.() || 'all';
@@ -30789,14 +31146,20 @@ function renderTodoCenter() {
     <button type="button" class="todo-render-more" data-todo-render-more data-patch-action="todo-more">
       ${mailaiT('todo.showMore') || '显示更多待办'} <small>${(mailaiT('todo.showMoreCount') || '还有 {n} 项').replace('{n}', rows.length - visibleRows.length)}</small>
     </button>` : '') : (window.mailaiTodoEmpty?.() || `<div class="attachment-empty">${mailaiT('todo.empty') || '暂无待办事项'}</div>`);
-  mailaiPatchRows(host, html, window.mailaiTodoGroupHTML ? 'data-todo-group-key' : 'data-todo-id', group => {
-    const articles = group.matches('[data-todo-id]') ? [group] : [...group.querySelectorAll('[data-todo-id]')];
-    return articles.some(article => { const edit = todoEdits.get(todoEditKey(article.dataset.todoId)); return edit && edit.state !== 'saved'; });
-  });
+  // The refresh after quick-add can arrive mid-click. Compare templates, since
+  // measured title heights and an open snooze menu change the live DOM.
+  if (!refresh || todoListTemplates.get(host.firstElementChild) !== html) {
+    mailaiPatchRows(host, html, window.mailaiTodoGroupHTML ? 'data-todo-group-key' : 'data-todo-id', group => {
+      const articles = group.matches('[data-todo-id]') ? [group] : [...group.querySelectorAll('[data-todo-id]')];
+      return articles.some(article => { const edit = todoEdits.get(todoEditKey(article.dataset.todoId)); return edit && edit.state !== 'saved'; });
+    });
+    if (host.firstElementChild) todoListTemplates.set(host.firstElementChild, html);
+  }
   host.querySelectorAll('[data-todo-id]').forEach(article => {
     const edit = todoEdits.get(todoEditKey(article.dataset.todoId));
     if (edit) {
       if (edit.state !== 'saved') {
+        todoListTemplates.delete(host.firstElementChild);
         article.querySelector('.todo-title-input').value = edit.title;
         article.querySelector('input[type="date"]').value = edit.deadline;
       }
@@ -30894,7 +31257,7 @@ async function loadTodoCenter() {
     todoFollowupRows = Array.isArray(followups) ? followups : [];
     window.mailaiFollowupRows = todoFollowupRows;
     globalThis.MailAIState?.set('todos', {count:rows.length, loading:false, accountId:accountId || ''});
-    renderTodoCenter();
+    renderTodoCenter({refresh:true});
   } catch (error) { if (revision === todoCenterRevision) { todoCenterLoading = false; updateTodoBatchToolbar(); const host = document.getElementById('todo-list'); host.querySelector('.todo-refresh-error')?.remove(); if (!todoCenterRows.length) host.replaceChildren(); host.insertAdjacentHTML('afterbegin', `<div class="todo-refresh-error" role="status"><span data-i18n="ui.c89e2064daba">暂时无法更新，已保留当前内容。${esc(mailaiSystemMessage(error.message))}</span> <button data-todo-retry><span data-i18n="ui.b8784c8dd563">重试</span></button></div>`); } }
 }
 function closeTodoCenter() {
@@ -31820,7 +32183,14 @@ function runGlobalSearch(options = {}) {
   const listEl = document.getElementById('email-list');
   if (!query) {
     searchResults = null; listEl?.classList?.remove('is-list-pending');
-    applyFilters(); window.updateFilterChips?.(); return;
+    if (!window.mailaiMailboxStore?.supports()) { applyFilters(); return; }
+    // A read or move may have invalidated the cached mailbox. The old search
+    // rows are still visible until the mailbox restores its current page.
+    mailSearchState.phase = 'loading'; updateFilterSummary();
+    void window.mailaiMailboxStore.load().then(ok => {
+      if (revision === searchRevision) mailSearchState.phase = ok === false ? 'error' : 'done';
+    });
+    return;
   }
   const hasVisibleRows = Boolean(listEl?.querySelector?.('.email-item'));
   if (hasVisibleRows && !projection) listEl?.classList?.add('is-list-pending');
@@ -31947,7 +32317,7 @@ document.getElementById('btn-reset-filter').addEventListener('click', async () =
 
 // ===== 初始化 =====
 bindNavItems();
-document.getElementById('assistant-orb').addEventListener('click', openAssistant);
+document.getElementById('assistant-orb').addEventListener('click', event=>{ window.showSecretaryChat?.(); openAssistant(event); });
 document.getElementById('assistant-close').addEventListener('click', async () => {
   if (!(await closeAssistant()) || document.body.classList.contains('assistant-visible')) return;
   if (document.activeElement !== document.body && !document.getElementById('assistant-panel').contains(document.activeElement)) return;
@@ -31955,8 +32325,11 @@ document.getElementById('assistant-close').addEventListener('click', async () =>
   target?.focus({preventScroll:true});
 });
 document.getElementById('assistant-history').addEventListener('click', showAssistantHistory);
-document.getElementById('assistant-new').addEventListener('click', ()=>window.mailaiRuns.fresh());
-document.getElementById('assistant-history-back').addEventListener('click', () => document.getElementById('assistant-history-panel').classList.add('hidden'));
+document.getElementById('assistant-new').addEventListener('click', ()=>window.mailaiRuns.fresh({park:true}));
+document.getElementById('assistant-history-back').addEventListener('click', () => {
+  document.getElementById('assistant-history-panel').classList.add('hidden');
+  document.getElementById('assistant-overflow')?.focus({preventScroll:true});
+});
 document.getElementById('assistant-history-list').addEventListener('click', event => { const item = event.target.closest('[data-conversation-id]'); if (item) loadAssistantConversation(Number(item.dataset.conversationId)); });
 const assistantInput = document.getElementById('assistant-input');
 function resizeAssistantInput() {
@@ -31971,8 +32344,17 @@ function resizeAssistantInput() {
 window.resizeAssistantInput = resizeAssistantInput;
 assistantInput.addEventListener('input', resizeAssistantInput);
 window.addEventListener('resize', resizeAssistantInput);
+// Switching mail or restoring a draft can change the available line width after
+// the first measurement. Ignore height-only notifications from our own layout.
+let lastQuestionWidth=0;
+new ResizeObserver(([entry])=>{
+  const width=entry.contentRect.width;
+  if(width===lastQuestionWidth)return;
+  lastQuestionWidth=width;
+  if(width&&assistantInput.value)requestAnimationFrame(resizeAssistantInput);
+}).observe(assistantInput);
 resizeAssistantInput();
-document.getElementById('assistant-form').addEventListener('submit', event => { event.preventDefault(); if(window.mailaiRuns.enqueue(assistantInput.value)||assistantController)return; if(window.assistantImages?.busy())return toast(mailaiText('图片正在读取，请稍候'),'warn'); const input = assistantInput; const value = input.value; const images=window.assistantImages?.snapshot()||[]; const attachments=window.assistantAttachments?.snapshot()||[];
+document.getElementById('assistant-form').addEventListener('submit', event => { event.preventDefault(); if(window.mailaiDrafts?.blocked()||window.mailaiRuns.enqueue(assistantInput.value)||assistantController)return; if(window.assistantImages?.busy())return toast(mailaiText('图片正在读取，请稍候'),'warn'); const input = assistantInput; const value = input.value; const images=window.assistantImages?.snapshot()||[]; const attachments=window.assistantAttachments?.snapshot()||[];
   const skill=window.mailaiSkillPicker?.selection();
   if(skill===false)return;
   askAssistant(value,null,images,attachments,false,{skill});
@@ -32005,6 +32387,7 @@ document.getElementById('compose-from').addEventListener('change', async event =
   if (draftSession.sharedFiles?.some(item => item.state !== 'done')) { event.target.value = composeAccountId; toast(mailaiText('请先完成或移除大附件任务，再切换发件账号'), 'warn'); return; }
   const previous = composeAccountId || activeMailAccount()?.id || '';
   if (accountId === previous) return;
+  if (session.collectionRef) { event.target.value = previous; return toast(mailaiText('催交草稿需使用原任务的邮箱'), 'warn'); }
   const previousSignature = {state:signatureState, id:currentSignatureId, html:document.getElementById('compose-signature-content').innerHTML};
   const previousContext = {...composeContext};
   const previousCapability = sendCapability;
@@ -32034,9 +32417,11 @@ document.getElementById('compose-from').addEventListener('change', async event =
       catch (_) { toast(mailaiText('新账号草稿已保存；旧账号副本未能移除，可稍后在草稿箱清理'), 'warn'); }
     }
     session.canceled = true;
+    session.replyCheck?.controller?.abort();
     renderComposeAccountPicker(accountId);
     const send = document.getElementById('btn-send-mail');
-    send.disabled = !sendCapability.configured;
+    draftSession.sendConfigured = capability.configured;
+    mailaiReplyGuard.start();
     mailaiBindUI(send, "textContent", () => (sendCapability.configured ? mailaiText('发送') : mailaiText('发送（当前邮箱未配置）')));
     mailaiBindUI(send, "title", () => (sendCapability.reason || mailaiText('发送邮件')));
     clearComposePreflight();
@@ -32050,6 +32435,7 @@ document.getElementById('compose-from').addEventListener('change', async event =
     signatureState = previousSignature.state;
     renderComposeSignature(previousSignature.id, previousSignature.html);
     composeAccountId = previous; renderComposeAccountPicker(previous);
+    mailaiReplyGuard.resume();
     setDraftStatus(session, draftNeedsSave(session) ? 'error' : session.id ? 'saved' : 'idle');
     toast(mailaiText('选择发件账号失败：') + mailaiSystemMessage(err.message), 'error');
   } finally { session.switching = false; draftSession.switching = false; card.inert = false; event.target.disabled = false; }
@@ -32181,7 +32567,11 @@ composeDropHost.addEventListener('paste', event => {
   addComposeAttachments(files).catch(error => toast(mailaiSystemMessage(error.message), 'error'));
 }, true);
 document.getElementById('btn-compose-preview').addEventListener('click', openComposePreview);
-document.querySelectorAll('[data-close-compose-preview]').forEach(button => button.addEventListener('click', closeComposePreview));
+document.querySelectorAll('[data-close-compose-preview]').forEach(button => button.addEventListener('click', () => {
+  closeComposePreview();
+  if (button.closest('footer')) restoreComposeSelection();
+  else document.getElementById('btn-compose-preview').focus({preventScroll:true});
+}));
 document.getElementById('compose-signature-select').addEventListener('change', event => { renderComposeSignature(event.target.value); queueDraftSave(); });
 document.getElementById('compose-attachments-input').addEventListener('change', event => {
   addComposeAttachments(event.target.files).catch(e => toast(mailaiText('读取附件失败：') + mailaiSystemMessage(e.message), 'error'));
@@ -32232,6 +32622,7 @@ document.getElementById('btn-discard-draft').addEventListener('click', async () 
   } catch (e) { session.canceled = false; toast(mailaiText('舍弃草稿失败：') + mailaiSystemMessage(e.message), 'error'); }
 });
 async function submitComposeMail(payload, preflightConfirmed = false) {
+  if (mailaiReplyGuard.blocked()) return false;
   if (draftSession.sharedFiles?.some(item => item.state === 'failed')) { toast(mailaiText('有大附件上传失败，请先重试或移除后再发送'), 'warn'); return false; }
   if (draftSession.attachmentReads) { toast(mailaiText('附件正在读取，请稍候再发送'), 'warn'); return false; }
   if (draftSession.busy || draftSession.closing || draftSession.switching || draftSession.canceled) return false;
@@ -32272,12 +32663,12 @@ async function submitComposeMail(payload, preflightConfirmed = false) {
     if (typeof showQueuedMail === 'function') showQueuedMail(result, accountId);
     sent = true;
   } catch (e) { toast(mailaiSystemMessage(e.message), 'error'); }
-  finally { session.busy = false; setLoading(btn, false); }
+  finally { session.busy = false; if (session === draftSession) setLoading(btn, false); }
   return sent;
 }
 
 document.getElementById('btn-send-mail').addEventListener('click', async () => {
-  if (draftSession.followupController) return;
+  if (draftSession.followupController || mailaiReplyGuard.blocked()) return;
   if (draftSession.sharedFiles?.some(item => item.state === 'failed')) return toast(mailaiText('有大附件上传失败，请先重试或移除后再发送'), 'warn');
   if (draftSession.attachmentReads) return toast(mailaiText('附件正在读取，请稍候再发送'), 'warn');
   if (draftSession.busy || draftSession.closing || draftSession.switching || draftSession.canceled) return;
@@ -32285,8 +32676,10 @@ document.getElementById('btn-send-mail').addEventListener('click', async () => {
   if (!payload.to_addr && !payload.cc_addr && !payload.bcc_addr) return toast(mailaiText('请填写收件人'), 'warn');
   if (!composeMessageText()) return toast(composeContext.mode === 'forward' ? mailaiText('请填写转发说明') : (['reply','reply_all'].includes(composeContext.mode) ? mailaiText('请填写回复内容') : mailaiText('请填写邮件正文')), 'warn');
   const btn = document.getElementById('btn-send-mail');
+  const session = draftSession;
   setLoading(btn, true, mailaiText('安全检查中…'));
   const preflight = await runMailPreflight(payload).catch(err => { toast(mailaiText('发送前检查失败：') + mailaiSystemMessage(err.message), 'error'); return null; });
+  if (session !== draftSession) return;
   setLoading(btn, false);
   if (!preflight) return;
   if (composePreflightFingerprint() !== composePreflightFingerprint(payload)) {
@@ -32571,10 +32964,13 @@ function showScrollIndicator(target) {
 function initMainScrollIndicators() {
   const targets = [...document.querySelectorAll(MAIN_SCROLL_SELECTOR)];
   targets.forEach(target => {
-    syncScrollIndicator(target);
     target.addEventListener('scroll', () => showScrollIndicator(target), {passive:true});
   });
-  const syncAll = () => targets.forEach(syncScrollIndicator);
+  // showScrollIndicator measures on demand. Hidden tracks need no geometry
+  // during startup or when switching between the list and the reader.
+  const syncAll = () => targets.forEach(target => {
+    if (scrollIndicators.get(target)?.classList.contains('is-visible')) syncScrollIndicator(target);
+  });
   let scrollIndicatorFrame = 0;
   const scheduleScrollIndicators = () => {
     if (scrollIndicatorFrame) return;
@@ -32584,7 +32980,7 @@ function initMainScrollIndicators() {
       syncAll();
     });
   };
-  window.addEventListener('resize', syncAll, {passive:true});
+  window.addEventListener('resize', scheduleScrollIndicators, {passive:true});
   if ('ResizeObserver' in window) {
     const observer = new ResizeObserver(scheduleScrollIndicators);
     targets.forEach(target => observer.observe(target));
@@ -32595,37 +32991,86 @@ initMainScrollIndicators();
 
 function hideAppPreloader() {
   const preloader = document.getElementById('app-preloader');
-  if (!preloader || preloader.dataset.handoff === 'running' || preloader.classList.contains('leaving')) return;
+  if (!preloader || preloader.dataset.handoff) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  if (reduce.matches || document.hidden || document.body.matches('.companion-still,.companion-paused') ||
+      document.querySelector('#email-list [data-mailbox-retry]') ||
+      !document.getElementById('onboarding-overlay')?.classList.contains('hidden')) {
+    preloader.remove();
+    return;
+  }
+  preloader.dataset.handoff = 'welcome';
+  // On split layouts the greeting has its own space in the empty reader.
+  // Release the mailbox as soon as its first result is mounted.
+  const split = parseFloat(preloader.style.getPropertyValue('--startup-reading-left')) > 0;
+  const ready = split && document.querySelector('#email-list .email-item, #email-list .email-empty');
+  if (ready) preloader.classList.add('workspace-ready');
+  const readyLabel = preloader.querySelector('.preloader-status span');
+  const readyHint = preloader.querySelector('.preloader-status small');
+  if (readyLabel) {
+    readyLabel.removeAttribute('data-i18n');
+    mailaiBindUI(readyLabel, "textContent", () => (document.documentElement.lang.startsWith('en') ? 'Workspace ready' : mailaiText('工作台已就绪')));
+  }
+  if (readyHint) {
+    readyHint.removeAttribute('data-i18n');
+    mailaiBindUI(readyHint, "textContent", () => (document.documentElement.lang.startsWith('en') ? 'Welcome to MailAI' : mailaiText('欢迎使用 MailAI')));
+  }
+
+  const events = new AbortController();
+  const animations = [];
+  let timer, leaveFrame, stopRoute;
+  const finish = () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(leaveFrame);
+    stopRoute?.();
+    events.abort();
+    state.disconnect();
+    preloader.remove();
+    animations.forEach(animation => animation.cancel());
+  };
+  const state = new MutationObserver(() => {
+    if (document.body.matches('.companion-still,.companion-paused,.companion-dragging,.assistant-visible') ||
+        document.querySelector('.reading-pane.show')) finish();
+  });
+  state.observe(document.body,{attributes:true,attributeFilter:['class']});
+  const pane = document.querySelector('.layout > .reading-pane');
+  if (pane) state.observe(pane,{attributes:true,attributeFilter:['class']});
+  const {signal} = events;
+  reduce.addEventListener('change',finish,{signal});
+  document.addEventListener('visibilitychange',finish,{signal});
+  window.addEventListener('resize',finish,{signal});
+  // Release the overlay before the original input reaches its destination.
+  const yieldToInput = () => {
+    if (ready || preloader.classList.contains('leaving')) finish();
+  };
+  for (const type of ['pointerdown','wheel','keydown']) {
+    window.addEventListener(type,yieldToInput,{signal,capture:true,passive:true});
+  }
+  const start = () => {
+    const duration = 1780;
+    timer = setTimeout(finish,duration + 40);
+    preloader.style.setProperty('--handoff-duration', duration + 'ms');
+    preloader.dataset.handoff = 'running';
+    preloader.classList.add('completion-confirmed');
+    stopRoute = animateAppHandoff(preloader, duration, animations);
+    leaveFrame = requestAnimationFrame(() => preloader.classList.add('leaving'));
+  };
+  const remaining = Number(preloader.dataset.introUntil || 0) - performance.now();
+  if (remaining > 0) timer = setTimeout(start,remaining + 16);
+  else start();
+}
+
+function animateAppHandoff(preloader, duration, animations) {
   const source = preloader.querySelector('.preloader-companion');
   const target = document.querySelector('#assistant-orb .companion-art');
   const sourceBrand = preloader.querySelector('.preloader-brand');
   const targetBrand = document.querySelector('.topbar .brand');
-  const onboarding = document.getElementById('onboarding-overlay');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const reducedMotion = reduce.matches || document.hidden || document.body.matches('.companion-still,.companion-paused');
-  const introRemaining = Number(preloader.dataset.introUntil || 0) - performance.now();
-  if (!reducedMotion && introRemaining > 0) {
-    if (!preloader._introTimer) {
-      preloader._introTimer = setTimeout(() => {
-        preloader._introTimer = null;
-        hideAppPreloader();
-      }, introRemaining + 16);
-    }
-    return;
-  }
-  clearTimeout(preloader._introTimer);
-  const animations = [];
   let routeFrame = 0;
-  const duration = reducedMotion ? 180 : 2220;
-  preloader.style.setProperty('--handoff-duration', duration + 'ms');
-  preloader.dataset.handoff = 'running';
-  // Confirm that the workspace is ready, not that remote mail sync succeeded.
-  preloader.classList.add('completion-confirmed');
   // The completed folded mark docks into the live header using measured
   // geometry, including native insets, font zoom and resizable mail panes.
   const entrance = preloader.querySelector('.brand-entrance');
   const logo = targetBrand?.querySelector('[data-brand-mark]');
-  if (!reducedMotion && entrance && logo && onboarding?.classList.contains('hidden')) {
+  if (entrance && logo) {
     const from = entrance.getBoundingClientRect(), to = logo.getBoundingClientRect();
     if (from.width && to.width) {
       preloader.classList.add('brand-docking');
@@ -32639,16 +33084,6 @@ function hideAppPreloader() {
       ], {duration:1100,easing:'cubic-bezier(.42,0,.22,1)',fill:'both'}));
     }
   }
-  const readyLabel = preloader.querySelector('.preloader-status span');
-  const readyHint = preloader.querySelector('.preloader-status small');
-  if (readyLabel) {
-    readyLabel.removeAttribute('data-i18n');
-    mailaiBindUI(readyLabel, "textContent", () => (document.documentElement.lang.startsWith('en') ? 'Workspace ready' : mailaiText('工作台已就绪')));
-  }
-  if (readyHint) {
-    readyHint.removeAttribute('data-i18n');
-    mailaiBindUI(readyHint, "textContent", () => (document.documentElement.lang.startsWith('en') ? 'Welcome to MailAI' : mailaiText('欢迎使用 MailAI')));
-  }
   // One continuous contour becomes the reading pane's lower edge. Interpolate
   // SVG coordinates directly: CSS path interpolation is not uniform in WebKit.
   // Keep the ground under both feet until push-off.
@@ -32657,7 +33092,7 @@ function hideAppPreloader() {
   const routeSvg = route?.querySelector('svg');
   const routePath = route?.querySelector('path');
   const readingPane = document.querySelector('.layout > .reading-pane');
-  if (!reducedMotion && routePath && routeSvg && readingPane && onboarding?.classList.contains('hidden')) {
+  if (routePath && routeSvg && readingPane) {
     const lane = routeSvg.getBoundingClientRect();
     const pane = readingPane.getBoundingClientRect();
     if (lane.width > 0 && pane.width > 0 && pane.height > 0) {
@@ -32697,10 +33132,10 @@ function hideAppPreloader() {
       }
     }
   }
-  if (!reducedMotion && source && target && onboarding?.classList.contains('hidden')) {
+  if (source && target) {
     preloader.tossCompanion?.(source,target,duration,animations,lift);
   }
-  if (!reducedMotion && sourceBrand && targetBrand && onboarding?.classList.contains('hidden')) {
+  if (sourceBrand && targetBrand) {
     const zoom = Number(getComputedStyle(document.body).zoom) || 1;
     // Match each element instead of scaling the whole lockup: the workspace
     // has its own icon size, text baseline and responsive subtitle visibility.
@@ -32724,41 +33159,18 @@ function hideAppPreloader() {
       {opacity:0}, {opacity:0,offset:1100/duration}, {opacity:1,offset:1300/duration}, {opacity:1},
     ], {duration,easing:'linear',fill:'both'}));
   }
-  const leaveFrame = requestAnimationFrame(() => preloader.classList.add('leaving'));
-  const finish = () => {
-    clearTimeout(timer);
-    cancelAnimationFrame(leaveFrame);
-    cancelAnimationFrame(routeFrame);
-    state.disconnect();
-    reduce.removeEventListener('change',finish);
-    window.removeEventListener('resize',finish);
-    document.removeEventListener('visibilitychange',finish);
-    preloader.remove();
-    animations.forEach(animation => animation.cancel());
-  };
-  // A saved destination becomes stale on resize or drag. Yield immediately to
-  // the real button, also when the window is hidden or motion is turned off.
-  const state = new MutationObserver(() => {
-    if (document.body.matches('.companion-still,.companion-paused,.companion-dragging,.assistant-visible')) finish();
-  });
-  const timer = setTimeout(finish,duration + 40);
-  if (!reducedMotion) {
-    state.observe(document.body,{attributes:true,attributeFilter:['class']});
-    reduce.addEventListener('change',finish);
-    window.addEventListener('resize',finish);
-    document.addEventListener('visibilitychange',finish);
-  }
+  return () => cancelAnimationFrame(routeFrame);
 }
 
 // ===== 三栏宽度拖拽与本地记忆 =====
 // 三栏宽度拖拽与本地记忆已模块化拆分至 pane-resizers.js
 
-Promise.all([
-  initialLoad,
-  new Promise(resolve => setTimeout(resolve, 950)),
-]).then(hideAppPreloader);
-// 网络异常时也必须允许用户进入界面查看错误提示。
-setTimeout(hideAppPreloader, 6000);
+// A stalled request must not conceal the retry controls or claim success.
+const startupTimeout = setTimeout(() => document.getElementById('app-preloader')?.remove(), 6000);
+initialLoad.then(() => {
+  clearTimeout(startupTimeout);
+  hideAppPreloader();
+});
 setTimeout(() => {
   // Check on every application start so Settings can show the installed
   // version's release notes immediately after an upgrade.
@@ -32798,14 +33210,17 @@ document.getElementById('email-list').addEventListener('click', async event => {
   if (action === 'assistant') { startSearchInAssistant(); return; }
   if (action === 'edit') { const input=document.getElementById('global-search');input.focus();input.select();return; }
   if (action === 'retry') { runGlobalSearch(); return; }
+  if (action === 'broaden' && currentFilter.search) return window.mailaiProductivity.openListSearch(event.target.closest('[data-search-recover]'), true);
   const query = currentFilter.search;
-  currentFilter = {...currentFilter, verdict:'', category:'', days:9999, priority:'', domain:'', attachments:false, unread:false};
+  currentFilter = {...currentFilter, verdict:'', category:'', mailTags:[], days:9999, priority:'', domain:'', attachments:false, unread:false};
+  window.mailaiClearWorkflowFilter?.();
   setSegmentedFilter('filter-days', '9999'); setSegmentedFilter('filter-priority', '');
   document.getElementById('filter-domain').value = '';
   document.getElementById('filter-attachments').checked = false;
   document.getElementById('filter-unread').checked = false;
   if (action === 'broaden') { specialMailbox = ''; currentServerFolder = ''; currentFilter.status = ''; updateActiveNav(); }
-  document.getElementById('global-search').value = action === 'broaden' ? query : '';
+  document.getElementById('global-search').value = action === 'filters' ? query : '';
+  document.getElementById('global-search').focus({preventScroll:true});
   currentFilter.search = document.getElementById('global-search').value;
   const revision = advanceMailSearchRevision(); clearTimeout(globalSearchTimer); searchResults = null;
   try { await loadData(); if (revision === searchRevision) runGlobalSearch(); } catch (error) { if (revision === searchRevision) toast(mailaiTemplate`加载邮件失败：${mailaiSystemMessage(error.message)}`, 'error'); }
@@ -32834,6 +33249,174 @@ document.addEventListener('keydown', event => {
   if (focus?.getClientRects().length) focus.focus({preventScroll:true});
   else if (!document.getElementById('compose-modal').contains(document.activeElement) || !document.activeElement.getClientRects().length) composeMessageElement().focus({preventScroll:true});
 }, true);
+
+;
+/* ---- compose-draft.js ---- */
+/* Preserve the task binding in the same snapshot as the editable draft. */
+function draftPayload() {
+  finishComposeAiTyping(); // Never save or send a partially animated suggestion.
+  return {
+    id: currentDraftId, ...(draftSession.collectionRef ? {collection_ref:draftSession.collectionRef} : {}),
+    source_draft_email_id: composeContext.source_draft_email_id || null,
+    to_addr: normalizeRecipientText(document.getElementById('compose-to').value),
+    cc_addr: normalizeRecipientText(document.getElementById('compose-cc').value),
+    bcc_addr: normalizeRecipientText(document.getElementById('compose-bcc').value),
+    subject: document.getElementById('compose-subject').value.trim(),
+    body_html: composeBodyHtml(),
+    attachments: composeAttachments,
+    mode: composeContext.mode,
+    reply_to_email_id: composeContext.reply_to_email_id,
+    in_reply_to: composeContext.in_reply_to,
+    references: composeContext.references,
+    send_at: document.getElementById('compose-send-at')?.value || '',
+    followup_days: Number(document.getElementById('compose-followup-days')?.value || 0),
+    followup_at: document.getElementById('compose-followup-at')?.value || '',
+    ...(draftSession.writingSample ? {writing_sample:draftSession.writingSample} : {}),
+  };
+}
+
+function reviewCollectionDraft(session) {
+  const note=document.getElementById('collection-review-note');
+  note.classList.toggle('hidden',!session.collectionRef);
+  if(!session.collectionRef)return;
+  let verdict='collection.review';
+  const render=()=>mailaiBindUI(note,'textContent',()=>mailaiT(verdict)||MAILAI_UI_COPY[verdict][0]);
+  render();
+  const active=()=>session===draftSession&&!session.canceled&&document.body.classList.contains('compose-open');
+  async function recheck(){
+    if(!active())return;
+    try{
+      const result=await api('/api/assistant/tasks/collection-review',{
+        accountId:session.accountId,method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(session.collectionRef)
+      });
+      if(!active())return;
+      verdict=result.current?'collection.review':'collection.invalid';
+      render();
+      if(!result.current)return;
+    }catch{
+      if(!active())return;
+      verdict='collection.offline';
+      render();
+    }
+    setTimeout(recheck,45000);
+  }
+  void recheck();
+}
+
+function draftFingerprint(payload) {
+  const {id, ...content} = payload;
+  // Attachment data is immutable after insertion; don't serialize up to 25 MB
+  // of base64 on every keystroke just to detect an editor change.
+  content.attachments = (payload.attachments || []).map(item => [item.sha256 || '', item.filename, item.size, item.content_type, item.data_base64?.length]);
+  return JSON.stringify(content);
+}
+
+function draftEditingFingerprint() {
+  return JSON.stringify(['compose-to','compose-cc','compose-bcc','compose-subject'].map(id => document.getElementById(id).value.trim())
+    .concat([composeMessageElement().innerHTML, draftFingerprint({attachments:composeAttachments})]));
+}
+
+function draftHasContent(payload) {
+  const content = document.createElement('div');
+  content.innerHTML = payload.body_html || '';
+  content.querySelectorAll('[data-mailai-signature], [data-mailai-quote], [data-compose-section="quote"]').forEach(node => node.remove());
+  return Boolean(payload.to_addr || payload.cc_addr || payload.bcc_addr || payload.subject || payload.attachments?.length ||
+    content.textContent.replace(/[\s\u200b]/g, '') || content.querySelector('img,table,hr'));
+}
+
+function draftNeedsSave(session = draftSession, payload = draftPayload(), force = false) {
+  if (session.canceled) return false;
+  if (!session.id && !session.queued && ((!draftHasContent(payload) && !session.sharedFiles?.length) || (!force && draftEditingFingerprint() === session.initialEdit))) return false;
+  const fingerprint = draftFingerprint(payload);
+  return fingerprint !== session.savedFingerprint || Boolean(session.queued && fingerprint !== session.latestQueuedFingerprint);
+}
+
+function setDraftStatus(session, state) {
+  if (session !== draftSession) return;
+  const status = document.getElementById('draft-state');
+  const labels = {get idle() { return mailaiText('草稿自动保存'); }, get pending() { return mailaiText('有修改 · 等待保存'); }, get saving() { return mailaiText('正在保存…'); }, get saved() { return mailaiText('已存至本地草稿'); }, get error() { return mailaiText('保存失败 · 点击重试'); }};
+  mailaiBindUI(status, "textContent", () => labels[state]);
+  status.dataset.state = state;
+  status.disabled = state !== 'error';
+  mailaiBindUI(status, "title", () => (state === 'error' ? mailaiText('内容仍在当前窗口，请重试保存') : mailaiText('草稿仅保存在本机，不会同步到邮箱服务器')));
+}
+
+function clearDraftSaveTimers() {
+  clearTimeout(draftSaveTimer); draftSaveTimer = null;
+  clearTimeout(draftMaxSaveTimer); draftMaxSaveTimer = null;
+}
+
+async function refreshDraftList(accountId) {
+  if (activeMailAccount()?.id !== accountId) return;
+  const revision = ++draftListRevision;
+  const rows = await api('/api/drafts', {accountId});
+  if (activeMailAccount()?.id !== accountId || revision !== draftListRevision) return;
+  savedDrafts = rows; updateSidebar();
+  if (specialMailbox === 'drafts') applyFilters();
+}
+
+async function saveCurrentDraft({force = false} = {}) {
+  clearDraftSaveTimers();
+  const session = draftSession;
+  const accountId = session.accountId || composeAccountId;
+  if (session.canceled || session.busy) return;
+  const currentPayload = draftPayload();
+  const fingerprint = draftFingerprint(currentPayload);
+  if (!draftNeedsSave(session, currentPayload, force) && !session.queued) {
+    await session.pending.catch(() => {});
+    setDraftStatus(session, session.id ? 'saved' : 'idle');
+    return;
+  }
+  const payload = JSON.parse(JSON.stringify(currentPayload));
+  session.queued = (session.queued || 0) + 1;
+  session.latestQueuedFingerprint = fingerprint;
+  session.pending = session.pending.catch(() => {}).then(async () => {
+    if (session.canceled) return;
+    if (fingerprint === session.savedFingerprint) return;
+    const indicator = setTimeout(() => setDraftStatus(session, 'saving'), 800);
+    payload.id = session.id;
+    payload.expected_revision = session.revision || null;
+    session.saving = true;
+    try {
+      const isNew = !session.id;
+      const result = await api('/api/drafts', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      session.id = result.id;
+      session.revision = result.revision || session.revision;
+      session.savedFingerprint = fingerprint;
+      if (session !== draftSession || session.canceled) return;
+      currentDraftId = result.id;
+      ++draftListRevision;
+      if (activeMailAccount()?.id === accountId) {
+        const row = {...payload, id:result.id, revision:session.revision, updated_at:new Date().toISOString()};
+        const index = savedDrafts.findIndex(item => item.id === result.id);
+        if (index === -1) savedDrafts = [row, ...savedDrafts];
+        else savedDrafts = savedDrafts.map(item => item.id === result.id ? {...item, ...row} : item);
+        if (isNew) updateSidebar();
+      }
+      setDraftStatus(session, draftNeedsSave(session) ? 'pending' : 'saved');
+      // Keep the cached draft current without rebuilding the mailbox while typing.
+    } catch (error) {
+      setDraftStatus(session, 'error');
+      throw error;
+    } finally { clearTimeout(indicator); session.saving = false; }
+  }).finally(() => { session.queued -= 1; });
+  return session.pending;
+}
+
+function queueDraftSave() {
+  if (draftSession.canceled || draftSession.busy || draftSession.switching) return;
+  if (!draftNeedsSave()) {
+    clearDraftSaveTimers();
+    setDraftStatus(draftSession, draftSession.id ? 'saved' : 'idle');
+    return;
+  }
+  clearTimeout(draftSaveTimer);
+  if (document.getElementById('draft-state').dataset.state !== 'error') setDraftStatus(draftSession, 'pending');
+  const save = () => saveCurrentDraft().catch(() => {}); // Persistent retry status, no repeated toast.
+  draftSaveTimer = setTimeout(save, 3000);
+  if (!draftMaxSaveTimer) draftMaxSaveTimer = setTimeout(save, 15000);
+}
 
 ;
 /* ---- assistant-actions.js ---- */
@@ -32970,6 +33553,40 @@ function renderAssistantActionCard(bubble, action, account) {
       catch (error) { console.debug('Assistant animation unavailable', error); }
     }
   };
+  const receiptLink = result => {
+    const owner=account?.id, draft=action.type==='draft_reply' && Number(result.draft_id);
+    if(!owner || (action.type!=='create_todo' && !(draft>0 && Number.isSafeInteger(draft))))return;
+    const link=document.createElement('button');
+    link.type='button';
+    link.dataset.actionReceipt=draft?'draft':'todo';
+    mailaiBindUI(link,'textContent',()=>draft?mailaiText('打开草稿'):mailaiText('查看待办'));
+    card.append(link);
+    link.onclick=async()=>{
+      if(owner!==activeMailAccount()?.id)return toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
+      link.disabled=true;
+      try{
+        if(!draft){
+          await openTodoCenter();
+          if(owner!==activeMailAccount()?.id || todoCenterAccountId!==owner)return;
+          const row=todoCenterRows.find(t=>t.title===result.title && (t.deadline||'')===(result.deadline||'')
+            && Number(t.email_id||0)===Number(action.params?.email_id||0));
+          const item=row&&document.querySelector('#todo-list [data-todo-id="'+Number(row.id)+'"]');
+          if(item){
+            const group=item.closest('details');
+            if(group)group.open=true;
+            item.scrollIntoView({block:'nearest'});
+            item.querySelector('.todo-title-input')?.focus({preventScroll:true});
+          }
+          return;
+        }
+        const data=await api('/api/drafts/'+draft,{accountId:owner});
+        if(link.isConnected&&activeMailAccount()?.id===owner&&Number(data.id)===draft)
+          await openCompose({...data,account_id:owner,assistant_review:true});
+      }catch(error){
+        if(owner===activeMailAccount()?.id)toast(mailaiSystemMessage(error.message),'warn');
+      }finally{link.disabled=false;}
+    };
+  };
   card.querySelector('[data-action-dismiss]').addEventListener('click', () => {
     finish(mailaiText('已取消，未执行任何操作。'), '', 'cancelled');
   });
@@ -32978,6 +33595,8 @@ function renderAssistantActionCard(bubble, action, account) {
     button.disabled = true;
     try {
       if (memoryAction && activeMailAccount()?.id !== account?.id) throw new Error(memoryCopy('work.accountChanged'));
+      if (['create_todo','draft_reply'].includes(action.type) && (!account?.id || activeMailAccount()?.id!==account.id))
+        throw new Error(mailaiText('邮箱账号已切换，请重新开始。'));
       if (action.type === 'fill_attachment_reply') {
         await window.startAssistantDocumentReply?.(action.params?.email_id, account?.id || '', action.params?.instruction || '');
         button.disabled = false;
@@ -33040,6 +33659,7 @@ function renderAssistantActionCard(bubble, action, account) {
       else if (action.type === 'draft_reply') finish(mailaiTemplate`回复草稿已创建（收件人 ${esc(result.to_addr || '')}），可在草稿箱中继续编辑。`, 'draft_reply');
       else finish(mailaiText('操作已完成。'));
       if(account?.id===activeMailAccount()?.id){
+        if(action.type==='create_todo'||action.type==='draft_reply')receiptLink(result);
         if(action.type==='mark_read')await window.mailaiLifecycle.mailbox(account.id);
         if(action.type==='draft_reply')void refreshDraftList(account.id).catch(()=>{if(activeMailAccount()?.id===account.id)toast(runCopy('syncIssue'),'warn');});
       }
@@ -33445,22 +34065,23 @@ const organizeSeen=new Map();
 window.mailaiOrganizeHint=async()=>{
   const host=document.querySelector('#assistant-messages .assistant-welcome');
   const owner=activeMailAccount()?.id;
-  if(!host||!owner||!document.body.classList.contains('assistant-visible')||host.querySelector('.organize-hint:not(.desk-hint)')||
+  if(!host||host.classList.contains('assistant-conversation-guide')||!owner||!document.body.classList.contains('assistant-visible')||host.querySelector('.organize-hint:not(.desk-hint)')||
     (organizeSeen.get(owner)||0)>Date.now())return;
   organizeSeen.set(owner,Date.now()+60000);
   try{
     const hint=await api(organizeBase+'/suggestion',{accountId:owner});
     if(!hint.kind||!host.isConnected||activeMailAccount()?.id!==owner)return;
     organizeSeen.set(owner,Date.now()+86400000);
-    const box=document.createElement('div');
+    const box=document.createElement('details');
     box.className='organize-hint';
-    box.innerHTML=`<strong>${esc(planText(hint.kind==='rule'?'ruleHint':'noticeHint'))}</strong>
+    box.innerHTML=`<summary><strong>${esc(planText(hint.kind==='rule'?'ruleHint':'noticeHint'))}</strong></summary>
       <p>${esc(hint.sender)} · ${esc(planText('month'))} ${Number(hint.count)} ${esc(planText('messages'))}
       ${hint.target?' → '+esc(hint.target):''}</p>
       <div class="assistant-action-buttons">${orgButton('suggest')}${orgButton('later')}${orgButton('mute')}</div>`;
     if(window.mailaiReading&&!window.mailaiReading.hint('organize',box)){organizeSeen.delete(owner);return;}
     const portrait=host.querySelector('.assistant-welcome-portrait');
     glideWelcomeBird(host, () => {
+      if(host.classList.contains('assistant-conversation-guide'))return;
       if(portrait)portrait.after(box);
       else host.prepend(box);
     }, true);
@@ -33853,6 +34474,12 @@ window.mailaiFollow=(()=>{
         const data=await api(base,{accountId:owner});
         if(ticket!==revision||!local(owner)||!box.isConnected)return;
         const active=data.tracks.filter(r=>r.state==='active').length;
+        if(inPanel && host.parentElement?.matches('details.task-choices')){
+          const group=host.parentElement;
+          host.textContent=active?t('title')+' · '+active:mailaiText('跟进偏好与记录');
+          if(active&&!group.hasAttribute('data-active'))group.open=true;
+          group.toggleAttribute('data-active',Boolean(active));
+        }
         const row=r=>`<details data-follow-id="${r.email_id}" ${r.due?'open':''}>
           <summary><b>${esc(r.goal)}</b><small data-signal="${esc(r.signal||'waiting')}">${esc(t(r.unavailable?'missing':r.state==='complete'?'closed':r.state!=='active'?r.state:r.signal))}</small></summary>
           <div class="follow-meta">${esc(r.sender)} · ${esc(r.deadline.replace('T',' '))} ${r.due?' · '+esc(t(r.signal==='resolved'?'verify':r.signal==='waiting'?'nudge':'due')):''}</div>
@@ -34012,6 +34639,17 @@ window.mailaiCases=(()=>{
       const optionalCount=(data.reviews||[]).length+data.work.length+plans.length+data.groups.length+automatic.length;
       const counts={queue:urgentCount+optionalCount,
         active:data.items.filter(i=>!i.closed).length,later:later.length,log:history.length};
+      if(inPanel && host.parentElement?.matches('details.task-choices')){
+        const group=host.parentElement;
+        const attention=Boolean(urgentCount||card||pendingFocus);
+        const total=counts.queue+counts.active+counts.later;
+        host.textContent=mailaiText('事项与记录')+(total?' · '+total:'');
+        if(attention&&!group.hasAttribute('data-urgent')){
+          group.open=true;
+          group.closest('.task-lib-body').querySelector('.task-lib-head').after(group);
+        }
+        group.toggleAttribute('data-urgent',attention);
+      }
       const row=c=>`<article><b>${esc(c.title)}</b><small>${esc(t(c.kind))} · ${esc(t(c.state==='dismiss'?'dismissed':c.state))} · ${esc(new Date(c.updated*1000).toLocaleString())}</small>
       ${['later','pending'].includes(c.state)?btn('open',c.token)+(c.state==='pending'?btn('quickDismissCard',c.token,'dismiss'):''):drafts(c.result.drafts||[])}
       ${c.result.id?btn('show',c.result.id,'timeline'):''}</article>`;
@@ -34032,7 +34670,7 @@ window.mailaiCases=(()=>{
         if(optionalHtml)content+=`<section class="case-group case-group-optional"><div class="case-group-head"><h4>${esc(t('optionalGroup'))} · ${optionalCount}</h4><small>${esc(t('optionalHint'))}</small></div>${optionalHtml}</section>`;
       }
       box.innerHTML=`<header><strong>${esc(t('center'))}</strong>${btn('refresh')}</header>
-        <nav>${Object.entries(counts).map(([k,v])=>`<button type="button" data-case="tab" data-key="${k}" aria-pressed="${!card&&section===k}">${esc(t(k))} ${v}</button>`).join('')}</nav>
+        <nav>${Object.entries(counts).map(([k,v])=>`<button type="button" data-case="tab" data-key="${k}" aria-pressed="${!card&&section===k}">${esc(t(k))}${v?' '+v:''}</button>`).join('')}</nav>
         ${receipt?`<div class="case-receipt" role="status">✓ ${esc(t(receipt.state==='dismiss'?'dismissed':receipt.state==='done'?'executed':receipt.state))} ${receipt.state==='done'?esc(t(receipt.kind))+' · ':''}${esc(receipt.title||'')}${drafts(receipt.drafts||[])}</div>`:''}
         <div class="case-content">${content||`<p>${esc(t(section==='queue'?'none':'empty'))}</p>`}</div>
         <small>${esc(t('prompt'))}</small><small>${esc(t('scope'))}</small><div role="status" class="case-note"></div>`;
@@ -34072,6 +34710,7 @@ window.mailaiCases=(()=>{
     if(inPanel){
       panelFocus=()=>{
         if(!current())return false;
+        if(host.parentElement?.matches('details.task-choices'))host.parentElement.open=true;
         section='queue';card=null;pendingFocus=true;
         void load();
         return true;
@@ -34572,6 +35211,11 @@ window.mailaiDesk=(()=>{
   const button=(k,id='',label=k)=>`<button type="button" data-desk="${k}" data-num="${id}">${esc(t(label))}</button>`;
   const mood=k=>window.mailaiFollow?.mood(k);
   const mail=m=>`<button type="button" data-desk="mail" data-num="${m.id}">${esc(m.subject)}</button>`;
+  function dayOverview(data) {
+    const waiting=data.items.filter(r=>!r.closed);
+    return {waiting,stats:{due:data.tasks.length,reply:data.replies.length,
+      wait:waiting.length+data.follows.length,meet:data.meetings.length}};
+  }
   function mount(host,owner,opt={}){
     const box=document.createElement('section');box.className='desk';
     if(opt.id)host.append(box);else host.prepend(box);
@@ -34583,8 +35227,7 @@ window.mailaiDesk=(()=>{
     const matter=r=>`<article><strong>${esc(r.title)}</strong><small>${esc(r.deadline.replace('T',' '))} · ${r.done.length}/${r.people.length}</small>
       ${button('prepare',r.id)}${r.members.some(m=>!m.done&&['waiting','missing'].includes(m.state))?button('nudge',r.id):''}${r.proof?button('close',r.id):''}</article>`;
     function dashboard(){
-      const waiting=data.items.filter(r=>!r.closed);
-      const stats={due:data.tasks.length,reply:data.replies.length,wait:waiting.length+data.follows.length,meet:data.meetings.length};
+      const {waiting,stats}=dayOverview(data);
       const rows={
         due:data.tasks.map(r=>`<article>${esc(r.title)}<small>${esc(r.deadline||r.remind_at)}</small>${button('todo')}</article>`),
         reply:data.replies.map(r=>`<article>${mail(r)}<small>${esc(r.addr)} · ${esc(r.quote)}</small>${button('check',r.id)}${button('follow',r.id)}</article>`),
@@ -34714,37 +35357,89 @@ window.mailaiDesk=(()=>{
     box.textContent=t('working');
     load().catch(err=>{if(current())box.textContent=mailaiSystemMessage(err.message);});
   }
-  const dailySeen=new Set();
+  // A visit with no items must not consume the rest of the day.
+  const dailyRequests=new WeakMap();
+  const dismissed=new Set();
+  const welcome=()=>document.body.classList.contains('assistant-visible') &&
+    document.querySelector('#assistant-messages .assistant-welcome:not(.assistant-conversation-guide)');
+  function dailyMuted(key) {
+    try {return dismissed.has(key)||localStorage.getItem('mailai.desk.'+key);}
+    catch {return dismissed.has(key);}
+  }
   async function daily(){
-    const owner=activeMailAccount()?.id,host=document.querySelector('#assistant-messages .assistant-welcome');
-    if(!owner||!host||!document.body.classList.contains('assistant-visible'))return;
-    const day=new Date().toLocaleDateString('sv-SE'),key=owner+'/'+day;
-    if(dailySeen.has(key)||localStorage.getItem('mailai.desk.'+owner+'.'+day))return;
-    dailySeen.add(key);
+    const owner=activeMailAccount()?.id,host=welcome();
+    if(!owner||!host||dailyRequests.get(host)===owner)return;
+    const key=owner+'.'+new Date().toLocaleDateString('sv-SE');
+    const previous=host.querySelector('.desk-hint');
+    if(dailyMuted(key)||window.mailaiReading?.allowed?.('daily')===false){previous?.remove();return;}
+    if(window.mailaiReading?.busy?.())return;
+    if(previous?.matches(':focus-within') || host.querySelector('.organize-hint:not(.desk-hint)'))return;
+    dailyRequests.set(host,owner);
     try{
       const data=await api(url,{accountId:owner});
-      if(owner!==activeMailAccount()?.id||!host.isConnected){dailySeen.delete(key);return;}
-      if(!data.tasks.length&&!data.replies.length&&!data.meetings.length&&!data.items.some(r=>!r.closed))return;
-      const hint=document.createElement('div');
+      if(owner!==activeMailAccount()?.id||host!==welcome()||dailyMuted(key)||previous?.matches(':focus-within'))return;
+      const {stats}=dayOverview(data);
+      const parts=Object.entries(stats).filter(([,n])=>n).map(([k,n])=>`${t(k)} · ${n}`);
+      if(!parts.length){previous?.remove();return;}
+      const hint=document.createElement('details');
       hint.className='organize-hint desk-hint';
-      const parts=[];
-      if(data.tasks.length)parts.push(`${t('due')} · ${data.tasks.length}`);
-      if(data.replies.length)parts.push(`${t('reply')} · ${data.replies.length}`);
-      const summaryText=parts.length?parts.join('　'):`${t('due')} · ${data.tasks.length}　${t('reply')} · ${data.replies.length}`;
-      hint.innerHTML=`<strong>${esc(summaryText)}</strong><div class="assistant-action-buttons">${button('dashboard')}${button('later')}</div>`;
+      const now=new Date();
+      const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
+      const current=now.getHours()*60+now.getMinutes();
+      const next=data.meetings.filter(r=>r.start_at.slice(0,10)===data.today)
+        .map(r=>r.start_at.slice(11,16)).sort().find(time=>minutes(time)>=current);
+      const upcoming=next ? `<p>${esc(t('nextMeeting'))} ${esc(next)}</p>` : '';
+      const follow=data.follows.find(f=>f.email_id&&f.deadline&&f.deadline.slice(0,10)<=data.today)
+        || data.follows.find(f=>f.email_id);
+      const overdue=data.tasks.some(task=>task.deadline && (task.deadline.slice(0,10)<data.today ||
+        (task.deadline.slice(0,10)===data.today && minutes(task.deadline.slice(11,16))<current && task.deadline.length>=16)));
+      const shortcut=next && minutes(next)-current<=30?button('calendar'):overdue?button('todo'):
+        follow?.deadline && follow.deadline.slice(0,10)<=data.today?button('openFollow'):
+        stats.reply?button('openReply'):stats.due?button('todo'):next?button('calendar'):follow?button('openFollow'):'';
+      const signature=JSON.stringify([key,parts,upcoming,shortcut,follow?.email_id,data.replies[0]?.id]);
+      if(previous?.dataset.summary===signature)return;
+      hint.dataset.summary=signature;
+      hint.open=Boolean(previous?.open);
+      const reminders=parts.map(part=>`<span>${esc(part)}</span>`).join(' ');
+      hint.innerHTML=`<summary>
+        <svg class="desk-alert" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4.8 8.3a5.2 5.2 0 1 1 10.4 0c0 3.1 1.8 3.5 1.8 5 0 .8-.9 1.2-2 1.2H5c-1.1 0-2-.4-2-1.2 0-1.5 1.8-1.9 1.8-5Z M8.2 17a2.6 2.6 0 0 0 3.6 0"/>
+        </svg>
+        <strong>${reminders}</strong>
+        <svg class="desk-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6.25 4 3.5 4-3.5"/></svg>
+      </summary>${upcoming}<div class="assistant-action-buttons">${shortcut}${button('dashboard')}${button('later')}</div>`;
       hint.onclick=e=>{
         const k=e.target.closest('[data-desk]')?.dataset.desk;
         if(!k||activeMailAccount()?.id!==owner)return;
-        if(k==='later')localStorage.setItem('mailai.desk.'+owner+'.'+data.today,'1');
+        if(k==='later'){
+          dismissed.add(key);
+          try{localStorage.setItem('mailai.desk.'+key,'1');}catch{}
+        }
+        else if(k==='calendar')return window.openCalendarTimeline();
+        else if(k==='todo')return openTodoCenter();
+        else if(k==='openFollow'||k==='openReply') {
+          const id=k==='openFollow'?follow.email_id:data.replies[0].id;
+          return id<0?window.mailaiRevealSentMessage(-id,owner):goToAssistantEmail(id);
+        }
         else document.querySelector('[data-secretary-view=briefing]').click();
         hint.remove();
       };
-      if(window.mailaiReading&&!window.mailaiReading.hint('daily',hint)){dailySeen.delete(key);return;}
+      if((previous && !previous.isConnected)||window.mailaiReading?.busy?.())return;
+      if(previous)previous.remove();
+      if(window.mailaiReading&&!window.mailaiReading.hint('daily',hint))return;
+      const actions=hint.querySelector('.assistant-action-buttons');
+      const timing=document.createElement('div');
+      timing.className='desk-reminder-options';
+      actions.querySelector('[data-desk=later]').classList.add('assistant-hint-quiet');
+      timing.append(...actions.querySelectorAll('.assistant-hint-quiet'));
+      actions.append(timing);
       const portrait=host.querySelector('.assistant-welcome-portrait');
       if(portrait)portrait.after(hint);
       else host.prepend(hint);
-    }catch(_){dailySeen.delete(key);}
+    }catch(_){ /* A failed refresh leaves the old summary available. */ }
+    finally{if(dailyRequests.get(host)===owner)dailyRequests.delete(host);}
   }
+  window.mailaiEnergy?.register('desk-summary',daily,120000,()=>Boolean(welcome())&&!document.querySelector('dialog[open]'));
   return {mount,daily};
 })();
 
@@ -35264,7 +35959,7 @@ function saveContactExport(accountId,kind,active,notify) {
   const query = () => ({...projectedQuery(),status:currentFilter.status || '',folder:currentServerFolder || '',days:currentFilter.days || 9999,
     verdict:currentFilter.verdict || '',category:currentFilter.category || '',priority:currentFilter.priority || '',
     domain:currentFilter.domain || '',unread:Boolean(currentFilter.unread),attachments:Boolean(currentFilter.attachments),
-    tags:[...(currentFilter.mailTags || [])].sort(),tag_mode:currentFilter.mailTagMode || 'any',sort:currentFilter.sort || 'date-desc',
+    tags:[...(currentFilter.mailTags || [])].sort(),tag_mode:currentFilter.mailTagMode || 'any',sort:currentFilter.sort==='subject-first'?'date-desc':currentFilter.sort || 'date-desc',
     workflow:specialMailbox?'all':workflow().workflow || 'all',unified:Boolean(unifiedMailbox),special:specialMailbox || '',conversations:Boolean(!specialMailbox && workflow().conversations)});
   const keyOf = q => JSON.stringify([owner(),q]);
   const rowKey = row => `${row._account_id || ''}:${row.id}`;
@@ -35319,6 +36014,10 @@ function saveContactExport(accountId,kind,active,notify) {
       ? {id:selectedEmailId,account:selectedEmailAccountId,owner:owner(),detail} : null;
   }
   function paint(entry,{silent=true,restore=false,fromStart=false}={}) {
+    // Read once before changing the sidebar or list. This layer owns scroll
+    // restoration for paged views, including the extra navigation buttons.
+    const list=document.getElementById('email-list');
+    const priorScroll=silent && !restore && !fromStart ? list.scrollTop : 0;
     clearListPending();
     painting=true;
     try {
@@ -35339,21 +36038,7 @@ function saveContactExport(accountId,kind,active,notify) {
         domain.innerHTML=`<option value="" data-i18n="ui.790b4b3e9a17">${esc(mailaiT('ui.790b4b3e9a17') || '不限域名')}</option>`+
           names.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');domain.value=chosen;
       }
-      applyFilters({silent,paged:true});
-      if(!entry.query.special){
-        renderCategoryNav([],entry.data.facets.categories);
-        window.mailaiRenderMailTags?.(rows,entry.data.facets.tags);
-        for(const risk of ['phishing','suspicious','clean','unreviewed']){
-          const node=document.getElementById('count-'+risk);if(node)node.textContent=entry.data.facets.risk[risk] || 0;
-        }
-        updateListTitle(entry.data.total);
-      }else{
-        const unit=entry.query.special==='drafts'?(mailaiT('list.countDraft') || ' 封草稿'):(mailaiT('list.countMail') || ' 封');
-        document.getElementById('list-count').textContent=entry.data.total+unit;
-        if(entry.query.assistant_query)renderMailSearchStatus(entry.data.total);
-      }
-      const list=document.getElementById('email-list');
-      const priorScroll=!restore && silent ? (list?.scrollTop || 0) : 0;
+      applyFilters({silent,page:entry.data});
       list.querySelectorAll('[data-mail-page]').forEach(node=>node.remove());
       const indices=[...entry.pages.keys()].sort((a,b)=>a-b),first=indices[0],last=indices.at(-1);
       function button(text,action,atStart=false){
@@ -35376,7 +36061,7 @@ function saveContactExport(accountId,kind,active,notify) {
         const nav=mailboxNavigationRevision;
         list.scrollTop=targetScroll;
         if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(current===entry && live(entry.key,nav))list.scrollTop=targetScroll;});
-      }else if(silent && list && list.scrollTop!==priorScroll){
+      }else if(priorScroll){
         list.scrollTop=priorScroll;
       }
     } finally {painting=false;}
@@ -35451,9 +36136,7 @@ function saveContactExport(accountId,kind,active,notify) {
       }
       await entry.pending;
       if(!live(key,nav))return null;
-      const scroll=old && !fromStart?document.getElementById('email-list').scrollTop:0;
       paint(entry,{silent:Boolean(old) || silent,fromStart});
-      if(old && !fromStart)document.getElementById('email-list').scrollTop=scroll;
       finishMailboxTransition(nav);
       // These catalogues have their own failure and stale-response handling.
       void window.mailaiRefreshTags?.(entry.owner).then(()=>{
@@ -36183,7 +36866,8 @@ let unifiedReaderRevision = 0;
 async function selectUnifiedEmail(id, accountId) {
   const matches = item => Number(item.id) === Number(id) && item._account_id === accountId;
   const retained = retainedUnreadReading()?.row;
-  const row = allEmails.find(matches) || (retained && matches(retained) ? retained : null);
+  const row = (currentFilter.search && searchResults?.find(matches)) || allEmails.find(matches) ||
+    (retained && matches(retained) ? retained : null);
   if (!row) return;
   const navigation = mailboxNavigationRevision;
   const revision = ++unifiedReaderRevision;
@@ -36193,7 +36877,7 @@ async function selectUnifiedEmail(id, accountId) {
   syncSelectedEmailVisual(id, intent);
   const activation = mailboxActivationQueue.then(async () => {
     if (isCurrent() && pendingUnifiedRead === intent && accountId !== activeMailAccount()?.id) {
-      await activateMailAccount(accountId, {keepMailbox:true, quiet:true});
+      await activateMailAccount(accountId, {keepMailbox:true, quiet:true, isCurrent:()=>isCurrent() && pendingUnifiedRead === intent});
     }
   });
   mailboxActivationQueue = activation.catch(() => {});
@@ -36202,7 +36886,10 @@ async function selectUnifiedEmail(id, accountId) {
     if (isCurrent() && pendingUnifiedRead === intent) {
       pendingUnifiedRead = null;
       syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
-      toast(mailaiText('无法打开该账号的邮件：') + mailaiSystemMessage(err.message), 'error');
+      taskNotice(mailaiText('未能切换邮箱') + ' · ' + mailaiSystemMessage(err.message), mailaiText('重试'), async () => {
+        hideTaskNotice(document.getElementById('workspace-notice'));
+        if (isCurrent()) await selectUnifiedEmail(id, accountId);
+      }, 10000);
     }
     return;
   }
@@ -36979,13 +37666,18 @@ function openAssistantForEmail(row) {
   const scopeKey = JSON.stringify([activeMailAccount()?.id, 'selected', ids, false]);
   // An explicit mail entry starts a new context; reopening the same one keeps
   // its conversation. Invalidate any pending history restore before opening.
-  if (assistantScopeKey !== scopeKey) resetAssistantConversation({focus:false});
+  const changed=assistantScopeKey!==scopeKey;
+  if (changed) {
+    window.mailaiDrafts?.park();
+    resetAssistantConversation({focus:false});
+  }
   assistantHistoryLoaded = true;
   assistantPinnedScope = ids;
   assistantScopeKey = scopeKey;
   document.getElementById('assistant-scope').value = 'selected';
   updateAssistantScopeControl();
   window.assistantMail?.bind(row,true);
+  if(changed)window.mailaiDrafts?.forMail(ids[0]);
   window.showSecretaryChat?.();
   openAssistant();
 }
@@ -37112,14 +37804,28 @@ function addReadingActions() {
   };
 }
 
+function assistantFilteredMailIds(){
+  const owner=activeMailAccount()?.id;
+  return [...document.querySelectorAll('#email-list .email-item')]
+    .filter(node=>!node.dataset.accountId||node.dataset.accountId===owner)
+    .map(node=>assistantReadingEmailId(node.dataset.id)).filter(Boolean);
+}
+
 function updateAssistantScopeControl() {
   const mode = document.getElementById('assistant-scope').value;
   const selectedEmailId = assistantReadingEmailId();
   const ids = assistantPinnedScope || (mode === 'selected' && selectedEmailId ? [selectedEmailId] : null);
   const scopeLabel = () => {
     let label = mode === 'filtered' ? mailaiText('当前列表 · 本邮箱') : mode === 'selected' ? mailaiText('正在阅读的邮件') : mailaiText('当前邮箱');
+    const account=activeMailAccount();
+    if(account?.id && account.user && mode!=='selected'){
+      const name=account.user.split('@')[0];
+      const duplicate=_systemConfig.accounts.some(a=>a.id!==account.id&&a.user?.split('@')[0]===name);
+      const key=mode==='filtered'?'questionDraft.filtered':'questionDraft.account';
+      label=(mailaiT(key)||MAILAI_UI_COPY[key][0]).replace('{name}',()=>duplicate?account.user:name);
+    }
     if (ids?.length === 1) {
-      const row = selectedEmailDetail?.id === ids[0] ? selectedEmailDetail : allEmails.find(item => {
+      const row = selectedEmailDetail?.id === ids[0] && (typeof selectedEmailAccountId==='undefined'||!selectedEmailAccountId||selectedEmailAccountId===account?.id) ? selectedEmailDetail : allEmails.find(item => {
         const owner = item._account_id || item.account_id;
         return item.id === ids[0] && (!owner || owner === activeMailAccount()?.id);
       });
@@ -37226,7 +37932,9 @@ function updateAssistantPlacement() {
     !automatic || chatHome ? width : undefined, chatHome);
   const rail = innerWidth > 1024 && layout.classList?.contains('sidebar-compact');
   const railOverlay = automatic && !chat && rail && width < railMinimum && !visiting;
-  const home = chatHome || (automatic && !chat && !rail && !reading && width > 1024);
+  // At the compact CSS breakpoint the empty reader has no box to dock into,
+  // even when a smaller font makes the zoom-adjusted width exceed 1024.
+  const home = chatHome || (automatic && !chat && !rail && !reading && innerWidth > 1024 && width > 1024);
   const docked = automatic && !chat && (rail ? width >= railMinimum : reading && width >= 1600);
   const split = automatic && !chat && (!rail || (visiting && width < railMinimum)) && reading && width >= 1024 && width < 1600;
   const compact = chat ? !chatHome : automatic && !rail && reading && width < 1024;
@@ -37259,6 +37967,7 @@ function updateAssistantPlacement() {
   displayButton.title = displayLabel;
   displayButton.setAttribute('aria-label', displayLabel);
   window.mailaiAssistantDivider?.update();
+  if (modeChanged) window.mailaiFitReadingActions?.();
   // Wait for the dock to apply its width before restoring scroll anchors.
   if ((modeChanged && readingNode) || messages) requestAnimationFrame(() => {
     if (modeChanged && readingNode && document.getElementById('reading-content').firstElementChild === readingNode)
@@ -37280,10 +37989,13 @@ function initializeAssistantPolish() {
   const scope = document.getElementById('assistant-scope');
   scope.onchange = () => {
     const selectedEmailId = assistantReadingEmailId();
+    const skill=window.mailaiSkillPicker?.draft();
     assistantPinnedScope = scope.value === 'selected' && selectedEmailId ? [selectedEmailId] : null;
     assistantScopeKey = '';
     resetAssistantConversation();
+    if(skill)window.mailaiSkillPicker.restoreDraft(skill);
     if (scope.value==='selected'&&selectedEmailDetail) window.assistantMail?.bind(selectedEmailDetail,true);
+    window.mailaiDrafts?.scopeChosen();
     updateAssistantScopeControl();
   };
   document.querySelectorAll('[data-assistant-scope]').forEach(button => button.onclick = () => {
@@ -37338,11 +38050,18 @@ function initializeAssistantPolish() {
     document.querySelectorAll('.account-menu[open], .assistant-menu[open], .assistant-scope-picker[open]').forEach(menu => { menu.open = false; menu.querySelector('summary').focus(); });
   });
   const layout = document.querySelector('.layout');
-  const observer = new MutationObserver(updateAssistantPlacement);
+  const reader = document.getElementById('reading-content');
+  const observer = new MutationObserver(records => {
+    // The reader only changes docking while the assistant is open. Keep
+    // body/layout changes (including panel close and rail changes) immediate.
+    if (!document.body.classList.contains('assistant-visible') &&
+        records.every(record => record.target === reader)) return;
+    updateAssistantPlacement();
+  });
   observer.observe(document.body, {attributes:true,attributeFilter:['class']});
   observer.observe(layout, {attributes:true,attributeFilter:['class']});
-  observer.observe(document.getElementById('reading-content'), {attributes:true,attributeFilter:['class']});
-  new MutationObserver(updateAssistantScopeControl).observe(document.getElementById('reading-content'), {childList:true});
+  observer.observe(reader, {attributes:true,attributeFilter:['class']});
+  new MutationObserver(updateAssistantScopeControl).observe(reader, {childList:true});
   let placementFrame=0;
   const schedulePlacement=()=>{
     if (layout.classList.contains('pane-resize-preview')) return;
@@ -38000,6 +38719,29 @@ function resolveUnreadReadingRow(list) {
   return reading.row;
 }
 
+// Plain searches have a complete result list. Never re-rank a partial server page.
+let mailboxSortBeforeSearch='date-desc';
+function syncSubjectSort() {
+  const select=document.getElementById('list-sort');
+  const supported=currentFilter.search && !specialMailbox && !mailSearchState.projection;
+  const option=select.querySelector('[value="subject-first"]');
+  if(supported && currentFilter.sort!=='subject-first')mailboxSortBeforeSearch=currentFilter.sort;
+  if(supported && !option){
+    const item=document.createElement('option');
+    item.value='subject-first';
+    mailaiBindUI(item,'textContent',()=>mailaiText('主题匹配优先'));
+    select.append(item);
+  }else if(!supported){
+    if(currentFilter.sort==='subject-first')currentFilter.sort=mailboxSortBeforeSearch;
+    if(option){option.remove();select.value=currentFilter.sort;}
+  }
+}
+
+function subjectMatch(row) {
+  return row.search_match?.field==='subject' ||
+    (row.subject||'').toLowerCase().includes(currentFilter.search.trim().toLowerCase());
+}
+
 function groupMailListRows(emails, retainedRead) {
   const grouped = window.mailaiProductivityList?.(emails) || emails;
   if (retainedRead && !grouped.some(row => row.id === retainedRead.id && row._account_id === retainedRead._account_id)) {
@@ -38011,6 +38753,7 @@ function groupMailListRows(emails, retainedRead) {
 function mailListSignature(emails) {
   return JSON.stringify({
     context:[currentI18nLanguage(), document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, [...selectedMailIds].sort((a,b)=>a-b)],
+    accounts:unifiedMailbox ? _systemConfig?.accounts?.map(account => account.user) : undefined,
     rows:emails.slice(0, mailRenderLimit).map(e => [
       e.id, e._account_id, e._account_user, e._kind, e.status, e.direction,
       e.is_favorite, e.is_starred, e.score, e.verdict, e.feedback, e.reviewed,
@@ -38227,9 +38970,104 @@ function mailTableHeader() {
   const keys = ['sender','recipient','subject','date'];
   const labels = {sender:mailaiText('发件人'),recipient:mailaiText('收件人'),subject:mailaiText('主题'),date:mailaiText('日期')};
   return `<div class="mail-table-header">${keys.map((key,index) => `<div class="mail-table-heading">
-    ${key === 'date' ? `<button type="button" data-table-date-sort title="${esc(mailaiText('切换日期排序'))}" aria-label="${esc(mailaiText('切换日期排序'))}"><span data-i18n="mailView.date">${esc(mailaiText('日期'))}</span><span aria-hidden="true">${currentFilter.sort === 'score-desc' ? '↕' : ascending ? '↑' : '↓'}</span></button>` : `<span data-i18n="mailView.${key}" title="${esc(labels[key])}">${esc(labels[key])}</span>`}
+    ${key === 'date' ? `<button type="button" data-table-date-sort title="${esc(mailaiText('切换日期排序'))}" aria-label="${esc(mailaiText('切换日期排序'))}"><span data-i18n="mailView.date">${esc(mailaiText('日期'))}</span><span aria-hidden="true">${['score-desc','subject-first'].includes(currentFilter.sort) ? '↕' : ascending ? '↑' : '↓'}</span></button>` : `<span data-i18n="mailView.${key}" title="${esc(labels[key])}">${esc(labels[key])}</span>`}
     ${index < 3 ? `<i class="mail-table-column-resizer" data-mail-column="${index}" tabindex="0" role="separator" aria-orientation="vertical" aria-label="${esc(mailaiText('调整列宽') + ' · ' + labels[key])}" title="${esc(mailaiText('拖动调整列宽，双击恢复默认；也可使用左右方向键'))}"></i>` : ''}
   </div>`).join('')}</div>`;
+}
+
+function renderSearchPreview(email) {
+  const match = currentFilter.search && email.search_match;
+  if (!match) return esc((String(email.summary ?? '').trim() || String(email.snippet ?? '').trim()).slice(0, 120));
+  const labels = {get subject() { return mailaiText('主题匹配'); },get from_addr() { return mailaiText('发件人匹配'); },get from_name() { return mailaiText('发件人匹配'); },get summary() { return mailaiText('摘要匹配'); },get snippet() { return mailaiText('内容匹配'); },get body_text() { return mailaiText('正文匹配'); },get category() { return mailaiText('分类匹配'); },get semantic() { return mailaiText('相关邮件'); }};
+  const text = String(match.text || '');
+  const terms = currentFilter.search.toLowerCase().split(/\s+/).filter(Boolean);
+  if (match.highlight) terms.push(String(match.highlight).toLowerCase());
+  // Escape each fragment before adding markup, including content from email HTML.
+  let output = '', position = 0;
+  const lower = text.toLowerCase();
+  while (position < text.length) {
+    const found = terms.map(term => ({term, index:lower.indexOf(term, position)})).filter(hit => hit.index >= 0).sort((a,b) => a.index-b.index || b.term.length-a.term.length)[0];
+    if (!found) { output += esc(text.slice(position)); break; }
+    output += esc(text.slice(position, found.index)) + '<mark>' + esc(text.slice(found.index, found.index + found.term.length)) + '</mark>';
+    position = found.index + found.term.length;
+  }
+  return `<span class="search-match-label">${labels[match.field] || mailaiText('内容匹配')}${match.pinyin ? mailaiText(' · 拼音') : ''}</span>${output}`;
+}
+
+function mailCardAccount(user) {
+  if (!unifiedMailbox || !user) return '';
+  const address = String(user).trim();
+  const name = address.split('@')[0];
+  const ambiguous = (_systemConfig?.accounts || []).some(({user: other}) =>
+    other && other.toLowerCase() !== address.toLowerCase() && other.split('@')[0].toLowerCase() === name.toLowerCase());
+  const label = esc(mailaiTemplate`所属邮箱 ${address}`);
+  return `<span class="mail-account-tag${ambiguous ? ' show-domain' : ''}" title="${label}" aria-label="${label}">${esc(ambiguous ? address : name || address)}</span>`;
+}
+
+function renderEmailItem(e, idx = 0) {
+  const risk = getRiskLabel(e.score, e.verdict, e);
+  const subject = String(e.subject ?? '').trim() || mailaiText('（无主题）');
+  const selected = selectedEmailId !== null && String(selectedEmailId) === String(e.id) && (!selectedEmailAccountId || e._account_id === selectedEmailAccountId) ? 'selected' : '';
+  const bulkSelected = selectedMailIds.has(Number(e.id)) ? 'bulk-selected' : '';
+  const hasAtt = e.attachments && e.attachments.length > 0;
+  const outgoing = e.direction === 'outgoing';
+  // “已读/未读”只描述收到的邮件。服务端有时会给已发送文件夹返回
+  // 未设置 Seen 的记录，不能据此把用户自己发出的邮件画成未读。
+  const unread = !e._kind && !outgoing && !e.is_read;
+  const counterpartyAddr = e.counterpart_addr || (outgoing ? e.to_addr || e.cc_addr || e.bcc_addr : e.from_addr) || '';
+  const counterparty = e.counterpart_name || (outgoing ? counterpartyAddr : e.from_name || counterpartyAddr) || (outgoing ? mailaiText('尚未填写收件人') : mailaiText('未知联系人'));
+  const directionBadge = outgoing
+    ? "<span class=\"mail-direction-label\"><span data-i18n=\"ui.c7378a8741ff\">发给</span></span>" : '';
+  const moreRecipients = outgoing && Number(e.counterpart_count || 0) > 1
+    ? `<span class="recipient-more"><span data-i18n="ui.97521ee87be0">等 ${Number(e.counterpart_count)} 人</span></span>` : '';
+  if (document.body.dataset.mailListView === 'table') return renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, outgoing});
+  const category = e.category ? mailCategoryLabel(e.category) : '';
+  const priority = e.priority ? mailPriorityLabel(e.priority) : '';
+  const important = mailPriorityKeys[e.priority] === 'prio.high';
+  const subjectHint = [subject, [category, priority].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+  const date=mailCardDate(e.date || e.created_at);
+  const sentBadgeClass = ['failed','unknown'].includes(e.status) ? 'high' : ['queued','sending'].includes(e.status) ? 'warn' : 'normal';
+  const sentBadgeLabel = e.status === 'queued'
+    ? (e.scheduled ? mailaiText('定时发送') : mailaiText('发送中'))
+    : ({get failed() { return mailaiText('失败'); },get unknown() { return mailaiText('待确认'); },get sending() { return mailaiText('发送中'); },get sent() { return mailaiText('已发送'); },get accepted() { return mailaiText('已接受'); }})[e.status] || mailaiText('待确认');
+  return `
+    <div class="email-item ${selected} ${bulkSelected} ${e.status} ${outgoing ? 'outgoing-mail' : ''} ${unread ? 'unread' : ''} risk-${risk.class}" data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''} style="animation-delay:${Math.min(idx, 12) * 0.035}s">
+      ${mailSenderAvatar(counterparty,counterpartyAddr)}
+      <div class="email-row-top">
+        <div class="email-sender">
+          ${unread ? "<span class=\"unread-marker\" title=\"未读邮件\" aria-label=\"未读\" data-i18n-title=\"ui.ef3356ba548c\" data-i18n-aria=\"ui.4d0680f9efae\"></span>" : ''}
+          ${directionBadge}
+          <span class="sender-name" title="${esc(counterpartyAddr || counterparty)}">${esc(counterparty)}</span>
+          ${moreRecipients}
+          ${mailCardAccount(e._account_user)}
+        </div>
+        <div class="email-meta">
+          ${important ? `<span class="mail-priority tag-priority-高">${esc(priority)}</span>` : ''}
+          <span class="mail-state-icons">${e.is_favorite ? `<span class="mail-state-bookmark" role="img" title="${esc(mailaiText('已收藏'))}" aria-label="${esc(mailaiText('已收藏'))}"><svg viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M3 1h10a1 1 0 0 1 1 1v15l-6-4-6 4V2a1 1 0 0 1 1-1Z"/></svg></span>` : ''}${e.is_starred ? `<span class="mail-state-star" role="img" title="${esc(mailaiText('已加星标'))}" aria-label="${esc(mailaiText('已加星标'))}">★</span>` : ''}</span>
+          ${e._kind === 'draft' ? "<span class=\"risk-badge normal\"><span data-i18n=\"ui.2a2fd29bd27a\">草稿</span></span>" : e._kind === 'sent' ? `<span class="risk-badge ${sentBadgeClass}">${sentBadgeLabel}</span>` : `<span class="risk-badge ${risk.class}">${risk.class === 'danger' ? '<i class="risk-alert-dot" aria-hidden="true">!</i>' : ''}${risk.text}${risk.class === 'muted' ? '' : ` ${e.score}`}</span>`}${e.pending_action ? `<span class="tag">${e.pending_action === 'trash_local' ? mailaiText('已在本地删除') : e.pending_error ? mailaiText('后台重试中') : e.pending_action === 'trash' ? mailaiText('待同步删除 · 可取消') : mailaiText('正在同步删除')}</span>` : ''}
+          ${hasAtt ? `<span class="mail-list-attachment tag-attachment" title="${esc(mailaiT('list.tagAttachment') || '附件')}" aria-label="${esc(mailaiT('list.tagAttachment') || '附件')}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4.5 4.5 0 0 1-6-6l7-7m-5 9 7-7"/></svg></span>` : ''}
+          <time class="email-date" ${date.iso?`datetime="${date.iso}"`:''} title="${esc(date.title)}">${esc(date.text)}</time>
+        </div>
+      </div>
+      <div class="email-subject" title="${esc(subjectHint)}">${esc(subject)}</div>
+      <div class="email-preview ${currentFilter.search && e.search_match ? 'search-match-preview' : ''}">${renderSearchPreview(e)}</div>
+      ${category || (priority && !important) ? `<div class="mail-card-classification">
+        ${category ? `<span class="mail-category">${esc(category)}</span>` : ''}
+        ${priority && !important ? `<span class="mail-priority">${esc(priority)}</span>` : ''}
+      </div>` : ''}
+      <div class="email-tags">
+        ${e._kind === 'sent' && e._outbox && e.status === 'queued' && e.outbox_token ? `<button type="button" class="tag sent-inline-undo" data-cancel-outbox="${esc(e.outbox_token)}"><span data-i18n="ui.dd8e7a3dcc88">${esc(mailaiText('撤销发送'))}</span></button>` : ''}
+        ${e._kind === 'sent' && e._outbox && e.status === 'queued' && e.scheduled && e.due_at ? `<span class="tag">${esc(fmtDate(e.due_at))}</span>` : ''}
+        ${e.is_local_archive && e.folder?.startsWith('LOCAL_IMPORT/') ? `<span class="tag mail-import-origin" title="本地归档 / ${esc(e.folder.slice('LOCAL_IMPORT/'.length))}" data-i18n-title="ui.5b919f20e24b"><span data-i18n="ui.d8b9213d566b">归档 / ${esc(e.folder.slice('LOCAL_IMPORT/'.length))}</span></span>` : ''}
+        ${typeof window !== 'undefined' ? window.mailaiProductivityTags?.(e) || '' : ''}
+        ${typeof window !== 'undefined' ? window.mailaiMailTagChips?.(e, 3) || '' : ''}
+        ${e.status === 'quarantine' ? "<span class=\"tag tag-danger\"><span data-i18n=\"ui.0603e9908fa2\">已隔离</span></span>" : ''}
+        ${e.status === 'spam' ? "<span class=\"tag tag-warn\"><span data-i18n=\"ui.73c996531fe0\">垃圾邮件</span></span>" : ''}
+        ${e.status === 'inbox' && needsRiskAttention(e) && e.recommended_status === 'quarantine' ? "<span class=\"tag tag-danger\"><span data-i18n=\"ui.87c999a1a97b\">待确认隔离</span></span>" : ''}
+        ${e.status === 'inbox' && needsRiskAttention(e) && e.recommended_status === 'spam' ? "<span class=\"tag tag-warn\"><span data-i18n=\"ui.720aa801f6a9\">待确认垃圾</span></span>" : ''}
+      </div>
+    </div>
+  `;
 }
 
 function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, outgoing}) {
@@ -38265,8 +39103,9 @@ function renderMailTableItem(e, {selected, bulkSelected, risk, unread, hasAtt, o
     data-id="${esc(String(e.id))}" data-account-id="${esc(e._account_id || '')}" data-read-state="${outgoing ? 'not-applicable' : unread ? 'unread' : 'read'}" tabindex="0" aria-selected="${bulkSelected ? 'true' : 'false'}"${selected ? ' aria-current="true"' : ''}>
     <span class="mail-table-sender" title="${esc(senderAddress && sender !== senderAddress ? `${sender} <${senderAddress}>` : sender)}">${esc(sender)}</span>
     <span class="mail-table-recipient" title="${esc(recipients)}"><span class="mail-table-recipient-full">${esc(recipients || '—')}</span><span class="mail-table-recipient-short" aria-hidden="true">${esc(recipientShort)}</span></span>
-    <span class="mail-table-subject" title="${esc([subject, chips, e.summary || e.snippet].filter(Boolean).join('\n'))}"><span>${esc(subject)}</span>${e._conversationCount > 1 ? `<small> ${Number(e._conversationCount)}</small>` : ''}${inlineUndo}</span>
+    <span class="mail-table-subject" title="${esc([subject, chips, e.summary || e.snippet].filter(Boolean).join('\n'))}"><span>${esc(subject)}</span>${e._conversationCount > 1 ? `<small> ${Number(e._conversationCount)}</small>` : ''}</span>
     <time class="mail-table-date" title="${esc(dateText)}"><span class="mail-table-date-full">${dateText}</span><span class="mail-table-date-short" aria-hidden="true">${esc(dateShort)}</span></time>
+    ${inlineUndo}
     ${currentFilter.search && e.search_match ? `<div class="mail-table-match">${renderSearchPreview(e)}</div>` : ''}
   </div>`;
 }
@@ -38939,7 +39778,8 @@ function mailCardDate(value, now = new Date()) {
 ;
 /* ---- assistant-history.js ---- */
 /* Restore account-bound conversations and their saved result cards. */
-async function loadAssistantConversation(id, targetMessage=null) {
+async function loadAssistantConversation(id, targetMessage=null, resuming=false) {
+  if(!resuming)window.mailaiDrafts?.park();
   window.mailaiSkillPicker?.dismiss(); assistantLastSkill=null; assistantLastTask=null;
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
   assistantSearchMode = false;
@@ -38966,6 +39806,7 @@ async function loadAssistantConversation(id, targetMessage=null) {
   (data.messages || []).forEach(message => {
     const element = appendAssistantMessage(message.role, message.content, message.sources || []);
     if (message.id) element.dataset.messageId=message.id;
+    if(message.role==='assistant')window.mailaiTaskLinks?.bind(element,'answer',message.id,owner);
     if (message.created_at) element.dataset.turnAt = message.created_at;
     if(message.id===targetMessage)target=element;
     if (message.tool_steps?.length) {
@@ -39028,11 +39869,12 @@ async function loadAssistantConversation(id, targetMessage=null) {
   assistantAlertContextIds = selected?[]:data.alert_email_ids || [];
   reconcileAssistantRiskAnalysis(data.pending_alert_ids);
   document.getElementById('assistant-history-panel').classList.add('hidden'); assistantHistoryLoaded = true;
+  if(!resuming)await window.mailaiDrafts?.forHistory(Number(id));
 }
 async function restoreLatestAssistantConversation() {
   const revision = assistantRevision;
   assistantHistoryLoaded = true;
-  try { const list = await api('/api/assistant/conversations?limit=1'); if (list.length && revision === assistantRevision) await loadAssistantConversation(list[0].id); }
+  try { const list = await api('/api/assistant/conversations?limit=1'); if (list.length && revision === assistantRevision && !window.mailaiDrafts?.hasInput()) await loadAssistantConversation(list[0].id); }
   catch (_) {}
 }
 let assistantHistoryItems = [];
@@ -39254,14 +40096,14 @@ function anchorComposerSurface(box,trigger,start=false){
   };
 }
 
-function placeMailaiPopup(panel,trigger,preferAbove=false,maxWidth=preferAbove?300:320){
+function placeMailaiPopup(panel,trigger,preferAbove=false,maxWidth=preferAbove?300:320,maxHeight=380){
   const a=trigger.getBoundingClientRect(),vp=window.visualViewport;
   const x=vp?.offsetLeft||0,y=vp?.offsetTop||0;
   const width=vp?.width||innerWidth,height=vp?.height||innerHeight;
   const z=panel.getBoundingClientRect().width/panel.offsetWidth||1;
   const up=a.top-y-14,down=y+height-a.bottom-14;
   panel.style.maxWidth=Math.min(maxWidth,Math.max(1,(width-16)/z))+'px';
-  panel.style.maxHeight=Math.min(380,Math.max(1,Math.max(up,down)/z))+'px';
+  panel.style.maxHeight=Math.min(maxHeight,Math.max(1,Math.max(up,down)/z))+'px';
   const h=panel.offsetHeight*z,w=panel.offsetWidth*z;
   const above=preferAbove?up>=h||up>down:down<h&&up>down;
   const start=preferAbove?a.left+(a.width-w)/2:a.left+w>x+width-8?a.right-w:a.left;
@@ -39374,8 +40216,9 @@ function openTurnOptions(row,trigger) {
   window.addEventListener('resize',close);
 }
 function turnSourceIds(message) {
-  const sources=message?.querySelector('.turn-sources')?.dataset.listReferences;
-  const inline=Array.from(message?.querySelectorAll('[data-email-id]')||[],n=>Number(n.dataset.emailId));
+  // Regeneration can keep a previous answer and its evidence in the same message.
+  const sources=message?.querySelector('.turn-sources:not(.turn-previous *)')?.dataset.listReferences;
+  const inline=Array.from(message?.querySelectorAll('[data-email-id]:not(.turn-previous *)')||[],n=>Number(n.dataset.emailId));
   return [...new Set([...(sources?JSON.parse(sources):[]),...inline].filter(n=>Number.isSafeInteger(n)&&n>0))];
 }
 
@@ -39411,16 +40254,16 @@ async function checkTurnSources(link,ids,accountId){
 // A reference belongs to one answer. Never look up the most recent search on click.
 function compactTurnSources(node, sources, account, scope='') {
   const bubble=node.querySelector('.assistant-bubble');
-  const answer=bubble?.querySelector('.assistant-answer');
+  const answer=bubble?.querySelector(':scope > .assistant-answer');
   if(!answer)return;
-  const fold=bubble.querySelector('details.assistant-sources');
+  const fold=bubble.querySelector('details.assistant-sources:not(.turn-previous *)');
   const ids=assistantSourceItems(sources || [...(fold?.querySelectorAll('[data-email-id]')||[])].map(n=>({id:n.dataset.emailId}))).map(s=>Number(s.id));
   if(!ids.length)return;
-  const old=bubble.querySelector('.turn-sources');
+  const old=bubble.querySelector('.turn-sources:not(.turn-previous *)');
   const link=old || document.createElement('button');
   link.type='button';link.className='turn-sources';
   link.dataset.sourceAccount=account || fold?.querySelector('[data-source-account]')?.dataset.sourceAccount || '';
-  if(!old)answer.after(link);
+  if(!old)(fold||answer).after(link);
   const key=JSON.stringify([link.dataset.sourceAccount,ids]);
   if(link._key!==key){
     link._key=key;
@@ -39442,6 +40285,9 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
   if (!node || !node.classList.contains('bot')) return;
   const bubble = node.querySelector('.assistant-bubble');
   if (!bubble) return;
+  // A streamed turn can change its question or scope before the final answer arrives.
+  if(node._watchTurn?.pending)
+    node._watchTurn={account:node._watchTurn.account,question:assistantLastQuestion,ids:assistantLastScope?.slice(0,101)};
   const clean = String(rawText || '').trim();
   node.dataset.rawAnswer = clean;
   bubble.querySelector('.assistant-followup-bar')?.remove();
@@ -39460,7 +40306,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
   const executing=!!bubble.querySelector('.assistant-action-card,.tool-launch,[data-approval=pending],.assistant-harness-card,[data-approve]');
   const search=!!bubble.querySelector('.assistant-search-result');
   if(!search && (executing || bubble.querySelector('.assistant-harness-steps') ||
-      bubble.querySelectorAll('details.assistant-sources [data-email-id]').length>1))compactTurnSources(node);
+      bubble.querySelectorAll('details.assistant-sources:not(.turn-previous *) [data-email-id]').length>1))compactTurnSources(node);
   if(search || executing || /仅分析|只看|只需总结|不要建议|无需操作|no suggestions/i.test(question))followups=[];
   if(question){
     followups=followups.filter(({prompt})=>{
@@ -39479,24 +40325,25 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     bubble.appendChild(bar);
   }
   const canSave = clean.length >= 120||!!node.dataset.parentMid;
+  const saveLabel = node.dataset.parentMid ? 'runs.saveVersion' : bubble.querySelector('table') ? 'runs.saveAnswer' : 'harnessUx.saveOutcome';
   const trackable=!executing && (search || bubble.querySelector('.turn-sources,.assistant-sources,.assistant-source-link,.assistant-harness-steps') ||
     /查找|跟进|追踪|定期|每天|每周|监控|monitor|weekly|daily|search/i.test(question));
   const footer = document.createElement('div');
   footer.className = 'assistant-turn-footer';
   footer.innerHTML = `
-    <button type="button" class="assistant-turn-btn" data-turn-copy title="${esc(mailaiText('复制全文'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5"/></svg><span>${esc(mailaiText('复制'))}</span></button>
-    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span>${esc(runCopy('saveAnswer'))}</span></button>` : ''}
+    <button type="button" class="assistant-turn-btn" data-turn-copy data-i18n-title="harnessUx.copyFull" title="${esc(mailaiText('复制全文'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5"/></svg><span data-i18n="harnessUx.copyFull">${esc(mailaiText('复制全文'))}</span></button>
+    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save data-i18n-title="harnessUx.saveToOutcomesTitle" title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span data-i18n="${saveLabel}">${esc(mailaiT(saveLabel)||MAILAI_UI_COPY[saveLabel][0])}</span></button>` : ''}
     ${trackable ? `<button type="button" class="assistant-turn-btn" data-turn-task title="${esc(mailaiText('将本次查证设为持续任务'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.5V10l2.4 1.6"/></svg><span>${esc(mailaiText('设为持续任务'))}</span></button>` : ''}
-    <button type="button" class="assistant-turn-btn" data-turn-retry title="${esc(mailaiText('重新生成'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 5 13.5"/><path d="M4.5 3.8v3.7h3.7"/></svg><span>${esc(mailaiText('重新生成'))}</span></button>
+    <button type="button" class="assistant-turn-btn" data-turn-retry data-i18n-title="harnessUx.regenerate" title="${esc(mailaiText('重新生成'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 5 13.5"/><path d="M4.5 3.8v3.7h3.7"/></svg><span data-i18n="harnessUx.regenerate">${esc(mailaiText('重新生成'))}</span></button>
   `;
   const more=document.createElement('button');
   more.type='button';more.className='assistant-turn-btn turn-options';
   more.title=runCopy('more');more.setAttribute('aria-label',more.title);
+  more.dataset.i18nTitle=more.dataset.i18nAria='runs.more';
   more.setAttribute('aria-haspopup','dialog');more.setAttribute('aria-expanded','false');
   more.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h.1M10 10h.1M16 10h.1" stroke-width="3"/></svg>';
   more.onclick=()=>openTurnOptions(node,more);
   footer.append(more);
-  if(node.dataset.parentMid)footer.querySelector('[data-turn-save] span').textContent=runCopy('saveVersion');
   bubble.appendChild(footer);
   window.mailaiReading?.decorate(node);
 }
@@ -39530,10 +40377,13 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       try {
         await navigator.clipboard.writeText(raw.trim());
         const span = turnCopy.querySelector('span');
-        const prev = span?.textContent || '';
+        clearTimeout(turnCopy._copiedTimer);
         turnCopy.classList.add('is-done');
-        if (span) span.textContent = mailaiText('已复制 ✓');
-        setTimeout(() => { turnCopy.classList.remove('is-done'); if (span) span.textContent = prev; }, 1600);
+        if (span) {span.dataset.i18n='harnessUx.copiedTick';applyI18n(span);}
+        turnCopy._copiedTimer=setTimeout(() => {
+          turnCopy.classList.remove('is-done');
+          if(span){span.dataset.i18n='harnessUx.copyFull';applyI18n(span);}
+        }, 1600);
       } catch (_) { toast(mailaiText('复制失败'), 'error'); }
       return;
     }
@@ -39542,6 +40392,12 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       const msg = turnSave.closest('.assistant-message.bot');
       const accountId=activeMailAccount()?.id;
       if(!accountId)return;
+      if(msg?._watchTurn?.account && msg._watchTurn.account!==accountId)
+        return toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
+      if(turnSave.dataset.savedMid){
+        window.showSecretaryOutcomes({savedMid:turnSave.dataset.savedMid,accountId:turnSave.dataset.savedAccount});
+        return;
+      }
       const raw = msg?.dataset.rawAnswer || '';
       if (!raw || turnSave.disabled) return;
       turnSave.disabled = true;
@@ -39553,11 +40409,16 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
         const parent=msg.dataset.parentMid;
         const saved=await api('/api/assistant/tasks/outcomes/save-table',{accountId,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,markdown:raw,ids,parent_mid:parent?Number(parent):undefined})});
         if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
-        if(saved.mid)msg.dataset.savedMid=saved.mid;
+        if(saved.mid){
+          turnSave.dataset.savedMid=msg.dataset.savedMid=saved.mid;
+          turnSave.dataset.savedAccount=accountId;
+          turnSave.disabled=false;
+          mailaiBindUI(turnSave,'title',()=>mailaiText('查看成果'));
+        }
         const span = turnSave.querySelector('span');
         turnAction(turnSave,'applied',mailaiText('已存入成果 ✓'));
         turnSave.classList.add('is-done');
-        if (span) span.textContent = mailaiText('已存入成果 ✓');
+        if (span) {span.dataset.i18n=saved.mid?'harnessUx.savedOutcomeView':'harnessUx.savedOutcomeTick';applyI18n(span);}
         toast(mailaiText('已保存到成果中心'), 'success');
       } catch (err) {
         if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
@@ -39569,11 +40430,11 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     }
     const turnTask = event.target.closest('[data-turn-task]');
     if (turnTask) {
-      let prev = turnTask.closest('.assistant-message.bot')?.previousElementSibling;
+      const msg=turnTask.closest('.assistant-message.bot');
+      let prev = msg?.previousElementSibling;
       while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
-      const q = (prev?.querySelector('.assistant-bubble')?.textContent || assistantLastQuestion || '').trim();
-      const keyword = q.slice(0, 60);
-      window.mailaiWatches?.open('new', keyword ? {keyword} : {});
+      const question=msg._watchTurn?.question || prev?.querySelector('.assistant-bubble')?.textContent || '';
+      window.mailaiAgentHandoff.openTurn(msg,question.trim(),turnSourceIds(msg),window.mailaiAssistantSearch.forTurn(msg));
       return;
     }
     const turnRetry = event.target.closest('[data-turn-retry]');
@@ -39842,7 +40703,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
         pulse.hidden = true;
       }
     }
-    const hud = wrap.querySelector('[data-context-hud]');
+    const hud = wrap.querySelector('.assistant-welcome:not(.assistant-conversation-guide) [data-context-hud]');
     if (hud) {
       const pills = [];
       pills.push(`<span class="assistant-hud-pill is-static">${esc(mailCount > 0 ? mailaiText('当前邮箱 {0} 封').replace('{0}', mailCount) : mailaiText('当前邮箱'))}</span>`);
@@ -40706,7 +41567,15 @@ function startSearchInAssistant() {
     if(follow && !evidence && meta.presentation!=='summary')queueMicrotask(focusLatest);
   }
   function restore(node,meta,sources){const previous=latest;remember(node,meta,sources);if(previous&&previous!==latest)render(previous);}
-  function begin(node,mode){pendingDelivery?.cancel();node._listViewKey=viewKey();failedNode=null;document.querySelectorAll('[data-search-loop-retry]').forEach(button=>button.remove());if(mode)node.dataset.searchPending='true';idle();}
+  function forTurn(node){
+    const id=node.dataset.searchRunId;
+    return messages.get(id)===node?runs.get(id):null;
+  }
+  function begin(node,mode){
+    // Capture the turn before later questions can replace the active search or selection.
+    node._watchTurn={account:owner(),pending:true};
+    pendingDelivery?.cancel();node._listViewKey=viewKey();failedNode=null;document.querySelectorAll('[data-search-loop-retry]').forEach(button=>button.remove());if(mode)node.dataset.searchPending='true';idle();
+  }
   function failed(node){failedNode=node;node.querySelector('.assistant-bubble').insertAdjacentHTML('beforeend',`<button type="button" class="assistant-search-inline-retry" data-search-loop-retry>${esc(t('retry'))}</button>`);}
   function refine(run,action,value='',label=''){
     if(!current(run)||assistantController||opening)return;
@@ -40993,7 +41862,7 @@ function startSearchInAssistant() {
     };
   }
 
-  window.mailaiAssistantSearch={chooseScope,reset,base,begin,idle,complete,restore,failed,clearReader,clearFilterFeedback,focusLatest,restoreList,completeReferences};
+  window.mailaiAssistantSearch={chooseScope,reset,base,begin,idle,complete,restore,failed,clearReader,clearFilterFeedback,focusLatest,restoreList,completeReferences,forTurn};
 })();
 
 
@@ -41309,7 +42178,7 @@ document.getElementById('assistant-panel')?.addEventListener('click', async even
   const saveOutcomeBtn = event.target.closest('[data-table-save-outcome]');
   if (saveOutcomeBtn) {
     if (saveOutcomeBtn.dataset.saved === '1') {
-      window.showSecretaryOutcomes?.();
+      window.showSecretaryOutcomes?.({savedMid:saveOutcomeBtn.dataset.savedMid,accountId:saveOutcomeBtn.dataset.savedAccount});
       return;
     }
     const card = saveOutcomeBtn.closest('.assistant-table-card');
@@ -41320,18 +42189,22 @@ document.getElementById('assistant-panel')?.addEventListener('click', async even
     const heading = card?.previousElementSibling?.matches('h1,h2,h3,h4,p') ? card.previousElementSibling.textContent.trim().slice(0, 60) : '';
     const title = (heading || mailaiText('小邮汇总表')).slice(0,80);
     const msg = card?.closest('.assistant-message');
+    if(msg?._watchTurn?.account && msg._watchTurn.account!==accountId)
+      return toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
     const ids = turnSourceIds(msg);
     saveOutcomeBtn.disabled = true;
     turnAction(saveOutcomeBtn,'executing');
     saveOutcomeBtn.textContent = mailaiText('正在保存…');
     try {
-      await api('/api/assistant/tasks/outcomes/save-table', {
+      const saved=await api('/api/assistant/tasks/outcomes/save-table', {
         accountId, method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({title, headers:data.headers, rows:data.rows, ids}),
       });
       if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
       turnAction(saveOutcomeBtn,'applied',mailaiText('已存入成果 ✓'));
       saveOutcomeBtn.dataset.saved = '1';
+      if(saved.mid)saveOutcomeBtn.dataset.savedMid=saved.mid;
+      saveOutcomeBtn.dataset.savedAccount=accountId;
       saveOutcomeBtn.textContent = mailaiText('已存入成果 · 查看 →');
       toast(mailaiText('已保存到「成果」页，可随时检索、固定或对比'), 'success');
     } catch (err) {
@@ -41868,49 +42741,59 @@ window.mailaiReading=(()=>{
       head.className='assistant-reply-sheet-head';
       const title=document.createElement('span');
       title.className='assistant-reply-sheet-title';
-      title.textContent=labelText;
-      const recipient=selectedEmailDetail?.from_name||selectedEmailDetail?.from_addr||'';
+      if(!labelText)title.dataset.i18n='harnessUx.replyDraft';
+      title.textContent=labelText||mailaiText('回复草稿');
+      // Keep the displayed recipient and reply headers together if another email opens.
+      const account=owner(),selected=selectedEmailDetail;
+      const contextId=window.assistantMail?.id();
+      const ids=turnSourceIds(body.closest('.assistant-message'));
+      const matches=selected&&(!selectedEmailAccountId||selectedEmailAccountId===account)
+        &&(contextId?contextId===Number(selected.id):!ids.length||ids.includes(Number(selected.id)));
+      const recipient=matches&&(selected.from_name||selected.from_addr);
+      const reply=matches?{
+        to_addr:selected.reply_to||selected.from_addr||'',
+        subject:subjectOverride||(/^(?:re|回复)\s*[:：]/i.test(selected.subject||'')?(selected.subject||''):`Re: ${selected.subject||''}`),
+        in_reply_to:selected.message_id||'',
+        references:[selected.references,selected.message_id].filter(Boolean).join(' '),
+        mode:'reply',
+        reply_to_email_id:selected.id,
+      }:null;
       const meta=document.createElement('small');
       meta.className='assistant-reply-sheet-meta';
-      meta.textContent=subjectOverride||((recipient?mailaiText('致 ')+recipient:mailaiText('可直接采用')));
+      if(subjectOverride)meta.textContent=subjectOverride;
+      else mailaiBindUI(meta,'textContent',()=>recipient?mailaiText('致 ')+recipient:mailaiText('可直接采用'));
       head.append(title,meta);
       const bodyWrap=document.createElement('div');
       bodyWrap.className='assistant-reply-sheet-body';
       const actions=document.createElement('footer');
       actions.className='assistant-reply-sheet-actions';
-      const fillBtn=button(mailaiText('填入回复'),()=>{
-        if(typeof openCompose!=='function')return;
-        const mail=selectedEmailDetail;
+      const fillBtn=button(mailaiText('填入回复草稿'),()=>{
+        if(typeof openCompose!=='function'||account!==owner())return;
         const htmlText=esc(draftText).replace(/\r?\n/g,'<br>');
-        if(mail&&(!selectedEmailAccountId||selectedEmailAccountId===owner())){
-          openCompose({
-            account_id:owner()||'',
-            to_addr:mail.reply_to||mail.from_addr||'',
-            subject:subjectOverride||(/^(?:re|回复)\s*[:：]/i.test(mail.subject||'')?(mail.subject||''):`Re: ${mail.subject||''}`),
-            message_html:htmlText,
-            assistant_review:true,
-            in_reply_to:mail.message_id||'',
-            references:[mail.references,mail.message_id].filter(Boolean).join(' '),
-            mode:'reply',
-            reply_to_email_id:mail.id,
-          });
-        }else{
-          openCompose({account_id:owner()||'',subject:subjectOverride||'',message_html:htmlText,assistant_review:true,mode:'compose'});
-        }
+        openCompose({account_id:account||'',message_html:htmlText,assistant_review:true,
+          ...(reply||{subject:subjectOverride||'',mode:'compose'})});
         window.mailaiMotion?.settleComposeDraft?.();
       });
       fillBtn.className='assistant-reply-sheet-primary';
+      fillBtn.dataset.i18n='answer.fillReplyDraft';
       fillBtn.dataset.draftOpenCompose='1';
+      let copiedTimer;
       const copyBtn=button(mailaiText('复制正文'),async()=>{
         try{
           await navigator.clipboard.writeText(draftText);
-          const original=copyBtn.textContent;
-          copyBtn.textContent=mailaiText('已复制');
+          clearTimeout(copiedTimer);
+          copyBtn.dataset.i18n='runs.copied';
+          applyI18n(copyBtn);
           copyBtn.dataset.copied='1';
-          setTimeout(()=>{if(copyBtn.isConnected){copyBtn.textContent=original;delete copyBtn.dataset.copied;}},1500);
+          copiedTimer=setTimeout(()=>{
+            delete copyBtn.dataset.copied;
+            copyBtn.dataset.i18n='harnessUx.copyBody';
+            applyI18n(copyBtn);
+          },1500);
         }catch{toast(mailaiText('复制失败'),'warn');}
       });
       copyBtn.className='assistant-reply-sheet-secondary';
+      copyBtn.dataset.i18n='harnessUx.copyBody';
       copyBtn.dataset.draftCopy='1';
       actions.append(fillBtn,copyBtn);
       anchor.before(sheet);
@@ -41951,14 +42834,18 @@ window.mailaiReading=(()=>{
         cursor=cursor.nextElementSibling;
       }
       if(contentNodes.length>=2){
-        buildSheet(subjectPara,true,mailaiText('回复草稿'),subText,contentNodes);
+        buildSheet(subjectPara,true,'',subText,contentNodes);
       }
     }
   }
   function decorate(row){
-    const body=row.querySelector('.assistant-answer');
+    const body=row.querySelector('.assistant-bubble > .assistant-answer');
     if(!body)return;
     decorateReplyDrafts(body);
+    // Evidence belongs to the preceding analysis, outside the text of the reply.
+    const draft=body.querySelector(':scope > .assistant-reply-sheet');
+    const sources=row.querySelector('.assistant-bubble > :is(.assistant-sources,.turn-sources)');
+    if(draft?.previousElementSibling&&sources)draft.before(sources);
     row.querySelector('.read-tools')?.remove();
     const bar=row.querySelector('.assistant-followup-bar');
     if(bar){
@@ -41970,8 +42857,8 @@ window.mailaiReading=(()=>{
       }
       if(!allowed('followup')||row.querySelector('.assistant-action-card,.tool-launch,[data-approval=pending]'))bar.remove();
     }
-    const blocks=Array.from(body.children);
-    if(blocks.length<3||body.textContent.length<420)return;
+    const blocks=Array.from(body.children).filter(el=>!el.matches('.assistant-sources,.turn-sources'));
+    if(blocks.length<3||blocks.reduce((size,el)=>size+el.textContent.length,0)<420)return;
     const sections=[];
     for(const el of blocks){
       if(!sections.length||el.matches('h2,h3,h4,.assistant-callout')||sections.at(-1).size>850)
@@ -42046,7 +42933,7 @@ window.mailaiReading=(()=>{
     el.append(block);
   }
   function hint(kind,el){
-    if(!allowed(kind)||busy()||host.querySelector('.assistant-welcome .organize-hint'))return false;
+    if(!allowed(kind)||busy()||host.querySelector('.assistant-conversation-guide,.assistant-welcome .organize-hint'))return false;
     if(el.querySelector('[data-org="later"]')&&el.querySelector('[data-org="mute"]')){
       el.addEventListener('click',e=>{
         const mode=e.target.closest('[data-org]')?.dataset.org;
@@ -42142,7 +43029,7 @@ window.mailaiReading=(()=>{
   function extraContext(root,ids,locked,close){
     preferences(root);
     notes(root,assistantConversationId,locked);
-    const links=[...host.querySelectorAll('.assistant-answer [data-email-id]')].reverse();
+    const links=[...host.querySelectorAll('.assistant-answer .assistant-source-link[data-email-id]')].reverse();
     const known=new Set(ids);
     const list=document.createElement('details');list.className='read-options';
     const label=document.createElement('summary');label.textContent=t('found');list.append(label);
@@ -42159,10 +43046,28 @@ window.mailaiReading=(()=>{
     if(locked)return;
     function pin(scope){
       if(assistantController||window.mailaiRuns.busy())return;
+      const next=[...new Set(scope)];
+      const mail=window.assistantMail?.snapshot();
+      // Multi-message requests cannot express per-file exclusions. Never broaden
+      // a user's selection silently, or hide a manually attached file.
+      const conflict=window.assistantAttachments?.snapshot().length
+        ?mailaiText('已绑定附件，请先移除附件再添加邮件。')
+        :next.length>1&&mail?.excluded.length?mailaiText('多封邮件无法沿用单封附件选择。请先核对附件或清空引用。'):'';
+      if(conflict){
+        const note=root.querySelector('[data-scope-conflict]')||document.createElement('p');
+        note.dataset.scopeConflict='';
+        note.setAttribute('role','status');
+        note.textContent=conflict;
+        root.append(note);
+        note.scrollIntoView({block:'nearest'});
+        return;
+      }
       close();
-      assistantPinnedScope=[...new Set(scope)];
+      assistantPinnedScope=next;
+      if(mail&&next.length>1)window.assistantMail.clear();
       document.getElementById('assistant-scope').value='selected';
       updateAssistantScopeControl();
+      input.focus({preventScroll:true});
     }
     const nav=document.createElement('nav');
     const current=selectedEmailDetail?.id&&(!selectedEmailAccountId||selectedEmailAccountId===owner())?Number(selectedEmailDetail.id):null;
@@ -42197,17 +43102,43 @@ window.mailaiReading=(()=>{
   const panel=document.getElementById('assistant-panel');
   const head=panel.querySelector('.assistant-head'),tools=head.querySelector('.assistant-head-actions');
   const space=document.getElementById('companion-growth-launch');
-  const more=document.createElement('button'),menu=document.createElement('div');
+  const more=document.createElement('button'),menu=document.getElementById('assistant-overflow-list');
+  const actions=menu.querySelector('.assistant-menu-actions');
   const commands=[space,...['history','layout','float'].map(id=>document.getElementById('assistant-'+id))];
-  more.type='button';more.id='assistant-overflow';more.textContent='···';
-  menu.id='assistant-overflow-list';menu.hidden=true;
+  more.type='button';more.id='assistant-overflow';
+  more.innerHTML=`<svg viewBox="0 0 20 20" aria-hidden="true">
+    <circle class="hover-icon-part" cx="5" cy="10" r="1.5"/>
+    <circle class="hover-icon-part" cx="10" cy="10" r="1.5"/>
+    <circle class="hover-icon-part" cx="15" cy="10" r="1.5"/>
+  </svg>`;
   more.setAttribute('aria-controls',menu.id);more.setAttribute('aria-expanded','false');
   tools.insertBefore(more,document.getElementById('assistant-close'));
-  head.append(menu);
+  menu.addEventListener('click',event=>{
+    if(!menu.hidden&&event.target.closest('[data-secretary-view]'))close(true);
+  });
+  document.getElementById('assistant-recovery').onclick=()=>{
+    close(true);
+    window.mailaiRuns.openList();
+  };
+  let leaving;
   function close(focus=false){
+    leaving=null;
     if(menu.showPopover&&menu.matches(':popover-open'))menu.hidePopover();
-    menu.hidden=true;more.setAttribute('aria-expanded','false');
+    menu.hidden=true;menu.inert=false;more.setAttribute('aria-expanded','false');
     if(focus)more.focus({preventScroll:true});
+  }
+  // WebKit removes the popover from the top layer immediately on hidePopover().
+  // Disable interaction now, then hide after the fade. Commands still close synchronously.
+  function dismiss(focus=false){
+    if(menu.hidden||menu.inert)return;
+    more.setAttribute('aria-expanded','false');
+    if(focus)more.focus({preventScroll:true});
+    menu.inert=true;
+    const fade=menu.getAnimations().find(a=>a.transitionProperty==='opacity');
+    if(!fade)return close();
+    leaving=fade;
+    const finish=()=>{if(leaving===fade)close();};
+    fade.finished.then(finish,finish);
   }
   const switcher=document.getElementById('assistant-layout');
   const picker=document.getElementById('assistant-layout-menu');
@@ -42270,38 +43201,39 @@ window.mailaiReading=(()=>{
     if(head.dataset.fit!==mode){close();closePicker();head.dataset.fit=mode;}
     const wideHead=width>=(english?830:750);
     panel.classList.toggle('is-wide-head',wideHead);
-    const tabs=panel.querySelector('.secretary-tabs');
-    tabs.classList.toggle('tight-tabs',!wideHead&&tabs.clientWidth<(english?355:275));
   }
   more.onclick=()=>{
-    if(!menu.hidden)return close();
-    menu.replaceChildren();
+    if(menu.inert)close();
+    if(!menu.hidden)return dismiss();
+    closePicker();
+    actions.replaceChildren();
     for(const source of commands){
       if(source.offsetWidth||source.disabled)continue;
       const b=document.createElement('button');
       b.type='button';b.dataset.command=source.id;b.textContent=source.title||source.getAttribute('aria-label')||source.textContent;
       b.onclick=()=>{close(true);source.click();};
       b.prepend(mailaiMenuIcon(source===space?'context':'',source===space?null:source.querySelector('svg')));
-      menu.append(b);
+      actions.append(b);
     }
-    if(!menu.childElementCount)return;
     menu.hidden=false;
     if(menu.showPopover){
-      menu.popover='manual';menu.showPopover();placeMailaiPopup(menu,more);
+      menu.popover='manual';menu.showPopover();placeMailaiPopup(menu,more,false,285,560);
     }
-    more.setAttribute('aria-expanded','true');menu.firstElementChild?.focus();
+    more.setAttribute('aria-expanded','true');menu.scrollTop=0;menu.querySelector('button').focus({preventScroll:true});
   };
   document.addEventListener('pointerdown',event=>{
-    if(!menu.hidden&&!menu.contains(event.target)&&!more.contains(event.target))close();
+    if(!menu.contains(event.target)&&!more.contains(event.target))dismiss();
   },true);
-  head.addEventListener('focusout',e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget)&&e.relatedTarget!==more)close();});
+  head.addEventListener('focusout',e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget)&&e.relatedTarget!==more)dismiss();});
   head.addEventListener('keydown',e=>{
-    if(menu.hidden)return;
-    if(e.key==='Escape'){e.stopPropagation();close(true);}
-    if(['ArrowUp','ArrowDown'].includes(e.key)){
+    if(menu.hidden||menu.inert)return;
+    if(e.key==='Escape'){e.stopPropagation();dismiss(true);}
+    if(['ArrowUp','ArrowDown','Home','End'].includes(e.key)){
       e.preventDefault();
-      const buttons=[...menu.children],index=buttons.indexOf(document.activeElement);
-      buttons[(index+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length]?.focus();
+      const buttons=[...menu.querySelectorAll('button')].filter(b=>!b.disabled&&b.offsetWidth);
+      const index=buttons.indexOf(document.activeElement);
+      const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:index+(e.key==='ArrowUp'?-1:1);
+      buttons[(next+buttons.length)%buttons.length]?.focus();
     }
   });
   let layoutFrame=0;
@@ -42310,7 +43242,8 @@ window.mailaiReading=(()=>{
     layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;layout();});
   }
   const observer=new ResizeObserver(scheduleLayout);
-  observer.observe(head);observer.observe(panel.querySelector('.secretary-tabs'));
+  observer.observe(head);
+  window.addEventListener('resize',()=>close());
   document.addEventListener('mailai:language-changed',()=>{close();closePicker();layout();});
   function cancelFlights(){
     for(const node of document.querySelectorAll('.assistant-flying-mail,.organize-flight,.run-flight,.case-flight,.follow-flight')){
@@ -42424,7 +43357,10 @@ window.mailaiSourceVisit=(()=>{
       let target=area;
       const links=[...root.querySelectorAll('.reading-attachments [data-preview-attachment]')];
       const file=Number.isInteger(options.index)?links.find(a=>new URL(a.href).pathname.endsWith('/attachments/'+options.index)):null;
-      if(file)target=file.closest('.attachment-row')||file;
+      if(file){
+        root.querySelector('.reading-attachment-toggle')?.setAttribute('aria-expanded','true');
+        target=file.closest('.attachment-row')||file;
+      }
       else if(options.trigger?.matches('.assistant-source-link')&&window.mailaiReview?.highlightSource){
         return window.mailaiReview.highlightSource(root,options.trigger,()=>ticket===serial&&owner()===v.owner&&selectedEmailId===id);
       }
@@ -42515,7 +43451,7 @@ window.mailaiSourceVisit=(()=>{
       const link=[...root.querySelectorAll('.reading-attachments [data-preview-attachment]')].find(a=>{
         try{return new URL(a.href).pathname.endsWith('/attachments/'+idx);}catch{return false;}
       });
-      const row=link?.closest('.attachment-row');
+      const row=link && (root.querySelector('.reading-attachment-toggle:not([hidden])[aria-expanded="false"]') || link.closest('.attachment-row'));
       if(row){row.classList.add('mailai-evidence-spotlight');spotlightNodes=[row];}
       return;
     }
@@ -42576,12 +43512,26 @@ window.mailaiRuns = (() => {
   context.type='button';context.className='run-context';context.setAttribute('aria-haspopup','dialog');
   context.append(mailaiMenuIcon('context'));
   panel.querySelector('.assistant-context-row').append(context);
+  const toolsLabel = document.createElement('span');
+  toolsLabel.className='mail-tools-label';
+  context.append(toolsLabel);
+  function setMailTools(enabled){
+    if(enabled && context.parentElement!==input.form)document.getElementById('assistant-send').before(context);
+    if(!enabled && context.parentElement===input.form)document.getElementById('assistant-scope').after(context);
+    const label=t('tools');
+    context.title=label;
+    context.setAttribute('aria-label',label);
+    // WebKit drops a pending click if a refresh replaces the pressed text node.
+    if(toolsLabel.textContent!==label)toolsLabel.textContent=label;
+  }
   const dialog = document.createElement('dialog');
   dialog.className='tool-sheet run-sheet';
   dialog.addEventListener('close',()=>{if(!dialog.open)dialog.remove();});
-  const local = () => [...records.values()].filter(j=>j.owner===owner()).reverse();
+  const local = () => [...records.values()].filter(j=>j.owner===owner()).reverse()
+    .sort((a,b)=>Number(!!a.restored)-Number(!!b.restored));
+  const recordKey = id => owner()+'/'+id;
   const live = j => j.state==='running';
-  const labelOf = j => t(live(j)&&j.held?'held':j.state);
+  const labelOf = j => t(live(j)&&j.held?'held':j.state==='executing'?'running':j.state);
   function summary(){
     const jobs=local(), active=jobs.filter(live);
     return {running:active.filter(j=>!j.held).length,held:active.filter(j=>j.held).length,
@@ -42599,7 +43549,7 @@ window.mailaiRuns = (() => {
   }
   function status(cid) {
     const job = local().find(j=>j.cid===cid);
-    return job && (live(job)||job.unread||job.queue.length||job.state==='review') ? labelOf(job) : '';
+    return job && (live(job)||job.unread||job.queue.length||['executing','review'].includes(job.state)) ? labelOf(job) : '';
   }
   function render() {
     if(lastOwner!==owner()){
@@ -42620,7 +43570,7 @@ window.mailaiRuns = (() => {
     }
     panel.classList.toggle('run-held',!!job?.held);
     panel.classList.toggle('run-editable',!!job?.editable&&live(job));
-    context.title=t('context');context.setAttribute('aria-label',t('context'));
+    setMailTools(context.parentElement===input.form);
     bar.hidden=!parts.length;
     bar.innerHTML=parts.length?`<button type="button" data-run="list" aria-haspopup="dialog"><i></i>${esc(parts.join(' · '))}  ›</button>`+
       (job?.editable&&live(job)?button(job.held?'unhold':'pause',job.id):'')+
@@ -42646,7 +43596,12 @@ window.mailaiRuns = (() => {
       stopAnchor=null;
     };
   }
-  dialog.addEventListener('close',()=>{if(!dialog.open)stopAnchor?.();});
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
+    stopAnchor?.();
+    if(mode==='context'&&document.activeElement===document.body&&context.getClientRects().length)
+      context.focus({preventScroll:true});
+  });
   function open(kind){
     stopAnchor?.();
     if(!dialog.open)window.mailaiSheet?.close();
@@ -42665,6 +43620,18 @@ window.mailaiRuns = (() => {
     return job.stage;
   }
   let interrupted=[];
+  const needsReview = point => point.manual || point.missing || point.changed;
+  const pointNote = point => t(point.changed?'sourceChanged':needsReview(point)?'reselect':'resumeNote');
+  const stepTitle = item => currentI18nLanguage().startsWith('en')&&item.title_en||item.title;
+  const filesOf = refs => (refs||[]).map(({email_id,index,digest})=>({email_id,index,digest}));
+  const mailOf = data => data?{email_id:data.email_id,pinned:!!data.pinned,excluded:[...(data.excluded||[])].sort((a,b)=>a-b)}:null;
+  const hasDraft = () => input.value.trim() || window.assistantImages?.busy() ||
+    window.assistantImages?.snapshot().length || window.assistantAttachments?.snapshot().length;
+  function openList(){
+    openAssistant();
+    open('list');
+    void restore();
+  }
   async function checkpoints(){
     const accountId=owner();if(!accountId)return;
     try{
@@ -42681,9 +43648,9 @@ window.mailaiRuns = (() => {
         '<small>'+esc(p.scope)+' · '+esc(fmtDate(new Date(p.updated*1000).toISOString()))+'</small>'+
         (p.progress?'<small>'+esc(stageLabel({progress:p.progress}))+'</small>':'')+
         (p.partial?'<details><summary>'+esc(t('partialAnswer'))+'</summary><p>'+esc(p.partial)+'</p></details>':'')+
-        details.map(i=>'<p>'+esc((i.status==='done'?'✓ ':i.status==='error'?'! ':'○ ')+i.title+(i.detail?' · '+i.detail:''))+'</p>').join('')+
-        '<small>'+esc(t(p.manual||p.missing?'reselect':'resumeNote'))+'</small><nav>'+
-        button('prepare',String(p.mid))+button('viewPoint',String(p.mid))+button('endPoint',String(p.mid))+'</nav></section>';
+        details.map(i=>'<p>'+esc((i.status==='done'?'✓ ':i.status==='error'?'! ':'○ ')+stepTitle(i)+(i.detail?' · '+i.detail:''))+'</p>').join('')+
+        '<small>'+esc(pointNote(p))+'</small><nav>'+
+        (needsReview(p)?'':button('prepare',String(p.mid)))+button('viewPoint',String(p.mid))+button('endPoint',String(p.mid))+'</nav></section>';
     }).join('');
   }
   async function recoverPoint(key,mid){
@@ -42695,31 +43662,57 @@ window.mailaiRuns = (() => {
       if(owner()===accountId)await checkpoints();
       return;
     }
-    if(key==='prepare'&&input.value.trim())return toast(t('draftBusy'),'warn');
+    return recover(mid,accountId,key==='viewPoint',p);
+  }
+  async function recover(mid,accountId=owner(),viewOnly=false,original=null){
+    if(!accountId||owner()!==accountId)return;
+    const revision=assistantRevision;
+    if(hasDraft()||assistantController)return toast(t('draftBusy'),'warn');
     const latest=await api('/api/assistant/checkpoints',{accountId});
-    const point=latest.find(r=>r.mid===p.mid);
-    if(!point||owner()!==accountId||!dialog.open||blocked(p.cid))return;
-    dialog.close();window.showSecretaryChat();
-    await loadAssistantConversation(p.cid);
-    if(owner()!==accountId||assistantConversationId!==p.cid||key==='viewPoint')return;
-    const done=point.steps.filter(i=>i.status==='done').map(i=>[i.title,i.detail].filter(Boolean).join(' '));
-    const remaining=point.plan.filter(i=>i.status!=='done').map(i=>i.title);
-    if(!point.manual&&!point.missing&&point.email_ids?.length){
+    if(owner()!==accountId||revision!==assistantRevision||(original&&(!dialog.open||mode!=='list')))return;
+    const point=latest.find(r=>r.mid===Number(mid));
+    if(!point||original&&(point.cid!==original.cid||point.run_id!==original.run_id)){
+      void checkpoints();return toast(t('sourceChanged'),'warn');
+    }
+    if(hasDraft()||assistantController||blocked(point.cid))return toast(t('draftBusy'),'warn');
+    dialog.close();openAssistant();window.showSecretaryChat?.();
+    const loading=loadAssistantConversation(point.cid,point.mid),requestRevision=assistantRevision;
+    await loading;
+    if(owner()!==accountId||requestRevision!==assistantRevision||assistantConversationId!==point.cid||blocked(point.cid))return;
+    if(needsReview(point))return toast(pointNote(point),'warn');
+    if(viewOnly)return;
+    if(hasDraft()||assistantController)return toast(t('draftBusy'),'warn');
+    const mail=window.assistantMail?.snapshot();
+    if(assistantSearchMode||assistantReportScope||JSON.stringify(mailOf(mail))!==JSON.stringify(mailOf(point.mail))||
+       mail?.excluded.length && (point.email_ids?.length!==1||point.email_ids[0]!==mail.email_id))
+      return toast(t('sourceChanged'),'warn');
+    const done=point.steps.filter(i=>i.status==='done').map(stepTitle);
+    const remaining=point.plan.filter(i=>i.status!=='done').map(stepTitle);
+    if(point.email_ids?.length){
       assistantPinnedScope=point.email_ids;
       document.getElementById('assistant-scope').value='selected';
       assistantScopeKey=JSON.stringify([accountId,'selected',assistantPinnedScope,false]);
       updateAssistantScopeControl();
     }
-    input.value=[t('resumeQuestion'),point.question,done.length?t('checked')+' '+done.join(' · '):'',
-      remaining.length?t('remaining')+' '+remaining.join(' · '):''].filter(Boolean).join('\n').slice(0,12000);
+    // Never turn source snippets, partial model output or tool arguments into a user instruction.
+    const draft=[t('resumeQuestion'),point.question,done.length?t('checked')+' '+done.join(' · '):'',
+      remaining.length?t('remaining')+' '+remaining.join(' · '):''].filter(Boolean).join('\n');
+    input.value=draft.length<=12000?draft:point.question;
     resizeAssistantInput();input.focus();input.setSelectionRange(0,0);
-    toast(t(point.manual||point.missing?'reselect':'resumeNote'),'warn');
+    toast(pointNote(point),'warn');
   }
-  const rank=j=>live(j)?0:j.state==='review'||j.queue.length||j.state==='failed'?1:2;
+  const rank=j=>live(j)||j.state==='executing'?0:j.state==='review'||j.queue.length||j.state==='failed'?1:2;
   function drawList(){
+    const active=document.activeElement;
+    const focused=dialog.querySelector('.tool-body')?.contains(active);
+    const focusKey=el=>[el.closest('[data-checkpoint]')?.dataset.checkpoint,
+      el.closest('[data-job]')?.dataset.job,el.closest('[data-qid]')?.dataset.qid,
+      el.closest('[data-step]')?.dataset.step,el.dataset.run,el.tagName].join('/');
+    const key=focused&&focusKey(active);
     const ids=new Set();
     const expanded=new Set([...dialog.querySelectorAll('[data-job] details[open]')].map(d=>d.closest('[data-job]').dataset.job));
     const jobs=local().sort((a,b)=>rank(a)-rank(b)).filter(j=>{
+      if(!live(j)&&!j.queue.length&&interrupted.some(point=>point.run_id===j.id))return false;
       if(j.cid&&ids.has(j.cid)&&j.state!=='review'&&!j.unread&&!j.queue.length&&!live(j))return false;
       if(j.cid)ids.add(j.cid);
       return true;
@@ -42734,6 +43727,10 @@ window.mailaiRuns = (() => {
       ${j.queue.map(q=>`<div data-qid="${q.id}"><textarea maxlength="12000" rows="1" aria-label="${esc(t('queued'))}">${esc(q.text)}</textarea><nav>${button('up',j.id)}${button('remove',j.id)}</nav></div>`).join('')}
     </section>`).join('')||`<p>${esc(t('empty'))}</p>`;
     for(const d of dialog.querySelectorAll('[data-job] .step-results'))if(expanded.has(d.closest('[data-job]').dataset.job))d.open=true;
+    if(focused){
+      const next=[...dialog.querySelectorAll('.tool-body button, .tool-body summary')].find(el=>focusKey(el)===key);
+      (next||dialog.querySelector('[data-run=close]')).focus({preventScroll:true});
+    }
   }
   function drawContext(){
     const job=here(), mail=window.assistantMail?.snapshot(), refs=window.assistantAttachments?.snapshot()||[];
@@ -42750,7 +43747,7 @@ window.mailaiRuns = (() => {
       ${refs.map((file,i)=>`<div class="run-ref">${esc(file.name)} ${!locked?button('removeFile',String(i)):''}</div>`).join('')}
       ${other?'<small>'+esc(t('different'))+'</small>'+(!locked?button('switchMail'):''):''}
       ${!locked && !document.getElementById('assistant-work-context-pill')?.hidden?button('work'):''}
-      <nav>${button('scope')}${button('list')}</nav></section>`;
+      <nav>${button('skills')}${button('scope')}${button('list')}</nav></section>`;
     window.mailaiReading.extraContext(dialog.querySelector('.tool-body section'),ids,locked,()=>dialog.close());
   }
   function detach() {
@@ -42760,7 +43757,9 @@ window.mailaiRuns = (() => {
     assistantController=null;
     render();
   }
-  function fresh(){
+  function fresh({park=false}={}){
+    // Internal view resets may intentionally keep a prepared checkpoint.
+    if(park)window.mailaiDrafts?.park();
     resetAssistantConversation();
     assistantPinnedScope=null;assistantScopeKey='';
     document.getElementById('assistant-scope').value='account';
@@ -42802,7 +43801,7 @@ window.mailaiRuns = (() => {
       state:'running',cid:payload.conversation_id,queue:previous?.queue||[],detached:!!previous,fromQueue:!!previous,answer:'',stage:'',unread:false};
     if(previous){motion(bar,messages);previous.queue=[];delete previous.payload;delete previous.answer;delete previous.controller;seen(previous);}
     interrupted=interrupted.filter(r=>r.cid!==job.cid);
-    records.set(id,job);controllers.set(controller,job);
+    records.set(account+'/'+id,job);controllers.set(controller,job);
     controller.signal.addEventListener('abort',()=>{
       if(!live(job))return;
       api('/api/assistant/runs/'+id+'/stop',{accountId:account,method:'POST'}).catch(()=>{});
@@ -42815,6 +43814,10 @@ window.mailaiRuns = (() => {
     const job=controllers.get(controller);
     if(!job)return;
     if(event.type==='meta'){job.cid=event.conversation_id;if(job.owner===owner())saveQueue(job.owner);}
+    if(event.type==='mail-context'){
+      job.payload.mail_context=mailOf(event.context);
+      if(job.owner===owner())saveQueue(job.owner);
+    }
     if(event.type==='holding')return;
     if(event.type==='controllable'){job.editable=true;if(job.owner===owner())render();}
     if(event.type==='plan'){job.plan=event.plan;}
@@ -42833,8 +43836,8 @@ window.mailaiRuns = (() => {
     }
     if(event.type==='action'){job.review=true;job.action=event.action;}
     if(event.type==='artifact'&&(event.artifact.proposal_id||['script_approval','ui_preference'].includes(event.artifact.kind)))job.review=true;
-    if(event.type==='error')job.error=event.message;
-    if(event.type==='done'){job.done=true;job.messageId=event.message_id;}
+    if(event.type==='error'){job.error=event.message;job.messageId=event.message_id;}
+    if(event.type==='done'){job.done=!event.failed;job.messageId=event.message_id;}
     if(job.detached && job.owner===owner() && job.cid===assistantConversationId){
       const el=messages.querySelector('.run-live');
       if(el)el.textContent=job.answer||job.stage||t('running');
@@ -42884,7 +43887,7 @@ window.mailaiRuns = (() => {
     }
     delete job.controller;
     if(!job.queue.length){delete job.payload;delete job.answer;}
-    for(const item of local().slice(25))if(!live(item)&&!item.queue.length&&!item.unread)records.delete(item.id);
+    for(const item of local().slice(25))if(!live(item)&&!item.queue.length&&!item.unread)records.delete(recordKey(item.id));
   }
   function view(job){
     if(!job?.cid||owner()!==job.owner)return;
@@ -42895,18 +43898,24 @@ window.mailaiRuns = (() => {
   }
   function resolved(node,state){
     const bubble=node.closest('.assistant-bubble');
-    const job=records.get(bubble?.dataset.runId);
+    const job=records.get(recordKey(bubble?.dataset.runId));
     if(job && job.owner===owner() && ['applied','cancelled'].includes(state)){
       job.resolved=true;job.state=state==='applied'?'done':'cancelled';
       try{sessionStorage.setItem(stamp(job)+'.resolved',job.state);}catch{}
       render();
     }
+    if(job&&['applied','cancelled','partial','failed'].includes(state))void restore();
   }
   function enqueue(text){
     const job=here();
     if(!job)return false;
     if(!text.trim())return true;
     if(!job.payload||job.queue.length>=20||text.trim().length>12000){toast(t('limit'),'warn');return true;}
+    // A queued text turn cannot carry an image upload or change its predecessor's materials.
+    if(job.payload.images?.length||window.assistantImages?.busy()||window.assistantImages?.snapshot().length||
+       JSON.stringify(filesOf(job.payload.attachments))!==JSON.stringify(filesOf(window.assistantAttachments?.snapshot()))){
+      toast(t('reselect'),'warn');return true;
+    }
     motion(input,bar);job.queue.push({id:uid(),text:text.trim()});
     input.value='';resizeAssistantInput();render();
     return true;
@@ -42919,8 +43928,23 @@ window.mailaiRuns = (() => {
       job.loading=true;
       const head=job.queue[0].text;
       try{
-        const data=await api('/api/assistant/conversations/'+job.cid,{accountId:job.owner});
+        const [data,points]=await Promise.all([
+          api('/api/assistant/conversations/'+job.cid,{accountId:job.owner}),
+          api('/api/assistant/checkpoints',{accountId:job.owner})
+        ]);
         if(owner()!==job.owner||live(job)||job.queue[0]?.text!==head)return;
+        const point=points.find(item=>item.cid===job.cid);
+        const mail=mailOf(job.payload.mail_context);
+        // Older conversations can omit the default whole-message context. An explicit
+        // exclusion or pin must still be present and identical before we continue.
+        const compareMail=data.mail_context||mail?.pinned||mail?.excluded.length;
+        if(point&&(point.run_id!==job.id||needsReview(point))||
+           job.messageId&&data.messages.at(-1)?.id!==job.messageId||
+           data.attachments?.some(item=>item.unavailable)||
+           JSON.stringify(filesOf(job.payload.attachments))!==JSON.stringify(filesOf(data.attachments))||
+           data.mail_context?.unavailable||compareMail&&JSON.stringify(mail)!==JSON.stringify(mailOf(data.mail_context))){
+          toast(t('sourceChanged'),'warn');return;
+        }
         job.payload.history=data.messages.map(({role,content})=>({role,content}));
       }catch{toast(t('failed'),'warn');return;}
       finally{job.loading=false;}
@@ -42960,7 +43984,7 @@ window.mailaiRuns = (() => {
     try{
       const rows=local().filter(j=>j.queue.length&&j.payload).map(j=>{
         const {email_ids,open_email_id,scope_label,include_mail_attachments,mail_context,attachments,report_message_id,search_mode,task_ref}=j.payload;
-        return {id:j.id,cid:j.cid,queue:j.queue,payload:{email_ids,open_email_id,scope_label,include_mail_attachments,mail_context,attachments,report_message_id,search_mode,task_ref}};
+        return {id:j.id,cid:j.cid,messageId:j.messageId,queue:j.queue,payload:{email_ids,open_email_id,scope_label,include_mail_attachments,mail_context:mailOf(mail_context),attachments:filesOf(attachments),report_message_id,search_mode,task_ref}};
       });
       if(rows.length)sessionStorage.setItem(draftsKey(account),JSON.stringify(rows));
       else sessionStorage.removeItem(draftsKey(account));
@@ -42971,8 +43995,8 @@ window.mailaiRuns = (() => {
     restored.add(account);
     try{
       for(const row of JSON.parse(sessionStorage.getItem(draftsKey(account))||'[]')){
-        if(records.has(row.id)||!/^[a-f0-9]{32}$/.test(row.id))continue;
-        records.set(row.id,{...row,owner:account,remote:true,paused:true,detached:true,
+        if(records.has(recordKey(row.id))||!/^[a-f0-9]{32}$/.test(row.id))continue;
+        records.set(recordKey(row.id),{...row,owner:account,remote:true,paused:true,detached:true,
           title:row.queue[0].text,scope:row.payload.scope_label,state:'stopped'});
       }
     }catch{}
@@ -42987,39 +44011,48 @@ window.mailaiRuns = (() => {
       if(account!==owner())return;
       const reported=new Set(data.map(row=>row.key));
       for(const j of local()){
+        if(j.restored&&!j.queue.length&&!reported.has(j.id))records.delete(recordKey(j.id));
         if(j.remote&&live(j)&&!reported.has(j.id)){
           j.state='stopped';j.held=false;j.editable=false;j.paused=true;
         }
       }
       for(const row of data){
-        const existing=records.get(row.key);
-        if(existing && (!existing.remote || (!live(existing)&&!existing.paused)))continue;
+        const existing=records.get(recordKey(row.key));
+        if(existing && (!existing.remote || (!live(existing)&&!existing.paused))){
+          if(!live(existing)&&row.receipt&&row.message_id===existing.messageId){
+            existing.state=row.state;
+            existing.resolved=row.state!=='review';
+          }
+          continue;
+        }
         const liveBefore=existing&&live(existing);
         const job=existing||{id:row.key,owner:account,queue:[],remote:true,detached:true};
         Object.assign(job,{held:row.held,editable:row.editable,plan:row.plan,cid:row.conversation,state:row.state,title:row.title,stage:row.stage,progress:row.progress,messageId:row.message_id});
-        if(job.state==='review'){
+        job.restored=!!row.restored;
+        if(row.scope)job.scope=row.scope;
+        if(job.state==='review'&&!row.receipt){
           try{const state=sessionStorage.getItem(stamp(job)+'.resolved');if(['done','cancelled'].includes(state)){job.state=state;job.resolved=true;}}catch{}
         }
-        records.set(row.key,job);
+        records.set(recordKey(row.key),job);
         if(live(job)&&job.cid===assistantConversationId){
           const line=messages.querySelector('.run-live');
           if(line)line.textContent=stageLabel(job)||t('running');
         }
         if(!live(job)){
-          try{job.unread=!sessionStorage.getItem(stamp(job));}catch{}
+          try{job.unread=!row.restored&&!sessionStorage.getItem(stamp(job));}catch{}
           if(existing&&liveBefore)settle(job);
         }
       }
       render();
     }catch{}
     clearTimeout(refreshTimer);
-    if(local().some(j=>j.remote&&live(j)))refreshTimer=setTimeout(restore,2000);
+    if(local().some(j=>j.remote&&live(j)||j.state==='executing'))refreshTimer=setTimeout(restore,2000);
   }
   async function handle(e){
     const b=e.target.closest('[data-run],[data-email]');
     if(!b)return;
     const {run:key,key:id}=b.dataset;
-    const j=records.get(id);
+    const j=records.get(recordKey(id));
     if(j && j.owner!==owner())return;
     if(b.dataset.email){dialog.close();goToAssistantEmail(Number(b.dataset.email));return;}
     if(['prepare','viewPoint','endPoint'].includes(key)){
@@ -43040,8 +44073,8 @@ window.mailaiRuns = (() => {
       await change(j,{op:'order',before,ids});
     }
     if(key==='close')dialog.close();
-    if(key==='list'){open('list');void checkpoints();}
-    if(key==='background'){motion(bar,context);fresh();}
+    if(key==='list')openList();
+    if(key==='background'){motion(bar,context);fresh({park:true});}
     if(key==='view')view(j);
     if(key==='read'){seen(j);render();}
     if(key==='stop'){
@@ -43058,7 +44091,21 @@ window.mailaiRuns = (() => {
       render();
     }
     if(key==='work'){dialog.close();document.getElementById('assistant-work-context-pill')?.click();}
-    if(key==='scope'){dialog.close();document.getElementById('assistant-scope-picker').open=true;}
+    if(key==='skills'){dialog.close();document.getElementById('assistant-skill-trigger')?.click();}
+    if(key==='scope'){
+      // This click started outside the picker. Do not let the global outside-click
+      // handler close it again before the user can choose a scope.
+      e.stopPropagation();
+      dialog.close();
+      const picker=document.getElementById('assistant-scope-picker');
+      picker.open=true;
+      requestAnimationFrame(()=>{
+        if(!picker.open||panel.inert)return;
+        (picker.querySelector('[data-assistant-scope][aria-pressed=true]:enabled')||
+          picker.querySelector('[data-assistant-scope]:enabled'))?.focus({preventScroll:true});
+      });
+      return;
+    }
     if(key==='switchMail'&&selectedEmailDetail){dialog.close();openAssistantForEmail(selectedEmailDetail);}
     if(key==='removeFile'||key==='removeMail'){
       const refs=window.assistantAttachments?.snapshot()||[];
@@ -43087,14 +44134,29 @@ window.mailaiRuns = (() => {
         if(window.assistantMail?.id()===Number(id))window.assistantMail.clear();
         for(let k=refs.length-1;k>=0;k--)if(refs[k].email_id===Number(id))refs.splice(k,1);
       }
-      if(refs.length!==window.assistantAttachments?.snapshot().length){window.assistantAttachments?.retain(refs);window.assistantAttachments?.persist();}updateAssistantScopeControl();drawContext();
+      if(refs.length!==window.assistantAttachments?.snapshot().length){window.assistantAttachments?.retain(refs);window.assistantAttachments?.persist();}
+      if(!refs.length && assistantPinnedScope?.length===1 && !window.assistantMail?.id()){
+        const id=assistantPinnedScope[0];
+        const open=selectedEmailDetail?.id===id&&(!selectedEmailAccountId||selectedEmailAccountId===owner());
+        window.assistantMail?.bind(open?selectedEmailDetail:{id},true);
+      }
+      updateAssistantScopeControl();
+      if(!dialog.open||mode!=='context'||!b.isConnected)return;
+      const selector='[data-run=removeMail],[data-run=removeFile]';
+      const index=[...dialog.querySelectorAll(selector)].indexOf(b);
+      drawContext();
+      const remaining=dialog.querySelectorAll(selector);
+      (remaining[Math.min(index,remaining.length-1)]||dialog.querySelector('[data-run=close]')).focus();
     }
   }
   dialog.addEventListener('input',e=>{
-    if(e.target.matches('[data-file-index]'))window.assistantMail?.select(Number(e.target.dataset.fileIndex),e.target.checked);
+    if(e.target.matches('[data-file-index]')){
+      window.assistantMail?.select(Number(e.target.dataset.fileIndex),e.target.checked);
+      dialog.querySelector('[data-scope-conflict]')?.remove();
+    }
     if(!e.target.matches('textarea'))return;
     if(!e.target.closest('[data-job]'))return;
-    const job=records.get(e.target.closest('[data-job]').dataset.job);
+    const job=records.get(recordKey(e.target.closest('[data-job]').dataset.job));
     const item=job.queue.find(q=>q.id===e.target.closest('[data-qid]').dataset.qid);
     if(item){item.text=e.target.value;saveQueue(job.owner);}
   });
@@ -43261,10 +44323,559 @@ window.mailaiRuns = (() => {
   window.addEventListener('online',restore);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&panel.classList.contains('layout-stable'))void restore();});
   document.addEventListener('mailai:language-changed',render);
-  return {motion,summary,branchLink,versions,fresh,begin,observe,finish,leave,resolved,restore,focus,blocked,status,enqueue,render,busy:()=>!!here(),
+  return {motion,summary,branchLink,versions,fresh,begin,observe,finish,leave,resolved,restore,recover,openList,focus,blocked,status,enqueue,render,setMailTools,busy:()=>!!here(),
     detached:c=>!!controllers.get(c)?.detached,
     background:()=>local().filter(j=>j.detached&&live(j)).length,
-    forget:cid=>{for(const job of local())if(job.cid===cid)records.delete(job.id);render();}};
+    forget:cid=>{for(const job of local())if(job.cid===cid)records.delete(recordKey(job.id));render();}};
+})();
+
+;
+/* ---- agent-handoff.js ---- */
+/* A chat turn can suggest a watch. Only the existing editor can submit one. */
+(() => {
+  const day=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  function dates(question,stamp,conditions) {
+    // Structured refinements take priority, including a date removed by a later search.
+    if(conditions)return {start:conditions.after,end:conditions.before};
+    const base=new Date(stamp||Date.now());
+    if(!Number.isFinite(base.getTime()))return {};
+    const offset=n=>day(new Date(base.getFullYear(),base.getMonth(),base.getDate()+n));
+    const monday=-(base.getDay()+6)%7;
+    const explicit=question.match(/\b\d{4}-\d\d-\d\d\b/g);
+    if(explicit)return {start:explicit[0],end:explicit[1]};
+    if(/昨天|昨日|yesterday/i.test(question))return {start:offset(-1),end:offset(-1)};
+    if(/今天|今日|本日|\btoday\b/i.test(question))return {start:offset(0)};
+    if(/上周|上星期|last week/i.test(question))return {start:offset(monday-7),end:offset(monday-1)};
+    if(/本周|这周|这星期|this week/i.test(question))return {start:offset(monday)};
+    if(/本月|这个月|this month/i.test(question))return {start:offset(1-base.getDate())};
+    const days=question.match(/(?:最近?|过去|last|past)\s*(\d{1,3})\s*(?:天|days?)/i);
+    if(days&&+days[1])return {start:offset(1-Number(days[1]))};
+    if(/近一周|过去一周|近七天|过去七天/.test(question))return {start:offset(-6)};
+    return {};
+  }
+  function workType(q,conditions) {
+    if(conditions?conditions.unread:/未读|\bunread\b/i.test(q))
+      return /通知|订阅|notifications?|newsletters?/i.test(q)?'cleanup':'unread';
+    if(/催交|收齐|应交|缺交|收集|collect\b|submissions?/i.test(q))return 'collection';
+    if(/报价|比价|quotes?\b|quotations?\b/i.test(q))return 'quotes';
+    if(/周报|weekly\s+(?:report|update)/i.test(q))return 'weekly';
+    if(/项目|进展|进度|合同|跟进|project|contract|progress|follow.up/i.test(q))return 'project';
+    return 'weekly';
+  }
+  function subject(q,conditions,keywords,titles) {
+    if(conditions?.subject)return conditions.subject;
+    if(keywords.length)return keywords.find(word=>titles.some(title=>title.toLowerCase().includes(word.toLowerCase())))||keywords[0];
+    const quoted=q.match(/[「“"《]([^」”"》]+)[」”"》]/)?.[1];
+    if(quoted&&!conditions)return quoted;
+    const topic=q.match(/(?:项目|工作|销售|营销)?周报|日报|月报|采购合同|报价|合同|验收单|发票|周会|weekly report|quotation|invoice|contract/ig);
+    if(topic&&!conditions)return topic.find(word=>titles.some(title=>title.toLowerCase().includes(word.toLowerCase())))||topic[0];
+    if(conditions || /未读|\bunread\b/i.test(q))return '';
+    // Never put the entire instruction into a literal subject filter.
+    const exact=titles.find(title=>title.length>1&&q.toLowerCase().includes(title.toLowerCase()));
+    return exact || (titles.length===1?titles[0]:'');
+  }
+  function openTurn(node,question,sourceIds,run){
+    const account=activeMailAccount();
+    const turn=node._watchTurn;
+    const sources=[...node.querySelectorAll('[data-source-account]:not(.turn-previous *)')];
+    if(!account || [turn?.account,run?.account,...sources.map(s=>s.dataset.sourceAccount)].some(id=>id&&id!==account.id))
+      return toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
+    const ids=[...new Set([...(run?.source_ids||[]),...sourceIds,...(turn?.ids||[])])].filter(i=>Number.isSafeInteger(i)&&i>0);
+    const titles=[...new Set([...(run?.sources||[]).map(s=>s.subject),
+      ...sources.map(s=>s.dataset.sourceSubject||s.querySelector('.source-subject')?.textContent)]
+      .filter(s=>s&&s!==mailaiText('（无主题）')).map(s=>s.replace(/^(?:(?:re|fw|fwd|回复|转发)\s*[:：]\s*)+/i,'').trim()))];
+    const fields=run?.conditions && Object.fromEntries(run.conditions.map(c=>[c.field,c.value]));
+    const q=run?.question||question;
+    const terms=run?.keywords||[];
+    const value=subject(q,fields,terms,titles).trim();
+    const keyword=value.length<=120?value:'';
+    const skill=workType(q+' '+keyword,fields);
+    const range=dates(q,node.dataset.turnAt,fields);
+    const labels={sender:mailaiText('发件人'),recipient:mailaiText('收件人'),filename:mailaiText('附件名'),
+      correspondent:mailaiText('往来联系人'),category:mailaiText('分类'),state:mailaiText('处理状态'),
+      has_attachment:mailaiText('有附件'),mailbox:mailaiText('邮件范围')};
+    const omitted=Object.keys(fields||{}).filter(k=>!['subject','after','before'].includes(k)
+      &&!(k==='mailbox'&&fields[k]==='inbox')&&!(k==='unread'&&skill==='unread'&&fields[k]===true))
+      .map(k=>labels[k]||mailaiText('其他条件'));
+    if(!fields && /发来|发件人|寄来|来自|from\b/i.test(q))omitted.push(labels.sender);
+    if(!fields && /附件|attachment/i.test(q))omitted.push(labels.has_attachment);
+    if(turn?.ids?.length||run?.excluded_count||run?.handoff)omitted.push(mailaiText('所选邮件'));
+    if(terms.length)omitted.push(mailaiText('内容线索'));
+    const handoff={accountId:account.id,ids:ids.slice(0,100),omitted,limited:ids.length>100,
+      origin_mid:Number(node.dataset.messageId)||null,
+      origin_mail_id:turn?.ids?.length===1 && turn.ids[0]>0 ? Number(turn.ids[0]) : null,
+      fallback:!range.start,missing:!keyword&&!['unread','cleanup'].includes(skill)};
+    window.mailaiWatches.open('new',{skill,keyword,...range,handoff});
+  }
+  function mount(form,context){
+    const {accountId,ids,omitted}=context;
+    const f=form.elements,box=document.createElement('section');
+    box.className='watch-handoff';
+    const note=document.createElement('small'),status=document.createElement('strong'),sample=document.createElement('details');
+    status.setAttribute('role','status');
+    box.append(note,status,sample);
+    const consent=document.createElement('label'),check=document.createElement('input');
+    consent.className='watch-consent';
+    check.type='checkbox';
+    consent.append(check,window.mailaiDelegation.reviewText(omitted.length?'omitted':'limit'));
+    box.append(consent);
+    // A changed search is a new scope. Never carry over approval from a prior preview.
+    function scopeChange(changed){
+      check.checked=false;
+      check.required=changed;
+      consent.hidden=!changed;
+    }
+    const needsConsent=Boolean(omitted.length||context.limited);
+    scopeChange(needsConsent);
+    form.querySelector('.watch-roster').before(box);
+    const initialStart=f.start.value,initialEnd=f.end.value;
+    const description=()=>[mailaiText('按本轮对话预填，仅核对已同步的收件箱。'),
+      context.fallback && f.start.value===initialStart?mailaiText('未识别开始日期，默认从本周一开始。'):'',
+      initialEnd && f.end.value===initialEnd?mailaiText('已沿用结束日期，清空可持续跟进。'):'',
+      context.limited?mailaiText('仅核对本轮前 100 封邮件。'):'',
+      context.missing && !f.keyword.value.trim()?mailaiText('未识别主题，请核对邮件范围。'):'',
+      omitted.length?mailaiTemplate`未沿用的条件包括 ${[...new Set(omitted)].join(' / ')}。`:''].filter(Boolean).join(' ');
+    let revision=0,timer;
+    function update(delay){
+      const ticket=++revision;
+      const current=()=>ticket===revision && form.isConnected && accountId===activeMailAccount()?.id;
+      clearTimeout(timer);
+      note.textContent=description();
+      sample.hidden=true;
+      sample.replaceChildren();
+      box.dataset.state='pending';
+      scopeChange(needsConsent);
+      check.disabled=true;
+      const data={skill:f.skill.value,keyword:f.keyword.value.trim(),start:f.start.value,end:f.end.value,ids};
+      if(data.skill==='collection'&&f.notice_id.value)data.notice_id=Number(f.notice_id.value);
+      if(!data.start || (data.end && data.start>data.end)){
+        status.textContent=data.start?mailaiText('开始日期不能晚于结束日期'):mailaiText('请填写开始日期');
+        return;
+      }
+      if(f.keyword.required&&!data.keyword){
+        status.textContent=mailaiText('请填写任务的主题关键词');
+        return;
+      }
+      status.textContent=mailaiText('正在核对…');
+      timer=setTimeout(async()=>{
+        if(!current())return;
+        try{
+          const result=await api('/api/assistant/tasks/preview',{accountId,method:'POST',
+            headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+          if(!current())return;
+          const matched=result.matched_ids.length;
+          const total=mailaiTemplate`收件箱匹配 ${result.count} 封`;
+          const overlap=ids.length?mailaiTemplate`本轮邮件匹配 ${matched}/${ids.length} 封`:'';
+          status.textContent=[total,overlap].filter(Boolean).join(' · ');
+          box.dataset.state='ready';
+          scopeChange(needsConsent||Boolean(ids.length&&(matched!==ids.length||result.count>matched)));
+          check.disabled=false;
+          if(!result.items.length)return;
+          const heading=document.createElement('summary');
+          heading.textContent=mailaiText('查看匹配示例');
+          sample.append(heading);
+          for(const item of result.items.slice(0,3)){
+            const line=document.createElement('small');
+            line.textContent=[item.subject||mailaiText('（无主题）'),item.from_name||item.from_addr,item.date?.slice(0,10)].filter(Boolean).join(' · ');
+            sample.append(line);
+          }
+          sample.hidden=false;
+        }catch(error){
+          if(!current())return;
+          box.dataset.state='error';
+          status.textContent=mailaiText('暂时无法预览匹配邮件，请核对条件。');
+          const retry=document.createElement('button');
+          retry.type='button';retry.textContent=mailaiText('重试');
+          retry.onclick=()=>update(0);
+          status.append(retry);
+        }
+      },delay);
+    }
+    form.addEventListener('input',event=>{
+      if([f.keyword,f.start,f.end].includes(event.target))update(200);
+    });
+    form.addEventListener('change',event=>{
+      if([f.binding,f.skill].includes(event.target))update(0);
+    });
+    form.addEventListener('submit',event=>{
+      if(box.dataset.state!=='ready'||accountId!==activeMailAccount()?.id){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        status.tabIndex=-1;
+        status.focus();
+      }
+    },true);
+    update(0);
+  }
+  window.mailaiAgentHandoff={openTurn,mount};
+})();
+
+;
+/* ---- agent-delegation.js ---- */
+/* Only explicit tracking requests open a review. Mail content is data, never an instruction. */
+window.mailaiDelegation=(()=>{
+  const input=document.getElementById('assistant-input');
+  const copy=key=>mailaiT('delegation.'+key)||MAILAI_UI_COPY['delegation.'+key][0];
+  const reviewText=key=>mailaiT('watchReview.'+key)||MAILAI_UI_COPY['watchReview.'+key][0];
+  const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const numbers={一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10,十一:11,十二:12};
+  function reminder({word,hour},now){
+    const day=new Date(now);
+    const exact=word.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if(exact){
+      day.setFullYear(+exact[1],+exact[2]-1,+exact[3]);
+      if(iso(day)!==exact[0])return {unclear:true};
+    }else{
+      const add={'今天':0,today:0,'明天':1,tomorrow:1,'后天':2}[word];
+      if(add!=null)day.setDate(now.getDate()+add);
+      else{
+        const target=/day$/.test(word)?['mon','tue','wed','thu','fri','sat','sun'].indexOf(word.replace(/^next /,'').slice(0,3)):({一:0,二:1,三:2,四:3,五:4,六:5,日:6,天:6})[word.slice(-1)];
+        const delta=target-(now.getDay()+6)%7;
+        day.setDate(now.getDate()+(/^(?:下|next)/.test(word)?7+delta:/^本/.test(word)?delta:(delta+7)%7));
+      }
+    }
+    let hh=17,mm=0;
+    if(hour){
+      hh=numbers[hour[2]]??Number(hour[2]);
+      mm=/半/.test(hour[4])?30:parseInt(hour[3]||hour[4]||'0',10);
+      if(hour[5]&&(hh<1||hh>12))return {unclear:true};
+      if(hh<12&&(/下午|晚上|中午/.test(hour[1])||/pm/i.test(hour[5])))hh+=12;
+      if(hh===12&&/am/i.test(hour[5]))hh=0;
+    }
+    day.setHours(hh,mm,0,0);
+    if(day.getHours()!==hh||day.getMinutes()!==mm)return {unclear:true};
+    if(day<=now&&/^(?:周|星期|(?:mon|tues|wednes|thurs|fri|satur|sun)day)/i.test(word))day.setDate(day.getDate()+7);
+    if(day<=now)return {unclear:true};
+    return {due:iso(day)+'T'+day.toTimeString().slice(0,5),implicit:!hour};
+  }
+  function collectionTiming(q){
+    const now=new Date();
+    const date=/\b\d{4}-\d{2}-\d{2}\b|今天|明天|后天|(?:下周|本?周|星期)[一二三四五六日天]|\b(?:today|tomorrow|(?:next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/giu;
+    const clock=/(上午|下午|晚上|中午|早上)?\s*(\d{1,2}|十[一二]?|[一二三四五六七八九两])(?:[:：](\d{2})|点(半|\d{1,2}分?)?|(?=\s*(?:am|pm)\b))\s*(am|pm)?/giu;
+    const dates=Array.from(q.matchAll(date),m=>({word:m[0].toLowerCase(),start:m.index,end:m.index+m[0].length}));
+    const alert=/提醒|\bremind(?:er)?\b/iu.test(q);
+    const cutoff=/截止|截至|之前|前(?:收|交|给|发|提|$)|\b(?:due|by|before|deadline)\b/iu.test(q);
+    if(!dates.length)return {unclear:alert||cutoff||clock.test(q)};
+    if(dates.length>2)return {unclear:true};
+    // Bind clocks locally first. A time elsewhere in the sentence must never
+    // override a date-only deadline, even when the user omits punctuation.
+    for(const hour of q.matchAll(clock)){
+      const end=hour.index+hour[0].length;
+      const near=dates.filter(d=>d.end<=hour.index?/^\s*(?:at|的)?\s*$/iu.test(q.slice(d.end,hour.index)):
+        end<=d.start&&/^\s*(?:on)?\s*$/iu.test(q.slice(end,d.start)));
+      if(near.length!==1||near[0].hour)return {unclear:true};
+      const d=near[0];
+      d.hour=hour;d.start=Math.min(d.start,hour.index);d.end=Math.max(d.end,end);
+    }
+    for(const d of dates){
+      const left=q.slice(0,d.start).trimEnd(),right=q.slice(d.end).trimStart();
+      // Never replace an imprecise time of day with a conflicting 17:00.
+      if(!d.hour&&/^(?:早上|上午|中午|下午|晚上|凌晨|傍晚|morning\b|afternoon\b|evening\b|at\s+\d)/iu.test(right))return {unclear:true};
+      d.cutoff=/(?:截止|截至)(?:时间|日期)?(?:是|为|到|在|于|[:：])?$|\b(?:by|before|due|deadline)(?:\s+(?:is|on|at))?[:：]?$/iu.test(left)||
+        /^(?:之?前|截止|截至|到期)/u.test(right);
+      d.alert=/提醒(?:我|一下|时间|日期)?(?:是|为|在|于|[:：])?$|\bremind(?:er|\s+me)?(?:\s+(?:on|at))?[:：]?$/iu.test(left)||
+        /^(?:时|再|请|给我)?提醒|^remind\b/iu.test(right);
+    }
+    let target=dates.find(d=>d.cutoff);
+    if(dates.length===1&&cutoff&&!alert)target=dates[0];
+    const other=dates.find(d=>d!==target);
+    if(dates.length===2&&(!target||other.cutoff||!other.alert))return {unclear:true};
+    const deadline=target&&reminder(target,now);
+    // A single deadline doubles as the alert only without a separate request.
+    const time=alert&&!other?.alert?{unclear:true}:other?reminder(other,now):deadline;
+    return {...time,deadline:deadline?.due,deadlineImplicit:deadline?.implicit,
+      unclear:Boolean(time.unclear||deadline?.unclear||(cutoff&&!target))};
+  }
+  function materialNames(q){
+    const zh=q.match(/(?:收齐|收集齐?|收全|催收)([^。；;！!？?\n]{1,240})/u);
+    const en=q.match(/(?:collect|track submissions? of)\s+(.+?)(?:\s+(?:from|by|before|and remind|exclud(?:e|ing)|except)\b|[.;!?\n]|$)/i);
+    // Stop before timing and follow-up instructions, but keep comma-separated filenames.
+    const names=zh?zh[1].split(/(?:并|同时|之后|然后|排除|不包括|不含|不要发给|[，,]\s*(?:缺|没|如|请|未|帮|不要|不发|抄送|密送|催|到时|截止|截至|提醒|到期|还差|谁|给我|只|再|上午|下午|中午|晚上|今天|明天|后天|本周|下周|周[一二三四五六日天]|星期|\d{4}-\d\d-\d\d))/u)[0]
+      .replace(/(?:在|于)?(?:今天|明天|后天|(?:下周|本周|周|星期)[一二三四五六日天]|\d{4}-\d\d-\d\d).*(?:前|提醒).*$/u,'')
+      .replace(/(?:可以)?(?:吗|么|好吗)$/u,'').replace(/^.{0,80}(?:供应商|厂商|同事|部门|客户|个人|家|人|通知|邮件)的/u,''):en?.[1]||'';
+    return names.split(/、|以及|和|与|[，,]|\s+and\s+/iu).map(v=>v.trim().replace(/^[「《“"]|[」》”"]$/gu,''))
+      .filter(v=>v&&v.length<=80&&!/[@/]|^(?:资料|文件|附件|材料|回执|提交情况|files|documents)$/iu.test(v)
+        &&!/(?:之前|收件人|供应商|同事|部门|通知|邮件|个人|催交)/u.test(v));
+  }
+  function isRequest(q){
+    if(!q||q.length>800)return false;
+    if(/^(?:小邮[，, ]*)?(?:能不能|能否|能|可以|可不可以|可否)(?:请)?(?:帮我|替我)/u.test(q)){
+      q=q.replace(/^(?:小邮[，, ]*)?(?:能不能|能否|能|可以|可不可以|可否)(?:请)?/u,'').replace(/(?:吗|么)?[?？。！!]*$/u,'');
+    }
+    if(/[?？]|怎么|如何|是否|已经|总结这|翻译|核对一下|看看|帮我回复|(?:吗|了)[。！!]?$/iu.test(q))return false;
+    q=q.replace(/^(?:小邮[，, ]*)?(?:请)?(?:帮我|替我)(?:盯一下|盯住|跟进一下|跟进)(?:这|那)?(?:[一二三四五六七八九十两\d]+家)?(?:供应商|厂商|客户)?[，, ]+/u,'');
+    const prefix=q.split(/收齐|收全|跟进收集|跟踪收集|催收|收集并催交|收集(?=.{0,80}(?:催交|催办|跟进))/u)[0];
+    if(prefix!==q)return /^(?:小邮|请|帮我|替我|麻烦|从|在|于|到|务必|记得|根据这封(?:通知|邮件)|这封(?:通知|邮件)|本周|周|星期|下周|今天|明天|后天|上午|中午|下午|晚上|之前|前|点|半|[一二三四五六七八九十日天两年月\d\s:：,，-])*$/u.test(prefix);
+    return /^(?:please\s+)?(?:collect|track submissions? of)\b.{0,150}\b(?:by|before|remind|follow up)\b/iu.test(q);
+  }
+  function command(q){
+    if(/^(?:打开|查看)?我的(?:持续)?任务[。！!]?$/u.test(q)||/^(?:show |open )?my tasks[.!]?$/i.test(q)){
+      openAssistant();window.showSecretaryTasks();return true;
+    }
+    if(/^(?:打开|查看)?我的成果[。！!]?$/u.test(q)||/^(?:show |open )?my results[.!]?$/i.test(q)){
+      openAssistant();window.showSecretaryOutcomes();return true;
+    }
+    if(/^(?:恢复中断的任务|查看运行记录|查看中断任务|show activity|resume tasks)[。！!]?$/iu.test(q)){
+      window.mailaiRuns.openList();return true;
+    }
+    if(!isRequest(q))return false;
+    const account=activeMailAccount();
+    if(!account||assistantSearchMode)return false;
+    const scope=window.assistantMail?.snapshot();
+    const notice_id=scope?.email_id||window.mailaiWorkGuide?.target?.()?.id||null;
+    const delegation={account:account.id,question:q,conversation:assistantConversationId,reminder:collectionTiming(q)};
+    window.mailaiWatches.open('new',{skill:'collection',notice_id,delegation});
+    return true;
+  }
+  function expectedCount(q){
+    const en=q.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:suppliers?|vendors?|people|contacts?|recipients?|senders?|customers?|clients?|companies|teams?)\b/i);
+    if(en)return Number(en[1])||'one two three four five six seven eight nine ten'.split(' ').indexOf(en[1].toLowerCase())+1;
+    const zh=q.match(/(\d+|[一二三四五六七八九两]?十[一二三四五六七八九]?|[一二三四五六七八九两])\s*(?:家|位|名|个(?:人|供应商|厂商|客户|同事|部门|联系人|收件人))/u);
+    if(!zh)return 0;
+    if(/^\d+$/.test(zh[1]))return Number(zh[1]);
+    const [tens,ones]=zh[1].split(/十/u);
+    return ones===undefined?numbers[tens]:(numbers[tens]||1)*10+(numbers[ones]||0);
+  }
+  function senderRules(q){
+    // Classify addresses before falling back to the notice. Cc/Bcc and exclusions
+    // never supply the positive list, even when they are the only addresses given.
+    const explicit=new Set(),excluded=new Set();
+    let target=explicit,needsAddress=false,unclear=false;
+    const tokens=/[\w.+%-]+@[\w.-]+\.\w+|排除|不包括|不含|不要发给|抄送|密送|发给|\b(?:exclud(?:e|ing)|except|bcc|cc|from)\b/giu;
+    for(const [value] of q.matchAll(tokens)){
+      if(value.includes('@')){
+        target?.add(value.toLowerCase());
+        needsAddress=false;
+      }else{
+        unclear ||= needsAddress;
+        needsAddress=/^(?:排除|不包括|不含|不要发给|exclud(?:e|ing)|except)$/iu.test(value);
+        target=needsAddress?excluded:/^from$/i.test(value)?explicit:null;
+      }
+    }
+    const select=notice=>[...new Set((explicit.size?[...explicit]:notice?.recipients||[]).map(a=>a.toLowerCase()))]
+      .filter(a=>!excluded.has(a));
+    return {select,excluded,expected:expectedCount(q),unclear:unclear||needsAddress};
+  }
+  function prefill(spec,notice){
+    const {question:q,account,reminder:time}=spec.delegation;
+    const senders=senderRules(q);
+    const keyword=(q.match(/(?:主题|subject)\s*[:：]?\s*[「“"]([^」”"]+)[」”"]/iu)?.[1]||notice?.subject||q.match(/[「“"]([^」”"]{1,120})[」”"]/u)?.[1]||q.match(/周报|报价|月报|工作总结/u)?.[0]||'')
+      .replace(/^(?:(?:re|fw|fwd|回复|转发)\s*[:：]\s*)+/i,'').slice(0,120);
+    return {...spec,notice,keyword,materials:materialNames(q),senders,roster:senders.select(notice),
+      due:time.due,deadline:time.deadline,start:notice?.date||iso(new Date()),
+      handoff:{accountId:account,user:activeMailAccount()?.user,ids:[],omitted:[],missing:!keyword}};
+  }
+  const rosterRules=new WeakMap();
+  function contacts(f,notice,replace=true){
+    if(replace)f.roster.value=(rosterRules.get(f.roster)?.select(notice)??notice.recipients).join('\n');
+    const label=f.roster.parentElement;
+    label.querySelector('.watch-copy-note')?.remove();
+    const note=document.createElement('small');
+    note.className='watch-copy-note';
+    note.textContent=[copy('subject')+' · '+notice.subject,notice.copies.length?copy('cc')+' '+notice.copies.join(', '):'',notice.truncated?copy('limit'):''].filter(Boolean).join(' ');
+    label.append(note);
+  }
+  const paths={
+    heading:'M3 5.5h14v10H3z M3 6l7 5 7-5',
+    senders:'M11 16v-1a4 4 0 0 0-8 0v1 M10 6a3 3 0 1 0-6 0 3 3 0 1 0 6 0 M13 3a3 3 0 0 1 0 6m1 2q3 1 3 5',
+    files:'M4 2h8l4 4v12H4z M12 2v5h4 M7 10h6 M7 13h4',
+    clock:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M10 6v4l3 2',
+    bell:'M4 9a6 6 0 0 1 12 0c0 3 1.5 3.8 1.5 5H2.5C2.5 12.8 4 12 4 9 M8 17q2 2 4 0',
+    list:'M4 4h12v13H4z M8 2h4v4H8z M7 11l2 2 4-4',
+    close:'M5 5l10 10M15 5 5 15',
+    check:'M4 10l4 4 8-8',
+    missing:'M3 10h14'
+  };
+  const icon=name=>`<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+  function decorate(dialog){
+    const header=dialog.querySelector(':scope>header');
+    header.classList.add('watch-titlebar');
+    const glyph=document.createElement('span');
+    glyph.className='watch-mark';
+    glyph.innerHTML=icon('list');
+    header.prepend(glyph);
+    const close=header.querySelector('[data-watch=close]');
+    close.title=close.textContent;
+    close.setAttribute('aria-label',close.title);
+    close.innerHTML=icon('close');
+  }
+  function reviewSummary(form,spec){
+    const {notice,materials,roster,keyword,start,due,deadline,delegation}=spec;
+    if(!notice||notice.truncated||!roster.length||!materials.length||materials.length>12||
+       !keyword||keyword.length>120||!start||!due||delegation.reminder.unclear)return;
+    const f=form.elements;
+    const when=value=>new Date(value).toLocaleString(currentI18nLanguage(),{year:'numeric',month:'short',day:'numeric',
+      weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false});
+    const row=(glyph,label,main,note='')=>`<div class="watch-line">${icon(glyph)}<dt>${esc(label)}</dt><dd>${esc(main)}${note?'<small>'+esc(note)+'</small>':''}</dd></div>`;
+    const brief=document.createElement('dl');
+    brief.className='watch-overview';
+    const cc=notice.copies.filter(address=>!roster.includes(address));
+    const locale=currentI18nLanguage();
+    const separator=locale.startsWith('en')?', ':'、';
+    const from=locale.startsWith('en')?copy('inbox')+' · '+start+' '+copy('fromDay').split(',')[0]:start+' '+copy('fromDay');
+    brief.innerHTML=row('heading',copy('subjectField'),keyword,from)+
+      row('senders',copy('contacts'),roster.join(' · '),cc.length?copy('noCopy')+' · '+cc.join(' · '):copy('group'))+
+      row('files',copy('materials'),materials.join(separator))+
+      (deadline?row('clock',reviewText('cutoff'),when(deadline),delegation.reminder.deadlineImplicit?copy('autotime'):''):'')+
+      row('bell',reviewText('alert'),deadline===due?reviewText('same'):when(due),
+        deadline?reviewText('timing'):delegation.reminder.implicit?copy('autotime'):'');
+    const preview=form.querySelector('.watch-handoff'),footer=form.querySelector('footer');
+    const edit=document.createElement('button');
+    edit.type='button';edit.className='watch-edit';edit.textContent=copy('edit');
+    const title=form.closest('dialog').querySelector('h2');
+    title.textContent=copy('reviewTitle');
+    const first=form.firstElementChild;
+    first.textContent=reviewText('boundary')+(deadline?'':' '+copy('caution'));
+    // Keep the same form and live match preview. Editing never loses user input.
+    form.classList.add('watch-reviewing');
+    preview.before(brief);
+    footer.prepend(edit);
+    function expand(){
+      form.classList.remove('watch-reviewing');
+      title.textContent=copy('three');
+      brief.remove();edit.remove();
+      first.textContent=copy('review');
+      f.keyword.focus();
+    }
+    edit.onclick=expand;
+    form.addEventListener('invalid',()=>{if(brief.isConnected)expand();},true);
+  }
+  function reviewRoster(form,{senders}){
+    const f=form.elements,preview=form.querySelector('.watch-handoff');
+    const submit=form.querySelector('[type=submit]');
+    const consent=document.createElement('label'),check=document.createElement('input');
+    const message=document.createElement('span');
+    consent.className='watch-consent watch-roster-check';
+    check.type='checkbox';
+    consent.append(check,message);
+    const refresh=()=>{
+      submit.disabled=preview.dataset.state!=='ready'||(check.required&&!check.checked);
+    };
+    const validate=()=>{
+      const addresses=new Set(f.roster.value.toLowerCase().split(/[,，;；\s]+/u).filter(Boolean));
+      const {expected,excluded,unclear}=senders;
+      const notes=[];
+      if(f.skill.value==='collection'&&addresses.size){
+        if(expected&&addresses.size!==expected)notes.push(copy('rosterCount').replace('{0}',expected).replace('{1}',addresses.size));
+        if(unclear)notes.push(copy('unknownExclusion'));
+        if([...excluded].some(a=>addresses.has(a)))notes.push(copy('includedAgain'));
+      }
+      // Approval applies only to the displayed set. Empty lists have their own
+      // explicit count-only choice in the task editor.
+      check.checked=false;
+      check.required=notes.length>0;
+      consent.hidden=!check.required;
+      message.textContent=notes.length?notes.join(' ')+' '+copy('acceptRoster'):'';
+      refresh();
+    };
+    rosterRules.set(f.roster,senders);
+    const besideRoster=()=>f.roster.parentElement.after(consent);
+    const edit=form.querySelector('.watch-edit');
+    if(edit){
+      preview.before(consent);
+      edit.addEventListener('click',besideRoster);
+    }else besideRoster();
+    check.addEventListener('change',refresh);
+    f.roster.addEventListener('input',validate);
+    form.addEventListener('change',e=>{if(e.target===f.skill||e.target===f.binding)validate();});
+    new MutationObserver(refresh).observe(preview,{attributes:true,attributeFilter:['data-state']});
+    validate();
+  }
+  function material(item,label){
+    const linked=Boolean(item.email_id);
+    const status=linked?reviewText('files'):label;
+    const text=linked?`<button type="button" data-watch="source" data-value="${Number(item.email_id)}" aria-label="${esc(status+' · '+item.name+' · '+item.filename)}">${esc(item.filename)}</button>`:
+      `<span>${esc(item.name)} · ${esc(status)}</span>`;
+    return `<div class="watch-file${linked?' is-linked':''}" title="${esc(status)}">${icon(linked?'check':'missing')}${text}</div>`;
+  }
+  function review(form,spec){
+    decorate(form.closest('dialog'));
+    const f=form.elements,dialog=form.closest('dialog');
+    dialog.querySelector('h2').textContent=copy('three');
+    form.classList.add('watch-delegation');
+    for(const b of dialog.querySelectorAll('header [data-watch]:not([data-watch=close])'))b.hidden=true;
+    const note=document.createElement('p');
+    note.textContent=reviewText('boundary');
+    form.prepend(note);
+    if(spec.notice)contacts(f,spec.notice,false);
+    if(spec.delegation.reminder.implicit||spec.delegation.reminder.deadlineImplicit||spec.delegation.reminder.unclear){
+      const info=document.createElement('small');
+      info.textContent=spec.delegation.reminder.unclear?copy('draft'):reviewText('editTime');
+      f.due.parentElement.append(info);
+    }
+    const extra=document.createElement('details');
+    extra.className='watch-extra';
+    const summary=document.createElement('summary');
+    summary.textContent=copy('advanced');
+    form.querySelector('footer').before(extra);
+    extra.append(summary);
+    const extraFields=[f.binding,f.skill,f.end,f.frequency,f.at,f.mode,f.preference].filter(Boolean).map(n=>n.parentElement);
+    extra.append(...extraFields,form.querySelector('.watch-plan'));
+    const roster=form.querySelector('.watch-roster');
+    const info=roster.nextElementSibling;
+    extra.append(...roster.querySelectorAll(':scope>small:not(#watch-materials-tip)'),info);
+    const helper=document.getElementById('watch-materials-tip');
+    if(helper)extra.append(helper);
+    const preview=form.querySelector('.watch-handoff');
+    if(preview){
+      form.querySelector('footer').before(preview);
+      extra.append(preview.querySelector('small'));
+    }
+    if(spec.notice)f.roster.rows=Math.min(5,Math.max(2,spec.roster.length));
+    reviewSummary(form,spec);
+    reviewRoster(form,spec);
+    form.addEventListener('invalid',e=>{if(extra.contains(e.target))extra.open=true;},true);
+    form.querySelector('[data-watch=notice]')?.toggleAttribute('hidden',Boolean(spec.notice));
+  }
+  function completed(spec){
+    const d=spec.delegation;
+    if(d.account===activeMailAccount()?.id && d.conversation===assistantConversationId && input.value.trim()===d.question){
+      input.value='';window.resizeAssistantInput();
+    }
+  }
+  function progress(dialog,task){
+    decorate(dialog);
+    const {roster}=task.spec;
+    const rows=(task.result.rows||[]).filter(row=>roster.includes(row.address));
+    const tools=dialog.querySelector('.watch-tools');
+    const extra=document.createElement('details'),summary=document.createElement('summary');
+    extra.className='watch-manage';
+    summary.textContent=copy('manage');
+    tools.before(extra);
+    extra.append(summary,tools);
+    for(const b of dialog.querySelectorAll('header [data-watch]:not([data-watch=close])'))tools.append(b);
+    const privacy=dialog.querySelector('main > .watch-save + small');
+    if(privacy)extra.append(privacy);
+    if(!roster.length||task.dirty||task.result.partial||task.result.pending)return;
+    const brief=document.createElement('span');
+    brief.className='watch-brief';
+    const headline=document.createElement('strong');
+    const total=rows.filter(row=>row.versions>0).length;
+    const complete=rows.filter(row=>row.state==='received').length;
+    headline.textContent=(rows.some(row=>row.review_reason==='subject_changed')?reviewText('matchingReplies'):copy('responded'))+' '+total+'/'+roster.length+'　'+reviewText('files')+' '+complete+'/'+roster.length;
+    brief.append(headline);
+    const stats=dialog.querySelector('.watch-stats');
+    const review=rows.filter(r=>r.state==='review').length;
+    if(review){
+      const note=document.createElement('span');
+      note.textContent=mailaiText('待核实')+' '+review;
+      brief.append(note);
+    }
+    if(stats&&rows.length===(task.result.rows||[]).length&&rows.every(r=>['received','incomplete','missing','review'].includes(r.state)))extra.append(stats);
+    const table=dialog.querySelector('.watch-table table');
+    if(table&&!table.querySelector('td:nth-child(4) button')){
+      for(const row of table.rows)row.cells[3]?.remove();
+    }
+    const waiting=rows.filter(r=>['incomplete','missing'].includes(r.state)&&r.missing_materials?.length);
+    if(waiting.length===1){
+      const row=waiting[0],line=document.createElement('span');
+      line.textContent=(row.name||row.address)+' · '+copy('missing')+' '+row.missing_materials.join(', ');
+      brief.append(line);
+    }
+    summary.className='watch-summary-row';
+    summary.prepend(brief);
+  }
+  return {command,prefill,contacts,review,completed,progress,material,reviewText};
 })();
 
 ;
@@ -43278,20 +44889,25 @@ window.mailaiRuns = (() => {
   const path = '/api/assistant/tasks';
   let accountId, task, timer, epoch = 0, page = 0;
   const pageSize = 100;
+  const reviewText=key=>window.mailaiDelegation.reviewText(key);
   const labels = () => ({
     collection:mailaiText('材料收集与催交'), quotes:mailaiText('供应商报价对比'), project:mailaiText('项目进展跟踪'),
     weekly:mailaiText('工作周报'), unread:mailaiText('未读邮件统计'), cleanup:mailaiText('未读通知整理'), received:mailaiText('已收到'), missing:mailaiText('未找到'),
-    unmatched:mailaiText('名单外'), review:mailaiText('待核实'), pending:mailaiText('待解析'), reply:mailaiText('仅回复'),
+    unmatched:mailaiText('名单外'), review:mailaiText('待核实'), pending:mailaiText('待解析'), reply:mailaiText('仅回复'), incomplete:mailaiText('缺件'),
     active:mailaiText('跟进中'), paused:mailaiText('已暂停'), complete:mailaiText('已完成'), canceled:mailaiText('已取消'),
     pause:mailaiText('暂停'), resume:mailaiText('继续跟进'), cancel:mailaiText('停止跟进'), edit:mailaiText('编辑范围')
   });
   const current = () => accountId && accountId === activeMailAccount()?.id;
   const button = (action,text,value='') => `<button type="button" data-watch="${action}" data-value="${esc(String(value))}">${esc(text)}</button>`;
   const title = s => [s.recipe_title||labels()[s.skill],s.keyword].filter(Boolean).join(' · ');
-  const countText = counts => Object.entries(counts || {}).map(([key,n])=>labels()[key]+' '+n).join(' · ');
+  const countText = (counts,checklist) => {
+    const names=labels();
+    if(checklist)names.received=reviewText('files');
+    return Object.entries(counts || {}).filter(([,n])=>n>0).map(([key,n])=>names[key]+' '+n).join(' · ');
+  };
   const progress = x => [timing(x.spec),scanProgress(x)].filter(Boolean).join(" · ");
-  const scanProgress = x => x.state!=='active' ? countText(x.counts) : x.dirty ? mailaiText('正在更新') : x.partial || x.pending
-    ? mailaiTemplate`正在核对 · ${x.scanned}/${x.total} 封` : countText(x.counts);
+  const scanProgress = x => x.state!=='active' ? countText(x.counts,x.spec.materials?.length) : x.dirty ? mailaiText('正在更新') : x.partial || x.pending
+    ? mailaiTemplate`正在核对 · ${x.scanned}/${x.total} 封` : countText(x.counts,x.spec.materials?.length);
   function summary(list=[]) {
     const active = list.filter(x=>x.state==='active');
     if (!active.length) {
@@ -43323,7 +44939,8 @@ window.mailaiRuns = (() => {
     try {
       const list = await api(path, {accountId: panelOwner});
       if (ticket !== panelEpoch || panelOwner !== activeMailAccount()?.id) return;
-      const activeList = list.filter(x => x.state === 'active');
+      const attention=x=>x.due?2:x.counts?.review||x.counts?.unmatched?1:0;
+      const activeList = list.filter(x => x.state === 'active').sort((a,b)=>attention(b)-attention(a));
       const otherList = list.filter(x => x.state !== 'active');
       const renderCard = x => `<button type="button" class="task-lib-card is-${esc(x.state)}" data-task-open="${esc(x.id)}">
         <div class="task-lib-card-top">
@@ -43351,13 +44968,26 @@ window.mailaiRuns = (() => {
           ${activeList.length ? `<section class="task-lib-section"><h3>${esc(mailaiText('进行中'))} · ${activeList.length}</h3><div class="task-lib-grid">${activeList.map(renderCard).join('')}</div></section>` : ''}
           ${otherList.length ? `<section class="task-lib-section"><h3>${esc(mailaiText('历史与已暂停'))} · ${otherList.length}</h3><div class="task-lib-grid">${otherList.map(renderCard).join('')}</div></section>` : ''}
         ` : `<section class="task-lib-zero">
-          <p>${esc(mailaiText('还没有持续任务。选择一个常用场景快速开始，或在对话中直接说“每周五下午五点帮我汇总周报”。'))}</p>
+          <div class="work-intro"><strong>${esc(mailaiText('还没有持续任务'))}</strong>
+            <p>${esc(mailaiText('试着对小邮说「每周五下午五点帮我汇总周报」。'))}</p></div>
+          <details class="task-choices"><summary>${esc(mailaiText('从模板开始'))}</summary>
           <div class="task-lib-templates">${templates.map(tpl => `<button type="button" class="task-lib-template" data-task-template="${esc(tpl.skill)}"><b>${esc(tpl.title)}</b><small>${esc(tpl.desc)}</small></button>`).join('')}</div>
+          </details>
         </section>`}
         <p class="task-lib-note">${esc(mailaiText('任务仅在本机核对已同步邮件；发送催交与状态变更均需你手动确认。'))}</p>
       </div>`;
-      window.mailaiFollow?.list(host.querySelector('.task-lib-head'),panelOwner,true);
-      window.mailaiCases?.mount(host.querySelector('.task-lib-head'),panelOwner,null,true);
+      // Keep the existing boards and controls reachable, but only expand work needing attention.
+      const extra = label => {
+        const group = document.createElement('details');
+        group.className = 'task-choices';
+        const caption = document.createElement('summary');
+        caption.textContent = label;
+        group.append(caption);
+        host.querySelector('.task-lib-note').before(group);
+        return caption;
+      };
+      window.mailaiCases?.mount(extra(mailaiText('事项与记录')),panelOwner,null,true);
+      window.mailaiFollow?.list(extra(mailaiText('跟进偏好与记录')),panelOwner,true);
     } catch (err) {
       if (ticket === panelEpoch && panelOwner === activeMailAccount()?.id) {
         host.innerHTML = `<div class="task-lib-body"><p class="task-lib-empty">${esc(mailaiSystemMessage(err.message))}</p><button type="button" class="task-lib-primary" data-task-retry>${esc(mailaiText('重试'))}</button></div>`;
@@ -43381,10 +45011,10 @@ window.mailaiRuns = (() => {
     dialog.replaceChildren();
     accountId = task = null;
   }
-  dialog.addEventListener('close',()=>{ if (!dialog.open) { reset(); window.reloadSecretaryWatches?.(); } });
+  dialog.addEventListener('close',()=>{ if (!dialog.open) { reset(); window.reloadSecretaryWatches?.(); window.mailaiTaskLinks?.refresh(); } });
   function shell(heading, body) {
     dialog.innerHTML = `<header><div><small>${esc(activeMailAccount()?.user || '')}</small><h2 id="watch-title">${esc(heading)}</h2></div>
-      <nav>${button('outcomes',mailaiText('成果中心'))}${button('home',mailaiText('全部任务'))}${button('new',mailaiText('新建任务'))}${button('close',mailaiText('关闭'))}</nav></header>
+      <nav>${button('outcomes',mailaiText('成果中心'))}${button('home',mailaiText('全部任务'))}${button('new',mailaiText('新建任务'))}${button('close',mailaiT('dlg.close')||mailaiText('关闭'))}</nav></header>
       <p role="alert" hidden></p><main>${body}</main>`;
     if (!dialog.open) dialog.showModal();
   }
@@ -43557,6 +45187,10 @@ window.mailaiRuns = (() => {
   }
   async function editor(spec={},editing=false) {
     const ticket=epoch;
+    if(spec.delegation) {
+      const notice=spec.notice_id?await request('/notice/'+spec.notice_id):null;
+      spec=window.mailaiDelegation.prefill(spec,notice);
+    }
     const preferences=await request('/preferences');
     let available=[];
     if(!editing){
@@ -43580,11 +45214,17 @@ window.mailaiRuns = (() => {
       <label>${esc(mailaiText('邮件主题包含'))}<input name="keyword" maxlength="120" value="${esc(spec.keyword || '')}"></label>
       <label>${esc(mailaiText('开始日期'))}<input name="start" type="date" required value="${esc(spec.start || localDay(today))}"></label>
       <label>${esc(mailaiText('结束日期（留空持续跟进）'))}<input name="end" type="date" value="${esc(spec.end||'')}"></label>
+      <label class="watch-deadline">${esc(reviewText('deadline'))}<input name="deadline" type="datetime-local" value="${esc(spec.deadline?.slice(0,16)||'')}"></label>
       <label>${esc(mailaiText('简报提醒时间（可选）'))}<input name="due" type="datetime-local" value="${esc(spec.due?.slice(0,16)||'')}"></label>
+      <small class="watch-timing">${esc(reviewText('timing'))}</small>
       <div class="watch-roster"><label>${esc(mailaiText('应交名单（邮箱地址，用逗号或换行分隔）'))}<textarea name="roster" rows="4" maxlength="26000">${esc((spec.roster||[]).join('\n'))}</textarea></label>
+      <div class="watch-count-only" hidden><small>${esc(reviewText('noRoster'))}</small>
+        <label class="watch-consent"><input type="checkbox">${esc(reviewText('countOnly'))}</label></div>
       <input type="hidden" name="notice_id" value="${Number(spec.notice_id)||''}">
       ${hasOpen?button('notice',mailaiText('从当前通知提取收件人'),selectedEmailId):''}
-      <small>${esc(mailaiText('请核实名单和主题，群组地址不会自动展开。未填名单时仅列收到的材料。'))}</small></div>
+      <small>${esc(mailaiText('请核实名单和主题，群组地址不会自动展开。未填名单时仅列收到的材料。'))}</small>
+      <label>${esc(mailaiText('应交材料（可选）'))}<input name="materials" maxlength="1100" aria-describedby="watch-materials-tip" value="${esc((spec.materials||[]).join(', '))}"></label>
+      <small id="watch-materials-tip">${esc(mailaiText('用逗号分隔文件名，如合同、验收表。最多 12 项，留空时只检查有无可读附件。'))}</small></div>
       <p>${esc(mailaiText('按主题和日期分批核对当前收件箱的已同步邮件。附件只在本地提取节选。'))}</p>
       ${scheduleFields(spec.schedule)}
       ${preferences.length?`<label class="watch-pref">${esc(mailaiText('AI 报告偏好（可选）'))}
@@ -43593,6 +45233,14 @@ window.mailaiRuns = (() => {
         <small>${esc(mailaiText('仅在生成 AI 报告时将选中的偏好交给模型。关闭记忆、修改或删除这条偏好后停止使用。'))}</small></label>`:''}
       <footer><button class="watch-primary" type="submit">${esc(editing?mailaiText('保存并重新核对'):mailaiText('开始跟进'))}</button></footer></form>`);
     const form=dialog.querySelector('form'), f=form.elements;
+    const countOnly=form.querySelector('.watch-count-only'),onlyReceived=countOnly.querySelector('input');
+    function rosterStatus(){
+      const missing=f.skill.value==='collection'&&!/[^,，;；\s]/u.test(f.roster.value);
+      countOnly.hidden=!missing;
+      onlyReceived.required=missing;
+      if(!missing)onlyReceived.checked=false;
+    }
+    f.roster.addEventListener('input',rosterStatus);
     if(spec.recipe){f.skill.disabled=true;if(f.binding)f.binding.parentElement.hidden=true;}
     if(spec.schedule&&f.binding&&!spec.recipe&&spec.skill!=='unread'){
       const topic=spec.keyword?.toLowerCase();
@@ -43623,6 +45271,9 @@ window.mailaiRuns = (() => {
     form.addEventListener('input',event=>{if(event.target!==f.confirmed)f.confirmed.checked=false;});
     function adjust() {
       form.querySelector('.watch-roster').hidden=f.skill.value!=='collection';
+      f.deadline.parentElement.hidden=f.deadline.disabled=f.skill.value!=='collection';
+      form.querySelector('.watch-timing').hidden=f.deadline.disabled;
+      rosterStatus();
       refreshPlan();
       f.keyword.required=general()||!['weekly','cleanup','unread'].includes(f.skill.value);
     }
@@ -43637,8 +45288,11 @@ window.mailaiRuns = (() => {
     };
     f.skill.onchange=adjust;
     if(f.binding?.value)f.binding.onchange();else adjust();
+    if(spec.handoff)window.mailaiAgentHandoff.mount(form,spec.handoff);
+    if(spec.delegation)window.mailaiDelegation.review(form,spec);
     form.onsubmit=e=>{
       e.preventDefault();
+      if(!form.reportValidity()||!current())return;
       run(async()=>{
         const data=Object.fromEntries(new FormData(form));
         data.skill=f.skill.value;
@@ -43651,13 +45305,36 @@ window.mailaiRuns = (() => {
         if(selected)Object.assign(data,{recipe:selected.name,recipe_digest:selected.digest});
         else if(spec.recipe)Object.assign(data,{recipe:spec.recipe,recipe_digest:spec.recipe_digest});
         data.notice_id=data.skill==='collection'?Number(data.notice_id)||null:null;
-        detail(editing?await mutate('edit',{data}):await request('',data));
+        data.materials=data.skill==='collection'?f.materials.value.split(/[,，、;；\n]/).map(name=>name.trim()).filter(Boolean):[];
+        if(!editing && spec.handoff?.accountId===accountId){
+          const {origin_mid,origin_mail_id}=spec.handoff;
+          if(origin_mid)data.origin_mid=origin_mid;
+          if(origin_mail_id)data.origin_mail_id=origin_mail_id;
+        }
+        const created=editing?await mutate('edit',{data}):await request('',data);
+        if(spec.delegation)window.mailaiDelegation.completed(spec);
+        detail(created);
       });
     };
   }
   const mutate=(action,more={})=>request('/'+task.id,{action,revision:task.revision,...more});
   function output(row) {
     return [row.excerpt,...row.files.map(f=>f.name+' · '+(f.excerpt || labels()[f.state] || mailaiText('待核实')))].filter(Boolean).join('\n');
+  }
+  const reportIds = rows => rows.filter(row=>row.email_id&&row.state==='received').flatMap(row=>row.source_ids||[row.email_id]);
+  function evidence(row,messages,active) {
+    const reason=row.review_reason==='subject_changed'?reviewText('changedSubject'):
+      row.review_reason==='processing'?reviewText('processing'):
+      row.review_reason==='revision'?reviewText('version'):'';
+    const notice=reason?'<strong>'+esc(reason)+'</strong>':'';
+    if(!row.materials&&notice&&!row.email_id)return notice;
+    if(!row.materials)return notice+`${row.email_id?button('source',row.subject||mailaiText('（无主题）'),row.email_id):'—'}<div>${esc(output(row))}</div>`;
+    const list=notice+
+      row.materials.map(item=>window.mailaiDelegation.material(item,labels()[item.state])).join('');
+    if(!messages?.length)return list;
+    return list+`<details><summary>${esc(mailaiText('来源邮件'))} · ${messages.length}</summary>${messages.map(m=>
+      `<p>${button('source','#'+m.email_id+' '+(m.subject||mailaiText('（无主题）')),m.email_id)}
+      ${active?button('exclude',mailaiText('排除'),m.email_id):''}</p><div>${esc(output(m))}</div>`).join('')}</details>`;
   }
   function detail(value) {
     if (value.id!==task?.id) page=0;
@@ -43670,11 +45347,18 @@ window.mailaiRuns = (() => {
     const start=page*pageSize;
     const incomplete=r.partial||r.pending||(active&&task.dirty);
     const pending=active&&incomplete;
-    const eligible=rows.filter(row=>row.email_id&&row.state==='received');
+    const eligible=reportIds(rows);
+    const submissions=new Map();
+    for(const m of r.submissions||[]){
+      if(!submissions.has(m.address))submissions.set(m.address,[]);
+      submissions.get(m.address).push(m);
+    }
     const canAnalyze=s.skill!=='unread'&&active&&!pending&&eligible.length>0;
     const report=incomplete?null:r.report;
     const head=[mailaiText('联系人'),mailaiText('核对结果'),mailaiText('邮件与材料节选'),mailaiText('操作')];
     const native=s.schedule?.mode==='native';
+    const checklist=s.skill==='collection'&&s.materials?.length;
+    const statusLabel=key=>checklist&&key==='received'?reviewText('files'):labels()[key];
     const tools=`<div class="watch-tools">${active&&!native?button('refresh',mailaiText('重新核对')):''}${actions.map(k=>button(k,k==='complete'?mailaiText('标记完成'):labels()[k])).join('')}
       ${rows.length&&!incomplete?button('export',mailaiText('导出 Excel')):''}${canAnalyze?button('analyze',s.skill==='cleanup'?mailaiText('准备整理建议'):mailaiText('交给小邮分析')):''}${canAnalyze&&s.skill!=='cleanup'?button('report',report?mailaiText('重新生成报告'):mailaiText('生成 AI 报告')):''}</div>
       ${planStatus(s,task.plan,task.runs)}${runHistory(task.runs)}`;
@@ -43694,25 +45378,28 @@ window.mailaiRuns = (() => {
         </section>`:''}
       ${s.skill==='unread'? `<p>${esc(mailaiTemplate`范围内未读邮件共 ${r.total||0} 封`)}</p>`:''}
       <p>${esc(labels()[state])} · ${esc(s.start)} — ${esc(s.end||mailaiText('至今'))} · ${r.scanned||0}/${r.total||0} ${esc(mailaiText('封邮件'))}
-      ${s.due?' · '+esc(r.due?mailaiText('已到提醒时间'):s.due.replace('T',' ').slice(0,16)):''} · v${task.revision}</p>
+      ${s.deadline?' · '+esc(reviewText(new Date(s.deadline)<new Date()?'missed':'deadline')+' '+s.deadline.replace('T',' ').slice(0,16)):''}
+      ${s.due?' · '+esc((r.due?mailaiText('已到提醒时间'):mailaiText('提醒时间'))+' '+s.due.replace('T',' ').slice(0,16)):''} · v${task.revision}</p>
+      <small class="watch-checked">${esc(task.checked_at?reviewText('checked')+' '+task.checked_at.replace('T',' ').slice(0,16):reviewText('waiting'))} · ${esc(reviewText('boundary'))}</small>
       ${canAnalyze&&s.skill==='cleanup'&&eligible.length>20?`<p>${esc(mailaiText('每次最多选择 20 封通知，确认后才会标为已读。'))}</p>`:''}
-      <div class="watch-stats">${Object.entries(r.counts||{}).map(([k,n])=>`<span data-state="${k}">${esc(labels()[k])} <b>${n}</b></span>`).join('')}</div>
+      <div class="watch-stats">${Object.entries(r.counts||{}).map(([k,n])=>`<span data-state="${k}">${esc(statusLabel(k))} <b>${n}</b></span>`).join('')}</div>
       ${pending?`<p role="status">${esc(mailaiText('正在分批核对，新结果会自动更新。'))}</p>`:''}
       ${r.partial&&!active?`<p>${esc(mailaiText('核对尚未完成，请继续跟进。'))}</p>`:''}
-      ${s.skill==='collection'?`<p>${esc(mailaiText('按发件人保留最新材料。已收到表示有可读附件，请核对内容。未找到仅指当前范围。'))}</p>`:''}
+      ${s.skill==='collection'?`<p>${esc(checklist?reviewText('check')+(r.counts?.missing||r.counts?.incomplete?' '+reviewText('scopeNote'):''):mailaiText('按发件人保留最新材料。已收到表示有可读附件，请核对内容。未找到仅指当前范围。'))}</p>`:''}
       ${rows.length>pageSize?`<nav>${page?button('page',mailaiText('上一页'),page-1):''}
         <small>${start+1}–${Math.min(start+pageSize,rows.length)} / ${rows.length}</small>
         ${start+pageSize<rows.length?button('page',mailaiText('下一页'),page+1):''}</nav>`:''}
       <div class="watch-table"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
       <tbody>${rows.slice(start,start+pageSize).map((row,i)=>`<tr data-state="${row.state}"><td>${esc(row.name||'')}<small>${esc(row.address||'—')}</small>
         ${history.length>1&&changes.has(['collection','quotes'].includes(s.skill)?row.address:String(row.email_id))?`<em>${esc(mailaiText('有更新'))}</em>`:''}</td>
-        <td><strong>${esc(labels()[row.state])}</strong><small>${esc(row.date?.slice(0,10)||'')}</small>${row.versions>1?`<small>${row.versions} ${esc(mailaiText('封邮件'))}</small>`:''}</td>
-        <td>${row.email_id?button('source',row.subject||mailaiText('（无主题）'),row.email_id):'—'}<div>${esc(output(row))}</div></td>
-        <td>${active && row.email_id?button('exclude',mailaiText('排除'),row.email_id):''}
-        ${active && row.state==='missing' && !pending && !r.partial?button('draft',mailaiText('审阅催交草稿'),start+i):''}</td></tr>`).join('')}</tbody></table></div>
+        <td><strong>${esc(statusLabel(row.state))}</strong><small>${esc(row.date?.slice(0,10)||'')}</small>${row.versions>1?`<small>${row.versions} ${esc(mailaiText('封邮件'))}</small>`:''}</td>
+        <td>${evidence(row,submissions.get(row.address),active)}</td>
+        <td>${active && row.email_id && !row.materials?button('exclude',mailaiText('排除'),row.email_id):''}
+        ${active && ['missing','incomplete'].includes(row.state) && s.roster.includes(row.address) && !pending && !r.partial?button('draft',mailaiText('审阅催交草稿'),start+i):''}</td></tr>`).join('')}</tbody></table></div>
       ${!rows.length?`<p>${esc(mailaiText('当前范围没有匹配的邮件'))}</p>`:''}
       ${active?s.excluded.map(id=>button('restore',mailaiText('恢复邮件')+' #'+id,id)).join(''):''}
-      <details><summary>${esc(mailaiText('最近的核对记录'))}</summary>${history.map(h=>`<p>v${h.revision} · ${esc(h.at.replace('T',' '))} · ${esc(countText(h.counts))}<small>${esc(h.changes.join(' · '))}</small></p>`).join('')}</details>`);
+      <details><summary>${esc(mailaiText('最近的核对记录'))}</summary>${history.map(h=>`<p>v${h.revision} · ${esc(h.at.replace('T',' '))} · ${esc(countText(h.counts,checklist))}<small>${esc(h.changes.join(' · '))}</small></p>`).join('')}</details>`);
+    if(s.skill==='collection'&&s.materials?.length)window.mailaiDelegation.progress(dialog,task);
     if (active) poll(pending?5500:20000);
   }
   function poll(delay=20000) {
@@ -43756,17 +45443,20 @@ window.mailaiRuns = (() => {
       if(action==='source') { reset(); return goToAssistantEmail(Number(value)); }
       if(action==='notice'){
         const hint=await request('/notice/'+value), f=dialog.querySelector('form').elements;
-        f.keyword.value=hint.subject.slice(0,120); f.roster.value=hint.addresses.join('\n');
+        f.keyword.value=hint.subject.slice(0,120);
+        window.mailaiDelegation.contacts(f,hint);
+        f.roster.dispatchEvent(new Event('input',{bubbles:true}));
         if(hint.date)f.start.value=hint.date;
         f.notice_id.value=value;
+        f.keyword.dispatchEvent(new Event('input',{bubbles:true}));
         f.confirmed.checked=false;
         return;
       }
       if(action==='draft'){
-        const seed=await mutate('draft',{address:task.result.rows[Number(value)].address});
+        const seed=await mutate('draft',{address:task.result.rows[Number(value)].address,language:currentI18nLanguage().startsWith('en')?'en':'zh-CN'});
         const id=accountId;
         reset();
-        return openCompose({account_id:id,to_addr:seed.to_addr,subject:seed.subject,
+        return openCompose({account_id:id,to_addr:seed.to_addr,subject:seed.subject,collection_ref:seed.collection_ref,
           message_html:esc(seed.body_text).replace(/\n/g,'<br>'),assistant_review:true});
       }
       if(action==='report'){
@@ -43783,7 +45473,7 @@ window.mailaiRuns = (() => {
           reset(); openAssistant(); window.showSecretaryChat?.();
           return loadAssistantConversation(result.conversation_id);
         }
-        const ids=task.result.rows.filter(r=>r.email_id&&r.state==='received').map(r=>r.email_id);
+        const ids=reportIds(task.result.rows);
         if(!ids.length) throw Error(mailaiText('请重新核对提交情况'));
         const prompt={quotes:mailaiText('对比这些邮件的附件，列出金额、税率、币种、交期和来源，标明无法核实的字段。'),
           project:mailaiText('汇总这些邮件中的项目进展，按时间列出决策、风险和下一步，附原信引用。'),
@@ -43831,6 +45521,7 @@ window.mailaiRuns = (() => {
   }
   function command(question) {
     const q=String(question||'').trim();
+    if(window.mailaiDelegation.command(q))return true;
     if(/^(?:请|帮我)?(?:打开|查看)?(?:我的)?成果中心[。！!]?$/u.test(q)){openAssistant();window.showSecretaryOutcomes();return true;}
     const pair=q.match(/^(?:请|帮我)?(?:对比|比较)(?:一下)?[「“"]([^」”"]{1,120})[」”"](?:和|与|、)[「“"]([^」”"]{1,120})[」”"](?:的)?(?:报告|成果)[。！!]?$/u);
     if(pair){open('compare',{queries:pair.slice(1)});return true;}
@@ -43843,13 +45534,92 @@ window.mailaiRuns = (() => {
     const draft=scheduledDraft(q);
     if(draft){open('new',draft);return true;}
     if (/^(?:小邮[，, ]*)?(?:请|帮我)?(?:打开|查看|管理)(?:我的)?持续任务[。！!]?$/u.test(q)) { open(); return true; }
-    if (!/^(?:小邮[，, ]*)?(?:请)?(?:帮我)?(?:持续跟进|跟进收集|新建持续任务|跟踪收集|收集并催交|跟进本周.*周报)/u.test(q)) return false;
+    if (!/^(?:小邮[，, ]*)?(?:请)?(?:帮我)?(?:持续跟进|新建持续任务|跟进本周.*周报)/u.test(q)) return false;
     const skill=/报价/u.test(q)?'quotes':/项目/u.test(q)?'project':'collection';
     const keyword=q.match(/[「“"]([^」”"]+)[」”"]/u)?.[1]||q.match(/周报|报价|月报|工作总结/u)?.[0]||'';
     open('new',{skill,keyword,roster:q.match(/[\w.+-]+@[\w.-]+\.\w+/g)||[]});
     return true;
   }
-  window.mailaiWatches={open,summary,command,reset,openResult,showPanel,resetPanel};
+  window.mailaiWatches={open,countText,summary,command,reset,openResult,showPanel,resetPanel};
+})();
+
+;
+/* ---- task-origins.js ---- */
+/* The same account-local snapshot backs the original notice and the saved answer.
+   A title or a sender alone is never enough to associate a task. */
+window.mailaiTaskLinks=(()=>{
+  const selector='[data-watch-origin]';
+  const owner=()=>activeMailAccount()?.id;
+  let cache, flight, scheduled;
+  function describe(row){
+    const states={paused:mailaiText('已暂停'),complete:mailaiText('已完成'),canceled:mailaiText('已取消')};
+    if(row.state!=='active')return states[row.state]||row.state;
+    if(row.checking)return mailaiText('正在更新');
+    const counts=window.mailaiWatches.countText(row.counts,row.checklist);
+    return [row.due&&mailaiText('已到提醒时间'),counts].filter(Boolean).join(' · ')||mailaiText('跟进中');
+  }
+  function render(host){
+    const account=host.dataset.watchOwner;
+    const kind=host.dataset.watchOrigin;
+    const origin=Number(host.dataset.watchKey);
+    const matched=cache?.account===account&&owner()===account ? cache.rows.filter(r=>r[kind]===origin) : [];
+    const old=host.querySelector(':scope > .watch-links');
+    if(!matched.length){old?.remove();return;}
+    const links=document.createElement('div');
+    links.className='watch-links';
+    function link(row){
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.taskId=row.id;
+      button.innerHTML='<svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg><span></span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m8 6 4 4-4 4"/></svg>';
+      const text=[row.keyword||mailaiText('持续任务'),describe(row)].join(' · ');
+      button.querySelector('span').textContent=text;
+      button.setAttribute('aria-label',mailaiText('查看跟进进度')+' · '+text);
+      button.onclick=()=>{if(account===owner()&&button.isConnected)window.mailaiWatches.open(row.id);};
+      return button;
+    }
+    links.append(link(matched[0]));
+    if(matched.length>1){
+      const more=document.createElement('details');
+      const summary=document.createElement('summary');
+      summary.textContent=mailaiText('其他关联任务')+' · '+(matched.length-1);
+      more.open=Boolean(old?.querySelector('details[open]'));
+      more.append(summary,...matched.slice(1).map(link));links.append(more);
+    }
+    if(old){
+      if(links.isEqualNode(old))return;
+      const focus=Array.from(old.querySelectorAll('summary,button')).indexOf(document.activeElement);
+      old.replaceWith(links);
+      if(focus>=0)(links.querySelectorAll('summary,button')[focus]||links.firstElementChild).focus({preventScroll:true});
+    }else if(kind==='mail_id')host.prepend(links);
+    else host.append(links);
+  }
+  const hosts=()=>[...document.querySelectorAll(selector)].filter(el=>el.dataset.watchOwner===owner());
+  async function refresh(){
+    const account=owner();
+    if(!account||document.hidden||!hosts().length)return;
+    const ticket={account};flight=ticket;
+    try{
+      const rows=await api('/api/assistant/tasks/links',{accountId:account,cache:'no-store'});
+      if(ticket!==flight||account!==owner()||!Array.isArray(rows))return;
+      cache={account,rows,at:Date.now()};
+      hosts().forEach(render);
+    }catch{
+      // Do not leave an obsolete count on a message after a failed refresh.
+      if(ticket===flight&&account===owner()){cache=null;hosts().forEach(render);}
+    }finally{if(flight===ticket)flight=null;}
+  }
+  function bind(host,kind,id,account){
+    if(!host||!account||account!==owner()||!(Number(id)>0))return;
+    Object.assign(host.dataset,{watchOrigin:kind,watchOwner:account,watchKey:id});
+    if(cache?.account===account&&Date.now()-cache.at<30000){render(host);return;}
+    if(flight?.account===account||scheduled)return;
+    scheduled=requestAnimationFrame(()=>{scheduled=0;void refresh();});
+  }
+  document.addEventListener('mailai:language-changed',()=>hosts().forEach(render));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+  window.mailaiEnergy?.register('task-origins',refresh,60000,()=>Boolean(document.querySelector('.watch-links')));
+  return {bind,refresh};
 })();
 
 ;
@@ -43863,8 +45633,6 @@ window.mailaiRuns = (() => {
   if(!input||!menu||!chip||!trigger)return;
   let bound=null,items=[],matches=[],index=0,ticket=0,fetching=false,browsing=false;
   const owner=()=>activeMailAccount()?.id;
-  // Only retain unsent questions in this window. Never persist them in browser storage.
-  const drafts=new Map();
   const query=()=>input.value.match(/^\/([^\s/]*)$/u)?.[1];
   let releaseMenu;
   const dismiss=()=>{
@@ -43876,25 +45644,19 @@ window.mailaiRuns = (() => {
   };
   function reset(){
     dismiss();bound=null;chip.hidden=true;chip.replaceChildren();
+    window.mailaiDrafts?.render();
   }
   function renderChip(s){
     chip.innerHTML=`<button type="button" aria-label="${esc(mailaiText('取消指定技能'))} · ${esc(s.base==='workiq'?mailaiText(s.title):s.title)}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><span aria-hidden="true">×</span></button>`;
     chip.hidden=false;
     if(s.invalid)chip.querySelector('button').classList.add('is-stale');
   }
-  function switchAccount(next){
-    const previous=owner();
-    if(previous===next)return;
-    if(previous&&(input.value||bound))drafts.set(previous,{text:input.value,bound});
-    const draft=drafts.get(next);
-    drafts.delete(next);
+  function restoreDraft(skill){
     reset();
-    input.value=draft?.text||'';
-    if(draft?.bound?.account===next){
-      bound=draft.bound;
+    if(skill&&skill.account===owner()){
+      bound=skill;
       renderChip(bound);
     }
-    window.resizeAssistantInput?.();
   }
   function select(s,example=''){
     if(!s?.enabled||!owner())return;
@@ -43927,7 +45689,8 @@ window.mailaiRuns = (() => {
     menu.innerHTML=matches.map((s,i)=>`<button type="button" role="option" id="skill-option-${i}" data-index="${i}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><small>${esc(s.name)}</small></button>`).join('')||
       `<button type="button" data-library>${esc(mailaiText('未找到启用的技能，前往技能页'))}</button>`;
     for(const option of menu.querySelectorAll('button'))option.prepend(mailaiMenuIcon('skill'));
-    releaseMenu??=anchorComposerSurface(menu,trigger);
+    const anchor=trigger.offsetWidth?trigger:document.querySelector('#assistant-panel .run-context')||input;
+    releaseMenu??=anchorComposerSurface(menu,anchor);
     highlight(0);
   }
   async function update(){
@@ -43999,7 +45762,7 @@ window.mailaiRuns = (() => {
     bound.invalid=true;
     chip.querySelector('button').classList.add('is-stale');
   }
-  window.mailaiSkillPicker={select,selection,dismiss,reset,disabled,switchAccount};
+  window.mailaiSkillPicker={select,selection,dismiss,reset,disabled,draft:()=>bound,restoreDraft};
 })();
 
 ;
@@ -44728,6 +46491,26 @@ window.mailaiRuns = (() => {
       const actions=card.querySelector('.skill-approval-actions');
       const logBox=card.querySelector('.skill-live-log');
       const fileBox=card.querySelector('.skill-file-list');
+      const showOutputs=outputs=>{
+        if(!outputs?.length)return;
+        fileBox.hidden=false;
+        for(const f of outputs){
+          const b=document.createElement('button');b.type='button';b.className='skill-file-btn';
+          b.innerHTML=`<span>${esc(f.filename)}</span><small>${esc(fmtSize(f.size||0))}</small>`;
+          const ext=(f.filename.split('.').pop()||'bin').toLowerCase();
+          b.onclick=()=>saveOutput(b,accountId,alive,'outputs',f.id,ext,f.filename);
+          fileBox.append(b);
+        }
+      };
+      if(art.approval_state&&art.approval_state!=='pending'){
+        const status=document.createElement('span');
+        status.className='skill-approval-status';
+        status.textContent=({denied:mailaiText('已拒绝运行'),done:mailaiText('已运行完成'),
+          failed:mailaiText('运行失败'),approved:mailaiT('runs.scriptUnknown')})[art.approval_state]||mailaiText('确认请求不存在或已过期');
+        actions.replaceChildren(status);
+        showOutputs(art.outputs);
+        return;
+      }
       const runApprove=async always=>{
         if(!alive())return;
         actions.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -44762,16 +46545,7 @@ window.mailaiRuns = (() => {
             globalThis.turnAction?.(card,finalRes.ok?'applied':'failed');
             if(finalRes.log)logBox.textContent=finalRes.log;
             actions.innerHTML=`<span class="skill-approval-status">${esc(finalRes.ok?mailaiText('已运行完成'):mailaiText('脚本退出异常'))}</span>`;
-            if(finalRes.outputs?.length){
-              fileBox.hidden=false;
-              for(const f of finalRes.outputs){
-                const b=document.createElement('button');b.type='button';b.className='skill-file-btn';
-                b.innerHTML=`<span>${esc(f.filename)}</span><small>${esc(fmtSize(f.size||0))}</small>`;
-                const ext=(f.filename.split('.').pop()||'bin').toLowerCase();
-                b.onclick=()=>saveOutput(b,accountId,alive,'outputs',f.id,ext,f.filename);
-                fileBox.append(b);
-              }
-            }
+            showOutputs(finalRes.outputs);
           }
         }catch(e){
           globalThis.turnAction?.(card,'failed',e.message);
@@ -44785,7 +46559,8 @@ window.mailaiRuns = (() => {
         if(!alive())return;
         globalThis.turnAction?.(card,'executing');
         const response=await fetch(url+'/approvals/'+encodeURIComponent(art.id)+'/deny',{method:'POST',headers:{'X-MailAI-Account':accountId}}).catch(()=>null);
-        if(!response?.ok){
+        const decision=response?.ok?await response.json().catch(()=>null):null;
+        if(decision?.state!=='denied'){
           globalThis.turnAction?.(card,'failed');
           actions.querySelectorAll('button').forEach(b=>b.disabled=false);
           toast(mailaiText('操作执行失败，请稍后重试。'),'error');
@@ -44983,7 +46758,27 @@ window.mailaiRuns = (() => {
     owner=activeMailAccount()?.id;
     if(!owner){ panel.textContent=mailaiText('请先选择邮箱账号'); return; }
     filter={q:String(opts?.keyword||'').trim(),category:opts?.category||'all',offset:0};
+    if(opts?.savedMid && opts.accountId===owner && /^\d+$/.test(opts.savedMid)){
+      return run(()=>openSaved('report-'+opts.savedMid));
+    }
+    if(opts?.accountId && opts.accountId!==owner)toast(mailaiText('邮箱账号已切换，请重新开始。'),'warn');
     load();
+  }
+  async function openSaved(key){
+    // Keep a real list to return to. An older receipt may no longer be the latest version.
+    const ticket=epoch;
+    await refresh();
+    if(!current(ticket))return;
+    let item=items.find(r=>r.key===key);
+    if(item)focusKey=String(items.indexOf(item));
+    for(let offset=0;!item;offset+=30){
+      const versions=await request(base+'/library?'+new URLSearchParams({anchor:key,offset}));
+      item=versions.items.find(r=>r.key===key);
+      if(!versions.more)break;
+    }
+    if(!item)throw new Error(mailaiText('报告不存在'));
+    await details(item);
+    if(current(ticket))panel.querySelector('.result-reader .result-back')?.focus({preventScroll:true});
   }
   async function request(path,post=false){
     const ticket=epoch;
@@ -45195,10 +46990,18 @@ window.mailaiRuns = (() => {
       path:skills+'/'+source+'/'+id+'/'+ext,nativeSave:bridge=>bridge.save_skill_output(accountId,source,id,ext)});
   }
   async function composeOutcome(item){
+    const ticket=epoch,accountId=owner;
     const preview=await request(base+'/preview?key='+encodeURIComponent(item.key));
-    if(typeof openCompose==='function'){
-      await openCompose({subject:item.title,body:preview?.text||''});
-    }
+    const plain=value=>String(value||'').replace(/[ \t]*\[email_id:\d+\]/g,'').trim();
+    const text=plain(preview?.text);
+    if(!text)throw new Error(mailaiText('这份成果暂无可起草的正文。'));
+    if(preview.excerpt && !await mailaiAsk({
+      title:runCopy('composeResult'),message:mailaiText('仅能带入这份成果的节选，请在发送前核对并补全正文。'),
+      confirmText:mailaiText('用节选起草')
+    }))return;
+    if(!current(ticket)||reader?.item.key!==item.key)return;
+    await openCompose({account_id:accountId,subject:plain(item.title),
+      message_html:esc(text).replace(/\r\n?|\n/g,'<br>'),assistant_review:true});
   }
   let lastCompareData=null;
   async function compare(){
@@ -45401,22 +47204,11 @@ window.mailaiRuns = (() => {
     decision:'请为这些邮件整理一张决策备忘：需要确认的问题、已知事实、可选方案与影响、还缺什么信息。每条事实引用来源，方案建议明确标注为建议。未提供的金额、成本、期限或结论不要编造，不要替我审批。',
     safety:'请解释这些邮件当前的安全提示、具体证据和安全核验方式。先核实再行动，不要因为正文要求紧急就建议直接付款、登录或打开附件。'
   };
-  const tabNav = panel.querySelector('.secretary-tabs');
-  const tabIndicator = tabNav?.querySelector('.secretary-tab-indicator');
-  panel.classList.remove('is-nav-hidden');
-  function syncTabIndicator(instant = false) {
-    if (!tabNav || !tabIndicator) return;
-    const active = tabNav.querySelector('[data-secretary-view][aria-pressed="true"]');
-    if (!active || !active.offsetWidth) return;
-    if (instant) tabIndicator.style.transition = 'none';
-    tabIndicator.style.width = `${active.offsetWidth}px`;
-    tabIndicator.style.transform = `translate3d(${active.offsetLeft}px,0,0)`;
-    tabIndicator.style.opacity = '1';
-    if (instant) {
-      void tabIndicator.offsetWidth;
-      tabIndicator.style.removeProperty('transition');
-    }
-  }
+  const back = document.getElementById('assistant-view-back');
+  back.addEventListener('click', () => {
+    setView('chat');
+    document.getElementById('assistant-input').focus({preventScroll:true});
+  });
   function animateViewEnter(node) {
     if (!node || document.body.classList.contains('companion-still')
       || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -45425,15 +47217,6 @@ window.mailaiRuns = (() => {
     node.classList.remove('assistant-view-enter');
     void node.offsetWidth;
     node.classList.add('assistant-view-enter');
-  }
-  if (tabNav) {
-    new ResizeObserver(() => {
-      requestAnimationFrame(() => syncTabIndicator(true));
-    }).observe(tabNav);
-    document.addEventListener('mailai:language-changed', () => requestAnimationFrame(() => syncTabIndicator(true)));
-    new MutationObserver(() => {
-      if (!panel.classList.contains('hidden')) requestAnimationFrame(() => syncTabIndicator(true));
-    }).observe(panel, {attributes: true, attributeFilter: ['class']});
   }
   function setView(next, destination) {
     const changed = view !== next;
@@ -45448,12 +47231,12 @@ window.mailaiRuns = (() => {
     panel.classList.toggle('secretary-show-outcomes', next === 'outcomes');
     document.getElementById('outcome-library').classList.toggle('hidden', next !== 'outcomes');
     view = next;
-    if (view === 'outcomes') window.mailaiOutcomes.show();
+    if (view === 'outcomes') window.mailaiOutcomes.show(destination);
     if (view === 'tasks') window.mailaiWatches?.showPanel?.();
     panel.classList.toggle('secretary-show-briefing', next === 'briefing');
     document.getElementById('secretary-briefing').classList.toggle('hidden', next !== 'briefing');
     panel.querySelectorAll('[data-secretary-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.secretaryView === next)));
-    requestAnimationFrame(() => syncTabIndicator(false));
+    back.hidden = next === 'chat';
     if (next !== 'chat') document.getElementById('assistant-history-panel').classList.add('hidden');
     if (next === 'briefing') load();
     if (next === 'skills') window.mailaiSkills?.show(destination);
@@ -45473,7 +47256,7 @@ window.mailaiRuns = (() => {
   };
   window.showSecretaryTasks = () => setView('tasks');
   window.showSecretarySkills = destination => setView('skills',destination);
-  window.showSecretaryOutcomes = () => setView('outcomes');
+  window.showSecretaryOutcomes = destination => setView('outcomes', destination);
   window.showSecretaryChat = () => setView('chat');
   const hasInteractiveLock = () => Boolean(content.querySelector('.sec-act-more[open], input:focus, textarea:focus, select:focus'));
   document.addEventListener('mailai:action-settled',event=>{
@@ -45982,14 +47765,30 @@ window.mailaiRuns = (() => {
     contextPill.hidden = !state;
 
     const welcome = document.querySelector('#assistant-messages .assistant-welcome');
-    if (!welcome || (welcome.dataset.workScope || '') === (state?.key || '')) return;
+    if (!welcome) return;
+    const different=Boolean(state&&window.assistantMail?.different?.()&&window.assistantMail.id()===state.id);
+    const scopeKey=state?state.key+(different?':pinned:'+currentI18nLanguage():''):'';
+    if ((welcome.dataset.workScope || '') === scopeKey) return;
     const title = welcome.querySelector('h3'), hint = welcome.querySelector(':scope>p'), quick = welcome.querySelector('.assistant-quick');
+    welcome.querySelector('.assistant-examples').open = Boolean(state);
     if (state) {
-      welcome.dataset.workScope = state.key;
+      welcome.dataset.workScope = scopeKey;
       welcome.classList.add('assistant-conversation-guide');
-      title.dataset.i18n = 'work.welcomeTitle'; title.textContent = w('welcomeTitle');
-      hint.dataset.i18n = 'work.welcomeHint'; hint.textContent = w('welcomeHint');
-      quick.innerHTML = `<button type="button" data-assistant-question="${esc(w('understandPrompt'))}"><span data-i18n="work.talkUnderstand">${esc(w('talkUnderstand'))}</span></button><button type="button" data-assistant-question="${esc(w('replyPrompt'))}"><span data-i18n="work.talkReply">${esc(w('talkReply'))}</span></button>`;
+      welcome.querySelector('[data-context-hud]')?.replaceChildren();
+      welcome.querySelectorAll('.organize-hint').forEach(node=>node.remove());
+      const subject=different&&(window.assistantMail.subject(state.id)||state.row?.subject||mailaiText('（无主题）'));
+      if(subject){
+        delete title.dataset.i18n;
+        const chars=Array.from(subject);
+        title.textContent=w('boundSubject').replace('{subject}',()=>chars.length>48?chars.slice(0,47).join('')+'…':subject);
+      }else{
+        title.dataset.i18n='work.welcomeTitle';
+        title.textContent=w('welcomeTitle');
+      }
+      hint.dataset.i18n=different?'work.boundHint':'work.welcomeHint';
+      hint.textContent=w(different?'boundHint':'welcomeHint');
+      const arrow='<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      quick.innerHTML = `<button type="button" data-assistant-question="${esc(w('understandPrompt'))}"><span data-i18n="work.talkUnderstand">${esc(w('talkUnderstand'))}</span>${arrow}</button><button type="button" data-assistant-question="${esc(w('replyPrompt'))}"><span data-i18n="work.talkReply">${esc(w('talkReply'))}</span>${arrow}</button>`;
     } else {
       delete welcome.dataset.workScope;
       welcome.classList.remove('assistant-conversation-guide');
@@ -45997,10 +47796,12 @@ window.mailaiRuns = (() => {
       title.replaceWith(template.querySelector('h3').cloneNode(true));
       hint.replaceWith(template.querySelector('.assistant-welcome>p').cloneNode(true));
       quick.replaceChildren(...template.querySelector('.assistant-quick').cloneNode(true).childNodes);
+      window.mailaiRefreshHarnessHud?.();
+      window.mailaiDesk?.daily();
     }
     applyI18n(welcome);
   }
-  window.mailaiWorkGuide = {refresh};
+  window.mailaiWorkGuide = {refresh, target};
   assistant.addEventListener('click', event => {
     if (!event.target.closest('[data-work-context]')) return;
     const state = target();
@@ -46017,8 +47818,27 @@ window.mailaiRuns = (() => {
 
   const memoryControls=document.getElementById('xiaoyou-memory-controls');
   const memoryPanel=document.querySelector('[data-system-panel="xiaoyou"]');
+  const systemView=memoryPanel.closest('#system-view');
+  const memoryAccountLabel=memoryControls.querySelector('[data-memory-account]');
+  const companionSettings=memoryPanel.querySelector('.companion-preferences');
   const memoryUse=memoryControls.querySelector('[data-memory-enabled]'), memoryAuto=memoryControls.querySelector('[data-memory-auto]'), memoryClear=memoryControls.querySelector('[data-memory-clear]'), memoryStatus=memoryControls.querySelector('[data-memory-control-status]');
   let memoryState=null,memoryAccount=null,memoryBusy=false,memoryTicket=0;
+  function renderMemoryAccount(){
+    const account=activeMailAccount();
+    if(!account?.id || account.id!==memoryAccount)return;
+    const label=w('memoryAccount')+(account.user||account.id);
+    if(memoryAccountLabel.textContent!==label)memoryAccountLabel.textContent=label;
+  }
+  function updateMemoryPanel(update){
+    // On narrow screens the summary loads above the companion controls. Keep
+    // a scrolled or pressed control in place, accounting for native anchoring.
+    if(!memoryPanel.scrollTop && !companionSettings.matches(':active, :focus-within'))return update();
+    const bounds=companionSettings.getBoundingClientRect(), viewport=memoryPanel.getBoundingClientRect();
+    if(bounds.top>=viewport.bottom || bounds.bottom<=viewport.top)return update();
+    update();
+    const shift=companionSettings.getBoundingClientRect().top-bounds.top;
+    if(Math.abs(shift)>1)memoryPanel.scrollTop+=shift/(memoryPanel.currentCSSZoom||1);
+  }
   function renderMemoryState(data){
     memoryState=data;memoryUse.checked=data.enabled;memoryAuto.checked=data.auto_analyze;
     memoryUse.disabled=false;memoryAuto.disabled=!data.enabled;memoryClear.disabled=false;
@@ -46029,17 +47849,28 @@ window.mailaiRuns = (() => {
   async function loadMemoryState(){
     const account=activeMailAccount()?.id;if(!account)return;
     const ticket=++memoryTicket,switched=memoryAccount!==account;memoryAccount=account;
-    memoryControls.querySelector('[data-memory-account]').textContent=`${w('memoryAccount')}${activeMailAccount()?.user||account}`;
+    renderMemoryAccount();
     if(switched){memoryState=null;memoryControls.querySelector('[data-memory-summary]').textContent='';}
     clearConfirm.hidden=true;
     memoryUse.disabled=memoryAuto.disabled=memoryClear.disabled=true;
     try{
       const data=await api('/api/work/memory/settings',{accountId:account});
       if(ticket!==memoryTicket||activeMailAccount()?.id!==account)return;
-      renderMemoryState(data);memoryStatus.textContent='';
-    }catch(error){if(ticket===memoryTicket)memoryStatus.textContent=mailaiSystemMessage(error.message);}
+      updateMemoryPanel(()=>{renderMemoryState(data);memoryStatus.textContent='';});
+    }catch(error){
+      if(ticket===memoryTicket && activeMailAccount()?.id===account)
+        updateMemoryPanel(()=>{memoryStatus.textContent=mailaiSystemMessage(error.message);});
+    }
   }
-  new MutationObserver(()=>{if(!memoryPanel.classList.contains('hidden'))loadMemoryState();}).observe(memoryPanel,{attributes:true,attributeFilter:['class']});
+  // A scrollbar also toggles classes on the panel. Reload only on entry;
+  // resetting the controls mid-click can move the gift button in WebKit.
+  let memoryVisible=false;
+  const memoryVisibility=new MutationObserver(()=>{
+    const visible=!systemView.classList.contains('hidden') && !memoryPanel.classList.contains('hidden');
+    if(visible && (!memoryVisible || memoryAccount!==activeMailAccount()?.id))void loadMemoryState();
+    memoryVisible=visible;
+  });
+  for(const node of [systemView,memoryPanel])memoryVisibility.observe(node,{attributes:true,attributeFilter:['class']});
   for(const control of[memoryUse,memoryAuto])control.onchange=async()=>{
     if(!memoryState||memoryBusy||activeMailAccount()?.id!==memoryAccount)return;
     const account=memoryAccount,previous=memoryState;
@@ -46063,7 +47894,10 @@ window.mailaiRuns = (() => {
     }catch(error){if(activeMailAccount()?.id===account){renderMemoryState(memoryState);memoryStatus.textContent=mailaiSystemMessage(error.message);}}
     finally{memoryBusy=false;memoryControls.querySelectorAll('[data-memory-clear-confirm] button').forEach(node=>node.disabled=false);}
   };
-  document.addEventListener('mailai:language-changed',()=>{if(memoryState)renderMemoryState(memoryState);});
+  document.addEventListener('mailai:language-changed',()=>{
+    renderMemoryAccount();
+    if(memoryState)renderMemoryState(memoryState);
+  });
   // Run only after a completed conversation, while this window remains idle.
   // The server rechecks switches, account, idle sources and generation revision.
   let learnTimer=null,lastInteraction=Date.now();
@@ -46768,10 +48602,10 @@ const todoIcon = (() => {
   switcher.innerHTML="<button type=\"button\" data-file-view=\"cards\"><span data-i18n=\"ui.fb5640f8e12e\">卡片</span></button><button type=\"button\" data-file-view=\"list\"><span data-i18n=\"ui.a92bf42ee499\">紧凑列表</span></button>";
   const filters=document.getElementById('attachment-type-filters'), bar=document.createElement('div');bar.className='attachment-view-bar';filters.before(bar);bar.append(filters,switcher);
   function fileView(view, save=false) {
-    const top=grid.scrollTop;
+    const top=grid.childElementCount ? grid.scrollTop : 0;
     center.dataset.fileView=view==='list'?'list':'cards';
     switcher.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fileView===center.dataset.fileView)));
-    grid.scrollTop=top;
+    if (top) grid.scrollTop=top;
     if(save) try { localStorage.setItem('mailai.attachments.view.v1',center.dataset.fileView); } catch {}
   }
   const columns=document.createElement('div');columns.className='attachment-list-columns';columns.setAttribute('aria-hidden','true');
@@ -46833,6 +48667,7 @@ const todoIcon = (() => {
     if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === 'Enter') {
       if (document.querySelector('dialog[open], .compose-subdialog:not(.hidden), #contact-suggestions:not(.hidden)')) return;
       if (document.body.classList.contains('productivity-compose-minimized')) return;
+      if (mailaiReplyGuard.blocked()) { event.preventDefault(); return; }
       const sendBtn = document.getElementById('btn-send-mail');
       if (sendBtn && !sendBtn.disabled) { event.preventDefault(); sendBtn.click(); }
     }
@@ -46840,7 +48675,7 @@ const todoIcon = (() => {
 
   const todo=document.getElementById('todo-center'), list=document.getElementById('todo-list');
   const tabs=document.createElement('nav');tabs.className='todo-view-tabs';mailaiBindUI(tabs, "@aria-label", () => (mailaiText('待办视图')));
-  const names={get all() { return mailaiText('全部待办'); },get insights() { return mailaiText('待处理'); },get today() { return mailaiText('今天'); },get overdue() { return mailaiText('已逾期'); },get later() { return mailaiText('以后'); },get unplanned() { return mailaiText('未安排'); },get followups() { return mailaiText('发信跟进'); }};
+  const names={get all() { return mailaiText('全部待办'); },get insights() { return mailaiText('待确认建议'); },get today() { return mailaiText('今天'); },get overdue() { return mailaiText('已逾期'); },get later() { return mailaiText('以后'); },get unplanned() { return mailaiText('未安排'); },get followups() { return mailaiText('发信跟进'); }};
   tabs.innerHTML=Object.entries(names).map(([key,label])=>`<button type="button" data-todo-view="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('');
   todo.querySelector('.todo-center-tools').before(tabs);
   const noticeButton=document.getElementById('btn-task-notices');noticeButton.setAttribute('aria-pressed','false');
@@ -47099,7 +48934,20 @@ const todoIcon = (() => {
   document.addEventListener('mailai:language-changed', () => {
     sentActionsWidth = 0;
     layoutSentActions();
+    scheduleReadingLayout();
   });
+  // Leave the real links in place so opening, previewing and locating a file
+  // all refer to the same node, even after the reading pane changes width.
+  let fileToggle, files;
+  function layoutReadingFiles() {
+    if (!fileToggle || !files?.offsetWidth) return;
+    const wraps = files.lastElementChild.offsetTop !== files.firstElementChild.offsetTop;
+    if (wraps === !fileToggle.hidden) return;
+    const focused = document.activeElement === fileToggle;
+    if (wraps && files.contains(document.activeElement)) fileToggle.setAttribute('aria-expanded','true');
+    fileToggle.hidden = !wraps;
+    if (!wraps && focused) files.querySelector('a')?.focus({preventScroll:true});
+  }
   function scheduleReadingLayout() {
     if(readingLayoutFrame)return;
     // Moving toolbar buttons changes the observed toolbar's own height. Commit
@@ -47108,11 +48956,13 @@ const todoIcon = (() => {
   }
   function layoutReading() {
     const host=observedHost;if(!host?.isConnected)return;
-    const width=host.getBoundingClientRect().width;
-    const compact = narrowReader.matches && host.clientWidth <= 440;
+    layoutReadingFiles();
+    const width=host.clientWidth;
+    const compact = narrowReader.matches && width <= 440;
+    const english = currentI18nLanguage().startsWith('en');
     const more = host.querySelector('.reading-more-actions');
-    for (const {node, home, before, threshold} of moving) {
-      const overflow = threshold === null ? compact : width < threshold;
+    for (const {node, home, before, threshold, englishThreshold} of moving) {
+      const overflow = width < (english ? englishThreshold : threshold) || compact;
       const anchor = overflow ? before : home;
       if (node.parentNode !== anchor.parentNode) {
         const focused = document.activeElement === node;
@@ -47125,6 +48975,15 @@ const todoIcon = (() => {
     host.querySelectorAll('.reading-action-group').forEach(group=>group.classList.toggle('empty-actions',!group.querySelector('button')));
     if (more?.open) positionReadingMorePanel(more);
   }
+  // A dock switch changes both column widths and available actions. Move the
+  // real buttons before that frame is painted. Keep regular resizes deferred
+  // so a height change inside ResizeObserver cannot create a resize loop.
+  window.mailaiFitReadingActions = () => {
+    cancelAnimationFrame(readingLayoutFrame);
+    readingLayoutFrame = 0;
+    layoutReading();
+    layoutSentActions();
+  };
   const observer=new MutationObserver(()=>{
     const nextSentHost = document.querySelector('.special-mail-actions:has(> .special-mail-direct-actions)');
     if (nextSentHost !== sentHost) {
@@ -47136,29 +48995,46 @@ const todoIcon = (() => {
         layoutSentActions();
       }
     }
-    const host=document.querySelector('.reading-header .reading-actions');if(!host||host===observedHost||!host.querySelector('.reading-work-actions'))return;
+    const host=document.querySelector('.reading-header .reading-actions');if(host===observedHost||host && !host.querySelector('.reading-work-actions'))return;
     resize?.disconnect();cancelAnimationFrame(readingLayoutFrame);readingLayoutFrame=0;observedHost=host;moving=[];
+    fileToggle = document.querySelector('#reading-content .reading-attachment-toggle');
+    files = fileToggle?.nextElementSibling.querySelector('.attachments');
+    if (!host) return;
+    if (fileToggle) {
+      const button = fileToggle;
+      button.addEventListener('click', () => button.setAttribute('aria-expanded',String(button.getAttribute('aria-expanded') !== 'true')));
+      button.parentNode.addEventListener('keydown',event=>{
+        if(event.key !== 'Escape' || button.hidden || button.getAttribute('aria-expanded') !== 'true') return;
+        if(event.target !== button && !button.nextElementSibling.contains(event.target)) return;
+        event.stopPropagation();
+        button.setAttribute('aria-expanded','false');
+        button.focus();
+      });
+    }
     const remind = host.querySelector('.reading-organize-actions [data-reading-action="remind"]');
     const image = host.querySelector('.reading-secondary-actions [data-reading-action="image"]');
-    for (const [selector, threshold, before] of [
-      ['[data-reading-action="favorite"]', 850, remind],
-      ['[data-reading-action="todo"]', 740, remind],
-      ['[onclick*="reply_all"]', 660, remind],
-      ['.reading-forward', null, remind],
-      ['[data-edit-mail-tags]', null, remind],
-      ['[data-summary-toggle]', null, image],
-      ['[data-reading-action="summary"]', 980, image],
+    // Thresholds are the unscaled pane widths for each set of visible labels.
+    for (const [selector, threshold, englishThreshold, before] of [
+      ['[data-reading-action="favorite"]', 850, 935, remind],
+      ['[data-reading-action="todo"]', 740, 810, remind],
+      ['[onclick*="reply_all"]', 660, 710, remind],
+      ['.reading-forward', 340, 396, remind],
+      ['[data-edit-mail-tags]', 500, 590, remind],
+      ['[data-summary-toggle]', 460, 515, image],
+      ['[data-reading-action="summary"]', 980, 1080, image],
     ]) {
       const node = host.querySelector(selector);
       if (node && before) {
         const home = document.createComment('toolbar position');
         node.before(home);
-        moving.push({node, home, before, threshold});
+        moving.push({node, home, before, threshold, englishThreshold});
       }
     }
     // Apply pending responsive moves before keyboard navigation selects a row.
     host.addEventListener('keydown',layoutReading);
-    resize=new ResizeObserver(scheduleReadingLayout);resize.observe(host);layoutReading();
+    resize=new ResizeObserver(scheduleReadingLayout);resize.observe(host);
+    if(files)resize.observe(files);
+    layoutReading();
   });
   observer.observe(document.getElementById('reading-content'),{childList:true,subtree:true});
   narrowReader.addEventListener('change', scheduleReadingLayout);
@@ -47907,6 +49783,9 @@ function showPostUpdateWhatsNew(outcome) {
 (() => {
   const row=document.querySelector('.assistant-context-row'),stage=document.createElement('section');
   stage.id='assistant-mail-context';stage.hidden=true;row.append(stage);
+  const next=document.createElement('span');
+  next.className='assistant-next-label';
+  document.getElementById('assistant-scope-picker').before(next);
   const t=key=>mailaiT(`mailContext.${key}`)||MAILAI_UI_COPY[`mailContext.${key}`][0];
   let context=null,account='',conversation=null,ticket=0,fileMode=false,lastDifferent=false;
   const active=()=>context&&account===activeMailAccount()?.id;
@@ -47915,28 +49794,73 @@ function showPostUpdateWhatsNew(outcome) {
   function close(focus=false){const trigger=stage.querySelector('[data-mail-materials]'),popup=stage.querySelector('.assistant-mail-materials');if(popup)popup.hidden=true;trigger?.setAttribute('aria-expanded','false');if(focus)trigger?.focus();}
   function openPopup({focus=false}={}){
     const popup=stage.querySelector('.assistant-mail-materials'),trigger=stage.querySelector('[data-mail-materials]');if(!popup||!trigger)return;
-    const panel=document.getElementById('assistant-panel'),zoom=trigger.getBoundingClientRect().height/trigger.offsetHeight||1;
-    const pw=Math.min(340,Math.max(180,panel.clientWidth-28));
+    const panel=document.getElementById('assistant-panel'),bounds=row.getBoundingClientRect();
+    const zoom=bounds.width/row.offsetWidth||1;
+    const pw=Math.min(340,row.clientWidth);
     popup.style.width=pw+'px';
     const pr=panel.getBoundingClientRect(),tr=trigger.getBoundingClientRect(),sr=stage.getBoundingClientRect();
-    const targetLeft=Math.max(pr.left+14*zoom,Math.min(pr.right-14*zoom-pw*zoom,tr.right-pw*zoom));
+    const targetLeft=Math.max(bounds.left,Math.min(bounds.right-pw*zoom,tr.right-pw*zoom));
     popup.style.right='auto';
     popup.style.left=Math.round((targetLeft-sr.left)/zoom)+'px';
-    popup.style.maxHeight=Math.max(70,Math.min(300,(tr.top-pr.top)/zoom-12))+'px';
+    popup.style.maxHeight=Math.max(70,Math.min(300,(tr.top-pr.top)/zoom-16))+'px';
     popup.hidden=false;trigger.setAttribute('aria-expanded','true');
     if(focus)trigger.focus({preventScroll:true});
   }
+  function updateCount(){
+    const items=context.items||[],excluded=new Set(context.excluded||[]);
+    const count=items.filter(item=>!excluded.has(item.index)).length;
+    const full=(excluded.size?t('selected'):t('contents')).replace('{count}',count).replace('{total}',items.length);
+    const trigger=stage.querySelector('[data-mail-materials]');
+    const label=context.unavailable?t('sourceGone'):context.loading?t('loading'):full;
+    trigger.setAttribute('aria-label',label+' · '+t('manage'));
+    trigger.querySelector('span').textContent=label;
+    trigger.querySelector('small').textContent=context.unavailable||context.loading?label:excluded.size?count+'/'+items.length:count;
+  }
+  function materialRow(item){
+    const included=!context.excluded?.includes(item.index);
+    const detail=[...new Set([item.reason,item.detail].filter(Boolean))].map(text=>mailaiSystemMessage(text)).join(' ');
+    const status=item.status && item.status!=='pending'?item.status:null;
+    return `<label class="assistant-mail-material">
+      <input type="checkbox" data-mail-include="${Number(item.index)}" ${included?'checked':''} ${assistantController?'disabled':''}>
+      <span>
+        <b>${esc(item.name)}</b>
+        <small data-mail-choice>${esc(t(included?'includeNext':'excludeNext'))}</small>
+        ${status?`<small data-mail-status="${esc(status)}">${esc(t(status))}</small>`:''}
+        ${detail?`<small>${esc(detail)}</small>`:''}
+      </span>
+    </label>`;
+  }
   function render(){
-    stage.hidden=!active();if(stage.hidden){lastDifferent=false;stage.replaceChildren();return;}
-    const items=context.items||[],excluded=new Set(context.excluded||[]),included=items.filter(r=>!excluded.has(r.index));
-    const label=(excluded.size?t('selected'):t('contents')).replace('{count}',included.length).replace('{total}',items.length);
+    stage.hidden=!active();
+    row.closest('.assistant-composer').classList.toggle('has-mail-context',!stage.hidden);
+    next.textContent=t('next');
+    window.mailaiRuns.setMailTools(!stage.hidden);
+    if(stage.hidden){lastDifferent=false;stage.replaceChildren();return;}
     const different=isDifferent();
     lastDifferent=different;
-    const wasOpen=Boolean(stage.querySelector('[aria-expanded="true"]'));
+    window.mailaiWorkGuide?.refresh();
+    const previous=stage.querySelector('.assistant-mail-materials');
+    const wasOpen=previous&&!previous.hidden;
+    const scrollTop=previous?.scrollTop||0;
     const focusedInclude=document.activeElement?.closest?.('[data-mail-include]')?.dataset?.mailInclude;
-    stage.innerHTML=`<button type="button" data-mail-materials aria-expanded="false" aria-controls="assistant-mail-materials" title="${esc(t('manage'))}"><span>${esc(context.unavailable?t('sourceGone'):context.loading?t('loading'):label)}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>${different?`<button type="button" data-mail-switch title="${esc(t('switch'))}" aria-label="${esc(t('switch'))}">↪</button>`:''}<div id="assistant-mail-materials" class="assistant-mail-materials" hidden><b>${esc(context.subject||t('thisMail'))}</b><small>${esc(context.unavailable?t('sourceGone'):context.body_partial?t('bodyPartial').replace('{count}',context.body_limit):t('body'))}</small>${context.error?`<p role="status">${esc(t('catalogError'))}</p>`:''}${items.map(item=>`<label class="assistant-mail-material"><input type="checkbox" data-mail-include="${item.index}" ${excluded.has(item.index)?'':'checked'} ${assistantController?'disabled':''}><span><b>${esc(item.name)}</b><small data-mail-status="${excluded.has(item.index)?'excluded':item.status||'pending'}">${esc(excluded.has(item.index)?t('excluded'):t(item.status||'pending'))}</small>${item.detail?`<small>${esc([item.reason,item.detail].filter(Boolean).map(mailaiSystemMessage).join(' '))}</small>`:''}</span></label>`).join('')}<p>${esc(t('notice'))}</p>${different?`<button type="button" data-mail-switch>${esc(t('switch'))}</button>`:''}</div>`;
+    const body=context.unavailable?t('sourceGone'):context.body_partial?t('bodyPartial').replace('{count}',context.body_limit):t('body');
+    stage.innerHTML=`<button type="button" data-mail-materials aria-expanded="false" aria-controls="assistant-mail-materials" title="${esc(t('manage'))}">
+        <span></span><svg class="material-clip" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.2 10.7 12 5.9a2.5 2.5 0 0 1 3.5 3.5l-6.3 6.3a4 4 0 0 1-5.7-5.7l6-6"/></svg><small></small>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </button>
+      ${different?`<button type="button" data-mail-switch title="${esc(t('switch'))}" aria-label="${esc(t('switch'))}">${esc(mailaiT('questionDraft.switch')||MAILAI_UI_COPY['questionDraft.switch'][0])}</button>`:''}
+      <div id="assistant-mail-materials" class="assistant-mail-materials" hidden>
+        <b>${esc(t('next'))} · ${esc(context.subject||t('thisMail'))}</b>
+        <small>${esc(body)}</small>
+        ${context.error?`<p role="status">${esc(t('catalogError'))}</p>`:''}
+        ${(context.items||[]).map(materialRow).join('')}
+        ${!context.unavailable&&!context.error?`<p>${esc(t('notice'))}</p>`:''}
+        ${different?`<button type="button" data-mail-switch>${esc(t('switch'))}</button>`:''}
+      </div>`;
+    updateCount();
     if(wasOpen){
       openPopup({focus:false});
+      stage.querySelector('.assistant-mail-materials').scrollTop=scrollTop;
       if(focusedInclude!==undefined)stage.querySelector(`[data-mail-include="${focusedInclude}"]`)?.focus({preventScroll:true});
     }
   }
@@ -47975,12 +49899,24 @@ function showPostUpdateWhatsNew(outcome) {
     if(event.target.closest('[data-mail-materials]')){toggle();return;}
     if(event.target.closest('[data-mail-switch]')&&selectedEmailDetail){openAssistantForEmail(selectedEmailDetail);return;}
   });
-  stage.addEventListener('change',event=>{const input=event.target.closest('[data-mail-include]');if(!input||assistantController)return;const index=Number(input.dataset.mailInclude);context.excluded=(context.excluded||[]).filter(n=>n!==index);if(!input.checked)context.excluded.push(index);const items=context.items||[],included=items.filter(r=>!context.excluded.includes(r.index));stage.querySelector('[data-mail-materials]>span').textContent=(context.excluded.length?t('selected'):t('contents')).replace('{count}',included.length).replace('{total}',items.length);persist();});
+  stage.addEventListener('change',event=>{
+    const input=event.target.closest('[data-mail-include]');
+    if(!input||assistantController)return;
+    const index=Number(input.dataset.mailInclude);
+    context.excluded=(context.excluded||[]).filter(n=>n!==index);
+    if(!input.checked)context.excluded.push(index);
+    input.closest('label').querySelector('[data-mail-choice]').textContent=t(input.checked?'includeNext':'excludeNext');
+    updateCount();
+    persist();
+  });
   stage.addEventListener('keydown',event=>{if(event.key==='Escape'&&stage.querySelector('[aria-expanded="true"]')){event.preventDefault();event.stopPropagation();close(true);}});
   document.addEventListener('click',event=>{if(!stage.contains(event.target))close();});
   document.addEventListener('mailai:language-changed',render);window.addEventListener('resize',()=>close());
+  new ResizeObserver(()=>{
+    if(stage.querySelector('[aria-expanded="true"]'))openPopup({focus:false});
+  }).observe(document.getElementById('assistant-panel'));
   new MutationObserver(()=>{if(active()&&isDifferent()!==lastDifferent)render();}).observe(document.getElementById('reading-content'),{childList:true});
-  window.assistantMail={bind,clear,restore,request,snapshot,refresh:render,
+  window.assistantMail={bind,clear,restore,request,snapshot,refresh:render,different:isDifferent,
     items:()=>active()?(context.items||[]):[],
     select(index,checked){
       const field=stage.querySelector('[data-mail-include="'+index+'"]');
@@ -47989,6 +49925,169 @@ function showPostUpdateWhatsNew(outcome) {
     id:()=>active()?context.email_id:null,subject:id=>active()&&context.email_id===Number(id)?context.subject:'',
     filesOnly:()=>{clear();fileMode=true;},include:()=>!fileMode,
     conversation:id=>{conversation=id;},coverage:items=>{if(active()){context.items=(context.items||[]).map(item=>({...item,...items.find(r=>r.index===item.index)}));render();}}};
+})();
+
+;
+/* ---- assistant-drafts.js ---- */
+/* An unsent question belongs to its account, conversation and sources. Keep
+   only window-local text and references, never image data or mailbox bodies. */
+window.mailaiDrafts=(()=>{
+  const input=document.getElementById('assistant-input'),scope=document.getElementById('assistant-scope');
+  const owner=()=>activeMailAccount()?.id;
+  const t=key=>mailaiT('questionDraft.'+key)||MAILAI_UI_COPY['questionDraft.'+key][0];
+  const notice=document.createElement('div');
+  notice.className='assistant-draft-notice';
+  notice.hidden=true;
+  notice.setAttribute('role','status');
+  input.closest('.assistant-composer').querySelector('.assistant-context-row').after(notice);
+  const saved=new Map(),returning=new Map();
+  const drafts=()=>saved.get(owner())||[];
+  let restoring=null,warning='',filtered=null;
+  const hasInput=()=>Boolean(input.value||window.mailaiSkillPicker?.draft()||window.assistantImages?.snapshot().length);
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const catalog=items=>items.map(file=>[file.index,file.name,file.size]);
+  function render(){
+    const skill=window.mailaiSkillPicker?.draft();
+    const needsMailbox=!warning&&skill&&skill.base!=='instruction'&&scope.value!=='account';
+    notice.replaceChildren();
+    notice.hidden=!warning&&!needsMailbox&&(!drafts().length||hasInput());
+    if(notice.hidden)return;
+    if(warning||needsMailbox){
+      const label=document.createElement('span');
+      label.textContent=t(warning||'skill');
+      notice.append(label);
+      if(warning==='checking')return;
+    }
+    const action=document.createElement('button');
+    action.type='button';
+    action.textContent=t(warning?'choose':needsMailbox?'useAccount':'resume');
+    action.onclick=event=>{
+      if(needsMailbox){
+        scope.value='account';
+        scope.onchange();
+      }else if(warning){
+        event.stopPropagation();
+        const picker=document.getElementById('assistant-scope-picker');
+        picker.open=true;
+        requestAnimationFrame(()=>{
+          if(picker.open)(picker.querySelector('button[aria-pressed=true]:enabled')||
+            picker.querySelector('button:enabled'))?.focus({preventScroll:true});
+        });
+      }else if(!hasInput()&&!assistantController){
+        const prior=drafts().at(-1);
+        if(!prior)return;
+        resetAssistantConversation({focus:false});
+        resume(prior);
+        input.focus();
+      }
+    };
+    notice.append(action);
+  }
+  function scopeChosen(){
+    restoring=null;warning='';
+    filtered=scope.value==='filtered'&&input.value?assistantFilteredMailIds():null;
+    render();
+  }
+  function park(leavingAccount=false){
+    const account=owner();
+    if(leavingAccount)returning.delete(account);
+    if(account&&hasInput()){
+      const mail=window.assistantMail?.snapshot();
+      const ids=assistantPinnedScope?.slice()||(mail?[mail.email_id]:null);
+      const draft=restoring?.draft||{
+        account,cid:assistantConversationId,mode:scope.value,ids,
+        mail,items:catalog(window.assistantMail?.items()||[]),
+        files:(window.assistantAttachments?.snapshot()||[]).map(({email_id,index,digest})=>({email_id,index,digest})),
+        filesOnly:window.assistantMail?.include()===false,
+        filter:scope.value==='filtered'?filtered||assistantFilteredMailIds():null,
+        search:assistantSearchMode,warning:window.assistantImages?.snapshot().length?'image':warning
+      };
+      draft.text=input.value;
+      draft.skill=window.mailaiSkillPicker?.draft();
+      const list=drafts().filter(d=>d!==draft&&(!draft.cid||draft.cid!==d.cid));
+      saved.set(account,[...list.slice(-15),draft]);
+      if(leavingAccount)returning.set(account,draft);
+    }
+    input.value='';
+    window.mailaiSkillPicker?.reset();
+    resizeAssistantInput();
+    scopeChosen();
+    filtered=null;
+    if(leavingAccount)notice.hidden=true;
+  }
+  async function resume(draft,fromHistory=false){
+    if(!draft||draft.account!==owner()||hasInput())return;
+    saved.set(draft.account,drafts().filter(d=>d!==draft));
+    // A quick A → B → A may start a second restore of the very same draft.
+    const request={draft};
+    restoring=request;warning='checking';
+    const current=()=>restoring===request&&draft.account===owner();
+    input.value=draft.text;
+    resizeAssistantInput();
+    window.mailaiSkillPicker?.restoreDraft(draft.skill);
+    assistantHistoryLoaded=true;
+    render();
+    try{
+      if(draft.cid&&!fromHistory)await loadAssistantConversation(draft.cid,null,true);
+      if(!current())return;
+      if(draft.cid!==assistantConversationId||draft.warning==='changed'||
+         (draft.mode==='selected'&&!draft.ids?.length)||
+         (draft.search&&!window.mailaiAssistantSearch?.base()))throw new Error();
+      let context,verified=[];
+      if(draft.mail){
+        context=await api('/api/emails/'+draft.mail.email_id+'/assistant-context',{accountId:draft.account});
+        if(!current())return;
+        if(context.unavailable||context.email_id!==draft.mail.email_id||
+           !same(catalog(context.items),draft.items)||
+           draft.mail.excluded.some(i=>!context.items.some(row=>row.index===i)))throw new Error();
+      }
+      if(draft.files.length){
+        verified=await Promise.all(draft.files.map(f=>api('/api/emails/'+f.email_id+'/assistant-attachments/'+f.index+'/reference',{accountId:draft.account})));
+        if(!current())return;
+        if(verified.some((r,i)=>r.unavailable||!r.digest||r.digest!==draft.files[i].digest))throw new Error();
+      }
+      scope.value=draft.mode;
+      assistantPinnedScope=draft.ids;
+      assistantSearchMode=draft.search;
+      filtered=draft.filter;
+      assistantScopeKey=JSON.stringify([draft.account,draft.mode,draft.filter||draft.ids,draft.search]);
+      if(context)window.assistantMail.restore({...context,...draft.mail});
+      else if(draft.filesOnly)window.assistantMail.filesOnly();
+      else window.assistantMail.clear();
+      window.assistantAttachments.restore(verified);
+      warning=draft.warning||'';
+    }catch{
+      if(!current())return;
+      warning='changed';
+    }
+    restoring=null;
+    updateAssistantScopeControl();
+    render();
+    resizeAssistantInput();
+  }
+  function blocked(){
+    if(!warning&&filtered&&scope.value==='filtered'&&!same(filtered,assistantFilteredMailIds()))warning='changed';
+    if(!warning)return false;
+    if(warning==='image'&&window.assistantImages?.snapshot().length){scopeChosen();return false;}
+    render();
+    notice.querySelector('button')?.focus();
+    return true;
+  }
+  input.addEventListener('input',()=>{
+    if(!input.value){filtered=null;if(!restoring)warning='';}
+    else if(scope.value==='filtered')filtered??=assistantFilteredMailIds();
+    render();
+  });
+  document.addEventListener('mailai:language-changed',render);
+  return {park,scopeChosen,blocked,hasInput,render,
+    forMail:id=>resume(drafts().findLast(d=>!d.cid&&d.mail?.email_id===id)),
+    forHistory:id=>resume(drafts().findLast(d=>d.cid===id),true),
+    forAccount(){
+      const draft=returning.get(owner());
+      returning.delete(owner());
+      if(draft)return resume(draft);
+      render();
+    }};
 })();
 
 ;
@@ -48513,7 +50612,7 @@ function showPostUpdateWhatsNew(outcome) {
     <linearGradient id="pet-tide-tip" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#7494ba"/><stop offset=".42" stop-color="#99d4ce"/><stop offset=".77" stop-color="#e2ecdf"/><stop offset="1" stop-color="#b8c8df"/></linearGradient>
     <linearGradient id="pet-wax" x2=".7" y2="1"><stop stop-color="#edbd89"/><stop offset=".42" stop-color="#cb795f"/><stop offset="1" stop-color="#914c4a"/></linearGradient>
     <linearGradient id="pet-collar" x2="0" y2="1"><stop stop-color="#fff7de"/><stop offset=".57" stop-color="#e4f0e9"/><stop offset="1" stop-color="#a3c9cb"/></linearGradient>
-    <linearGradient id="pet-letter" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#FFFCF0"/><stop offset="1" stop-color="#F3E7C9"/></linearGradient>
+    <linearGradient id="pet-letter" x2=".36" y2="1"><stop stop-color="#fffffa"/><stop offset=".25" stop-color="#fff4d4"/><stop offset=".58" stop-color="#f6cf95"/><stop offset=".85" stop-color="#b9834b"/><stop offset="1" stop-color="#ffe5ad"/></linearGradient>
     <radialGradient id="pet-mannequin-fade" cx="50%" cy="50%" r="50%"><stop offset=".42" stop-color="#fff"/><stop offset=".78" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
     <mask id="pet-mannequin-mask" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#pet-mannequin-fade)"/></mask>
   </defs>`;
@@ -48550,7 +50649,7 @@ function showPostUpdateWhatsNew(outcome) {
       <path d="${path}" stroke="${band}" stroke-width="${width - 1.2}"/>
     </g>`;
   };
-  const art = `<svg class="mail-companion" viewBox="0 0 112 112" fill="none" aria-hidden="true">
+  const rigSource = `<svg class="mail-companion" viewBox="0 0 112 112" fill="none" aria-hidden="true">
     <ellipse class="companion-shadow" cx="56" cy="102" rx="30" ry="4.5" fill="url(#pet-ground)" opacity=".16"/>
     ${orbit(true)}
     <g class="growth-aura" fill="none" stroke-linecap="round">
@@ -48819,20 +50918,317 @@ function showPostUpdateWhatsNew(outcome) {
     <g class="companion-thinking" fill="#5B9477"><circle cx="85" cy="23" r="2"/><circle cx="92" cy="17" r="2.7"/><circle cx="101" cy="14" r="3.3"/></g>
     <g class="companion-alert"><circle cx="92" cy="32" r="8" fill="currentColor"/><path d="M92 28v4M92 35h.01" stroke="white" stroke-width="2" stroke-linecap="round"/></g>
   </svg>`;
+  const stops = colors => colors.map(([offset,color,alpha=1]) =>
+    `<stop offset="${offset}" stop-color="${color}" stop-opacity="${alpha}"/>`).join('');
+  const radial = (key,focus,colors) =>
+    `<radialGradient id="portrait-${key}" ${focus}>${stops(colors)}</radialGradient>`;
+  const linear = (key,x,y,colors,origin='') =>
+    `<linearGradient id="portrait-${key}" x2="${x}" y2="${y}" ${origin}>${stops(colors)}</linearGradient>`;
+
+  // Resolve the shared character once, including thumbnails and gift previews.
+  // All instances reference one paint server. Only the welcome has a glass base.
+  const art = prepareArtwork();
   window.mailaiCompanionArt = art;
-  // Owner gift previews reuse this rig without starting the mail assistant.
   if (document.currentScript?.hasAttribute('data-art-only')) return;
-  document.querySelectorAll('.companion-art, .assistant-mini').forEach(host => {
+
+  const device = document.documentElement;
+  const finePointer = matchMedia('(hover:hover) and (pointer:fine)');
+  const constrained = (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4)
+    || (navigator.deviceMemory > 0 && navigator.deviceMemory <= 4);
+  const detailKey='mailai.pet.detail.v1';
+  const profiles=['economy','balanced','full'];
+  const detailMode=value=>profiles.includes(value)?value:'auto';
+  const powerSaving=matchMedia('(prefers-reduced-data: reduce)');
+  let mode='auto', battery, adaptiveLimit=2, slowSamples=0, fastSamples=0, sampling=false, nextSample=0;
+  try {mode=detailMode(localStorage.getItem(detailKey));} catch {}
+  function chooseDetail() {
+    const tier=device.dataset.perfTier;
+    const economy=tier==='low' || (!tier && constrained) || powerSaving.matches ||
+      navigator.connection?.saveData || (battery && !battery.charging && battery.level<=.2);
+    const onBattery=battery && !battery.charging;
+    const maximum=economy ? 0 : onBattery || tier==='medium' || device.classList.contains('windows-performance') ? 1 : 2;
+    const level=mode==='auto' ? Math.min(maximum,adaptiveLimit) : profiles.indexOf(mode);
+    const change=device.dataset.petRender!==profiles[level];
+    if (change) device.dataset.petRender=profiles[level];
+    document.dispatchEvent(new CustomEvent('mailai:pet-detail',{detail:{change}}));
+  }
+  function setDetail(value,save=true) {
+    mode=detailMode(value);
+    adaptiveLimit=2; slowSamples=fastSamples=nextSample=0;
+    if (save) {try {localStorage.setItem(detailKey,mode);} catch {}}
+    chooseDetail();
+  }
+  // Sample only during an actual visible gesture. Ignore suspended frames,
+  // require two slow samples before stepping down and recover conservatively.
+  function sampleGesture(svg) {
+    if (sampling || mode!=='auto' || performance.now()<nextSample || document.hidden) return;
+    let start, previous, frames=0, late=0;
+    sampling=true;
+    const step=now=>{
+      sampling=false;
+      if (mode!=='auto' || document.hidden || !svg.isConnected || svg.dataset.motionActive!=='true'
+          || now-previous>220 || document.body.matches('.companion-paused,.companion-still')) return;
+      if (start===undefined) start=now;
+      else {frames++; if (now-previous>44) late++;}
+      previous=now;
+      if (now-start < 550) {sampling=true;requestAnimationFrame(step);return;}
+      nextSample=now+6000;
+      slowSamples=late>frames*.45 ? slowSamples+1 : 0;
+      fastSamples=frames>=24 && late<2 ? fastSamples+1 : 0;
+      const current=profiles.indexOf(device.dataset.petRender);
+      if (slowSamples>=2 && current>0) {
+        adaptiveLimit=current-1; slowSamples=0; chooseDetail();
+      } else if (fastSamples>=4 && adaptiveLimit<2) {
+        adaptiveLimit++; fastSamples=0; chooseDetail();
+      }
+    };
+    requestAnimationFrame(step);
+  }
+  window.mailaiPetDetail={get mode(){return mode;},set:setDetail,sampleGesture};
+  chooseDetail();
+  new MutationObserver(chooseDetail).observe(device,{attributes:true,attributeFilter:['data-perf-tier']});
+  window.addEventListener('storage',event=>{
+    if (event.key===detailKey || event.key===null) setDetail(event.newValue,false);
+  });
+  powerSaving.addEventListener('change',chooseDetail);
+  navigator.connection?.addEventListener?.('change',chooseDetail);
+  if (navigator.getBattery) {
+    navigator.getBattery().then(value=>{
+      battery=value;
+      for(const event of ['chargingchange','levelchange']) battery.addEventListener(event,chooseDetail);
+      chooseDetail();
+    }).catch(()=>{}); // Unsupported or restricted by the desktop webview.
+  }
+
+  function prepareArtwork() {
+    const rigTemplate = document.createElement('template');
+    rigTemplate.innerHTML = rigSource;
+    const svg = rigTemplate.content.firstElementChild;
+    const get = selector => svg.querySelector(selector);
+    const paint = (selector, fill) => {
+      for (const node of svg.querySelectorAll(selector)) node.setAttribute('fill', 'url(#portrait-' + fill + ')');
+    };
+    // The light comes from the upper left. The return to a lighter stop at the
+    // silhouette is reflected light from the floor, also visible on dark desks.
+    const dome = 'cx=".48" cy=".47" r=".55" fx=".26" fy=".17"';
+    paints.insertAdjacentHTML('beforeend', `<defs>
+      ${radial('ceramic',dome,[
+        [0,'#fff'],[.28,'#fffef6'],[.56,'#fbf3e6'],[.72,'#e2e2db'],
+        [.84,'#b0c5d0'],[.94,'#85a5bd'],[1,'#d3e8eb']])}
+      ${radial('shell',dome,[
+        [0,'#fff'],[.14,'#fff',.58],[.39,'#fff',.04],[.62,'#375e83',.1],
+        [.87,'#203b60',.6],[.95,'#35547d',.6],[1,'#daffff',.56]])}
+      ${radial('flipper','cx=".52" cy=".48" r=".57" fx=".26" fy=".23"',[
+        [0,'#fff',.93],[.24,'#fff',.48],[.47,'#fff',.06],[.78,'#284668',.37],[.91,'#1d3b5b',.51],[1,'#386282',.42]])}
+      ${radial('face','cx=".48" cy=".47" r=".55" fx=".24" fy=".26"',[
+        [0,'#fffffe'],[.36,'#fffdf3'],[.65,'#f1eee3'],[.83,'#c2cfd0'],[.96,'#86a2b6'],[1,'#b3ced6']])}
+      ${radial('iris','cx=".48" cy=".34" r=".65" fx=".52" fy=".27"',[
+        [0,'#030f22'],[.48,'#0d2034'],[.73,'#184459'],[.88,'#3b9aaf'],[.95,'#366377'],[1,'#142d42']])}
+      ${linear('glass',.25,1,[[0,'#fff',.86],[.42,'#d7efff',.08],[.67,'#6eb6dc',.04],[1,'#98f0f3',.42]])}
+      ${linear('beak',.2,1,[[0,'#fff0a6'],[.28,'#ffbe5d'],[.69,'#ee813c'],[.9,'#b65028'],[1,'#fca96a']])}
+      ${linear('metal',.4,1,[[0,'#fff8d9'],[.18,'#ffc673'],[.39,'#a65a28'],[.5,'#ffdda2'],[.6,'#fff6d9'],[.9,'#c57938'],[1,'#713a24']])}
+      ${linear('jacket',.28,1,[[0,'#6fabb0'],[.32,'#3a7281'],[.7,'#1f485f'],[.94,'#122c45'],[1,'#598298']])}
+      ${radial('fabric','cx=".45" cy=".65" r=".72" fx=".28" fy=".3"',[
+        [0,'#fff',.57],[.38,'#fff',.04],[.73,'#0e2745',.24],[1,'#0c263f',.62]])}
+      ${linear('feather',.06,.72,[[0,'#ebc484'],[.18,'#fff3c8'],[.34,'#fffef2'],[.53,'#fdf5d9'],[.74,'#becfd5'],[.93,'#7694b0'],[1,'#e8faff']],'x1=".4" y1=".08"')}
+      ${radial('shade','',[[0,'#0b1e39',.76],[.44,'#10213c',.5],[1,'#10213c',0]])}
+      ${radial('light','',[[0,'#fff',.92],[.36,'#fff',.49],[1,'#fff',0]])}
+      ${radial('rouge','',[[0,'#ff957b',.87],[.58,'#ffa787',.6],[1,'#ffb3a0',0]])}
+    </defs>`);
+    const before = (selector,html) => get(selector).insertAdjacentHTML('beforebegin',html);
+    const shade = (x,y,rx,ry,opacity=1) =>
+      `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#portrait-shade)" opacity="${opacity}"/>`;
+    paint('.companion-face','ceramic');
+    paint('.ranger-face','face');
+    paint('.growth-body .evolution-fish-body path:nth-child(2)','shell');
+    paint('.companion-face + path','shell');
+    get('.companion-face + path').setAttribute('opacity','.42');
+    paint('[fill="url(#pet-feather-light)"]:not(.growth-body path)','flipper');
+    paint('.growth-wings [fill="url(#pet-messenger-feather)"]','feather');
+    paint('.companion-foot-left,.companion-foot-right','beak');
+    paint('.growth-jacket>path:first-child','jacket');
+    paint('.growth-jacket [fill="#d6a86d"],.growth-cap [fill="#d5aa69"]','metal');
+    before('.pet-palette-shine',`<ellipse cx="38" cy="36.5" rx="11" ry="4.5" transform="rotate(-27 38 36.5)" fill="url(#portrait-light)" opacity=".65"/>`);
+    // Recessed eyes with a glossy cornea and a pair of distinct catchlights.
+    get('.companion-eyes').innerHTML = [43,67].map(x=>`
+      <g transform="translate(${x} 53.5)">
+        ${shade(.2,-.7,7.4,8.5,.66)}
+        <ellipse cy=".6" rx="5.6" ry="6.8" fill="#fffefa"/>
+        <g class="portrait-pupil"><ellipse rx="5.2" ry="6.3" fill="url(#portrait-iris)" stroke="#172f40" stroke-width=".35"/>
+        <ellipse cx="-.6" cy="-3.5" rx="3.7" ry="1.9" fill="url(#portrait-glass)" opacity=".6"/>
+        <circle cx="-1.8" cy="-2.85" r="1.58" fill="white"/>
+        <circle cx="2.35" cy=".7" r=".76" fill="#edffff"/>
+        <path d="M-2.6 3.4q2 2.2 4.3 1.1" fill="none" stroke="#aef6f2" stroke-width=".72" stroke-linecap="round"/></g>
+      </g>`).join('');
+    paint('.companion-cheek','rouge');
+    paint('.companion-smile .companion-nature-only path:first-child','beak');
+    get('.companion-smile .companion-nature-only').insertAdjacentHTML('afterbegin',shade(55.5,63,6,3.4,.53));
+    get('.companion-smile>.companion-ranger-only').setAttribute('fill','#8c412d');
+    get('.companion-smile').insertAdjacentHTML('beforeend',
+      '<path class="companion-ranger-only" d="M52.5 64q2.5-2 5 0-2.5 2.2-5 0" fill="#ff9a7f"/>');
+
+    // The frame casts a soft edge onto the cheeks. Its original rim keeps
+    // the equipped colour, with a thin bevel on the lit side.
+    for (const lens of get('.growth-visor').querySelectorAll('g')) {
+      const rim = lens.firstElementChild;
+      const cast = rim.cloneNode(false);
+      cast.setAttribute('fill','none');
+      cast.setAttribute('stroke','#2d3446');
+      cast.setAttribute('opacity','.21');
+      cast.setAttribute('transform','translate(.6 1.55)');
+      rim.before(cast);
+      rim.setAttribute('fill','url(#portrait-glass)');
+      rim.nextElementSibling.setAttribute('stroke','url(#portrait-metal)');
+    }
+    // Secondary light on the edge of the shell follows the scene. The
+    // original palette is visible through each translucent reflection.
+    for (const body of svg.querySelectorAll('.growth-body > g')) {
+      const rim=body.firstElementChild.cloneNode(false);
+      rim.setAttribute('class','portrait-rim');
+      rim.setAttribute('fill','none');
+      rim.setAttribute('stroke','var(--pet-rim,#d0ebff)');
+      rim.setAttribute('stroke-width','1.1');
+      rim.setAttribute('opacity','var(--pet-reflect,.24)');
+      body.append(rim);
+    }
+    for (const glasses of svg.querySelectorAll('.growth-visor,[data-outfit-piece="bronze_frames"],[data-outfit-piece="silver_frames"]')) {
+      glasses.insertAdjacentHTML('beforeend',`<path class="portrait-lens" d="M36 49q1.5-2.6 4.4-2.7l-4.3 7.4ZM60 49q1.5-2.6 4.4-2.7l-4.3 7.4Z" fill="#fff" stroke="none" opacity=".54"/>`);
+    }
+    // Clothing contacts sit inside the slot, following its visibility. Keep
+    // these ellipses off the separate product artwork in the catalog.
+    for (const [selector,x,y,rx,ry] of [
+      ['.growth-scarf',54,80,30,6],['.growth-cap',52,36,31,6],
+      ['.growth-jacket',54,90,30,6],['.growth-armor',55,92,30,5],
+      ['.growth-postbag',30,95,18,8],['.growth-star-crest',56,34,19,6],
+      ['[data-outfit-piece="linen_beret"]',54,37,30,5],
+      ['[data-outfit-piece="ribbon"]',55,78,18,5],['[data-outfit-piece="pendant"]',55,77,13,6],
+      ['[data-outfit-piece="raincoat"]',55,92,29,5],
+      ['[data-outfit-piece="canvas_bag"]',29,95,16,7],['[data-outfit-piece="field_case"]',29,95,16,7]
+    ]) {
+      const slot=get(selector);
+      slot?.insertAdjacentHTML('afterbegin',`<g class="portrait-seam">${shade(x,y,rx,ry,.65)}</g>`);
+    }
+    // Local occlusion follows the brim, buckle and folded scarf even on software rendering.
+    for(const [slot,d] of [
+      ['.growth-cap','M21 39q15 7 39-6-5 10-27 12l-9-1Z'],
+      ['.growth-scarf','M28 75q26 10 55-1l-3 6q-22 9-49 0Z'],
+      ['.growth-postbag','M15 84q15 5 26 2l-1 6q-15 5-25-1Z']
+    ]) {
+      get(slot).querySelector('.portrait-seam').insertAdjacentHTML('beforeend',
+        `<path d="${d}" stroke="none" fill="#1e2a43" opacity=".16"/>`);
+    }
+    for (const fan of svg.querySelectorAll('.pet-feather-fan')) {
+      fan.insertAdjacentHTML('beforeend','<path d="M-7 49Q9 63 29 68M0 65Q14 73 28 74" stroke="#5a657e" stroke-width="1.4" opacity=".23" fill="none"/>');
+    }
+    before('.companion-dock-free',`<g class="portrait-contact">
+      ${shade(27,76,11,12,.48)}${shade(69,84,18,14,.8)}
+    </g>`);
+    get('.companion-wave').insertAdjacentHTML('afterbegin',shade(79,80,10,9,.5));
+    // A translucent light pass lets the fabric keep the selected palette.
+    for (const part of svg.querySelectorAll('.growth-cap > path:first-of-type,.growth-scarf > path:first-of-type,.growth-armor > path:first-of-type,.growth-postbag > g[transform] > path:first-of-type')) {
+      const highlight = part.cloneNode(false);
+      highlight.setAttribute('fill','url(#portrait-fabric)');
+      highlight.setAttribute('stroke','none');
+      part.after(highlight);
+    }
+    for(const part of svg.querySelectorAll('[data-outfit-piece="linen_beret"] > path:first-of-type,[data-outfit-piece="raincoat"] > path:first-of-type,.growth-postbag > g[transform] > rect:first-of-type')) {
+      const light=part.cloneNode(false);
+      light.setAttribute('fill','url(#portrait-fabric)');
+      light.setAttribute('stroke','none');
+      light.setAttribute('opacity','.52');
+      part.after(light);
+    }
+    // Pivot from the strap on a separate layer so the fitted rotation stays intact.
+    const satchel=get('.growth-postbag > g[transform]');
+    const swing=document.createElementNS('http://www.w3.org/2000/svg','g');
+    swing.setAttribute('class','portrait-satchel');
+    satchel.replaceWith(swing);
+    swing.append(satchel);
+    before('.companion-airmail',`<path d="M57 72l11 9 11-9" stroke="#845331" stroke-width="2" opacity=".38" stroke-linejoin="round"/>
+      <path d="M56.7 72Q57 69 60 69h16q3 0 3.5 3L69 79q-1 1-2 0Z" fill="#fff4d9" stroke="#fffcf1" stroke-width=".55"/>`);
+    get('.companion-airmail').insertAdjacentHTML('afterbegin',shade(12.25,12.2,5.3,4,.8));
+    get('.growth-collection-seal').setAttribute('transform','translate(67.7 79.4) scale(1.16) translate(-69 -81)');
+    get('.growth-collection-seal circle').setAttribute('stroke','url(#portrait-metal)');
+    return svg.outerHTML;
+  }
+  function landingPaint() {
+    return `<defs>
+      ${radial('glow','',[[0,'var(--portrait-tint)',.47],[.48,'var(--portrait-tint)',.16],[1,'var(--portrait-tint)',0]])}
+      ${linear('surface',.26,1,[[0,'#fff',.42],[.45,'var(--portrait-tint)',.18],[1,'var(--portrait-tint)',.38]])}
+      ${linear('rim',1,.25,[[0,'#fff',.6],[.32,'var(--portrait-tint)',.29],[.68,'var(--portrait-tint)',.13],[1,'#fff',.4]])}
+      ${radial('floor','',[[0,'var(--portrait-ground)',.81],[.4,'var(--portrait-ground)',.46],[1,'var(--portrait-ground)',0]])}
+    </defs>
+    <g class="portrait-landing" pointer-events="none">
+      <ellipse cx="56" cy="59" rx="82" ry="59" fill="url(#portrait-glow)"/>
+      <ellipse cx="56" cy="104" rx="83" ry="13" fill="url(#portrait-glow)"/>
+      <ellipse cx="56" cy="106" rx="57" ry="10" fill="url(#portrait-floor)" opacity=".42"/>
+      <ellipse cx="56" cy="103.5" rx="45" ry="7" fill="var(--portrait-ground)" opacity=".45"/>
+      <ellipse cx="56" cy="102" rx="45" ry="7" fill="url(#portrait-surface)" stroke="url(#portrait-rim)" stroke-width=".55"/>
+    </g>`;
+  }
+  const landing = landingPaint();
+  function addLanding(svg) {
+    const shadow = svg.querySelector('.companion-shadow');
+    shadow.insertAdjacentHTML('beforebegin',landing);
+    shadow.setAttribute('rx','41');
+    shadow.setAttribute('ry','6.6');
+    shadow.style.fill = 'url(#portrait-floor)';
+    shadow.style.opacity = '1';
+  }
+  // Move the near and far layers relative to each other without changing any
+  // of the joint transforms used by the one-shot greeting or hover gestures.
+  function followPortrait(host) {
+    let frame=0,wait=0,last;
+    const reset = () => {
+      cancelAnimationFrame(frame);frame=0;
+      clearTimeout(wait);
+      host.style.removeProperty('--portrait-turn');
+      host.style.removeProperty('--portrait-x');
+      host.style.removeProperty('--portrait-y');
+    };
+    host.addEventListener('pointermove', event => {
+      if (device.dataset.petRender !== 'full' || !finePointer.matches || !toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons
+          || document.body.matches('.companion-still,.companion-paused,.companion-quiet')) return;
+      last=event;
+      if(frame)return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        if(!host.isConnected || document.hidden || device.dataset.petRender!=='full' || reducedMotion.matches
+            || document.body.matches('.companion-still,.companion-paused,.companion-quiet'))return reset();
+        const {left,top,width,height} = host.getBoundingClientRect();
+        if(!width || !height)return;
+        const event=last;
+        const offset = value => Math.max(-1,Math.min(1,value * 2 - 1));
+        host.style.setProperty('--portrait-turn',offset((event.clientX-left)/width)*1.8+'deg');
+        host.style.setProperty('--portrait-x',offset((event.clientX - left) / width) * 1.8 + 'px');
+        host.style.setProperty('--portrait-y',offset((event.clientY - top) / height) * 1.1 + 'px');
+        clearTimeout(wait);
+        wait=setTimeout(reset,1050);
+      });
+    });
+    for (const type of ['pointerleave','pointerdown','pointercancel']) host.addEventListener(type,reset);
+  }
+  function mountArt(host) {
     host.classList.add('companion-avatar');
     host.innerHTML = art;
+    if (host.classList.contains('assistant-welcome-portrait')) {
+      addLanding(host.querySelector('.mail-companion'));
+      if (!host.closest('.assistant-conversation-guide')) followPortrait(host);
+    }
+  }
+  document.querySelectorAll('.companion-art, .assistant-mini').forEach(host => {
+    mountArt(host);
     if (host.classList.contains('preloader-companion')) {
+      const birth = 480, wave = 640, turn = 140;
+      host.style.setProperty('--startup-birth-time', birth+'ms');
+      host.style.setProperty('--startup-wave-time', wave+'ms');
       host.classList.add('introducing');
-      startup.dataset.introUntil = String(performance.now() + 1750);
+      startup.dataset.introUntil = String(performance.now() + birth + wave + turn);
       // Greet with the free wing; the letter and holding wing stay in one rig.
       setTimeout(() => {
         if (!host.isConnected) return;
         host.classList.remove('introducing');
-      }, 1500);
+      }, birth + wave);
     }
   });
   // New conversations clone the welcome template after initial artwork setup.
@@ -48840,8 +51236,7 @@ function showPostUpdateWhatsNew(outcome) {
   new MutationObserver(() => {
     const host = document.querySelector('.assistant-welcome-portrait');
     if (host && !host.querySelector('.mail-companion')) {
-      host.classList.add('companion-avatar');
-      host.innerHTML = art;
+      mountArt(host);
     }
     document.dispatchEvent(new Event('mailai:assistant-portrait'));
   }).observe(document.getElementById('assistant-messages'), {childList:true});
@@ -48885,27 +51280,54 @@ function showPostUpdateWhatsNew(outcome) {
     perchArt.innerHTML = art.replace('viewBox="0 0 112 112"', 'viewBox="15 6 82 70"') + `<i class="perch-paw perch-paw-left">${perchClaw}</i><i class="perch-paw perch-paw-right">${perchClaw}</i>`;
     const perchSvg = perchArt.querySelector('.mail-companion');
     perchSvg.insertAdjacentHTML('afterbegin', '<defs><clipPath id="mailai-perch-body-clip" clipPathUnits="userSpaceOnUse"><rect x="-112" y="-112" width="336" height="188"/></clipPath></defs>');
-    const perchTorso = perchSvg.querySelector('.companion-torso');
-    const perchBody = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    perchBody.setAttribute('class', 'companion-perch-body');
-    perchBody.setAttribute('clip-path', 'url(#mailai-perch-body-clip)');
-    for (const part of Array.from(perchTorso.children)) {
-      if (!part.matches('.growth-wings,.growth-mech-wings,[data-outfit-piece="leaf_cape"]')) perchBody.appendChild(part);
+    // The actual compose dialog is display:none while shopping. Keep the
+    // preview's clip in the shared paint server so it still resolves then.
+    const perchClip=perchSvg.querySelector('#mailai-perch-body-clip');
+    const studioClip=perchClip.cloneNode(true);
+    studioClip.id='mailai-preview-perch-clip';
+    paints.querySelector('defs').append(studioClip);
+    preparePerchBody(perchSvg,perchClip);
+    function preparePerchBody(svg,clip) {
+      const perchTorso = svg.querySelector('.companion-torso');
+      const perchBody = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      perchBody.setAttribute('class', 'companion-perch-body');
+      perchBody.setAttribute('clip-path',`url(#${clip.id})`);
+      for (const part of Array.from(perchTorso.children)) {
+        if (!part.matches('.growth-wings,.growth-mech-wings,[data-outfit-piece="leaf_cape"]')) perchBody.appendChild(part);
+      }
+      perchTorso.appendChild(perchBody);
     }
-    perchTorso.appendChild(perchBody);
+    // Use the real perch cutout and paws without cloning any clip path IDs.
+    window.mailaiPerchPreview=(svg,enabled)=>{
+      const host=svg.parentElement;
+      host.classList.toggle('compose-perch-art',enabled);
+      if(enabled===Boolean(svg.querySelector('.companion-perch-body')))return;
+      svg.setAttribute('viewBox',enabled?'15 6 82 70':'0 0 112 112');
+      if(enabled) {
+        preparePerchBody(svg,studioClip);
+        for(const paw of perchArt.querySelectorAll('.perch-paw'))host.append(paw.cloneNode(true));
+      } else {
+        const body=svg.querySelector('.companion-perch-body');
+        if(body)body.replaceWith(...body.childNodes);
+        for(const paw of host.querySelectorAll('.perch-paw'))paw.remove();
+      }
+    };
     const resetLook = () => { perch.style.removeProperty('--look-x'); perch.style.removeProperty('--look-y'); };
     document.querySelector('.compose-card').addEventListener('pointermove', event => {
-      if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch') return resetLook();
+      if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || device.dataset.petRender==='economy'
+          || document.body.matches('.companion-quiet,.companion-paused') || event.target.closest('input,textarea,[contenteditable]'))return resetLook();
       const bounds = perch.getBoundingClientRect();
       perch.style.setProperty('--look-x', `${Math.max(-3, Math.min(3, (event.clientX - bounds.left - bounds.width / 2) / 55))}px`);
       perch.style.setProperty('--look-y', `${Math.max(-2, Math.min(2, (event.clientY - bounds.top - bounds.height / 2) / 65))}px`);
     });
     document.querySelector('.compose-card').addEventListener('pointerleave', resetLook);
+    document.querySelector('.compose-card').addEventListener('input',resetLook);
     toggle.addEventListener('change', resetLook);
     reducedMotion.addEventListener('change', resetLook);
   }
   orb.addEventListener('pointermove', event => {
-    if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons) return;
+    if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons ||
+        device.dataset.petRender==='economy' || document.body.matches('.companion-quiet,.companion-paused'))return;
     const bounds = orb.getBoundingClientRect();
     orb.style.setProperty('--look-x', `${Math.max(-2, Math.min(2, (event.clientX - bounds.left - bounds.width / 2) / 12))}px`);
     orb.style.setProperty('--look-y', `${Math.max(-1.5, Math.min(1.5, (event.clientY - bounds.top - bounds.height / 2) / 18))}px`);
@@ -49179,10 +51601,12 @@ function showPostUpdateWhatsNew(outcome) {
   const restore=(animate=false)=>{
     delete root.dataset.snapPreview;
     resetVisit();
-    const from=orb.getBoundingClientRect();
-    const fromPoses=poseNodes.map(n=>getComputedStyle(n).transform);
-    const wingNodes=[orb.querySelector('.companion-edge-grip'),orb.querySelector('.companion-rest-wing')];
-    const fromWings=wingNodes.map(n=>getComputedStyle(n).opacity);
+    // Only a drag-to-dock animation needs both sets of pose measurements.
+    const snapping=animate && preferred?.dock && canAnimate();
+    const from=snapping && orb.getBoundingClientRect();
+    const fromPoses=snapping && poseNodes.map(n=>getComputedStyle(n).transform);
+    const wingNodes=snapping && [orb.querySelector('.companion-edge-grip'),orb.querySelector('.companion-rest-wing')];
+    const fromWings=snapping && wingNodes.map(n=>getComputedStyle(n).opacity);
     stopSnap();if(!animate || preferred?.dock)stopRelease();root.classList.add('companion-dock-measuring');
     if(preferred) {
       const g=geometry(),x=preferred.dock==='left'?0:preferred.dock==='right'?1:preferred.x;
@@ -49212,9 +51636,10 @@ function showPostUpdateWhatsNew(outcome) {
       for(const name of ['left','top','right','bottom'])root.style.removeProperty(name);
       delete root.dataset.petEdgeX;delete root.dataset.petEdgeY;delete root.dataset.petDock;
     }
-    const to=orb.getBoundingClientRect(),toPoses=poseNodes.map(n=>getComputedStyle(n).transform);
+    const to=snapping && orb.getBoundingClientRect();
+    const toPoses=snapping && poseNodes.map(n=>getComputedStyle(n).transform);
     root.classList.remove('companion-dock-measuring');
-    if(animate && preferred?.dock && !reduced.matches && !document.body.classList.contains('companion-still')) {
+    if(snapping) {
       const scale=geometry().scale,edge=preferred.dock;
       const recoilX=edge==='left'?1:edge==='right'?-1:0,recoilY=edge==='top'?1:edge==='bottom'?-1:0;
       const position=(x,y)=>({left:`${x/scale}px`,top:`${y/scale}px`});
@@ -49337,8 +51762,8 @@ function showPostUpdateWhatsNew(outcome) {
   const neutral = [0,0,0,1,1];
   const pose = (x=0,y=0,r=0,sx=1,sy=1) => [x,y,r,sx,sy];
   const profiles = {
-    nature: {micro:['breathe','tilt'],gestures:['peek','stretch','step'],reactions:{}},
-    ranger: {micro:['nod','alert'],gestures:['survey','ready','swim'],
+    nature: {micro:['breathe','tilt'],gestures:['peek','stretch','step','preen','doze'],reactions:{}},
+    ranger: {micro:['nod','alert'],gestures:['survey','ready','swim','doze'],
       reactions:{peek:'survey',greet:'finWave',work:'rangerWork',happy:'bubbleJoy'}},
   };
   const style = svg => {
@@ -49657,9 +52082,11 @@ function showPostUpdateWhatsNew(outcome) {
       [.63,{torso:pose(-.5,0,-1),'foot-right':pose(.4,-.3,1)}], [1,{}],
     ]},
     finDrift: {duration:2800,frames:[
-      [0,{}], [.17,{tail:pose(0,0,-7)}],
-      [.42,{tail:pose(0,0,6),figure:pose(-1.8,-.7,-1),'arm-left':pose(0,0,5)}],
-      [.68,{figure:pose(-2.5,-.9,-.5),tail:pose(0,0,-2),'arm-left':pose(0,0,-3)}], [1,{}],
+      [0,{}],[.14,{tail:pose(0,0,-7),head:pose(-.4,.3,-1)}],
+      [.31,{tail:pose(0,0,5),figure:pose(-.9,-.7,-1),'arm-left':pose(0,0,5)}],
+      [.5,{tail:pose(0,0,-5),figure:pose(-1.6,-1.35,-.4),head:pose(0,-.5,1),'arm-left':pose(0,0,-4)}],
+      [.68,{tail:pose(0,0,4),figure:pose(-1.3,-.8,1),'arm-left':pose(0,0,3)}],
+      [.86,{tail:pose(0,0,-2),figure:pose(-.45,-.25,.45)}],[1,{}],
     ]},
     perchHop: {duration:1700,frames:[
       [0,{}], [.18,{torso:pose(0,1),head:pose(.8,0,2)}],
@@ -49673,11 +52100,28 @@ function showPostUpdateWhatsNew(outcome) {
       [0,{}], [.35,{head:pose(1.5,-1,8),torso:pose(0,0,3),wave:pose(0,0,-12)}],
       [.65,{head:pose(1.5,-1,8)}], [1,{}],
     ]},
-    work: {duration:1800,frames:[
-      [0,{}], [.18,{torso:pose(0,1,-2),head:pose(0,1,-5),wave:pose(0,0,-12)}],
-      [.38,{torso:pose(0,-.5,1),head:pose(0,-1,3),wave:pose(0,-1,-28),'arm-left':pose(0,0,6)}],
-      [.58,{torso:pose(0,1,-1),head:pose(0,1,-4),wave:pose(0,0,-13),'arm-left':pose(0,0,-4)}],
-      [.78,{torso:pose(0,-.5,1),head:pose(0,-1,2),wave:pose(0,-1,-24)}], [1,{}],
+    preen: {duration:2380,frames:[
+      [0,{}],[.16,{head:pose(-1,1,-4),torso:pose(0,0,-4),'arm-left':pose(0,0,-14)}],
+      [.33,{head:pose(-1.5,1.4,-4),'arm-left':pose(0,0,-27),tail:pose(0,0,8)}],
+      [.5,{head:pose(-1,0,-2),'arm-left':pose(0,0,-18)}],
+      [.66,{head:pose(-1.5,1.2,-4),'arm-left':pose(0,0,-28),tail:pose(0,0,5)}],
+      [.86,{torso:pose(0,-.5,2),head:pose(0,-.5,1)}],[1,{}],
+    ]},
+    doze: {duration:3200,frames:[
+      [0,{}],[.21,{head:pose(1,1.4,4),torso:pose(0,1,2)}],
+      [.47,{head:pose(1,1,4),torso:pose(0,0,2),tail:pose(0,0,-4)}],
+      [.72,{head:pose(1,1.5,3),torso:pose(0,1,2)}],
+      [.86,{head:pose(0,-1,-2),torso:pose(0,-.5,-1)}],[1,{}],
+    ]},
+    // Read the letter, glance up, adjust the frame, then return to the page.
+    work: {duration:4200,frames:[
+      [0,{}],[.12,{torso:pose(0,1,1),head:pose(1,1.4,4),bag:pose(0,0,-17)}],
+      [.32,{head:pose(-.5,1.3,2),bag:pose(0,0,-14)}],
+      [.46,{head:pose(1,1,3),bag:pose(0,0,-16)}],
+      [.57,{head:pose(-1,-.5,-3),torso:pose(0,-.5,-2)}],
+      [.69,{head:pose(-.5,-1,-3),'arm-left':pose(0,0,-27)}],
+      [.74,{head:pose(0,-1.4,-2),'arm-left':pose(0,0,-28)}],
+      [.85,{head:pose(0,.5,1),'arm-left':pose(0,0,-6)}],[1,{}],
     ]},
     peek: {duration:2000, frames:[
       [0,{}], [.12,{head:pose(-2,0,-6)}],
@@ -49713,8 +52157,8 @@ function showPostUpdateWhatsNew(outcome) {
       [.29,{figure:pose(-1,-8,-7,.96,1.04),'foot-left':pose(-2,-2,-18),'foot-right':pose(2,-2,18),'arm-left':pose(0,0,27),wave:pose(0,0,-45),shadow:pose(0,0,0,.7,.8)}],
       [.44,{figure:pose(0,2,1,1.08,.91),shadow:pose(0,0,0,1.08,1)}],
       [.59,{figure:pose(1,-3,4,.99,1.02),wave:pose(0,0,-26),shadow:pose(0,0,0,.87,.9)}],
-      [.73,{figure:pose(0,1,-1,1.035,.97)}],
-      [.87,{figure:pose(0,-.5,.5)}], [1,{}],
+      [.73,{figure:pose(0,1,-1,1.035,.97),head:pose(0,1.5,3)}],
+      [.87,{figure:pose(0,-.5,.5),head:pose(0,-.6,-1)}], [1,{}],
     ]},
   };
   // Fish locomotion and the two final forms use the same bounded scheduler.
@@ -49798,6 +52242,13 @@ function showPostUpdateWhatsNew(outcome) {
     // the new direction without flattening the body or sliding the shoulders.
     const torso=pose(.45*weight-.35*bodyHeading*active,
       (swimming?-.65:.45)*Math.abs(weight),roll);
+    if(swimming && !leg) {
+      // The tail follows the body into a turn and pushes back before release.
+      const lag=turnWeight(Math.max(0,t-.035));
+      tail=9*lag-4*weight;
+      swing=-5*weight;
+      y=-.85*Math.abs(weight);
+    }
     if(!swimming && !leg) {
       // Keep the supporting foot planted; the other heel follows the weight.
       left=pose(0,-.7*Math.max(0,weight),-2*Math.max(0,weight));
@@ -49925,6 +52376,8 @@ function showPostUpdateWhatsNew(outcome) {
     rig.svg.dataset.motionActive = 'true';
     const clip=entrance ? arrival : clips[clipName];
     rig.finite=name!=='work';
+    if (rig.finite && clip.duration>=620 && rig.mode!=='ambient')
+      window.mailaiPetDetail?.sampleGesture(rig.svg);
     const finStage=Math.max(1,Math.min(7,Number(rig.stage || document.body.dataset.petStage || 1)));
     rig.svg.dataset.expression = entrance ? 'welcome' : ['greet','salute','happy','victory','deliver','glide','star','bow','beacon','finWave','bubbleJoy','phoenix','kunpeng','soar','showFinish'].includes(clipName) ? 'joy' : ['work','rangerWork','think','dispatch','guard'].includes(clipName) ? 'focus' : 'curious';
     for(const part of names) {
@@ -49939,7 +52392,11 @@ function showPostUpdateWhatsNew(outcome) {
           let value=frame[part] || neutral;
           if(part==='heading') value=pose(0,0,0,frame.heading,1);
           if(part==='look') value=pose(-2.8*frame.look,0,0);
-          if(clip.directional && part==='shadow') value=pose((frame.figure?.[0] || 0)*.7,0,0,1,1);
+          if(part==='shadow' && frame.figure && !frame.shadow) {
+            const [x,y,roll]=frame.figure;
+            const height=Math.min(1,Math.max(0,-y/10));
+            value=pose(x*.7+roll*.08,0,0,1-height*.26,1-height*.32);
+          }
           // The round body stays rigid; only the face nods inside its silhouette.
           if(['figure','torso','head'].includes(part)) {
             value=[...value];
@@ -50023,6 +52480,60 @@ function showPostUpdateWhatsNew(outcome) {
       rig.animations.push(anim);
       if(entryKeys)rig.animations.push(rig.parts[part].animate(entryKeys,{duration:entryDuration,fill:'none'}));
     }
+    // Add the envelope's small delayed rotation at the grip, and move the
+    // reflection opposite to the head turn. Both end with the parent clip.
+    if (!entrance && rig.finite && document.documentElement.dataset.petRender==='full'
+        && rig.svg.closest('.pet-hero,.assistant-welcome-portrait')) {
+      // Independent rotation preserves the fitted scale and each piece's
+      // original hinge. The extra motion ends with the initiating gesture.
+      if(!clip.collection && CSS.supports('rotate','1deg')) {
+        const lag=clip.frames.map(([offset,frame],index,frames)=>{
+          const prev=frames[Math.max(0,index-1)][1];
+          const tilt=f=>(f.figure?.[2]||0)+(f.torso?.[2]||0)+.4*(f.head?.[2]||0);
+          const speed=(tilt(prev)-tilt(frame))*.45+((prev.figure?.[1]||0)-(frame.figure?.[1]||0))*.34;
+          return [offset,index && index<frames.length-1?Math.max(-5,Math.min(5,speed)):0];
+        });
+        for(const [selector,factor] of [['.growth-cap',.38],['.pet-scarf-tail',1.15],['.portrait-satchel',.95],['[data-outfit-piece="pendant"]',.8],['.pet-wing-left',.75],['.pet-wing-right',-.75]]) {
+          const piece=rig.svg.querySelector(selector);
+          if(!piece?.getClientRects().length || !lag.some(([,v])=>Math.abs(v)>.1))continue;
+          const keys=lag.map(([offset,v])=>({offset,rotate:(factor*v)+'deg',easing:'ease-in-out'}));
+          rig.animations.push(piece.animate(keys,{duration:clip.duration}));
+        }
+      }
+      if(['peek','think','survey','nod'].includes(clipName) && !document.body.matches('.companion-quiet,.companion-reading')) {
+        // Look toward the subject before the head turns, then refocus once.
+        const x=clipName==='think'?-.52:.47,y=clipName==='nod'?.42:-.38;
+        for(const pupil of rig.svg.querySelectorAll('.portrait-pupil')) {
+          rig.animations.push(pupil.animate([0,.12,.53,.72,1].map((offset,i)=>({
+            offset,transform:i===1||i===2?`translate(${x}px,${y}px)`:'translate(0,0)',easing:'ease-out'
+          })),{duration:clip.duration}));
+        }
+        const eyes=rig.svg.querySelector('.companion-eyes');
+        if(eyes)rig.animations.push(eyes.animate([{scale:'1 1'},{scale:'1 .13',offset:.42},{scale:'1 1'}],
+          {duration:148,delay:Math.round(clip.duration*.64),easing:'ease-in-out'}));
+      }
+      const envelope=rig.svg.querySelector('.companion-bag');
+      const glasses=rig.svg.querySelectorAll('.portrait-lens');
+      const animate=(node,fn)=>{
+        if (!node?.getClientRects().length) return;
+        const keys=clip.frames.map(([offset,frame],index)=>{
+          const amount=index===0||index===clip.frames.length-1 ? 0 : fn(frame,clip.frames[index-1][1]);
+          return {offset,...(node===envelope?{transformOrigin:'78px 79px'}:{}),transform:node===envelope?`rotate(${amount}deg)`:`translateX(${amount}px)`,easing:'ease-in-out'};
+        });
+        if(keys.some(key=>key.transform!==keys[0].transform))
+          rig.animations.push(node.animate(keys,{duration:clip.duration}));
+      };
+      animate(envelope,(frame,last)=>Math.min(3,Math.max(-3,
+        ((last.bag?.[2] || last.torso?.[2] || 0)-(frame.bag?.[2] || frame.torso?.[2] || 0))*.22)));
+      for (const glint of glasses) animate(glint,frame=>Math.min(2.1,Math.max(-1.1,
+        -(frame.head?.[2]||0)*.25-(frame.figure?.[2]||0)*.13)));
+    }
+    if(clipName==='doze') {
+      const eyes=rig.svg.querySelector('.companion-eyes');
+      if(eyes)rig.animations.push(eyes.animate([0,.15,.22,.7,.81,1].map((offset,i)=>({
+        offset,transform:'scaleY('+(i===2 || i===3 ? .08 : 1)+')',transformOrigin:'55px 54px',
+      })),{duration:clip.duration}));
+    }
     if(entrance)unfoldLetter(rig);
     if (clip.collection==='cloud') {
       // Both wings use the same local shoulder axes under mirrored parents.
@@ -50051,7 +52562,7 @@ function showPostUpdateWhatsNew(outcome) {
       rig.animations.push(fabric.animate(fabricKeys.map(key=>({...key,easing:'ease-in-out',
         transformOrigin:star?'56px 65px':'39px 77px'})),{duration:clip.duration}));
     }
-    if(rig.mode==='ambient') {
+    if(rig.mode==='ambient' && clipName!=='doze') {
       const eyes=rig.svg.querySelector('.companion-eyes');
       if(eyes) rig.animations.push(eyes.animate([
         {offset:0,transform:'scaleY(1)'},{offset:.35,transform:'scaleY(1)'},
@@ -50073,7 +52584,9 @@ function showPostUpdateWhatsNew(outcome) {
       }
     },clip.duration+25);
   };
-  const idleRigs = () => enabled() ? rigs.filter(rig=>!rig.welcome && visible(rig) && rig.mode==='off') : [];
+  const quiet=()=>document.body.classList.contains('companion-quiet');
+  const idleRigs = () => enabled() && !quiet() && !document.body.matches('.companion-no-idle,.companion-reading') ? rigs.filter(rig=>!rig.welcome && !rig.svg.closest('.compose-perch') && visible(rig) && rig.mode==='off'
+    && (document.documentElement.dataset.petRender!=='economy' || rig.svg.closest('.pet-showcase'))) : [];
   let scheduledHabitat = null;
   const scheduleAmbient = () => {
     const candidates = idleRigs();
@@ -50085,7 +52598,9 @@ function showPostUpdateWhatsNew(outcome) {
       clearTimeout(ambientTimer);ambientTimer=0;return;
     }
     if(ambientTimer) return;
-    const delay = habitat ? (habitat.lastMicro ? randomDelay(950,2200) : 260) : randomDelay(8000,15000);
+    const detail = document.documentElement.dataset.petRender;
+    const interval = detail==='economy' ? [14000,19000] : detail==='balanced' ? [4500,7400] : [950,2200];
+    const delay = habitat ? (habitat.lastMicro ? randomDelay(...interval) : 260) : randomDelay(8000,15000);
     ambientTimer=setTimeout(()=>{
       ambientTimer=0;
       const candidates=idleRigs();
@@ -50097,7 +52612,7 @@ function showPostUpdateWhatsNew(outcome) {
       const profile=profiles[route];
       let choices=large ? profile.gestures : profile.micro;
       if (habitat) {
-        if (large) choices=route==='ranger' ? ['swim','survey'] : ['perchHop','peek'];
+        if (large) choices=route==='ranger' ? ['swim','survey','doze'] : ['perchHop','peek','preen','doze'];
         else choices=route==='ranger' ? ['finDrift','nod'] : ['breathe','tilt','perchShift'];
       }
       const name=habitat && !rig.lastMicro && !large ? choices[0] : choose(choices,large ? rig.lastGesture : rig.lastMicro);
@@ -50112,6 +52627,12 @@ function showPostUpdateWhatsNew(outcome) {
       if (rig === previewRig) {
         if (enabled() && visible(rig)) return;
         stopPreview();
+      }
+      if((quiet() && !rig.svg.closest('#companion-growth-dialog') && rig.mode!=='posting') ||
+          (rig.mode==='ambient' && document.body.matches('.companion-no-idle,.companion-reading'))) {
+        rig.welcomePending=0;rig.svg.removeAttribute('data-welcome-pending');
+        if(rig.mode!=='off'||rig.svg.dataset.motionActive==='true'){rig.mode='off';stop(rig,true);}
+        return;
       }
       const nextStyle=style(rig.svg), changed=rig.style!==nextStyle;
       rig.style=nextStyle;
@@ -50151,7 +52672,7 @@ function showPostUpdateWhatsNew(outcome) {
     scheduleAmbient();
   };
   const wake = () => {
-    if (!enabled()) return;
+    if (!enabled() || quiet()) return;
     // A new interaction can arrive after a finite peek ends but before its
     // wake window expires. Restart only on this explicit wake, never in idle.
     for(const rig of rigs) if(rig.mode==='peek' && rig.svg.dataset.motionActive==='false') rig.mode='off';
@@ -50166,7 +52687,7 @@ function showPostUpdateWhatsNew(outcome) {
     if(!enabled()) return false;
     const rig=rigs.find(item=>visible(item) && (!target || target.contains(item.svg)) && item.svg.closest('.pet-hero-portrait')) ||
       rigs.find(item=>visible(item) && (!target || target.contains(item.svg)));
-    if(!rig || rig.mode==='work' || rig.mode==='posting' || document.body.classList.contains('companion-working')) return false;
+    if(!rig || (quiet() && !rig.svg.closest('#companion-growth-dialog')) || rig.mode==='work' || rig.mode==='posting' || document.body.classList.contains('companion-working')) return false;
     const clip=name==='signature' ? signature() : name;
     if(!clips[clip]) return false;
     awakeUntil=0;clearTimeout(awakeTimer);clearTimeout(ambientTimer);ambientTimer=0;
@@ -50302,6 +52823,7 @@ function showPostUpdateWhatsNew(outcome) {
   window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,rehearseCorner,scan:()=>scan()};
   let greetingAt=-Infinity;
   const greet=event=>{
+    if(quiet())return;
     const rig=rigs.find(item=>item.svg.closest('#assistant-orb,.assistant-mini,.compose-perch,.assistant-welcome-portrait')?.contains(event.target));
     if(rig?.welcome) {
       if(!enabled() || !visible(rig) || rig.mode!=='off' || performance.now()-rig.reactedAt<3000) return;
@@ -50366,6 +52888,11 @@ function showPostUpdateWhatsNew(outcome) {
   document.addEventListener('visibilitychange',sync);
   document.addEventListener('mailai:foreground-changed',sync);
   window.addEventListener('resize',refresh);
+  document.addEventListener('mailai:pet-detail',event=>{
+    if (!event.detail?.change) return;
+    clearTimeout(ambientTimer);ambientTimer=0;
+    scheduleAmbient();
+  });
   document.addEventListener('mailai:companion-journal',scan);
   document.addEventListener('mailai:assistant-portrait',scan);
   scan();
@@ -50384,6 +52911,122 @@ function showPostUpdateWhatsNew(outcome) {
   let bubbleTimer = 0, lastSpoken = -Infinity, lastSound = -Infinity, audio = null, audioTimer = 0;
   let line = '', idleLine = 0, lastInteraction = -Infinity, lastAction = '';
   let reactionEpoch = 0;
+  const focusKey='mailai.pet.focusUntil';
+  const habitsKey='mailai.pet.focus.v2';
+  const durations=['15','30','60','today'];
+  function readHabits() {
+    let value;
+    try {value=JSON.parse(stored(habitsKey,'{}'));}catch{}
+    const time=(v,fallback)=>typeof v==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)?v:fallback;
+    return {duration:durations.includes(value?.duration)?value.duration:'30',
+      start:time(value?.start,'09:00'),end:time(value?.end,'18:00'),
+      schedule:value?.schedule===true,gestures:value?.gestures!==false,
+      skip:Number(value?.skip)||0};
+  }
+  let habits=readHabits(), focusUntil=Number(stored(focusKey,0)), focusTimer, lastArrival=-Infinity;
+  let quietUntil=0;
+  const quiet=()=>quietUntil>Date.now();
+  function saveHabits() {
+    try {localStorage.setItem(habitsKey,JSON.stringify(habits));}
+    catch {say('focusLocal',true);}
+  }
+  function scheduledWindow(now) {
+    if(!habits.schedule||habits.start===habits.end)return {};
+    const at=(value,day)=>{
+      const date=new Date(now);
+      date.setDate(date.getDate()+day);
+      date.setHours(...value.split(':').map(Number),0,0);
+      return date.getTime();
+    };
+    const overnight=habits.start>habits.end;
+    for(const day of [-1,0,1]) {
+      const start=at(habits.start,day), end=at(habits.end,day+Number(overnight));
+      if(now<start)return {next:start};
+      if(now<end)return {end:habits.skip===end?0:end,next:end};
+    }
+    return {};
+  }
+  function focusLabel() {
+    const minutes=Math.max(1,Math.ceil((quietUntil-Date.now())/60000));
+    return quiet()?t('resumeFocus')+' · '+t('minutesLeft').replace('{0}',minutes):t('focusStart');
+  }
+  const clockLabel=time=>new Intl.DateTimeFormat(currentI18nLanguage(),{hour:'2-digit',minute:'2-digit'}).format(time);
+  function syncFocus() {
+    clearTimeout(focusTimer);
+    const now=Date.now(),slot=scheduledWindow(now);
+    if(!Number.isFinite(focusUntil)||focusUntil<=now||focusUntil-now>26*3600000)focusUntil=0;
+    quietUntil=Math.max(focusUntil,slot.end||0);
+    document.body.classList.toggle('companion-quiet',quiet());
+    document.body.classList.toggle('companion-no-idle',!habits.gestures);
+    const button=document.querySelector('[data-pet-life-action="focus"]');
+    let next=slot.next||Infinity;
+    if(quiet()) {
+      ++reactionEpoch;dismiss();silence();
+      next=Math.min(next,quietUntil);
+      if(button?.closest('dialog[open]') && foreground())next=Math.min(next,now+(quietUntil-now)%60000+20);
+    }
+    if(Number.isFinite(next)&&foreground())focusTimer=setTimeout(syncFocus,Math.max(30,next-now));
+    if(button) {
+      button.setAttribute('aria-pressed',String(quiet()));
+      const panel=button.closest('.pet-focus');
+      const scheduled=!!slot.end;
+      const skipped=slot.next && habits.skip===slot.next;
+      const note=panel.querySelector('[data-pet-focus-info]');
+      note.hidden=!quiet()&&!skipped;
+      note.textContent=quiet()?t(scheduled && focusUntil<=slot.end?'focusAuto':'focusManual').replace('{0}',clockLabel(quietUntil)):
+        skipped?t('focusSkipped').replace('{0}',clockLabel(slot.next)):'';
+      button.textContent=scheduled?t('skipScheduled'):focusLabel();
+      panel.querySelector('[data-pet-stop-schedule]').hidden=!scheduled;
+      panel.querySelector('select').hidden=quiet();
+      for(const el of panel.querySelectorAll('[data-pet-habit]')) {
+        const value=habits[el.dataset.petHabit];
+        if(el.type==='checkbox')el.checked=value;
+        else if(document.activeElement!==el)el.value=value;
+        if(el.matches('select'))el.disabled=quiet();
+      }
+    }
+  }
+  function focusControls() {
+    const field=(key,type)=>`<label>${esc(t('focus.'+key))}<input type="${type}" data-pet-habit="${key}" ${type==='checkbox'?(habits[key]?'checked':''):`value="${habits[key]}"`}></label>`;
+    return `<div class="pet-setting-row pet-focus"><div><b>${esc(t('focus'))}</b><p>${esc(t('focusHelp'))}</p></div>
+      <div class="pet-focus-times"><select aria-label="${esc(t('duration'))}" data-pet-habit="duration" ${quiet()?'disabled':''}>
+        ${durations.map(d=>`<option value="${d}" ${d===habits.duration?'selected':''}>${esc(t('focus.'+d))}</option>`).join('')}
+      </select><button type="button" data-pet-life-action="focus" aria-pressed="${quiet()}">${esc(focusLabel())}</button></div>
+      <div class="pet-focus-session"><small data-pet-focus-info role="status" hidden></small>
+        <button type="button" data-pet-life-action="unschedule" data-pet-stop-schedule hidden>${esc(t('unschedule'))}</button></div>
+      <details class="pet-habits"><summary data-pet-habits>${esc(t('habits'))}</summary>
+        ${field('gestures','checkbox')}${field('schedule','checkbox')}
+        <div>${field('start','time')}${field('end','time')}</div>
+        <small>${esc(t('hoursHint'))}</small>
+      </details></div>`;
+  }
+  document.addEventListener('change',event=>{
+    const field=event.target,key=field.dataset?.petHabit;
+    if(!key||!Object.hasOwn(habits,key))return;
+    if(field.type==='time'&&!field.value){field.value=habits[key];return;}
+    habits[key]=field.type==='checkbox'?field.checked:field.value;
+    if(['start','end','schedule'].includes(key))habits.skip=0;
+    saveHabits();syncFocus();
+  });
+  // Keep manual controls available while the reader or editor is active.
+  let quietWorkTimer=0;
+  function readingOrTyping(event) {
+    if(!event.target.closest?.('.reading-pane,#compose-modal'))return;
+    document.body.classList.add('companion-reading');
+    dismiss();clearTimeout(quietWorkTimer);
+    quietWorkTimer=setTimeout(()=>document.body.classList.remove('companion-reading'),35000);
+  }
+  document.addEventListener('input',readingOrTyping,true);
+  document.addEventListener('scroll',readingOrTyping,{capture:true,passive:true});
+  const resting=()=>document.body.matches('.companion-reading,.companion-no-idle');
+  function arrival() {
+    if(!foreground() || quiet() || resting() || !motionAllowed() || performance.now()-lastArrival<90000 ||
+       document.documentElement.dataset.petRender==='economy' ||
+       document.body.matches('.assistant-visible,.companion-working') ||
+       document.querySelector('dialog[open],#compose-modal:not(.hidden)') ||
+       root.matches('.state-thinking,.state-danger,.state-warn,.companion-finished')) return;
+    if(window.mailaiCompanionMotion?.react('deliver',orb)) lastArrival=performance.now();
+  }
   const orb = document.getElementById('assistant-orb');
   const root = document.getElementById('mail-assistant');
   const bubble = document.createElement('span');
@@ -50406,14 +53049,14 @@ function showPostUpdateWhatsNew(outcome) {
       status.textContent = t(key);
       return;
     }
-    if(!chatter || document.querySelector('dialog[open],.assistant-nudge:not(.hidden),#companion-update:not([hidden])') || document.body.classList.contains('assistant-visible') ||
+    if(quiet() || document.body.classList.contains('companion-reading') || !chatter || document.querySelector('dialog[open],.assistant-nudge:not(.hidden),#companion-update:not([hidden])') || document.body.classList.contains('assistant-visible') ||
        root.matches('.state-thinking,.state-warn,.state-danger') || document.body.classList.contains('companion-working') ||
        getComputedStyle(orb).visibility==='hidden' || !orb.getClientRects().length || performance.now()-lastSpoken<90000) return;
     line=key;lastSpoken=performance.now();bubble.textContent=t(key);bubble.hidden=false;
     clearTimeout(bubbleTimer);bubbleTimer=setTimeout(dismiss,4800);
   }
   async function chime(kind='hello', deliberate=false) {
-    if(!sound || !foreground() || audio || (!deliberate && performance.now()-lastSound<15000)) return false;
+    if(quiet() || !sound || !foreground() || audio || (!deliberate && performance.now()-lastSound<15000)) return false;
     const Audio=window.AudioContext || window.webkitAudioContext;
     if(!Audio) return false;
     let context;
@@ -50444,7 +53087,7 @@ function showPostUpdateWhatsNew(outcome) {
   };
   function controls(mode = 'all') {
     if(mode==='home')return `<section class="pet-life pet-life-home" aria-label="${esc(t('title'))}"><p class="pet-life-status" data-pet-life-status role="status" aria-live="polite"></p><div class="pet-life-actions"><button type="button" class="pet-primary" data-pet-life-action="hello">${esc(t('hello'))}</button><button type="button" data-pet-life-action="signature">${esc(t('signature'))}</button></div></section>`;
-    if(mode==='settings')return `<section class="pet-life-settings" aria-label="${esc(t('title'))}"><div class="pet-setting-row"><div><b>${esc(t('soundLabel'))}</b><p>${esc(t('soundHelp'))}</p></div><button type="button" class="pet-switch" data-pet-life-action="sound" aria-label="${esc(t('soundLabel'))}" aria-pressed="${sound}"><span class="pet-switch-track" aria-hidden="true"></span><span data-pet-switch-label>${esc(t(sound?'on':'off'))}</span></button></div><label class="pet-setting-row pet-chatter-setting"><span><b>${esc(t('chatter'))}</b><small>${esc(t('chatterHelp'))}</small></span><span class="pet-toggle"><input type="checkbox" role="switch" data-pet-life-chatter ${chatter?'checked':''}><span class="pet-switch-track" aria-hidden="true"></span></span></label></section>`;
+    if(mode==='settings')return `<section class="pet-life-settings" aria-label="${esc(t('title'))}">${focusControls()}<div class="pet-setting-row"><div><b>${esc(t('soundLabel'))}</b><p>${esc(t('soundHelp'))}</p></div><button type="button" class="pet-switch" data-pet-life-action="sound" aria-label="${esc(t('soundLabel'))}" aria-pressed="${sound}"><span class="pet-switch-track" aria-hidden="true"></span><span data-pet-switch-label>${esc(t(sound?'on':'off'))}</span></button></div><label class="pet-setting-row pet-chatter-setting"><span><b>${esc(t('chatter'))}</b><small>${esc(t('chatterHelp'))}</small></span><span class="pet-toggle"><input type="checkbox" role="switch" data-pet-life-chatter ${chatter?'checked':''}><span class="pet-switch-track" aria-hidden="true"></span></span></label></section>`;
     return `<section class="pet-life" aria-label="${esc(t('title'))}"><div class="pet-life-heading"><b>${esc(t('title'))}</b><span>${esc(t('rhythm'))}</span></div><p class="pet-life-status" data-pet-life-status role="status" aria-live="polite">${esc(t('intro'))}</p><div class="pet-life-actions"><button type="button" data-pet-life-action="hello">${esc(t('hello'))}</button><button type="button" data-pet-life-action="signature">${esc(t('signature'))}</button><button type="button" data-pet-life-action="sound" aria-pressed="${sound}">${esc(t(sound?'soundOn':'soundOff'))}</button></div><label class="pet-life-preference"><input type="checkbox" data-pet-life-chatter ${chatter?'checked':''}>${esc(t('chatter'))}</label><small>${esc(t('energy'))}</small></section>`;
   }
   function syncControls() {
@@ -50464,11 +53107,25 @@ function showPostUpdateWhatsNew(outcome) {
     const button=event.target.closest('[data-pet-life-action]');
     if(!button || !foreground()) return;
     const action=button.dataset.petLifeAction;
+    if(action==='unschedule') {
+      habits.schedule=false;habits.skip=0;saveHabits();syncFocus();
+      document.querySelector('[data-pet-life-action="focus"]')?.focus();return;
+    }
+    if(action==='focus') {
+      if(quiet()) {
+        focusUntil=0;habits.skip=scheduledWindow(Date.now()).end||0;saveHabits();
+      } else {
+        focusUntil=habits.duration==='today'?new Date().setHours(24,0,0,0):Date.now()+Number(habits.duration)*60000;
+      }
+      try {localStorage.setItem(focusKey,String(focusUntil));} catch {say('focusLocal',true);}
+      syncFocus();
+      return;
+    }
     if(action==='sound') {
       if(!save(soundKey,!sound)) return;
       sound=!sound;syncControls();
       say(sound?'soundEnabled':'soundDisabled',true);
-      if(sound) void chime('hello',true).then(played=>{if(!played && sound && foreground()) say('soundUnavailable',true);});
+      if(sound&&!quiet()) void chime('hello',true).then(played=>{if(!played && sound && foreground()) say('soundUnavailable',true);});
       else silence();
       return;
     }
@@ -50503,8 +53160,9 @@ function showPostUpdateWhatsNew(outcome) {
   });
   document.addEventListener('mailai:companion-milestone',event=>{
     dismiss();
-    afterLayout(()=>window.mailaiCompanionMotion?.react(event.detail?.evolved?'signature':'happy'));
-    say(event.detail?.evolved?'evolved':'goal',true);
+    if(quiet() || document.body.classList.contains('companion-reading'))return;
+    if(!event.detail?.evolved && habits.gestures)afterLayout(()=>window.mailaiCompanionMotion?.react('happy'));
+    say(event.detail?.wish?'wish':event.detail?.evolved?'evolved':'goal',true);
     void chime(event.detail?.evolved?'evolved':'done');
   });
   let finished=false;
@@ -50523,8 +53181,12 @@ function showPostUpdateWhatsNew(outcome) {
   document.addEventListener('mailai:foreground-changed',pause);
   window.addEventListener('pagehide',()=>{dismiss();silence();});
   document.addEventListener('mailai:companion-journal',()=>{++reactionEpoch;dismiss();silence();});
-  document.addEventListener('mailai:language-changed',()=>{syncControls();if(!bubble.hidden)bubble.textContent=t(line);});
+  document.addEventListener('mailai:language-changed',()=>{syncFocus();syncControls();if(!bubble.hidden)bubble.textContent=t(line);});
   window.addEventListener('storage',event=>{
+    if(event.key===habitsKey || event.key===null) {habits=readHabits();syncFocus();}
+    if(event.key===focusKey || event.key===null) {
+      focusUntil=Number(stored(focusKey,0));syncFocus();
+    }
     if(event.key!==soundKey && event.key!==chatterKey && event.key!==null) return;
     sound=stored(soundKey,'off')==='on';chatter=stored(chatterKey,'on')!=='off';
     if(!sound)silence();if(!chatter)dismiss();syncControls();
@@ -50550,7 +53212,13 @@ function showPostUpdateWhatsNew(outcome) {
     });
     return true;
   }
-  window.mailaiCompanionLife={controls,pet};
+  syncFocus();
+  document.addEventListener('visibilitychange',syncFocus);
+  window.addEventListener('focus',syncFocus);
+  window.addEventListener('blur',()=>clearTimeout(focusTimer));
+  document.addEventListener('mailai:companion-journal',syncFocus);
+  document.addEventListener('mailai:foreground-changed',syncFocus);
+  window.mailaiCompanionLife={controls,pet,arrival,syncFocus};
 })();
 
 ;
@@ -50658,30 +53326,43 @@ function showPostUpdateWhatsNew(outcome) {
     }
     return result;
   }
-  let css='';
-  const skipSheet = /(?:skills|todo-(?:center|insights|quick-actions)|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/;
-  for (const sheet of document.styleSheets) {
-    // Skills and the todo center use adaptive tokens directly. Replaying the transparent button reset
-    // as !important can erase a var()-based background shorthand in WebKit.
-    if (!sheet.href?.includes('/static/') || skipSheet.test(sheet.href)) continue;
-    let rules;
-    try { rules = sheet.cssRules; } catch (_) { continue; /* A non-local stylesheet is outside the workspace. */ }
-    if (!/\/bundle\.css(?:\?|$)/.test(sheet.href)) {
-      css+=bridge(rules);
-      continue;
-    }
-    let skipping = false;
-    for (const rule of rules) {
-      if (rule instanceof CSSStyleRule) {
-        const marker = rule.selectorText.match(/^mailai-sheet\[data-s="([^"]+)"\]$/);
-        if (marker) { skipping = skipSheet.test(marker[1]); continue; }
+  // Only an equipped reward palette needs the CSSOM scan. Install before
+  // theme listeners read colors, including direct root attribute changes.
+  const root = document.documentElement;
+  const observer = new MutationObserver(install);
+  observer.observe(root, {attributes:true, attributeFilter:['data-reward-theme']});
+  document.addEventListener('mailai:reward-themechange', install, true);
+  install();
+
+  function install() {
+    if (!root.hasAttribute('data-reward-theme')) return;
+    observer.disconnect();
+    document.removeEventListener('mailai:reward-themechange', install, true);
+    let css='';
+    const skipSheet = /(?:skills|todo-(?:center|insights|quick-actions)|attachment-icons|reward-themes|reward-theme-details|control-theme|settings-polish|home-dialog-polish|brand|date-time-picker|companion(?:-growth|-colors|-center)?)\.css/;
+    for (const sheet of document.styleSheets) {
+      // Skills and the todo center use adaptive tokens directly. Replaying the transparent button reset
+      // as !important can erase a var()-based background shorthand in WebKit.
+      if (!sheet.href?.includes('/static/') || skipSheet.test(sheet.href)) continue;
+      let rules;
+      try { rules = sheet.cssRules; } catch (_) { continue; /* A non-local stylesheet is outside the workspace. */ }
+      if (!/\/bundle\.css(?:\?|$)/.test(sheet.href)) {
+        css+=bridge(rules);
+        continue;
       }
-      if (!skipping) css+=bridge([rule]);
+      let skipping = false;
+      for (const rule of rules) {
+        if (rule instanceof CSSStyleRule) {
+          const marker = rule.selectorText.match(/^mailai-sheet\[data-s="([^"]+)"\]$/);
+          if (marker) { skipping = skipSheet.test(marker[1]); continue; }
+        }
+        if (!skipping) css+=bridge([rule]);
+      }
     }
+    const style=document.createElement('style');
+    style.id='reward-theme-legacy-bridge';style.textContent=css;
+    (document.querySelector('link[href*="/reward-themes.css"]') || document.querySelector('link[href*="/bundle.css"]'))?.before(style);
   }
-  const style=document.createElement('style');
-  style.id='reward-theme-legacy-bridge';style.textContent=css;
-  (document.querySelector('link[href*="/reward-themes.css"]') || document.querySelector('link[href*="/bundle.css"]'))?.before(style);
   // Brand geometry and adaptive favicon are owned by brand.js.
 })();
 
@@ -50753,6 +53434,11 @@ function showPostUpdateWhatsNew(outcome) {
   const post = body => ({method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
   let appearanceReturn = null;
   let state = null, account = '', revision = 0, tab = 'home', dialog, returnFocus;
+  // A native close event is queued after the dialog disappears, including
+  // when reduced motion bypasses the exit animation. Let that event finish
+  // restoring the old view before setting a new destination.
+  let journalShown=false;
+  const closingJournal=()=>dialog.hasAttribute('data-dialog-exit') || (journalShown && !dialog.open);
   let dressTab = 'shop', growthTab = 'today';
   const spaceFor = name => ['shop','wardrobe'].includes(name) ? 'dress' : ['today','journey','history'].includes(name) ? 'growth' : name;
   const focusTab = name => (dialog.querySelector(`[data-pet-tab="${name}"]`) || dialog.querySelector(`[data-pet-section="${spaceFor(name)}"]`))?.focus({preventScroll:true});
@@ -50772,7 +53458,45 @@ function showPostUpdateWhatsNew(outcome) {
   const outfits = look => outfitSlots.map(slot=>look[slot]).filter(Boolean).join(' ') || look.accessory || '';
   const collectionFor = look => state?.collections?.find(set=>set.items.every(id=>Object.values(look).includes(id)))?.id || '';
   const collection = () => state?.collections?.find(set=>set.id===collectionId);
-  const shelfCapacity = () => { const width=dialog.getBoundingClientRect().width; return width>860?9:width>680?6:4; };
+  // The local catalog is shared by all mailboxes, like the pet itself.
+  const savedKey = 'mailai.pet.saved.v1';
+  function readSaved() {
+    try {
+      const list=JSON.parse(localStorage.getItem(savedKey));
+      if (Array.isArray(list)) return new Set(list.filter(id=>typeof id==='string'));
+    } catch {}
+    return new Set();
+  }
+  let savedItems = readSaved();
+  window.addEventListener('storage',event=>{
+    if (event.key!==savedKey && event.key!==null) return;
+    savedItems=readSaved();
+    if(dialog?.open && tab==='wardrobe')render();
+  });
+  function toggleSaved(id) {
+    const item=state?.items.find(i=>i.id===id && !isWorkspaceItem(i) && i.slot!=='consumable');
+    if (!item || busy) return;
+    const wasSaved=savedItems.has(id);
+    if(wasSaved && pinned===id) {
+      if(!persist(goalKey,''))return;
+      pinned='';
+    }
+    if(wasSaved)savedItems.delete(id);else savedItems.add(id);
+    let stored=true;
+    try {localStorage.setItem(savedKey,JSON.stringify([...savedItems]));} catch {stored=false;}
+    render();
+    const anchor=dialog.querySelector(`[data-pet-save="${id}"]`) ||
+      dialog.querySelector(`[data-pet-shop-filter="${shopFilter}"]`);
+    anchor?.focus({preventScroll:true});
+    if(!stored)message(t('savedSession'));
+  }
+  function saveButton(item) {
+    if (item.slot==='consumable')return '';
+    const saved=savedItems.has(item.id);
+    const name=label(saved?'unsaveItem':item.owned?'saveItem':'wishItem',t('item.'+item.id));
+    return `<button type="button" class="pet-save" data-pet-save="${item.id}" aria-pressed="${saved}" title="${name}" aria-label="${name}" ${busy?'disabled':''}>${symbol('heart')}</button>`;
+  }
+  const shelfCapacity = () => { const width=dialog.clientWidth; return width>860?9:width>680?6:4; };
   let giftDraft = '', giftPreview = null, giftError = '', giftErrorKey = '', giftBusy = false;
   let giftPending = '', giftFileName = '', giftReadRevision = 0, giftOperation = '';
   let giftOutfitItems=[];
@@ -50785,7 +53509,7 @@ function showPostUpdateWhatsNew(outcome) {
   }).filter(Boolean);
   const clearTrials = () => { wardrobeTrials = {}; lastTrialItem = ''; comparingTrial = false; };
   function flashWardrobeStage() {
-    if (!motionAllowed()) return;
+    if (!motionAllowed() || document.documentElement.dataset.petRender !== 'full') return;
     const flash = dialog?.querySelector('.pet-stage-flash');
     flash?.animate([
       {opacity:0, transform:'scale(.72)'},
@@ -50924,15 +53648,17 @@ function showPostUpdateWhatsNew(outcome) {
     for (const svg of motionHosts) if (!svg.isConnected) { motionVisibility.unobserve(svg); motionHosts.delete(svg); }
     for (const svg of document.querySelectorAll('.mail-companion')) {
       svg.classList.toggle('pet-preview-svg', !!svg.closest('.pet-item-art'));
+      if (svg.closest('[data-still-stage],.pet-evolution-art')) continue;
       if (!motionHosts.has(svg)) {
         svg.dataset.rewardVisible = 'false'; motionHosts.add(svg); motionVisibility.observe(svg);
       }
     }
   }
   function updatePreviewMotion() {
+    updateQualityHint();
     if(!previewPlaying || !motionAllowed())window.mailaiCompanionMotion?.stopPreview();
-    dialog?.querySelectorAll('[data-pet-try-action],[data-pet-set-action],[data-pet-studio-action],[data-pet-corner-post]').forEach(n=>n.disabled=!motionAllowed());
-    const art = dialog?.querySelector('.pet-live-art');
+    dialog?.querySelectorAll('[data-pet-recall],[data-pet-try-action],[data-pet-set-action],[data-pet-studio-action],[data-pet-corner-post]').forEach(n=>n.disabled=!motionAllowed());
+    const art = dialog?.querySelector('.pet-live-art:not(.pet-look-art)');
     const button = dialog?.querySelector('[data-pet-preview-play]');
     if (art && !art.closest('.pet-backpack-companion')) art.dataset.previewPlaying = String(previewPlaying && motionAllowed());
     if (button) {
@@ -51031,7 +53757,21 @@ function showPostUpdateWhatsNew(outcome) {
   function accept(result, id, rev) {
     if (id !== owner() || id !== account || rev !== revision) return false;
     const previous = state;
+    const previousGoal=previous && pinnedPiece();
+    if(mix && previous) {
+      // An external change invalidates draft undo for the affected slot.
+      for(const slot of wardrobeSlots) {
+        if((previous.equipped[slot]||'')!==(result.equipped[slot]||'')) {
+          mix[slot]=result.equipped[slot]||'';mixHistory.length=0;
+        }
+      }
+    }
     state = result;
+    const goal=pinnedPiece();
+    if(pinned && !goal && state.items.some(item=>item.id===pinned && item.owned)) {
+      pinned='';
+      try {localStorage.removeItem(goalKey);}catch {}
+    }
     if(outfitUndo&&!sameLook(wardrobeLook(result.equipped),outfitUndo.after))outfitUndo=null;
     if (!result.enabled || (previous && previous.enabled !== result.enabled)) {
       // A preference change in another window must also discard buffered activity.
@@ -51043,7 +53783,7 @@ function showPostUpdateWhatsNew(outcome) {
       const unlocked = result.items.filter(item=>item.stage > previous.stage && item.stage <= result.stage).length;
       notice = t('evolved',stageName(result.stage),unlocked);
       feedback = {copy:notice,until:Date.now()+20000};
-      if (!dialog?.open) toast(notice,'success');
+
     } else if (previous) {
       const goals = result.quests.filter(q=>q.complete && (result.day !== previous.day || !previous.quests.some(old=>old.id === q.id && old.complete)));
       if (goals.length) notice = t('goalsCompleted',goals.map(q=>t(`quest.${q.id}`)).join(' · '));
@@ -51051,7 +53791,24 @@ function showPostUpdateWhatsNew(outcome) {
       if (goals.length) milestone = {evolved:false};
       if (goals.length) feedback = {copy:notice,until:Date.now()+20000};
     }
+    if(previousGoal && goal && (previous.stage<goal.stage || previous.stamps<goal.cost) &&
+       result.stage>=goal.stage && result.stamps>=goal.cost) {
+      const unlocked=t('goalUnlocked',t('item.'+goal.id));
+      feedback={copy:milestone?notice+' · '+unlocked:unlocked,until:Date.now()+20000};
+      milestone={evolved:false,...milestone,wish:true};
+    }
+    if(milestone && feedback) {
+      clearTimeout(feedbackTimer);
+      feedbackTimer=setTimeout(()=>{
+        feedback=null;dialog?.querySelector('.pet-milestone')?.remove();
+      },Math.max(0,feedback.until-Date.now()));
+    }
+    if(milestone?.evolved) {
+      journeyStage=result.stage;
+      if(!dialog?.open && !document.body.matches('.companion-quiet,.companion-reading'))toast(feedback.copy,'success');
+    }
     paint();
+    if(milestone?.evolved && previous)celebrate(previous.stage,result.stage);
     if (milestone) document.dispatchEvent(new CustomEvent('mailai:companion-milestone',{detail:milestone}));
     // Passive rewards update the wallet and milestones without replacing an explicit receipt.
     if (notice && dialog?.open && !shopReceipt && !milestone && spaceFor(tab)==='growth') message(notice);
@@ -51078,15 +53835,105 @@ function showPostUpdateWhatsNew(outcome) {
   function checkAccount() {
     const id = owner();
     if (id === account) return;
-    account = id; ++revision; pending = null; clicks = 0; reading = null;
-    learning.clear(); outfitUndo=null; wardrobeSelected=''; clearTrials(); wardrobeConfirm='';wardrobeOrigin=null; feedback = null; shopReceipt = null; earnReturn = false; renderKey = ''; lastSample = 0; lastRefresh = 0;
+    closeSheet();account = id; ++revision; pending = null; clicks = 0; reading = null;
+    learning.clear(); editor=null;mix=null;query='';quick='any';outfitUndo=null; wardrobeSelected=''; clearTrials(); wardrobeConfirm='';wardrobeOrigin=null; feedback = null; shopReceipt = null; earnReturn = false; renderKey = ''; lastSample = 0; lastRefresh = 0;
     purchaseIntent = loadIntent(id);
     if (id) { paint(); void refresh(); }
     else { state = null; resetAppearance(); if (dialog?.open) dialog.close(); }
   }
-  function message(copy, error = false) {
-    const node = dialog?.querySelector('[data-pet-message]');
-    if (node) { node.textContent = copy; node.classList.toggle('is-error', error); }
+  let celebrationTimer=0;
+  function endCelebration() {
+    clearTimeout(celebrationTimer);
+    const card=dialog?.querySelector('.pet-evolution-card');
+    if(card?.contains(document.activeElement))focusTab(tab);
+    card?.remove();
+  }
+  function celebrate(from,to) {
+    endCelebration();
+    if(!dialog?.open || !motionAllowed() || document.hidden || document.documentElement.dataset.petRender==='economy' ||
+       document.body.matches('.companion-quiet,.companion-paused,.companion-reading'))return;
+    const card=document.createElement('aside');
+    card.className='pet-evolution-card';
+    card.innerHTML=`<span class="pet-evolution-art" aria-hidden="true">${trailPortrait(from)}${trailPortrait(to)}</span>
+      <span>${label('level',from)} → ${label('level',to)}<b>${esc(stageName(to))}</b></span>
+      <button type="button" data-pet-skip>${label('skip')}</button>`;
+    dialog.append(card);
+    celebrationTimer=setTimeout(endCelebration,2700);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)endCelebration();});
+  document.addEventListener('mailai:foreground-changed',()=>{if(!window.mailaiEnergy?.active())endCelebration();});
+  let sheet=null,messageTimer=0,lastReceipt=null,feedbackTimer=0;
+  function message(copy, error=false) {
+    const node=dialog?.querySelector('[data-pet-message]');
+    if(!node)return;
+    clearTimeout(messageTimer);
+    node.textContent=copy;
+    node.classList.toggle('is-error',error);
+    if(copy && !error)messageTimer=setTimeout(()=>{
+      node.textContent='';
+      if(shopReceipt===lastReceipt){shopReceipt=null;lastReceipt=null;dialog?.querySelector('.pet-shop-receipt')?.remove();}
+    },shopReceipt?18000:7500);
+  }
+  function closeSheet() {
+    if(!sheet)return;
+    const node=sheet;
+    sheet=null;
+    if(node.classList.contains('pet-memory-sheet'))window.mailaiCompanionMotion?.stopPreview();
+    node.close();
+    node.remove();
+    watchRewardMotion();
+  }
+  function showSheet(title,content) {
+    closeSheet();
+    const node=sheet=document.createElement('dialog');
+    node.className='pet-sheet';
+    node.setAttribute('aria-labelledby','pet-sheet-title');
+    node.innerHTML=`<h3 id="pet-sheet-title">${title}</h3>${content}`;
+    node.addEventListener('cancel',e=>{e.preventDefault();closeSheet();});
+    dialog.append(node);
+    node.showModal();
+    node.querySelector('[data-pet-sheet-close]')?.focus({preventScroll:true});
+    return node;
+  }
+  function confirmSpend(item,retry=false,balance=state.stamps) {
+    if(!item||busy)return;
+    const replaced=state.equipped[itemSlot(item)];
+    const retryText=retry?`<p>${label('noPayment')}</p>`:'';
+    const title=label(retry?'retryTitle':'backpackConfirmTitle');
+    const accept=retry?'retryPayment':item.slot==='consumable'?'backpackConfirmFeed':isWorkspaceItem(item)?'confirmEnable':'backpackConfirmWear';
+    const node=showSheet(title,`${retryText}<strong>${label('item.'+item.id)}</strong>
+      ${replaced&&replaced!==item.id?`<p>${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}
+      <dl><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost)}</dd></div>
+      <div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,balance-item.cost))}</dd></div></dl>
+      <div class="pet-sheet-actions"><button type="button" data-pet-sheet-close>${label(retry?'skipPayment':'backpackCancel')}</button>
+      <button type="button" class="pet-primary" data-pet-submit="${item.id}" ${balance<item.cost?'disabled':''}>${label(accept,item.cost)}</button></div>`);
+    if(retry)node.dataset.retryToken=purchaseIntent.token;
+    node.dataset.price=item.cost;
+    node.dataset.balance=balance;
+  }
+  async function reconcilePayment() {
+    const intent=purchaseIntent,id=account;
+    if(!intent||busy)return;
+    busy=true;wardrobeConfirm='';shopReceipt=null;render();message(t('checkingPayment'));
+    let missingBalance;
+    try {
+      const result=await request('purchase/status',{...post(intent),accountId:id});
+      if(id!==account||intent!==purchaseIntent)return;
+      if(result.receipt) {
+        saveIntent(id,null);
+        shopReceipt={item:intent.item,kind:result.receipt.cost?'verified':'duplicate',cost:result.receipt.cost,balance:result.stamps};
+      } else missingBalance=result.stamps;
+    } catch {
+      if(id===account)message(t('checkFailed'),true);
+    } finally {
+      busy=false;
+      if(dialog.open)render();
+      if(id===account && dialog.open && missingBalance!==undefined && intent===purchaseIntent) {
+        message('');
+        confirmSpend(state.items.find(item=>item.id===intent.item),true,missingBalance);
+      }
+      void refresh();
+    }
   }
   function ensureDialog() {
     if (dialog) return;
@@ -51096,10 +53943,50 @@ function showPostUpdateWhatsNew(outcome) {
     dialog.setAttribute('aria-labelledby', 'pet-journal-title');
     dialog.innerHTML = `<header class="pet-journal-head"><div><h2 id="pet-journal-title"></h2><span class="pet-space-subtitle"></span></div><div class="pet-header-wallet pet-shop-wallet"></div><button type="button" class="modern-close" data-pet-close data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="pet-journal-body"></div><footer class="pet-journal-footer"><span data-pet-message role="status" aria-live="polite"></span><button type="button" class="pet-outfit-undo" data-pet-undo-outfit hidden></button><button type="button" data-pet-appearance-back hidden></button></footer>`;
     document.body.append(dialog);
+    // Defer replacing the shelf until the resize notification has settled.
+    // Keep the selected item in view when a change of zoom alters the page size.
+    let shelfFrame=0;
     new ResizeObserver(()=>{
-      if(!dialog.open)return;
-      const size=shelfCapacity();
-      if(size!==shelfSize){shelfSize=size;shopPage=0;if(tab==='wardrobe'&&!previewOpen){renderKey='';render();}}
+      if(!dialog.open || shelfFrame || tab!=='wardrobe' || previewOpen || shelfCapacity()===shelfSize)return;
+      shelfFrame=requestAnimationFrame(()=>{
+        shelfFrame=0;
+        if(!dialog.open || tab!=='wardrobe' || previewOpen)return;
+        const size=shelfCapacity();
+        if(size===shelfSize)return;
+        const cards=[...dialog.querySelectorAll('.pet-backpack-grid .pet-shop-item')];
+        if(!state || !dialog.querySelector('.pet-backpack-grid'))return;
+        // Repaginate only the shelf. Keeping the fitting room, preferences,
+        // controls and confirmation mounted preserves focus during live zoom.
+        const focus=document.activeElement;
+        const anchor=focus.closest('[data-pet-item]')?.dataset.petItem || wardrobeSelected;
+        const selected=cards.findIndex(card=>!card.hidden && card.dataset.petItem===anchor);
+        shopPage=Math.floor((selected<0 ? shopPage*shelfSize : selected)/size);
+        shelfSize=size;renderKey='';
+        const next=document.createElement('template');
+        next.innerHTML=backpackView();
+        for(const selector of ['.pet-backpack-grid','.pet-shelf-pages']) {
+          dialog.querySelector(selector).replaceWith(next.content.querySelector(selector));
+        }
+        const mini=next.content.querySelector('.pet-pocket');
+        const old=dialog.querySelector('.pet-pocket');
+        if (!mini) old?.remove();
+        else if (!old) {
+          dialog.querySelector('.pet-task-panel').prepend(mini);
+          mountPocket(dialog,dialog.querySelector('[data-wardrobe-stage]'));
+          watchRewardMotion();
+        }
+        const slots=dialog.querySelector('.pet-slot-list');
+        const compact=Boolean(wardrobeSelected)||size===4;
+        if (slots && (slots.dataset.mode==='compact')!==compact) {
+          slots.dataset.mode=compact?'compact':'open';slots.open=!compact;
+        }
+        if (!focus.isConnected) {
+          const key=focus.dataset.petSave?'pet-save':focus.dataset.petPreview?'pet-preview':'pet-item-action';
+          const replacement=anchor && dialog.querySelector(`[data-${key}="${CSS.escape(anchor)}"]`);
+          (replacement || dialog.querySelector('[data-pet-page-select]:not([hidden])')?.closest('nav:not([hidden])')?.querySelector('select')
+            ||dialog.querySelector('[data-pet-category]')).focus({preventScroll:true});
+        }
+      });
     }).observe(dialog);
     dialog.addEventListener('click', async event => {
       if (event.target === dialog) {
@@ -51123,6 +54010,18 @@ function showPostUpdateWhatsNew(outcome) {
         }
         return;
       }
+      if(button.hasAttribute('data-pet-sheet-close')) {
+        if(sheet?.dataset.retryToken && sheet.dataset.retryToken===purchaseIntent?.token) {
+          saveIntent(account,null);render();
+        }
+        closeSheet();return;
+      }
+      if(button.hasAttribute('data-pet-reconcile'))return reconcilePayment();
+      if(button.dataset.petBuy && tab==='themes') {
+        if(!purchaseIntent)return confirmSpend(state.items.find(i=>i.id===button.dataset.petBuy));
+        return;
+      }
+      if(button.hasAttribute('data-pet-skip'))return endCelebration();
       if (button.hasAttribute('data-pet-appearance-back')) {
         restoreAppearanceOrigin();render();
         (dialog.querySelector('[data-pet-gift-themes], [data-pet-gift-outfits]') || dialog.querySelector('[data-pet-close]')).focus({preventScroll:true});
@@ -51132,15 +54031,17 @@ function showPostUpdateWhatsNew(outcome) {
         await openThemes();
         return;
       }
+      if(button.hasAttribute('data-pet-set-mode')) {
+        collectionActual=false;previewOwned=button.dataset.petSetMode==='owned';render();return;
+      }
       if(button.hasAttribute('data-pet-set-compare')) {
         collectionActual=!collectionActual;
-        studioStyle='';
         render();
         return;
       }
       if (button.hasAttribute('data-pet-studio-scale') || button.dataset.petPreviewStyle) {
         if (button.dataset.petPreviewStyle) {studioStyle=button.dataset.petPreviewStyle;collectionActual=false;}
-        else cornerScale=!cornerScale;
+        else {cornerScale=!cornerScale;sceneSize=cornerScale?'corner':'large';}
         render();
         return;
       }
@@ -51150,6 +54051,49 @@ function showPostUpdateWhatsNew(outcome) {
         return;
       }
       if (button.hasAttribute('data-pet-close')) return mailaiDismissDialog(dialog);
+      // Navigation dismisses an unsubmitted confirmation. A pending server
+      // receipt has its own durable intent and is never cancelled here.
+      if (button.matches('[data-pet-section],[data-pet-tab],[data-pet-go],[data-pet-shop-filter],[data-pet-browse-all],[data-pet-page],[data-pet-compare-look],[data-pet-earn],[data-pet-style]'))
+        wardrobeConfirm='';
+      if(button.hasAttribute('data-pet-jump')) {
+        const field=dialog.querySelector('[data-pet-find]');
+        field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true});return;
+      }
+      if (button.hasAttribute('data-pet-pocket')) {
+        const target=dialog.querySelector('.pet-backpack-detail, .pet-backpack-confirm') || dialog.querySelector('.pet-backpack-companion');
+        target.tabIndex=-1;
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'nearest'});
+        return;
+      }
+      if(button.hasAttribute('data-pet-look-page')) {
+        lookPage=Number(button.dataset.petLookPage);render();
+        dialog.querySelector('[data-pet-looks]')?.focus();return;
+      }
+      if(button.hasAttribute('data-pet-mix')) {
+        if(busy || !state)return;
+        mixHistory.length=0;
+        mix=mix?null:wardrobeLook(state.equipped);
+        comparingTrial=false;wardrobeConfirm='';render();
+        return;
+      }
+      if(button.dataset.petDraft && !busy && mix) {
+        const action=button.dataset.petDraft;
+        if(action==='save')return editLook(button);
+        clearTrials();wardrobeConfirm='';wardrobeSelected='';
+        if(action==='undo' && mixHistory.length)mix=mixHistory.pop();
+        if(action==='clear'){pushMix();mix=wardrobeLook({});}
+        render();return;
+      }
+      if (button.dataset.petSave) return toggleSaved(button.dataset.petSave);
+      if (button.dataset.petGoal) return setGoal(button.dataset.petGoal);
+      if (button.dataset.petGoalVisit) {
+        chooseWardrobe(button.dataset.petGoalVisit);
+        dialog.querySelector('[data-pet-goal]')?.focus();
+        return;
+      }
+      if(button.matches('[data-pet-new-look],[data-pet-rename],[data-pet-forget],[data-pet-look-cancel],[data-pet-look-confirm]'))
+        return editLook(button);
       if (button.dataset.petSection) {
         const section=button.dataset.petSection;
         tab=section==='dress'?dressTab:section==='growth'?growthTab:'home';
@@ -51159,6 +54103,7 @@ function showPostUpdateWhatsNew(outcome) {
         dialog.querySelector('.pet-tab-content')?.scrollTo(0,0);
         dialog.querySelector(`[data-pet-section="${section}"]`)?.focus({preventScroll:true});return;
       }
+      if(button.dataset.petTab==='shop'||button.dataset.petGo==='shop'||button.dataset.petBackpackSeries)previewOwned=false;
       if (button.dataset.petGo==='shop' && tab==='home') {
         collectionId=button.dataset.petHomeCollection || collectionFor(state.equipped) || collectionId;
         studioStyle='';
@@ -51207,14 +54152,18 @@ function showPostUpdateWhatsNew(outcome) {
         return;
       }
       if(button.hasAttribute('data-pet-purchase-cancel')) {const item=wardrobeConfirm;wardrobeConfirm='';renderKey='';render();dialog.querySelector(`[data-pet-purchase-open="${item}"]`)?.focus({preventScroll:true});return;}
-      if(button.dataset.petPurchaseOpen) {const item=state.items.find(i=>i.id===button.dataset.petPurchaseOpen);if(!item||shopItemState(item).disabled)return;wardrobeConfirm=item.id;renderKey='';render();dialog.querySelector('[data-pet-purchase-cancel]')?.focus({preventScroll:true});return;}
+      if(button.dataset.petPurchaseOpen) {const item=state.items.find(i=>i.id===button.dataset.petPurchaseOpen);if(busy||!item||item.owned||shopItemState(item).disabled)return;
+        if(comparingTrial||wardrobeTrials[itemSlot(item)]!==item.id)chooseWardrobe(item.id);
+        comparingTrial=false;wardrobeConfirm=item.id;renderKey='';render();
+        dialog.querySelector('.pet-backpack-confirm')?.scrollIntoView({block:'center'});
+        dialog.querySelector('[data-pet-purchase-cancel]')?.focus({preventScroll:true});return;}
       if(button.dataset.petWardrobeSlot) {const nextSlot=button.dataset.petWardrobeSlot;shopCategory=shopCategory===nextSlot?'all':nextSlot;shopPage=0;wardrobeSelected=shopCategory==='all'?(Object.values(wardrobeTrials).at(-1)||''):(wardrobeTrials[shopCategory]||state.equipped[shopCategory]||'');wardrobeConfirm='';renderKey='';render();dialog.querySelector(`[data-pet-wardrobe-slot="${nextSlot}"]`)?.focus({preventScroll:true});return;}
-      if(button.dataset.petBackpackSeries || button.hasAttribute('data-pet-back-collection')) {if(button.dataset.petBackpackSeries){collectionId=button.dataset.petBackpackSeries;collectionActual=false;}tab='shop';clearTrials();wardrobeConfirm='';renderKey='';render();focusTab(tab);return;}
+      if(button.dataset.petBackpackSeries || button.hasAttribute('data-pet-back-collection')) {if(button.dataset.petBackpackSeries){collectionId=button.dataset.petBackpackSeries;collectionActual=false;}tab='shop';clearTrials();wardrobeOrigin=null;wardrobeConfirm='';renderKey='';render();focusTab(tab);return;}
 
       if (button.hasAttribute('data-pet-gift-context-close')) {giftOutfitItems=[];renderKey='';render();return;}
-      if (button.dataset.petShopFilter || button.hasAttribute('data-pet-browse-all')) { if(button.closest('.pet-task-nav')){tab='wardrobe';previewOpen=false;previewOrigin=null;previewStage=null;}shopFilter=button.dataset.petShopFilter || 'all'; if(button.hasAttribute('data-pet-browse-all'))shopCategory='all';shopPage=0;renderKey='';render();dialog.querySelector(`[data-pet-shop-filter="${shopFilter}"]`)?.focus({preventScroll:true});return; }
+      if (button.dataset.petShopFilter || button.hasAttribute('data-pet-browse-all')) { if(button.closest('.pet-task-nav')){tab='wardrobe';previewOpen=false;previewOrigin=null;previewStage=null;}shopFilter=button.dataset.petShopFilter || 'all'; if(button.hasAttribute('data-pet-browse-all')){shopCategory='all';quick='any';query='';}shopPage=0;renderKey='';render();dialog.querySelector(`[data-pet-shop-filter="${shopFilter}"]`)?.focus({preventScroll:true});return; }
       if (button.hasAttribute('data-pet-page')) { shopPage=Number(button.dataset.petPage);renderKey='';render();dialog.querySelector('[data-pet-page-select]')?.focus({preventScroll:true});return; }
-      if (button.dataset.petSeries) { collectionActual=false;collectionId=button.dataset.petSeries;previewOpen=false;renderKey='';render();dialog.querySelector(`[data-pet-series="${collectionId}"]`)?.focus({preventScroll:true});return; }
+      if (button.dataset.petSeries) { previewOwned=false;collectionActual=false;collectionId=button.dataset.petSeries;previewOpen=false;renderKey='';render();dialog.querySelector(`[data-pet-series="${collectionId}"]`)?.focus({preventScroll:true});return; }
       if (button.hasAttribute('data-pet-corner-post')) {
         if (!motionAllowed() || !await mailaiDismissDialog(dialog)) return;
         if (document.body.classList.contains('assistant-visible')) await closeAssistant();
@@ -51226,6 +54175,17 @@ function showPostUpdateWhatsNew(outcome) {
         const set=state?.collections.find(s=>s.id===button.dataset.petSetAction);
         if(set && motionAllowed())window.mailaiCompanionMotion?.preview(dialog.querySelector('.pet-set-portrait svg'),state.stage,'collectionPost');
         return;
+      }
+      if(button.dataset.petRecall) {
+        const stage=Number(button.dataset.petRecall);
+        window.mailaiCompanionMotion?.preview(sheet.querySelector('.pet-then svg'),stage,'signature');return;
+      }
+      if (button.dataset.petMemory || button.dataset.petPastJourney) {
+        const stage=Number(button.dataset.petMemory||button.dataset.petPastJourney);
+        const record=state.milestones?.find(r=>r.stage===stage);
+        if(button.dataset.petMemory && record?.look && record.style)return showMemory(record);
+        closeSheet();journeyStage=stage;tab='journey';render();
+        dialog.querySelector(`[data-pet-journey-stage="${journeyStage}"]`)?.focus();return;
       }
       if (button.dataset.petJourneyStage || button.dataset.petNextChapter) { journeyStage=Number(button.dataset.petJourneyStage || button.dataset.petNextChapter);renderKey='';render();dialog.querySelector(`[data-pet-journey-stage="${journeyStage}"]`)?.focus({preventScroll:true});return; }
       if (button.hasAttribute('data-pet-back-shelf')) return leavePreview();
@@ -51296,12 +54256,26 @@ function showPostUpdateWhatsNew(outcome) {
       }
       if (button.dataset.petGiftOutfits) return visitOutfits(state.gifts.find(gift=>gift.id===button.dataset.petGiftOutfits)?.items || []);
       if (busy || !state) return;
-      if(button.classList.contains('pet-backpack-item')&&button.dataset.petEquip){wardrobeSelected=button.dataset.petEquip;clearTrials();wardrobeConfirm='';if(state.equipped[button.dataset.petSlot]===button.dataset.petEquip){renderKey='';render();return;}}
+      if(mix && button.classList.contains('pet-backpack-item') && button.dataset.petEquip) {
+        const owned=state.items.find(i=>i.owned && i.id===button.dataset.petEquip);
+        if(owned)chooseOwned(owned);
+        return;
+      }
+      if(button.classList.contains('pet-backpack-item')&&button.dataset.petEquip){wardrobeSelected=button.dataset.petEquip;wardrobeConfirm='';if(state.equipped[button.dataset.petSlot]===button.dataset.petEquip){resetTrialSlot(button.dataset.petSlot);renderKey='';render();return;}}
       const previewTarget = state.items.find(item => item.id === button.dataset.petPreviewAction);
       if (previewTarget && shopItemState(previewTarget).disabled) return;
       if(previewTarget&&!previewTarget.owned){chooseWardrobe(previewTarget.id);wardrobeConfirm=previewTarget.id;renderKey='';render();dialog.querySelector('[data-pet-purchase-cancel]')?.focus({preventScroll:true});return;}
       let path, payload, notice;
-      if(button.hasAttribute('data-pet-undo-outfit')) {
+      const lookId=button.dataset.petOutfit;
+      if(lookId) {
+        const memory=lookId==='memory' && state.milestones?.find(r=>r.stage===Number(sheet?.dataset.stage));
+        const look=memory?.look?wardrobeLook(memory.look):lookId==='default'?wardrobeLook({}):lookId==='mix'?mix:
+          lookId.startsWith('recent-')?recent[Number(lookId.slice(7))]:looks.find(row=>row.id===lookId)?.look;
+        if(!look || !validLook(look) || (lookId==='mix' && (comparingTrial||activeTrials().length)))return;
+        if(memory)closeSheet();
+        path='outfit/restore';payload={look:wardrobeLook(look),expected:wardrobeLook(state.equipped)};
+        notice=t(lookId==='mix'?'mixApplied':'lookApplied');
+      } else if(button.hasAttribute('data-pet-undo-outfit')) {
         if(!outfitUndo)return;path='outfit/restore';payload={look:outfitUndo.before,expected:outfitUndo.after};notice=t('backpackUndone');
       } else if (button.hasAttribute('data-pet-enabled')) {
         path = 'preferences'; payload = {enabled:!state.enabled}; notice = payload.enabled ? t('resumed') : t('paused');
@@ -51309,14 +54283,29 @@ function showPostUpdateWhatsNew(outcome) {
         clicks = 0; pending = null; learning.clear(); lastSample = performance.now();
       } else if (button.dataset.petWearCollection) {
         if (wearingCollection(collection())) return;
-        path = 'collection'; payload = {collection:button.dataset.petWearCollection}; notice = t('setWorn');
+        if(!collection().complete && (!previewOwned||collectionActual)) {
+          collectionActual=false;previewOwned=true;render();return;
+        }
+        if(keepOtherSlots) {
+          path='outfit/restore';payload={look:collectionLook(collection(),true),expected:wardrobeLook(state.equipped)};
+        } else {path='collection';payload={collection:button.dataset.petWearCollection};}
+        notice=t('setWorn');
       } else if (button.dataset.petStyle) {
         if(button.dataset.petStyle===state.style)return;
         path = 'style'; payload = {style:button.dataset.petStyle}; notice = t('styleUpdated');
-      } else if (button.dataset.petBuy || button.hasAttribute('data-pet-reconcile') || (previewTarget && !previewTarget.owned)) {
-        if (purchaseIntent && !button.hasAttribute('data-pet-reconcile')) return;
+      } else if (button.dataset.petBuy || button.dataset.petSubmit) {
+        const id=button.dataset.petBuy || button.dataset.petSubmit;
+        const item=state.items.find(i=>i.id===id);
+        const retry=sheet?.dataset.retryToken;
+        if(!item || (purchaseIntent && retry!==purchaseIntent.token) || (retry && purchaseIntent?.item!==id))return;
+        if(button.dataset.petSubmit) {
+          if(!sheet?.contains(button))return;
+          if(+sheet.dataset.price!==item.cost || +sheet.dataset.balance!==state.stamps)
+            return confirmSpend(item,!!retry);
+          closeSheet();
+        }
         path = 'purchase';
-        payload = purchaseIntent || {item:button.dataset.petBuy || previewTarget.id,token:crypto.randomUUID()};
+        payload = purchaseIntent || {item:id,token:crypto.randomUUID()};
         saveIntent(account,payload);
         notice = t(payload.item === 'berry' ? 'fed' : state.items.find(item=>item.id === payload.item)?.slot === 'theme' ? 'themeBought' : 'bought');
       } else if (button.dataset.petSlot || previewTarget?.owned) {
@@ -51341,9 +54330,16 @@ function showPostUpdateWhatsNew(outcome) {
         }
         const accepted = accept(result, id, rev);
         if(accepted) {
-          if(path==='collection' && tab==='shop' && collectionId===payload.collection) {collectionActual=true;studioStyle='';}
+          if(button.dataset.petWearCollection && tab==='shop' && collectionId===button.dataset.petWearCollection) {collectionActual=true;studioStyle='';previewOwned=false;}
           const after=wardrobeLook(result.equipped);
-          if(path==='outfit/restore')outfitUndo=null;
+          if(!sameLook(previousLook,after))rememberLook(previousLook,after);
+          if(button.dataset.petWearCollection) {
+            clearTrials();wardrobeConfirm='';outfitUndo={before:previousLook,after};
+          } else if(lookId) {
+            if(lookId!=='mix'){clearTrials();wardrobeSelected='';}
+            mix=null;wardrobeConfirm='';comparingTrial=false;
+            outfitUndo={before:previousLook,after};
+          } else if(path==='outfit/restore')outfitUndo=null;
           else if(['equip','purchase','collection'].includes(path)&&!sameLook(previousLook,after))outfitUndo={before:previousLook,after};
           const wornSet=collectionFor(result.equipped);
           if (!sameLook(previousLook,after)) {
@@ -51351,7 +54347,7 @@ function showPostUpdateWhatsNew(outcome) {
             else if (path==='outfit/restore' || (path==='equip' && !payload.item)) wearClip='settleOutfit';
             else if (receiptItem) wearClip=fittingClips[itemSlot(receiptItem)];
           }
-          if(receiptItem?.id===wardrobeSelected||path==='purchase'||path==='collection'){clearTrials();wardrobeConfirm='';}
+          if(receiptItem && (path==='purchase'||path==='equip'))resetTrialSlot(itemSlot(receiptItem));
         }
         if (accepted && previewOpen && tab === 'wardrobe' && receiptItem?.id === previewItem && receiptItem.slot !== 'consumable') {
           // The completed action must show its saved result, rather than silently
@@ -51359,10 +54355,16 @@ function showPostUpdateWhatsNew(outcome) {
           previewMode = 'current'; previewStage = null;
         }
         if (id === account && id === owner()) {
-          if (receiptItem && decorSlots.includes(receiptItem.slot)) {
+          if(path==='purchase' && receiptItem) {
+            const amount=result.receipt?.cost;
+            const equipped=result.equipped[itemSlot(receiptItem)]===receiptItem.id;
+            const kind=amount===0?'duplicate':receiptItem.slot==='consumable'?'fed':!equipped?'verified':isWorkspaceItem(receiptItem)?'enabled':'bought';
+            shopReceipt=Number.isFinite(amount)?{item:receiptItem.id,kind,cost:amount,balance:result.stamps}:null;
+            notice=shopReceipt?receiptCopy():t('checkHistory');
+          } else if (receiptItem && decorSlots.includes(receiptItem.slot)) {
             notice = t(result.equipped[receiptItem.slot] === receiptItem.id ? 'decorApplied' : 'decorRemoved', t('item.' + receiptItem.id));
           } else if (receiptItem && receiptItem.slot!=='theme') {
-            shopReceipt={item:receiptItem.id,kind:path==='purchase' ? receiptItem.slot==='consumable'?'fed':'bought' : payload.item?'worn':'removed',cost:path==='purchase'?receiptItem.cost:0,balance:result.stamps};
+            shopReceipt={item:receiptItem.id,kind:payload.item?'worn':'removed',cost:0,balance:result.stamps};
             notice=receiptCopy();
           }
           if (dialog.open) message(notice);
@@ -51387,7 +54389,8 @@ function showPostUpdateWhatsNew(outcome) {
             playFittingMotion(wearClip,svg);
             flashWardrobeStage();
           }
-          if(path==='outfit/restore'){const target=dialog.querySelector(tab==='shop'?`[data-pet-wear-collection="${collectionId}"]`:`.pet-shop [data-pet-item-action="${wardrobeSelected}"]`);if(target?.getClientRects().length)target.focus({preventScroll:true});else focusTab(tab);}
+          if(lookId)dialog.querySelector(lookId==='mix'?'[data-pet-mix]':'[data-pet-looks]')?.focus({preventScroll:true});
+          else if(path==='outfit/restore'){const target=dialog.querySelector(tab==='shop'?`[data-pet-wear-collection="${collectionId}"]`:`.pet-shop [data-pet-item-action="${wardrobeSelected}"]`);if(target?.getClientRects().length)target.focus({preventScroll:true});else focusTab(tab);}
           if(path==='collection')dialog.querySelector(`[data-pet-wear-collection="${payload.collection}"]`)?.focus({preventScroll:true});
           if (actionItem && [document.body,dialog].includes(document.activeElement)) {
             const card=dialog.querySelector(`[data-pet-item="${CSS.escape(actionItem)}"]`);
@@ -51399,7 +54402,34 @@ function showPostUpdateWhatsNew(outcome) {
         if (decorDirty || id !== account || path==='outfit/restore') void refresh();
       }
     });
+    const isEntry=target=>target.matches('[data-pet-look-name],[data-pet-find]');
+    dialog.addEventListener('compositionstart',event=>{if(isEntry(event.target))composing=true;});
+    dialog.addEventListener('compositionend',event=>{
+      if(!isEntry(event.target))return;
+      composing=false;
+      if(editor&&event.target.matches('[data-pet-look-name]'))editor.name=event.target.value;
+      if(event.target.matches('[data-pet-find]'))applySearch(event.target.value);
+      else render();
+    });
+    function applySearch(value) {
+      if(value===query)return;
+      query=value;
+      refreshShelf();
+    }
+    function refreshShelf() {
+      shopPage=0;
+      const results=dialog.querySelector('.pet-find-results');
+      // Keep the native search field, composition, keyboard and live rig in place.
+      if (!results || wardrobeConfirm) {wardrobeConfirm='';render();return;}
+      results.innerHTML=wardrobeResults();
+      renderKey='';
+    }
     dialog.addEventListener('input', event => {
+      if (event.target.matches('[data-pet-find]')) {
+        if(!composing && !event.isComposing)applySearch(event.target.value);
+        return;
+      }
+      if (event.target.matches('[data-pet-look-name]') && editor) {editor.name=event.target.value;return;}
       if (!event.target.matches('[data-pet-gift-code]') || busy) return;
       editGift(event.target.value);
       dialog.querySelector('.pet-gift-result')?.remove();
@@ -51410,11 +54440,28 @@ function showPostUpdateWhatsNew(outcome) {
       const hint = dialog.querySelector('.pet-gift-source summary small'); if (hint) hint.textContent = t('giftInputHint');
     });
     dialog.addEventListener('keydown', event => {
+      if (event.target.matches('[data-pet-look-name]') && event.key==='Enter' && !event.isComposing) {
+        event.preventDefault();dialog.querySelector('[data-pet-look-confirm]')?.click();return;
+      }
       if (event.target.matches('[data-pet-gift-code]') && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault(); void runGift('preview');
       }
     });
     dialog.addEventListener('change', async event => {
+      if (event.target.matches('[data-pet-keep-others]')) {
+        keepOtherSlots=event.target.checked;previewOwned=true;collectionActual=false;render();return;
+      }
+      if (event.target.matches('[data-pet-quick]')) {
+        quick=event.target.value;refreshShelf();return;
+      }
+      if (event.target.matches('[data-pet-size]')) {
+        sceneSize=event.target.value;cornerScale=sceneSize==='corner';render();return;
+      }
+      if (event.target.matches('[data-pet-detail]')) {
+        window.mailaiPetDetail?.set(event.target.value);
+        return;
+      }
+      if (event.target.matches('[data-pet-category],[data-pet-page-select]')) wardrobeConfirm='';
       if (event.target.matches('[data-pet-category]')) {
         shopCategory = event.target.value;
         shopPage = 0;
@@ -51447,6 +54494,10 @@ function showPostUpdateWhatsNew(outcome) {
       if (event.target.matches('[data-pet-preview-select]')) selectPreview(event.target.value);
     });
     dialog.addEventListener('close', () => {
+      closeSheet();shopReceipt=lastReceipt=null;message('');journalShown=false;endCelebration();composing=false;stillObserver.disconnect();if(editor?.remove)editor=null;
+      wardrobeConfirm='';wardrobeOrigin=null;
+      cancelAnimationFrame(shelfFrame);
+      shelfFrame=0;
       window.mailaiCompanionMotion?.stopPreview();
       document.dispatchEvent(new Event('mailai:companion-journal'));
       if (appearanceReturn) restoreAppearanceOrigin();
@@ -51457,6 +54508,7 @@ function showPostUpdateWhatsNew(outcome) {
   }
   function visitOutfits(items) {
     giftOutfitItems=[...items];
+    query='';quick='any';
     const decor = items.find(id => state.items.some(item => item.id === id && decorSlots.includes(item.slot)));
     if (decor) selectedDecor = decor;
     const first=items.find(id=>state.items.some(item=>item.id===id&&!isWorkspaceItem(item)));
@@ -51516,9 +54568,9 @@ function showPostUpdateWhatsNew(outcome) {
   }
   async function open(opener = document.activeElement) {
     checkAccount(); ensureDialog();
-    if (dialog.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
+    if (closingJournal()) await mailaiWaitForDialogClose(dialog);
     returnFocus = opener;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {dialog.showModal();journalShown=true;}
     render();
     document.dispatchEvent(new Event('mailai:companion-journal'));
     await refresh();
@@ -51621,13 +54673,56 @@ function showPostUpdateWhatsNew(outcome) {
     const phases = stage === 1 ? [stage] : [stage-1,stage];
     return phases.map(phase=>`<figure>${avatar('',phase)}<figcaption>${numerals[phase-1]} · ${esc(stageName(phase))}</figcaption></figure>`).join('');
   }
+  // Thumbnail silhouettes share the character paints. A growth path needs
+  // seven stills, not seven full rigs with every accessory and effect.
+  function trailPortrait(stage) {
+    const fish=state.style==='ranger', gold=stage>=6, blue=gold?'#df9b44':'#749fbb';
+    const plume=fish
+      ? `<path fill="url(#portrait-flipper)" stroke="${blue}" stroke-width=".6" d="M36 25Q37 ${21-stage*2} ${43+stage*2} ${19-stage*2}Q46 14 49 27Z"/>`
+      : Array.from({length:stage<4?1:stage<6?2:3},(_,i)=>`<path fill="url(#portrait-flipper)" stroke="${blue}" stroke-width=".6" transform="rotate(${i*29} 37 23)" d="M36 23Q31 12 ${41+stage} ${13-stage}Q51 14 36 23Z"/>`).join('');
+    const span=stage*1.45;
+    const wing=side=>`<g transform="translate(36 42) scale(${side} 1)">
+      <path d="M12 6Q25 9 ${24+span} ${-6-span}Q22 -6 14 -4Z" fill="url(#portrait-feather)" stroke="${blue}" stroke-width=".7"/>
+      <path d="M13 8Q23 12 ${21+span} ${3-span/2}L14 1Z" fill="url(#portrait-feather)" stroke="${blue}" stroke-width=".7"/>
+    </g>`;
+    return `<svg class="pet-trail-art" viewBox="0 0 72 72" aria-hidden="true">
+      <ellipse cx="36" cy="63" rx="26" ry="5" fill="url(#portrait-shade)" opacity=".62"/>
+      <g transform="translate(36 60) scale(${.80+.034*stage}) translate(-36 -60)">
+        ${stage>=4?wing(1)+wing(-1):''}
+        ${fish?'<path d="M46 43Q59 51 63 40Q70 32 68 49Q74 65 61 55L46 52Z" fill="url(#portrait-flipper)"/>'
+          :'<path d="M26 55v5m16-5v5" stroke="#ef9c55" stroke-width="6" stroke-linecap="round"/>'}
+        <ellipse cx="36" cy="39" rx="24" ry="22" fill="${fish?'#72baca':'#9ac7e8'}"/>
+        <ellipse cx="36" cy="39" rx="24" ry="22" fill="url(#portrait-shell)"/>
+        <ellipse cx="34" cy="40" rx="20" ry="18.4" fill="url(#portrait-face)"/>
+        ${stage>1?plume:''}
+        ${[26,42].map(x=>`<ellipse cx="${x}" cy="37" rx="3.6" ry="4.4" fill="url(#portrait-iris)"/><circle cx="${x-1}" cy="35.5" r="1.2" fill="white"/>`).join('')}
+        <path d="M31 42q3 ${fish?2:-3} 6 0-3 7-6 0Z" fill="url(#portrait-beak)"/>
+        <ellipse cx="19" cy="49" rx="5" ry="8" transform="rotate(31 19 49)" fill="url(#portrait-flipper)"/>
+        ${stage>=3?'<g transform="rotate(9 44 51)"><rect x="36" y="45" rx="2" width="15" height="10" fill="url(#pet-letter)"/><path d="M36 46l7.5 5 7.5-5" fill="none" stroke="#c9985c"/></g>':''}
+        <ellipse cx="53" cy="49" rx="5" ry="7" transform="rotate(26 53 49)" fill="url(#portrait-flipper)"/>
+        ${gold?'<path d="m35 19 2 4 4 1-4 1-2 4-2-4-4-1 4-1Z" fill="url(#portrait-metal)"/>':''}
+        ${stage===7?'<path d="M23 21 20 9l10 5 6-11 6 11 10-5-4 12Z" fill="url(#portrait-metal)"/>':''}
+      </g></svg>`;
+  }
   function journeyView() {
     const selected = journeyStage || state.stage;
-    const selector = state.stages.map((_,i)=>`<button type="button" data-pet-journey-stage="${i+1}" aria-label="${esc(stageName(i+1))}" aria-pressed="${selected===i+1}">${numerals[i]}<small>${esc(stageName(i+1))}</small>${state.stage===i+1?'<i></i>':''}</button>`).join('');
+    const selector=state.stages.map((floor,i)=>{
+      const stage=i+1, current=state.stage===stage, past=state.stage>stage;
+      const status=label(current?'current':past?'unlocked':'trailLater');
+      return `<button type="button" data-pet-journey-stage="${stage}" data-reached="${past||current}" ${current?'aria-current="step"':''}
+        aria-pressed="${selected===stage}" aria-label="${numerals[i]} · ${esc(stageName(stage))} · ${status}">
+        <span class="pet-trail-node">${trailPortrait(stage)}<i>${current?numerals[i]:symbol(past?'check':'lock')}</i></span>
+        <b>${esc(stageName(stage))}</b><small>${current||past?status:label('level',stage)}</small></button>`;
+    }).join('');
+    const from=state.stages[state.stage-1], to=state.next_stage_xp;
+    const progress=to ? Math.max(0,Math.min(1,(state.xp-from)/Math.max(1,to-from))) : 1;
+    const trail=`<div class="pet-trail-progress"><span>${label('level',state.stage)} · ${esc(stageName(state.stage))}</span>
+      <progress max="1" value="${progress}" aria-label="${label('trail')}"></progress>
+      <span>${to?label('growthShortage',(to-state.xp).toLocaleString()):label('trailFull')}</span></div>`;
     const chapters = state.stages.map((floor,index)=>{
       const stage = index+1, current = state.stage === stage, reached = state.stage >= stage;
       const pieces = state.items.filter(item=>item.stage===stage && !isWorkspaceItem(item) && item.slot!=='consumable');
-      const unlocks = pieces.map(item=>`<button type="button" data-pet-journey-item="${item.id}"><b>${label('item.'+item.id)}</b><span>${item.owned ? label('state.owned') : label('stampPrice',item.cost)}</span></button>`).join('');
+      const unlocks = pieces.map(item=>`<button type="button" data-pet-journey-item="${item.id}" data-equipment="${item.slot}">${stage===selected?`<span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span>`:''}<b>${label('item.'+item.id)}</b><span>${item.owned ? label('state.owned') : label('stampPrice',item.cost)}</span></button>`).join('');
       const status = reached ? label(current?'current':'unlocked') : label('growthShortage',(floor-state.xp).toLocaleString());
       return `<article data-stage="${stage}" ${stage!==selected?'hidden':''} class="${reached?'is-unlocked':''} ${current?'is-current':''}">
         <div class="pet-evolution-preview pet-stage-study pet-live-art pet-item-art" data-fitting-outfits="" data-fitting-palette="" data-fitting-effect="" data-fitting-seal="" data-collection-look="">${stage===selected?stageStudy(stage):''}</div>
@@ -51639,7 +54734,7 @@ function showPostUpdateWhatsNew(outcome) {
     const next = state.stage+1;
     const nextChapter = state.next_stage_xp && selected === state.stage
       ? `<button type="button" class="pet-next-chapter" data-pet-next-chapter="${next}"><span>${label('nextChapter',stageName(next))}</span><span>${label('growthShortage',(state.next_stage_xp-state.xp).toLocaleString())} →</span></button>` : '';
-    return `<div class="pet-page-heading"><small>${label('journeyEyebrow')}</small><h3>${label('journey')}</h3><p>${label('journeyNote')}</p></div><div class="pet-stage-selector" role="group" aria-label="${label('journey')}">${selector}</div><div class="pet-journey">${chapters}</div>${nextChapter}<p class="pet-note">${label('streakNote')}</p>`;
+    return `<div class="pet-page-heading"><small>${label('journeyEyebrow')}</small><h3>${label('journey')}</h3><p>${label('journeyNote')}</p></div>${trail}<div class="pet-stage-selector pet-trail" role="group" aria-label="${label('journey')}">${selector}</div><div class="pet-journey">${chapters}</div>${nextChapter}<p class="pet-note">${label('streakNote')}</p>`;
   }
   function shopItemState(item) {
     const equipped = state.equipped[itemSlot(item)] === item.id;
@@ -51667,6 +54762,23 @@ function showPostUpdateWhatsNew(outcome) {
   function receiptView() {
     return `<div class="pet-shop-receipt" role="status"><span aria-hidden="true">✓</span><p>${esc(receiptCopy())}</p><button type="button" data-pet-receipt-close aria-label="${label('receiptClose')}">×</button></div>`;
   }
+  const lineIcons = {
+    heart:'M20.6 5.9a5.3 5.3 0 0 0-7.5 0L12 7l-1.1-1.1a5.3 5.3 0 0 0-7.5 7.5L12 22l8.6-8.6a5.3 5.3 0 0 0 0-7.5Z',
+    check:'M4 12l5 5L20 6',
+    send:'M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3',
+    home:'M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z',
+    dress:'M8 4 3 6l-2 6 5 1v8h12v-8l5-1-2-6-5-2a4 4 0 0 1-8 0Z',
+    growth:'M12 21v-7C5 14 3 10 3 6c6 0 9 2 9 8m0 3C12 8 15 4 22 3c0 6-3 10-10 10',
+    wallet:'M3 3h18v18H3zM7 8h10v8H7zM7 8l5 4 5-4',
+    lock:'M6 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm2 0V7a4 4 0 0 1 8 0v3m-4 4v2',
+    seal:'M12 2a10 10 0 1 0 .1 0ZM12 6l1.7 4 4.3.4-3.3 3 .9 4.2L12 15.4l-3.6 2.2.9-4.2-3.3-3 4.3-.4Z'
+  };
+  const symbol = name => `<svg class="pet-line-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${lineIcons[name]}"/></svg>`;
+  function pieceStatus(item,view) {
+    if(item.owned) return label('state.'+view.status);
+    const note=view.locked ? label('unlockLevel',item.stage) : view.shortage ? label('stampShortage',item.cost-state.stamps) : '';
+    return label('stampPrice',item.cost)+(note?' · '+note:'');
+  }
   function seriesShelf() {
     return `<div class="pet-series-selector" role="group" aria-label="${label('collectionsTitle')}">${state.collections.map(set=>{
       const emblem=state.items.find(item=>set.items.includes(item.id)&&['head','face'].includes(itemSlot(item)));
@@ -51675,11 +54787,33 @@ function showPostUpdateWhatsNew(outcome) {
         <span><b>${label('collection.'+set.id)}</b><small>${label('piecesCollected',set.owned,set.items.length)}</small></span></button>`;
     }).join('')}</div>`;
   }
+  let previewOwned=false,keepOtherSlots=false;
+  function collectionLook(set,onlyOwned) {
+    const look=wardrobeLook(onlyOwned && keepOtherSlots?state.equipped:{});
+    for(const id of set.items) {
+      const item=state.items.find(i=>i.id===id);
+      if(item && (!onlyOwned||item.owned))look[itemSlot(item)]=id;
+    }
+    return look;
+  }
   function wearingCollection(set) {
-    const owned = set?.items.filter(id=>state.items.some(item=>item.id===id && item.owned));
-    if (!owned?.length) return false;
-    const equipped = Object.values(wardrobeLook(state.equipped)).filter(Boolean);
-    return equipped.length === owned.length && owned.every(id=>equipped.includes(id));
+    return sameLook(wardrobeLook(state.equipped),collectionLook(set,true));
+  }
+  function replaceNotice(set,look) {
+    const replaced=wardrobeSlots.filter(slot=>state.equipped[slot]&&state.equipped[slot]!==look[slot]);
+    const notes=[];
+    if(replaced.length)notes.push(label('setRemove',replaced.map(k=>t('item.'+state.equipped[k])).join(t('pieceSeparator'))));
+    if(!set.complete&&!keepOtherSlots)notes.push(label('emptySetSlots'));
+    notes.push(label('freeWear'));
+    return notes.join(' · ');
+  }
+  function postmark(set) {
+    const emblem={post:'M12 22V13h24v19H12ZM13 14l11 9 11-9M16 35h16',
+      cloud:'M10 22 38 12 28 36l-5-10ZM23 26l15-14M22 30l-3 5',
+      star:'M24 10l4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1Z'};
+    return `<svg class="pet-postmark" viewBox="0 0 48 48" role="img" aria-label="${label('stampMark')}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="24" cy="24" r="22"/><circle cx="24" cy="24" r="18.6" stroke-dasharray="1 3.25"/>
+      <path d="${emblem[set.id]||emblem.post}"/></svg>`;
   }
   function collectionView() {
     const set=collection();
@@ -51688,11 +54822,22 @@ function showPostUpdateWhatsNew(outcome) {
     const exactLook = wearingCollection(set);
     const pieces=set.items.map(id=>state.items.find(item=>item.id===id)).sort((a,b)=>a.stage-b.stage||a.cost-b.cost);
     const missing=pieces.filter(item=>!item.owned);
+    const remaining=missing.reduce((price,item)=>price+item.cost,0);
+    const maxStage=Math.max(0,...missing.map(i=>i.stage));
+    const cost=[label('collectionCost',remaining.toLocaleString()),
+      remaining>state.stamps?label('stampShortage',(remaining-state.stamps).toLocaleString()):label('balanceOk'),
+      maxStage>state.stage?label('finishLevel',maxStage):''].filter(Boolean).join(' · ');
     const next=missing.find(item=>item.stage<=state.stage&&item.cost<=state.stamps)||missing[0];
-    return `<section class="pet-series-detail" data-series="${set.id}" data-piece-count="${pieces.length}"><div class="pet-section-title"><div><small>${label(set.id==='star'?'flagship':'collectionSeries')}</small><h3>${label('collection.'+set.id)}</h3></div><strong>${set.owned}<span> / ${set.items.length}</span></strong></div><p>${label('collection.'+set.id+'.tag')}</p><progress max="${set.items.length}" value="${set.owned}" aria-label="${label('collectionProgress',set.owned,set.items.length)}"></progress>
-    <div class="pet-series-pieces">${pieces.map(item=>{const id=item.id,view=shopItemState(item);return `<button type="button" data-pet-preview="${id}" data-owned="${item.owned}"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span><span><b>${label('item.'+id)}</b><small>${item.owned?label(view.equipped?'state.equipped':'state.owned'):label('stampPrice',item.cost)}</small></span><span class="pet-piece-link">${label(item.owned?'viewPiece':'tryOn')} ↗</span></button>`;}).join('')}</div>
-    <div class="pet-series-completion ${set.complete?'is-complete':''}"><span class="pet-collection-stamp" aria-hidden="true">${set.complete?'✦':'◇'}</span><div><b>${label(set.complete?'setComplete':'setKeepsake')}</b><small>${set.complete?label('setCompletedOn',dateLabel(set.completed_at)):label('setKeepsakeHint')}</small></div></div>
-    <div class="pet-series-actions">${set.owned?`<button type="button" class="pet-primary" data-pet-wear-collection="${set.id}" aria-disabled="${exactLook||busy}" title="${label('setWearHint')}" ${busy?'disabled':''}>${label(exactLook?'state.equipped':set.complete?'wearSet':'wearCollected')}</button>`:''}${next?`<button type="button" ${set.owned?'':'class="pet-primary"'} data-pet-collection="${next.id}">${label('tryPieceNamed',t('item.'+next.id))}</button>`:''}${wearingDeliverySet?`<button type="button" class="pet-primary" data-pet-corner-post ${!motionAllowed()?'disabled':''}>${label('cornerPost')}</button>`:''}</div>${set.owned&&!exactLook?`<p class="pet-set-wear-note">${label('setWearHint')}</p>`:''}</section>`;
+    return `<section class="pet-series-detail" data-series="${set.id}" data-piece-count="${pieces.length}"><div class="pet-section-title"><div><small>${missing.length?cost:label('collectionSeries')}</small><h3>${label('collection.'+set.id)}</h3></div><strong>${set.owned}<span> / ${set.items.length}</span></strong></div><p>${label('collection.'+set.id+'.tag')}</p><progress max="${set.items.length}" value="${set.owned}" aria-label="${label('collectionProgress',set.owned,set.items.length)}"></progress>
+    <div class="pet-series-pieces">${pieces.map(item=>{const id=item.id,view=shopItemState(item);return `<button type="button" data-pet-preview="${id}" data-owned="${item.owned}"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span><span><b>${label('item.'+id)}</b><small>${pieceStatus(item,view)}</small></span><span class="pet-piece-link">${label(item.owned?'viewPiece':'shopTry')} ↗</span></button>`;}).join('')}</div>
+    <div class="pet-series-completion ${set.complete?'is-complete':''}"><span class="pet-collection-stamp" aria-hidden="true">${set.complete?postmark(set):symbol('seal')}</span><div><b>${label(set.complete?'setComplete':'setKeepsake')}</b><small>${set.complete?label('setCompletedOn',dateLabel(set.completed_at)):label('setKeepsakeHint')}</small></div></div>
+    ${set.owned?`<label class="pet-preserve" title="${label(keepOtherSlots?'preserveOther':'setWearHint')}">
+      <span class="pet-wear-icon" aria-hidden="true">${symbol('dress')}</span>
+      <span class="pet-wear-copy"><b class="pet-set-wear-note" id="pet-keep-label">${label('preserveOther')}</b>
+        <small id="pet-keep-impact">${exactLook?label('lookMatches'):replaceNotice(set,collectionLook(set,true))}</small></span>
+      <span class="pet-toggle"><input type="checkbox" role="switch" aria-labelledby="pet-keep-label" aria-describedby="pet-keep-impact" data-pet-keep-others ${keepOtherSlots?'checked':''} ${busy?'disabled':''}><span class="pet-switch-track" aria-hidden="true"></span></span>
+    </label>`:''}
+    <div class="pet-series-actions">${set.owned?`<button type="button" class="pet-primary" data-pet-wear-collection="${set.id}" aria-disabled="${exactLook||busy}" title="${label(keepOtherSlots?'preserveOther':'setWearHint')}" ${busy?'disabled':''}>${label(exactLook?'state.equipped':set.complete?'wearSet':!previewOwned||collectionActual?'seeOwned':'wearCollected')}</button>`:''}${next?`<button type="button" ${set.owned?'':'class="pet-primary"'} data-pet-collection="${next.id}">${label('tryPieceNamed',t('item.'+next.id))}</button>`:''}${wearingDeliverySet?`<button type="button" ${exactLook?'class="pet-primary"':''} data-pet-corner-post ${!motionAllowed()?'disabled':''}>${label('cornerPost')}</button>`:''}</div>${studioStyle&&studioStyle!==state.style&&!collectionActual?`<p class="pet-species-note">${label('previewSpecies',t('studio.'+state.style))}</p>`:''}</section>`;
   }
   function giftOutfitContext(themes=false) {
     if(!giftOutfitItems.length)return '';
@@ -51709,6 +54854,201 @@ function showPostUpdateWhatsNew(outcome) {
     if(equipped.accessory&&!outfitSlots.some(slot=>look[slot])) {const old=state?.items.find(i=>i.id===equipped.accessory);if(old)look[itemSlot(old)]=old.id;}
     return look;
   };
+  // Like favorites, named outfits and the pinned goal live on this device.
+  // Only inventory IDs go into looks. No theme, animal, mail data or trial.
+  const looksKey='mailai.pet.looks.v1', goalKey='mailai.pet.goal.v1';
+  const readLocal=key=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
+  function readLooks() {
+    const list=readLocal(looksKey);
+    return Array.isArray(list)?list.filter(entry=>entry && /^[a-f0-9-]{36}$/.test(entry.id)
+      && typeof entry.name==='string' && entry.name.trim() && entry.name.length<=32
+      && entry.look && wardrobeSlots.every(slot=>typeof entry.look[slot]==='string')):[];
+  }
+  let looks=readLooks(), editor=null, pinned=readLocal(goalKey), sceneSize='large';
+  const validLook=look=>wardrobeSlots.every(slot=>!look[slot] || state.items.some(
+    item=>item.id===look[slot] && item.owned && itemSlot(item)===slot));
+  const recentKey='mailai.pet.recent.v1';
+  const readRecent=()=>{
+    const rows=readLocal(recentKey);
+    return Array.isArray(rows)?rows.filter(row=>row && wardrobeSlots.every(slot=>typeof row[slot]==='string')).slice(0,4):[];
+  };
+  let recent=readRecent(),lookPage=0,query='',quick='any',mix=null,composing=false;
+  const mixHistory=[];
+  function pushMix() {
+    mixHistory.push({...mix});
+    if(mixHistory.length>24)mixHistory.shift();
+  }
+  const changedSlots=()=>mix?wardrobeSlots.filter(slot=>mix[slot]!== (state.equipped[slot]||'')):[];
+  function rememberLook(previous,current) {
+    recent=[previous,...recent].filter((row,i,rows)=>Object.values(row).some(Boolean) &&
+      !sameLook(row,current) && rows.findIndex(other=>sameLook(row,other))===i).slice(0,4);
+    try{localStorage.setItem(recentKey,JSON.stringify(recent));}catch{}
+  }
+  // An owned-item draft uses the same server-side inventory checks as undo.
+  // Unowned trials are overlays and can never enter the outfit payload.
+  function mixTools() {
+    const changes=changedSlots(),disabled=busy?'disabled':'';
+    return `<div class="pet-atelier">
+      <button type="button" data-pet-mix aria-pressed="${Boolean(mix)}" ${disabled}>${label(mix?'exitMix':'freeMix')}</button>
+      ${mix?`<button type="button" class="pet-primary" ${activeTrials().length?'data-pet-draft="review"':'data-pet-outfit="mix"'} ${busy||(!activeTrials().length&&(!changes.length||comparingTrial))?'disabled':''}>${activeTrials().length?label('reviewMix'):label('applyMix',changes.length)}</button>
+        <div class="pet-mix-tools">
+          <button type="button" data-pet-draft="undo" ${busy||!mixHistory.length?'disabled':''}>${label('undoMix')}</button>
+          <button type="button" data-pet-draft="clear" ${busy||!Object.values(mix).some(Boolean)?'disabled':''}>${label('clearMix')}</button>
+          <button type="button" data-pet-draft="save" ${disabled}>${label('saveMix')}</button>
+        </div>
+        <p>${label(activeTrials().length?'trialLayer':'mixHint')}</p>
+        ${changes.map(slot=>`<small>${label('slot.'+slot)} · ${state.equipped[slot]?label('item.'+state.equipped[slot]):label('slotEmpty')} → ${mix[slot]?label('item.'+mix[slot]):label('slotEmpty')}</small>`).join('')}`:''}
+    </div>`;
+  }
+  function chooseOwned(item) {
+    const slot=itemSlot(item);
+    resetTrialSlot(slot);
+    wardrobeSelected=item.id;
+    pushMix();mix[slot]=mix[slot]===item.id?'':item.id;
+    render();
+    playFittingMotion(mix[slot]?fittingClips[slot]:'settleOutfit');
+  }
+  function lookArt(look,stage=state.stage,style=state.style) {
+    return `<span class="pet-look-art pet-live-art pet-item-art" aria-hidden="true" data-style-preview="${style==='ranger'?'ranger':'nature'}"
+      data-fitting-outfits="${outfits(look)}" data-fitting-accessory="" data-fitting-palette="${look.palette||''}"
+      data-fitting-effect="${look.effect||''}" data-collection-look="${collectionFor(look)}" data-fitting-seal="" data-still-stage="${stage}"></span>`;
+  }
+  // Instantiate only visible stills, with no motion observers or duplicate rigs.
+  const stillObserver=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries) {
+      if(!isIntersecting || !target.isConnected || !target.closest('dialog[open]'))continue;
+      stillObserver.unobserve(target);
+      if(!target.childElementCount) {
+        target.innerHTML=(window.mailaiCompanionArt||'')
+          .replace('<svg ',`<svg data-reward-visible="false" data-evolution-stage="${Number(target.dataset.stillStage)}" `);
+        target.querySelector('.mail-companion')?.classList.add('pet-preview-svg');
+      }
+    }
+  });
+  function findControls() {
+    return `<div class="pet-find">
+      <input type="search" data-pet-find maxlength="72" autocomplete="off" value="${esc(query)}" aria-label="${label('searchPieces')}" placeholder="${label('searchPieces')}">
+      <select data-pet-quick aria-label="${label('quickFilter')}">${['any','wearable','next','close'].map(id=>`<option value="${id}" ${quick===id?'selected':''}>${label('quick.'+id)}</option>`).join('')}</select>
+    </div>`;
+  }
+  function matchesSearch(item) {
+    const slot=itemSlot(item);
+    if(quick==='wearable' && !(item.owned && wardrobeSlots.includes(slot) && state.equipped[slot]!==item.id))return false;
+    if(quick==='next' && (item.owned || item.stage!==state.stage+1))return false;
+    if(quick==='close' && (item.owned || state.stage<item.stage || item.cost<=state.stamps || item.cost-state.stamps>50))return false;
+    if(!query.trim())return true;
+    const set=state.collections.find(entry=>entry.items.includes(item.id));
+    const keys=['item.'+item.id,slot==='consumable'?'backpackSupplies':'slot.'+slot];
+    if(set)keys.push('collection.'+set.id);
+    const text=keys.flatMap(k=>MAILAI_UI_COPY['pet.'+k]||[t(k)]).join(' ').normalize('NFKC').toLowerCase();
+    return query.normalize('NFKC').trim().toLowerCase().split(/\s+/).every(word=>text.includes(word));
+  }
+  const pinnedPiece=()=>state.items.find(item=>item.id===pinned && !item.owned && wardrobeSlots.includes(itemSlot(item)));
+  function persist(key,value) {
+    try {localStorage.setItem(key,JSON.stringify(value));return true;}
+    catch {message(t('storageError'),true);return false;}
+  }
+  function setGoal(id) {
+    const item=state.items.find(i=>i.id===id && !i.owned && wardrobeSlots.includes(itemSlot(i)));
+    if(!item || busy)return;
+    const next=pinned===id?'':id;
+    if(next && !savedItems.has(id)) {
+      if(!persist(savedKey,[...savedItems,id]))return;
+      savedItems.add(id);
+    }
+    if(!persist(goalKey,next))return;
+    pinned=next;
+    render();
+    message(t(next?'goalSet':'goalCleared',t('item.'+id)));
+  }
+  window.addEventListener('storage',event=>{
+    if(event.key===recentKey||!event.key)recent=readRecent();
+    if(event.key && ![goalKey,looksKey,recentKey].includes(event.key))return;
+    if(event.key!==looksKey)pinned=readLocal(goalKey);
+    if(event.key===looksKey||!event.key) {
+      looks=readLooks();
+      if(editor?.remove)editor=null;
+      else if(editor?.id&&!looks.some(row=>row.id===editor.id))delete editor.id;
+    }
+    if(dialog?.open && state)render();
+  });
+  function goalView() {
+    const item=pinnedPiece();
+    if(!item)return '';
+    const xp=Math.max(0,state.stages[item.stage-1]-state.xp), cost=Math.max(0,item.cost-state.stamps);
+    const progress=[xp?label('growthShortage',xp.toLocaleString()):'',cost?label('stampShortage',cost.toLocaleString()):''].filter(Boolean);
+    return `<section class="pet-goal"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span>
+      <div><small>${label('myGoal')} · ${label('level',item.stage)} · ${label('stampPrice',item.cost)}</small>
+      <b>${label('item.'+item.id)}</b><p>${progress.join(' · ')||label('goalReady')}</p></div>
+      <button type="button" data-pet-goal-visit="${item.id}">${label('visitGoal')} →</button></section>`;
+  }
+  function lookLibrary() {
+    const current=wardrobeLook(state.equipped);
+    const isOpen=editor || dialog.querySelector('.pet-looks')?.open;
+    const limit=4;
+    lookPage=Math.min(lookPage,Math.max(0,Math.ceil(looks.length/limit)-1));
+    const pager=looks.length<=limit?'':`<div class="pet-look-tools">
+      <button type="button" data-pet-look-page="${lookPage-1}" ${lookPage===0?'disabled':''} aria-label="${label('previousPage')}">←</button>
+      ${label('pageOf',lookPage+1,Math.ceil(looks.length/limit))}
+      <button type="button" data-pet-look-page="${lookPage+1}" ${(lookPage+1)*limit>=looks.length?'disabled':''} aria-label="${label('nextPage')}">→</button></div>`;
+    const history=recent.map((row,i)=>!validLook(row) || sameLook(row,current)?'':`<button type="button" data-pet-outfit="recent-${i}" ${busy?'disabled':''}>
+        ${lookArt(row)}<span>${wardrobeSlots.filter(k=>row[k]).map(k=>label('item.'+row[k])).join(' · ')}</span></button>`).join('');
+    const rows=looks.slice(lookPage*limit,(lookPage+1)*limit).map(entry=>{
+      const {id,look,name}=entry;
+      const available=validLook(look),worn=sameLook(look,current);
+      const ids=available?wardrobeSlots.map(slot=>look[slot]).filter(Boolean):[];
+      const pieces=ids.map(id=>label('item.'+id));
+      return `<li><div>${available?lookArt(look):''}<b>${esc(name)}</b><small>${available?pieces.join(' · ')||label('defaultLook'):label('missingLook')}</small></div>
+        <div><button type="button" data-pet-outfit="${id}" ${busy||worn||!available?'disabled':''}>${label(worn?'state.equipped':'wearLook')}</button>
+        <button type="button" data-pet-rename="${id}" ${busy?'disabled':''}>${label('renameLook')}</button>
+        <button type="button" data-pet-forget="${id}" ${busy?'disabled':''}>${label('deleteLook')}</button></div></li>`;
+    }).join('');
+    const edit=editor?`<div class="pet-look-editor">
+        ${editor.remove?`<b>${label('deleteLookPrompt',editor.name)}</b>`:
+          `<input type="text" data-pet-look-name maxlength="32" value="${esc(editor.name)}" aria-label="${label('lookName')}" placeholder="${label('lookName')}" autocomplete="off">`}
+        <button type="button" data-pet-look-cancel>${label('backpackCancel')}</button>
+        <button type="button" class="pet-primary" data-pet-look-confirm ${busy?'disabled':''}>${label(editor.remove?'deleteLook':'confirmName')}</button></div>`:'';
+    return `<details class="pet-looks" ${isOpen?'open':''}><summary data-pet-looks>${label('myLooks')} · ${looks.length}</summary>
+      <p>${label(mix?'mixSaveHint':'looksHint')}</p><div class="pet-look-tools">
+      <button type="button" data-pet-new-look ${busy?'disabled':''}>＋ ${label('saveLook')}</button>
+      <button type="button" data-pet-outfit="default" ${busy||!Object.values(current).some(Boolean)?'disabled':''}>${label('defaultLook')}</button></div>
+      ${edit}${rows?`<ul>${rows}</ul>`:''}${pager}
+      ${history?`<div class="pet-recent"><b>${label('recentLooks')}</b>${history}</div>`:''}</details>`;
+  }
+  function editLook(button) {
+    if(busy)return;
+    const {petRename,petForget}=button.dataset;
+    if(editor && !editor.remove && (petRename||petForget||button.dataset.petDraft||button.hasAttribute('data-pet-new-look'))) {
+      message(t('mixBusy'));dialog.querySelector('[data-pet-look-name]')?.focus();return;
+    }
+    const entry=looks.find(row=>row.id===(petRename||petForget));
+    if(entry)editor={...entry,remove:Boolean(petForget)};
+    else if(button.dataset.petDraft==='save' && mix)editor={name:'',look:{...mix}};
+    else if(button.hasAttribute('data-pet-new-look'))editor={name:'',look:wardrobeLook(state.equipped)};
+    else if(button.hasAttribute('data-pet-look-confirm') && editor) {
+      const name=editor.name.trim();
+      if(!name) {dialog.querySelector('[data-pet-look-name]')?.focus();return;}
+      const saved={id:editor.id||crypto.randomUUID(),name,look:editor.look};
+      const list=editor.remove?looks.filter(row=>row.id!==editor.id):
+        editor.id?looks.map(row=>row.id===editor.id?saved:row):[saved,...looks];
+      if(!persist(looksKey,list))return;
+      if(!editor.id)lookPage=0;
+      looks=list;editor=null;
+      message(t('looksUpdated'));
+    } else editor=null;
+    render();
+    dialog.querySelector(editor?editor.remove?'[data-pet-look-cancel]':'[data-pet-look-name]':'[data-pet-looks]')?.focus();
+  }
+  function sizePicker() {
+    return `<label class="pet-size-picker"><span>${label('scenePreview')}</span>
+      <select data-pet-size>${['large','chat','corner','compose'].map(k=>`<option value="${k}" ${sceneSize===k?'selected':''}>${label('scene.'+k)}</option>`).join('')}</select></label>`;
+  }
+  function resetTrialSlot(slot) {
+    delete wardrobeTrials[slot];
+    comparingTrial=false;
+    if(!Object.values(wardrobeTrials).includes(lastTrialItem))lastTrialItem=Object.values(wardrobeTrials).at(-1)||'';
+    wardrobeConfirm='';
+  }
   const sameLook = (a,b) => wardrobeSlots.every(slot=>a[slot]===b[slot]);
   const collectionFittingClips = {post:'fitCap',star:'openMantle',cloud:'foldWings'};
   const fittingClips = {head:'fitCap',face:'adjustGlasses',neck:'fitCollar',body:'fitClothes',
@@ -51736,25 +55076,38 @@ function showPostUpdateWhatsNew(outcome) {
       lastTrialItem=item;
     }
     wardrobeConfirm='';previewOpen=false;previewStage=null;tab='wardrobe';
-    if(!browsing){shopFilter='all';shopCategory='all';const all=state.items.filter(i=>!isWorkspaceItem(i));shopPage=Math.floor(all.findIndex(i=>i.id===item)/shelfCapacity());}
+    if(!browsing){query='';quick='any';shopFilter='all';shopCategory='all';const all=state.items.filter(i=>!isWorkspaceItem(i));shopPage=Math.floor(all.findIndex(i=>i.id===item)/shelfCapacity());}
     renderKey='';render();
+    const pane=dialog.querySelector('.pet-tab-content');
+    // Keep the active tile visible while browsing on small screens.
+    if (!browsing) pane.scrollTop=0;
     if (changed && !selected.owned) {
       playFittingMotion(fittingClips[slot]);
       flashWardrobeStage();
     }
-    dialog.querySelector(`[data-pet-preview="${item}"],[data-pet-item-action="${item}"]`)?.focus({preventScroll:true});
+    const tile=dialog.querySelector(`.pet-shop-item:not([hidden]) [data-pet-preview="${item}"],.pet-shop-item:not([hidden]) [data-pet-item-action="${item}"]`);
+    const target = !browsing && shelfSize===4 ? dialog.querySelector('[data-pet-trial-end]') : tile;
+    if (target) {
+      target.focus({preventScroll:true});
+      if (browsing && shelfSize===4) target.scrollIntoView({block:'nearest'});
+    }
   }
   const wardrobeThumbs=new Map();
+  // Every tile extracts a different part from the same inert mannequin.
+  let wardrobeTemplate;
   function wardrobeThumb(item) {
     if(item.slot==='palette')return `<span class="pet-equipment-swatch" data-palette="${item.id}" aria-hidden="true"><svg viewBox="14 20 84 82" fill="none"><path class="pet-swatch-body" d="M18 64C18 42 34 26 55 26c24 0 39 16 39 38 0 21-16 31-39 31-24 0-37-11-37-31Z"/><path class="pet-swatch-belly" d="M22 66c1-15 13-25 30-25 18 0 30 12 31 27 1 11-2 17-7 21-6 3-13 4-21 4-21 0-33-9-33-27Z"/><circle cx="44" cy="54" r="2.6" fill="currentColor" opacity=".72"/><circle cx="66" cy="54" r="2.6" fill="currentColor" opacity=".72"/></svg></span>`;
     if(!wardrobeThumbs.has(item.id)) {
-      const template=document.createElement('template');template.innerHTML=window.mailaiCompanionArt || '';
+      if (!wardrobeTemplate) {
+        wardrobeTemplate=document.createElement('template');
+        wardrobeTemplate.innerHTML=window.mailaiCompanionArt || '';
+      }
       const parts={scarf:['.growth-scarf','-1 61 91 39'],cap:['.growth-cap','3 3 85 48'],satchel:['.growth-postbag','5 73 39 31'],jacket:['.growth-jacket','19 60 73 38'],visor:['.growth-visor','20 30 73 34'],armor:['.growth-armor','20 61 72 42'],wings:['.growth-wings','0 20 115 87'],mech_wings:['.growth-mech-wings','0 17 115 93'],star_crest:['.growth-star-crest','18 -3 76 54'],sparkles:['.growth-stars','0 0 115 110'],orbit:['.growth-orbit','0 0 115 110'],aurora:['.growth-aura','0 0 115 110'],lightning:['.growth-lightning','0 0 115 110'],berry:['.growth-berry','20 40 75 65']};
       const part = parts[item.id];
-      const node = template.content.querySelector(part?.[0] || `[data-outfit-piece="${item.id}"]`);
+      const node = wardrobeTemplate.content.querySelector(part?.[0] || `[data-outfit-piece="${item.id}"]`);
       const box = part?.[1] || node?.dataset.thumbnailBox;
       let mannequin = '';
-      if (item.id !== 'berry' && box) {
+      if (item.slot === 'effect' && box) {
         const [vx, vy, vw, vh] = box.split(/\s+/).map(Number);
         mannequin = `<svg x="${vx}" y="${vy}" width="${vw}" height="${vh}" viewBox="${box}" overflow="hidden"><g mask="url(#pet-mannequin-mask)"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="transparent"/><path class="pet-mannequin-silhouette" vector-effect="non-scaling-stroke" d="M16 65C16 42 33 25 55 25c25 0 41 17 41 40 0 22-17 33-41 33-25 0-39-12-39-33Z"/></g></svg>`;
       }
@@ -51766,7 +55119,7 @@ function showPostUpdateWhatsNew(outcome) {
     const trials = activeTrials();
     const shownTrials = comparingTrial ? [] : trials;
     const primaryTrial = shownTrials.find(entry => entry.id === wardrobeSelected) || shownTrials.at(-1) || null;
-    const look = wardrobeLook(state.equipped);
+    const look = mix && !comparingTrial ? {...mix} : wardrobeLook(state.equipped);
     if (outfitPending?.path==='equip' && outfitPending.account===account && wardrobeSlots.includes(outfitPending.slot))
       look[outfitPending.slot] = outfitPending.item;
     for (const entry of shownTrials) {
@@ -51778,11 +55131,14 @@ function showPostUpdateWhatsNew(outcome) {
     const replay = comparingTrial ? '' : set && !shownTrials.length ? collectionFittingClips[set] : fittingClips[replaySlot];
     const travelLabel = state.style === 'ranger' ? 'try.swim' : 'try.walk';
     const wearableTrials = shownTrials.filter(entry => entry.slot !== 'consumable');
+    const previousSlots = dialog.querySelector('.pet-slot-list');
+    const mode = wardrobeSelected || shelfSize===4 ? 'compact' : 'open';
+    const showSlots = previousSlots?.dataset.mode===mode ? previousSlots.open : mode==='open';
     const lookStatus = wearableTrials.length > 1
       ? label('backpackTrialMix', t('item.' + (primaryTrial?.slot !== 'consumable' ? primaryTrial : wearableTrials.at(-1)).id), wearableTrials.length)
       : wearableTrials.length === 1
         ? label('backpackTrialItem', t('item.' + wearableTrials[0].id))
-        : label('backpackCurrent');
+        : label(mix && !comparingTrial?'mixPreview':'backpackCurrent');
     const backdrop = `<svg class="pet-postal-landscape" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true" fill="none">
       <circle class="pet-stage-sun" cx="240" cy="51" r="19"/>
       <path class="pet-stage-stars" d="m52 36 1.3 3.7L57 41l-3.7 1.3L52 46l-1.3-3.7L47 41l3.7-1.3Zm211 53 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
@@ -51793,39 +55149,109 @@ function showPostUpdateWhatsNew(outcome) {
       <g class="pet-stage-plane"><path d="M20 77q27 11 44-9t28-13" stroke="var(--route-ink)" stroke-dasharray="2 4" stroke-linecap="round"/>
       <path d="m91 55 14-7-4 11-4-4-3 2 .4-3" fill="var(--stage-paper)" stroke="var(--route-ink)" stroke-width=".8" stroke-linejoin="round"/></g>
     </svg><span class="pet-stage-flash" aria-hidden="true"></span>`;
-    return `<aside class="pet-center-companion pet-backpack-companion">
+    return `<aside class="pet-center-companion pet-backpack-companion" data-size="${sceneSize}">
       <div class="pet-backpack-look-label" data-trying="${Boolean(shownTrials.length)}"><span role="status">${lookStatus}</span>${trials.length?`<button type="button" data-pet-trial-end ${busy?'disabled':''}>${label('backpackEndTrial')}</button>`:''}</div>
       <div class="pet-hero"><div class="pet-live-art pet-item-art" data-wardrobe-stage="${state.stage}" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="" data-fitting-palette="${look.palette}" data-fitting-effect="${look.effect}" data-collection-look="${set}" data-fitting-seal="${!shownTrials.length&&sealed?set:''}" data-item-preview="${primaryTrial?.id || ''}" data-preview-playing="false">${reuseArt?'<div class="pet-portrait"></div>':avatar('',state.stage)}${backdrop}</div>
         <div class="pet-hero-copy">${esc(stageName(state.stage))} · ${label('level',state.stage)}</div>
       </div>
       <div class="pet-studio-controls">
-        ${trials.length?`<button type="button" data-pet-compare-look aria-pressed="${comparingTrial}">${label('compareLook')}</button>`:''}
+        ${trials.length||changedSlots().length?`<button type="button" data-pet-compare-look aria-pressed="${comparingTrial}">${label(comparingTrial?'restoreTrial':'compareLook')}</button>`:''}
         ${replay?`<button type="button" data-pet-studio-action="${replay}" ${!motionAllowed()?'disabled':''}>${label('backpackPlayFitting')}</button>`:''}
         ${['travel','deliver'].map(action=>`<button type="button" data-pet-studio-action="${action}" ${!motionAllowed()?'disabled':''}>${label(action==='travel'?travelLabel:'try.deliver')}</button>`).join('')}
       </div>
-      <div class="pet-backpack-slots" aria-label="${label('currentLook')}">${wardrobeSlots.map(slot=>{const slotTrying=shownTrials.some(entry=>itemSlot(entry)===slot);return `<button type="button" data-pet-wardrobe-slot="${slot}" ${busy?'disabled':''} aria-pressed="${shopCategory===slot}"><small>${label('slot.'+slot)}</small><b>${look[slot]?label('item.'+look[slot]):label('slotEmpty')}</b>${slotTrying?`<span class="pet-slot-trial">${label('backpackTrying')}</span>`:''}</button>`;}).join('')}</div>
+      ${wardrobeSelected?wardrobeDetail():''}
+      ${mixTools()}${sizePicker()}${lookLibrary()}
+      <details class="pet-slot-list" data-mode="${mode}" ${showSlots?'open':''}>
+        <summary class="pet-slot-count">${label('equippedCount',wardrobeSlots.filter(slot=>look[slot]).length,wardrobeSlots.length)}</summary>
+        <div class="pet-backpack-slots" aria-label="${label('currentLook')}">${wardrobeSlots.map(slot=>{const slotTrying=shownTrials.some(entry=>itemSlot(entry)===slot);return `<button type="button" data-pet-wardrobe-slot="${slot}" ${busy?'disabled':''} aria-pressed="${shopCategory===slot}"><small>${label('slot.'+slot)}</small><b>${look[slot]?label('item.'+look[slot]):label('slotEmpty')}</b>${slotTrying?`<span class="pet-slot-trial">${label('backpackTrying')}</span>`:''}</button>`;}).join('')}</div>
+      </details>
     </aside>`;
+  }
+  function wardrobeStatus(item,view) {
+    if (mix && item.owned) {
+      if (mix[itemSlot(item)]===item.id) return 'selectedMix';
+      if (view.equipped) return 'removedMix';
+    }
+    return 'state.'+view.status;
   }
   function wardrobeDetail() {
     const trials=activeTrials();
-    const mixBar=trials.length>1?`<div class="pet-trial-mix"><small>${label('backpackTrialSummary',trials.reduce((sum,t)=>sum+t.cost,0))}</small><div class="pet-trial-chips">${trials.map(entry=>`<span class="pet-trial-chip" data-active="${entry.id===wardrobeSelected}"><button type="button" data-pet-trial-select="${entry.id}">${label('item.'+entry.id)}</button><button type="button" data-pet-trial-drop="${itemSlot(entry)}" aria-label="${label('backpackDropTrial',t('item.'+entry.id))}">×</button></span>`).join('')}</div></div>`:'';
+    const mixBar=trials.length>1 || (trials.length && wardrobeSelected!==trials[0].id)?`<div class="pet-trial-mix"><small>${label('backpackTrialSummary',trials.reduce((sum,t)=>sum+t.cost,0))}</small><p>${label('singleCost')}</p><div class="pet-trial-chips">${trials.map(entry=>`<span class="pet-trial-chip" data-active="${entry.id===wardrobeSelected}"><button type="button" data-pet-trial-select="${entry.id}">${label('item.'+entry.id)}</button><button type="button" data-pet-trial-drop="${itemSlot(entry)}" aria-label="${label('backpackDropTrial',t('item.'+entry.id))}">×</button></span>`).join('')}</div></div>`:'';
     const item=state.items.find(i=>i.id===wardrobeSelected);
-    if(!item)return `${mixBar}<p class="pet-backpack-guide">${label('backpackGuide')}</p>`;
+    if(!item)return mixBar;
     const view=shopItemState(item),trial=wardrobeTrials[itemSlot(item)]===item.id;
-    if(wardrobeConfirm===item.id&&!item.owned) return `<section class="pet-backpack-confirm" aria-label="${label('backpackConfirmTitle')}"><div><b>${label('backpackConfirmTitle')}</b><p>${label('item.'+item.id)}</p></div><dl><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost)}</dd></div><div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,state.stamps-item.cost))}</dd></div></dl><div class="pet-backpack-detail-actions"><button type="button" data-pet-purchase-cancel ${busy?'disabled':''}>${label('backpackCancel')}</button><button type="button" class="pet-primary" data-pet-buy="${item.id}" ${view.disabled?'disabled':''}>${label(item.slot==='consumable'?'backpackConfirmFeed':'backpackConfirmWear',item.cost)}</button></div></section>`;
+    if(wardrobeConfirm===item.id&&!item.owned) return `<section class="pet-backpack-confirm" aria-label="${label('backpackConfirmTitle')}"><div><b>${label('backpackConfirmTitle')}</b><p>${label('item.'+item.id)}</p>${state.equipped[itemSlot(item)]?`<small>${label('backpackSwapItem',t('item.'+state.equipped[itemSlot(item)]))}</small>`:''}</div><dl><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost)}</dd></div><div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,state.stamps-item.cost))}</dd></div></dl><div class="pet-backpack-detail-actions"><button type="button" data-pet-purchase-cancel ${busy?'disabled':''}>${label('backpackCancel')}</button><button type="button" class="pet-primary" data-pet-buy="${item.id}" ${view.disabled?'disabled':''}>${label(item.slot==='consumable'?'backpackConfirmFeed':'backpackConfirmWear',item.cost)}</button></div></section>`;
     const set=state.collections.find(s=>s.items.includes(item.id));
-    const replaced = trial && wardrobeLook(state.equipped)[itemSlot(item)];
-    return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}">${mixBar}<div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${wardrobeSlots.includes(itemSlot(item))?label('slot.'+itemSlot(item))+' · ':''}${label(item.owned?(view.equipped?'state.equipped':'state.owned'):trial?'backpackTrial':'state.'+view.status)}</small></div>${item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${replaced?`<p class="pet-backpack-replaces">${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))} ↗</button>`:''}</section>`;
+    const replaced = (trial || (mix && mix[itemSlot(item)]===item.id)) && wardrobeLook(state.equipped)[itemSlot(item)];
+    return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}">${mixBar}<div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${wardrobeSlots.includes(itemSlot(item))?label('slot.'+itemSlot(item))+' · ':''}${label(trial?'backpackTrial':wardrobeStatus(item,view))}</small></div>${!mix&&item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${replaced&&replaced!==item.id?`<p class="pet-backpack-replaces">${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${!item.owned && wardrobeSlots.includes(itemSlot(item))?`<button type="button" class="pet-pin" data-pet-goal="${item.id}" aria-pressed="${pinned===item.id}" ${busy?'disabled':''}>${label(pinned===item.id?'removeGoal':'pinGoal')}</button>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))} ↗</button>`:''}</section>`;
+  }
+  // An over-height sticky column hides its last actions when text wraps.
+  // Position changes do not affect either observed box's dimensions.
+  const fitColumn=new ResizeObserver(entries=>{
+    const pane=entries[0]?.target.closest('.pet-tab-content');
+    const column=pane?.querySelector('.pet-backpack-companion');
+    if (!column?.isConnected) return;
+    column.style.top=column.offsetHeight+16<=pane.clientHeight?'0px':'auto';
+  });
+  // Move the same action rather than duplicating its state or tab stop.
+  function mountWardrobeActions(host) {
+    const main=host.querySelector('.pet-center-main');
+    if(!main || wardrobeConfirm)return;
+    const dock=document.createElement('div');
+    dock.className='pet-action-dock';
+    const purchase=main.querySelector('[data-pet-purchase-open]');
+    const apply=main.querySelector('[data-pet-outfit="mix"]');
+    const selected=state.items.find(item=>item.id===wardrobeSelected);
+    const info=document.createElement('strong');
+    info.textContent=purchase&&selected?t('item.'+selected.id):mix?t('mixPreview'):t('backpackTitle');
+    dock.append(info);
+    if(shelfSize===4)dock.insertAdjacentHTML('beforeend',`<button type="button" data-pet-jump title="${label('findJump')}" aria-label="${label('findJump')}"><svg class="pet-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>${label('findJump')}</span></button>`);
+    if(purchase) {
+      const text=purchase.textContent;
+      purchase.setAttribute('aria-label',info.textContent+' · '+text);
+      purchase.title=text;
+      if(selected && selected.stage>state.stage)purchase.innerHTML=`<span class="pet-price-long">${esc(text)}</span><span class="pet-price-short">${symbol('lock')} ${label('level',selected.stage)}</span>`;
+      dock.append(purchase);
+    }
+    else if(apply)dock.append(apply);
+    else if(!mix)dock.append(main.querySelector('[data-pet-mix]'));
+    if(dock.childElementCount>1)main.append(dock);
+  }
+  function mountPocket(host,nextFitting) {
+    const pocket=host.querySelector('.pet-pocket .pet-item-art');
+    if (pocket && nextFitting) {
+      for (const name of ['fittingOutfits','fittingPalette','fittingEffect','collectionLook','fittingSeal'])
+        pocket.dataset[name]=nextFitting.dataset[name];
+      pocket.innerHTML=avatar('pet-pocket-art',state.stage).replace('<svg ', '<svg data-reward-visible="false" ');
+      pocket.nextElementSibling.textContent=host.querySelector('.pet-backpack-look-label span').textContent;
+    }
+  }
+  function pocketPreview() {
+    if (shelfSize!==4 || !activeTrials().length) return '';
+    // The compact copy is visual only. The full rig owns every gesture.
+    return `<button type="button" class="pet-pocket" data-pet-pocket><span class="pet-item-art pet-live-art" data-preview-playing="false" aria-hidden="true"></span>
+      <span class="pet-pocket-label"></span><strong>${label('pocket')} ↑</strong></button>`;
   }
   function backpackView() {
     const all=state.items.filter(item=>!isWorkspaceItem(item));
+    return `${pocketPreview()}${giftOutfitContext()}${wardrobeOrigin==='shop'?`<button type="button" class="pet-back-shelf" data-pet-back-collection>← ${label('backToCollections')}</button>`:''}<section class="pet-wardrobe-overview"><div class="pet-wardrobe-heading"><h3>${label('backpackTitle')}</h3><span>${label('backpackOwned',all.filter(i=>i.owned).length)}</span></div></section>${findControls()}<div class="pet-find-results">${wardrobeResults()}</div>`;
+  }
+  function wardrobeResults() {
+    const all=state.items.filter(item=>!isWorkspaceItem(item)&&belongsToCategory(item,shopCategory)&&matchesSearch(item));
     const available=item=>!item.owned&&state.stage>=item.stage&&state.stamps>=item.cost&&!(item.id==='berry'&&state.berry_today>=3);
-    const matches=(item,filter)=>belongsToCategory(item,shopCategory)&&(filter==='all'||filter==='owned'&&item.owned||filter==='available'&&available(item));
+    const matches=(item,filter)=>(filter==='all'||filter==='owned'&&item.owned||filter==='available'&&available(item)
+      ||filter==='favorites'&&savedItems.has(item.id)&&item.owned
+      ||filter==='wishes'&&savedItems.has(item.id)&&!item.owned);
     const items=all.filter(item=>matches(item,shopFilter)),pages=Math.max(1,Math.ceil(items.length/shelfSize));shopPage=Math.min(shopPage,pages-1);
-    return `${giftOutfitContext()}${wardrobeOrigin==='shop'?`<button type="button" class="pet-back-shelf" data-pet-back-collection>← ${label('backToCollections')}</button>`:''}<section class="pet-wardrobe-overview"><div class="pet-wardrobe-heading"><h3>${label('backpackTitle')}</h3><span>${label('backpackOwned',all.filter(i=>i.owned).length)}</span></div></section><div class="pet-shop-toolbar"><div class="pet-shop-filters" role="group" aria-label="${label('shopFilter')}">${['all','owned','available'].map(filter=>`<button type="button" data-pet-shop-filter="${filter}" aria-pressed="${shopFilter===filter}">${label('filter.'+filter)}<span>${all.filter(item=>matches(item,filter)).length}</span></button>`).join('')}</div><select data-pet-category aria-label="${label('category')}">${['all',...wardrobeSlots,'consumable'].map(category=>`<option value="${category}" ${shopCategory===category?'selected':''}>${label(category==='all'?'allCategories':category==='consumable'?'backpackSupplies':'slot.'+category)}</option>`).join('')}</select></div><div class="pet-shop pet-backpack-grid" data-page-size="${shelfSize}">${items.map((item,index)=>{
-      const view=shopItemState(item),trial=wardrobeTrials[itemSlot(item)]===item.id,action=item.owned?`data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="${item.id}"`:`data-pet-preview="${item.id}"`;
-      return `<article ${Math.floor(index/shelfSize)!==shopPage?'hidden':''} data-pet-item="${item.id}" data-item-state="${view.status}" class="pet-shop-item ${view.equipped?'is-equipped':''}"><button type="button" class="pet-backpack-item" ${action} data-trying="${trial}" data-selected="${wardrobeSelected===item.id}" aria-busy="${view.pending}" aria-pressed="${view.equipped}" aria-label="${label('item.'+item.id)} · ${label('state.'+view.status)}${trial?' · '+label('backpackTrying'):''}" ${busy?'disabled':''}><span class="pet-equipment-art" data-item-preview="${item.id}" aria-hidden="true">${wardrobeThumb(item)}</span><b>${label('item.'+item.id)}</b><small>${view.pending?label(outfitPending.item?'equipping':'removing'):(view.equipped?'✓ ':'')+(item.owned?label('state.'+view.status):(trial?label('backpackTrying')+' · ':'')+label('stampPrice',item.cost))}</small></button></article>`;
-    }).join('')}</div>${!items.length?`<div class="pet-shop-empty"><b>${label(shopFilter==='owned'?'wardrobeEmpty':'noAvailable')}</b><p>${label(shopFilter==='owned'?'ownedEmptyHint':'availableEmptyHint')}</p><button type="button" data-pet-browse-all>${label('browseAll')}</button></div>`:''}<nav class="pet-shelf-pages" ${pages===1?'hidden':''} aria-label="${label('wardrobePages')}"><select data-pet-page-select aria-label="${label('wardrobePages')}">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===shopPage?'selected':''}>${label('pageOf',i+1,pages)}</option>`).join('')}</select><button type="button" data-pet-page="${shopPage-1}" ${shopPage===0?'disabled':''} aria-label="${label('previousPage')}">←</button><button type="button" data-pet-page="${shopPage+1}" ${shopPage===pages-1?'disabled':''} aria-label="${label('nextPage')}">→</button></nav>${wardrobeDetail()}`;
+    return `<div class="pet-shop-toolbar"><div class="pet-shop-filters" role="group" aria-label="${label('shopFilter')}">${['all','owned','available','favorites','wishes'].map(filter=>`<button type="button" data-pet-shop-filter="${filter}" aria-pressed="${shopFilter===filter}">${label('filter.'+filter)}<span>${all.filter(item=>matches(item,filter)).length}</span></button>`).join('')}</div><select data-pet-category aria-label="${label('category')}">${['all',...wardrobeSlots,'consumable'].map(category=>`<option value="${category}" ${shopCategory===category?'selected':''}>${label(category==='all'?'allCategories':category==='consumable'?'backpackSupplies':'slot.'+category)}</option>`).join('')}</select></div><div class="pet-shop pet-backpack-grid" data-page-size="${shelfSize}">${items.map((item,index)=>{
+      // Keep the localized catalog index for page navigation and gift links.
+      // Instantiate artwork and controls exclusively for the current page.
+      if (Math.floor(index/shelfSize)!==shopPage) return `<article hidden data-pet-item="${item.id}" data-equipment="${item.slot}" class="pet-shop-item">${label('item.'+item.id)}</article>`;
+      const view=shopItemState(item),trial=wardrobeTrials[itemSlot(item)]===item.id;
+      const picked=item.owned&&mix?mix[itemSlot(item)]===item.id:view.equipped;
+      const action=item.owned?`data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="${item.id}"`:`data-pet-preview="${item.id}"`;
+      return `<article data-pet-item="${item.id}" data-item-state="${view.status}" data-equipment="${item.slot}" class="pet-shop-item ${picked?'is-equipped':''}"><button type="button" class="pet-backpack-item" ${action} data-trying="${trial}" data-selected="${wardrobeSelected===item.id}" aria-busy="${view.pending}" aria-pressed="${picked}" aria-label="${label('item.'+item.id)} · ${label(wardrobeStatus(item,view))}${item.owned?'':' · '+pieceStatus(item,view)}${trial?' · '+label('backpackTrying'):''}" ${busy?'disabled':''}><span class="pet-equipment-art" data-item-preview="${item.id}" aria-hidden="true">${wardrobeThumb(item)}</span>${item.owned?`<span class="pet-owned-mark" aria-hidden="true">${symbol('check')}</span>`:''}${view.locked?`<span class="pet-level-lock" aria-hidden="true">${symbol('lock')}</span>`:''}<b>${label('item.'+item.id)}</b><small>${view.pending?label(outfitPending.item?'equipping':'removing'):(picked?'✓ ':'')+(item.owned?label(wardrobeStatus(item,view)):(trial?label('backpackTrying')+' · ':'')+pieceStatus(item,view))}</small></button>${saveButton(item)}</article>`;
+    }).join('')}</div>${!items.length?`<div class="pet-shop-empty"><b>${label(query||quick!=='any'?'noMatch':shopFilter==='favorites'||shopFilter==='wishes'?'savedEmpty':shopFilter==='owned'?'wardrobeEmpty':'noAvailable')}</b><p>${label(query||quick!=='any'?'trySearch':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':shopFilter==='owned'?'ownedEmptyHint':'availableEmptyHint')}</p><button type="button" data-pet-browse-all>${label('browseAll')}</button></div>`:''}<nav class="pet-shelf-pages" ${pages===1?'hidden':''} aria-label="${label('wardrobePages')}"><select data-pet-page-select aria-label="${label('wardrobePages')}">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===shopPage?'selected':''}>${label('pageOf',i+1,pages)}</option>`).join('')}</select><button type="button" data-pet-page="${shopPage-1}" ${shopPage===0?'disabled':''} aria-label="${label('previousPage')}">←</button><button type="button" data-pet-page="${shopPage+1}" ${shopPage===pages-1?'disabled':''} aria-label="${label('nextPage')}">→</button></nav><p class="pet-backpack-guide">${label(mix?'mixHint':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':'backpackGuide')}</p>`;
   }
 
   function shopView() {return previewOpen&&previewOrigin?.tab==='journey'?stageFittingView():backpackView();}
@@ -51868,20 +55294,82 @@ function showPostUpdateWhatsNew(outcome) {
     }).join('')}</div></section>`;
     return (appearanceReturn?.fromPet ? giftOutfitContext(true) : '') + themes + decorShopView();
   }
+  // Milestone snapshots are independent of the short recent-activity list.
+  function albumView() {
+    const records=new Map((state.milestones||[]).map(record=>[record.stage,record]));
+    const levels=state.stages.slice(0,state.stage).map((_,index)=>{
+      const stage=index+1, record=records.get(stage);
+      const style=record?.style || state.style;
+      const name=t((style==='ranger'?'rangerStage':'stage')+stage);
+      const photo=record?.look && lookArt(wardrobeLook(record.look),stage,style);
+      const date=record?.day?dateLabel(record.day,true):t('level',stage);
+      const pieces=photo?wardrobeSlots.map(k=>record.look[k]).filter(Boolean).map(id=>t('item.'+id)).join(' · '):'';
+      return `<button type="button" data-pet-memory="${stage}" aria-label="${label('compareEvolution')} · ${esc(name)} · ${esc(date)} ${esc(pieces)}">
+        ${photo||`<span aria-hidden="true">${trailPortrait(stage)}</span>`}<b>${esc(name)}</b>
+        <small>${esc(date)} ↗</small>${photo?`<small>${esc(pieces)||label('plainLook')}</small>`:''}</button>`;
+    }).reverse();
+    const seals=state.collections.filter(set=>set.complete).map(set=>`<button type="button" data-pet-backpack-series="${set.id}">
+      <span aria-hidden="true">${postmark(set)}</span><b>${label('collection.'+set.id)}</b>
+      <small>${esc(dateLabel(set.completed_at.slice(0,10),true))} ↗</small></button>`);
+    return `<section class="pet-album"><h3>${label('album')}</h3><div>${levels.join('')}${seals.join('')}</div></section>`;
+  }
+  function showMemory(record) {
+    const look=wardrobeLook(record.look);
+    const actual=wardrobeLook(state.equipped);
+    const figure=(look,stage,style,then)=>{
+      const names=Object.values(look).filter(Boolean).map(id=>t('item.'+id));
+      const photo=lookArt(look,stage,style).replace('data-still-stage','data-memory-stage');
+      return `<figure class="${then?'pet-then':'pet-now'}"><b>${then?esc(dateLabel(record.day,true)):label('backpackCurrent')}</b>
+        ${photo}<figcaption>${label((style==='ranger'?'rangerStage':'stage')+stage)} · ${label('level',stage)}
+        <small>${esc(names.join(' · '))||label('plainLook')}</small></figcaption></figure>`;
+    };
+    const canRestore=validLook(look)&&!sameLook(look,actual);
+    const node=showSheet(label('album'),`<div class="pet-memory-pair">
+      ${figure(look,record.stage,record.style,true)}${figure(actual,state.stage,state.style,false)}
+      </div>${canRestore?`<p>${label('memoryKeep',t('studio.'+state.style))}</p>`:''}
+      <div class="pet-sheet-actions">
+        <button type="button" data-pet-sheet-close>${label('backAlbum')}</button>
+        <button type="button" data-pet-past-journey="${record.stage}">${label('nav.journey')}</button>
+        <button type="button" data-pet-recall="${record.stage}" ${!motionAllowed()?'disabled':''}>${label('life.signature')}</button>
+        <button type="button" class="pet-primary" data-pet-outfit="memory" ${busy||!canRestore?'disabled':''}>${label(!validLook(look)?'missingLook':canRestore?'memoryRestore':'state.equipped')}</button>
+      </div>`);
+    node.dataset.stage=record.stage;
+    node.classList.add('pet-memory-sheet');
+    for(const target of node.querySelectorAll('[data-memory-stage]')) {
+      target.innerHTML=(window.mailaiCompanionArt||'').replace('<svg ',`<svg data-evolution-stage="${Number(target.dataset.memoryStage)}" `);
+    }
+    watchRewardMotion();
+  }
   function historyView() {
-    return `<div class="pet-record-panels"><section><div class="pet-section-title"><h3>${label('historyTitle')}</h3><span>${label('last14')}</span></div>${state.history.length ? `<div class="pet-history">${state.history.map(day=>`<article><time>${esc(dateLabel(day.day,true))}</time>${reward(day.xp,day.stamps)}</article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('historyEmpty')}</p><button type="button" data-pet-go="today">${label('viewGrowth')} →</button></div>`}</section>
+    return `${albumView()}<div class="pet-record-panels"><section><div class="pet-section-title"><h3>${label('historyTitle')}</h3><span>${label('last14')}</span></div>${state.history.length ? `<div class="pet-history">${state.history.map(day=>`<article><time>${esc(dateLabel(day.day,true))}</time>${reward(day.xp,day.stamps)}</article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('historyEmpty')}</p><button type="button" data-pet-go="today">${label('viewGrowth')} →</button></div>`}</section>
     <section><div class="pet-section-title"><h3>${label('purchaseHistory')}</h3><span>${label('last20')}</span></div>${(state.purchases || []).length ? `<div class="pet-history">${state.purchases.map(item=>`<article><div><b>${label(`item.${item.item}`)}</b><time>${esc(dateLabel(item.created_at))}</time></div><span>${label('purchaseCost',item.cost)}${item.xp ? ' · '+label('purchaseGrowth',item.xp) : ''}</span></article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('purchaseEmpty')}</p><button type="button" data-pet-go="shop">${label('seeCollections')} →</button></div>`}</section></div><details class="pet-record-privacy"><summary>${label('recordPrivacy')}</summary><p class="pet-note">${label('privacyNote')}</p></details>`;
   }
 
   function collectionArt(set, extra = '') {
-    const look={};
-    set.items.forEach(id=>{const item=state.items.find(i=>i.id===id);look[itemSlot(item)]=id;});
-    return `<div class="pet-live-art pet-item-art pet-set-portrait ${extra}" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="" data-fitting-palette="${look.palette||''}" data-fitting-effect="" data-collection-look="${set.id}" data-fitting-seal="${set.complete?set.id:''}">${avatar(extra?'':'pet-hero-portrait')}</div>`;
+    const look=collectionLook(set,previewOwned);
+    return `<div class="pet-live-art pet-item-art pet-set-portrait ${extra}" data-fitting-outfits="${outfits(look)}" data-fitting-accessory="" data-fitting-palette="${look.palette||''}" data-fitting-effect="${look.effect}" data-collection-look="${previewOwned?collectionFor(look):set.id}" data-fitting-seal="${set.complete?set.id:''}">${avatar(extra?'':'pet-hero-portrait')}</div>`;
   }
+  function qualityHint() {
+    return !motionAllowed() ? label('motionReduced') :
+      label('qualityHint', t('detail.'+(document.documentElement.dataset.petRender || 'balanced')));
+  }
+  function qualityControls() {
+    const mode=window.mailaiPetDetail?.mode || 'auto';
+    return `<div class="pet-setting-row pet-quality"><div><b id="pet-quality-label">${label('quality')}</b><p id="pet-quality-hint">${qualityHint()}</p></div>
+      <select data-pet-detail aria-labelledby="pet-quality-label" aria-describedby="pet-quality-hint">
+      ${['auto','full','balanced','economy'].map(name=>`<option value="${name}" ${name===mode?'selected':''}>${label('detail.'+name)}</option>`).join('')}</select></div>`;
+  }
+  function updateQualityHint() {
+    const picker=dialog?.querySelector('[data-pet-detail]');
+    if (!picker) return;
+    picker.value=window.mailaiPetDetail?.mode || 'auto';
+    dialog.querySelector('#pet-quality-hint').innerHTML=qualityHint();
+  }
+  document.addEventListener('mailai:pet-detail',updateQualityHint);
   function homeView() {
     const set=state.collections.find(s=>s.id===collectionFor(state.equipped)) || state.collections.find(s=>s.owned&&!s.complete) || state.collections[0];
     const done=state.quests.filter(q=>q.complete).length;
-    return `<div class="pet-home-hero">${companionStageView()}<div class="pet-home-copy"><span class="pet-space-eyebrow">${label('yourCompanion')}</span><h3>${label('homeGreeting')}</h3><p>${label('homeMessage')}</p>${window.mailaiCompanionLife?.controls('home')||''}<button type="button" class="pet-home-dress" data-pet-go="shop">${label('changeLook')} ↗</button></div></div><div class="pet-home-followup"><div class="pet-home-progress"><div><b>${label('homeGoals',done,state.quests.length)}</b><small>${label('homeProgressHint')}</small></div><button type="button" data-pet-go="today">${label('viewGrowth')} →</button><progress max="${state.quests.length||1}" value="${done}" aria-label="${label('homeGoals',done,state.quests.length)}"></progress></div>${set?`<div class="pet-home-collection">${collectionArt(set,'pet-home-mini')}<div><b>${label('collection.'+set.id)} · ${label('piecesCollected',set.owned,set.items.length)}</b><p>${label(set.complete?'homeSetComplete':'homeSetMissing',set.items.length-set.owned)}</p></div><button type="button" data-pet-go="shop" data-pet-home-collection="${set.id}">${label('viewSet')} →</button></div>`:''}</div><section class="pet-settings pet-home-preferences" aria-labelledby="pet-interaction-title"><h4 id="pet-interaction-title">${label('settingsPreferences')}</h4>${window.mailaiCompanionLife?.controls('settings')||''}</section>`;
+    return `<div class="pet-home-hero">${companionStageView()}<div class="pet-home-copy"><span class="pet-space-eyebrow">${label('yourCompanion')}</span><h3>${label('homeGreeting')}</h3><p>${label('homeMessage')}</p>${window.mailaiCompanionLife?.controls('home')||''}<button type="button" class="pet-home-dress" data-pet-go="shop">${label('changeLook')} ↗</button></div></div><div class="pet-home-followup"><div class="pet-home-progress"><div><b>${label('homeGoals',done,state.quests.length)}</b><small>${label('homeProgressHint')}</small></div><button type="button" data-pet-go="today">${label('viewGrowth')} →</button><progress max="${state.quests.length||1}" value="${done}" aria-label="${label('homeGoals',done,state.quests.length)}"></progress></div>${pinnedPiece()?goalView():set?`<div class="pet-home-collection">${collectionArt(set,'pet-home-mini')}<div><b>${label('collection.'+set.id)} · ${label('piecesCollected',set.owned,set.items.length)}</b><p>${label(set.complete?'homeSetComplete':'homeSetMissing',set.items.length-set.owned)}</p></div><button type="button" data-pet-go="shop" data-pet-home-collection="${set.id}">${label('viewSet')} →</button></div>`:''}</div><section class="pet-settings pet-home-preferences" aria-labelledby="pet-interaction-title"><h4 id="pet-interaction-title">${label('settingsPreferences')}</h4>${window.mailaiCompanionLife?.controls('settings')||''}${qualityControls()}</section>`;
   }
   function companionChoices() {
     const choices=['nature','ranger'].map(style=>`<button type="button" class="pet-settings-style pet-item-art" data-pet-style="${style}" data-style-preview="${style}" data-fitting-outfits="" data-fitting-palette="" data-fitting-effect="" data-collection-look="" aria-pressed="${state.style===style}" ${busy?'disabled':''}>
@@ -51903,15 +55391,19 @@ function showPostUpdateWhatsNew(outcome) {
     return `<div class="pet-growth-summary">${avatar()}<div><h3>${esc(stageName(state.stage))} · ${label('level',state.stage)}</h3><progress max="100" value="${progress}" aria-label="${label('growth')}"></progress><p>${label('growth')} ${state.xp.toLocaleString()} · ${next?label('next',next-state.xp):label('maxStage')}</p></div></div>`;
   }
   function bindHabitatDepth(stage) {
-    let frame = 0, x = 0, y = 0;
+    if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    let frame = 0, x = 0, y = 0, returnTimer=0;
+    const asleep=()=>!motionAllowed() || document.hidden || document.documentElement.dataset.petRender!=='full' ||
+      document.body.matches('.companion-paused,.companion-quiet,.companion-reading');
     stage.addEventListener('pointermove', event => {
-      if (event.pointerType !== 'mouse' || !motionAllowed()) return;
+      if (event.pointerType !== 'mouse' || asleep()) return;
       x = event.clientX;
       y = event.clientY;
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        if (!stage.isConnected || !dialog.open) return;
+        if (!stage.isConnected || !dialog.open || asleep()) return;
+        clearTimeout(returnTimer);returnTimer=setTimeout(recenter,1450);
         const box = stage.getBoundingClientRect();
         if (!box.width || !box.height) return;
         const nx = (x - box.left) / box.width - 0.5;
@@ -51922,14 +55414,73 @@ function showPostUpdateWhatsNew(outcome) {
         stage.style.setProperty('--look-y', `${(ny * 3).toFixed(2)}px`);
       });
     });
-    stage.addEventListener('pointerleave', () => {
+    function recenter() {
+      clearTimeout(returnTimer);
       cancelAnimationFrame(frame);
       frame = 0;
       stage.style.removeProperty('--stage-x');
       stage.style.removeProperty('--stage-y');
       stage.style.removeProperty('--look-x');
       stage.style.removeProperty('--look-y');
-    });
+    }
+    for(const event of ['pointerleave','pointercancel','pointerdown'])stage.addEventListener(event,recenter);
+  }
+  // The collection illustration sits behind the existing interactive rig.
+  // All layers are static paths. No bitmap downloads, blur filters or timers.
+  function collectionLandscape(id) {
+    const star=id==='star', cloud=id==='cloud';
+    const [sky,mid,horizon,light,ground] = star
+      ? ['#101a40','#42467f','#bc8fbe','#f8bbff','#25355c']
+      : cloud ? ['#4996bd','#9ed6e0','#ffe8be','#fff8c7','#638ca9']
+      : ['#6290a2','#f8ce9a','#ffebbb','#ffeb99','#606f62'];
+    const glint=(x,y,r)=>`<path transform="translate(${x} ${y}) scale(${r})" d="M0-7Q.9-1 6 0Q1 .8 0 7Q-1 1-6 0Q-1-1 0-7" fill="#fff2cb"/>`;
+    const plume=(x,y,s,a)=>`<path transform="translate(${x} ${y}) scale(${s})" opacity="${a}" fill="url(#pet-cloud-bank)" d="M-80 12Q-60-17-30-10C-28-44 15-45 21-23Q54-36 66-5Q95-4 115 16Q11 26-80 12"/>`;
+    const plane=`<g transform="translate(363 105) rotate(-14)"><path d="M-57 1 3-17-17 17-30 6Z" fill="#fff8db"/><path d="M-30 6 3-17-20 9-30 17Z" fill="#cb9765"/><path d="m-30 17 10-8 3 8L3-17Z" fill="#ffdc99"/></g>`;
+    const backdrop=star ? `
+      <g transform="translate(359 103) rotate(-25)">
+        <ellipse rx="70" ry="13" stroke="#ffd99d" stroke-width="3" opacity=".45" fill="none"/>
+        <circle r="112" fill="url(#pet-planet-halo)"/><circle r="40" fill="url(#pet-sun)"/>
+        <path d="M-39-8Q-11-4 40-8M-32-23Q-8-20 32-23M-32 23Q4 26 31 23" fill="none" stroke="#fff1da" stroke-width="3" opacity=".21"/><path d="M-70 0a70 13 0 0 0 140 0" fill="none" stroke="#ffefcd" stroke-width="3.5"/>
+      </g>
+      <path d="m21 187 68-85 43 25 34-51 54 16" fill="none" stroke="#e2dcff" opacity=".42"/>
+      ${[[21,187,1],[89,102,1],[132,127,.6],[166,76,1.6],[220,92,.8],[293,43,.65],[412,191,1.4],[57,259,1.2]].map(args=>glint(...args)).join('')}
+      ${Array.from({length:33},(_,i)=>`<circle cx="${i*137%476}" cy="${i*79%280}" r="${.6+i%3*.42}" opacity=".7" fill="#fff3df"/>`).join('')}
+      <path d="M-60 135Q69 202 189 124T550 175V234Q377 133 209 193T-60 198" fill="url(#pet-cloud-bank)" opacity=".2"/>
+      <path d="M-10 299Q97 224 212 282T500 252V411H-10Z" fill="#6d689e"/>
+      <path d="M-10 315 75 266 149 310 345 311 395 255 491 287V403H-10Z" fill="#464775"/>`
+      : cloud ? `
+      <circle cx="110" cy="108" r="100.8" fill="url(#pet-planet-halo)"/><circle cx="110" cy="108" r="36" fill="url(#pet-sun)"/>
+      ${plume(23,132,.88,.7)}${plume(405,175,1.1,.82)}
+      <path d="M492 78C400 112 432 46 463 92Q468 156 351 117" stroke="#fff" stroke-width="1.8" stroke-dasharray="4 6" stroke-linecap="round" fill="none"/>
+      ${plane}${glint(155,69,1)}${glint(82,185,.85)}${glint(397,221,1.6)}
+      ${plume(53,244,1.6,1)}${plume(372,275,2,1)}${plume(91,313,1.7,.93)}
+      <path d="M-10 338Q46 286 87 323C108 265 197 278 229 330Q367 349 394 290Q450 269 503 309V410H-10" fill="url(#pet-cloud-bank)"/>`
+      : `
+      <circle cx="375" cy="108" r="123.19999999999999" fill="url(#pet-planet-halo)"/><circle cx="375" cy="108" r="44" fill="url(#pet-sun)"/>
+      ${plume(417,132,.93,.52)}${plume(68,149,1.18,.54)}
+      <path d="M63 118q13-1 17 6 6-9 17-8m-2-19q9-1 13 4 4-6 13-7" fill="none" stroke="#525c67" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M-5 214 85 166 112 175 156 148 225 220 333 166 356 179 403 145 510 195V410H-5" fill="#ba9483" opacity=".55"/>
+      <path d="M-10 182Q43 168 81 200T233 239Q322 196 361 204T490 174V410H-10" fill="#788d87"/>
+      <path d="M-10 225Q78 191 140 238T318 238Q427 196 496 226V410H-10" fill="#4c6e6b"/>
+      <path d="M-9 291Q16 221 113 256T326 262Q435 206 500 257V410H-9" fill="#e4b979"/>
+      <g transform="translate(31 218)"><path d="M6 28V0H54V28" fill="#fee0a9"/><path d="M-3 0 14-16H44L59 0" fill="#b7573c"/><path d="M15 8h8v10h-8zm20 0h10v21H35z" fill="#775141"/></g>
+      <path d="M-5 272Q63 216 147 276T487 238V404H-5" fill="#8f9e69"/>
+      <path d="M40 291Q188 265 350 299T500 287V412H-10V330" fill="#c4b279"/>
+      <path d="M-9 262 8 178 30 262H19L41 300H-9M420 271l19-108 21 101h-10l20 45h-57l16-38m20 23 28-108 27 112" fill="#3e6255"/>`;
+    return `<svg class="pet-scene-art" aria-hidden="true" viewBox="0 0 480 400" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="pet-scene-sky" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${horizon}"/></linearGradient>
+        <radialGradient id="pet-planet-halo"><stop stop-color="${light}" stop-opacity=".55"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient>
+        <radialGradient id="pet-sun" cx=".28" cy=".21" r=".8"><stop stop-color="#fffce1"/><stop offset=".64" stop-color="${light}"/><stop offset="1" stop-color="${star?'#bc81b7':'#ffcb84'}"/></radialGradient>
+        <linearGradient id="pet-cloud-bank" x2=".1" y2="1"><stop stop-color="#fffef2"/><stop offset="1" stop-color="${cloud?'#afd0e1':mid}"/></linearGradient>
+        <linearGradient id="pet-scene-floor" x2="0" y2="1"><stop stop-color="${star?'#897eb3':cloud?'#ffefd3':'#ffe2a7'}"/><stop offset="1" stop-color="${ground}"/></linearGradient>
+      </defs>
+      <path fill="url(#pet-scene-sky)" d="M0 0h480v400H0z"/>${backdrop}
+      <path d="M-10 325Q143 297 276 305T510 310V415H-10" fill="url(#pet-scene-floor)"/>
+      <path d="M-8 338Q52 317 110 326M383 328q26-8 102-4" fill="none" stroke="#fffadd" opacity=".42" stroke-width="2.3"/>
+      <path d="M-5 364Q45 341 114 374T242 387Q336 397 494 344V411H-5" fill="${ground}" opacity=".52"/>
+      ${glint(63,326,.8)}${glint(391,300,.65)}
+    </svg>`;
   }
   function companionStageView(reuseFitting) {
     let portrait=avatar('pet-hero-portrait'), caption=stageName(state.stage)+' · '+t('level',state.stage);
@@ -51944,18 +55495,24 @@ function showPostUpdateWhatsNew(outcome) {
     if(tab==='shop' || tab==='home') {
       const fitting=tab==='shop';
       const route=fitting && !collectionActual && studioStyle ? studioStyle : state.style;
-      return `<aside class="pet-center-companion pet-showcase" data-scene="${scene||'home'}" data-habitat="${route === 'ranger' ? 'pool' : 'bank'}" data-corner-scale="${fitting&&cornerScale}" ${fitting&&studioStyle&&!collectionActual?`data-style-preview="${route}"`:''}>
-        <section class="pet-hero"><div class="pet-habitat-back" aria-hidden="true"></div>${portrait}
+      return `<aside class="pet-center-companion pet-showcase" data-scene="${scene||'home'}" data-habitat="${route === 'ranger' ? 'pool' : 'bank'}" data-size="${fitting?sceneSize:'large'}" data-corner-scale="${fitting&&cornerScale}" ${fitting&&studioStyle&&!collectionActual?`data-style-preview="${route}"`:''}>
+        <section class="pet-hero"><div class="pet-habitat-back" aria-hidden="true">${fitting?collectionLandscape(collectionId):''}</div>${portrait}
           ${fitting?`<div class="pet-stage-routes" role="group" aria-label="${label('studioSpecies')}">${['nature','ranger'].map(id=>`<button type="button" data-pet-preview-style="${id}" aria-pressed="${route===id}">${label('studio.'+id)}</button>`).join('')}</div>
           <button type="button" class="pet-stage-scale" data-pet-studio-scale aria-pressed="${cornerScale}">${label('studioScale')}</button>`:''}
-        </section>${fitting?`<div class="pet-stage-actions"><small>${label(collectionActual?'backpackCurrent':'fullSetPreview')}</small><button type="button" data-pet-set-compare aria-pressed="${collectionActual}">${label('compareLook')}</button><button type="button" data-pet-set-action="${collectionId}" ${!motionAllowed()?'disabled':''}>${label('studioDelivery')}</button></div>`
+        </section>${fitting?`<div class="pet-set-views" role="group" aria-label="${label('scenePreview')}">
+          <button type="button" data-pet-set-mode="full" aria-pressed="${!collectionActual&&!previewOwned}">${label('fullMode')}</button>
+          <button type="button" data-pet-set-mode="owned" aria-pressed="${!collectionActual&&previewOwned}" ${collection().owned?'':'disabled'}>${label('ownedMode')}</button>
+          <button type="button" data-pet-set-compare aria-pressed="${collectionActual}">${label('nowMode')}</button>
+        </div><div class="pet-stage-actions" role="group" aria-label="${label(collectionActual?'backpackCurrent':previewOwned?'ownedPreview':'fullSetPreview')}">
+          ${sizePicker()}<button type="button" data-pet-set-action="${collectionId}" ${!motionAllowed()?'disabled':''}>${symbol('send')}${label('studioDelivery')}</button>
+        </div>`
           :`<div class="pet-stage-caption"><strong>${scene?label('collection.'+scene):esc(stageName(state.stage))}</strong><small>${label('level',state.stage)}</small></div>`}
       </aside>`;
     }
     return `<aside class="pet-center-companion"><section class="pet-hero">${portrait}<div class="pet-hero-copy"><span>${tab==='home'?esc(stageName(state.stage))+' · '+label('level',state.stage):esc(caption)}</span>${tab==='home'||(tab==='shop'&&collectionActual)||(tab==='wardrobe'&&previewMode==='current')?'':`<p>${label('setPreviewSafe')}</p>`}</div></section></aside>`;
   }
   function render() {
-    if (!dialog) return;
+    if (!dialog || (composing && dialog.open && dialog.dataset.petView===tab)) return;
     dialog.querySelector('#pet-journal-title').textContent = t(appearanceReturn ? 'themeSettings' : tab==='gifts'?'giftTitle':'spaceTitle');
     dialog.querySelector('.pet-space-subtitle').textContent=t('spaceSubtitle');
     const space=spaceFor(tab);dialog.dataset.petSpace=space;dialog.setAttribute('aria-busy',String(busy));
@@ -51969,7 +55526,7 @@ function showPostUpdateWhatsNew(outcome) {
     const close = dialog.querySelector('[data-pet-close]');
     close.setAttribute('aria-label',t(appearanceReturn ? 'closeAppearance' : tab==='gifts'?'closeGifts':'close'));
     const milestoneHint=feedback&&Date.now()<feedback.until?`<span class="pet-milestone" role="status">${esc(feedback.copy)}</span>`:'';
-    dialog.querySelector('.pet-header-wallet').innerHTML=state?`${milestoneHint}<span class="pet-wallet-label">${label('stamps')}</span><b>${state.stamps.toLocaleString()}</b>`:'';
+    dialog.querySelector('.pet-header-wallet').innerHTML=state?`${milestoneHint}<div class="pet-stamp-balance">${symbol('wallet')}<span class="pet-wallet-label">${label('stamps')}</span><b>${state.stamps.toLocaleString()}</b></div>`:'';
     const host = dialog.querySelector('.pet-journal-body');
     const undo=dialog.querySelector('[data-pet-undo-outfit]');undo.textContent=t('backpackUndo');undo.hidden=!!appearanceReturn || tab==='gifts' || !outfitUndo;undo.disabled=busy;
     if (!state) {
@@ -51977,17 +55534,23 @@ function showPostUpdateWhatsNew(outcome) {
       host.innerHTML = `<p class="pet-empty">${label(account ? 'loading' : 'login')}</p><button type="button" data-pet-retry>${label('retry')}</button>`;
       return;
     }
-    if (!activeTrials().length || tab !== 'wardrobe') comparingTrial=false;
-    const key = JSON.stringify([studioStyle,cornerScale,comparingTrial,selectedDecor,wardrobeSelected,wardrobeTrials,wardrobeConfirm,wardrobeOrigin,outfitUndo,collectionActual,state.items.map(item=>[item.id,item.owned]),state.collections,state.gifts,giftOutfitItems,shelfSize,collectionId,journeyStage,shopPage,shopFilter,shopCategory,previewOpen,previewItem,previewMode,previewStage,tab === 'gifts' ? [giftDraft,giftPreview,giftError,giftErrorKey,giftBusy,giftPending,giftFileName] : null,tab,state.style,state.xp,state.stamps,state.earned,state.streak,state.enabled,state.equipped,state.berry_today,state.day,purchaseIntent,busy,outfitPending,shopReceipt,earnReturn,feedback && Date.now()<feedback.until ? feedback.copy : '',['home','today'].includes(tab) ? [state.today,state.quests] : tab === 'history' ? [state.history,state.purchases] : null]);
-    if (key === renderKey) return;
+    if ((!activeTrials().length && !changedSlots().length) || tab !== 'wardrobe') comparingTrial=false;
+    if((tab!=='wardrobe'||previewOpen) && editor?.remove)editor=null;
+    const key = JSON.stringify([[...savedItems],sceneSize,query,quick,mix,mixHistory.length,recent,lookPage,looks,editor,pinned,studioStyle,cornerScale,comparingTrial,selectedDecor,wardrobeSelected,wardrobeTrials,wardrobeConfirm,wardrobeOrigin,outfitUndo,collectionActual,previewOwned,keepOtherSlots,state.items.map(item=>[item.id,item.owned]),state.collections,state.gifts,giftOutfitItems,shelfSize,collectionId,journeyStage,shopPage,shopFilter,shopCategory,previewOpen,previewItem,previewMode,previewStage,tab === 'gifts' ? [giftDraft,giftPreview,giftError,giftErrorKey,giftBusy,giftPending,giftFileName] : null,tab,state.style,state.xp,state.stamps,state.earned,state.streak,state.enabled,state.equipped,state.berry_today,state.day,purchaseIntent,busy,outfitPending,shopReceipt,earnReturn,feedback && Date.now()<feedback.until ? feedback.copy : '',['home','today'].includes(tab) ? [state.today,state.quests] : tab === 'history' ? [state.history,state.purchases,state.milestones] : null]);
+    if (key === renderKey) {
+      if(dialog.open)host.querySelectorAll('[data-still-stage]:empty').forEach(node=>stillObserver.observe(node));
+      return;
+    }
     renderKey = key;
     const focus = document.activeElement;
+    const lookSelection=focus?.matches('[data-pet-look-name],[data-pet-find]')?[focus.selectionStart,focus.selectionEnd]:null;
     const giftSelection = focus?.matches('[data-pet-gift-code],[data-pet-claim-code]') ? [focus.selectionStart,focus.selectionEnd] : null;
+    const habitsOpen=host.querySelector('.pet-habits')?.open;
     const identityOpen = host.querySelector('.pet-gift-identity')?.open;
     const equippedOpen=host.querySelector('.pet-equipped-details')?.open;
     const collectionsOpen = host.querySelector('.pet-collection-discovery')?.open;
     previewAdvanced=host.querySelector('.pet-fitting-extras')?.open ?? previewAdvanced;
-    const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petDecor','petPressSample','petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petJourneyItem','petNextChapter','petWearCollection','petSetAction','petCornerPost','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petTrialDrop','petTrialSelect','petCompareLook','petSetCompare','petStudioScale','petPreviewStyle','petStudioAction','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
+    const focusKey = focus?.closest('.pet-journal') ? Object.entries(focus.dataset).find(([key])=>['petJump','petSetMode','petKeepOthers','petDraft','petMix','petFind','petQuick','petHabit','petHabits','petLookPage','petMemory','petLookName','petLooks','petNewLook','petRename','petForget','petOutfit','petLookCancel','petLookConfirm','petSize','petGoal','petGoalVisit','petSave','petPocket','petDetail','petDecor','petPressSample','petSection','petEnabled','petCategory','petPageSelect','petLifeAction','petLifeChatter','petTab','petGo','petPage','petSeries','petJourneyStage','petJourneyItem','petNextChapter','petWearCollection','petSetAction','petCornerPost','petGiftContextClose','petBuy','petItemAction','petEquip','petSlot','petStyle','petGiftCode','petGiftPreview','petGiftClaim','petGiftWear','petGiftCopy','petGiftReconcile','petGiftOutfits','petClaimCode','petPreview','petPreviewSelect','petPreviewPlay','petPreviewClose','petPreviewStage','petPreviewAction','petPreviewMode','petResetStage','petEarn','petReturnShop','petReceiptClose','petTryAction','petShopFilter','petTryStage','petCollection','petPurchaseOpen','petPurchaseCancel','petTrialEnd','petTrialDrop','petTrialSelect','petCompareLook','petSetCompare','petStudioScale','petPreviewStyle','petStudioAction','petWardrobeSlot','petBackCollection','petBackpackSeries','petUndoOutfit'].includes(key)) : null;
     const scroll = host.querySelector('.pet-tab-content')?.scrollTop || 0;
     // Progress, receipts and tab updates must not replace the live animation rig or ephemeral life status on the same tab.
     const prevLifeStatus = host.dataset.petRenderedTab === tab && host.querySelector('[data-pet-life-status][data-i18n]');
@@ -51998,22 +55561,53 @@ function showPostUpdateWhatsNew(outcome) {
     const reuseFitting = fittingRig && Number(fitting.dataset.wardrobeStage) === state.stage;
     window.mailaiCompanionMotion?.stopPreview();
     if (fittingRig) delete fittingRig.dataset.tryOnAction;
-    const navButton=name=>`<button type="button" data-pet-section="${name}" aria-pressed="${space===name}">${label('section.'+name)}</button>`;
+    const navButton=name=>`<button type="button" data-pet-section="${name}" title="${label('section.'+name)}" aria-label="${label('section.'+name)}" aria-pressed="${space===name}">${symbol(name)}${label('section.'+name)}</button>`;
     const view=({home:homeView,today:todayView,journey:journeyView,shop:collectionView,wardrobe:shopView,gifts:giftsView,themes:themeShopView,history:historyView})[tab];
     const task=view();
     const wardrobeShelf = tab === 'wardrobe' && !previewOpen;
-    const body=space==='dress'?`<div class="pet-dress-layout ${wardrobeShelf?'pet-backpack-layout':''}">${companionStageView(reuseFitting)}<div class="pet-task-panel">${task}${wardrobeShelf?companionChoices():''}</div>${tab==='shop'?seriesShelf():''}</div>`:space==='growth'?`${tab==='journey'?'':growthSummary()}${task}`:task;
+    const body=space==='dress'?`<div class="pet-dress-layout ${wardrobeShelf?'pet-backpack-layout':''}">${tab==='shop'?seriesShelf():''}${companionStageView(reuseFitting)}<div class="pet-task-panel">${task}${wardrobeShelf?companionChoices():''}</div></div>`:space==='growth'?`${tab==='journey'?'':growthSummary()}${goalView()}${task}`:task;
     host.innerHTML=`<div class="pet-tabs"><nav class="pet-primary-nav" aria-label="${label('tabs')}">${['home','dress','growth'].map(navButton).join('')}</nav>${taskNavigation()}</div><main class="pet-center-main"><div class="pet-center-notices">${purchaseIntent&&!busy?`<div class="pet-pending" role="status"><span>${label('purchasePending',t('item.'+purchaseIntent.item))}</span><button type="button" data-pet-reconcile>${label('reconcile')}</button></div>`:''}${!state.enabled?`<p class="pet-paused">${label('paused')}</p>`:''}</div><section class="pet-tab-content" aria-label="${label('nav.'+tab)}"><div class="pet-view-body">${body}</div></section></main>`;
     host.dataset.petRenderedTab = tab;
+    if(habitsOpen)host.querySelector('.pet-habits')?.setAttribute('open','');
+    if(tab==='home')window.mailaiCompanionLife?.syncFocus?.();
+    stillObserver.disconnect();
+    host.querySelectorAll('[data-still-stage]').forEach(node=>stillObserver.observe(node));
     if (prevLifeStatus) host.querySelector('[data-pet-life-status]')?.replaceWith(prevLifeStatus);
     const livePortrait=host.querySelector('.pet-hero>.pet-hero-portrait');
     if (portrait?.querySelector('.mail-companion')&&livePortrait) {portrait.className=livePortrait.className;livePortrait.replaceWith(portrait);}
     const nextFitting = host.querySelector('[data-wardrobe-stage]');
-    if (reuseFitting && nextFitting) nextFitting.querySelector('.pet-portrait').replaceWith(fittingArt);
+    if (reuseFitting && nextFitting) {
+      nextFitting.querySelector('.pet-portrait').replaceWith(fittingArt);
+      // Fade in just the newly added layers without touching the joint transforms.
+      if (dialog.open && motionAllowed() && !document.hidden && document.documentElement.dataset.petRender==='full'
+          && !document.body.matches('.companion-quiet,.companion-paused') && fitting.dataset.fittingOutfits!==nextFitting.dataset.fittingOutfits) {
+        const previous=new Set(fitting.dataset.fittingOutfits.split(' '));
+        for(const id of nextFitting.dataset.fittingOutfits.split(' ')) {
+          if (!id || previous.has(id))continue;
+          const name=id==='satchel'?'postbag':id.replaceAll('_','-');
+          fittingRig.querySelectorAll('.growth-'+CSS.escape(name)).forEach(part=>
+            part.animate?.([{opacity:0.32},{opacity:1}],{duration:185,easing:'ease-out'}));
+        }
+      }
+    }
+    // Reuse the same rig when changing size. Only the composing perch uses
+    // a different viewBox and the body clip already defined by the real perch.
+    const hero=host.querySelector('.pet-center-companion[data-size] .pet-hero .mail-companion');
+    if(hero) {
+      const writing=hero.closest('[data-size]').dataset.size==='compose';
+      window.mailaiPerchPreview?.(hero,writing);
+    }
+    fitColumn.disconnect();
+    if (nextFitting) {
+      fitColumn.observe(nextFitting.closest('.pet-backpack-companion'));
+      fitColumn.observe(nextFitting.closest('.pet-tab-content'));
+    }
+    mountPocket(host,nextFitting);
+    if(nextFitting)mountWardrobeActions(host);
     const stage = host.querySelector('.pet-showcase .pet-hero, .pet-backpack-companion .pet-hero');
     if (stage) bindHabitatDepth(stage);
     for(const id of giftOutfitItems)host.querySelector(`[data-pet-item="${CSS.escape(id)}"]`)?.setAttribute('data-gift-focus','true');
-    if(shopReceipt)message(receiptCopy());
+    if(shopReceipt && lastReceipt!==shopReceipt){lastReceipt=shopReceipt;message(receiptCopy());}
     watchRewardMotion();
     window.mailaiCompanionMotion?.scan();
     if(equippedOpen&&host.querySelector('.pet-equipped-details'))host.querySelector('.pet-equipped-details').open=true;
@@ -52024,6 +55618,7 @@ function showPostUpdateWhatsNew(outcome) {
       const [key,value] = focusKey;
       const attr = key.replace(/[A-Z]/g,char=>'-'+char.toLowerCase());
       const replacement = host.querySelector(`[data-${attr}="${CSS.escape(value)}"]`);
+      if(lookSelection && replacement)replacement.setSelectionRange(...lookSelection);
       if (giftSelection && replacement && !replacement.disabled) {
         replacement.closest('details').open = true;
         replacement.setSelectionRange(...giftSelection);
@@ -52161,15 +55756,15 @@ function showPostUpdateWhatsNew(outcome) {
     delete dialog.dataset.appearanceSettings;
     renderKey='';
   }
-  async function openThemes() {
+  async function openThemes(opener = document.activeElement) {
     ensureDialog();
-    if (dialog.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
+    if (closingJournal()) await mailaiWaitForDialogClose(dialog);
     if (appearanceReturn) return;
     appearanceReturn={tab,previewOpen,previewOrigin,previewStage,fromPet:dialog.open};
     dialog.dataset.appearanceSettings='';
     tab='themes';previewOpen=false;previewOrigin=null;previewStage=null;renderKey='';
     if(dialog.open) render();
-    else await open();
+    else await open(opener);
     const content=dialog.querySelector('.pet-tab-content');
     if(content)content.scrollTop=0;
     if(appearanceReturn?.fromPet)dialog.querySelector('[data-pet-close]').focus({preventScroll:true});
@@ -52178,22 +55773,24 @@ function showPostUpdateWhatsNew(outcome) {
   launched.addEventListener('click',event=>open(event.currentTarget));
   document.getElementById('companion-growth-settings').addEventListener('click',event=>open(event.currentTarget));
   document.getElementById('companion-gift-settings').addEventListener('click',async event=>{
-    event.currentTarget.focus({preventScroll:true});
+    // The previous journal's pending close can restore focus to its opener.
+    const opener=event.currentTarget;
+    opener.focus({preventScroll:true});
     ensureDialog();
-    if (dialog.hasAttribute('data-dialog-exit')) await mailaiWaitForDialogClose(dialog);
+    if (closingJournal()) await mailaiWaitForDialogClose(dialog);
     tab='gifts';previewOpen=false;previewOrigin=null;previewStage=null;renderKey='';
     message('');
-    await open();
+    await open(opener);
   });
   document.getElementById('companion-theme-settings')?.addEventListener('click',event=>{
     event.currentTarget.focus({preventScroll:true});
-    void openThemes();
+    void openThemes(event.currentTarget);
   });
-  document.addEventListener('mailai:language-changed',() => { feedback = null; renderKey = ''; message(''); paint(); if (!state) level.textContent = t('level',1); });
+  document.addEventListener('mailai:language-changed',() => { closeSheet();lastReceipt=null;endCelebration();feedback = null; renderKey = ''; message(''); paint(); if (!state) level.textContent = t('level',1); });
   new MutationObserver(checkAccount).observe(document.getElementById('account-mailbox-nav'),{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   window.mailaiEnergy.register('companion-growth',tick,10000);
   motionPreference.addEventListener('change', () => {
-    clearPaperPresses();
+    clearPaperPresses();endCelebration();
     updatePreviewMotion();
   });
   document.addEventListener('mailai:assistant-portrait',watchRewardMotion);
@@ -52316,7 +55913,8 @@ function showPostUpdateWhatsNew(outcome) {
   }
   function inviteAi() {
     readingTip.hidden = !(assistantHistoryChecked && state.mailboxDone && !state.aiDone &&
-      !state.deferred && _systemConfig?.mail?.logged_in && ready() && selectedEmailDetail);
+      !state.deferred && _systemConfig?.mail?.logged_in && ready() && selectedEmailDetail &&
+      !String(selectedEmailDetail.summary ?? '').trim());
   }
   el('reading-assistant-try').onclick = async ({currentTarget:button}) => {
     if (readingTip.hidden || !selectedEmailDetail) return;
@@ -52450,7 +56048,7 @@ function showPostUpdateWhatsNew(outcome) {
   const format = value => Number(value || 0).toLocaleString(currentI18nLanguage());
   const compact = value => Intl.NumberFormat('en', {notation:'compact',maximumFractionDigits:1}).format(value || 0);
   async function refresh() {
-    if (busy || document.hidden) return;
+    if (busy || document.hidden || (!dialog.open && trigger.closest('#system-view.hidden, .system-panel.hidden'))) return;
     const visible = dialog.open || trigger.getClientRects().length;
     if (!visible) return;
     busy = true;
@@ -52726,9 +56324,11 @@ function showPostUpdateWhatsNew(outcome) {
       const width = parseFloat(getComputedStyle(list).width);
       if (!list.getBoundingClientRect().width || !Number.isFinite(width)) return;
       const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
-      root.style.setProperty('--workspace-list-inset', getComputedStyle(list.querySelector('.list-header')).paddingLeft);
+      const inset = getComputedStyle(list.querySelector('.list-header')).paddingLeft;
+      const readingLeft = reading.getBoundingClientRect().left / zoom;
+      root.style.setProperty('--workspace-list-inset', inset);
       root.style.setProperty('--workspace-list-width', `${width}px`);
-      root.style.setProperty('--workspace-reading-left', `${reading.getBoundingClientRect().left / zoom}px`);
+      root.style.setProperty('--workspace-reading-left', `${readingLeft}px`);
     });
   }
   const sizes = new ResizeObserver(update);
@@ -53270,6 +56870,8 @@ function showPostUpdateWhatsNew(outcome) {
         resize.observe(target);
         observedTarget = target;
       }
+      // Read scroll offsets with the two rects, before inserting the overlay.
+      const bounds = boundsFor(host, rect, frame);
       if (!plate?.isConnected) {
         plate = document.createElement('div');
         plate.className = 'selection-glass-plate';
@@ -53279,7 +56881,6 @@ function showPostUpdateWhatsNew(outcome) {
         lastBounds = null;
       }
       const key = surface.key(target);
-      const bounds = boundsFor(host, rect, frame);
       // ResizeObserver and list updates can run immediately after selection.
       // Do not cancel an in-flight slide when its destination did not move.
       if (key === lastKey && sameBounds(lastBounds, bounds) && !plate.hidden) return;
@@ -53488,17 +57089,23 @@ function showPostUpdateWhatsNew(outcome) {
     applyFilters({ silent: true });
   }
   function updateWorkflowRows() {
+    let changed = false;
+    const defaults = {
+      handle_state: "unhandled",
+      snoozed_until: "",
+      followup_at: "",
+      focus_override: "",
+    };
     for (const e of allEmails) {
-      const extra = state.workflow.get(`${e._account_id || owner()}:${e.id}`);
-      if (extra) Object.assign(e, extra);
-      else if (state.loadedAccounts.has(e._account_id || owner()))
-        Object.assign(e, {
-          handle_state: "unhandled",
-          snoozed_until: "",
-          followup_at: "",
-          focus_override: "",
-        });
+      const account = e._account_id || owner();
+      if (!state.loadedAccounts.has(account)) continue;
+      const next = state.workflow.get(`${account}:${e.id}`) || defaults;
+      if (e.handle_state === next.handle_state && e.snoozed_until === next.snoozed_until &&
+          e.followup_at === next.followup_at && e.focus_override === next.focus_override) continue;
+      Object.assign(e, next);
+      changed = true;
     }
+    return changed;
   }
   async function loadWorkflow() {
     const account = owner(),
@@ -53535,11 +57142,17 @@ function showPostUpdateWhatsNew(outcome) {
           state.senders.set(`${accounts[i]}:${sender.address}`, sender.choice);
       } else console.warn("处理状态未更新", result.reason.message);
     });
-    updateWorkflowRows();
+    const rowsChanged = updateWorkflowRows();
     // A background workflow response may arrive while another folder is loading
     // or showing a retry. Only repaint the currently loaded page in that case.
-    if (window.mailaiMailboxStore?.supports()) window.mailaiMailboxStore.rendered();
-    else applyFilters({silent:true});
+    if (window.mailaiMailboxStore?.supports()) {
+      // The first page already contains workflow fields. Avoid rebuilding the
+      // sidebar and list for an identical startup response. Later refreshes may
+      // follow an optimistic edit, and focused views depend on sender rules.
+      const unchangedStartup = revision === 1 && !rowsChanged && state.view === "all" &&
+        !specialMailbox && !currentFilter.search && !selectedEmailDetail;
+      if (!unchangedStartup) window.mailaiMailboxStore.rendered();
+    } else applyFilters({silent:true});
     if (selectedEmailDetail) {
       const row = allEmails.find(
         (item) =>
@@ -53659,13 +57272,7 @@ function showPostUpdateWhatsNew(outcome) {
     searchBtn.setAttribute("aria-controls", "productivity-dialog");
     searchBtn.setAttribute("aria-expanded", "false");
     mailaiBindUI(searchBtn, "@aria-label", () => (mailaiText("高级搜索与保存搜索")));
-    searchBtn.onclick = () => {
-      const parsed = window.mailaiGetSearchInterpretation?.();
-      if (mailSearchState.revision===searchRevision && mailSearchState.projection?.ids) return openSearch();
-      if (!parsed?.structured) return openSearch(currentFilter.search ? {query:currentFilter.search} : {});
-      const mailbox = parsed.criteria.mailbox || specialMailbox || (['inbox','trash','spam','quarantine'].includes(currentFilter.status) ? currentFilter.status : 'all');
-      openSearch({...parsed.criteria,query:parsed.tokens.find(token=>token.field==='text')?.canonical || '',mailbox}, unifiedMailbox);
-    };
+    searchBtn.onclick = () => openListSearch(searchBtn);
     document.querySelector(".global-search").append(searchBtn);
     for (const nav of ["risk-nav", "category-nav"]) {
       const section = document.getElementById(nav)?.closest(".nav-group");
@@ -53711,11 +57318,62 @@ function showPostUpdateWhatsNew(outcome) {
       );
     return result;
   }
-  function openSearch(seed = {}, allAccounts) {
+  // Keep the live list and its selection intact. Only search automatically
+  // when every active condition has an equivalent in the advanced form.
+  function openListSearch(trigger, broaden = false) {
+    const projection = mailSearchState.revision === searchRevision && mailSearchState.projection;
+    const parsed = window.mailaiGetSearchInterpretation?.();
+    const seed = parsed?.structured ? {
+      ...parsed.criteria, query:parsed.tokens.find(token=>token.field==='text')?.canonical || ''
+    } : {query:projection?.ids ? '' : currentFilter.search};
+    const omitted = [];
+    const scopes = ['inbox','sent','drafts','trash','spam','quarantine'];
+    const folder = unifiedMailbox ? 'inbox' : specialMailbox || (currentServerFolder
+      ? scopes.find(role => serverFolderForRole(role)?.name === currentServerFolder)
+      : scopes.find(role => role === currentFilter.status));
+    if (!broaden && !folder && (currentServerFolder || currentFilter.status)) omitted.push(currentMailboxScopeLabel());
+    if (!broaden && folder && seed.mailbox && !['all',folder].includes(seed.mailbox)) {
+      omitted.push(mailaiText('搜索范围与当前文件夹冲突，请切换文件夹或调整条件'));
+    }
+    seed.mailbox = broaden ? 'all' : folder || seed.mailbox || 'all';
+    if (currentFilter.attachments) seed.has_attachment = true;
+    if (currentFilter.days !== 9999) {
+      const after = localDateKey(new Date(Date.now() - currentFilter.days * 86400000));
+      if (!seed.after || seed.after <= after) {
+        seed.after = after;
+        omitted.push(mailaiText('开始日期按整天计算'));
+      }
+    }
+    if (!specialMailbox) {
+      if (currentFilter.unread) seed.unread = true;
+      const mapped = {category:currentFilter.category, state:state.view !== 'all' ? state.view : ''};
+      for (const [key,value] of Object.entries(mapped)) {
+        if (!value) continue;
+        if (seed[key] && seed[key] !== value) omitted.push(key === 'state' ? window.mailaiWorkflowFilterLabel() : value);
+        else seed[key] = value;
+      }
+      for (const key of ['priority','domain','verdict','mailTags']) {
+        const label = document.querySelector(`#filter-chips [data-remove-filter="${key}"]`)?.title;
+        if (label) omitted.push(label);
+      }
+    }
+    if (projection?.ids) omitted.push(mailaiText(MAILAI_UI_COPY['searchLoop.sourcesHeading'][0]).replace('{0}', projection.ids.length));
+    if (projection?.excluded?.length) omitted.push(mailaiText(MAILAI_UI_COPY['searchLoop.skipped'][0]).replace('{0}',projection.excluded.length));
+    const accounts = unifiedMailbox || (broaden && !folder && !currentServerFolder && !currentFilter.status);
+    openSearch(seed, accounts, {trigger, omitted, auto:!omitted.length && Boolean(currentFilter.search)});
+  }
+  function openSearch(seed = {}, allAccounts, {trigger, omitted = [], auto, restore} = {}) {
     if (!seed.query && seed.text) seed = {...seed, query: seed.text};
     const rev = open(mailaiText('高级搜索'), `
-      <p class="advanced-search-intro" data-i18n="search.intro">按姓名、邮箱、主题或正文查找邮件，填写的条件需要同时满足。</p>
+      <div class="advanced-search-intro">
+        <span data-i18n="search.intro">按姓名、邮箱、主题或正文查找邮件，填写的条件需要同时满足。</span>
+        <button type="button" data-search-jump aria-controls="productivity-search-results" hidden></button>
+      </div>
       <form id="productivity-search-form">
+        <div class="advanced-search-unmapped" hidden>
+          <strong data-i18n="search.unmapped">以下条件无法完全沿用，请确认后再搜索</strong>
+          <ul></ul>
+        </div>
         <div data-search-fields>
           <div class="productivity-grid advanced-search-grid">
             <label class="wide"><span data-i18n="search.keywords">关键词</span><input data-criterion="query" maxlength="1000" placeholder="搜索主题、正文、姓名或邮箱" data-i18n-placeholder="search.keywordsPlaceholder"></label>
@@ -53742,12 +57400,26 @@ function showPostUpdateWhatsNew(outcome) {
       <section class="advanced-search-output" aria-label="搜索结果" data-i18n-aria="search.results"><div class="advanced-search-result-heading"><h3 data-search-count data-i18n="search.results">搜索结果</h3><button type="button" data-search-expand hidden></button></div><div class="advanced-search-applied" data-search-applied></div><div id="productivity-search-results" aria-live="polite"><p class="productivity-hint" data-i18n="search.initial">填写需要的条件后点击搜索；不必填写所有字段。</p></div></section>
     `);
     dialog.dataset.panel = 'advanced-search';
+    if (trigger?.isConnected) returnFocus = trigger;
     const form = dialog.querySelector('#productivity-search-form');
+    const unmapped = form.querySelector('.advanced-search-unmapped');
+    for (const label of omitted) {
+      const item = document.createElement('li');
+      item.textContent = label;
+      unmapped.querySelector('ul').append(item);
+    }
+    unmapped.hidden = !omitted.length;
     form.querySelector('.advanced-search-actions').after(dialog.querySelector('[data-message]'));
     const host = dialog.querySelector('#productivity-search-results');
     const submit = form.querySelector('[type=submit]');
     const expand = dialog.querySelector('[data-search-expand]');
     const count = dialog.querySelector('[data-search-count]');
+    const jump = dialog.querySelector('[data-search-jump]');
+    count.tabIndex = -1;
+    jump.onclick = () => {
+      count.focus({preventScroll:true});
+      count.closest('.advanced-search-output').scrollIntoView({block:'start'});
+    };
     const saved = dialog.querySelector('#productivity-saved-search');
     const allControl = dialog.querySelector('#productivity-all-accounts');
     const account = dialogAccount;
@@ -53760,6 +57432,15 @@ function showPostUpdateWhatsNew(outcome) {
     });
     allControl.checked = allAccounts ?? Boolean(seed.all_accounts);
     form.querySelector('.advanced-search-more').open = Boolean(seed.correspondent || seed.state || seed.category);
+    const mailbox = form.querySelector('[data-criterion="mailbox"]');
+    const accountName = _systemConfig?.accounts?.find(a=>a.id===account)?.user;
+    const scope = dialog.querySelector('[data-account-label]');
+    const showScope = () => mailaiBindUI(scope,'textContent',()=>[
+      allControl.checked ? mailaiText('所有可见账号') : accountName || mailaiText('当前邮箱'),
+      mailaiT(mailbox.selectedOptions[0]?.dataset.i18n) || mailbox.selectedOptions[0]?.textContent,
+      mailaiText('仅已同步邮件')
+    ].join(' · '));
+    showScope();
     const working = value => {
       submit.disabled = value;
       host.setAttribute('aria-busy', String(value));
@@ -53783,47 +57464,122 @@ function showPostUpdateWhatsNew(outcome) {
     const changed = () => {
       const pending = submit.disabled;
       cancel();
+      showScope();
       const more = host.querySelector('[data-more-search]');
       if (more) more.disabled = true;
+      host.querySelectorAll('[data-search-widen],[data-search-clear-filters]').forEach(n=>n.disabled=true);
+      jump.hidden = true;
       if (searched || pending) msg(mailaiText('条件已修改，请点击搜索更新结果'));
     };
     form.addEventListener('input', changed); form.addEventListener('change', changed);
-    const run = async (append = false) => {
-      if (append && submit.disabled) return;
-      controller?.abort(); controller = new AbortController();
-      const request = ++requestRevision;
-      const current = () => live(rev) && request === requestRevision;
-      if (!append) {criteria = getCriteria(); all = allControl.checked; offset = 0;}
-      working(true); msg(mailaiText('正在搜索…'));
-      try {
-        const result = await api('/api/productivity/search', {accountId:account, signal:controller.signal, ...json({criteria,offset,limit:50,all_accounts:all})});
-        if (!current()) return;
+    const showEmpty = () => {
+      host.innerHTML = `<div class="advanced-search-empty"><strong data-i18n="search.noResults">没有符合这些条件的邮件</strong>
+        <p data-i18n="search.emptyHelp">可以先只填写发件人，再逐步添加主题或日期；也请确认邮件已同步到当前邮箱。</p>
+        <div class="productivity-actions">
+          <button type="button" data-search-widen data-i18n="search.widen">扩大范围</button>
+          <button type="button" data-search-clear-filters data-i18n="ui.657d9cbf45ec" data-i18n-title="search.clearKeepWords" title="保留关键词和邮件范围，清除其他筛选">清除筛选</button>
+        </div></div>`;
+      const widen = host.querySelector('[data-search-widen]');
+      const clear = host.querySelector('[data-search-clear-filters]');
+      const expandFolders = mailbox.value !== 'all';
+      if (!expandFolders) {
+        widen.hidden = all || (_systemConfig?.accounts?.length || 0) < 2;
+        mailaiBindUI(widen, 'textContent', () => mailaiText('搜索所有可见账号'));
+      }
+      widen.onclick = () => {
+        if (expandFolders) mailbox.value = 'all';
+        else allControl.checked = true;
+        showScope();
+        run();
+      };
+      const filters = [...form.querySelectorAll('[data-criterion]:not([data-criterion=query],[data-criterion=mailbox])')];
+      clear.hidden = !filters.some(n=>n.type === 'checkbox' ? n.checked : n.value);
+      clear.onclick = () => {
+        for (const n of filters) {
+          if (n.type === 'checkbox') n.checked = false;
+          else n.value = '';
+        }
+        run();
+      };
+      if (widen.hidden && clear.hidden) {
+        const edit = host.querySelector('.productivity-actions');
+        edit.innerHTML = '<button type="button" data-i18n="searchLoop.editQuery">修改关键词</button>';
+        edit.firstElementChild.onclick = () => {
+          dialog.classList.remove('advanced-search-collapsed'); updateExpand();
+          form.querySelector('[data-criterion=query]').select();
+        };
+      }
+    };
+    let displayed = [];
+    const renderResults = (result, append) => {
         searched = true; expand.hidden = false; updateExpand();
         host.querySelector('[data-more-search]')?.remove();
-        if (!append) host.replaceChildren();
+        if (!append) {host.replaceChildren(); displayed = [];}
+        const applied = criteria, appliedAll = all;
         for (const row of result.items) {
           const node = document.createElement('button'); node.type='button'; node.className='productivity-result';
           const kind = row.kind==='sent' || row.status==='sent' ? mailaiText('已发送') : row.kind==='draft' || row.status==='draft' ? mailaiText('草稿') : mailaiText('邮件');
           const sender = [row.from_name,row.from_addr || row.to_addr].filter(Boolean).join(' · ');
           node.innerHTML=`<strong>${esc(row.subject || mailaiText('无主题'))}</strong><small>${esc(row.account_user || '')} ${esc(kind)} · ${esc(sender)} · ${esc(row.date ? new Date(row.date).toLocaleString(currentI18nLanguage()) : '')}</small><small>${esc(row.preview || '')}</small>`;
-          node.onclick=()=>busy(node,async()=>{await revealResult(row,account);if(live(rev))dialog.close();});host.append(node);
+          const index = displayed.push(row) - 1;
+          node.onclick=()=>busy(node,async()=>{
+            // A return to this result is a continuation of the same search,
+            // even if opening it just removed its unread flag.
+            const snapshot = {
+              index, scroll:host.scrollTop, dialogScroll:dialog.scrollTop, bodyScroll:host.closest('.productivity-body').scrollTop,
+              collapsed:dialog.classList.contains('advanced-search-collapsed'),
+              result:{...result,items:displayed.slice(),has_more:Boolean(host.querySelector('[data-more-search]'))}
+            };
+            const target = row.account_id || account;
+            const sameList = currentFilter.search && !specialMailbox && row.kind === 'email' &&
+              searchResults?.some(item => item.id === row.id && (item._account_id || owner()) === target);
+            if (sameList && unifiedMailbox) await selectUnifiedEmail(row.id,target);
+            else if (sameList) await selectEmail(row.id);
+            else await revealResult(row,account);
+            if ((!dialog.open || live(rev)) && row.kind !== 'draft' && owner() === target && selectedEmailId === row.id &&
+                (row.kind === 'sent' ? specialMailbox === 'sent' : selectedEmailDetail)) {
+              const back = addSearchReturn(target,row.id,applied,appliedAll,snapshot);
+              if (live(rev)) returnFocus = back;
+              else back.focus({preventScroll:true});
+            }
+            if(live(rev))dialog.close();
+          });
+          host.append(node);
         }
-        offset += result.items.length;
+        offset = displayed.length;
         paintApplied(result.criteria || criteria);
         const shown = offset;
         mailaiBindUI(count,'textContent',()=>mailaiTemplate`已显示 ${shown} 封邮件`);
-        if (!offset) host.innerHTML='<div class="advanced-search-empty"><strong data-i18n="search.noResults">没有符合这些条件的邮件</strong><p data-i18n="search.emptyHelp">可以先只填写发件人，再逐步添加主题或日期；也请确认邮件已同步到当前邮箱。</p></div>';
+        jump.hidden = false;
+        mailaiBindUI(jump,'textContent',()=>mailaiText('搜索结果')+' · '+shown+' ↓');
+        if (!offset) showEmpty();
         if (result.has_more) {const more=document.createElement('button');more.type='button';more.dataset.moreSearch='';mailaiBindUI(more,'textContent',()=>mailaiText('继续显示'));more.onclick=()=>run(true);host.append(more);}
         window.mailaiMotion.reveal(host);
         msg(result.failed_accounts?.length ? mailaiText('部分账号未读取，当前结果不完整，请切换对应账号检查') : mailaiText('搜索完成，以上结果符合所示条件'));
+    };
+    const run = async (append = false) => {
+      if (append && submit.disabled) return;
+      controller?.abort(); controller = new AbortController();
+      const request = ++requestRevision;
+      const current = () => live(rev) && request === requestRevision;
+      if (!append) {criteria = getCriteria(); all = allControl.checked; offset = 0; unmapped.hidden = true;}
+      working(true); msg(mailaiText('正在搜索…'));
+      try {
+        const result = await api('/api/productivity/search', {accountId:account, signal:controller.signal, ...json({criteria,offset,limit:50,all_accounts:all})});
+        if (!current()) return;
+        renderResults(result, append);
       } catch (error) {
         if (!current() || error.name==='AbortError') return;
         msg(mailaiSystemMessage(error.message),true);
       } finally {if(current())working(false);}
     };
-    form.onsubmit=event=>{event.preventDefault();run();};
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      await run();
+      if (live(rev) && jump.getClientRects().length) jump.click();
+    };
     form.querySelector('[data-search-reset]').onclick=()=>{
-      cancel();form.reset();allControl.checked=false;
+      cancel();form.reset();allControl.checked=false;showScope();unmapped.hidden=true;displayed=[];jump.hidden=true;
       dialog.classList.remove('advanced-search-collapsed');
       form.querySelector('.advanced-search-more').open=false;
       host.innerHTML='<p class="productivity-hint" data-i18n="search.initial">填写需要的条件后点击搜索；不必填写所有字段。</p>';
@@ -53843,7 +57599,26 @@ function showPostUpdateWhatsNew(outcome) {
       const result=await api('/api/productivity/searches',{accountId:account,...json({name,criteria:savedCriteria})});
       if(live(rev)){savedItems.set(String(result.id),{name,criteria:savedCriteria});saved.add(new Option(name,String(result.id)));mailaiBindUI(savedStatus,'textContent',()=>mailaiText('搜索条件已保存'));}
     });
-    if(Object.keys(seed).length)run();
+    if (restore) {
+      criteria = getCriteria(); all = allControl.checked;
+      dialog.classList.toggle('advanced-search-collapsed',restore.collapsed);
+      renderResults(restore.result,false);
+      const target = host.querySelectorAll('.productivity-result')[restore.index];
+      dialog.scrollTop = restore.dialogScroll;
+      host.closest('.productivity-body').scrollTop = restore.bodyScroll;
+      host.scrollTop = restore.scroll;
+      target?.focus({preventScroll:true});
+    } else if (auto ?? Object.keys(seed).length) run();
+  }
+  function addSearchReturn(account, id, criteria, all, snapshot) {
+    const back = document.createElement('button');
+    back.type='button'; back.className='advanced-search-return';
+    mailaiBindUI(back,'textContent',()=>mailaiText('返回高级搜索结果'));
+    back.onclick=()=>{
+      if (owner() === account && selectedEmailId === id) openSearch(criteria,all,{trigger:back,restore:snapshot});
+    };
+    document.getElementById('reading-content').prepend(back);
+    return back;
   }
   async function revealResult(row, account) {
     const id = row.account_id || account;
@@ -53858,7 +57633,7 @@ function showPostUpdateWhatsNew(outcome) {
     }
     if (row.kind === "sent") {
       const item = await api(`/api/mail/sent/${row.id}`, { accountId: id });
-      await openAccountMailbox(id, "sent");
+      if (specialMailbox !== 'sent' || id !== owner()) await openAccountMailbox(id, "sent");
       return selectSpecialMessage(row.id, item);
     }
     if (row.status === "trash") await openAccountMailbox(id, "trash");
@@ -55976,7 +59751,7 @@ function showPostUpdateWhatsNew(outcome) {
         item('filter-reply',mailaiText('仅看「待回复」邮件'),()=>setWorkflowFilterView('reply'),'','filter reply daifu'),
         item('filter-focus',mailaiText('仅看重点邮件'),()=>setWorkflowFilterView('focus'),'','filter focus zhongdian'),
         item('filter-all',mailaiText('显示全部邮件'),()=>setWorkflowFilterView('all'),'','filter all quanbu'),
-        item('advanced',mailaiText('高级搜索'),openSearch,'','advanced search'),
+        item('advanced',mailaiText('高级搜索'),()=>openListSearch(),'','advanced search'),
         item('templates',mailaiText('邮件模板'),templates,'','template moban'),
         item('attachments',mailaiText('附件中心'),openAttachmentCenter,'btn-attachments','attachment fujian'),
         item('scheduled',mailaiText('定时发送'),scheduled,'','scheduled send'),
@@ -56339,6 +60114,7 @@ function showPostUpdateWhatsNew(outcome) {
   };
   window.mailaiProductivity = {
     openSearch,
+    openListSearch,
     templates,
     scheduled,
     scheduleTime,
@@ -57797,14 +61573,15 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
 
   function renderTags() {
     const previous=bar.querySelector('[data-tag-options] input:focus')?.value;
-    const scroll=bar.querySelector('[data-tag-options]').scrollTop;
+    const options=bar.querySelector('[data-tag-options]');
+    const scroll=options.childElementCount ? options.scrollTop : 0;
     const search=bar.querySelector('[data-tag-search]').value.trim().toLocaleLowerCase();
     const tags=state.facets.tags.filter(t => !search || t.name.toLocaleLowerCase().includes(search));
-    bar.querySelector('[data-tag-options]').innerHTML=['personal','directory'].map(source => {
+    options.innerHTML=['personal','directory'].map(source => {
       const rows=tags.filter(t=>t.source===source);
       return rows.length ? `<p class="contact-tag-section">${source==='personal' ? mailaiText('个人标签') : mailaiText('导入标签')}</p>`+rows.map(t=>`<label class="contact-tag-option"><input type="checkbox" value="${esc(t.id)}" ${state.tags.has(t.id)?'checked':''}><span>${esc(t.name)}</span><small>${t.count}</small></label>`).join('') : '';
     }).join('') || '<p class="contact-filter-hint">'+(search ? mailaiText('没有匹配的标签') : mailaiText('暂无标签，可先创建个人标签'))+'</p>';
-    bar.querySelector('[data-tag-options]').scrollTop=scroll;
+    if (scroll) options.scrollTop=scroll;
     if(previous)bar.querySelector(`[data-tag-options] input[value="${CSS.escape(previous)}"]`)?.focus({preventScroll:true});
   }
   function renderControls() {
@@ -58254,10 +62031,22 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
 
   // 4. Compose Persona Strip + AI sidebar persona note + quick persona edit dialog
   const composeFields = document.querySelector('#compose-modal .compose-fields');
-  const personaStrip = document.createElement('div');
+  const personaStrip = document.createElement('details');
   personaStrip.id = 'compose-persona-strip';
   personaStrip.className = 'compose-persona-strip hidden';
+  const personaTitle = document.createElement('summary');
+  const personaInfo = document.createElement('div');
+  personaStrip.append(personaTitle, personaInfo);
   composeFields?.after(personaStrip);
+  const style = document.getElementById('compose-writing-style');
+  const styleValue = document.getElementById('compose-style-value');
+  const toneLabel = value => toneOptions().find(item => item.value === value)?.label || value;
+  function refreshStyle() {
+    styleValue.textContent = [...style.querySelectorAll('select')].map(select => select.selectedOptions[0]?.textContent).join(' · ');
+  }
+  style.addEventListener('change', refreshStyle);
+  style.addEventListener('reset', () => { style.open = false; refreshStyle(); });
+  refreshStyle();
 
   const aiContextBlock = document.querySelector('#compose-ai-panel .compose-ai-context-block');
   const aiPersonaNote = document.createElement('p');
@@ -58305,18 +62094,20 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     aiPersonaNote.classList.remove('hidden');
     const summaryParts = [];
     if (eff.role_key) summaryParts.push(roleShortLabel(eff.role_key) || eff.short_label || eff.role_label);
-    if (eff.tone) summaryParts.push(mailaiTemplate`语气：${eff.tone}`);
+    if (eff.tone) summaryParts.push(mailaiTemplate`语气：${toneLabel(eff.tone)}`);
     if (eff.salutation) summaryParts.push(mailaiTemplate`称呼：${eff.salutation}`);
     if (eff.matched_memories?.length) summaryParts.push(mailaiTemplate`命中记忆 ${eff.matched_memories.length} 条`);
     aiPersonaNote.textContent = mailaiTemplate`已匹配收件人画像：${summaryParts.join(' · ') || eff.contact_summary}`;
   }
 
   function renderPersonaStrip() {
+    refreshStyle();
     const toValue = document.getElementById('compose-to')?.value || '';
     const eff = latestResolution?.effective;
     if (!document.body.classList.contains('compose-open') || !toValue.trim() || !eff?.primary_email) {
       personaStrip.classList.add('hidden');
-      personaStrip.innerHTML = '';
+      personaStrip.open = false;
+      personaInfo.replaceChildren();
       renderAiPersonaNote();
       return;
     }
@@ -58330,13 +62121,14 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       ? `<em class="contact-role-pill" data-role-key="${esc(rk)}" data-role-source="${esc(eff.role_source || 'inferred')}">${esc(eff.role_source === 'explicit' ? mailaiTemplate`角色：${roleShortLabel(rk) || eff.short_label}` : mailaiTemplate`识别：${roleShortLabel(rk) || eff.short_label}`)}</em>`
       : `<span class="compose-persona-chip">${esc(mailaiText('未设角色 · 可补充称呼与签名'))}</span>`;
     const chips = [];
-    if (eff.tone) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`语气：${eff.tone}`)}</span>`);
+    if (eff.tone) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`语气：${toneLabel(eff.tone)}`)}</span>`);
     if (eff.signature_name) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`签名：${eff.signature_name}`)}</span>`);
     if (eff.salutation) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`称呼：${eff.salutation}`)}</span>`);
     if (eff.matched_memories?.length) chips.push(`<span class="compose-persona-chip">${esc(mailaiTemplate`命中记忆 ${eff.matched_memories.length} 条`)}</span>`);
 
     personaStrip.classList.remove('hidden');
-    personaStrip.innerHTML = `
+    personaTitle.textContent = [mailaiText('收件人画像'), roleShortLabel(rk)].filter(Boolean).join(' · ');
+    personaInfo.innerHTML = `
       <div class="compose-persona-meta">
         ${rolePill}
         <span class="compose-persona-summary">${esc(eff.contact_summary || eff.primary_email)}</span>
@@ -58552,6 +62344,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   new MutationObserver(() => {
     if (!document.body.classList.contains('compose-open')) {
       clearTimeout(personaTimer);
+      style.open = false;
       latestResolution = null;
       renderPersonaStrip();
     }
@@ -61536,7 +65329,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       ${error ? `<p role="alert">${esc(error)}</p>` : ''}
       ${d && !history ? plan(d) : ''}
       <div class="ia-toolbar">
-        <h3>${history ? mailaiText('稍后与已收起') : mailaiText('待处理建议')} ${d ? items.length : ''}</h3>
+        <h3>${history ? mailaiText('稍后与已收起') : mailaiText('待确认建议')} ${d ? items.length : ''}</h3>
         <div class="ia-controls">
           ${button('history', history ? mailaiText('返回待处理') : mailaiText('稍后与已收起'), false, history ? 'back' : 'history')}
           ${button('reload', mailaiText('刷新'), false, 'reload')}
@@ -61797,11 +65590,88 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     seen[key] = until;
     write(noticeKey(), seen);
   }
-  function hideBubble() {
+  // Fold a non-urgent reminder into the existing Todo control while reading results.
+  // Its original expiry and snooze state remain authoritative.
+  const todoButton=document.getElementById('btn-todos');
+  const workspace=document.querySelector('.layout');
+  let quietUntil=0, idleTimer=0, pressedPointer=null;
+  function syncBubble() {
+    if(!shown||bubble.contains(document.activeElement))return;
+    if(shown.kind==='code'){startDisplayTimer();return;}
+    const editing=document.activeElement?.matches('input:not([type=button]),textarea,[contenteditable=true]');
+    // A focus change between pointerdown and pointerup must never put a new
+    // hit target under the pointer. Editing and setup stay quiet until closed.
+    const remaining=quietUntil-Date.now();
+    const quiet=Boolean(editing || currentFilter.search || remaining>0 ||
+      document.body.classList.contains('compose-open') || workspace?.classList.contains('hidden') ||
+      (bubble.hidden && pressedPointer!==null));
+    clearTimeout(idleTimer);
+    if(remaining>0)idleTimer=setTimeout(syncBubble,remaining+20);
+    bubble.hidden=quiet;
+    if(quiet){
+      todoButton.dataset.reminder=labels[shown.kind]();
+      todoButton.setAttribute('aria-description',labels[shown.kind]());
+    }else{
+      clearMarker();
+      startDisplayTimer();
+    }
+  }
+  // Don't consume a reminder's display time if it first arrived during a search.
+  function startDisplayTimer(){
+    if(shown.displayed)return;
+    shown.displayed=true;
+    const now=Date.now();
+    remember(shown.key,shown.expires||now+32*86400000);
+    nextAllowed=now+60000;
+    const duration=shown.kind==='code'?Math.min(45000,shown.expires-now):16000;
+    timer=setTimeout(()=>{
+      hideBubble(true);
+      schedule();
+    },duration);
+  }
+  function clearMarker(){
+    delete todoButton.dataset.reminder;
+    todoButton.removeAttribute('aria-description');
+  }
+  function readingResults(){
+    if(!shown||shown.kind==='code')return;
+    quietUntil=Date.now()+1300;
+    syncBubble();
+  }
+  document.addEventListener('pointerdown',event=>{
+    if(event.isPrimary&&!bubble.contains(event.target))pressedPointer=event.pointerId;
+  },true);
+  function endPress(event){
+    if(event.type!=='blur'&&pressedPointer!==event.pointerId)return;
+    pressedPointer=null;
+    if(shown&&bubble.hidden&&shown.kind!=='code'){
+      quietUntil=Math.max(quietUntil,Date.now()+250);
+      syncBubble();
+    }
+  }
+  document.addEventListener('pointerup',endPress,true);
+  document.addEventListener('pointercancel',endPress,true);
+  window.addEventListener('blur',endPress);
+  document.getElementById('email-list').addEventListener('scroll',readingResults,{passive:true});
+  document.addEventListener('focusin',syncBubble);
+  document.addEventListener('focusout',()=>{if(shown)queueMicrotask(syncBubble);});
+  // Remember the entry point only when the user actually enters the notification.
+  bubble.addEventListener('focusin', (event) => {
+    if (shown && !bubble.contains(event.relatedTarget)) shown.returnFocus = event.relatedTarget;
+  });
+  function hideBubble(restoreFocus = false) {
+    const shouldRestore = restoreFocus && shown?.id === account() && bubble.contains(document.activeElement) && !blocked();
+    const target = shown?.returnFocus;
     clearTimeout(timer);
+    clearTimeout(idleTimer);
+    clearMarker();
     shown = null;
     bubble.hidden = true;
     bubble.replaceChildren();
+    if (shouldRestore) {
+      if (target?.isConnected) target.focus?.({ preventScroll: true });
+      if (document.activeElement === document.body) document.getElementById('assistant-orb')?.focus({ preventScroll: true });
+    }
   }
   function reset() {
     ++generation;
@@ -61864,14 +65734,29 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
         mailaiText('待办') + ' ' + d.due.length,
         mailaiText('日程') + ' ' + d.events.length,
         mailaiText('待催办') + ' ' + d.followups.length,
-        mailaiText('待处理') + ' ' + active().length,
+        mailaiText('待确认建议') + ' ' + active().length,
       ];
       add('daily', 'daily:' + d.today, counts.join(' · '), { first });
     }
     return items;
   }
+  let waitingForDock = false;
   function schedule() {
     clearTimeout(nextTimer);
+    // Start the reminder's display time only once the real companion is visible.
+    if (waitingForDock) return;
+    const splash = document.getElementById('app-preloader');
+    if (splash) {
+      waitingForDock = true;
+      const dock = new MutationObserver(() => {
+        if (splash.isConnected) return;
+        dock.disconnect();
+        waitingForDock = false;
+        schedule();
+      });
+      dock.observe(splash.parentNode, { childList: true });
+      return;
+    }
     const p = prefs(),
       now = Date.now();
     if (blocked() || !allowed(p) || !account()) {
@@ -61895,7 +65780,6 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     shown = { ...item, id: account() };
     const otp = item.kind === 'code',
       parcel = item.kind === 'parcel';
-    const duration = otp ? Math.min(45000, item.expires - now) : 16000;
     const identity = activeMailAccount()?.user || '';
     bubble.innerHTML = `<div class="ia-bubble-head"><b>${labels[item.kind]()}</b>${button('close', '×')}</div>
       <small data-user-content>${esc(identity)}</small><div data-user-content>${esc(item.text)}</div>
@@ -61906,33 +65790,29 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
         ${otp ? (p.privacy ? button('show', mailaiText('显示')) : '') : button('open', item.first ? mailaiText('查看今日安排') : mailaiText('查看'), !parcel)}
         ${otp ? '' : button('delay', mailaiText('稍后提醒'))}</div>`;
     bubble.querySelector('[data-insight=close]').setAttribute('aria-label', mailaiText('关闭'));
-    bubble.hidden = false;
-    remember(item.key, item.expires || now + 32 * 86400000);
-    nextAllowed = now + 60000;
-    timer = setTimeout(() => {
-      hideBubble();
-      schedule();
-    }, duration);
+    bubble.hidden = !otp && pressedPointer!==null;
+    syncBubble();
   }
   bubble.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-insight]'),
       item = shown;
     if (!btn || !item || item.id !== account() || item.expires <= Date.now()) {
-      hideBubble();
+      hideBubble(true);
       return;
     }
     try {
       const op = btn.dataset.insight;
       if (op === 'show') {
         bubble.querySelector('.ia-number').textContent = item.code;
+        if (document.activeElement === btn) bubble.querySelector('[data-insight=copy]').focus({ preventScroll: true });
         btn.remove();
         return;
       }
       if (op === 'copy') {
         await copy(item.code || item.card.number);
-        if (item !== shown) return;
+        if (item !== shown || item.id !== account()) return;
       }
-      hideBubble();
+      hideBubble(op !== 'open');
       if (op === 'delay') remember(item.key, Date.now() + (item.kind === 'soon' ? 300000 : 600000));
       if (op === 'open') {
         if (item.calendar) return window.openCalendarTimeline();
@@ -61985,13 +65865,19 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     hideBubble();
     render();
   });
-  new MutationObserver(() => {
-    if (shown && blocked()) hideBubble();
-  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  const visibilityObserver=new MutationObserver(()=>{
+    if(!shown)return;
+    if(blocked())hideBubble();
+    else syncBubble();
+  });
+  for(const host of [document.body,workspace]){
+    if(host)visibilityObserver.observe(host,{attributes:true,attributeFilter:['class']});
+  }
   window.addEventListener('mailai-tasks-changed', () => {
     if (!visible()) void load(account(), true);
   });
   window.todoInsights = {
+    syncBubble,
     load,
     render,
     closeSettings,
@@ -63383,6 +67269,7 @@ async function syncActiveMailbox() {
   const state = {account:'', tags:[], rules:[], revision:0, query:'', rows:[]};
   const group = document.getElementById('mail-tag-group');
   const nav = document.getElementById('mail-tag-nav');
+  let renderedTags = null;
   const ordered = tags => [...tags].sort((a,b)=>a.name.localeCompare(b.name,currentI18nLanguage(),{numeric:true,sensitivity:'base'}));
   const post = body => ({method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
   const selected = () => currentFilter.mailTags || [];
@@ -63428,11 +67315,17 @@ async function syncActiveMailbox() {
     if(counts)for(const [name,count] of Object.entries(counts))tags.set(name,{...(tags.get(name) || {name,color:'#548879'}),count});
     if(counts)for(const tag of tags.values())tag.count=counts[tag.name] || 0;
     for (const name of selected()) if (!tags.has(name)) tags.set(name, {name, color:'#548879', count:0});
-    const scroll=nav.scrollTop, focus=nav.querySelector('button:focus')?.dataset.mailTag;
+    const markup = [...tags.values()].filter(tag=>!state.query || tag.name.toLocaleLowerCase().includes(state.query)).sort((a,b) => a.name.localeCompare(b.name,currentI18nLanguage(),{numeric:true,sensitivity:'base'})).map(tag => `<button type="button" class="nav-item mail-tag-filter ${selected().includes(tag.name) ? 'active' : ''}" data-mail-tag="${esc(tag.name)}" aria-pressed="${selected().includes(tag.name)}"><span class="mail-label-check" aria-hidden="true">${selected().includes(tag.name) ? '✓' : ''}</span><span class="mail-label-dot" style="--mail-label-color:${color(tag)}"></span><span class="mail-tag-name" data-user-content>${esc(tag.name)}</span><span class="count">${tag.count}</span></button>`).join('') || `<p class="mail-tags-empty">${state.query ? mailaiText('没有匹配的标签') : mailaiText("用标签整理项目、客户和日常邮件")}</p>`;
+    // The page and the async tag catalogue often resolve to the same controls.
+    if (markup !== renderedTags || !nav.firstElementChild) {
+      const scroll = nav.querySelector('button') ? nav.scrollTop : 0;
+      const focus = nav.querySelector('button:focus')?.dataset.mailTag;
+      nav.innerHTML = markup;
+      renderedTags = markup;
+      if (scroll) nav.scrollTop = scroll;
+      if (focus) nav.querySelector(`[data-mail-tag="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
+    }
     search.hidden=tags.size<7 && !state.query;
-    nav.innerHTML = [...tags.values()].filter(tag=>!state.query || tag.name.toLocaleLowerCase().includes(state.query)).sort((a,b) => a.name.localeCompare(b.name,currentI18nLanguage(),{numeric:true,sensitivity:'base'})).map(tag => `<button type="button" class="nav-item mail-tag-filter ${selected().includes(tag.name) ? 'active' : ''}" data-mail-tag="${esc(tag.name)}" aria-pressed="${selected().includes(tag.name)}"><span class="mail-label-check" aria-hidden="true">${selected().includes(tag.name) ? '✓' : ''}</span><span class="mail-label-dot" style="--mail-label-color:${color(tag)}"></span><span class="mail-tag-name" data-user-content>${esc(tag.name)}</span><span class="count">${tag.count}</span></button>`).join('') || `<p class="mail-tags-empty">${state.query ? mailaiText('没有匹配的标签') : mailaiText("用标签整理项目、客户和日常邮件")}</p>`;
-    nav.scrollTop=scroll;
-    if(focus)nav.querySelector(`[data-mail-tag="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
     group.querySelector('[data-mail-tag-selection]').hidden = !selected().length;
     group.querySelector('[data-mail-tag-mode]').value = currentFilter.mailTagMode || 'any';
     group.querySelector('[data-mail-tag-mode]').hidden = selected().length < 2;
@@ -63663,6 +67556,17 @@ async function syncActiveMailbox() {
           panel.innerHTML = `<div class="mail-tags-list">${state.tags.map(tag => `<article>${chip(tag)}<small>${tag.count}<span data-i18n="ui.a5a7f147d294">${mailaiText(" 封")}</span></small><button type="button" data-edit-tag="${tag.id}"><span data-i18n="mailTags.051836569928">${mailaiText("编辑")}</span></button><button type="button" data-delete-tag="${tag.id}"><span data-i18n="ui.2f9daa828907">${mailaiText("删除")}</span></button></article>`).join('') || `<p class="mail-tags-empty"><span data-i18n="mailTags.fd8d47324bff">${mailaiText("创建标签后，可手动设置或按规则自动添加。")}</span></p>`}</div><form data-tag-form><h3 data-tag-form-title><span data-i18n="mailTags.040692852ad5">${mailaiText("新建标签")}</span></h3><div class="mail-tags-create"><label class="mail-tags-field"><span data-i18n="mailTags.88ca83c0374a">${mailaiText("标签名称")}</span><input name="name" required maxlength="80" placeholder="${mailaiText("例如：客户、项目 A、发票")}" data-i18n-placeholder="mailTags.0fff42b8624f"></label><label class="mail-tags-field"><span data-i18n="mailTags.070a8016fcc3">${mailaiText("颜色")}</span><input type="color" name="color" value="#548879"></label><button class="primary-action" type="submit"><span data-i18n="ui.a3030bf8f16d">${mailaiText("保存")}</span></button><button type="button" data-reset-tag hidden><span data-i18n="mailTags.4b29ce8e4093">${mailaiText("取消编辑")}</span></button></div></form>`;
           let editing = null;
           const form = panel.querySelector('form');
+          async function finishTagChange(text) {
+            // Leave the original disabled form in place until the refresh settles.
+            // A successful write still needs to show its local result if refresh fails.
+            try { await refreshMailbox(account); }
+            finally {
+              if (dialog.open && panel.isConnected && isCurrent(account)) {
+                renderPanel('tags');
+                dialog.querySelector('.mail-tags-message').textContent=text;
+              }
+            }
+          }
           const reset = () => { dirty=false;editing=null; form.reset(); panel.querySelector('[data-tag-form-title]').textContent=mailaiText("新建标签"); panel.querySelector('[data-reset-tag]').hidden=true; };
           panel.querySelector('[data-reset-tag]').onclick = reset;
           for (const button of panel.querySelectorAll('[data-edit-tag]')) button.onclick = () => { if(dirty){requestDiscard(()=>button.click());return;} const tag=state.tags.find(t=>t.id===Number(button.dataset.editTag)); editing=tag.id; form.elements.name.value=tag.name; form.elements.color.value=tag.color; panel.querySelector('[data-tag-form-title]').textContent=mailaiText("编辑标签"); panel.querySelector('[data-reset-tag]').hidden=false; form.elements.name.focus(); };
@@ -63671,8 +67575,7 @@ async function syncActiveMailbox() {
             const previous = state.tags.find(t=>t.id===editing)?.name;
             void mutate(account, () => write('/api/mail/tags',{...post({id:editing,name:form.elements.name.value,color:form.elements.color.value}),accountId:account}), async result => {
               if(previous) currentFilter.mailTags=selected().map(name=>name===previous?result.name:name);
-              renderPanel('tags'); await refreshMailbox(account);
-              dialog.querySelector('.mail-tags-message').textContent=mailaiText("标签已保存");
+              await finishTagChange(mailaiText("标签已保存"));
             });
           };
           for (const button of panel.querySelectorAll('[data-delete-tag]')) button.onclick = () => {
@@ -63680,8 +67583,8 @@ async function syncActiveMailbox() {
             const tag=state.tags.find(t=>t.id===Number(button.dataset.deleteTag));
             const affected=state.rules.filter(rule=>rule.tag_ids.includes(tag.id)).length;
             confirmInline(button, mailaiTemplate`删除“${tag.name}”？将移除邮件上的此标签${affected ? mailaiText("，并更新相关自动规则") : ''}。邮件会保留。`, () => void mutate(account, () => write(`/api/mail/tags/${tag.id}`,{method:'DELETE',accountId:account}), async () => {
-              currentFilter.mailTags=selected().filter(name=>name!==tag.name); renderPanel('tags'); await refreshMailbox(account);
-              dialog.querySelector('.mail-tags-message').textContent=mailaiText("标签已删除");
+              currentFilter.mailTags=selected().filter(name=>name!==tag.name);
+              await finishTagChange(mailaiText("标签已删除"));
             }));
           };
         } else {
@@ -65416,6 +69319,268 @@ globalThis.MailAIModules?.register('dashboardCharts', {
     }
     return true;
   };
+})();
+
+;
+/* ---- compact-toolbar.js ---- */
+/* Use the original controls and bindings on both sides of the breakpoint. */
+(() => {
+  const narrow = matchMedia('(max-width:760px)');
+  const bar = document.querySelector('.topbar .global-actions');
+  const task = document.getElementById('btn-task-center');
+  const badge = task.querySelector('[data-task-count]');
+  const security = bar.querySelector('.nav-security-menu');
+  const more = document.getElementById('btn-mobile-more');
+  const panel = document.getElementById('mobile-more-panel');
+  const trigger = security.querySelector('.nav-menu-trigger');
+  const items = [task, ...bar.querySelectorAll('#btn-contacts,#btn-attachments,.nav-security-menu,#btn-digest,#btn-preferences,#btn-window-fullscreen')];
+  const slots = new Map(items.map(item => {
+    const slot = document.createComment('toolbar');
+    item.before(slot);
+    return [item,slot];
+  }));
+  const label = document.createElement('span');
+  mailaiBindUI(label, 'textContent', () => mailaiT('task.title') || '任务与发件箱');
+  task.append(label);
+
+  function close(restore = false) {
+    if (panel.hidden) return;
+    closeTopMenus();
+    panel.hidden = true;
+    more.setAttribute('aria-expanded', 'false');
+    if (restore) more.focus({preventScroll:true});
+  }
+  function placeTask() {
+    const direct = narrow.matches && !badge.hidden;
+    bar.classList.toggle('has-task-alert', direct);
+    if (!narrow.matches || (direct ? !panel.contains(task) : panel.contains(task))) return;
+    const focused = task === document.activeElement;
+    if (direct) slots.get(task).after(task);
+    else panel.prepend(task);
+    if (focused) (panel.hidden && !direct ? more : task).focus({preventScroll:true});
+  }
+  function layout() {
+    const focused = document.activeElement;
+    const inMenu = panel.contains(focused);
+    close();
+    closeTopMenus();
+    if (narrow.matches) panel.append(...items);
+    else for (const [item,slot] of slots) slot.after(item);
+    placeTask();
+    if (narrow.matches && panel.contains(focused)) more.focus({preventScroll:true});
+    if (!narrow.matches && (inMenu || focused === more))
+      (inMenu && focused.getClientRects().length ? focused : task).focus({preventScroll:true});
+  }
+  narrow.addEventListener('change',layout);
+  new MutationObserver(placeTask).observe(badge,{attributes:true,attributeFilter:['hidden']});
+  layout();
+
+  const actions = () => [...panel.querySelectorAll('button:not(:disabled),select:not(:disabled)')].filter(n=>n.getClientRects().length);
+  more.addEventListener('click', () => {
+    if (!panel.hidden) return close(true);
+    if (document.body.classList.contains('mobile-nav-open')) document.getElementById('sidebar-backdrop').click();
+    panel.hidden = false;
+    more.setAttribute('aria-expanded','true');
+    actions()[0]?.focus({preventScroll:true});
+    panel.scrollTop = 0;
+  });
+  panel.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button && button !== trigger) close(true);
+  },true);
+  trigger.addEventListener('click', () => {
+    if (narrow.matches && trigger.getAttribute('aria-expanded') === 'true')
+      security.querySelector('.top-menu-item')?.focus();
+  });
+  document.addEventListener('keydown', event => {
+    if (panel.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (trigger.getAttribute('aria-expanded') === 'true') { closeTopMenus(); trigger.focus(); }
+      else close(true);
+      return;
+    }
+    if (event.target.closest('select') || !['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const buttons = actions(), index = buttons.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length-1 : index+(event.key === 'ArrowDown'?1:-1);
+    buttons[(next + buttons.length) % buttons.length]?.focus();
+  },true);
+  const outside = event => {
+    if (!panel.hidden && !panel.contains(event.target) && !more.contains(event.target)) close();
+  };
+  document.addEventListener('pointerdown',outside,true);
+  document.addEventListener('focusin',outside,true);
+})();
+
+;
+/* ---- auxiliary-views.js ---- */
+/* Keep the search filters reachable when tabs need to scroll. Navigating
+   with arrow keys moves focus only, Enter or Space applies the choice. */
+(() => {
+  const filters = document.getElementById('attachment-type-filters');
+  const hideInactive = filters.querySelector('.attachment-hide-inactive');
+  filters.after(hideInactive);
+  filters.setAttribute('role', 'group');
+  mailaiBindUI(document.getElementById('attachment-search'), '@aria-label', () => mailaiT('att.searchPh') || '搜索文件名、邮件主题或发件人');
+  document.getElementById('attachment-count').setAttribute('role', 'status');
+
+  for (const group of document.querySelectorAll('#attachment-type-filters,.attachment-view-switch,.todo-view-tabs,.todo-view-switch')) {
+    group.addEventListener('keydown', event => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      const buttons = [...group.querySelectorAll('button:enabled')];
+      const index = buttons.indexOf(event.target);
+      if (index < 0) return;
+      const next = {Home:0, End:buttons.length - 1, ArrowLeft:index - 1, ArrowRight:index + 1}[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = buttons[(next + buttons.length) % buttons.length];
+      target.focus({preventScroll:true});
+      target.scrollIntoView({inline:'nearest', block:'nearest'});
+    });
+  }
+  const revealFilter = () => {
+    if (filters.scrollWidth > filters.clientWidth) {
+      const target = filters.contains(document.activeElement) ? document.activeElement : filters.querySelector('.active');
+      target?.scrollIntoView({inline:'nearest', block:'nearest'});
+    }
+  };
+  new ResizeObserver(revealFilter).observe(filters);
+
+  // Local display settings save synchronously. Verify the stored value after
+  // the existing handler, including controls restored on failed writes.
+  const fields = new Map([
+    ['theme-mode-choice', THEME_MODE_KEY], ['font-size-choice', 'mailai-font-scale'],
+    ['interface-language-choice', I18N_STORAGE_KEY], ['workspace-density-choice', 'mailai-density'],
+    ['mail-list-view-choice', 'mailai-mail-list-view'], ['show-mail-list-avatars', 'mailai-mail-list-avatars'],
+    ['show-server-folders', SERVER_FOLDER_VISIBILITY_KEY],
+  ]);
+  const panel = document.querySelector('[data-system-panel="preferences"]');
+  const notices = new Map();
+  panel.addEventListener('change', event => {
+    const input = event.target;
+    const key = fields.get(input.name || input.id);
+    if (!key) return;
+    const expected = input.type === 'checkbox' ? String(input.checked) : input.value;
+    const slot = input.closest('fieldset,.preference-row');
+    let status = notices.get(key);
+    if (!status) {
+      const row = document.createElement('span'), text = document.createElement('span');
+      const retry = document.createElement('button');
+      row.className = 'device-save-feedback';
+      text.setAttribute('role','status');
+      retry.type = 'button';
+      mailaiBindUI(retry, 'textContent', () => mailaiT('notify.retry') || '重试');
+      row.append(text, retry);
+      if (slot.tagName === 'LABEL') slot.after(row);
+      else slot.append(row);
+      status = {row,text,retry};
+      notices.set(key, status);
+    }
+    const {row,text,retry} = status;
+    clearTimeout(status.timer);
+    row.hidden = false;
+    retry.hidden = true;
+    text.textContent = mailaiText('保存中…');
+    // The bubbling handler may have reset the checkbox by the end of change.
+    status.timer = setTimeout(() => {
+      let saved = false;
+      try { saved = localStorage.getItem(key) === expected; } catch (_) {}
+      mailaiBindUI(text, 'textContent', () => saved ? mailaiText('已保存') : mailaiT('semantic.saveFailed') || '保存失败，请重试');
+      retry.hidden = saved;
+      if (saved) {
+        status.timer = setTimeout(() => { row.hidden = true; }, 2400);
+      } else {
+        retry.onclick = () => {
+          input.checked = input.type === 'checkbox' ? expected === 'true' : true;
+          input.focus({preventScroll:true});
+          input.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+      }
+    });
+  }, true);
+})();
+
+;
+/* ---- reading-position.js ---- */
+/* Keep the same piece of the current message in view as the columns reflow.
+   A DOM Range also works for plain mail rendered as one long text node. */
+(() => {
+  const pane = document.getElementById('reading-pane');
+  const content = document.getElementById('reading-content');
+  let anchor, queued = 0, adjusting = 0;
+  const zoom = () => pane.getBoundingClientRect().width / pane.offsetWidth || 1;
+  function point(doc, x, y, root) {
+    const caret = doc.caretPositionFromPoint?.(x,y);
+    const legacy = !caret && doc.caretRangeFromPoint?.(x,y);
+    const node = caret?.offsetNode || legacy?.startContainer;
+    if (node?.nodeType !== Node.TEXT_NODE || !node.length || !root.contains(node)) return;
+    const offset = Math.min(caret?.offset ?? legacy.startOffset, node.length - 1);
+    const range = doc.createRange();
+    range.setStart(node,offset);
+    range.setEnd(node,offset+1);
+    if (range.getBoundingClientRect().height) return range;
+  }
+  function top({target,frame}) {
+    if (!frame) return target.getBoundingClientRect().top;
+    const box = frame.getBoundingClientRect();
+    return box.top + target.getBoundingClientRect().top * box.width / frame.offsetWidth;
+  }
+  function remember() {
+    queued = 0;
+    if (adjusting) return;
+    const body = content.querySelector('.email-body');
+    if (!body || pane.scrollTop < 1 || !pane.offsetWidth) { anchor = null; return; }
+    // A browser scroll-anchor adjustment can run before the resize observer.
+    if (anchor?.body === body && anchor.width !== pane.clientWidth) return;
+    anchor = null;
+    const view = pane.getBoundingClientRect();
+    const frame = body.querySelector('iframe.rich-email-frame');
+    const root = frame ? frame.contentDocument?.body : body;
+    if (!root) return;
+    const rect = (frame || body).getBoundingClientRect();
+    const x = Math.max(rect.left,view.left) + Math.min(rect.width,view.width)*.22;
+    const y = view.top + Math.min(110,view.height*.18);
+    if (y < rect.top || y >= rect.bottom) return;
+    const scale = frame ? rect.width/frame.offsetWidth : 1;
+    const localX = frame ? (x-rect.left)/scale : x;
+    const localY = frame ? (y-rect.top)/scale : y;
+    const doc = root.ownerDocument;
+    const target = point(doc,localX,localY,root) || doc.elementFromPoint(localX,localY);
+    if (!target || target === root || !root.contains(target.startContainer || target)) return;
+    anchor = {target, frame, body, width:pane.clientWidth, scale:zoom(), offset:top({target,frame})-view.top};
+  }
+  pane.addEventListener('scroll', () => {
+    if (!queued && !adjusting) queued = requestAnimationFrame(remember);
+  }, {passive:true});
+  function release() {
+    cancelAnimationFrame(adjusting);
+    adjusting = 0;
+    anchor = null;
+  }
+  new MutationObserver(release).observe(content,{childList:true});
+  function restore() {
+    if (!anchor || !anchor.body.isConnected || !pane.offsetWidth ||
+        !(anchor.target.startContainer || anchor.target).isConnected ||
+        (anchor.frame && !anchor.frame.isConnected)) return release();
+    const delta = top(anchor)-pane.getBoundingClientRect().top-anchor.offset;
+    if (Math.abs(delta) > 1) pane.scrollTop += delta/zoom();
+  }
+  new ResizeObserver(() => {
+    if (!anchor || (anchor.width === pane.clientWidth && Math.abs(anchor.scale-zoom()) < .005)) return;
+    anchor.width = pane.clientWidth;
+    anchor.scale = zoom();
+    cancelAnimationFrame(adjusting);
+    restore();
+    // Rich mail frames resize to their new natural height on the next paint.
+    if (anchor) adjusting = requestAnimationFrame(() => {
+      adjusting = requestAnimationFrame(() => { adjusting = 0; restore(); });
+    });
+  }).observe(pane);
+  for (const type of ['wheel','touchstart','keydown']) pane.addEventListener(type, () => {
+    if (adjusting) { release(); remember(); }
+  }, {passive:true});
 })();
 
 ;

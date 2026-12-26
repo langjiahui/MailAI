@@ -1,6 +1,126 @@
 // Isolated fixture: query intent, explicit account choice and cross-account search.
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
+
+async function checkListHandoff(page) {
+ const input=page.locator('#global-search'), trigger=page.locator('.search-filter-button');
+ const dialog=page.locator('#productivity-dialog'), all=page.locator('#productivity-all-accounts');
+ const field=name=>dialog.locator(`[data-criterion="${name}"]`);
+ const results=dialog.locator('.productivity-result');
+ const close=async()=>{
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+ };
+ const search=async query=>{
+  await input.fill(query);
+  await page.waitForFunction(query=>mailSearchState.phase==='done' && currentFilter.search===query,query);
+ };
+ const requests=[];
+ page.on('request',request=>{
+  if(new URL(request.url()).pathname==='/api/productivity/search' && request.method()==='POST')
+   requests.push(request.postDataJSON());
+ });
+ const account=await page.evaluate(()=>activeMailAccount().id);
+ await search('合同');
+ const list=page.locator('#email-list');
+ const scroll=await list.evaluate(n=>{n.scrollTop=170;return n.scrollTop;});
+ await trigger.click();await results.first().waitFor();
+ assert.equal(await field('query').inputValue(),'合同');
+ assert.equal(await field('mailbox').inputValue(),'inbox');
+ assert(await all.isChecked());
+ assert.equal(requests.at(-1).criteria.mailbox,'inbox');
+ assert.equal(requests.at(-1).all_accounts,true);
+ assert.match(await dialog.locator('[data-account-label]').innerText(),/所有可见账号.*收件箱/);
+ await close();
+ await page.waitForFunction(()=>document.activeElement.matches('.search-filter-button'));
+ assert.equal(await input.inputValue(),'合同');
+ assert.equal(await list.evaluate(n=>n.scrollTop),scroll);
+
+ await search('from:项目同事 subject:采购合同');
+ await trigger.click();await results.first().waitFor();
+ assert.equal(await field('sender').inputValue(),'项目同事');
+ assert.equal(await field('subject').inputValue(),'采购合同');
+ assert.equal(await field('query').inputValue(),'');
+ assert(await all.isChecked());
+ const chosen=results.last(), label=await chosen.innerText();
+ await chosen.scrollIntoViewIfNeeded();
+ const before=await page.locator('#productivity-search-results').evaluate(n=>n.scrollTop);
+ await chosen.click();
+ const back=page.locator('.advanced-search-return');
+ await back.waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>unifiedMailbox),true);
+ assert.equal(await input.inputValue(),'from:项目同事 subject:采购合同');
+ await back.click();
+ await page.waitForFunction(()=>document.activeElement.matches('.productivity-result'));
+ assert.equal(await page.evaluate(()=>document.activeElement.innerText),label);
+ assert.equal(await page.locator('#productivity-search-results').evaluate(n=>n.scrollTop),before);
+ await close();
+
+ await page.evaluate(()=>{
+  currentFilter.attachments=true;currentFilter.unread=true;currentFilter.category='项目工作';
+  window.mailaiSetWorkflowFilter('reply');applyFilters();
+ });
+ await search('没有这份合同999');
+ await trigger.click();await dialog.locator('.advanced-search-empty').waitFor();
+ assert(await field('has_attachment').isChecked());assert(await field('unread').isChecked());
+ assert.equal(await field('category').inputValue(),'项目工作');assert.equal(await field('state').inputValue(),'reply');
+ await dialog.locator('[data-search-clear-filters]').click();
+ await page.waitForFunction(()=>document.querySelector('#productivity-search-results').getAttribute('aria-busy')==='false');
+ assert.equal(await field('query').inputValue(),'没有这份合同999');
+ assert.equal(await field('mailbox').inputValue(),'inbox');assert(await all.isChecked());
+ assert(!await field('unread').isChecked());assert(!await field('has_attachment').isChecked());
+ assert.equal(await field('category').inputValue(),'');assert.equal(await field('state').inputValue(),'');
+ await dialog.locator('[data-search-widen]').click();
+ assert.equal(await field('mailbox').inputValue(),'all');assert(await all.isChecked());
+ await close();
+ await page.locator('[data-search-recover=filters]').click();
+ await page.waitForFunction(()=>mailSearchState.phase==='done'&&!currentFilter.attachments);
+ assert.equal(await input.inputValue(),'没有这份合同999');
+ assert.equal(await page.evaluate(()=>unifiedMailbox),true);
+ await page.locator('[data-search-recover=broaden]').click();await dialog.locator('.advanced-search-empty').waitFor();
+ assert.equal(await field('mailbox').inputValue(),'all');assert(await all.isChecked());
+ await close();
+ await page.evaluate(()=>{currentFilter.priority='高';currentFilter.domain='example.test';applyFilters();});
+ const previous=requests.length;
+ await trigger.click();
+ assert.match(await dialog.locator('.advanced-search-unmapped').innerText(),/高.*优先级[\s\S]*example\.test/);
+ assert.equal(requests.length,previous,'No automatic broader search when a filter cannot transfer');
+ await close();
+ await page.evaluate(()=>{currentFilter.priority='';currentFilter.domain='';applyFilters();});
+ for(const folder of ['sent','drafts','inbox']){
+  await page.evaluate(({account,folder})=>openAccountMailbox(account,folder),{account,folder});
+  await search('交付');
+  await trigger.click();
+  assert.equal(await field('mailbox').inputValue(),folder);
+  assert(!await all.isChecked());
+  await close();
+ }
+ await page.evaluate(()=>openUnifiedInbox());
+ for(const [language,theme,mode,width] of [['zh-CN','theme_baowu','dark',320],['en','theme_monochrome','light',390]]){
+  await page.setViewportSize({width,height:844});
+  await page.evaluate(({language,theme,mode})=>{
+   setI18nLanguage(language);applyTheme(mode);document.documentElement.dataset.rewardTheme=theme;
+   document.body.style.zoom='1.3';document.documentElement.style.setProperty('--fz','1.3');
+  },{language,theme,mode});
+  await search('missing-'+language);
+  assert(await page.locator('#search-scope').isVisible());
+  assert(await input.evaluate(n=>n.getBoundingClientRect().width>48));
+  assert(await list.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  assert(await list.evaluate(n=>n.querySelector('.empty-text').getBoundingClientRect().top>=n.getBoundingClientRect().top-1),'The empty state must not start above the scrolling area');
+  await trigger.click();await dialog.locator('.advanced-search-empty').waitFor();
+  await dialog.locator('[data-search-jump]').click();
+  assert(await dialog.locator('[data-search-count]').evaluate(n=>document.activeElement===n));
+  assert(await dialog.evaluate(n=>[n,n.querySelector('.productivity-body')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+  if(language==='en')assert.doesNotMatch(await dialog.locator('.advanced-search-empty').innerText(),/[\u4e00-\u9fff]/);
+  await close();
+ }
+ await page.setViewportSize({width:1440,height:960});
+ await page.evaluate(()=>{
+  setI18nLanguage('zh-CN');applyTheme('light');delete document.documentElement.dataset.rewardTheme;
+  document.body.style.zoom='';document.documentElement.style.removeProperty('--fz');
+ });
+}
+
 (async()=>{
  const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
  const browser=await engine.launch();
@@ -15,6 +135,7 @@ const {chromium,webkit}=require('playwright');
   await page.locator('#app-preloader').waitFor({state:'hidden'});await page.evaluate(()=>initialLoad);await page.evaluate(()=>openUnifiedInbox());
   const accounts=await page.evaluate(()=>_systemConfig.accounts.map(a=>({id:a.id,user:a.user})));
   assert(accounts.length>=2);
+  await checkListHandoff(page);
   // The exact command from the report must become one sender condition.
   const query='找到发件人是项目同事的邮件';
   await page.locator('#global-search').fill(query);await page.waitForFunction(()=>mailSearchState.phase==='done');
@@ -69,6 +190,6 @@ const {chromium,webkit}=require('playwright');
   assert.equal(await page.evaluate(()=>unifiedMailbox),false);
   assert.equal(await page.evaluate(()=>activeMailAccount().id),accounts[0].id);
   assert.deepEqual(errors,[]);
-  console.log('PASS exact sender command, unified matches, no silent account narrowing, cancellation/focus, all-account continuation and explicit AI account handoff, bilingual narrow/130% layout');
+  console.log('PASS plain and structured scope transfer, unmapped filters, empty recovery, reader return, exact sender command, unified matches, explicit AI account handoff and bilingual narrow/130% layout');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

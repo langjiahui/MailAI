@@ -223,10 +223,12 @@
   const restore=(animate=false)=>{
     delete root.dataset.snapPreview;
     resetVisit();
-    const from=orb.getBoundingClientRect();
-    const fromPoses=poseNodes.map(n=>getComputedStyle(n).transform);
-    const wingNodes=[orb.querySelector('.companion-edge-grip'),orb.querySelector('.companion-rest-wing')];
-    const fromWings=wingNodes.map(n=>getComputedStyle(n).opacity);
+    // Only a drag-to-dock animation needs both sets of pose measurements.
+    const snapping=animate && preferred?.dock && canAnimate();
+    const from=snapping && orb.getBoundingClientRect();
+    const fromPoses=snapping && poseNodes.map(n=>getComputedStyle(n).transform);
+    const wingNodes=snapping && [orb.querySelector('.companion-edge-grip'),orb.querySelector('.companion-rest-wing')];
+    const fromWings=snapping && wingNodes.map(n=>getComputedStyle(n).opacity);
     stopSnap();if(!animate || preferred?.dock)stopRelease();root.classList.add('companion-dock-measuring');
     if(preferred) {
       const g=geometry(),x=preferred.dock==='left'?0:preferred.dock==='right'?1:preferred.x;
@@ -256,9 +258,10 @@
       for(const name of ['left','top','right','bottom'])root.style.removeProperty(name);
       delete root.dataset.petEdgeX;delete root.dataset.petEdgeY;delete root.dataset.petDock;
     }
-    const to=orb.getBoundingClientRect(),toPoses=poseNodes.map(n=>getComputedStyle(n).transform);
+    const to=snapping && orb.getBoundingClientRect();
+    const toPoses=snapping && poseNodes.map(n=>getComputedStyle(n).transform);
     root.classList.remove('companion-dock-measuring');
-    if(animate && preferred?.dock && !reduced.matches && !document.body.classList.contains('companion-still')) {
+    if(snapping) {
       const scale=geometry().scale,edge=preferred.dock;
       const recoilX=edge==='left'?1:edge==='right'?-1:0,recoilY=edge==='top'?1:edge==='bottom'?-1:0;
       const position=(x,y)=>({left:`${x/scale}px`,top:`${y/scale}px`});

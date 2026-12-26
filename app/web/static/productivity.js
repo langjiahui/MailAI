@@ -161,17 +161,23 @@
     applyFilters({ silent: true });
   }
   function updateWorkflowRows() {
+    let changed = false;
+    const defaults = {
+      handle_state: "unhandled",
+      snoozed_until: "",
+      followup_at: "",
+      focus_override: "",
+    };
     for (const e of allEmails) {
-      const extra = state.workflow.get(`${e._account_id || owner()}:${e.id}`);
-      if (extra) Object.assign(e, extra);
-      else if (state.loadedAccounts.has(e._account_id || owner()))
-        Object.assign(e, {
-          handle_state: "unhandled",
-          snoozed_until: "",
-          followup_at: "",
-          focus_override: "",
-        });
+      const account = e._account_id || owner();
+      if (!state.loadedAccounts.has(account)) continue;
+      const next = state.workflow.get(`${account}:${e.id}`) || defaults;
+      if (e.handle_state === next.handle_state && e.snoozed_until === next.snoozed_until &&
+          e.followup_at === next.followup_at && e.focus_override === next.focus_override) continue;
+      Object.assign(e, next);
+      changed = true;
     }
+    return changed;
   }
   async function loadWorkflow() {
     const account = owner(),
@@ -208,11 +214,17 @@
           state.senders.set(`${accounts[i]}:${sender.address}`, sender.choice);
       } else console.warn("处理状态未更新", result.reason.message);
     });
-    updateWorkflowRows();
+    const rowsChanged = updateWorkflowRows();
     // A background workflow response may arrive while another folder is loading
     // or showing a retry. Only repaint the currently loaded page in that case.
-    if (window.mailaiMailboxStore?.supports()) window.mailaiMailboxStore.rendered();
-    else applyFilters({silent:true});
+    if (window.mailaiMailboxStore?.supports()) {
+      // The first page already contains workflow fields. Avoid rebuilding the
+      // sidebar and list for an identical startup response. Later refreshes may
+      // follow an optimistic edit, and focused views depend on sender rules.
+      const unchangedStartup = revision === 1 && !rowsChanged && state.view === "all" &&
+        !specialMailbox && !currentFilter.search && !selectedEmailDetail;
+      if (!unchangedStartup) window.mailaiMailboxStore.rendered();
+    } else applyFilters({silent:true});
     if (selectedEmailDetail) {
       const row = allEmails.find(
         (item) =>
@@ -332,13 +344,7 @@
     searchBtn.setAttribute("aria-controls", "productivity-dialog");
     searchBtn.setAttribute("aria-expanded", "false");
     mailaiBindUI(searchBtn, "@aria-label", () => (mailaiText("高级搜索与保存搜索")));
-    searchBtn.onclick = () => {
-      const parsed = window.mailaiGetSearchInterpretation?.();
-      if (mailSearchState.revision===searchRevision && mailSearchState.projection?.ids) return openSearch();
-      if (!parsed?.structured) return openSearch(currentFilter.search ? {query:currentFilter.search} : {});
-      const mailbox = parsed.criteria.mailbox || specialMailbox || (['inbox','trash','spam','quarantine'].includes(currentFilter.status) ? currentFilter.status : 'all');
-      openSearch({...parsed.criteria,query:parsed.tokens.find(token=>token.field==='text')?.canonical || '',mailbox}, unifiedMailbox);
-    };
+    searchBtn.onclick = () => openListSearch(searchBtn);
     document.querySelector(".global-search").append(searchBtn);
     for (const nav of ["risk-nav", "category-nav"]) {
       const section = document.getElementById(nav)?.closest(".nav-group");
@@ -384,11 +390,62 @@
       );
     return result;
   }
-  function openSearch(seed = {}, allAccounts) {
+  // Keep the live list and its selection intact. Only search automatically
+  // when every active condition has an equivalent in the advanced form.
+  function openListSearch(trigger, broaden = false) {
+    const projection = mailSearchState.revision === searchRevision && mailSearchState.projection;
+    const parsed = window.mailaiGetSearchInterpretation?.();
+    const seed = parsed?.structured ? {
+      ...parsed.criteria, query:parsed.tokens.find(token=>token.field==='text')?.canonical || ''
+    } : {query:projection?.ids ? '' : currentFilter.search};
+    const omitted = [];
+    const scopes = ['inbox','sent','drafts','trash','spam','quarantine'];
+    const folder = unifiedMailbox ? 'inbox' : specialMailbox || (currentServerFolder
+      ? scopes.find(role => serverFolderForRole(role)?.name === currentServerFolder)
+      : scopes.find(role => role === currentFilter.status));
+    if (!broaden && !folder && (currentServerFolder || currentFilter.status)) omitted.push(currentMailboxScopeLabel());
+    if (!broaden && folder && seed.mailbox && !['all',folder].includes(seed.mailbox)) {
+      omitted.push(mailaiText('搜索范围与当前文件夹冲突，请切换文件夹或调整条件'));
+    }
+    seed.mailbox = broaden ? 'all' : folder || seed.mailbox || 'all';
+    if (currentFilter.attachments) seed.has_attachment = true;
+    if (currentFilter.days !== 9999) {
+      const after = localDateKey(new Date(Date.now() - currentFilter.days * 86400000));
+      if (!seed.after || seed.after <= after) {
+        seed.after = after;
+        omitted.push(mailaiText('开始日期按整天计算'));
+      }
+    }
+    if (!specialMailbox) {
+      if (currentFilter.unread) seed.unread = true;
+      const mapped = {category:currentFilter.category, state:state.view !== 'all' ? state.view : ''};
+      for (const [key,value] of Object.entries(mapped)) {
+        if (!value) continue;
+        if (seed[key] && seed[key] !== value) omitted.push(key === 'state' ? window.mailaiWorkflowFilterLabel() : value);
+        else seed[key] = value;
+      }
+      for (const key of ['priority','domain','verdict','mailTags']) {
+        const label = document.querySelector(`#filter-chips [data-remove-filter="${key}"]`)?.title;
+        if (label) omitted.push(label);
+      }
+    }
+    if (projection?.ids) omitted.push(mailaiText(MAILAI_UI_COPY['searchLoop.sourcesHeading'][0]).replace('{0}', projection.ids.length));
+    if (projection?.excluded?.length) omitted.push(mailaiText(MAILAI_UI_COPY['searchLoop.skipped'][0]).replace('{0}',projection.excluded.length));
+    const accounts = unifiedMailbox || (broaden && !folder && !currentServerFolder && !currentFilter.status);
+    openSearch(seed, accounts, {trigger, omitted, auto:!omitted.length && Boolean(currentFilter.search)});
+  }
+  function openSearch(seed = {}, allAccounts, {trigger, omitted = [], auto, restore} = {}) {
     if (!seed.query && seed.text) seed = {...seed, query: seed.text};
     const rev = open(mailaiText('高级搜索'), `
-      <p class="advanced-search-intro" data-i18n="search.intro">按姓名、邮箱、主题或正文查找邮件，填写的条件需要同时满足。</p>
+      <div class="advanced-search-intro">
+        <span data-i18n="search.intro">按姓名、邮箱、主题或正文查找邮件，填写的条件需要同时满足。</span>
+        <button type="button" data-search-jump aria-controls="productivity-search-results" hidden></button>
+      </div>
       <form id="productivity-search-form">
+        <div class="advanced-search-unmapped" hidden>
+          <strong data-i18n="search.unmapped">以下条件无法完全沿用，请确认后再搜索</strong>
+          <ul></ul>
+        </div>
         <div data-search-fields>
           <div class="productivity-grid advanced-search-grid">
             <label class="wide"><span data-i18n="search.keywords">关键词</span><input data-criterion="query" maxlength="1000" placeholder="搜索主题、正文、姓名或邮箱" data-i18n-placeholder="search.keywordsPlaceholder"></label>
@@ -415,12 +472,26 @@
       <section class="advanced-search-output" aria-label="搜索结果" data-i18n-aria="search.results"><div class="advanced-search-result-heading"><h3 data-search-count data-i18n="search.results">搜索结果</h3><button type="button" data-search-expand hidden></button></div><div class="advanced-search-applied" data-search-applied></div><div id="productivity-search-results" aria-live="polite"><p class="productivity-hint" data-i18n="search.initial">填写需要的条件后点击搜索；不必填写所有字段。</p></div></section>
     `);
     dialog.dataset.panel = 'advanced-search';
+    if (trigger?.isConnected) returnFocus = trigger;
     const form = dialog.querySelector('#productivity-search-form');
+    const unmapped = form.querySelector('.advanced-search-unmapped');
+    for (const label of omitted) {
+      const item = document.createElement('li');
+      item.textContent = label;
+      unmapped.querySelector('ul').append(item);
+    }
+    unmapped.hidden = !omitted.length;
     form.querySelector('.advanced-search-actions').after(dialog.querySelector('[data-message]'));
     const host = dialog.querySelector('#productivity-search-results');
     const submit = form.querySelector('[type=submit]');
     const expand = dialog.querySelector('[data-search-expand]');
     const count = dialog.querySelector('[data-search-count]');
+    const jump = dialog.querySelector('[data-search-jump]');
+    count.tabIndex = -1;
+    jump.onclick = () => {
+      count.focus({preventScroll:true});
+      count.closest('.advanced-search-output').scrollIntoView({block:'start'});
+    };
     const saved = dialog.querySelector('#productivity-saved-search');
     const allControl = dialog.querySelector('#productivity-all-accounts');
     const account = dialogAccount;
@@ -433,6 +504,15 @@
     });
     allControl.checked = allAccounts ?? Boolean(seed.all_accounts);
     form.querySelector('.advanced-search-more').open = Boolean(seed.correspondent || seed.state || seed.category);
+    const mailbox = form.querySelector('[data-criterion="mailbox"]');
+    const accountName = _systemConfig?.accounts?.find(a=>a.id===account)?.user;
+    const scope = dialog.querySelector('[data-account-label]');
+    const showScope = () => mailaiBindUI(scope,'textContent',()=>[
+      allControl.checked ? mailaiText('所有可见账号') : accountName || mailaiText('当前邮箱'),
+      mailaiT(mailbox.selectedOptions[0]?.dataset.i18n) || mailbox.selectedOptions[0]?.textContent,
+      mailaiText('仅已同步邮件')
+    ].join(' · '));
+    showScope();
     const working = value => {
       submit.disabled = value;
       host.setAttribute('aria-busy', String(value));
@@ -456,47 +536,122 @@
     const changed = () => {
       const pending = submit.disabled;
       cancel();
+      showScope();
       const more = host.querySelector('[data-more-search]');
       if (more) more.disabled = true;
+      host.querySelectorAll('[data-search-widen],[data-search-clear-filters]').forEach(n=>n.disabled=true);
+      jump.hidden = true;
       if (searched || pending) msg(mailaiText('条件已修改，请点击搜索更新结果'));
     };
     form.addEventListener('input', changed); form.addEventListener('change', changed);
-    const run = async (append = false) => {
-      if (append && submit.disabled) return;
-      controller?.abort(); controller = new AbortController();
-      const request = ++requestRevision;
-      const current = () => live(rev) && request === requestRevision;
-      if (!append) {criteria = getCriteria(); all = allControl.checked; offset = 0;}
-      working(true); msg(mailaiText('正在搜索…'));
-      try {
-        const result = await api('/api/productivity/search', {accountId:account, signal:controller.signal, ...json({criteria,offset,limit:50,all_accounts:all})});
-        if (!current()) return;
+    const showEmpty = () => {
+      host.innerHTML = `<div class="advanced-search-empty"><strong data-i18n="search.noResults">没有符合这些条件的邮件</strong>
+        <p data-i18n="search.emptyHelp">可以先只填写发件人，再逐步添加主题或日期；也请确认邮件已同步到当前邮箱。</p>
+        <div class="productivity-actions">
+          <button type="button" data-search-widen data-i18n="search.widen">扩大范围</button>
+          <button type="button" data-search-clear-filters data-i18n="ui.657d9cbf45ec" data-i18n-title="search.clearKeepWords" title="保留关键词和邮件范围，清除其他筛选">清除筛选</button>
+        </div></div>`;
+      const widen = host.querySelector('[data-search-widen]');
+      const clear = host.querySelector('[data-search-clear-filters]');
+      const expandFolders = mailbox.value !== 'all';
+      if (!expandFolders) {
+        widen.hidden = all || (_systemConfig?.accounts?.length || 0) < 2;
+        mailaiBindUI(widen, 'textContent', () => mailaiText('搜索所有可见账号'));
+      }
+      widen.onclick = () => {
+        if (expandFolders) mailbox.value = 'all';
+        else allControl.checked = true;
+        showScope();
+        run();
+      };
+      const filters = [...form.querySelectorAll('[data-criterion]:not([data-criterion=query],[data-criterion=mailbox])')];
+      clear.hidden = !filters.some(n=>n.type === 'checkbox' ? n.checked : n.value);
+      clear.onclick = () => {
+        for (const n of filters) {
+          if (n.type === 'checkbox') n.checked = false;
+          else n.value = '';
+        }
+        run();
+      };
+      if (widen.hidden && clear.hidden) {
+        const edit = host.querySelector('.productivity-actions');
+        edit.innerHTML = '<button type="button" data-i18n="searchLoop.editQuery">修改关键词</button>';
+        edit.firstElementChild.onclick = () => {
+          dialog.classList.remove('advanced-search-collapsed'); updateExpand();
+          form.querySelector('[data-criterion=query]').select();
+        };
+      }
+    };
+    let displayed = [];
+    const renderResults = (result, append) => {
         searched = true; expand.hidden = false; updateExpand();
         host.querySelector('[data-more-search]')?.remove();
-        if (!append) host.replaceChildren();
+        if (!append) {host.replaceChildren(); displayed = [];}
+        const applied = criteria, appliedAll = all;
         for (const row of result.items) {
           const node = document.createElement('button'); node.type='button'; node.className='productivity-result';
           const kind = row.kind==='sent' || row.status==='sent' ? mailaiText('已发送') : row.kind==='draft' || row.status==='draft' ? mailaiText('草稿') : mailaiText('邮件');
           const sender = [row.from_name,row.from_addr || row.to_addr].filter(Boolean).join(' · ');
           node.innerHTML=`<strong>${esc(row.subject || mailaiText('无主题'))}</strong><small>${esc(row.account_user || '')} ${esc(kind)} · ${esc(sender)} · ${esc(row.date ? new Date(row.date).toLocaleString(currentI18nLanguage()) : '')}</small><small>${esc(row.preview || '')}</small>`;
-          node.onclick=()=>busy(node,async()=>{await revealResult(row,account);if(live(rev))dialog.close();});host.append(node);
+          const index = displayed.push(row) - 1;
+          node.onclick=()=>busy(node,async()=>{
+            // A return to this result is a continuation of the same search,
+            // even if opening it just removed its unread flag.
+            const snapshot = {
+              index, scroll:host.scrollTop, dialogScroll:dialog.scrollTop, bodyScroll:host.closest('.productivity-body').scrollTop,
+              collapsed:dialog.classList.contains('advanced-search-collapsed'),
+              result:{...result,items:displayed.slice(),has_more:Boolean(host.querySelector('[data-more-search]'))}
+            };
+            const target = row.account_id || account;
+            const sameList = currentFilter.search && !specialMailbox && row.kind === 'email' &&
+              searchResults?.some(item => item.id === row.id && (item._account_id || owner()) === target);
+            if (sameList && unifiedMailbox) await selectUnifiedEmail(row.id,target);
+            else if (sameList) await selectEmail(row.id);
+            else await revealResult(row,account);
+            if ((!dialog.open || live(rev)) && row.kind !== 'draft' && owner() === target && selectedEmailId === row.id &&
+                (row.kind === 'sent' ? specialMailbox === 'sent' : selectedEmailDetail)) {
+              const back = addSearchReturn(target,row.id,applied,appliedAll,snapshot);
+              if (live(rev)) returnFocus = back;
+              else back.focus({preventScroll:true});
+            }
+            if(live(rev))dialog.close();
+          });
+          host.append(node);
         }
-        offset += result.items.length;
+        offset = displayed.length;
         paintApplied(result.criteria || criteria);
         const shown = offset;
         mailaiBindUI(count,'textContent',()=>mailaiTemplate`已显示 ${shown} 封邮件`);
-        if (!offset) host.innerHTML='<div class="advanced-search-empty"><strong data-i18n="search.noResults">没有符合这些条件的邮件</strong><p data-i18n="search.emptyHelp">可以先只填写发件人，再逐步添加主题或日期；也请确认邮件已同步到当前邮箱。</p></div>';
+        jump.hidden = false;
+        mailaiBindUI(jump,'textContent',()=>mailaiText('搜索结果')+' · '+shown+' ↓');
+        if (!offset) showEmpty();
         if (result.has_more) {const more=document.createElement('button');more.type='button';more.dataset.moreSearch='';mailaiBindUI(more,'textContent',()=>mailaiText('继续显示'));more.onclick=()=>run(true);host.append(more);}
         window.mailaiMotion.reveal(host);
         msg(result.failed_accounts?.length ? mailaiText('部分账号未读取，当前结果不完整，请切换对应账号检查') : mailaiText('搜索完成，以上结果符合所示条件'));
+    };
+    const run = async (append = false) => {
+      if (append && submit.disabled) return;
+      controller?.abort(); controller = new AbortController();
+      const request = ++requestRevision;
+      const current = () => live(rev) && request === requestRevision;
+      if (!append) {criteria = getCriteria(); all = allControl.checked; offset = 0; unmapped.hidden = true;}
+      working(true); msg(mailaiText('正在搜索…'));
+      try {
+        const result = await api('/api/productivity/search', {accountId:account, signal:controller.signal, ...json({criteria,offset,limit:50,all_accounts:all})});
+        if (!current()) return;
+        renderResults(result, append);
       } catch (error) {
         if (!current() || error.name==='AbortError') return;
         msg(mailaiSystemMessage(error.message),true);
       } finally {if(current())working(false);}
     };
-    form.onsubmit=event=>{event.preventDefault();run();};
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      await run();
+      if (live(rev) && jump.getClientRects().length) jump.click();
+    };
     form.querySelector('[data-search-reset]').onclick=()=>{
-      cancel();form.reset();allControl.checked=false;
+      cancel();form.reset();allControl.checked=false;showScope();unmapped.hidden=true;displayed=[];jump.hidden=true;
       dialog.classList.remove('advanced-search-collapsed');
       form.querySelector('.advanced-search-more').open=false;
       host.innerHTML='<p class="productivity-hint" data-i18n="search.initial">填写需要的条件后点击搜索；不必填写所有字段。</p>';
@@ -516,7 +671,26 @@
       const result=await api('/api/productivity/searches',{accountId:account,...json({name,criteria:savedCriteria})});
       if(live(rev)){savedItems.set(String(result.id),{name,criteria:savedCriteria});saved.add(new Option(name,String(result.id)));mailaiBindUI(savedStatus,'textContent',()=>mailaiText('搜索条件已保存'));}
     });
-    if(Object.keys(seed).length)run();
+    if (restore) {
+      criteria = getCriteria(); all = allControl.checked;
+      dialog.classList.toggle('advanced-search-collapsed',restore.collapsed);
+      renderResults(restore.result,false);
+      const target = host.querySelectorAll('.productivity-result')[restore.index];
+      dialog.scrollTop = restore.dialogScroll;
+      host.closest('.productivity-body').scrollTop = restore.bodyScroll;
+      host.scrollTop = restore.scroll;
+      target?.focus({preventScroll:true});
+    } else if (auto ?? Object.keys(seed).length) run();
+  }
+  function addSearchReturn(account, id, criteria, all, snapshot) {
+    const back = document.createElement('button');
+    back.type='button'; back.className='advanced-search-return';
+    mailaiBindUI(back,'textContent',()=>mailaiText('返回高级搜索结果'));
+    back.onclick=()=>{
+      if (owner() === account && selectedEmailId === id) openSearch(criteria,all,{trigger:back,restore:snapshot});
+    };
+    document.getElementById('reading-content').prepend(back);
+    return back;
   }
   async function revealResult(row, account) {
     const id = row.account_id || account;
@@ -531,7 +705,7 @@
     }
     if (row.kind === "sent") {
       const item = await api(`/api/mail/sent/${row.id}`, { accountId: id });
-      await openAccountMailbox(id, "sent");
+      if (specialMailbox !== 'sent' || id !== owner()) await openAccountMailbox(id, "sent");
       return selectSpecialMessage(row.id, item);
     }
     if (row.status === "trash") await openAccountMailbox(id, "trash");
@@ -2649,7 +2823,7 @@
         item('filter-reply',mailaiText('仅看「待回复」邮件'),()=>setWorkflowFilterView('reply'),'','filter reply daifu'),
         item('filter-focus',mailaiText('仅看重点邮件'),()=>setWorkflowFilterView('focus'),'','filter focus zhongdian'),
         item('filter-all',mailaiText('显示全部邮件'),()=>setWorkflowFilterView('all'),'','filter all quanbu'),
-        item('advanced',mailaiText('高级搜索'),openSearch,'','advanced search'),
+        item('advanced',mailaiText('高级搜索'),()=>openListSearch(),'','advanced search'),
         item('templates',mailaiText('邮件模板'),templates,'','template moban'),
         item('attachments',mailaiText('附件中心'),openAttachmentCenter,'btn-attachments','attachment fujian'),
         item('scheduled',mailaiText('定时发送'),scheduled,'','scheduled send'),
@@ -3012,6 +3186,7 @@
   };
   window.mailaiProductivity = {
     openSearch,
+    openListSearch,
     templates,
     scheduled,
     scheduleTime,

@@ -1,0 +1,50 @@
+#agent-tasks .watch-handoff {
+  display:grid;
+  grid-column:1/-1;
+  gap:.35em;
+  min-width:0;
+  overflow-wrap:anywhere;
+  line-height:1.55;
+}
+#agent-tasks .watch-handoff small { display:block; color:var(--desk-muted); }
+#agent-tasks .watch-handoff strong { font-weight:600; }
+#agent-tasks .watch-form .watch-consent:not([hidden]) {
+  display:flex; align-items:center; gap:.7em; cursor:pointer;
+  min-width:0; width:fit-content; max-width:100%; padding-block:.4em;
+  font-weight:500; line-height:1.55; overflow-wrap:anywhere;
+}
+#agent-tasks .watch-form .watch-consent input[type=checkbox] {
+  width:16px; height:16px; min-height:0; flex:none; margin:0;
+  accent-color:var(--desk-accent); cursor:pointer;
+}
+#agent-tasks .watch-form .watch-consent:is(:hover,:focus-within) { color:var(--desk-accent); }
+#agent-tasks .watch-count-only small { margin-top:0; }
+#agent-tasks .watch-timing, #agent-tasks .watch-checked {
+  grid-column:1/-1; line-height:1.55; font-weight:400; color:var(--desk-muted); overflow-wrap:anywhere;
+}
+#agent-tasks .watch-delegation .watch-deadline + label { min-width:0; }
+@media (pointer:coarse) {
+  #agent-tasks .watch-form .watch-consent { min-height:44px; }
+}
+#agent-tasks .watch-handoff button { margin-inline-start:.65em; }
+#agent-tasks .watch-handoff summary {
+  color:var(--desk-accent);
+  width:fit-content;
+  max-width:100%;
+  cursor:pointer;
+  padding-block:.18em;
+}
+#agent-tasks .watch-handoff summary:is(:hover,:focus-visible) { text-decoration:underline; }
+#assistant-panel .assistant-action-card:has([data-action-receipt]) { flex-wrap:wrap; }
+#assistant-panel .assistant-action-result:has(+[data-action-receipt]) { flex:1 1 15em; min-width:0; }
+#assistant-panel [data-action-receipt] {
+  background:none;
+  border:0;
+  color:var(--desk-accent);
+  cursor:pointer;
+  font:inherit;
+  font-weight:600;
+  padding:.45em .2em;
+  overflow-wrap:anywhere;
+}
+#assistant-panel [data-action-receipt]:is(:hover,:focus-visible) { text-decoration:underline; }

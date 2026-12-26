@@ -26,7 +26,7 @@
   const query = () => ({...projectedQuery(),status:currentFilter.status || '',folder:currentServerFolder || '',days:currentFilter.days || 9999,
     verdict:currentFilter.verdict || '',category:currentFilter.category || '',priority:currentFilter.priority || '',
     domain:currentFilter.domain || '',unread:Boolean(currentFilter.unread),attachments:Boolean(currentFilter.attachments),
-    tags:[...(currentFilter.mailTags || [])].sort(),tag_mode:currentFilter.mailTagMode || 'any',sort:currentFilter.sort || 'date-desc',
+    tags:[...(currentFilter.mailTags || [])].sort(),tag_mode:currentFilter.mailTagMode || 'any',sort:currentFilter.sort==='subject-first'?'date-desc':currentFilter.sort || 'date-desc',
     workflow:specialMailbox?'all':workflow().workflow || 'all',unified:Boolean(unifiedMailbox),special:specialMailbox || '',conversations:Boolean(!specialMailbox && workflow().conversations)});
   const keyOf = q => JSON.stringify([owner(),q]);
   const rowKey = row => `${row._account_id || ''}:${row.id}`;
@@ -81,6 +81,10 @@
       ? {id:selectedEmailId,account:selectedEmailAccountId,owner:owner(),detail} : null;
   }
   function paint(entry,{silent=true,restore=false,fromStart=false}={}) {
+    // Read once before changing the sidebar or list. This layer owns scroll
+    // restoration for paged views, including the extra navigation buttons.
+    const list=document.getElementById('email-list');
+    const priorScroll=silent && !restore && !fromStart ? list.scrollTop : 0;
     clearListPending();
     painting=true;
     try {
@@ -101,21 +105,7 @@
         domain.innerHTML=`<option value="" data-i18n="ui.790b4b3e9a17">${esc(mailaiT('ui.790b4b3e9a17') || '不限域名')}</option>`+
           names.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');domain.value=chosen;
       }
-      applyFilters({silent,paged:true});
-      if(!entry.query.special){
-        renderCategoryNav([],entry.data.facets.categories);
-        window.mailaiRenderMailTags?.(rows,entry.data.facets.tags);
-        for(const risk of ['phishing','suspicious','clean','unreviewed']){
-          const node=document.getElementById('count-'+risk);if(node)node.textContent=entry.data.facets.risk[risk] || 0;
-        }
-        updateListTitle(entry.data.total);
-      }else{
-        const unit=entry.query.special==='drafts'?(mailaiT('list.countDraft') || ' 封草稿'):(mailaiT('list.countMail') || ' 封');
-        document.getElementById('list-count').textContent=entry.data.total+unit;
-        if(entry.query.assistant_query)renderMailSearchStatus(entry.data.total);
-      }
-      const list=document.getElementById('email-list');
-      const priorScroll=!restore && silent ? (list?.scrollTop || 0) : 0;
+      applyFilters({silent,page:entry.data});
       list.querySelectorAll('[data-mail-page]').forEach(node=>node.remove());
       const indices=[...entry.pages.keys()].sort((a,b)=>a-b),first=indices[0],last=indices.at(-1);
       function button(text,action,atStart=false){
@@ -138,7 +128,7 @@
         const nav=mailboxNavigationRevision;
         list.scrollTop=targetScroll;
         if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(current===entry && live(entry.key,nav))list.scrollTop=targetScroll;});
-      }else if(silent && list && list.scrollTop!==priorScroll){
+      }else if(priorScroll){
         list.scrollTop=priorScroll;
       }
     } finally {painting=false;}
@@ -213,9 +203,7 @@
       }
       await entry.pending;
       if(!live(key,nav))return null;
-      const scroll=old && !fromStart?document.getElementById('email-list').scrollTop:0;
       paint(entry,{silent:Boolean(old) || silent,fromStart});
-      if(old && !fromStart)document.getElementById('email-list').scrollTop=scroll;
       finishMailboxTransition(nav);
       // These catalogues have their own failure and stale-response handling.
       void window.mailaiRefreshTags?.(entry.owner).then(()=>{

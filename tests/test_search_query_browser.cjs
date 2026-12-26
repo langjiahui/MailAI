@@ -30,10 +30,18 @@ const {waitForImport}=require('./helpers/import-job.cjs');
   await search('"查看未读邮件"',0);
   assert.equal(await page.locator('[data-remove-search-token=unread]').count(),0,'Quoted text stays literal');
   await search('只看未读',11);
+  // Clearing the last condition restores a mailbox page. Even a slow restore
+  // must not announce completion while the old unread-only rows are visible.
+  await page.evaluate(()=>window.mailaiMailboxStore.invalidate(activeMailAccount().id));
+  await page.route('**/api/mailbox/list?*',async route=>{
+   await new Promise(resolve=>setTimeout(resolve,180));
+   await route.continue();
+  });
   await page.locator('[data-remove-search-token=unread]').click();
   await page.waitForFunction(()=>mailSearchState.phase==='done');
   assert.equal(await input.inputValue(),'');
   assert.equal(await page.locator('#email-list .email-item').count(),12);
+  await page.unroute('**/api/mailbox/list?*');
   await search('发件人是项目同事',12);
   assert.match(await page.locator('[data-remove-search-token=sender]').innerText(),/项目同事/);
   await page.locator('#email-list .email-item').first().click();
@@ -89,6 +97,17 @@ const {waitForImport}=require('./helpers/import-job.cjs');
   await input.fill('from:"未闭合');await page.waitForFunction(()=>mailSearchState.phase==='error');
   assert(await page.locator('#search-error').isVisible());
   await search('采购',12);
+  const order=page.locator('#list-sort');
+  await order.selectOption('subject-first');
+  await page.waitForFunction(()=>currentFilter.sort==='subject-first');
+  const rows=page.locator('#email-list .email-item');
+  await page.waitForFunction(()=>document.querySelector('#email-list .email-item .email-subject')?.textContent.includes('采购'));
+  const direct=(await rows.locator('.email-subject').allTextContents()).map(s=>s.includes('采购'));
+  assert(direct.includes(true)&&direct.includes(false));
+  assert.deepEqual(direct,direct.slice().sort((a,b)=>Number(b)-Number(a)));
+  await search('',12);
+  assert.equal(await order.inputValue(),'date-desc');
+  assert.equal(await order.locator('[value=subject-first]').count(),0);
   // Seed synthetic exported mail through the real local import API. The old
   // inbound message has no display name; only a prior recipient header knows it.
   const token=await page.evaluate(async ()=>{

@@ -12,17 +12,29 @@ const port=18865;
   let ready=false;for(let i=0;i<150;i++){try{if((await fetch(`http://127.0.0.1:${port}/api/health`)).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert(ready,logs);
   for(const engine of partition([chromium,webkit])){
    browser=await engine.launch();const p=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+   // Exercise real profile changes independently of the test machine's power source.
+   await p.addInitScript(()=>{
+    const battery=Object.assign(new EventTarget(),{charging:true,level:.8});
+    Object.defineProperty(navigator,'getBattery',{value:async()=>battery});
+   });
    await p.goto(`http://127.0.0.1:${port}`);await p.locator('#app-preloader').waitFor({state:'hidden'});
    await p.evaluate(()=>{openAssistant();renderAssistantWelcome();});
    const hero=p.locator('.assistant-welcome-portrait'),head=p.locator('#assistant-panel .assistant-head .assistant-mini');
    await hero.locator('svg').waitFor();assert(!await head.isVisible());
+   assert.equal(await hero.locator('svg > .portrait-landing').count(),1);
+   assert.equal(await p.locator('.assistant-mini .portrait-landing,#assistant-orb .portrait-landing').count(),0);
+   const depth=()=>hero.evaluate(n=>['.companion-look','.companion-dock-carry','.companion-dock-tail']
+    .map(selector=>parseFloat(getComputedStyle(n.querySelector(selector)).translate)||0));
+   await hero.hover({position:{x:20,y:48}});
+   assert.deepEqual(await depth(),[0,0,0],'Reduced motion keeps every layer still');
+   await p.mouse.move(0,0);
    for(const dock of ['left','right','top','bottom']){
     await p.evaluate(d=>document.getElementById('mail-assistant').dataset.petDock=d,dock);
     assert.equal(await hero.locator('.companion-facing').evaluate(n=>getComputedStyle(n).transform),'none');
     assert.equal(await hero.locator('.companion-edge-grip').evaluate(n=>getComputedStyle(n).opacity),'0');
    }
-   await p.locator('[data-secretary-view="briefing"]').click();assert(await head.isVisible());assert(!await hero.isVisible());
-   await p.locator('[data-secretary-view="chat"]').click();assert(!await head.isVisible());assert(await hero.isVisible());
+   await p.locator('#assistant-overflow').click();await p.locator('[data-secretary-view="briefing"]').click();assert(await head.isVisible());assert(!await hero.isVisible());
+   await p.locator('#assistant-overflow').click();await p.locator('[data-secretary-view="chat"]').click();assert(!await head.isVisible());assert(await hero.isVisible());
    for(const [width,height]of [[1440,1000],[900,640],[390,800]])for(const theme of ['light','dark']){
     await p.setViewportSize({width,height});await p.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
     assert(await p.locator('#assistant-panel').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
@@ -32,12 +44,55 @@ const port=18865;
     assert(await hero.evaluate(n=>{const r=n.getBoundingClientRect(),p=n.closest('#assistant-panel').getBoundingClientRect();return r.left>=p.left&&r.right<=p.right;}));
    }
    await p.setViewportSize({width:1440,height:1000});await p.evaluate(()=>{document.documentElement.dataset.theme='light';renderAssistantWelcome();});
-   await p.emulateMedia({reducedMotion:'no-preference'});await hero.hover();
+   const host=await p.evaluate(()=>{
+    const root=document.documentElement;
+    const initial={tier:root.dataset.perfTier,windows:root.classList.contains('windows-performance')};
+    root.dataset.perfTier='low';return initial;
+   });
+   await p.emulateMedia({reducedMotion:'no-preference'});await hero.hover({position:{x:20,y:48}});
    await p.waitForFunction(()=>document.querySelector('.assistant-welcome-portrait svg').dataset.motionActive==='true');
+   assert.equal(await p.evaluate(()=>document.documentElement.dataset.petRender),'economy');
+   assert.deepEqual(await depth(),[0,0,0],'Economy mode keeps gestures available without pointer parallax');
+   await p.evaluate(()=>{
+    document.documentElement.classList.add('windows-performance');
+    document.documentElement.dataset.perfTier='high';
+   });
+   await hero.hover({position:{x:22,y:50}});
+   assert.equal(await p.evaluate(()=>document.documentElement.dataset.petRender),'balanced');
+   assert.deepEqual(await depth(),[0,0,0],'Windows compatibility profile avoids layer movement');
+   await p.evaluate(()=>{
+    const root=document.documentElement;
+    root.classList.remove('windows-performance');
+    root.dataset.perfTier='medium';
+   });
+   assert.equal(await p.evaluate(()=>document.documentElement.dataset.petRender),'balanced');
+   await p.evaluate(()=>document.documentElement.dataset.perfTier='high');
+   await hero.hover({position:{x:20,y:48}});
+   assert.equal(await p.evaluate(()=>document.documentElement.dataset.petRender),'full');
+   if(await p.evaluate(()=>matchMedia('(hover:hover)').matches)){
+    await p.waitForFunction(()=>parseFloat(getComputedStyle(document.querySelector('.assistant-welcome-portrait .companion-look')).translate)<0);
+    const [face,letter,tail]=await depth();
+    assert(letter<face&&face<0&&tail>0,'The letter travels further than the face and the tail goes the other way');
+   }
+   for(const [property,value,expected] of [['charging',false,'balanced'],['level',.2,'economy'],['charging',true,'full']]){
+    const profile=await p.evaluate(async({property,value})=>{
+     const battery=await navigator.getBattery();
+     battery[property]=value;
+     battery.dispatchEvent(new Event(property+'change'));
+     return document.documentElement.dataset.petRender;
+    },{property,value});
+    assert.equal(profile,expected,`Auto profile after battery ${property}=${value}`);
+   }
+   await p.evaluate(({tier,windows})=>{
+    const root=document.documentElement;
+    root.classList.toggle('windows-performance',windows);
+    if(tier===undefined)delete root.dataset.perfTier;else root.dataset.perfTier=tier;
+   },host);
    await p.evaluate(()=>{window.removedWelcomeSvg=document.querySelector('.assistant-welcome-portrait svg');appendAssistantMessage('user','Synthetic portrait test');});
    assert(!await hero.count());assert(await head.isVisible());
    await p.waitForFunction(()=>removedWelcomeSvg.dataset.motionActive==='false');
    for(let i=0;i<3;i++){await p.evaluate(()=>renderAssistantWelcome());await hero.locator('svg').waitFor();assert.equal(await hero.locator('svg').count(),1);}
+   assert.equal(await p.locator('#portrait-iris').count(),1,'Rerendering keeps one set of portrait gradients');
    await p.emulateMedia({reducedMotion:'reduce'});await p.waitForFunction(()=>document.querySelector('.assistant-welcome-portrait svg').dataset.motionActive==='false');
    await p.evaluate(()=>closeAssistant());await p.locator('#assistant-panel').waitFor({state:'hidden'});assert(!await hero.isVisible());
    await p.emulateMedia({reducedMotion:'no-preference'});
@@ -99,8 +154,8 @@ const port=18865;
     await p.evaluate(()=>closeAssistant());await p.locator('#assistant-panel').waitFor({state:'hidden'});
    }
    await p.mouse.move(0,0);await p.evaluate(()=>openAssistant());await active();
-   await p.locator('[data-secretary-view="briefing"]').click();await cleared();
-   await p.locator('[data-secretary-view="chat"]').click();await hero.waitFor();await cleared();
+   await p.locator('#assistant-overflow').click();await p.locator('[data-secretary-view="briefing"]').click();await cleared();
+   await p.locator('#assistant-overflow').click();await p.locator('[data-secretary-view="chat"]').click();await hero.waitFor();await cleared();
    await p.evaluate(()=>renderAssistantWelcome());await active();
    await p.evaluate(()=>document.body.classList.add('companion-paused'));await cleared();
    await p.evaluate(()=>document.body.classList.remove('companion-paused'));

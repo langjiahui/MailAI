@@ -30,6 +30,7 @@ page-polish.css
 macos-window.css
 windows-window.css
 assistant-polish.css
+agent-handoff.css
 outcome-library.css
 skills.css
 assistant-search.css
@@ -71,3 +72,9 @@ periodic-briefing.css
 calendar-timeline.css
 triage-rules.css
 compose-guard.css
+auxiliary-views.css
+compact-toolbar.css
+reply-guard.css
+compose-layout.css
+assistant-simple.css
+task-origins.css

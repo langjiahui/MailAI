@@ -1,4 +1,7 @@
 const {selectTab}=require('./helpers/companion-ui.cjs');
+const {withRewardThemes}=require('./helpers/reward-themes.cjs');
+const {checkGiftSettings}=require('./helpers/gift-settings.cjs');
+const checkGiftMemoryLoading=require('./helpers/gift-memory-loading.cjs');
 /* Start MAILAI_GIFT_FIXTURE=1 workspace_preview.py. All vouchers use ephemeral test keys. */
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
@@ -8,6 +11,13 @@ const {chromium,webkit}=require('playwright');
   const page=await browser.newPage({viewport:{width:1280,height:960}});
   const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Page error:',e.stack)});
   await page.goto('http://127.0.0.1:18795/');await page.locator('#app-preloader').waitFor({state:'detached'});
+  const cold=await browser.newPage();
+  cold.on('pageerror',e=>errors.push(e.message));
+  try {
+   await cold.goto(page.url());
+   await checkGiftMemoryLoading(cold);
+  } finally { await cold.close(); }
+  await checkGiftSettings(page);
   await page.evaluate(async()=>{setI18nLanguage('zh-CN');await mailaiPet.open()});
   const dialog=page.locator('#companion-growth-dialog');await selectTab(dialog,'gifts');
   const codes=await page.evaluate(()=>api('/fixture/gifts'));
@@ -102,22 +112,25 @@ const {chromium,webkit}=require('playwright');
   await selectTab(dialog,'gifts');await fillCode(codes.exclusive);await verify.click();
   await dialog.locator('[data-pet-gift-wear]').waitFor({state:'visible'});
   assert.match(await dialog.locator('.pet-gift-items [data-pet-equip="theme_baowu"]').textContent(),/正在使用|Active/);
-  for(const language of ['zh-CN','en']){
-   await page.evaluate(language=>setI18nLanguage(language),language);
-   for(const theme of ['light','dark'])for(const reward of ['','theme_monochrome','theme_baowu']){
-    await page.evaluate(({theme,reward})=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.rewardTheme=reward},{theme,reward});
-    for(const [width,height,scale] of [[360,740,1],[390,844,1.35],[800,550,1],[1280,900,1]]){
-     await page.setViewportSize({width,height});
-     await page.evaluate(scale=>{document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale)},scale);
-     await dialog.locator('.pet-journal-body').evaluate(n=>n.scrollTop=n.scrollHeight);
-     assert(await dialog.locator('.pet-journal-body').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'No hidden horizontal overflow with translated/scaled UI');
-     const close=await dialog.locator('[data-pet-close]').boundingBox();
-     assert(close.y>=0 && close.y+close.height<=height+1,'The return to Settings stays available while reading gifts');
-     assert(!await dialog.locator('.pet-tabs').isVisible());
-     assert(await dialog.locator('.pet-history [data-pet-gift-outfits]').first().isVisible());
+  await withRewardThemes(page,async setReward=>{
+   for(const reward of ['','theme_monochrome','theme_baowu']){
+    await setReward(reward);
+    for(const language of ['zh-CN','en'])for(const theme of ['light','dark']){
+     await page.evaluate(({language,theme})=>{setI18nLanguage(language);applyTheme(theme);},{language,theme});
+     for(const [width,height,scale] of [[360,740,1],[390,844,1.35],[800,550,1],[1280,900,1]]){
+      await page.setViewportSize({width,height});
+      await page.evaluate(scale=>{document.documentElement.style.setProperty('--fz',scale);document.body.style.zoom=String(scale)},scale);
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.rewardTheme||''),reward);
+      await dialog.locator('.pet-journal-body').evaluate(n=>n.scrollTop=n.scrollHeight);
+      assert(await dialog.locator('.pet-journal-body').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'No hidden horizontal overflow with translated/scaled UI');
+      const close=await dialog.locator('[data-pet-close]').boundingBox();
+      assert(close.y>=0 && close.y+close.height<=height+1,'The return to Settings stays available while reading gifts');
+      assert(!await dialog.locator('.pet-tabs').isVisible());
+      assert(await dialog.locator('.pet-history [data-pet-gift-outfits]').first().isVisible());
+     }
     }
    }
-  }
+  });
   await page.evaluate(()=>{document.documentElement.style.setProperty('--fz','1');document.body.style.zoom='1'});await page.setViewportSize({width:800,height:650});
   await selectTab(dialog,'gifts');
   await page.screenshot({path:'/tmp/mailai-gift-ux-en-dark.png'});
