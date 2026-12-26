@@ -57,7 +57,7 @@ const {chromium,webkit}=require('playwright');
       const initialSidebarMode=await savedSidebarMode();
       await open();const before=await width();
       await page.emulateMedia({reducedMotion:'no-preference'});
-      const listHeaderWidth=()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--workspace-list-width'));
+      const listHeaderWidth=()=>page.locator('.topbar').evaluate(node=>getComputedStyle(node).getPropertyValue('--workspace-list-width'));
       const toolbarWidth=await listHeaderWidth();
       const start=await handle.boundingBox();
       await page.mouse.move(start.x+start.width/2,start.y+start.height/2);
@@ -67,7 +67,7 @@ const {chromium,webkit}=require('playwright');
       assert.equal(await listHeaderWidth(),toolbarWidth,'Search width stays fixed while the list separator is held');
       assert.equal(await page.locator('.list-pane').evaluate(node=>getComputedStyle(node).transitionProperty),'none');
       await page.mouse.up();
-      await page.waitForFunction(before=>Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--workspace-list-width'))-before-80)<2,before);
+      await page.waitForFunction(before=>Math.abs(parseFloat(getComputedStyle(document.querySelector('.topbar')).getPropertyValue('--workspace-list-width'))-before-80)<2,before);
       await page.emulateMedia({reducedMotion:'reduce'});
       assert(Math.abs(await width()-before-80)<2,'Opening the assistant must not lock the mail list width');
       await drag(-48);assert(Math.abs(await width()-before-32)<2,'List can also shrink while docked');
@@ -191,6 +191,7 @@ const {chromium,webkit}=require('playwright');
       await page.waitForFunction(()=>document.querySelector('.layout').classList.contains('sidebar-compact'));
       const write=await collapsedPreference;
       assert.deepEqual(write.postDataJSON().preferences,{'mailai.workspace.sidebarCompact.v1':'1'},'Snap saves only the changed preference');
+      assert((await write.response())?.ok(),'The server acknowledged the collapsed sidebar preference');
       await page.waitForFunction(()=>document.documentElement.style.getPropertyValue('--mac-sidebar-width')==='56px');
       await page.emulateMedia({reducedMotion:'reduce'});
       await settle();
@@ -315,6 +316,8 @@ const {chromium,webkit}=require('playwright');
       assert(await avatar.evaluate(node=>node===document.activeElement));
       await avatar.click();
       await accountPicker.locator(`[data-rail-account-id="${other.id}"]`).click();
+      await page.waitForFunction(id=>activeMailAccount()?.id===id,other.id);
+      await page.locator('#mailbox-transition').waitFor({state:'hidden'});
       await page.waitForFunction(user=>document.querySelector('#mailbox-rail-account').dataset.tooltip.startsWith(`当前邮箱 · ${user} · `) && document.querySelector('#mailbox-rail-account').dataset.tooltip.endsWith('切换邮箱'),other.user);
       const otherUnread=await page.evaluate(id=>_systemConfig.accounts.reduce((s,a)=>s+(a.id===id?0:Math.max(0,Number(a.unread)||0)),0),other.id);
       if(otherUnread>0){
@@ -330,18 +333,26 @@ const {chromium,webkit}=require('playwright');
       await avatar.click();
       const totalUnread=await page.evaluate(()=>_systemConfig.accounts.reduce((s,a)=>s+Math.max(0,Number(a.unread)||0),0));
       if(totalUnread>0)assert.equal(await allInboxes.locator('.rail-account-count').textContent(),totalUnread>99?'99+':String(totalUnread));
-      const snapUnread=await page.evaluate(()=>_systemConfig.accounts.map(a=>({id:a.id,unread:a.unread})));
-      await page.evaluate(id=>{
+      // A background summary refresh can land between Playwright calls. Observe
+      // the synthetic count in the same turn and never restore stale snapshots.
+      const badges=await page.evaluate(id=>{
         const target=_systemConfig.accounts.find(a=>a.id!==id);
-        if(target){target.unread=105;renderSidebarAccounts();}
+        const before=target.unread;
+        try {
+          target.unread=105;
+          renderSidebarAccounts();
+          return [
+            !!document.getElementById('mailbox-rail-accounts').getClientRects().length,
+            document.querySelector('#mailbox-rail-account [data-rail-account-unread]').textContent,
+            document.querySelector(`#mailbox-rail-accounts [data-rail-account-id="${CSS.escape(target.id)}"] .rail-account-count`).textContent,
+          ];
+        } finally {
+          target.unread=before;
+          renderSidebarAccounts();
+        }
       },other.id);
       assert(await accountPicker.isVisible(),'Updating unread counts must not close the open account picker');
-      assert.equal(await avatar.locator('[data-rail-account-unread]').textContent(),'99+');
-      assert.equal(await accountPicker.locator(`[data-rail-account-id]:not([data-rail-account-id="${other.id}"]) .rail-account-count`).first().textContent(),'99+');
-      await page.evaluate(snap=>{
-        for(const s of snap){const a=_systemConfig.accounts.find(x=>x.id===s.id);if(a)a.unread=s.unread;}
-        renderSidebarAccounts();
-      },snapUnread);
+      assert.deepEqual(badges,[true,'99+','99+'],'The picker stays open and both unread counts are capped');
       await page.keyboard.press('Escape');
       assert(!await accountPicker.isVisible());
       assert.equal(await inbox.getAttribute('data-tooltip'),`收件箱 · ${other.user}`);
@@ -435,8 +446,12 @@ const {chromium,webkit}=require('playwright');
       assert(!await rail.isVisible());
       await page.setViewportSize({width:1280,height:900});
       assert(await rail.isVisible());
+      assert.equal(await savedSidebarMode(),'1');
       await page.reload();
       await page.locator('#app-preloader').waitFor({state:'hidden'});
+      await page.waitForFunction(()=>window.mailaiMailboxRail && innerWidth===1280);
+      assert.equal(await page.evaluate(()=>window.mailaiPreferenceSeed[SIDEBAR_COMPACT_KEY]),'1');
+      assert.equal(await savedSidebarMode(),'1');
       assert(await rail.isVisible(),'The manually collapsed state survives reload');
       await page.waitForFunction(id=>!unifiedMailbox&&selectedMailboxAccountId===id&&currentFilter.status==='inbox',originalAccount.id);
       assert.equal(await inbox.getAttribute('data-tooltip'),`收件箱 · ${originalAccount.user}`);
@@ -457,7 +472,10 @@ const {chromium,webkit}=require('playwright');
       assert(await page.evaluate(()=>unifiedMailbox));
       assert.match(await page.locator('#list-title').textContent(),/^所有收件箱/);
       await page.locator(`.sidebar-account-head[data-account-id="${other.id}"]`).click();
-      await page.waitForFunction(id=>!unifiedMailbox&&selectedMailboxAccountId===id&&currentFilter.status==='inbox',other.id);
+      // The sidebar highlights the selection before account activation finishes.
+      // Finish that navigation before replacing the config with a single account.
+      await page.waitForFunction(id=>!unifiedMailbox&&selectedMailboxAccountId===id&&activeMailAccount()?.id===id&&currentFilter.status==='inbox',other.id);
+      await page.locator('#mailbox-transition').waitFor({state:'hidden'});
       assert(await page.locator('#server-folder-nav').isVisible());
       assert(!await page.locator('.server-folder-scope-hint').isVisible());
       await sidebarHandle.focus();
@@ -470,6 +488,8 @@ const {chromium,webkit}=require('playwright');
         await loadSystemConfig({..._systemConfig,accounts:[account]});
         return account.user;
       });
+      assert.equal(singleUser,other.user);
+      assert(await avatar.isVisible());
       assert.equal(await avatar.getAttribute('aria-label'),`当前邮箱 · ${singleUser}`);
       assert.equal(await inbox.getAttribute('data-tooltip'),`收件箱 · ${singleUser}`);
       await avatar.click();

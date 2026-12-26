@@ -58,7 +58,10 @@ const {chromium,webkit}=require('playwright');
   assert.equal(await page.locator('#assistant-scope').inputValue(),'account');
   await page.locator('.assistant-sources summary').click();
   await page.locator('.assistant-source-list [data-email-id="1"]').click();
+  // Reproduce a late workflow refresh while the empty search is still active.
+  await page.evaluate(()=>applyFilters({silent:true}));
   await page.locator('#reading-content .reading-header').waitFor();
+  await page.evaluate(()=>applyFilters({silent:true}));
   assert.match(await page.locator('#reading-content').innerText(),/采购合同/);
   await page.locator('.source-return button').waitFor({state:'visible'});
   await page.locator('.source-return button').click();

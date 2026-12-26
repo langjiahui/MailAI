@@ -1199,7 +1199,9 @@ function startSearchInAssistant() {
     const progress=document.createElement('strong');
     progress.className='assistant-delivery-status';
     progress.setAttribute('role','status');
-    card?.querySelector('header')?.after(progress);
+    // A late list response must not move the search controls between
+    // pointerdown and click. The live status stays inside the result card.
+    card?.append(progress);
     card?.classList.add('is-delivering');
     const delivery={
       finish(){
@@ -1618,9 +1620,12 @@ function startSearchInAssistant() {
     runs.set(run.id,{...run,...meta});render(run.id);return true;
   }
   async function restorePosition(context){
+    const input=document.getElementById('assistant-input'),draft=input.value,focus=document.activeElement;
     window.mailaiAssistantScroll?.pause();
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(context.account!==owner()||context.conversation!==assistantConversationId)return;
+    // A new question or a deliberate focus change wins over the pending restore.
+    if(input.value!==draft||document.activeElement!==focus||assistantController)return;
     const node=messages.get(context.runId),run=runs.get(context.runId);
     if(!node||!run)return;
     let changed=false;
@@ -1635,7 +1640,7 @@ function startSearchInAssistant() {
     if(!context||context.account!==owner())return;
     if(assistantConversationId!==context.conversation)await loadAssistantConversation(context.conversation);
     if(context.account!==owner())return;
-    window.mailaiSourceVisit?.finish(document.body.classList.contains('source-single'));
+    window.mailaiSourceVisit?.finish(document.body.classList.contains('source-single'),{restoreFocus:false});
     openAssistant();await restorePosition(context);
   }
   async function openSource(run,emailId,link){

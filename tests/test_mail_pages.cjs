@@ -101,11 +101,12 @@ assert.match(source, /class="rule-help"[\s\S]*class="rule-detail-popover"[\s\S]*
   'Every advanced rule card must expose understandable hover and keyboard-focus details');
 assert.match(source, /item\.readonly === true[\s\S]*allowlist-source[\s\S]*item\.source/,
   'Rule center must identify configured read-only trust entries and their source');
-assert.doesNotMatch(source, /chain-final \$\{c\.final_domain \? 'danger'/,
+const securitySource = fs.readFileSync(path.join(__dirname, '../app/web/static/mail-security.js'), 'utf8');
+assert.doesNotMatch(source + securitySource, /chain-final \$\{c\.final_domain \? 'danger'/,
   'A resolved domain or IP must not be presented as dangerous by default');
-assert.match(source, /const trusted = c\.trusted_final === true;/,
+assert.match(securitySource, /const trusted = c\.trusted_final === true;/,
   'Configured trusted landing domains must use the backend trust decision');
-assert.doesNotMatch(source, /trustedBusinessDomain/,
+assert.doesNotMatch(source + securitySource, /trustedBusinessDomain/,
   'The client must not contain organization-specific trusted domains');
 assert.match(source, /api\(`\/api\/rules\/allowlist\/\$\{entry\.kind\}\/\$\{entry\.id\}`/, 'Allowlist entries must support typed deletion');
 assert.match(html, /id="rule-scenario-grid"/, 'Rule center must expose plain-language scenario controls');
@@ -167,5 +168,31 @@ vm.runInContext(source.slice(start, end), context);
   const original = context.api;
   context.api = async url => { const rows = await original(url); current = false; return rows; };
   assert.equal(await context.loadMailPages('/api/emails?days=9999', () => current), null);
+  const requests = [];
+  const controller = new AbortController();
+  context.api = async (url, {signal}) => {
+    assert.equal(signal, controller.signal);
+    const params = new URL(url, 'http://local').searchParams;
+    const offset = Number(params.get('offset')), limit = Number(params.get('limit'));
+    requests.push([offset, limit]);
+    const items = Array.from({length:Math.min(limit,2505-offset)}, (_, i) =>
+      ({id:Math.floor((offset+i)/2), _account_id:(offset+i)%2 ? 'b' : 'a'}));
+    if (offset === 240) items[0] = {id:0,_account_id:'a'}; // an overlap after a concurrent insertion
+    return items;
+  };
+  const matches = await context.loadMailPages('/api/emails/search?q=wide', () => true, Infinity, controller.signal, rows => {
+    assert.deepEqual(requests, [[0,240]]);
+    assert.equal(rows.length, 240);
+    rows[0].is_read = 1;
+  });
+  assert.deepEqual(requests, [[0,240],[240,1000],[1240,1000],[2240,1000]]);
+  assert.equal(matches.length,2504);
+  assert.equal(matches[0].is_read,1);
+  assert.equal(matches[1]._account_id,'b');
+  requests.length=0;
+  current=true;
+  const stale=await context.loadMailPages('/api/emails/search?q=abandoned', () => current, Infinity, controller.signal, () => { current=false; });
+  assert.equal(stale, null);
+  assert.deepEqual(requests, [[0,240]], 'An abandoned preview must not start background pages');
   console.log('2505-row pagination, stale-load suppression and cancellation passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

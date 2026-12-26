@@ -46,7 +46,7 @@
   }
   #compose-modal [data-productivity-action="expand"]::before { border:1.6px solid currentColor; height:11px; border-radius:2px; }
   #compose-modal [data-productivity-action="expand"][aria-pressed="true"]::before { box-shadow:3px -3px 0 -1px var(--desk-surface),3px -3px currentColor; }
-  #compose-modal .compose-card .compose-fields { padding:2px 12px 6px; min-height:158px; }
+  #compose-modal .compose-card .compose-fields { padding:2px 12px 0; min-height:158px; }
   #compose-modal .compose-fields .compose-from-picker { padding-block:4px; min-width:0; overflow-x:clip; }
   #compose-modal .compose-fields :is(input,summary) { padding-block:7px; }
   #compose-modal .compose-card .compose-editor { padding:12px; min-height:120px; }

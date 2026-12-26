@@ -109,12 +109,59 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   await page.evaluate(async()=>{currentFilter.mailTags=['Historical label'];await loadData();});
   assert.equal(requests,tagRequests,'Revisiting a cached label issued another list query');
   await page.evaluate(async()=>{currentFilter.mailTags=[];await loadData();});
+  // Replacing an intersecting button after a failed page must not retry forever.
+  let attempts=0;
+  const cursorPage=url=>url.pathname==='/api/mailbox/list' && !!url.searchParams.get('cursor');
+  await page.route(cursorPage,route=>{
+   attempts++;
+   return route.fulfill({status:503,json:{detail:'Synthetic paging outage'}});
+  });
+  const frames=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))));
+  await list.evaluate(node=>{
+   node.dispatchEvent(new WheelEvent('wheel',{deltaY:480}));
+   node.scrollTop=node.scrollHeight;
+  });
+  await list.locator('[data-mail-page="next"][data-mail-retry]').waitFor();
+  await frames();
+  assert.equal(attempts,1,'A failed automatic page must wait for an explicit retry');
+  assert.equal(await list.locator('[data-mail-page="next"]').count(),1);
+  await page.unroute(cursorPage);
+  await list.evaluate(node=>node.scrollTop=0);
+  await frames();
   // Pagination remains bounded even when the user keeps requesting older mail.
+  const zoom=value=>page.evaluate(z=>{
+   document.body.style.zoom=z;
+   document.documentElement.style.setProperty('--fz',z);
+  },value);
   for(let index=0;index<6;index++){
+   let anchor;
+   if(index>=4){
+    await zoom(index===4?'1.25':'0.92');
+    await frames();
+    await list.evaluate(node=>{
+     window.oldMailRows=Array.from(node.querySelectorAll('.email-item'));
+     window.oldPageControls=Array.from(node.querySelectorAll('[data-mail-page]'));
+     node.scrollTop=node.scrollHeight;
+    });
+    await frames();
+    anchor=await visibleMail();
+   }
    await page.locator('[data-mail-page="next"]').click();
    await page.waitForFunction(()=>!document.querySelector('[data-mail-page="next"]')?.disabled);
    await page.waitForFunction(()=>document.querySelectorAll('#email-list .email-item').length>=400);
+   if(anchor){
+    await frames();
+    const after=await visibleMail();
+    assert.equal(after.id,anchor.id,'Rolling the window displaced the top message');
+    assert(Math.abs(after.offset-anchor.offset)<3,'Rolling the window moved the visible message at non-default zoom');
+    assert.equal(await page.evaluate(()=>window.oldMailRows.filter(row=>row.isConnected).length),800);
+    assert(await page.evaluate(()=>window.oldPageControls.every(button=>button.isConnected && !button.disabled)),
+      'Rolling a page must preserve and re-enable the existing controls');
+    assert.equal(await list.locator('[data-mail-page="next"] ~ .email-group').count(),0,'Dates appear before the paging control');
+   }
   }
+  await zoom('1');
+  await page.evaluate(()=>{delete window.oldMailRows;delete window.oldPageControls;});
   const diagnostics=await page.evaluate(()=>mailaiMailboxStore.diagnostics());
   assert(diagnostics.window<=1000 && diagnostics.rows<=4000 && diagnostics.views<=12);
   assert(await page.locator('[data-mail-page="previous"]').count());
@@ -129,6 +176,23 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   await page.locator('[data-mail-page="first"]').click();
   await page.waitForFunction(()=>!document.querySelector('[data-mail-page="first"]'));
   assert.equal(await list.evaluate(node=>node.scrollTop),0,'The anchored view must still be able to return to the beginning');
+  // The last message beyond the first page disappeared before following its cursor.
+  let staleRequests=0;
+  const stalePage=url=>url.pathname==='/api/mailbox/list' && !JSON.parse(url.searchParams.get('filters')).unified;
+  await page.route(stalePage,async route=>{
+   staleRequests++;
+   if(staleRequests===1)return route.fulfill({status:409,json:{detail:'Stale cursor'}});
+   const response=await route.fetch();
+   const data=await response.json();
+   await route.fulfill({response,json:{...data,next:'',total:data.items.length}});
+  });
+  await list.locator('[data-mail-page="next"]').click();
+  await list.locator('[data-mail-page="next"]').waitFor({state:'detached'});
+  await frames();
+  assert.equal(staleRequests,2,'A refreshed last page must not be fetched again with an empty cursor');
+  assert.equal(await list.locator('.email-item').count(),200);
+  await page.unroute(stalePage);
+  await page.evaluate(()=>mailaiMailboxStore.heartbeat(true));
   const unifiedInbox=page.locator('[data-account-action="unified"]');
   await unifiedInbox.click();
   await overlay.waitFor({state:'hidden'});
@@ -136,6 +200,38 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   assert(await list.evaluate(node=>node.scrollTop)>0);
   await unifiedInbox.click();
   await page.waitForFunction(()=>document.getElementById('email-list').scrollTop===0);
+  const otherRow=list.locator(`.email-item[data-account-id="${personal.id}"][data-read-state="read"]`).first();
+  await otherRow.click();
+  await page.waitForFunction(id=>activeMailAccount().id===id && selectedEmailDetail?._account_id===id,personal.id);
+  const refreshUnified=url=>url.pathname==='/api/mailbox/list' && url.searchParams.get('refresh')==='true' &&
+   JSON.parse(url.searchParams.get('filters')).unified;
+  let resume;
+  const delayedRefresh=new Promise(resolve=>resume=resolve);
+  await page.route(refreshUnified,async route=>{await delayedRefresh;await route.continue();});
+  try{
+   const refreshing=page.waitForRequest(request=>refreshUnified(new URL(request.url())));
+   await page.evaluate(()=>{window.refreshingMailbox=mailaiMailboxStore.heartbeat(true);});
+   await refreshing;
+   const next=list.locator('[data-mail-page="next"]');
+   await next.evaluate(button=>button.addEventListener('pointerdown',()=>mailaiMailboxStore.rendered(),{once:true}));
+   await next.click();
+  }finally{resume();}
+  await page.evaluate(()=>window.refreshingMailbox);
+  await page.unroute(refreshUnified);
+  await page.waitForFunction(()=>allEmails.length===400);
+  assert.equal(await list.locator('.email-item').count(),400,'Reading across accounts must keep unified pagination live');
+  // The same button must remain observed after the first scroll-triggered
+  // request, even when both pages append rows to the same existing group.
+  for(const count of [600,800]){
+   await list.evaluate(node=>{
+    node.dispatchEvent(new WheelEvent('wheel',{deltaY:480}));
+    node.scrollTop=node.scrollHeight;
+   });
+   await page.waitForFunction(total=>document.querySelectorAll('#email-list .email-item').length===total,count);
+   await frames();
+  }
+  await page.evaluate(()=>mailaiMailboxStore.heartbeat(true));
+  assert.equal(await page.evaluate(()=>selectedEmailDetail?._account_id),personal.id);
   await inbox.click();
   await overlay.waitFor({state:'hidden'});
   // Coalesce the same request and discard a late response after an account switch.

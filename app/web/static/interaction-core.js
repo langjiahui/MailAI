@@ -74,7 +74,7 @@ document.addEventListener('submit', event => {
 
 (() => {
   let activeDialog = null;
-  window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, value, label = title, maxLength = 200}) => {
+  window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, securityTarget, value, label = title, maxLength = 200}) => {
     // A repeated click must not open another confirmation for the same action.
     if (activeDialog?.open) return Promise.resolve(value === undefined ? false : null);
     const previous = document.activeElement;
@@ -85,6 +85,13 @@ document.addEventListener('submit', event => {
     dialog.querySelector('h2').textContent = title;
     const messageNode = dialog.querySelector('.question-message');
     messageNode.textContent = message; messageNode.hidden = !message;
+    if (securityTarget) {
+      dialog.classList.add('mail-security-confirm');
+      const target = document.createElement('bdi');
+      target.className = 'security-target';
+      target.textContent = securityTarget;
+      messageNode.append(target);
+    }
     if (message) dialog.setAttribute('aria-describedby', 'mailai-question-message');
     const field = dialog.querySelector('.question-field'), input = field.querySelector('input');
     field.hidden = value === undefined;

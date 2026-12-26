@@ -5,13 +5,22 @@ async function selectUnifiedEmail(id, accountId) {
   const retained = retainedUnreadReading()?.row;
   const row = (currentFilter.search && searchResults?.find(matches)) || allEmails.find(matches) ||
     (retained && matches(retained) ? retained : null);
-  if (!row) return;
+  if (!row || !unifiedMailbox) return;
   const navigation = mailboxNavigationRevision;
   const revision = ++unifiedReaderRevision;
   const isCurrent = () => unifiedMailbox && navigation === mailboxNavigationRevision && revision === unifiedReaderRevision;
   const intent = {id, accountId, navigation};
   pendingUnifiedRead = intent;
   syncSelectedEmailVisual(id, intent);
+  activateMailAccount.pendingCheck?.abort();
+  // The same account-scoped, read-only cache used on hover can fill while
+  // activation runs. Only selectEmail may open the mail and mark it as read.
+  if (accountId !== activeMailAccount()?.id && globalThis.mailaiDetailCache?.prefetch) {
+    const owner = _systemConfig?.accounts?.find(account => account.id === accountId);
+    if (owner?.credential_available && !owner.credential_authorization_required) {
+      void globalThis.mailaiDetailCache.prefetch(id, accountId);
+    }
+  }
   const activation = mailboxActivationQueue.then(async () => {
     if (isCurrent() && pendingUnifiedRead === intent && accountId !== activeMailAccount()?.id) {
       await activateMailAccount(accountId, {keepMailbox:true, quiet:true, isCurrent:()=>isCurrent() && pendingUnifiedRead === intent});
@@ -62,7 +71,14 @@ function taskCenterScope() {
 }
 function updateWorkspaceToolScope() {
   const account = activeMailAccount();
-  window.mailaiTaskActivity?.scopeChanged();
+  // Scope changes refresh four task endpoints. A navigation highlight or
+  // unread count doesn't change scope. A reloaded account config does.
+  const previous = updateWorkspaceToolScope.previous;
+  const language = currentI18nLanguage();
+  const changed = !previous || previous.account !== account || previous.activity !== window.mailaiTaskActivity;
+  if (changed) window.mailaiTaskActivity?.scopeChanged();
+  if (!changed && previous.language === language && previous.user === account?.user) return;
+  updateWorkspaceToolScope.previous = {account, language, user:account?.user, activity:window.mailaiTaskActivity};
   for (const [id, name] of [['btn-contacts',mailaiText('联系人')],['btn-attachments',mailaiText('附件')],['btn-todos',mailaiText('待办')],['btn-digest',mailaiText('日报')]]) {
     const button = document.getElementById(id);
     if (button) { mailaiBindUI(button, "title", () => (`${name} · ${account?.user || mailaiText('未选择邮箱')}`)); button.setAttribute('aria-label', button.title); }
@@ -262,6 +278,13 @@ function removeTrashedSentRows(ids, accountId) {
   if (specialMailbox === 'sent') {
     if (Array.isArray(searchResults)) searchResults = searchResults.filter(item => !removed.has(Number(item.id)));
     renderSpecialMailbox({silent:true});
+    // Removing a hit shifts the next server offset. Discard the accumulated
+    // pages and restart this structured query before a late page can commit.
+    if (currentFilter.search && mailSearchState.parsed?.structured && !mailSearchState.projection &&
+        mailSearchState.revision === searchRevision && mailSearchState.navigation === mailboxNavigationRevision &&
+        mailSearchState.account === accountId) {
+      runGlobalSearch({immediate:true, type:'restore'});
+    }
   } else if (removed.has(Number(selectedEmailId))) {
     resetReadingPane();
   }
@@ -1101,8 +1124,10 @@ function updateAssistantPlacement() {
   }
   const displayButton = document.getElementById('assistant-float');
   const displayLabel = floating ? mailaiText('恢复自动布局') : mailaiText('切换为浮动窗口');
-  displayButton.title = displayLabel;
-  displayButton.setAttribute('aria-label', displayLabel);
+  if (displayButton.title !== displayLabel) {
+    displayButton.title = displayLabel;
+    displayButton.setAttribute('aria-label', displayLabel);
+  }
   window.mailaiAssistantDivider?.update();
   if (modeChanged) window.mailaiFitReadingActions?.();
   // Wait for the dock to apply its width before restoring scroll anchors.
@@ -1706,79 +1731,7 @@ document.getElementById('task-center-list').addEventListener('click', async even
   } catch(error) { toast(mailaiSystemMessage(error.message),'error'); } finally { taskCenterPendingActions.delete(key); updateTaskCenterPending(host, taskCenterScope()); }
 });
 
-let securityAnalysisEmail = null;
-
-function refreshSecurityAnalysisLanguage() {
-  const panel = document.getElementById('security-analysis-panel');
-  if (!panel || !securityAnalysisEmail) return;
-  const grid = panel.querySelector('.security-analysis-grid');
-  const scrollTop = grid?.scrollTop || 0;
-  const focusSelector = 'button,a,[tabindex]';
-  const focusIndex = [...panel.querySelectorAll(focusSelector)].indexOf(document.activeElement);
-  // Rebuild only application-owned analysis UI from the original mail data.
-  // Keep the panel itself, its open state, and the message body/iframe intact.
-  panel.innerHTML = renderSecurityAnalysis(securityAnalysisEmail);
-  applyI18n(panel);
-  if (focusIndex >= 0) panel.querySelectorAll(focusSelector)[focusIndex]?.focus({preventScroll:true});
-  panel.querySelector('.security-analysis-grid').scrollTop = scrollTop;
-}
-
-let securityFlyoutRevision = 0;
-function removeSecurityFlyout() {
-  ++securityFlyoutRevision;
-  securityAnalysisEmail = null;
-  document.body.classList.remove('security-flyout-open');
-  document.getElementById('mail-assistant').inert = false;
-  document.querySelectorAll('body > .security-flyout, body > .security-flyout-backdrop').forEach(element => element.remove());
-}
-
-function toggleSecurityAnalysis(forceOpen = null) {
-  const panel = document.getElementById('security-analysis-panel');
-  const backdrop = document.querySelector('.security-flyout-backdrop');
-  const trigger = document.querySelector('.security-result-trigger');
-  if (!panel || !backdrop || !trigger) return;
-  const opening = forceOpen === null ? panel.inert : Boolean(forceOpen);
-  if (opening === !panel.inert) return;
-  const revision = ++securityFlyoutRevision;
-  if (opening && panel.classList.contains('hidden')) {
-    panel.classList.remove('hidden');
-    backdrop.classList.remove('hidden');
-    // Establish both closed styles before starting the first visible frame.
-    getComputedStyle(panel).opacity;
-    getComputedStyle(backdrop).opacity;
-  }
-  trigger.setAttribute('aria-expanded', String(opening));
-  document.body.classList.toggle('security-flyout-open', opening);
-  panel.inert = backdrop.inert = !opening;
-  const assistant = document.getElementById('mail-assistant');
-  if (opening) {
-    // Leave the fixed chat and divider in their viewport coordinate system.
-    assistant.inert = true;
-    panel.focus({preventScroll:true});
-    return;
-  }
-  trigger.focus({preventScroll:true});
-  const hide = () => {
-    if (revision !== securityFlyoutRevision) return;
-    panel.classList.add('hidden');
-    backdrop.classList.add('hidden');
-    assistant.inert = false;
-  };
-  const transitions = [...panel.getAnimations(), ...backdrop.getAnimations()];
-  if (transitions.length) Promise.allSettled(transitions.map(animation => animation.finished)).then(hide);
-  else hide();
-}
-
 async function openCampaignEmail(emailId) {
   toggleSecurityAnalysis(false);
   await revealEmailFromSource(Number(emailId));
 }
-
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
-  const panel = document.getElementById('security-analysis-panel');
-  if (!panel || panel.inert || document.querySelector('dialog[open]')) return;
-  event.preventDefault();
-  event.stopPropagation();
-  toggleSecurityAnalysis(false);
-}, true);

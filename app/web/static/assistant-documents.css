@@ -141,7 +141,7 @@ html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { 
   #assistant-panel #assistant-form .mail-tools-label::after { display:none; }
 }
 @container mail-composer (max-width:278px) {
-  #assistant-mail-context [data-mail-materials]>span { display:none; }
+  #assistant-mail-context [data-mail-materials]>.material-title { display:none; }
   #assistant-mail-context [data-mail-materials]>:is(small,.material-clip) { display:block; }
   html[data-theme] body #assistant-panel .has-mail-context #assistant-form { flex-wrap:wrap; row-gap:0; }
   html[data-theme] body #assistant-panel .has-mail-context #assistant-input { order:-1; flex:1 0 100%; }
@@ -156,7 +156,7 @@ html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { 
 html[data-theme] body #assistant-mail-context:has(>[data-mail-switch]) { max-width:65%; gap:4px; }
 #assistant-mail-context>[data-mail-switch] { flex:none; }
 @container mail-composer (max-width:470px) {
-  #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>span { display:none; }
+  #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>.material-title { display:none; }
   #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>:is(small,.material-clip) { display:block; }
   #assistant-panel .has-mail-context:has(#assistant-mail-context>[data-mail-switch]) .assistant-next-label { display:none; }
 }

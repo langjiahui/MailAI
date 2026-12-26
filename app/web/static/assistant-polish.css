@@ -515,6 +515,7 @@ html[data-theme] body #assistant-panel .assistant-composer .assistant-form {
 }
 #assistant-panel .assistant-privacy { background:transparent!important; padding-bottom:10px; }
 html.integrated-workspace body:is(.assistant-split,.assistant-docked,.assistant-home) #assistant-panel {
+ -webkit-backdrop-filter:none!important; backdrop-filter:none!important;
  border:0!important; border-radius:0!important; box-shadow:none!important;
 }
 /* The resize control owns the subtle seam between adjacent workspaces. */
@@ -523,7 +524,7 @@ html.integrated-workspace body:is(.assistant-split,.assistant-docked) #assistant
  animation:assistantDockOpen .16s ease-out;
 }
 /* An adjacent column fades in without moving its boundary across the content. */
-@keyframes assistantDockOpen { from { opacity:0; } to { opacity:1; } }
+@keyframes assistantDockOpen { from { opacity:.32; } to { opacity:1; } }
 html.integrated-workspace body:is(.assistant-split,.assistant-docked) #assistant-panel::before {
  content:none;
 }

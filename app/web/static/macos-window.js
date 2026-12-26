@@ -23,12 +23,13 @@
       if (!document.documentElement.matches('.macos-native-window,.integrated-workspace')) return;
       const sidebar = layout?.classList.contains('sidebar-compact') && innerWidth > 1024
         ? document.getElementById('mailbox-rail') : document.querySelector('.layout > .sidebar:not(.rail-flyout)');
-      if (sidebar && sidebar.getBoundingClientRect().width) {
+      if (!window.mailaiMailboxRail?.temporaryRail() && sidebar && sidebar.getBoundingClientRect().width) {
         const style = getComputedStyle(sidebar);
         const width = parseFloat(style.width);
         if (Number.isFinite(width)) {
+          const railWidth = style.position === 'fixed' ? '0px' : `${width}px`;
           document.documentElement.style.setProperty('--mac-sidebar-width', `${width}px`);
-          document.documentElement.style.setProperty('--mac-rail-width', style.position === 'fixed' ? '0px' : `${width}px`);
+          document.documentElement.style.setProperty('--mac-rail-width', railWidth);
         }
       }
       if (!document.documentElement.classList.contains('macos-native-window')) return;

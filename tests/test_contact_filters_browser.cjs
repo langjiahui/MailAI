@@ -4,8 +4,9 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER||'chromium'];
 const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
 (async()=>{
   const browser=await browserType.launch({headless:true});
+  let page;
   try {
-    const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+    page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/api/mail/contacts/directory/summary',async route=>{
       const response=await route.fetch();const body=await response.json();
@@ -140,5 +141,9 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     assert(!saved[0].tags.some(t=>t.name==='原分组'),'saving the editor must not restore a removed legacy tag');
     assert.deepEqual(errors,[]);
     console.log('PASS contact filters: compact layout, imported and personal tags, any/all matching, department chips, empty recovery, bulk add, active rename, pending badge, light/dark and narrow layouts');
-  } finally {await browser.close();}
+  } finally {
+    // A successful save can still be refreshing the directory badge.
+    try {await page?.unrouteAll({behavior:'wait'});}
+    finally {await browser.close();}
+  }
 })().catch(error=>{console.error(error);process.exitCode=1;});

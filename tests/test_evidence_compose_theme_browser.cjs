@@ -24,7 +24,8 @@ const {reducedMotion}=require('./helpers/media.cjs');
    const result=await page.locator('#security-analysis-panel').evaluate(panel=>({
     title:panel.querySelector('h3').textContent,
     verdict:panel.querySelector('h4').textContent,
-    gauge:panel.querySelector('.gauge-label').textContent,
+    score:panel.querySelector('.security-flyout-result .security-row').textContent,
+    gradient:getComputedStyle(panel,'::before').backgroundImage,
     summary:panel.querySelector('.security-flyout-result p').textContent,
     ui:[...panel.querySelectorAll('[data-i18n],.info-grid,.evidence-dimension,.finding-copy,.section-title,.chain-final')].map(n=>n.textContent).join('\n'),
     tooltip:panel.querySelector('.finding-tech').title,
@@ -36,56 +37,68 @@ const {reducedMotion}=require('./helpers/media.cjs');
     open:!panel.classList.contains('hidden'),
    }));
    if(language==='en'){
-    assert.equal(result.title,'Security result & evidence');assert.equal(result.verdict,'Clean');assert.equal(result.gauge,'Clean');
+    assert.equal(result.title,'Message security');assert.equal(result.verdict,'No obvious risks found');assert.equal(result.score,'Risk score5 / 100');
     assert(!/[\u3400-\u9fff]/.test(result.ui),JSON.stringify(result));
     assert.match(result.summary,/No obvious security risks/);
     assert(!/[\u3400-\u9fff]/.test(result.tooltip),result.tooltip);
    }else{
-    assert.equal(result.title,'安全结果与证据');assert.equal(result.verdict,'正常');assert.equal(result.gauge,'正常');
+    assert.equal(result.title,'邮件安全');assert.equal(result.verdict,'未发现明显风险');assert.equal(result.score,'风险评分5 / 100');
     assert.match(result.ui,/风险线索概览/);assert.match(result.ui,/1 类线索 · 1 项发现/);
     assert.match(result.ui,/技术标识 DNS_SPF/);assert.match(result.ui,/发件人画像/);assert.match(result.ui,/57 封/);
     assert.match(result.summary,/暂未发现明显安全风险/);assert.match(result.tooltip,/未配置 SPF/);
     assert(!/Sender domain lacks|Sender identity|Technical identifier|Total risk score|No obvious security/.test(result.ui));
    }
+   assert.match(result.gradient,/linear-gradient/);
    assert.equal(result.filename,'风险线索概览 {0} <b>原文件</b>.xls');
    assert(result.unchangedReason&&result.noMarkup&&result.samePanel&&result.sameBody&&result.open,JSON.stringify(result));
   };
+  await page.setViewportSize({width:1600,height:600});
+  await page.locator('#security-analysis-panel .security-technical').last().locator('summary').click();
   for(const language of ['en','zh-CN','en','zh-CN'])await auditPanel(language);
   await page.evaluate(()=>{
    document.querySelector('.security-flyout-head button').focus();
    document.querySelector('.security-analysis-grid').scrollTop=100;
    setI18nLanguage('en');
   });
+  assert(await page.locator('#security-analysis-panel .security-technical').last().evaluate(d=>d.open),'Technical details stay expanded');
   assert(await page.locator('.security-flyout-head button').evaluate(n=>n===document.activeElement),'Keep keyboard focus on the close button');
   assert.equal(await page.locator('.security-analysis-grid').evaluate(n=>n.scrollTop),100,'Keep analysis scroll position');
   await page.evaluate(()=>{toggleSecurityAnalysis(false);setI18nLanguage('zh-CN');toggleSecurityAnalysis(true)});
-  assert.equal(await page.locator('#security-analysis-panel h3').textContent(),'安全结果与证据','Closed panels refresh before reopening');
+  assert.equal(await page.locator('#security-analysis-panel h3').textContent(),'邮件安全','Closed panels refresh before reopening');
   await page.evaluate(()=>toggleSecurityAnalysis(false));
   const sheet=page.locator('#security-analysis-panel');
   assert(await sheet.isHidden(),'Reduced motion closes the evidence immediately');
   await reducedMotion(page,'no-preference');
   const transitions=await sheet.evaluate(async panel=>{
-   const backdrop=document.querySelector('.security-flyout-backdrop');
    const trigger=document.querySelector('.security-result-trigger');
-   const snapshot=()=>[panel,backdrop].map(n=>n.getAnimations().map(a=>a.transitionProperty).sort());
+   const snapshot=()=>panel.getAnimations().flatMap(a=>Object.keys(a.effect.getKeyframes()[0]))
+    .filter(k=>k==='transform'||k==='opacity').sort();
+   const reader=document.querySelector('#reading-pane');
+   const available=reader.getBoundingClientRect().width;
    trigger.click();
+   const summary=snapshot(),width=reader.getBoundingClientRect().width;
+   const noMask=!document.querySelector('.security-flyout-backdrop')&&!document.getElementById('mail-assistant').inert;
+   await Promise.all(panel.getAnimations().map(a=>a.finished));
+   panel.querySelector('.security-details-link').click();
    const opening=snapshot();
    await Promise.all(panel.getAnimations().map(a=>a.finished));
+   const inline=panel.dataset.placement==='inline' && Math.abs(reader.getBoundingClientRect().right-panel.getBoundingClientRect().left)<2;
    panel.querySelector('[data-dialog-close]').click();
    const closing=snapshot();
-   const exiting=panel.inert && backdrop.inert && !panel.classList.contains('hidden');
+   const exiting=panel.inert && !panel.classList.contains('hidden');
    trigger.click();
    await Promise.allSettled(panel.getAnimations().map(a=>a.finished));
-   return {opening,closing,exiting,reopened:!panel.inert && !panel.classList.contains('hidden')};
+   return {summary,opening,closing,exiting,inline,noMask,widthHeld:width===available,reopened:!panel.inert && !panel.classList.contains('hidden') && panel.dataset.view==='summary'};
   });
-  const expected=[['opacity','transform'],['opacity']];
-  assert.deepEqual(transitions,{opening:expected,closing:expected,exiting:true,reopened:true});
+  const expected=['opacity','transform'];
+  assert.deepEqual(transitions,{summary:expected,opening:expected,closing:expected,exiting:true,inline:true,noMask:true,widthHeld:true,reopened:true});
   await page.keyboard.press('Escape');
   await sheet.waitFor({state:'hidden'});
   assert(await page.locator('.security-result-trigger').evaluate(n=>n===document.activeElement));
   await page.locator('.security-result-trigger').click();
-  await page.locator('.security-flyout-backdrop').click({position:{x:10,y:20}});
+  await page.locator('.reading-subject').click();
   await sheet.waitFor({state:'hidden'});
+  await page.setViewportSize({width:1600,height:1000});
   await reducedMotion(page,'reduce');
   await page.evaluate(async()=>{for(const item of ['theme_monochrome','theme_baowu'])await api('/api/companion/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item,token:crypto.randomUUID()})});await mailaiPet.refresh();setI18nLanguage('zh-CN');});
   async function contrast(selector){
@@ -107,7 +120,7 @@ const {reducedMotion}=require('./helpers/media.cjs');
    assert(surfaces.bg!=='rgba(0, 0, 0, 0)');
    for(const state of ['success','warn','danger','muted']){
     await panel.locator('.security-flyout-result').evaluate((n,state)=>n.className='security-flyout-result security-'+state,state);
-    await contrast('#security-analysis-panel h4,#security-analysis-panel .gauge-score,#security-analysis-panel .security-flyout-result p');
+    await contrast('#security-analysis-panel h4,#security-analysis-panel .security-flyout-result .security-row,#security-analysis-panel .security-flyout-result p');
    }
    await contrast('#security-analysis-panel h3,#security-analysis-panel .finding-copy strong,#security-analysis-panel .finding-detail,#security-analysis-panel .finding-tech,#security-analysis-panel .finding-weight,#security-analysis-panel .info-label');
    await panel.locator('.security-flyout-result').evaluate(n=>n.className='security-flyout-result security-success');

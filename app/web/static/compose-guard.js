@@ -179,6 +179,7 @@
   }
 
   function clearComposeGuardMarks() {
+    if (!allActiveIssues.length && !button.classList.contains('is-clean')) return;
     activeBodyMarks = [];
     activeFieldIssues = new Map();
     allActiveIssues = [];

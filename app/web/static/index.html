@@ -22,7 +22,7 @@
     })();
   </script>
   <link rel="icon" type="image/svg+xml" href="/static/assets/mailai-mark.svg?v=glass-green-baowu-1" />
-  <link rel="stylesheet" href="/static/bundle.css?v=cdbf6a2502a9" />
+  <link rel="stylesheet" href="/static/bundle.css?v=c4f9b41fb189" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1015,11 +1015,14 @@
         <p id="collection-review-note" class="assistant-prepared-note hidden" role="status"></p>
         <p id="assistant-prepared-note" class="assistant-prepared-note hidden"><span data-i18n="ui.925427d15fe5">草稿未发送。请核对收件人和正文，如有填表，请预览填写后的附件。</span></p>
         <div class="compose-fields">
-          <label class="compose-from-picker"><span data-i18n="compose.from">发件账号</span><select id="compose-from" aria-label="选择发件账号" data-i18n-aria="compose.fromAria"></select></label>
-          <div class="compose-recipient-field"><label><span data-i18n="compose.to">收件人</span><input id="compose-to" class="contact-input" type="text" autocomplete="off" placeholder="输入或从通讯录选择" data-i18n-placeholder="compose.toPh"></label><button type="button" class="recipient-book-button" data-contact-target="compose-to" title="从通讯录添加收件人" aria-label="从通讯录添加收件人" data-i18n-title="compose.toBook" data-i18n-aria="compose.toBook"><svg viewBox="0 0 20 20"><rect x="4.5" y="2.8" width="11.5" height="14.5" rx="2"/><circle cx="10.2" cy="7.7" r="1.6"/><path d="M7.6 14c.5-1.6 1.4-2.4 2.6-2.4s2.1.8 2.6 2.4M4.5 7H3M4.5 12H3"/></svg></button></div>
-          <details class="compose-extra-recipients"><summary data-i18n="compose.ccBcc">抄送 / 密送</summary><div class="compose-recipient-field"><label><span data-i18n="compose.cc">抄送</span><input id="compose-cc" class="contact-input" type="text" autocomplete="off" placeholder="可选" data-i18n-placeholder="compose.optional"></label><button type="button" class="recipient-book-button" data-contact-target="compose-cc" title="从通讯录添加抄送人" aria-label="从通讯录添加抄送人" data-i18n-title="compose.ccBook" data-i18n-aria="compose.ccBook"><svg viewBox="0 0 20 20"><rect x="4.5" y="2.8" width="11.5" height="14.5" rx="2"/><circle cx="10.2" cy="7.7" r="1.6"/><path d="M7.6 14c.5-1.6 1.4-2.4 2.6-2.4s2.1.8 2.6 2.4M4.5 7H3M4.5 12H3"/></svg></button></div>
-          <div class="compose-recipient-field"><label><span data-i18n="compose.bcc">密送</span><input id="compose-bcc" class="contact-input" type="text" autocomplete="off" placeholder="可选" data-i18n-placeholder="compose.optional"></label><button type="button" class="recipient-book-button" data-contact-target="compose-bcc" title="从通讯录添加密送人" aria-label="从通讯录添加密送人" data-i18n-title="compose.bccBook" data-i18n-aria="compose.bccBook"><svg viewBox="0 0 20 20"><rect x="4.5" y="2.8" width="11.5" height="14.5" rx="2"/><circle cx="10.2" cy="7.7" r="1.6"/><path d="M7.6 14c.5-1.6 1.4-2.4 2.6-2.4s2.1.8 2.6 2.4M4.5 7H3M4.5 12H3"/></svg></button></div>
-          </details><label><span data-i18n="compose.subject">主题</span><input id="compose-subject" type="text" placeholder="邮件主题" data-i18n-placeholder="compose.subjectPh"></label>
+          <div class="compose-addresses">
+            <label class="compose-from-picker"><span data-i18n="compose.from">发件账号</span><select id="compose-from" aria-label="选择发件账号" data-i18n-aria="compose.fromAria"></select></label>
+            <div class="compose-recipient-field"><label><span data-i18n="compose.to">收件人</span><input id="compose-to" class="contact-input" type="text" autocomplete="off" placeholder="输入或从通讯录选择" data-i18n-placeholder="compose.toPh"></label><button type="button" class="recipient-book-button" data-contact-target="compose-to" title="从通讯录添加收件人" aria-label="从通讯录添加收件人" data-i18n-title="compose.toBook" data-i18n-aria="compose.toBook"><svg viewBox="0 0 20 20"><rect x="4.5" y="2.8" width="11.5" height="14.5" rx="2"/><circle cx="10.2" cy="7.7" r="1.6"/><path d="M7.6 14c.5-1.6 1.4-2.4 2.6-2.4s2.1.8 2.6 2.4M4.5 7H3M4.5 12H3"/></svg></button></div>
+            <details class="compose-extra-recipients"><summary data-i18n="compose.ccBcc">抄送 / 密送</summary><div class="compose-recipient-field"><label><span data-i18n="compose.cc">抄送</span><input id="compose-cc" class="contact-input" type="text" autocomplete="off" placeholder="可选" data-i18n-placeholder="compose.optional"></label><button type="button" class="recipient-book-button" data-contact-target="compose-cc" title="从通讯录添加抄送人" aria-label="从通讯录添加抄送人" data-i18n-title="compose.ccBook" data-i18n-aria="compose.ccBook"><svg viewBox="0 0 20 20"><rect x="4.5" y="2.8" width="11.5" height="14.5" rx="2"/><circle cx="10.2" cy="7.7" r="1.6"/><path d="M7.6 14c.5-1.6 1.4-2.4 2.6-2.4s2.1.8 2.6 2.4M4.5 7H3M4.5 12H3"/></svg></button></div>
+            <div class="compose-recipient-field"><label><span data-i18n="compose.bcc">密送</span><input id="compose-bcc" class="contact-input" type="text" autocomplete="off" placeholder="可选" data-i18n-placeholder="compose.optional"></label><button type="button" class="recipient-book-button" data-contact-target="compose-bcc" title="从通讯录添加密送人" aria-label="从通讯录添加密送人" data-i18n-title="compose.bccBook" data-i18n-aria="compose.bccBook"><svg viewBox="0 0 20 20"><rect x="4.5" y="2.8" width="11.5" height="14.5" rx="2"/><circle cx="10.2" cy="7.7" r="1.6"/><path d="M7.6 14c.5-1.6 1.4-2.4 2.6-2.4s2.1.8 2.6 2.4M4.5 7H3M4.5 12H3"/></svg></button></div>
+            </details>
+          </div>
+          <label><span data-i18n="compose.subject">主题</span><input id="compose-subject" type="text" placeholder="邮件主题" data-i18n-placeholder="compose.subjectPh"></label>
           <div class="compose-ai-tools compose-edge-tools"><button type="button" id="btn-compose-ai" class="compose-ai-main compose-perch" aria-expanded="false" aria-controls="compose-ai-panel"><span class="compose-perch-art" aria-hidden="true"></span><span class="compose-ai-label" data-i18n="compose.aiLabel">小邮帮写</span></button></div>
         </div>
         <div id="contact-suggestions" class="contact-suggestions hidden" role="listbox"></div>
@@ -1687,7 +1690,7 @@
       </form>
     </dialog>
   </div>
-  <script src="/static/bundle.js?v=96ac7711f169"></script>
+  <script src="/static/bundle.js?v=14c880948ae7"></script>
   <script src="/static/settings-scroll.js?v=5"></script>
   <script type="module" src="/static/author-logo.js?v=10"></script>
 </body>

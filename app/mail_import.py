@@ -305,28 +305,48 @@ def ensure_space(directory, size=0):
 
 
 def begin_upload(token, name, index=None):
+    writer, _ = prepare_upload(token, name, index, replay_skips=False)
+    return writer
+
+
+def prepare_upload(token, name, index, *, replay_skips=True):
+    """Check the ordinal and claim one writer using the same job snapshot."""
+    directory = _path(token)
+    with _lock:
+        job = _read(token)
+        if str(directory) in _active:
+            raise UploadBusy('文件仍在结束传输，请稍候再继续添加；已保存的文件会保留。')
+        if job['state'] != 'collecting' or job['phase'] != 'upload':
+            raise ValueError('当前任务不能添加文件，请先完成或重新选择')
+        if index is not None and not 0 <= index <= job['files']:
+            raise ValueError('文件添加顺序不一致，请重新选择原批次文件后继续')
+        if replay_skips and index is not None and index < job['files']:
+            source = json.loads((directory / 'sources' / f'{index:08d}.json').read_text('utf-8'))
+            if source.get('skipped'):
+                if source['name'] != str(name).replace('\\', '/'):
+                    raise ValueError('所选文件与此批次已添加的文件不一致，请选择原批次文件或重新开始')
+                return None, _public(job)
+        path = _upload_name(name)
+        if index is None or index == job['files']:
+            if job['files'] >= MAX_FILES:
+                raise ValueError('一批最多添加 20000 个文件，请分批导入')
+            if job['expected_files'] and job['files'] >= job['expected_files']:
+                raise ValueError('所选文件与此批次已添加的文件不一致，请选择原批次文件或重新开始')
+        key = uuid.uuid4().hex + path.suffix.lower()
+        job.update(state='uploading', updated_at=time.time())
+        _write(job)
+        _active.add(str(directory))
+        return (key, directory / 'sources' / key, str(path)), job
+
+
+def _upload_name(name):
     path = PurePosixPath(str(name).replace('\\', '/'))
     if (not str(name) or len(str(name)) > 1024 or path.is_absolute() or
             '..' in path.parts or any(':' in p or '\x00' in p for p in path.parts)):
         raise ValueError('文件路径无效，请选择 Foxmail 导出的邮件文件')
     if path.suffix.lower() not in ('.eml', '.mbox'):
         raise ValueError('请选择邮件文件（.eml 或 .mbox），不能直接导入 Foxmail 数据库')
-    with _lock:
-        job = _read(token)
-        if str(_path(token)) in _active:
-            raise UploadBusy('文件仍在结束传输，请稍候再继续添加；已保存的文件会保留。')
-        if job['state'] != 'collecting' or job['phase'] != 'upload':
-            raise ValueError('当前任务不能添加文件，请先完成或重新选择')
-        if index is not None and not 0 <= index <= job['files']:
-            raise ValueError('文件添加顺序不一致，请重新选择原批次文件后继续')
-        if job['files'] >= MAX_FILES and (index is None or index == job['files']):
-            raise ValueError('一批最多添加 20000 个文件，请分批导入')
-        if job['expected_files'] and job['files'] >= job['expected_files'] and (index is None or index == job['files']):
-            raise ValueError('所选文件与此批次已添加的文件不一致，请选择原批次文件或重新开始')
-        key = uuid.uuid4().hex + path.suffix.lower()
-        _update(token, state='uploading')
-        _active.add(str(_path(token)))
-        return key, _path(token) / 'sources' / key, str(path)
+    return path
 
 
 def finish_upload(token, key, name, size, index=None, digest=None):
@@ -335,19 +355,20 @@ def finish_upload(token, key, name, size, index=None, digest=None):
         if not size:
             raise ValueError('文件为空，请在 Foxmail 中重新导出后再选择')
         index = job['files'] if index is None else index
-        source_path = _path(token) / 'sources' / key
+        sources = _path(token) / 'sources'
+        source_path = sources / key
         if digest is None:
             with source_path.open('rb') as stream:
                 hasher = hashlib.sha256()
                 for chunk in iter(lambda: stream.read(1024 * 1024), b''):
                     hasher.update(chunk)
                 digest = hasher.hexdigest()
-        meta = _path(token) / 'sources' / f'{index:08d}.json'
+        meta = sources / f'{index:08d}.json'
         if index < job['files']:
             previous = json.loads(meta.read_text('utf-8'))
             previous_digest = previous.get('digest')
             if not previous_digest:  # Batches created before resumable uploads.
-                with (_path(token) / 'sources' / previous['key']).open('rb') as stream:
+                with (sources / previous['key']).open('rb') as stream:
                     hasher = hashlib.sha256()
                     for chunk in iter(lambda: stream.read(1024 * 1024), b''):
                         hasher.update(chunk)
@@ -371,27 +392,15 @@ def finish_upload(token, key, name, size, index=None, digest=None):
         return _public(job)
 
 
-def end_upload(token):
+def end_upload(token, *, committed=False):
     with _lock:
         _active.discard(str(_path(token)))
-        if _read(token)['state'] == 'uploading':
-            _update(token, state='collecting')
-
-
-def skipped_upload(token, index, name):
-    """Replay a skipped ordinal without reading the failed source again."""
-    if index is None:
-        return None
-    with _lock:
-        job = _read(token)
-        if job['state'] != 'collecting' or not 0 <= index < job['files']:
-            return None
-        source = json.loads((_path(token) / 'sources' / f'{index:08d}.json').read_text('utf-8'))
-        if source.get('skipped'):
-            if source['name'] != str(name).replace('\\', '/'):
-                raise ValueError('所选文件与此批次已添加的文件不一致，请选择原批次文件或重新开始')
-            return _public(job)
-    return None
+        # A successful finish already saved the collecting state and receipt.
+        if not committed:
+            job = _read(token)
+            if job['state'] == 'uploading':
+                job.update(state='collecting', updated_at=time.time())
+                _write(job)
 
 
 def skip_upload(token, index, name, reason=''):
@@ -646,8 +655,9 @@ def _messages(source, directory):
 
 
 def _sources(token, job):
+    sources = _path(token) / 'sources'
     for i in range(job['files']):
-        yield json.loads((_path(token) / 'sources' / f'{i:08d}.json').read_text('utf-8'))
+        yield json.loads((sources / f'{i:08d}.json').read_text('utf-8'))
 
 
 def _parse_exported(raw):

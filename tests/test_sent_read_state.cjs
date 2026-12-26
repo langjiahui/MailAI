@@ -17,7 +17,9 @@ vm.createContext(i18nContext(ctx)); vm.runInContext(source.slice(start,end),ctx)
 for (const [first,last] of [['splitRecipientTokens','normalizeRecipientText'],['recipientEmails','appendRecipients']]) {
   vm.runInContext(source.slice(source.indexOf(`function ${first}(`),source.indexOf(`function ${last}(`)),ctx);
 }
-vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/web/static/mail-list-view.js'),'utf8').split('(() => {')[0],ctx);
+// Only the top-level browser bootstrap needs a live DOM. Keep nested callbacks intact.
+const listView = fs.readFileSync(path.join(__dirname,'../app/web/static/mail-list-view.js'),'utf8');
+vm.runInContext(listView.split(/^\(\(\) => \{/m)[0],ctx);
 ctx.sentMessages=[{id:1,to_addr:'receiver@example.test',subject:'已发送',status:'sent',is_read:0}];
 ctx.savedDrafts=[];
 const sent=ctx.specialMailboxRows()[0];

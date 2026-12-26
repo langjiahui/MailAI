@@ -162,7 +162,8 @@ async function checkReadingFiles(page) {
     await page.setViewportSize({width:390,height:700});
     await page.route(/\/api\/emails\/3$/, async route => {
       const received = await route.fetch();
-      await route.fulfill({json:{...await received.json(), verdict:'phishing',score:91,processing_complete:1,reviewed:false,feedback:''}});
+      await route.fulfill({json:{...await received.json(), verdict:'phishing',score:91,processing_complete:1,reviewed:false,feedback:'',
+        attachments:[{name:'project.xlsx',size:10}],attachment_analysis:[{name:'project.xlsx',real_type:'ZIP'}]}});
     });
     await page.evaluate(()=>selectEmail(3,{forceFresh:true}));
     const warning = page.locator('.phishing-alert-banner');
@@ -170,6 +171,44 @@ async function checkReadingFiles(page) {
     assert(await warning.locator('.phishing-alert-copy small').isVisible(),'Narrow reading retains the high-risk warning and guidance');
     await warning.click();
     await page.locator('#security-analysis-panel').waitFor({state:'visible'});
+    const security=page.locator('#security-analysis-panel');
+    assert.equal(await security.getAttribute('data-view'),'detail');
+    assert.match(await security.innerText(),/暂无检测结果/,'An absent macro result is not an all-clear');
+    await page.keyboard.press('Escape');
+    await security.waitFor({state:'hidden'});
+    await page.evaluate(()=>{
+      window.testOpens=[];
+      window.pywebview={api:{
+        open_attachment:async()=>{testOpens.push('file');return {ok:true}},
+        download_attachment:async()=>{testOpens.push('save');return {ok:false,canceled:true}},
+        open_external_url:async url=>{testOpens.push(new URL(url).host);return {ok:true}},
+      }};
+      const link=document.createElement('a');
+      link.href='https://example.test/example';link.textContent='example.test';link.id='test-risk-link';
+      document.querySelector('.body-section').append(link);
+    });
+    const dialog=page.locator('dialog.mail-security-confirm[open]');
+    const opens=()=>page.evaluate(()=>window.testOpens);
+    for(const [selector,expected] of [['#test-risk-link','example.test'],['#reading-files .attachment','file'],['#reading-files [data-preview-download]','save']]){
+      const action=page.locator(selector);
+      const before=await opens();
+      await action.click();
+      await dialog.waitFor();
+      assert(await dialog.locator('[data-cancel]').evaluate(button=>document.activeElement===button));
+      assert(await dialog.evaluate(node=>{
+        const r=node.getBoundingClientRect(),style=getComputedStyle(node,'::backdrop');
+        return r.left>=-1 && r.right<=innerWidth+1 && !String(style.backdropFilter).includes('blur');
+      }));
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({state:'hidden'});
+      assert.deepEqual(await opens(),before);
+      await action.evaluate(a=>{a.click();a.click()});
+      assert.equal(await dialog.count(),1);
+      await dialog.locator('[data-confirm]').click();
+      await dialog.waitFor({state:'hidden'});
+      await page.waitForFunction(n=>testOpens.length>n,before.length);
+      assert.deepEqual(await opens(),[...before,expected]);
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS reading More: 36 theme/language/width combinations, compact rows and faded dividers, desktop fit, zoom/resize, keyboard navigation and dismissal');
   } finally { await browser.close(); }

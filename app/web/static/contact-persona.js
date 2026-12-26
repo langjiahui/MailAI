@@ -279,14 +279,16 @@
   }
 
   // 4. Compose Persona Strip + AI sidebar persona note + quick persona edit dialog
-  const composeFields = document.querySelector('#compose-modal .compose-fields');
+  const composeToolbar = document.querySelector('#compose-modal .compose-toolbar');
   const personaStrip = document.createElement('details');
   personaStrip.id = 'compose-persona-strip';
   personaStrip.className = 'compose-persona-strip hidden';
   const personaTitle = document.createElement('summary');
   const personaInfo = document.createElement('div');
   personaStrip.append(personaTitle, personaInfo);
-  composeFields?.after(personaStrip);
+  // A late Reply-To lookup can hide and replace the persona between pointer
+  // down and up. Keep the editor actions above that variable-height content.
+  composeToolbar?.after(personaStrip);
   const style = document.getElementById('compose-writing-style');
   const styleValue = document.getElementById('compose-style-value');
   const toneLabel = value => toneOptions().find(item => item.value === value)?.label || value;
@@ -304,7 +306,7 @@
   aiContextBlock?.append(aiPersonaNote);
 
   let latestResolution = null;
-  let personaRevision = 0;
+  let personaLookup = null;
   let personaTimer = null;
   let quickDialog = null;
 
@@ -483,6 +485,7 @@
         quickDialog.close();
         toast(mailaiText('联系人沟通画像已保存'), 'success');
         if (account === composeAccountId && document.body.classList.contains('compose-open')) {
+          personaLookup = null;
           latestResolution = res;
           applyEffectiveMatch(res, { allowAuto: true, session: draftSession });
           renderPersonaStrip();
@@ -539,36 +542,57 @@
     }
   });
 
+  const composeRecipients = () => document.getElementById('compose-to')?.value.trim() || '';
+  const includeMemories = () => document.getElementById('work-use-preferences')?.checked !== false;
   window.mailaiSyncComposePersona = async (options = {}) => {
     const session = options.session || draftSession;
-    const seed = options.seed || null;
+    if (session !== draftSession || session.canceled) return;
     const account = composeAccountId;
-    const recipients = document.getElementById('compose-to')?.value.trim() || '';
+    const recipients = composeRecipients();
     if (!document.body.classList.contains('compose-open') || !recipients || !recipients.includes('@')) {
+      personaLookup = null;
       latestResolution = null;
       renderPersonaStrip();
       return;
     }
-    const rev = ++personaRevision;
-    try {
-      const res = await api('/api/mail/contacts/resolve-persona', {
-        accountId: account,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          recipients,
-          include_memories: document.getElementById('work-use-preferences')?.checked !== false,
-        }),
-      });
-      if (rev !== personaRevision || session !== draftSession || session.canceled || account !== composeAccountId || !document.body.classList.contains('compose-open')) {
+    const memories = includeMemories();
+    const body = JSON.stringify({recipients, include_memories: memories});
+    // A signature list arriving after the recipients can use the same match.
+    // Keep just one lookup for this editor, including its pending request.
+    const same = personaLookup?.session === session && personaLookup.account === account && personaLookup.body === body;
+    if (same && !options.forceResolve) {
+      if (options.signaturesReady && !personaLookup.pending && latestResolution) {
+        applyEffectiveMatch(latestResolution, {allowAuto:true, session, seed:options.seed});
+        renderPersonaStrip();
+      }
+      return personaLookup.pending;
+    }
+    if (!same && latestResolution) {
+      latestResolution = null;
+      renderPersonaStrip();
+    }
+    const lookup = personaLookup = {session, account, body};
+    lookup.pending = api('/api/mail/contacts/resolve-persona', {
+      accountId: account,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    }).then(res => {
+      if (lookup !== personaLookup) return;
+      if (session !== draftSession || session.canceled || account !== composeAccountId ||
+          recipients !== composeRecipients() || memories !== includeMemories() || !document.body.classList.contains('compose-open')) {
+        personaLookup = null;
         return;
       }
+      lookup.pending = null;
       latestResolution = res;
-      applyEffectiveMatch(res, { allowAuto: true, session, seed });
+      applyEffectiveMatch(res, { allowAuto: true, session, seed:options.seed });
       renderPersonaStrip();
-    } catch (_) {
+    }).catch(() => {
       /* Keep compose usable even if persona resolution fails transiently. */
-    }
+      if (lookup === personaLookup) personaLookup = null;
+    });
+    return lookup.pending;
   };
 
   window.mailaiScheduleComposePersona = (delay = 240) => {
@@ -593,6 +617,7 @@
   new MutationObserver(() => {
     if (!document.body.classList.contains('compose-open')) {
       clearTimeout(personaTimer);
+      personaLookup = null;
       style.open = false;
       latestResolution = null;
       renderPersonaStrip();

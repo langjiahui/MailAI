@@ -1,3 +1,9 @@
+/* Skip offscreen work only once the browser has laid out the real row.
+   A guessed height can move the paging button between pointerdown and click. */
+#email-list.large-mail-list .measured-mail-row {
+  content-visibility: auto;
+}
+
 /* Classic mail rows share one column definition with their sticky heading. */
 body[data-mail-list-view="table"] #email-list {
   --mail-table-columns: var(--mail-table-custom-columns, minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,3fr) minmax(0,1.4fr));
@@ -79,7 +85,7 @@ html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-row-
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-sender { flex:1; min-width:min(100%,76px); }
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-sender:has(.mail-account-tag) { min-width:min(100%,118px); }
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-sender:has(.show-domain,.recipient-more) { flex-wrap:wrap; row-gap:2px; min-width:min(100%,180px); }
-html[data-theme] body #email-list .email-sender:has(.show-domain,.recipient-more) .sender-name { max-width:calc(100% - 34px); }
+html[data-theme] body #email-list .email-sender .sender-name:has(~ .show-domain,~ .recipient-more) { max-width:calc(100% - 34px); }
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .sender-name { color:var(--desk-ink,var(--text)); font-size:13px; line-height:1.4; font-weight:550; }
 html[data-theme] body #email-list .email-sender .mail-account-tag {
   display:block; flex:none; max-width:min(42%,150px); padding:0; margin-left:4px; border-radius:0;

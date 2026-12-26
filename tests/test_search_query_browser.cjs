@@ -2,6 +2,70 @@
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
 const {waitForImport}=require('./helpers/import-job.cjs');
+
+// Simulate an old response that arrives even after its request was aborted.
+async function checkInterruptedPages(page,account,sent){
+ const input=page.locator('#global-search');
+ const query=sent?'主题包含恢复分页':'recoveryfixture';
+ await page.evaluate(({account,sent})=>{
+  const original=window.fetch;
+  const rows=Array.from({length:257},(_,index)=>({
+   id:200000+index,status:sent?'sent':'inbox',subject:'恢复分页 recoveryfixture '+index,
+   from_addr:'sender@example.test',to_addr:'fixture@example.test',
+   date:new Date(Date.UTC(2026,0,10)-60000*index).toISOString(),
+   sent_at:new Date(Date.UTC(2026,0,10)-60000*index).toISOString(),
+  }));
+  const fixture=window.interruptedSearch={original,rows,offsets:[]};
+  window.fetch=async(url,options)=>{
+   const {pathname,searchParams}=new URL(url,location.href);
+   if(pathname==='/api/mail/send-capability'&&options.headers['X-MailAI-Account']!==account)
+    return Response.json({detail:'Synthetic activation failure'},{status:503});
+   if(sent?pathname!=='/api/productivity/search':pathname!=='/api/emails/search'||searchParams.get('q')!=='recoveryfixture')
+    return original(url,options);
+   const {offset,limit}=sent?JSON.parse(options.body):{offset:Number(searchParams.get('offset')),limit:Number(searchParams.get('limit'))};
+   fixture.offsets.push(offset);
+   const items=rows.slice(offset,offset+limit);
+   const result=sent?{items,has_more:offset+limit<rows.length}:items;
+   if(offset&&!fixture.release){
+    fixture.signal=options.signal;
+    await new Promise(resolve=>fixture.release=resolve);
+   }
+   return Response.json(result);
+  };
+ },{account,sent});
+ try{
+  await input.fill(query);
+  await page.waitForFunction(()=>mailSearchState.partial&&!!interruptedSearch.release);
+  await page.evaluate(async({account,sent})=>{
+   if(sent){
+    const removed=interruptedSearch.rows.shift();
+    removeTrashedSentRows([removed.id],account);
+   }else{
+    const other=_systemConfig.accounts.find(row=>row.id!==account).id;
+    try{await openAccountMailbox(other,'inbox');throw new Error('Expected failed switch');}
+    catch(error){if(error.status!==503)throw error;}
+   }
+   interruptedSearch.release();
+  },{account,sent});
+  assert(await page.evaluate(()=>interruptedSearch.signal.aborted));
+  await page.waitForFunction(()=>mailSearchState.phase==='done');
+  const size=sent?200:240;
+  assert.deepEqual(await page.evaluate(()=>interruptedSearch.offsets),[0,size,0,size]);
+  assert.equal(await input.inputValue(),query);
+  assert.equal(await input.getAttribute('aria-busy'),'false');
+  assert.equal(await page.locator('#email-list').getAttribute('aria-busy'),'false');
+  assert.equal(await page.locator('#email-list.is-list-pending').count(),0);
+  assert.equal(await page.evaluate(()=>activeMailAccount().id),account);
+  assert(await page.evaluate(()=>searchResults.length===mailSearchState.matchCount &&
+   JSON.stringify(searchResults.map(row=>row.id))===JSON.stringify(interruptedSearch.rows.map(row=>row.id))));
+  await page.evaluate(()=>selectAllVisibleMail());
+  assert.equal(await page.evaluate(()=>selectedMailIds.size),sent?256:257);
+  await page.evaluate(()=>clearMailSelection());
+ }finally{
+  await page.evaluate(()=>{interruptedSearch.release?.();window.fetch=interruptedSearch.original;delete window.interruptedSearch;});
+ }
+}
+
 (async()=>{
  const browser=await (process.env.MAILAI_BROWSER==='webkit'?webkit:chromium).launch();
  try{
@@ -108,6 +172,53 @@ const {waitForImport}=require('./helpers/import-job.cjs');
   await search('',12);
   assert.equal(await order.inputValue(),'date-desc');
   assert.equal(await order.locator('[value=subject-first]').count(),0);
+  // Hold the last page. The first rows must already work, without treating
+  // them as the final count or resetting the user's selection on completion.
+  const template=await page.evaluate(()=>allEmails[0]);
+  const offsets=[];
+  let releaseTail;
+  const tail=new Promise(resolve=>releaseTail=resolve);
+  const intercept=async route=>{
+   const params=new URL(route.request().url()).searchParams;
+   if(params.get('q')!=='progressivefixture')return route.continue();
+   const offset=Number(params.get('offset')), limit=Number(params.get('limit'));
+   offsets.push(offset);
+   if(offset)await tail;
+   const rows=Array.from({length:Math.min(limit,257-offset)},(_,i)=>({
+    ...template,id:100000+offset+i,subject:'progressivefixture '+(offset+i),
+    date:new Date(Date.UTC(2026,0,10)-60000*(offset+i)).toISOString(),
+   }));
+   await route.fulfill({json:rows});
+  };
+  await page.route('**/api/emails/search?*',intercept);
+  try{
+   await input.fill('progressivefixture');
+   await page.waitForFunction(()=>mailSearchState.partial && searchResults.length===240);
+   assert.equal(await input.getAttribute('aria-busy'),'true');
+   assert.equal(await rows.count(),240);
+   await input.press('Enter');
+   // Selecting mail swaps the sort toolbar for the batch toolbar.
+   await order.selectOption('date-asc');
+   await page.evaluate(()=>toggleMailSelection(100000));
+   releaseTail();
+   await page.waitForFunction(()=>mailSearchState.phase==='done');
+   assert.deepEqual(offsets,[0,240]);
+   assert.equal(await input.getAttribute('aria-busy'),'false');
+   assert.equal(await rows.first().getAttribute('data-id'),'100256');
+   assert.deepEqual(await page.evaluate(()=>[mailSearchState.matchCount,...selectedMailIds]),[257,100000]);
+   await page.evaluate(()=>selectAllVisibleMail());
+   assert.equal(await page.evaluate(()=>selectedMailIds.size),257);
+   await page.evaluate(()=>clearMailSelection());
+   await order.selectOption('date-desc');
+   await search('',12);
+  }finally{
+   releaseTail();
+   await page.unroute('**/api/emails/search?*',intercept);
+  }
+  await checkInterruptedPages(page,account,false);
+  await page.evaluate(id=>openAccountMailbox(id,'sent'),account);
+  await checkInterruptedPages(page,account,true);
+  await page.evaluate(id=>openAccountMailbox(id,'inbox'),account);
   // Seed synthetic exported mail through the real local import API. The old
   // inbound message has no display name; only a prior recipient header knows it.
   const token=await page.evaluate(async ()=>{

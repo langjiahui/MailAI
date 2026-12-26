@@ -3155,7 +3155,7 @@
   accountWatcher.observe(
     document.getElementById("account-mailbox-nav") ||
       document.querySelector(".sidebar"),
-    { childList: true, subtree: true },
+    { childList: true, subtree: true, attributes: true, attributeFilter: ["data-active-account"] },
   );
   window.mailaiOAuthDialog = () => window.mailaiMailLogin?.open();
   const previousReminder = window.mailaiOpenTaskReminder;

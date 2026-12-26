@@ -2318,36 +2318,6 @@ body { font-size: 13px; background: var(--bg); }
 @keyframes securityAttention { 0%,100%{transform:translateY(0);box-shadow:0 0 0 0 rgba(206,85,81,0)} 45%{transform:translateY(-2px);box-shadow:0 0 0 5px rgba(206,85,81,.13),0 11px 24px rgba(164,55,52,.13)} }
 @keyframes phishingBannerEnter { 0%{opacity:0;transform:translateY(-8px) scale(.985)} 100%{opacity:1;transform:translateY(0) scale(1)} }
 @keyframes phishingIconRing { 0%{opacity:.85;transform:scale(.72)} 75%,100%{opacity:0;transform:scale(1.3)} }
-.security-flyout-backdrop { position:fixed; z-index:840; inset:66px 0 0; border:0; background:rgba(34,49,43,.18); backdrop-filter:blur(5px); cursor:default; }
-.security-flyout { position:fixed; z-index:850; top:82px; right:18px; bottom:18px; width:min(440px,calc(calc(100vw / var(--fz,1)) - 28px)); display:flex; flex-direction:column; overflow:hidden; border:1px solid rgba(255,255,255,.82); border-radius:22px; background:rgba(244,249,247,.94); box-shadow:0 28px 80px rgba(28,55,44,.24),inset 0 1px white; backdrop-filter:blur(28px) saturate(135%); animation:securityFlyIn .2s ease-out; }
-.security-flyout:focus { outline:none; }
-@keyframes securityFlyIn{from{opacity:0;transform:translateX(16px) scale(.985)}to{opacity:1;transform:none}}
-.security-flyout-head { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:17px 18px 14px; border-bottom:1px solid rgba(82,112,99,.12); }
-.security-flyout-head h3 { margin:3px 0 0; font-size:17px; }
-.security-flyout-head button { width:30px; height:30px; padding:0; border:1px solid rgba(56,105,86,.11); border-radius:9px; color:#697871; background:rgba(255,255,255,.56); cursor:pointer; }
-.security-flyout-result { flex:0 0 auto; display:grid; grid-template-columns:76px minmax(0,1fr); align-items:center; gap:12px; margin:14px 14px 10px; padding:13px; border:1px solid rgba(55,129,99,.15); border-radius:15px; background:rgba(235,247,241,.72); }
-.security-flyout-result .gauge-wrap,.security-flyout-result .gauge-svg { width:72px; height:72px; }
-.security-flyout-result .gauge-score { font-size:18px; }
-.security-flyout-result span { color:#728078; font-size:9.5px; }
-.security-flyout-result h4 { margin:2px 0 4px; color:#2c7156; font-size:16px; }
-.security-flyout-result p { margin:0; color:#65746d; font-size:10.5px; line-height:1.5; }
-.security-flyout-result.security-warn { border-color:rgba(202,139,48,.22); background:rgba(253,247,233,.78); }
-.security-flyout-result.security-warn h4 { color:#94611d; }
-.security-flyout-result.security-danger { border-color:rgba(207,75,75,.22); background:rgba(253,239,238,.8); }
-.security-flyout-result.security-danger h4 { color:#a03d39; }
-.security-analysis-grid { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:10px; padding:4px 14px 22px; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none; mask-image:linear-gradient(to bottom,transparent 0,#000 10px,#000 calc(100% - 20px),transparent 100%); -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 10px,#000 calc(100% - 20px),transparent 100%); }
-.security-analysis-grid::-webkit-scrollbar { display:none; width:0; height:0; }
-.security-analysis-grid>.reading-section { flex:0 0 auto; min-width:0; margin:0; padding:13px; border:1px solid rgba(255,255,255,.8); border-radius:13px; background:rgba(255,255,255,.52); }
-.security-flyout,.security-analysis-grid { max-width:100%; overflow-x:hidden; }
-.security-analysis-grid>.reading-section,.security-flyout .att-analysis,.security-flyout .info-grid { max-width:100%; overflow:hidden; }
-.security-analysis-grid * { min-width:0; }
-.security-flyout .att-analysis { padding:12px; border-radius:12px; }
-.security-flyout .att-analysis-name { overflow-wrap:anywhere; word-break:break-word; line-height:1.55; }
-.security-flyout .info-grid { grid-template-columns:minmax(0,1fr); gap:9px; padding:11px 12px; }
-.security-flyout .info-grid>div { overflow-wrap:anywhere; word-break:break-word; line-height:1.55; }
-.security-flyout .info-grid code { display:inline; max-width:100%; padding:2px 4px; white-space:normal; overflow-wrap:anywhere; word-break:break-all; font-size:10px; }
-.security-flyout .thread-summary,.security-flyout .thread-item,.security-flyout .finding-detail { overflow-wrap:anywhere; word-break:break-word; }
-.security-flyout .chain-flow { max-width:100%; overflow-x:auto; }
 .mail-assistant { transition:opacity .18s ease,transform .18s ease; }
 .primary-summary { position:relative; padding:18px!important; }
 .primary-summary .section-title>span { font-size:14px; color:#345c4c; }
@@ -2355,10 +2325,9 @@ body { font-size: 13px; background: var(--bg); }
 .summary-quick-meta:empty { display:none; }
 .summary-quick-meta span { padding:3px 7px; border-radius:999px; color:#537267; background:rgba(221,238,230,.7); font-size:9.5px; font-weight:650; }
 .primary-summary .summary-box { padding:17px 18px; font-size:13.5px; line-height:1.75; }
-@media(max-width:760px){.reading-meta{align-items:flex-start;flex-wrap:wrap}.security-result-trigger{margin-left:58px}.security-flyout{top:70px;right:8px;bottom:8px;width:calc(calc(100vw / var(--fz,1)) - 16px);border-radius:18px}.security-flyout-backdrop{inset:60px 0 0}.security-flyout-head{padding:14px}.security-flyout-result{margin:11px 11px 8px}.security-analysis-grid{padding:3px 11px 14px}}
+@media(max-width:760px){.reading-meta{align-items:flex-start;flex-wrap:wrap}.security-result-trigger{margin-left:58px}}
 @media(max-width:620px){.phishing-alert-banner{grid-template-columns:32px minmax(0,1fr);margin-bottom:15px}.phishing-alert-banner>em{display:none}.phishing-alert-copy small{white-space:normal;line-height:1.4}}
 @media(prefers-reduced-motion:reduce){.risk-alert-dot,.security-result-trigger.risk-attention-intro,.phishing-alert-banner,.phishing-alert-icon::after{animation:none!important}.phishing-alert-banner:hover{transform:none}}
-@media(max-width:480px){.security-flyout{top:62px;right:6px;bottom:6px;width:calc(calc(100vw / var(--fz,1)) - 12px);border-radius:16px}.security-flyout-result{grid-template-columns:58px minmax(0,1fr);gap:9px;padding:10px}.security-flyout-result .gauge-wrap,.security-flyout-result .gauge-svg{width:56px;height:56px}.security-flyout-result .gauge-score{font-size:15px}.security-flyout-result p{font-size:10px}.security-analysis-grid>.reading-section{padding:11px}}
 
 /* Compose: local-first mail authoring surface. */
 .compose-modal { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 24px; }
@@ -7409,55 +7378,95 @@ body.assistant-home #assistant-panel {
 /* ---- companion.css ---- */
 mailai-sheet[data-s="companion.css"]{--s:0}
 /* 小邮 · shared vector rig. Body choreography is owned by companion-motion.js. */
-/* Keep the writing assistant beside the subject when recipient rows scroll. */
+/* Size the perch from the card. Scrollbars in the recipient list must
+   not change the breakpoint and in turn change the list height. */
+.compose-modal > .compose-card { container:compose-ledge / inline-size; }
 .compose-card .compose-fields {
   position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto;
-  container:compose-fields / inline-size;
-  grid-auto-rows:max-content; overflow:auto; overscroll-behavior:contain;
+  grid-template-rows:minmax(0,1fr) auto; min-height:166px; overflow:hidden;
 }
-.compose-fields > :is(.compose-from-picker,.compose-recipient-field,.compose-extra-recipients) { grid-column:1/-1; }
-.compose-fields > label:last-of-type { min-width:0; grid-template-columns:62px minmax(0,1fr); }
+#compose-modal .compose-card .compose-fields { padding-bottom:0; }
+/* Only the subject shares a row with the perch. Addresses use the full width
+   and scroll above it in short windows, keeping all contact buttons reachable. */
+.compose-addresses {
+  grid-column:1/-1; min-width:0; overflow:hidden auto; overscroll-behavior:contain;
+}
+.compose-fields > label:last-of-type { grid-column:1; min-width:0; grid-template-columns:62px minmax(0,1fr); margin-bottom:8px; }
 .compose-fields .compose-edge-tools {
-  align-self:center; margin-inline-start:6px; padding:0; border:1px solid var(--desk-line);
-  background:var(--desk-muted-surface); border-radius:11px;
+  --perch-width:76px;
+  position:relative; align-self:end; margin-inline:8px 14px;
+  padding:0; border:0; background:transparent; z-index:1;
 }
-.compose-fields .compose-edge-tools:has(:hover,:focus-visible,[aria-expanded=true]) {
-  background:var(--desk-selected); border-color:var(--desk-accent);
+@media (max-height:760px) {
+  @container compose-ledge (width > 488px) {
+    #compose-modal .compose-addresses :is(.compose-from-picker,input,summary) { padding-block:5px; }
+  }
 }
-/* The name and the character form a single target, including on touch. */
+/* The portrait and contextual label are one accessible button. */
 .compose-edge-tools #btn-compose-ai {
-  display:inline-flex; align-items:center; gap:5px; padding:0 10px 0 6px; margin:0;
-  width:auto; min-width:0; min-height:38px; cursor:pointer;
+  display:flex; flex-direction:row-reverse; align-items:center; gap:16px;
+  padding:0; margin:0; width:auto; min-width:0; min-height:44px; cursor:pointer;
   border:0; border-radius:10px; background:transparent!important; box-shadow:none;
 }
 #btn-compose-ai .compose-perch-art {
-  position:relative; display:block; align-self:end; flex:none; width:42px; height:34px; margin:0; border:0;
+  position:relative; display:block; align-self:end; flex:none; width:var(--perch-width);
+  height:auto; aspect-ratio:76 / 58; margin:0; border:0;
+  /* Keep hats and spread wings free above the sill. Only the bottom is masked. */
+  clip-path:inset(-100% -100% 0); pointer-events:none;
 }
 #btn-compose-ai .compose-ai-label {
   display:block; white-space:nowrap; font:inherit; font-weight:600;
-  line-height:1.5; padding:0; margin:0;
+  line-height:1.45; padding:3px 7px; margin:0; border-radius:8px;
+  background:var(--desk-muted-surface);
 }
-/* On compact cards the disclosure row has room for the same trigger.
-   Keep the subject and both expanded address inputs at full width. */
-@container compose-fields (max-width:440px) {
-  .compose-fields > label:last-of-type { grid-column:1/-1; }
-  .compose-fields > .compose-extra-recipients { grid-row:3; min-width:0; }
-  .compose-extra-recipients > summary { width:fit-content; min-height:46px; line-height:30px; }
-  .compose-fields .compose-edge-tools { grid-area:3 / 2; align-self:start; z-index:1; }
-}
-@container compose-fields (max-width:290px) {
-  #btn-compose-ai .compose-perch-art { display:none; }
-  .compose-edge-tools #btn-compose-ai { padding-inline:7px; }
-  #btn-compose-ai .compose-ai-label { font-size:12px; }
-}
-@media(pointer:coarse) {
-  .compose-edge-tools #btn-compose-ai { min-height:max(44px,calc(44px / var(--fz,1))); }
-}
-@media(prefers-reduced-motion:no-preference) {
-  body:not(.companion-still,.companion-paused) .compose-fields .compose-edge-tools {
-    transition:background-color 140ms ease,border-color 140ms ease;
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  @container compose-ledge (width > 488px) {
+    #btn-compose-ai .compose-ai-label { transition:translate 180ms ease-out,opacity 140ms ease; }
+    #btn-compose-ai:not(:hover,:focus-visible,[aria-expanded=true]) .compose-ai-label {
+      /* A hidden translation must not reserve a column or intercept a subject click. */
+      position:absolute; inset-inline-end:calc(var(--perch-width) + 16px); pointer-events:none;
+      opacity:0; translate:4px 0;
+    }
   }
 }
+/* A short ledge on the Cc row keeps the full subject width available on
+   phones. The label remains visible without hover, including on touch. */
+@container compose-ledge (max-width:488px) {
+  .compose-card .compose-fields {
+    grid-template-rows:none; grid-auto-rows:max-content; overflow:hidden auto; overscroll-behavior:contain;
+  }
+  .compose-addresses { display:contents; }
+  .compose-addresses > :is(.compose-from-picker,.compose-recipient-field,.compose-extra-recipients),
+  .compose-fields > label:last-of-type { grid-column:1/-1; }
+  .compose-addresses > .compose-recipient-field {
+    display:flex; align-items:center; min-height:44px;
+  }
+  .compose-addresses > .compose-extra-recipients { grid-row:3; min-width:0; }
+  .compose-extra-recipients > summary { width:fit-content; min-height:48px; line-height:30px; }
+  .compose-fields .compose-edge-tools {
+    --perch-width:clamp(38px,16cqi,54px);
+    grid-area:3 / 2; align-self:start; justify-self:end; margin-inline:0 4px;
+  }
+  .compose-edge-tools #btn-compose-ai { gap:8px; height:48px; }
+  #btn-compose-ai .compose-perch-art::after {
+    content:""; position:absolute; inset:auto -10% 0; height:1px;
+    background:linear-gradient(to right,transparent,var(--desk-line) 18% 82%,transparent);
+  }
+  #btn-compose-ai .compose-ai-label {
+    padding:0; font-size:12px; line-height:1.25; background:transparent; text-align:end;
+    white-space:normal; max-inline-size:10em;
+  }
+}
+/* Leave room for Cc / Bcc even at the narrowest English layout and 125% zoom. */
+@container compose-ledge (max-width:300px) {
+  .compose-fields .compose-edge-tools { --perch-width:38px; }
+  #btn-compose-ai .compose-ai-label { max-inline-size:5.5em; }
+}
+/* Keep the moving feather fan clear of the hint and tuck the longer
+   mechanical cape behind the shoulders, without cropping the wing tips. */
+#btn-compose-ai .growth-wings { transform-origin:56px 66px; scale:.72 .78; translate:0 -2px; }
+#btn-compose-ai :is(.pet-wing-left,.pet-wing-right) { --pet-rest-transform:rotate(5deg) scale(.87,.68); }
+#btn-compose-ai .growth-mech-wings { transform-origin:56px 69px; scale:1 .55; translate:0 -12px; }
 .compose-perch-art .mail-companion { overflow:visible; transform-origin:50% 100%; animation:none; }
 .compose-perch-art .mail-companion :is(.companion-foot-left,.companion-foot-right,.companion-tail) { display:none; }
 .compose-perch-art .companion-bag,.compose-perch-art .companion-shadow,
@@ -7468,21 +7477,20 @@ mailai-sheet[data-s="companion.css"]{--s:0}
 body[data-pet-style="ranger"] .perch-claw-bird { display:none; }
 body[data-pet-style="ranger"] .perch-claw-fish { display:inline; }
 .perch-paw-left { left:9px; } .perch-paw-right { right:9px; }
-.compose-edge-tools .perch-paw { width:9px; height:5px; bottom:-1px; }
-.compose-edge-tools .perch-paw-left { left:10px; }
-.compose-edge-tools .perch-paw-right { right:10px; }
+.compose-edge-tools .perch-paw { width:19%; height:15%; bottom:-1px; }
+.compose-edge-tools .perch-paw-left { left:21%; }
+.compose-edge-tools .perch-paw-right { right:21%; }
 .compose-perch:hover .mail-companion,.compose-perch:focus-visible .mail-companion { animation:none; transform:none; }
 .compose-perch:active .mail-companion { transform:translateY(1px) scale(.96); }
 .compose-perch:focus-visible { outline:2px solid #438e6d; outline-offset:3px; }
-.compose-perch.active .companion-eyes { display:none; }
-.compose-perch.active .companion-happy-eyes { display:block; }
-@keyframes perch-peek { 0%,65%,100% { transform:translateY(0); } 72%,82% { transform:translateY(-2px) rotate(3deg); } 90% { transform:rotate(-2deg); } }
+.compose-perch.active .mail-companion:not([data-expression="focus"]) .companion-eyes { display:none; }
+.compose-perch.active .mail-companion:not([data-expression="focus"]) .companion-happy-eyes { display:block; }
 .companion-still .compose-perch .mail-companion,.companion-paused .compose-perch .mail-companion { animation:none; transform:none; }
 @media(prefers-reduced-motion:reduce) { .compose-perch .mail-companion { animation:none!important; transform:none!important; } }
 .mail-assistant { right:20px; bottom:16px; }
 .mail-assistant .assistant-orb,.mail-assistant .assistant-orb:hover { display:grid; place-items:center; width:72px; height:80px; padding:0; border:0; background:transparent; border-radius:22px; box-shadow:none; backdrop-filter:none; transform:none; cursor:pointer; }
 .mail-assistant .assistant-orb:focus-visible { outline:2px solid #418666; outline-offset:3px; }
-.mail-assistant .assistant-orb { touch-action:none; user-select:none; -webkit-user-select:none; }
+.mail-assistant .assistant-orb { transition-property:opacity,transform; touch-action:none; user-select:none; -webkit-user-select:none; }
 body.companion-dragging,body.companion-dragging .mail-assistant .assistant-orb { cursor:grabbing; user-select:none; -webkit-user-select:none; }
 body.companion-dragging #assistant-orb .mail-companion * { animation-play-state:paused!important; }
 .mail-assistant[data-pet-edge-x="left"] :is(.companion-caption,.companion-life-bubble,.assistant-nudge) { left:0; right:auto; }
@@ -7983,18 +7991,18 @@ body[data-pet-palette]:not([data-pet-palette="mint"]) .mail-companion:not(.pet-p
 .pet-item-art[data-item-preview="sky"] { --pet-body:#b2d7ed; --pet-outline:#729ab7; }
 .pet-item-art[data-item-preview="peach"] { --pet-body:#f1cab9; --pet-outline:#c18e7d; }
 .pet-item-art[data-item-preview="midnight"] { --pet-body:#6a8eac; --pet-outline:#365773; }
-/* Pause the whole preview, including its normal blink, when it is idle or hidden. */
-.pet-item-art .mail-companion *, .mail-companion[data-reward-visible="false"] * { animation-play-state:paused; }
+/* Pause only nodes with CSS loops. Recalculating the hundreds of static
+ * SVG paths when a portrait enters or leaves the viewport stalls the dock. */
+.pet-item-art .mail-companion *,
+.mail-companion[data-reward-visible="false"] :where(.pet-reward-motion,.companion-eyes,.companion-thinking circle,.companion-arm-left) { animation-play-state:paused; }
 .pet-shop-item:is(:hover,:focus-within) .mail-companion[data-reward-visible="true"] *,
 .pet-live-art[data-preview-playing="true"] .mail-companion[data-reward-visible="true"] * { animation-play-state:running; }
 /* Opening the chat hides its floating launcher without changing its viewport bounds. */
-body.assistant-visible #assistant-orb .mail-companion * { animation-play-state:paused!important; }
+#assistant-orb[aria-expanded=true] .mail-companion :where(.pet-reward-motion,.companion-eyes,.companion-thinking circle) { animation-play-state:paused!important; }
 /* Ambient gestures animate only the SVG parts; outfit and ledge loops stay quiet.
  * Selected shop previews keep their explicit play/pause controls. */
-.mail-companion[data-motion-kind="ambient"],
-.mail-companion[data-motion-kind="ambient"] *,
-.mail-companion[data-motion-active="false"],
-.mail-companion[data-motion-active="false"] * { animation-play-state:paused!important; }
+.mail-companion:is([data-motion-kind="ambient"],[data-motion-active="false"]),
+.mail-companion:is([data-motion-kind="ambient"],[data-motion-active="false"]) :where(.pet-reward-motion,.companion-eyes,.companion-thinking circle,.companion-arm-left) { animation-play-state:paused!important; }
 /* Live mascots rest in a designed pose. Explicit fitting-room pause retains
  * its selected frame; hidden/live idle rigs release their CSS animation work. */
 .mail-companion:not(.pet-preview-svg):is([data-motion-active="false"],[data-motion-kind="ambient"],[data-outfit-rest="true"]) .pet-reward-motion {
@@ -9032,12 +9040,12 @@ html[data-theme="dark"] .compose-format-tools button:hover { background:rgba(85,
 html[data-theme="dark"] .compose-signature { background:transparent!important; color:#bdd3c7!important; }
 
 /* Floating surfaces get the same translucent treatment. */
-html[data-theme="dark"] :is(.modal-content,.drawer-panel,.task-center,.assistant-panel,.top-menu-panel,.security-menu-grid,.security-flyout) {
+html[data-theme="dark"] :is(.modal-content,.drawer-panel,.task-center,.assistant-panel,.top-menu-panel,.security-menu-grid) {
   background:linear-gradient(145deg,rgba(35,60,49,.88),rgba(18,35,28,.91))!important;
   border-color:rgba(215,241,224,.21)!important;
   backdrop-filter:blur(30px) saturate(138%)!important;
 }
-html[data-theme="dark"] :is(.modal-header,.drawer-header,.task-center header,.assistant-head,.security-flyout-header) {
+html[data-theme="dark"] :is(.modal-header,.drawer-header,.task-center header,.assistant-head) {
   background:rgba(49,78,64,.48)!important;
   border-color:var(--dark-stroke)!important;
 }
@@ -10086,8 +10094,9 @@ html[data-theme="dark"] .special-mail-attachment-item small { color:#9eb4a8!impo
 body[data-density="compact"] .email-item .email-tags { display:flex!important; }
 body[data-density="compact"] .email-tags .tag:not(.tag-danger):not(.tag-warn) { display:none; }
 body[data-density="compact"] .email-tags .tag.tag-attachment { display:inline-flex; }
-.compose-fields > .compose-from-picker { display:flex; align-items:center; gap:14px; padding:10px 0; font-size:14px; }
-.compose-fields > .compose-from-picker select { font-size:14px; min-width:220px; max-width:100%; }
+.compose-addresses > .compose-from-picker { display:flex; align-items:center; gap:0; padding:10px 0; font-size:14px; }
+.compose-addresses > .compose-from-picker span { flex:0 0 62px; }
+.compose-addresses > .compose-from-picker select { font-size:14px; min-width:0; max-width:calc(100% - 62px); }
 .compose-extra-recipients summary { cursor:pointer; padding:9px 0; font-size:13px; }
 .compose-format-tools { flex-wrap:wrap; overflow:visible; }
 
@@ -10299,47 +10308,6 @@ html[data-theme="dark"] .reading-empty .empty-icon::after { display:none; }
 html[data-theme="dark"] .reading-empty .empty-icon svg { width:40px; height:40px; fill:none; stroke-width:1.5; }
 html[data-theme="dark"] .reading-empty .empty-text strong { color:#a9bfb1!important; font-weight:500; }
 
-/* Security evidence drawer: subdued surfaces, distinct risk accents. */
-html[data-theme="dark"] .security-flyout {
-  border-color:rgba(169,199,181,.22)!important;
-  box-shadow:0 20px 60px rgba(0,0,0,.3)!important;
-}
-html[data-theme="dark"] .security-flyout-head {
-  border-bottom-color:rgba(169,199,181,.14);
-}
-html[data-theme="dark"] .security-flyout-head button {
-  color:#b6cdbf;
-  background:#294236;
-  border-color:rgba(169,199,181,.18);
-}
-html[data-theme="dark"] .security-flyout-head button:hover { background:#365644; color:#edf7f1; }
-html[data-theme="dark"] .security-flyout-head button:focus-visible { outline:2px solid #91cbaa; outline-offset:3px; }
-html[data-theme="dark"] .security-flyout-result {
-  --result-accent:#8dceb0;
-  background:#203c2e;
-  border-color:#3b5c49;
-  box-shadow:none;
-  padding:16px;
-  gap:16px;
-}
-html[data-theme="dark"] .security-flyout-result.security-warn {
-  --result-accent:#e0ba7d;
-  background:#393425;
-  border-color:#65573a;
-}
-html[data-theme="dark"] .security-flyout-result.security-danger {
-  --result-accent:#eba8a0;
-  background:#3c2b29;
-  border-color:#704b45;
-}
-html[data-theme="dark"] .security-flyout-result h4 { color:var(--result-accent); font-size:17px; margin:4px 0 7px; }
-html[data-theme="dark"] .security-flyout-result p { color:#bdcdc3; line-height:1.65; font-size:11px; }
-html[data-theme="dark"] .security-flyout-result span { color:#a8bdb0; }
-html[data-theme="dark"] .security-flyout-result .gauge-score { color:var(--result-accent)!important; font-size:20px; }
-html[data-theme="dark"] .security-flyout-result .gauge-label { color:#b7cabe; }
-html[data-theme="dark"] .security-flyout-result .gauge-svg circle:first-child { stroke:#3d5145; }
-html[data-theme="dark"] .security-flyout-result .gauge-arc { stroke:var(--result-accent); }
-
 /* Maintenance card hierarchy in the dark appearance. */
 html[data-theme="dark"] [data-system-panel="maintenance"] .diagnostic-card p { color:var(--dark-copy-muted)!important; }
 html[data-theme="dark"] [data-system-panel="maintenance"] .backup-item { background:transparent!important; border:0!important; border-bottom:1px solid var(--dark-stroke)!important; }
@@ -10464,14 +10432,14 @@ html[data-theme="dark"] :is(.summary-box,.evidence-dimension,.attachment,.accoun
   border-color:rgba(180,210,194,.1)!important;
   box-shadow:none!important;
 }
-html[data-theme="dark"] :is(.modal-content,.drawer-panel,.task-center,.assistant-panel,.top-menu-panel,.top-menu-popover,.security-menu-grid,.security-flyout,.compose-card,.compose-preview-modal>section,.signature-manager,.attachment-picker,.onboarding-card,.start-model-panel) {
+html[data-theme="dark"] :is(.modal-content,.drawer-panel,.task-center,.assistant-panel,.top-menu-panel,.top-menu-popover,.security-menu-grid,.compose-card,.compose-preview-modal>section,.signature-manager,.attachment-picker,.onboarding-card,.start-model-panel) {
   color:#e6eee9!important;
   background:#141b17!important;
   border-color:rgba(180,210,194,.14)!important;
   box-shadow:0 30px 80px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.025)!important;
   backdrop-filter:blur(18px) saturate(108%)!important;
 }
-html[data-theme="dark"] :is(.modal-header,.drawer-header,.task-center header,.assistant-head,.security-flyout-header,.compose-card>header,.compose-card>footer,.compose-toolbar,.compose-format-tools) {
+html[data-theme="dark"] :is(.modal-header,.drawer-header,.task-center header,.assistant-head,.compose-card>header,.compose-card>footer,.compose-toolbar,.compose-format-tools) {
   background:#171e1a!important;
   border-color:rgba(180,210,194,.1)!important;
 }
@@ -13059,19 +13027,6 @@ html.windows-performance .reading-selection-sheet.arriving { animation:none; }
 .security-flyout { animation:none; }
 dialog[open] { animation:menuReveal 180ms ease-out; }
 
-/* Keep the evidence sheet mounted until its exit and the scrim have settled. */
-@media (prefers-reduced-motion:no-preference) {
-  :root:not([data-ui-motion-paused]) .security-flyout {
-    transition:transform 230ms cubic-bezier(.2,.75,.25,1), opacity 200ms ease-out;
-  }
-  :root:not([data-ui-motion-paused]) .security-flyout[inert] {
-    transition:transform 170ms ease-in, opacity 170ms ease-in;
-  }
-  :root:not([data-ui-motion-paused]) .security-flyout-backdrop { transition:opacity 170ms ease; }
-}
-.security-flyout[inert] { transform:translateX(32px); }
-.security-flyout[inert], .security-flyout-backdrop[inert] { opacity:0; pointer-events:none; }
-
 @supports (transition-behavior:allow-discrete) {
   :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
       #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight) {
@@ -13143,15 +13098,11 @@ dialog[open][data-dialog-exit], dialog[open][data-dialog-exit]::backdrop {
 .compose-modal > .compose-ai-panel:not(.hidden),
 .task-center:not(.hidden) { animation:sidecarArrive 260ms cubic-bezier(.2,.8,.2,1) both; }
 @keyframes assistantOpen {
-  from { opacity:0; transform:translateX(28px); }
+  from { opacity:.25; transform:translateX(12px); }
   to { opacity:1; transform:none; }
 }
-/* Only the wide dock keeps the same panes throughout the transition. */
-@media(min-width:1600px) {
-  .layout { transition:margin-right 280ms cubic-bezier(.2,.8,.2,1); }
-  .layout > .list-pane { transition:width 280ms ease-out, flex-basis 280ms ease-out; }
-  .layout.pane-resize-preview > .list-pane { transition:none; }
-}
+/* Dock/undock changes the available width once. Let only the panel fade. */
+.layout.pane-resize-preview > .list-pane { transition:none; }
 
 @keyframes menuReveal { from { opacity:0; translate:0 -4px; } to { opacity:1; translate:0 0; } }
 .reading-more-actions[open] .reading-more-menu,
@@ -14614,7 +14565,7 @@ html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { 
   #assistant-panel #assistant-form .mail-tools-label::after { display:none; }
 }
 @container mail-composer (max-width:278px) {
-  #assistant-mail-context [data-mail-materials]>span { display:none; }
+  #assistant-mail-context [data-mail-materials]>.material-title { display:none; }
   #assistant-mail-context [data-mail-materials]>:is(small,.material-clip) { display:block; }
   html[data-theme] body #assistant-panel .has-mail-context #assistant-form { flex-wrap:wrap; row-gap:0; }
   html[data-theme] body #assistant-panel .has-mail-context #assistant-input { order:-1; flex:1 0 100%; }
@@ -14629,7 +14580,7 @@ html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { 
 html[data-theme] body #assistant-mail-context:has(>[data-mail-switch]) { max-width:65%; gap:4px; }
 #assistant-mail-context>[data-mail-switch] { flex:none; }
 @container mail-composer (max-width:470px) {
-  #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>span { display:none; }
+  #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>.material-title { display:none; }
   #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>:is(small,.material-clip) { display:block; }
   #assistant-panel .has-mail-context:has(#assistant-mail-context>[data-mail-switch]) .assistant-next-label { display:none; }
 }
@@ -15334,11 +15285,13 @@ html:is(.desktop-native-window,.integrated-workspace) {
  --mac-sidebar-width:226px; --mac-rail-width:226px;
  --workspace-list-inset:14px;
  --mac-control-inset:calc(108px / var(--fz,1));
- --mac-brand-width:max(62px,calc(var(--mac-sidebar-width) - var(--mac-control-inset) + var(--workspace-list-inset) - 8px));
  --workspace-chrome:var(--desk-canvas); --workspace-toolbar-end:var(--desk-surface); --workspace-search:var(--desk-surface);
  --workspace-toolbar:var(--workspace-chrome);
  --mac-rail:var(--workspace-chrome); --mac-canvas:var(--desk-surface); --mac-list:var(--workspace-chrome);
  --mac-separator:var(--desk-line); --mac-selected:var(--desk-selected);
+}
+html:is(.desktop-native-window,.integrated-workspace) .topbar {
+ --mac-brand-width:max(62px,calc(var(--mac-sidebar-width) - var(--mac-control-inset) + var(--workspace-list-inset) - 8px));
 }
 html:is(.desktop-native-window,.integrated-workspace)[data-theme="dark"] {
  --workspace-chrome:var(--desk-canvas); --workspace-toolbar-end:var(--desk-surface); --workspace-search:var(--desk-hover);
@@ -15348,6 +15301,8 @@ html:is(.desktop-native-window,.integrated-workspace)[data-theme="dark"] {
 /* Browsers share the workspace without reserving native window controls. */
 html.integrated-workspace:not(.desktop-native-window) {
  --mac-control-inset:20px;
+}
+html.integrated-workspace:not(.desktop-native-window) .topbar {
  --mac-brand-width:calc(var(--mac-sidebar-width) + var(--workspace-list-inset) - 28px);
 }
 /* Leave a quiet gap after the native controls without moving the mail/search column. */
@@ -15606,6 +15561,8 @@ html.integrated-workspace:not(.desktop-native-window) .preloader-brand img { dis
    Keeping the sidebar column width stable prevents the search field from shifting. */
 html.macos-native-window.macos-native-fullscreen {
  --mac-control-inset:20px;
+}
+html.macos-native-window.macos-native-fullscreen .topbar {
  --mac-brand-width:max(96px,calc(var(--mac-sidebar-width) - var(--mac-control-inset) + var(--workspace-list-inset) - 8px));
 }
 html.macos-native-window.macos-native-fullscreen[data-theme] body .topbar .brand { gap:8px; }
@@ -15643,6 +15600,8 @@ mailai-sheet[data-s="windows-window.css"]{--s:0}
 /* The Windows caption remains native: no imitation caption buttons or lost Snap targets. */
 html.windows-native-window {
  --mac-control-inset:20px;
+}
+html.windows-native-window .topbar {
  --mac-brand-width:max(96px,calc(var(--mac-sidebar-width) - var(--mac-control-inset) + var(--workspace-list-inset) - 8px));
 }
 html.windows-native-window[data-theme] body .topbar .brand { gap:8px; }
@@ -16187,6 +16146,7 @@ html[data-theme] body #assistant-panel .assistant-composer .assistant-form {
 }
 #assistant-panel .assistant-privacy { background:transparent!important; padding-bottom:10px; }
 html.integrated-workspace body:is(.assistant-split,.assistant-docked,.assistant-home) #assistant-panel {
+ -webkit-backdrop-filter:none!important; backdrop-filter:none!important;
  border:0!important; border-radius:0!important; box-shadow:none!important;
 }
 /* The resize control owns the subtle seam between adjacent workspaces. */
@@ -16195,7 +16155,7 @@ html.integrated-workspace body:is(.assistant-split,.assistant-docked) #assistant
  animation:assistantDockOpen .16s ease-out;
 }
 /* An adjacent column fades in without moving its boundary across the content. */
-@keyframes assistantDockOpen { from { opacity:0; } to { opacity:1; } }
+@keyframes assistantDockOpen { from { opacity:.32; } to { opacity:1; } }
 html.integrated-workspace body:is(.assistant-split,.assistant-docked) #assistant-panel::before {
  content:none;
 }
@@ -17951,7 +17911,6 @@ mailai-sheet[data-s="outcome-library.css"]{--s:0}
 #outcome-library .result-label b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #outcome-library .result-title>svg{flex:none;width:16px;color:var(--desk-muted)}
 #outcome-library [data-outcome=versions]{font-size:12px;color:var(--desk-muted);max-width:33%}
-#outcome-library .result-row:has([data-outcome=versions]) .result-title>svg{display:none}
 #outcome-library :is(.result-label,.result-toolbar) strong{display:inline-block;font-size:11px;font-weight:550;background:color-mix(in srgb,var(--desk-accent) 10%,transparent);border-radius:6px;margin-inline:7px;padding:1px 6px;vertical-align:middle}
 #outcome-library .version-node .result-label b{display:inline}
 #outcome-library article.version-node{margin-block:0;padding-block:10px!important}
@@ -23027,45 +22986,6 @@ html[data-theme][data-theme][data-theme] body .reading-selection-sheet[data-dept
 }
 html[data-theme][data-theme][data-theme] body .reading-selection-sheet-head { border-color:var(--desk-line)!important; }
 html[data-theme][data-theme][data-theme] body .reading-selection-sheet-head>span { background:var(--desk-selected)!important; color:var(--desk-ink)!important; }
-/* Evidence uses neutral themed surfaces; green/amber/red retain risk meaning. */
-html[data-theme][data-theme][data-theme] body #security-analysis-panel {
-  --security-success:#21694b; --security-warn:#8a560c; --security-danger:#9f3834;
-  background:var(--desk-muted-surface)!important;
-  color:var(--desk-ink)!important; border-color:var(--desk-line)!important;
-  box-shadow:0 16px 48px rgba(0,0,0,.18)!important;
-  backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
-}
-html[data-theme="dark"][data-theme][data-theme] body #security-analysis-panel {
-  --security-success:#92dcaf; --security-warn:#f0c978; --security-danger:#ffa9a4;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-head {
-  background:var(--desk-muted-surface)!important; border-color:var(--desk-line)!important;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(h3,.finding-copy strong,.evidence-dimension span,.info-grid) { color:var(--desk-ink)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(.eyebrow,.section-title,.section-title small,.finding-detail,.finding-tech,.info-label,.evidence-dimension small) { color:var(--desk-muted)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-head button {
-  background:var(--desk-surface)!important; color:var(--desk-ink)!important;
-  border-color:var(--desk-line)!important; box-shadow:none!important;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-head button:hover { background:var(--desk-hover)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-head button:focus-visible { outline:2px solid var(--desk-accent)!important; outline-offset:2px; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(.reading-section,.evidence-dimension) {
-  background:var(--desk-surface)!important; border-color:var(--desk-line)!important; box-shadow:none!important;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .info-grid { background:transparent!important; border-color:var(--desk-line)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result {
-  --result-accent:var(--security-success);
-  background:color-mix(in srgb,var(--result-accent) 4%,var(--desk-surface))!important;
-  border-color:color-mix(in srgb,var(--result-accent) 22%,var(--desk-line))!important;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result.security-warn { --result-accent:var(--security-warn); }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result.security-danger { --result-accent:var(--security-danger); }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result.security-muted { --result-accent:var(--desk-muted); }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result :is(h4,.gauge-score) { color:var(--result-accent)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result :is(p,span.gauge-label,div>span:not(.gauge-score)) { color:var(--desk-muted)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .gauge-svg circle:first-child { stroke:var(--desk-line)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .gauge-arc { stroke:var(--result-accent)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(.evidence-dimension b,.finding-weight) { color:var(--security-danger)!important; }
 html[data-theme] body #btn-compose-ai .compose-ai-label { color:var(--desk-ink)!important; }
 html[data-theme][data-theme][data-theme] body #btn-compose-ai:focus-visible { outline:2px solid var(--desk-accent)!important; outline-offset:3px; }
 /* Only the on-screen signature inherits the workspace palette. CSS does not
@@ -24843,7 +24763,7 @@ html[data-theme] #companion-growth-dialog.pet-journal .pet-showcase .pet-stage-r
  }
  #companion-growth-dialog [data-piece-count="4"] .pet-series-pieces .pet-equipment-art {grid-row:1/3;width:50px;height:46px}
  #companion-growth-dialog [data-piece-count="4"] .pet-series-pieces .pet-piece-link {margin:0;max-width:100%;text-align:start;overflow-wrap:anywhere}
- #companion-growth-dialog [data-piece-count="4"]:not(:has(.pet-preserve)) .pet-series-pieces button {min-height:114px}
+ #companion-growth-dialog [data-piece-count="4"]:not(:has(.pet-preserve)) .pet-series-pieces [data-pet-preview] {min-height:114px}
 }
 
 /* The selected piece and price share the first screen with the fitting. */
@@ -25105,7 +25025,8 @@ html[data-pet-render="economy"] #companion-growth-dialog .pet-stage-flash { disp
 }
 #companion-growth-dialog :is(.pet-pocket,.pet-quality select,.pet-save):is(:hover,:focus-visible) {outline:2px solid var(--pet-accent);outline-offset:-2px}
 @container xiaoyou (max-width:680px) {
- #companion-growth-dialog .pet-task-panel:has(.pet-pocket) :is(button,select) {scroll-margin-top:80px}
+ #companion-growth-dialog .pet-task-panel:has(.pet-pocket) {--pet-pocket-clearance:80px}
+ #companion-growth-dialog .pet-task-panel :is(button,select) {scroll-margin-top:var(--pet-pocket-clearance,0px)}
  #companion-growth-dialog .pet-backpack-item .pet-equipment-art {height:72px}
  #companion-growth-dialog .pet-quality {display:flex;flex-wrap:wrap}
 }
@@ -26542,7 +26463,7 @@ mailai-sheet[data-s="mailbox-rail.css"]{--s:0}
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
 @media (min-width:1025px) {
-  html.integrated-workspace:not(.desktop-native-window):has(.layout:is(.sidebar-compact,.sidebar-resize-preview)) {
+  html.integrated-workspace:not(.desktop-native-window):has(.layout:is(.sidebar-compact,.sidebar-resize-preview)) .topbar {
     --mac-brand-width:calc(max(180px,var(--mac-sidebar-width)) + var(--workspace-list-inset) - 28px);
   }
   html.macos-native-window[data-theme]:has(.layout:is(.sidebar-compact,.sidebar-resize-preview)) body .topbar .brand {
@@ -26938,6 +26859,12 @@ html[data-theme] body #workspace-filters .switch input:checked+i::after { backgr
 
 /* ---- mail-list-view.css ---- */
 mailai-sheet[data-s="mail-list-view.css"]{--s:0}
+/* Skip offscreen work only once the browser has laid out the real row.
+   A guessed height can move the paging button between pointerdown and click. */
+#email-list.large-mail-list .measured-mail-row {
+  content-visibility: auto;
+}
+
 /* Classic mail rows share one column definition with their sticky heading. */
 body[data-mail-list-view="table"] #email-list {
   --mail-table-columns: var(--mail-table-custom-columns, minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,3fr) minmax(0,1.4fr));
@@ -27019,7 +26946,7 @@ html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-row-
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-sender { flex:1; min-width:min(100%,76px); }
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-sender:has(.mail-account-tag) { min-width:min(100%,118px); }
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .email-sender:has(.show-domain,.recipient-more) { flex-wrap:wrap; row-gap:2px; min-width:min(100%,180px); }
-html[data-theme] body #email-list .email-sender:has(.show-domain,.recipient-more) .sender-name { max-width:calc(100% - 34px); }
+html[data-theme] body #email-list .email-sender .sender-name:has(~ .show-domain,~ .recipient-more) { max-width:calc(100% - 34px); }
 html[data-theme] body:not([data-mail-list-view="table"]) #email-list .sender-name { color:var(--desk-ink,var(--text)); font-size:13px; line-height:1.4; font-weight:550; }
 html[data-theme] body #email-list .email-sender .mail-account-tag {
   display:block; flex:none; max-width:min(42%,150px); padding:0; margin-left:4px; border-radius:0;
@@ -31551,6 +31478,13 @@ mailai-sheet[data-s="compact-toolbar.css"]{--s:0}
       gap:3px; padding-inline:4px!important;
     }
   }
+  /* Leave room for search and every action beside native window controls
+     when interface scaling gives a tablet less usable space than a phone. */
+  @container mac-header (max-width:560px) {
+    html.desktop-native-window[data-theme] body #app .topbar .brand {
+      display:none!important;
+    }
+  }
 }
 
 
@@ -31650,7 +31584,7 @@ mailai-sheet[data-s="compose-layout.css"]{--s:0}
   }
   #compose-modal [data-productivity-action="expand"]::before { border:1.6px solid currentColor; height:11px; border-radius:2px; }
   #compose-modal [data-productivity-action="expand"][aria-pressed="true"]::before { box-shadow:3px -3px 0 -1px var(--desk-surface),3px -3px currentColor; }
-  #compose-modal .compose-card .compose-fields { padding:2px 12px 6px; min-height:158px; }
+  #compose-modal .compose-card .compose-fields { padding:2px 12px 0; min-height:158px; }
   #compose-modal .compose-fields .compose-from-picker { padding-block:4px; min-width:0; overflow-x:clip; }
   #compose-modal .compose-fields :is(input,summary) { padding-block:7px; }
   #compose-modal .compose-card .compose-editor { padding:12px; min-height:120px; }
@@ -31876,15 +31810,15 @@ html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-
 
 /* The task editor and its receipt share the same heading, spacing and action order. */
 #agent-tasks:has(.watch-delegation) { max-width:min(750px,96vw); }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header {
+#agent-tasks > header.watch-titlebar {
   padding:20px 26px 0; gap:12px; border:0; align-items:center; flex-wrap:nowrap;
 }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header > div { min-width:0; display:flex; flex-direction:column-reverse; gap:3px; }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header small { font-size:12px; color:var(--desk-muted); overflow-wrap:anywhere; }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header h2 { font-size:20px; letter-spacing:.01em; line-height:1.45; }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header nav { flex:none; }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header nav button { border:0; color:var(--desk-muted); }
-#agent-tasks:has(.watch-delegation,.watch-manage) main { padding:16px 26px 24px; }
+#agent-tasks > header.watch-titlebar > div { min-width:0; display:flex; flex-direction:column-reverse; gap:3px; }
+#agent-tasks > header.watch-titlebar small { font-size:12px; color:var(--desk-muted); overflow-wrap:anywhere; }
+#agent-tasks > header.watch-titlebar h2 { font-size:20px; letter-spacing:.01em; line-height:1.45; }
+#agent-tasks > header.watch-titlebar nav { flex:none; }
+#agent-tasks > header.watch-titlebar nav button { border:0; color:var(--desk-muted); }
+#agent-tasks > .watch-titlebar ~ main { padding:16px 26px 24px; }
 #agent-tasks .watch-delegation > :first-child { color:var(--desk-muted); font-weight:400; line-height:1.6; }
 #agent-tasks .watch-delegation .watch-subject { grid-column:1/-1; }
 #agent-tasks .watch-delegation label { align-content:start; min-width:0; font-size:13px; gap:7px; }
@@ -31912,13 +31846,13 @@ html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-
 #agent-tasks:has(.watch-manage) td [data-watch=source]:is(:focus-visible,:hover) { text-decoration:underline; text-underline-offset:3px; }
 #agent-tasks:has(.watch-manage) [data-watch=draft] { background:var(--desk-accent); color:var(--desk-surface); padding:8px 11px; border:0; }
 #agent-tasks:has(.watch-manage) [data-watch=draft]:is(:hover,:focus-visible) { filter:brightness(1.08); }
-#agent-tasks:has(.watch-delegation,.watch-manage) :is(input,textarea,button,summary,select):focus-visible {
+#agent-tasks > :is(.watch-titlebar,.watch-titlebar ~ main) :is(input,textarea,button,summary,select):focus-visible {
   outline:2px solid var(--desk-accent); outline-offset:2px;
 }
 @media (max-width:680px) {
-  #agent-tasks:has(.watch-delegation,.watch-manage) > header { padding:16px 16px 0; }
-  #agent-tasks:has(.watch-delegation,.watch-manage) main { padding:14px 16px 18px; }
-  #agent-tasks:has(.watch-delegation,.watch-manage) > header h2 { font-size:17px; }
+  #agent-tasks > header.watch-titlebar { padding:16px 16px 0; }
+  #agent-tasks > .watch-titlebar ~ main { padding:14px 16px 18px; }
+  #agent-tasks > header.watch-titlebar h2 { font-size:17px; }
   #agent-tasks:has(.watch-manage) td { padding-block:5px; }
   #agent-tasks:has(.watch-manage) .watch-table { max-height:none; }
 }
@@ -32024,5 +31958,156 @@ mailai-sheet[data-s="task-origins.css"]{--s:0}
 #agent-tasks [open]>.watch-summary-row::after {transform:rotate(225deg)}
 @media (prefers-reduced-motion:no-preference){
   body:not(.companion-still) #agent-tasks .watch-summary-row::after {transition:transform .15s ease}
+}
+
+
+/* ---- mail-security.css ---- */
+mailai-sheet[data-s="mail-security.css"]{--s:0}
+/* No scrim on read-only surfaces. The anchor and inspector share semantic
+   colors across the base theme and every companion palette. */
+#security-analysis-panel {
+  --security-success:#206447; --security-warn:#844e09; --security-danger:#a03634;
+  --evidence-pad:clamp(16px,1.5vw,24px);
+  position:fixed; z-index:850; display:flex; flex-direction:column; box-sizing:border-box;
+  color:var(--desk-ink); background:var(--desk-surface); line-height:1.55;
+  overflow-wrap:anywhere; overscroll-behavior:contain; font-size:13px;
+  contain:layout paint; isolation:isolate;
+}
+html[data-theme="dark"] #security-analysis-panel {
+  --security-success:#93e2b7; --security-warn:#ffda8a; --security-danger:#ffb0a9;
+}
+#security-analysis-panel.hidden { display:none; }
+#security-analysis-panel:focus { outline:none; }
+#security-analysis-panel[inert] { pointer-events:none; }
+#security-analysis-panel[data-view="summary"] {
+  display:block; padding:18px 18px 6px; overflow:auto;
+  background:var(--desk-muted-surface); border:1px solid var(--desk-line); border-radius:15px;
+  box-shadow:0 12px 32px #0002,0 2px 6px #0001;
+}
+html[data-theme="dark"] #security-analysis-panel[data-view="summary"] {
+  background:color-mix(in srgb,var(--desk-muted-surface) 93%,var(--desk-ink));
+  box-shadow:0 10px 30px #0004,0 2px 8px #0002;
+}
+#security-analysis-panel[data-view="detail"] {
+  right:0; overflow:hidden;
+}
+#security-analysis-panel[data-view="detail"]::before {
+  content:""; pointer-events:none; position:absolute; inset:0 auto 0 0; width:1px;
+  background:linear-gradient(to bottom,transparent,var(--desk-line) 20%,var(--desk-line) 80%,transparent);
+}
+#security-analysis-panel[data-placement="overlay"] { box-shadow:-10px 0 30px #0002; }
+#security-analysis-panel .security-flyout-head {
+  flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:12px var(--evidence-pad) 8px;
+}
+#security-analysis-panel h3 { margin:0; font-size:16px; line-height:1.4; }
+#security-analysis-panel .security-analysis-grid {
+  flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:10px var(--evidence-pad) max(24px,env(safe-area-inset-bottom));
+}
+#security-analysis-panel .security-flyout-result { --result-accent:var(--security-success); }
+#security-analysis-panel .security-warn { --result-accent:var(--security-warn); }
+#security-analysis-panel .security-danger { --result-accent:var(--security-danger); }
+#security-analysis-panel .security-muted { --result-accent:var(--desk-muted); }
+#security-analysis-panel .security-icon {
+  flex:none; width:1.32em; height:1.32em; fill:none; stroke:currentColor; stroke-width:1.75;
+  stroke-linecap:round; stroke-linejoin:round; vertical-align:middle;
+}
+#security-analysis-panel h4 {
+  display:flex; align-items:center; gap:10px; font-size:17px; margin:0 0 12px;
+  line-height:1.4; color:var(--result-accent)!important;
+}
+#security-analysis-panel[data-view="detail"] h4 { font-size:19px; margin-bottom:6px; }
+#security-analysis-panel .security-flyout-result p { color:var(--desk-muted); font-size:13px; line-height:1.65; margin:0 0 12px; }
+#security-analysis-panel .security-row {
+  display:grid; grid-template-columns:minmax(0, 32%) minmax(0,1fr);
+  align-items:baseline; gap:12px; padding:4px 0; font-size:13px; color:var(--desk-ink);
+  font-variant-numeric:tabular-nums;
+}
+#security-analysis-panel[data-view="summary"] .security-row { grid-template-columns:minmax(0, 36%) 1fr; }
+#security-analysis-panel[data-view="summary"] .security-row > :last-child { text-align:end; }
+#security-analysis-panel :is(.info-label,.security-file-summary,.finding-detail,.finding-tech,.evidence-dimension small,.section-title small) {
+  color:var(--desk-muted)!important; margin:0;
+}
+#security-analysis-panel .security-details-link {
+  width:100%; display:flex; align-items:center; justify-content:space-between; text-align:start;
+  margin-top:12px; min-height:42px; padding:10px 0; gap:12px; font:inherit; font-weight:600;
+  color:var(--desk-accent); background:none; cursor:pointer; border:0; border-top:1px solid var(--desk-line);
+}
+#security-analysis-panel :focus-visible { outline:2px solid var(--desk-accent); outline-offset:-2px; border-radius:6px; }
+#security-analysis-panel .security-details-link:is(:hover,:focus-visible) { color:var(--desk-ink); }
+#security-analysis-panel .security-details-link:is(:hover,:focus-visible) svg { transform:translateX(2px); }
+#security-analysis-panel .reading-section {
+  padding:0; margin:22px 0 0; background:transparent!important; box-shadow:none!important;
+  border:0; border-radius:0; min-width:0;
+}
+#security-analysis-panel .section-title {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px;
+  color:var(--desk-ink)!important; font-size:14px; font-weight:650; margin:0 0 8px; padding:0;
+}
+#security-analysis-panel .section-title .security-icon { color:var(--desk-muted); }
+#security-analysis-panel .section-title small { font-size:12px; font-weight:400; }
+#security-analysis-panel :is(.info-grid,.att-analysis) {
+  color:var(--desk-ink); display:block; min-width:0; padding:0; background:none; border:0; margin:0;
+}
+#security-analysis-panel .att-analysis + .att-analysis { margin-top:16px; }
+#security-analysis-panel .att-analysis-name { margin:0 0 2px; font-size:13px; line-height:1.6; font-weight:600; }
+#security-analysis-panel .security-technical summary {
+  display:flex; gap:5px; align-items:center; width:fit-content; min-height:34px;
+  cursor:pointer; color:var(--desk-accent); font-weight:550; list-style:none;
+}
+#security-analysis-panel .security-technical summary::-webkit-details-marker { display:none; }
+#security-analysis-panel .security-technical summary svg { width:15px; height:15px; }
+#security-analysis-panel .security-technical[open] summary svg { transform:rotate(90deg); }
+#security-analysis-panel .security-technical summary:is(:hover,:focus-visible) { color:var(--desk-ink); }
+#security-analysis-panel .security-technical .security-row { font-size:12px; }
+#security-analysis-panel :is(.finding-copy strong,.att-analysis-name,.evidence-dimension span) { color:var(--desk-ink)!important; }
+#security-analysis-panel :is(.evidence-dimension b,.finding-weight) { color:var(--security-danger)!important; background:transparent; }
+#security-analysis-panel .evidence-dimension { background:var(--desk-muted-surface); border-color:var(--desk-line); }
+#security-analysis-panel .chain-flow { max-width:100%; overflow-x:auto; }
+#security-analysis-panel .finding-tech { font-size:11px; }
+#security-analysis-panel .security-analysis-grid * { min-width:0; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-ui-motion-paused]) #security-analysis-panel :is(summary,.security-details-link) svg {
+    transition:transform 140ms ease-out;
+  }
+}
+@media (pointer:coarse) {
+  #security-analysis-panel .security-technical summary { min-height:44px; }
+}
+
+/* Native modal only for proceeding with an actual high-risk action. */
+html[data-theme] body dialog.mail-security-confirm {
+  width:min(500px,calc(100vw / var(--fz,1) - 24px));
+  max-height:calc(100dvh / var(--fz,1) - 24px); padding:clamp(16px,2vw,26px);
+  border-radius:18px; background:var(--desk-surface); box-shadow:0 22px 68px #0003;
+}
+html[data-theme] body dialog.mail-security-confirm::backdrop {
+  background:rgb(5 12 20 / .18)!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+}
+.mail-security-confirm .security-target {
+  display:block; margin-top:12px; color:var(--desk-ink); font-weight:600; overflow-wrap:anywhere;
+}
+
+/* Keep the warning legible even when the theme paints buttons in dark ink. */
+html[data-theme] body #reading-content .phishing-alert-banner {
+  --warning-ink:#9c3431;
+  color:var(--warning-ink)!important; background:transparent!important; border:0;
+  box-shadow:none; grid-template-columns:26px minmax(0,1fr) auto; padding:8px 4px;
+  gap:10px; text-align:start; transform:none;
+}
+html[data-theme="dark"] body #reading-content .phishing-alert-banner { --warning-ink:#ffaba5; }
+html[data-theme] body #reading-content .phishing-alert-banner:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--warning-ink) 7%,transparent)!important;
+}
+#reading-content .phishing-alert-icon {
+  width:26px; height:26px; background:none; box-shadow:none; color:var(--warning-ink);
+}
+#reading-content .phishing-alert-icon::after { content:none; }
+#reading-content .phishing-alert-icon svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#reading-content .phishing-alert-copy small { color:var(--desk-muted); white-space:normal; line-height:1.5; font-size:12px; }
+#reading-content .phishing-alert-banner > em { color:var(--warning-ink); font-size:12px; }
+@media(max-width:620px) {
+  html[data-theme] body #reading-content .phishing-alert-banner { grid-template-columns:26px minmax(0,1fr); }
 }
 

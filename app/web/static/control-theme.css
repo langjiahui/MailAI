@@ -420,45 +420,6 @@ html[data-theme][data-theme][data-theme] body .reading-selection-sheet[data-dept
 }
 html[data-theme][data-theme][data-theme] body .reading-selection-sheet-head { border-color:var(--desk-line)!important; }
 html[data-theme][data-theme][data-theme] body .reading-selection-sheet-head>span { background:var(--desk-selected)!important; color:var(--desk-ink)!important; }
-/* Evidence uses neutral themed surfaces; green/amber/red retain risk meaning. */
-html[data-theme][data-theme][data-theme] body #security-analysis-panel {
-  --security-success:#21694b; --security-warn:#8a560c; --security-danger:#9f3834;
-  background:var(--desk-muted-surface)!important;
-  color:var(--desk-ink)!important; border-color:var(--desk-line)!important;
-  box-shadow:0 16px 48px rgba(0,0,0,.18)!important;
-  backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
-}
-html[data-theme="dark"][data-theme][data-theme] body #security-analysis-panel {
-  --security-success:#92dcaf; --security-warn:#f0c978; --security-danger:#ffa9a4;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-head {
-  background:var(--desk-muted-surface)!important; border-color:var(--desk-line)!important;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(h3,.finding-copy strong,.evidence-dimension span,.info-grid) { color:var(--desk-ink)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(.eyebrow,.section-title,.section-title small,.finding-detail,.finding-tech,.info-label,.evidence-dimension small) { color:var(--desk-muted)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-head button {
-  background:var(--desk-surface)!important; color:var(--desk-ink)!important;
-  border-color:var(--desk-line)!important; box-shadow:none!important;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-head button:hover { background:var(--desk-hover)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-head button:focus-visible { outline:2px solid var(--desk-accent)!important; outline-offset:2px; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(.reading-section,.evidence-dimension) {
-  background:var(--desk-surface)!important; border-color:var(--desk-line)!important; box-shadow:none!important;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .info-grid { background:transparent!important; border-color:var(--desk-line)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result {
-  --result-accent:var(--security-success);
-  background:color-mix(in srgb,var(--result-accent) 4%,var(--desk-surface))!important;
-  border-color:color-mix(in srgb,var(--result-accent) 22%,var(--desk-line))!important;
-}
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result.security-warn { --result-accent:var(--security-warn); }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result.security-danger { --result-accent:var(--security-danger); }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result.security-muted { --result-accent:var(--desk-muted); }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result :is(h4,.gauge-score) { color:var(--result-accent)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .security-flyout-result :is(p,span.gauge-label,div>span:not(.gauge-score)) { color:var(--desk-muted)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .gauge-svg circle:first-child { stroke:var(--desk-line)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel .gauge-arc { stroke:var(--result-accent)!important; }
-html[data-theme][data-theme][data-theme] body #security-analysis-panel :is(.evidence-dimension b,.finding-weight) { color:var(--security-danger)!important; }
 html[data-theme] body #btn-compose-ai .compose-ai-label { color:var(--desk-ink)!important; }
 html[data-theme][data-theme][data-theme] body #btn-compose-ai:focus-visible { outline:2px solid var(--desk-accent)!important; outline-offset:3px; }
 /* Only the on-screen signature inherits the workspace palette. CSS does not

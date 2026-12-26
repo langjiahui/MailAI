@@ -14,7 +14,7 @@ const fs=require('node:fs');
    const snapshots=[];
    for(const language of ['zh-CN','en']){
     await page.evaluate(language=>setI18nLanguage(language),language);
-    for(const width of [900,1100,1280,1366,1440,1470,1512,1618,1920]){
+    for(const width of [761,768,900,1100,1280,1366,1440,1470,1512,1618,1920]){
      await page.setViewportSize({width,height:900});
      for(const scale of [.9,1,1.1,1.3]){
       await page.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale);},scale);
@@ -60,7 +60,7 @@ const fs=require('node:fs');
    await page.keyboard.press('Escape');
    assert.deepEqual(errors,[]);
    fs.writeFileSync(`build/air-toolbar-${engine.name()}.json`,JSON.stringify(snapshots,null,2));
-   console.log(`PASS ${engine.name()}: Air 1280–1618px label retention, 900–1920px no overlap, 90–130% scaling, Chinese/English, six palettes and command interactions`);
+   console.log(`PASS ${engine.name()}: Air 1280–1618px label retention, 761–1920px no overlap, 90–130% scaling, Chinese/English, six palettes and command interactions`);
   }finally{await browser.close();}
  }
 })().catch(e=>{console.error(e);process.exit(1);});

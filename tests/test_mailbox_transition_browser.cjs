@@ -75,6 +75,9 @@ async function checkUnifiedReader(page, accounts) {
     await sent.click();
     await overlay.waitFor({state:'visible'});
     assert.match(await overlay.textContent(), /已发送/);
+    const receivedFiltersHidden=()=>page.evaluate(()=>['filter-priority','filter-domain','filter-unread'].map(id=>
+      document.getElementById(id).closest('label, fieldset').classList.contains('hidden')));
+    assert.deepEqual(await receivedFiltersHidden(),[true,true,true],'The filter drawer must follow the selected folder before its first response');
     const bounds = await page.evaluate(() => {
       const list = document.getElementById('email-list').getBoundingClientRect();
       const cover = document.getElementById('mailbox-transition').getBoundingClientRect();
@@ -85,8 +88,20 @@ async function checkUnifiedReader(page, accounts) {
     await inbox(accounts[0].id).click();
     await overlay.waitFor({state:'hidden',timeout:15000});
     const trash = page.locator(`.sidebar-account-folders [data-account-action="trash"][data-account-id="${accounts[0].id}"]`);
-    await trash.click();
-    await overlay.waitFor({state:'hidden',timeout:15000});
+    assert.deepEqual(await receivedFiltersHidden(),[false,false,false],'The inbox must restore its filters');
+    const deleted=await page.evaluate(()=>allEmails.slice(0,3).map(row=>({...row,status:'trash'})));
+    const trashPage=url=>url.pathname==='/api/mailbox/list' && JSON.parse(url.searchParams.get('filters'))?.status==='trash';
+    await page.route(trashPage,async route=>{
+      const response=await route.fetch();
+      const data=await response.json();
+      await route.fulfill({response,json:{...data,items:deleted,total:deleted.length}});
+    });
+    for(let visit=0;visit<2;visit++){
+      await trash.click();
+      await overlay.waitFor({state:'hidden',timeout:15000});
+      assert.equal(await page.locator('#email-list .email-item').count(),3,'Reopening Trash must not strand the loading placeholder');
+    }
+    await page.unroute(trashPage);
     await inbox(accounts[0].id).click();
     await overlay.waitFor({state:'hidden',timeout:15000});
     assert.equal(await page.locator('#email-list .email-item').count(), 12, 'Inbox rows must return after Trash');

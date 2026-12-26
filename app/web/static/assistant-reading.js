@@ -684,7 +684,7 @@ window.mailaiSourceVisit=(()=>{
       if(visit)pane.animate([{opacity:.25,translate:'-10px 0'},{opacity:1,translate:'0 0'}],timing);
     }));
   }
-  function finish(back=false){
+  function finish(back=false,{restoreFocus=true}={}){
     if(!visit)return;
     const v=visit,rect=panel.getBoundingClientRect();
     visit=null;serial++;animation?.cancel();
@@ -704,6 +704,7 @@ window.mailaiSourceVisit=(()=>{
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(visit||owner()!==v.owner)return;
         pane.scrollTop=pane.classList.contains('bulk-stack-active')?0:v.top;document.getElementById('email-list').scrollTop=v.listTop;
+        if(!restoreFocus)return; // Search has its own result focus and scroll anchor.
         if(v.trigger?.isConnected){
           v.trigger.dataset.returnFocus='1';
           v.trigger.focus({preventScroll:true});

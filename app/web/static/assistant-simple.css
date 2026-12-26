@@ -187,15 +187,15 @@ html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-
 
 /* The task editor and its receipt share the same heading, spacing and action order. */
 #agent-tasks:has(.watch-delegation) { max-width:min(750px,96vw); }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header {
+#agent-tasks > header.watch-titlebar {
   padding:20px 26px 0; gap:12px; border:0; align-items:center; flex-wrap:nowrap;
 }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header > div { min-width:0; display:flex; flex-direction:column-reverse; gap:3px; }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header small { font-size:12px; color:var(--desk-muted); overflow-wrap:anywhere; }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header h2 { font-size:20px; letter-spacing:.01em; line-height:1.45; }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header nav { flex:none; }
-#agent-tasks:has(.watch-delegation,.watch-manage) > header nav button { border:0; color:var(--desk-muted); }
-#agent-tasks:has(.watch-delegation,.watch-manage) main { padding:16px 26px 24px; }
+#agent-tasks > header.watch-titlebar > div { min-width:0; display:flex; flex-direction:column-reverse; gap:3px; }
+#agent-tasks > header.watch-titlebar small { font-size:12px; color:var(--desk-muted); overflow-wrap:anywhere; }
+#agent-tasks > header.watch-titlebar h2 { font-size:20px; letter-spacing:.01em; line-height:1.45; }
+#agent-tasks > header.watch-titlebar nav { flex:none; }
+#agent-tasks > header.watch-titlebar nav button { border:0; color:var(--desk-muted); }
+#agent-tasks > .watch-titlebar ~ main { padding:16px 26px 24px; }
 #agent-tasks .watch-delegation > :first-child { color:var(--desk-muted); font-weight:400; line-height:1.6; }
 #agent-tasks .watch-delegation .watch-subject { grid-column:1/-1; }
 #agent-tasks .watch-delegation label { align-content:start; min-width:0; font-size:13px; gap:7px; }
@@ -223,13 +223,13 @@ html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-
 #agent-tasks:has(.watch-manage) td [data-watch=source]:is(:focus-visible,:hover) { text-decoration:underline; text-underline-offset:3px; }
 #agent-tasks:has(.watch-manage) [data-watch=draft] { background:var(--desk-accent); color:var(--desk-surface); padding:8px 11px; border:0; }
 #agent-tasks:has(.watch-manage) [data-watch=draft]:is(:hover,:focus-visible) { filter:brightness(1.08); }
-#agent-tasks:has(.watch-delegation,.watch-manage) :is(input,textarea,button,summary,select):focus-visible {
+#agent-tasks > :is(.watch-titlebar,.watch-titlebar ~ main) :is(input,textarea,button,summary,select):focus-visible {
   outline:2px solid var(--desk-accent); outline-offset:2px;
 }
 @media (max-width:680px) {
-  #agent-tasks:has(.watch-delegation,.watch-manage) > header { padding:16px 16px 0; }
-  #agent-tasks:has(.watch-delegation,.watch-manage) main { padding:14px 16px 18px; }
-  #agent-tasks:has(.watch-delegation,.watch-manage) > header h2 { font-size:17px; }
+  #agent-tasks > header.watch-titlebar { padding:16px 16px 0; }
+  #agent-tasks > .watch-titlebar ~ main { padding:14px 16px 18px; }
+  #agent-tasks > header.watch-titlebar h2 { font-size:17px; }
   #agent-tasks:has(.watch-manage) td { padding-block:5px; }
   #agent-tasks:has(.watch-manage) .watch-table { max-height:none; }
 }

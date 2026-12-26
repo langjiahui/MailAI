@@ -4,11 +4,13 @@ html:is(.desktop-native-window,.integrated-workspace) {
  --mac-sidebar-width:226px; --mac-rail-width:226px;
  --workspace-list-inset:14px;
  --mac-control-inset:calc(108px / var(--fz,1));
- --mac-brand-width:max(62px,calc(var(--mac-sidebar-width) - var(--mac-control-inset) + var(--workspace-list-inset) - 8px));
  --workspace-chrome:var(--desk-canvas); --workspace-toolbar-end:var(--desk-surface); --workspace-search:var(--desk-surface);
  --workspace-toolbar:var(--workspace-chrome);
  --mac-rail:var(--workspace-chrome); --mac-canvas:var(--desk-surface); --mac-list:var(--workspace-chrome);
  --mac-separator:var(--desk-line); --mac-selected:var(--desk-selected);
+}
+html:is(.desktop-native-window,.integrated-workspace) .topbar {
+ --mac-brand-width:max(62px,calc(var(--mac-sidebar-width) - var(--mac-control-inset) + var(--workspace-list-inset) - 8px));
 }
 html:is(.desktop-native-window,.integrated-workspace)[data-theme="dark"] {
  --workspace-chrome:var(--desk-canvas); --workspace-toolbar-end:var(--desk-surface); --workspace-search:var(--desk-hover);
@@ -18,6 +20,8 @@ html:is(.desktop-native-window,.integrated-workspace)[data-theme="dark"] {
 /* Browsers share the workspace without reserving native window controls. */
 html.integrated-workspace:not(.desktop-native-window) {
  --mac-control-inset:20px;
+}
+html.integrated-workspace:not(.desktop-native-window) .topbar {
  --mac-brand-width:calc(var(--mac-sidebar-width) + var(--workspace-list-inset) - 28px);
 }
 /* Leave a quiet gap after the native controls without moving the mail/search column. */
@@ -276,6 +280,8 @@ html.integrated-workspace:not(.desktop-native-window) .preloader-brand img { dis
    Keeping the sidebar column width stable prevents the search field from shifting. */
 html.macos-native-window.macos-native-fullscreen {
  --mac-control-inset:20px;
+}
+html.macos-native-window.macos-native-fullscreen .topbar {
  --mac-brand-width:max(96px,calc(var(--mac-sidebar-width) - var(--mac-control-inset) + var(--workspace-list-inset) - 8px));
 }
 html.macos-native-window.macos-native-fullscreen[data-theme] body .topbar .brand { gap:8px; }

@@ -321,18 +321,18 @@ body[data-pet-palette]:not([data-pet-palette="mint"]) .mail-companion:not(.pet-p
 .pet-item-art[data-item-preview="sky"] { --pet-body:#b2d7ed; --pet-outline:#729ab7; }
 .pet-item-art[data-item-preview="peach"] { --pet-body:#f1cab9; --pet-outline:#c18e7d; }
 .pet-item-art[data-item-preview="midnight"] { --pet-body:#6a8eac; --pet-outline:#365773; }
-/* Pause the whole preview, including its normal blink, when it is idle or hidden. */
-.pet-item-art .mail-companion *, .mail-companion[data-reward-visible="false"] * { animation-play-state:paused; }
+/* Pause only nodes with CSS loops. Recalculating the hundreds of static
+ * SVG paths when a portrait enters or leaves the viewport stalls the dock. */
+.pet-item-art .mail-companion *,
+.mail-companion[data-reward-visible="false"] :where(.pet-reward-motion,.companion-eyes,.companion-thinking circle,.companion-arm-left) { animation-play-state:paused; }
 .pet-shop-item:is(:hover,:focus-within) .mail-companion[data-reward-visible="true"] *,
 .pet-live-art[data-preview-playing="true"] .mail-companion[data-reward-visible="true"] * { animation-play-state:running; }
 /* Opening the chat hides its floating launcher without changing its viewport bounds. */
-body.assistant-visible #assistant-orb .mail-companion * { animation-play-state:paused!important; }
+#assistant-orb[aria-expanded=true] .mail-companion :where(.pet-reward-motion,.companion-eyes,.companion-thinking circle) { animation-play-state:paused!important; }
 /* Ambient gestures animate only the SVG parts; outfit and ledge loops stay quiet.
  * Selected shop previews keep their explicit play/pause controls. */
-.mail-companion[data-motion-kind="ambient"],
-.mail-companion[data-motion-kind="ambient"] *,
-.mail-companion[data-motion-active="false"],
-.mail-companion[data-motion-active="false"] * { animation-play-state:paused!important; }
+.mail-companion:is([data-motion-kind="ambient"],[data-motion-active="false"]),
+.mail-companion:is([data-motion-kind="ambient"],[data-motion-active="false"]) :where(.pet-reward-motion,.companion-eyes,.companion-thinking circle,.companion-arm-left) { animation-play-state:paused!important; }
 /* Live mascots rest in a designed pose. Explicit fitting-room pause retains
  * its selected frame; hidden/live idle rigs release their CSS animation work. */
 .mail-companion:not(.pet-preview-svg):is([data-motion-active="false"],[data-motion-kind="ambient"],[data-outfit-rest="true"]) .pet-reward-motion {

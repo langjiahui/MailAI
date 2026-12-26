@@ -94,6 +94,7 @@
   let selecting=false, listTop=0, returnTop=0, focusKey='', reader=null;
   function row(item,i){
     const label=family?version(item):item.title;
+    const showVersions=!selecting&&!family&&item.total>1;
     const delta=item.delta;
     const summary=delta?(delta.added||delta.removed?copy('lines').replace('{0}',delta.added).replace('{1}',delta.removed):copy('unchanged')):type(item);
     const note=family?(item.title!==family.title?item.title:item.position===item.total?copy('first'):summary):type(item);
@@ -103,9 +104,9 @@
         <button type="button" class="result-title" data-outcome="details">
           ${family?'<i aria-hidden="true"></i>':'<span class="result-icon">'+icon(item.kind==='weekly')+'</span>'}
           <span class="result-label"><b>${esc(label)}</b>${family?latest(item):''}${item.pinned?'<strong>'+esc(mailaiText('已固定'))+'</strong>':''}
-          <small>${esc(note)} · ${stamp(item)}</small></span>${arrow}
+          <small>${esc(note)} · ${stamp(item)}</small></span>${showVersions?'':arrow}
         </button>
-        ${!selecting&&!family&&item.total>1?btn('versions',mailaiTemplate`${item.total} 个版本`):''}
+        ${showVersions?btn('versions',mailaiTemplate`${item.total} 个版本`):''}
       </div></article>`;
   }
   function remember(button){

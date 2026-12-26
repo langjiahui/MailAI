@@ -60,7 +60,7 @@
   for (const node of document.querySelectorAll('.layout,#task-center')) observe.observe(node,{attributes:true,attributeFilter:['class']});
   observe.observe(document.body,{attributes:true,attributeFilter:['class']});
   const accounts=document.getElementById('account-mailbox-nav');
-  if (accounts) observe.observe(accounts,{childList:true});
+  if (accounts) observe.observe(accounts,{childList:true,attributes:true,attributeFilter:['data-active-account']});
   window.addEventListener('blur', () => { clearTimeout(timer); timer=0; syncMotion(); });
   window.addEventListener('focus', () => window.mailaiEnergy.resume());
   document.addEventListener('visibilitychange', () => {

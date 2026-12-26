@@ -4,7 +4,6 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../app/web/static/compose-draft.js'), 'utf8');
 const start = source.indexOf('function draftFingerprint(');
-const end = source.indexOf('\nfunction queueDraftSave()', start);
 const calls = [];
 let release;
 const barrier = new Promise(resolve => { release = resolve; });
@@ -23,7 +22,10 @@ const context = vm.createContext(i18nContext({
     return {id: 42};
   },
 }));
-vm.runInContext(source.slice(start, end), context);
+vm.runInContext(source.slice(start), context);
+const quote = '<blockquote>往来邮件</blockquote>'.repeat(5000);
+// No DOM parser is provided. A reply already has content in its address fields.
+assert.equal(context.draftHasContent({to_addr:'user@example.test', body_html:quote}), true);
 context.draftHasContent = () => true;
 context.draftEditingFingerprint = () => 'edited';
 context.activeMailAccount = () => ({id:'draft-test-account'});
@@ -68,5 +70,54 @@ context.activeMailAccount = () => ({id:'draft-test-account'});
   context.draftHasContent = () => false;
   context.draftEditingFingerprint = () => 'empty';
   await context.saveCurrentDraft(); // Must not call the failing API for an empty draft.
-  console.log('PASS serialized drafts, no-op saves, cancellation, revert during save, cache freshness and empty editor');
+
+  const timers = new Set();
+  context.setTimeout = (fn, ms) => { const timer = {fn, ms}; timers.add(timer); return timer; };
+  context.clearTimeout = timer => timers.delete(timer);
+  const status = {dataset:{}};
+  context.document.getElementById = () => status;
+  let snapshots = 0, edit = 'empty';
+  context.draftPayload = () => {
+    ++snapshots;
+    return {id:context.draftSession.id, to_addr:'user@example.test', body_html:edit + quote, attachments:[]};
+  };
+  context.draftHasContent = () => true;
+  context.draftEditingFingerprint = () => edit;
+  const writes = [];
+  context.api = async (_, options) => { writes.push(JSON.parse(options.body)); return {id:43}; };
+
+  edit = 'first key';
+  context.queueDraftSave({typing:true});
+  const maxTimer = context.draftMaxSaveTimer;
+  for (let i = 0; i < 50; ++i) {
+    edit = 'reply ' + i;
+    context.queueDraftSave({typing:true});
+  }
+  assert.equal(snapshots, 0, 'Typing must not repeatedly serialize the quoted thread');
+  assert.equal(context.draftMaxSaveTimer, maxTimer, 'Continuous typing must not postpone the maximum delay');
+  assert.deepEqual([...timers].map(t => t.ms).sort((a,b) => a-b), [3000,15000]);
+  assert.equal(status.dataset.state, 'pending');
+  await maxTimer.fn();
+  assert.equal(timers.size, 0);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].body_html, 'reply 49' + quote);
+  assert.equal(status.dataset.state, 'saved');
+
+  edit = 'unsaved';
+  context.queueDraftSave({typing:true});
+  edit = 'reply 49';
+  context.queueDraftSave(); // Undo checks actual content immediately.
+  assert.equal(status.dataset.state, 'saved');
+  assert.equal(timers.size, 0);
+  assert.equal(writes.length, 1);
+
+  context.draftSession = {id:null,pending:Promise.resolve(),initialEdit:edit};
+  context.queueDraftSave({typing:true});
+  await context.draftSaveTimer.fn();
+  assert.equal(writes.length, 1, 'No autosave if typing returned to the initial reply');
+  assert.equal(status.dataset.state, 'idle');
+  await context.saveCurrentDraft({force:true});
+  assert.equal(writes.length, 2, 'Explicit save must preserve even an unchanged pre-filled reply');
+  assert.equal(writes[1].id, null);
+  console.log('PASS serialized drafts, cancellation, in-flight revert, cache freshness, long replies, undo and forced save');
 })().catch(error => { console.error(error); process.exitCode = 1; });

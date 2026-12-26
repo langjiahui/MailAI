@@ -137,6 +137,9 @@ def main():
         def pass_outboxes(*args):
             with use(values):outbox.process(fake_send)
             initial.set()
+        # Production starts this worker from the running server. Load the same
+        # dependency before measuring thread wakeup, not during its first pass.
+        __import__('app.web.server')
         with patch.object(mailbox_jobs.system_settings,'_load_registry',return_value=registry),patch.object(mailbox_jobs,'_check_outboxes',side_effect=pass_outboxes):
             mailbox_jobs.start_outbox()
             try:

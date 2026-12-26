@@ -69,7 +69,8 @@ function resolveUnreadReadingRow(list) {
   return reading.row;
 }
 
-// Plain searches have a complete result list. Never re-rank a partial server page.
+// Plain searches finish with the full result set. Paged assistant projections
+// stay in server order because their remaining rows may never be fetched.
 let mailboxSortBeforeSearch='date-desc';
 function syncSubjectSort() {
   const select=document.getElementById('list-sort');
@@ -100,21 +101,138 @@ function groupMailListRows(emails, retainedRead) {
   return grouped;
 }
 
-function mailListSignature(emails) {
-  return JSON.stringify({
-    context:[currentI18nLanguage(), document.body.dataset.mailListView, currentFilter.sort, specialMailbox, unifiedMailbox, mailRenderLimit, [...selectedMailIds].sort((a,b)=>a-b)],
-    accounts:unifiedMailbox ? _systemConfig?.accounts?.map(account => account.user) : undefined,
-    rows:emails.slice(0, mailRenderLimit).map(e => [
+// Share DOM nodes only within the same mailbox, presentation and date.
+const mailRowPaint = new WeakMap();
+let renderedMailContext = '';
+
+// Sender information, snippets and labels can all change the natural height.
+// Read the content box once, without forcing layout in the paging handler.
+let mailRowMeasurement = 0;
+const mailRowSizes = typeof ResizeObserver === 'function' &&
+  globalThis.CSS?.supports?.('contain-intrinsic-block-size', 'auto 1px')
+  ? new ResizeObserver(entries => {
+    const revision = mailRowMeasurement;
+    for (const {target} of entries) mailRowSizes.unobserve(target);
+    // Applying containment during ResizeObserver delivery can invalidate
+    // ancestor measurements in the same layout pass.
+    requestAnimationFrame(() => {
+      if (revision !== mailRowMeasurement) return;
+      for (const {target, contentRect} of entries) {
+        if (!target.isConnected || !contentRect.height) continue;
+        target.style.containIntrinsicBlockSize = `auto ${contentRect.height}px`;
+        target.classList.add('measured-mail-row');
+      }
+    });
+  }) : null;
+
+function measureMailRows(container, reset = false) {
+  if (!mailRowSizes) return;
+  mailRowMeasurement++;
+  mailRowSizes.disconnect();
+  if (!container.classList.contains('large-mail-list')) return;
+  for (const row of container.querySelectorAll(reset ? '.email-item' : '.email-item:not(.measured-mail-row)')) {
+    if (reset) row.classList.remove('measured-mail-row');
+    mailRowSizes.observe(row);
+  }
+}
+
+function mailListSnapshot(emails, visible) {
+  const context = JSON.stringify([
+    currentI18nLanguage(), document.body.dataset.mailListView, currentFilter.sort,
+    currentFilter.status, currentServerFolder, specialMailbox, currentFilter.search,
+    unifiedMailbox, unifiedMailbox ? _systemConfig?.accounts?.map(account => account.user) : activeMailAccount()?.id,
+    new Date().toDateString(),
+  ]);
+  const rows = new Map();
+  for (const e of visible) {
+    rows.set(e, JSON.stringify([
       e.id, e._account_id, e._account_user, e._kind, e.status, e.direction,
       e.is_favorite, e.is_starred, e.score, e.verdict, e.feedback, e.reviewed,
       e.pending_action, e.pending_error, e.recommended_status, e.counterpart_name,
       e.counterpart_addr, e.counterpart_count, e.from_name, e.from_addr, e.to_addr, e.cc_addr, e.bcc_addr, e.date,
-      e.subject, e.summary, e.snippet, e.category, e.priority, JSON.stringify(e.tags || []),
+      e.subject, e.summary, e.snippet, e.category, e.priority, e.tags || [],
       e.handle_state, e.snoozed_until, e.followup_at, e.focus_override, e._conversationCount,
       e.outbox_token, e.due_at, e.scheduled,
       (e.attachments || []).length,
-    ]),
-  });
+      e.created_at, e.search_match, e.recipient_names,
+    ]));
+  }
+  const signature = JSON.stringify([context, mailRenderLimit, emails.length, [...selectedMailIds].sort((a,b)=>a-b)]) +
+    [...rows.values()].join('');
+  return {context, rows, signature};
+}
+
+// Keep unchanged rows attached. Insert each contiguous run of new rows in
+// one operation so that advancing the five-page window only paints one page.
+function updateMailGroup(group, items, rows) {
+  const old = new Map();
+  const wanted = new Set(items.map(item => rows.get(item)));
+  for (const node of group.querySelectorAll('.email-item')) {
+    const key = mailRowPaint.get(node);
+    if (wanted.has(key)) old.set(key, node);
+    else node.remove();
+  }
+  let cursor = group.querySelector('.email-item');
+  for (let i = 0; i < items.length;) {
+    const node = old.get(rows.get(items[i]));
+    if (node) {
+      if (node === cursor) cursor = cursor.nextElementSibling;
+      else group.insertBefore(node, cursor);
+      i++;
+      continue;
+    }
+    let html = '';
+    const first = i;
+    do {
+      html += renderEmailItem(items[i], i);
+      i++;
+    } while (i < items.length && !old.has(rows.get(items[i])));
+    if (cursor) cursor.insertAdjacentHTML('beforebegin', html);
+    else group.insertAdjacentHTML('beforeend', html);
+    let added = cursor ? cursor.previousElementSibling : group.lastElementChild;
+    for (let k = i - 1; k >= first; k--, added = added.previousElementSibling) {
+      mailRowPaint.set(added, rows.get(items[k]));
+      added.addEventListener('click', onMailRowClick);
+      added.addEventListener('contextmenu', onMailRowContextMenu);
+    }
+  }
+}
+
+function renderMailGroups(container, groups, snapshot, silent) {
+  const reuse = silent && renderedMailContext === snapshot.context && container.querySelector('.email-group');
+  renderedMailContext = snapshot.context;
+  if (!reuse) {
+    const plate = silent && container.querySelector('.selection-glass-plate');
+    container.innerHTML = mailTableHeader();
+    if (plate) container.appendChild(plate);
+  }
+  container.querySelector('[data-render-more-mail]')?.remove();
+  const existing = new Map();
+  for (const node of container.querySelectorAll('.email-group')) {
+    if (groups.has(node.dataset.group)) existing.set(node.dataset.group, node);
+    else node.remove();
+  }
+  // When all date groups change, keep the existing paging button last.
+  let cursor = container.querySelector('.email-group') || container.querySelector('[data-mail-page="next"]');
+  for (const [key, {label,items}] of groups) {
+    let group = existing.get(key);
+    if (!group) {
+      group = document.createElement('div');
+      group.className = 'email-group';
+      group.dataset.group = key;
+      group.innerHTML = '<div class="group-header"><span class="group-title"></span><span class="group-count"></span></div>';
+    }
+    const title = group.querySelector('.group-title');
+    const count = group.querySelector('.group-count');
+    const text = items.length + (items.some(item => item._conversationCount) ? mailaiText(' 组') : mailaiT('list.countMail') || ' 封');
+    if (title.textContent !== label) title.textContent = label;
+    if (count.textContent !== text) count.textContent = text;
+    updateMailGroup(group, items, snapshot.rows);
+    if (cursor === group) cursor = cursor.nextElementSibling;
+    else container.insertBefore(group, cursor);
+  }
+  if (reuse) syncRenderedReadStates(container, [...snapshot.rows.keys()]);
+  measureMailRows(container);
 }
 
 function showReadingPane(pane) {
@@ -175,11 +293,12 @@ function renderMailSearchStatus(count) {
   document.getElementById('global-search').setAttribute('aria-busy', String(busy));
   document.getElementById('email-list').setAttribute('aria-busy', String(busy));
   if (current) {
-    const {phase, matchCount} = mailSearchState;
+    const {phase, matchCount, partial} = mailSearchState;
     const projection = mailSearchState.projection;
     mailaiBindUI(document.getElementById('search-result-heading'), 'textContent', () =>
       phase === 'error' ? mailaiText('搜索未完成') : phase === 'done' && Number.isInteger(matchCount)
-        ? references ? mailaiText(MAILAI_UI_COPY['searchLoop.sourcesHeading'][0]).replace('{0}',matchCount) : mailaiTemplate`${matchCount} 封匹配` : mailaiText('正在搜索…'));
+        ? references ? mailaiText(MAILAI_UI_COPY['searchLoop.sourcesHeading'][0]).replace('{0}',matchCount) : mailaiTemplate`${matchCount} 封匹配`
+        : partial ? mailaiText('正在加载更多邮件…') : mailaiText('正在搜索…'));
     mailaiBindUI(document.getElementById('search-result-scope'), 'textContent', () =>
       [projection && mailaiText(MAILAI_UI_COPY['searchLoop.filteredByAssistant'][0]), !unifiedMailbox && activeMailAccount()?.user, currentMailboxScopeLabel(), mailaiText('仅已同步邮件'),
        projection?.excluded?.length ? mailaiText(MAILAI_UI_COPY['searchLoop.skipped'][0]).replace('{0}',projection.excluded.length) : '']
@@ -230,7 +349,8 @@ function syncBulkSelectionVisuals() {
       const item = items[cursor];
       const chosen = selectedMailIds.has(Number(item.dataset.id));
       item.classList.toggle('bulk-selected', chosen);
-      item.setAttribute('aria-selected', chosen ? 'true' : 'false');
+      const value = chosen ? 'true' : 'false';
+      if (item.getAttribute('aria-selected') !== value) item.setAttribute('aria-selected', value);
     }
     if (cursor < items.length) {
       (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(paint);
@@ -560,7 +680,19 @@ function mailCardDate(value, now = new Date()) {
     applyColumns(minimum.map((width,index)=>width+free*(total?desired[index]/total:index===2?1:0)));
   };
   const scheduleColumns = () => {cancelAnimationFrame(columnFrame); columnFrame=requestAnimationFrame(fitColumns);};
-  new ResizeObserver(scheduleColumns).observe(list);
+  let measuredWidth, measurementFrame;
+  const resetMailRows = () => {
+    if (!list.classList.contains('large-mail-list')) return;
+    cancelAnimationFrame(measurementFrame);
+    measurementFrame = requestAnimationFrame(() => measureMailRows(list, true));
+  };
+  new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    if (width && measuredWidth && width !== measuredWidth) resetMailRows();
+    if (width) measuredWidth = width;
+    scheduleColumns();
+  }).observe(list);
+  new MutationObserver(resetMailRows).observe(document.body, {attributes:true, attributeFilter:['data-density']});
   new MutationObserver(scheduleColumns).observe(list,{childList:true});
   document.addEventListener('mailai:language-changed',scheduleColumns);
   scheduleColumns();
@@ -810,9 +942,10 @@ function mailCardDate(value, now = new Date()) {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         const btn = entry.target;
-        if (!btn.isConnected || btn.disabled) continue;
+        if (!btn.isConnected || btn.disabled || btn.hasAttribute('data-mail-retry')) continue;
         if (btn.matches('[data-render-more-mail], [data-mail-page="next"]')) {
-          autoPageObserver.unobserve(btn);
+          // Successful pages reuse this button. Its next entry into the
+          // viewport triggers the following page, even within one date group.
           btn.click();
           break;
         }
@@ -821,7 +954,7 @@ function mailCardDate(value, now = new Date()) {
     const observeMore = () => {
       autoPageObserver.disconnect();
       const target = list.querySelector('[data-render-more-mail], [data-mail-page="next"]');
-      if (target && !target.disabled) autoPageObserver.observe(target);
+      if (target && !target.disabled && !target.hasAttribute('data-mail-retry')) autoPageObserver.observe(target);
     };
     new MutationObserver(observeMore).observe(list, {childList:true});
     observeMore();

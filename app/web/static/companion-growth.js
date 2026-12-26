@@ -2371,7 +2371,7 @@
     void openThemes(event.currentTarget);
   });
   document.addEventListener('mailai:language-changed',() => { closeSheet();lastReceipt=null;endCelebration();feedback = null; renderKey = ''; message(''); paint(); if (!state) level.textContent = t('level',1); });
-  new MutationObserver(checkAccount).observe(document.getElementById('account-mailbox-nav'),{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  new MutationObserver(checkAccount).observe(document.getElementById('account-mailbox-nav'),{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-active-account']});
   window.mailaiEnergy.register('companion-growth',tick,10000);
   motionPreference.addEventListener('change', () => {
     clearPaperPresses();endCelebration();

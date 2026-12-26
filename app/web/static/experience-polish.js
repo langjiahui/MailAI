@@ -79,7 +79,7 @@
   const todo=document.getElementById('todo-center'), list=document.getElementById('todo-list');
   const tabs=document.createElement('nav');tabs.className='todo-view-tabs';mailaiBindUI(tabs, "@aria-label", () => (mailaiText('待办视图')));
   const names={get all() { return mailaiText('全部待办'); },get insights() { return mailaiText('待确认建议'); },get today() { return mailaiText('今天'); },get overdue() { return mailaiText('已逾期'); },get later() { return mailaiText('以后'); },get unplanned() { return mailaiText('未安排'); },get followups() { return mailaiText('发信跟进'); }};
-  tabs.innerHTML=Object.entries(names).map(([key,label])=>`<button type="button" data-todo-view="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('');
+  tabs.innerHTML=Object.entries(names).map(([key,label])=>`<button type="button" data-todo-view="${key}" aria-pressed="${key==='all'}"><span>${label}</span><small></small></button>`).join('');
   todo.querySelector('.todo-center-tools').before(tabs);
   const noticeButton=document.getElementById('btn-task-notices');noticeButton.setAttribute('aria-pressed','false');
   let view='all';
@@ -100,7 +100,12 @@
       const count=key==='insights' ? (window.todoInsights?.count() ?? '–') : key==='followups'
         ? followupRows.filter(r=>r.state==='scheduled').length
         : todoCenterRows.filter(r=>r.status!=='done'&&(key==='all'||group(r)===key)).length;
-      tabs.querySelector(`[data-todo-view="${key}"]`).innerHTML=`<span>${label}</span><small>${count}</small>`;
+      // An insights response can arrive while a tab is pressed. Keep both
+      // pointer targets attached so the browser still dispatches the click.
+      const button=tabs.querySelector(`[data-todo-view="${key}"]`);
+      const title=button.querySelector('span'),badge=button.querySelector('small');
+      if(title.textContent!==label)title.textContent=label;
+      if(badge.textContent!==String(count))badge.textContent=count;
     }
     syncTodoTabUnderline(true);
   };

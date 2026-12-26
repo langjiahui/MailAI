@@ -60,4 +60,11 @@
       gap:3px; padding-inline:4px!important;
     }
   }
+  /* Leave room for search and every action beside native window controls
+     when interface scaling gives a tablet less usable space than a phone. */
+  @container mac-header (max-width:560px) {
+    html.desktop-native-window[data-theme] body #app .topbar .brand {
+      display:none!important;
+    }
+  }
 }

@@ -1,0 +1,147 @@
+/* No scrim on read-only surfaces. The anchor and inspector share semantic
+   colors across the base theme and every companion palette. */
+#security-analysis-panel {
+  --security-success:#206447; --security-warn:#844e09; --security-danger:#a03634;
+  --evidence-pad:clamp(16px,1.5vw,24px);
+  position:fixed; z-index:850; display:flex; flex-direction:column; box-sizing:border-box;
+  color:var(--desk-ink); background:var(--desk-surface); line-height:1.55;
+  overflow-wrap:anywhere; overscroll-behavior:contain; font-size:13px;
+  contain:layout paint; isolation:isolate;
+}
+html[data-theme="dark"] #security-analysis-panel {
+  --security-success:#93e2b7; --security-warn:#ffda8a; --security-danger:#ffb0a9;
+}
+#security-analysis-panel.hidden { display:none; }
+#security-analysis-panel:focus { outline:none; }
+#security-analysis-panel[inert] { pointer-events:none; }
+#security-analysis-panel[data-view="summary"] {
+  display:block; padding:18px 18px 6px; overflow:auto;
+  background:var(--desk-muted-surface); border:1px solid var(--desk-line); border-radius:15px;
+  box-shadow:0 12px 32px #0002,0 2px 6px #0001;
+}
+html[data-theme="dark"] #security-analysis-panel[data-view="summary"] {
+  background:color-mix(in srgb,var(--desk-muted-surface) 93%,var(--desk-ink));
+  box-shadow:0 10px 30px #0004,0 2px 8px #0002;
+}
+#security-analysis-panel[data-view="detail"] {
+  right:0; overflow:hidden;
+}
+#security-analysis-panel[data-view="detail"]::before {
+  content:""; pointer-events:none; position:absolute; inset:0 auto 0 0; width:1px;
+  background:linear-gradient(to bottom,transparent,var(--desk-line) 20%,var(--desk-line) 80%,transparent);
+}
+#security-analysis-panel[data-placement="overlay"] { box-shadow:-10px 0 30px #0002; }
+#security-analysis-panel .security-flyout-head {
+  flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:12px var(--evidence-pad) 8px;
+}
+#security-analysis-panel h3 { margin:0; font-size:16px; line-height:1.4; }
+#security-analysis-panel .security-analysis-grid {
+  flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:10px var(--evidence-pad) max(24px,env(safe-area-inset-bottom));
+}
+#security-analysis-panel .security-flyout-result { --result-accent:var(--security-success); }
+#security-analysis-panel .security-warn { --result-accent:var(--security-warn); }
+#security-analysis-panel .security-danger { --result-accent:var(--security-danger); }
+#security-analysis-panel .security-muted { --result-accent:var(--desk-muted); }
+#security-analysis-panel .security-icon {
+  flex:none; width:1.32em; height:1.32em; fill:none; stroke:currentColor; stroke-width:1.75;
+  stroke-linecap:round; stroke-linejoin:round; vertical-align:middle;
+}
+#security-analysis-panel h4 {
+  display:flex; align-items:center; gap:10px; font-size:17px; margin:0 0 12px;
+  line-height:1.4; color:var(--result-accent)!important;
+}
+#security-analysis-panel[data-view="detail"] h4 { font-size:19px; margin-bottom:6px; }
+#security-analysis-panel .security-flyout-result p { color:var(--desk-muted); font-size:13px; line-height:1.65; margin:0 0 12px; }
+#security-analysis-panel .security-row {
+  display:grid; grid-template-columns:minmax(0, 32%) minmax(0,1fr);
+  align-items:baseline; gap:12px; padding:4px 0; font-size:13px; color:var(--desk-ink);
+  font-variant-numeric:tabular-nums;
+}
+#security-analysis-panel[data-view="summary"] .security-row { grid-template-columns:minmax(0, 36%) 1fr; }
+#security-analysis-panel[data-view="summary"] .security-row > :last-child { text-align:end; }
+#security-analysis-panel :is(.info-label,.security-file-summary,.finding-detail,.finding-tech,.evidence-dimension small,.section-title small) {
+  color:var(--desk-muted)!important; margin:0;
+}
+#security-analysis-panel .security-details-link {
+  width:100%; display:flex; align-items:center; justify-content:space-between; text-align:start;
+  margin-top:12px; min-height:42px; padding:10px 0; gap:12px; font:inherit; font-weight:600;
+  color:var(--desk-accent); background:none; cursor:pointer; border:0; border-top:1px solid var(--desk-line);
+}
+#security-analysis-panel :focus-visible { outline:2px solid var(--desk-accent); outline-offset:-2px; border-radius:6px; }
+#security-analysis-panel .security-details-link:is(:hover,:focus-visible) { color:var(--desk-ink); }
+#security-analysis-panel .security-details-link:is(:hover,:focus-visible) svg { transform:translateX(2px); }
+#security-analysis-panel .reading-section {
+  padding:0; margin:22px 0 0; background:transparent!important; box-shadow:none!important;
+  border:0; border-radius:0; min-width:0;
+}
+#security-analysis-panel .section-title {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px;
+  color:var(--desk-ink)!important; font-size:14px; font-weight:650; margin:0 0 8px; padding:0;
+}
+#security-analysis-panel .section-title .security-icon { color:var(--desk-muted); }
+#security-analysis-panel .section-title small { font-size:12px; font-weight:400; }
+#security-analysis-panel :is(.info-grid,.att-analysis) {
+  color:var(--desk-ink); display:block; min-width:0; padding:0; background:none; border:0; margin:0;
+}
+#security-analysis-panel .att-analysis + .att-analysis { margin-top:16px; }
+#security-analysis-panel .att-analysis-name { margin:0 0 2px; font-size:13px; line-height:1.6; font-weight:600; }
+#security-analysis-panel .security-technical summary {
+  display:flex; gap:5px; align-items:center; width:fit-content; min-height:34px;
+  cursor:pointer; color:var(--desk-accent); font-weight:550; list-style:none;
+}
+#security-analysis-panel .security-technical summary::-webkit-details-marker { display:none; }
+#security-analysis-panel .security-technical summary svg { width:15px; height:15px; }
+#security-analysis-panel .security-technical[open] summary svg { transform:rotate(90deg); }
+#security-analysis-panel .security-technical summary:is(:hover,:focus-visible) { color:var(--desk-ink); }
+#security-analysis-panel .security-technical .security-row { font-size:12px; }
+#security-analysis-panel :is(.finding-copy strong,.att-analysis-name,.evidence-dimension span) { color:var(--desk-ink)!important; }
+#security-analysis-panel :is(.evidence-dimension b,.finding-weight) { color:var(--security-danger)!important; background:transparent; }
+#security-analysis-panel .evidence-dimension { background:var(--desk-muted-surface); border-color:var(--desk-line); }
+#security-analysis-panel .chain-flow { max-width:100%; overflow-x:auto; }
+#security-analysis-panel .finding-tech { font-size:11px; }
+#security-analysis-panel .security-analysis-grid * { min-width:0; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-ui-motion-paused]) #security-analysis-panel :is(summary,.security-details-link) svg {
+    transition:transform 140ms ease-out;
+  }
+}
+@media (pointer:coarse) {
+  #security-analysis-panel .security-technical summary { min-height:44px; }
+}
+
+/* Native modal only for proceeding with an actual high-risk action. */
+html[data-theme] body dialog.mail-security-confirm {
+  width:min(500px,calc(100vw / var(--fz,1) - 24px));
+  max-height:calc(100dvh / var(--fz,1) - 24px); padding:clamp(16px,2vw,26px);
+  border-radius:18px; background:var(--desk-surface); box-shadow:0 22px 68px #0003;
+}
+html[data-theme] body dialog.mail-security-confirm::backdrop {
+  background:rgb(5 12 20 / .18)!important; backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+}
+.mail-security-confirm .security-target {
+  display:block; margin-top:12px; color:var(--desk-ink); font-weight:600; overflow-wrap:anywhere;
+}
+
+/* Keep the warning legible even when the theme paints buttons in dark ink. */
+html[data-theme] body #reading-content .phishing-alert-banner {
+  --warning-ink:#9c3431;
+  color:var(--warning-ink)!important; background:transparent!important; border:0;
+  box-shadow:none; grid-template-columns:26px minmax(0,1fr) auto; padding:8px 4px;
+  gap:10px; text-align:start; transform:none;
+}
+html[data-theme="dark"] body #reading-content .phishing-alert-banner { --warning-ink:#ffaba5; }
+html[data-theme] body #reading-content .phishing-alert-banner:is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--warning-ink) 7%,transparent)!important;
+}
+#reading-content .phishing-alert-icon {
+  width:26px; height:26px; background:none; box-shadow:none; color:var(--warning-ink);
+}
+#reading-content .phishing-alert-icon::after { content:none; }
+#reading-content .phishing-alert-icon svg { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#reading-content .phishing-alert-copy small { color:var(--desk-muted); white-space:normal; line-height:1.5; font-size:12px; }
+#reading-content .phishing-alert-banner > em { color:var(--warning-ink); font-size:12px; }
+@media(max-width:620px) {
+  html[data-theme] body #reading-content .phishing-alert-banner { grid-template-columns:26px minmax(0,1fr); }
+}

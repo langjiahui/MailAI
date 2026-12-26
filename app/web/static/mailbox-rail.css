@@ -7,7 +7,7 @@
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
 @media (min-width:1025px) {
-  html.integrated-workspace:not(.desktop-native-window):has(.layout:is(.sidebar-compact,.sidebar-resize-preview)) {
+  html.integrated-workspace:not(.desktop-native-window):has(.layout:is(.sidebar-compact,.sidebar-resize-preview)) .topbar {
     --mac-brand-width:calc(max(180px,var(--mac-sidebar-width)) + var(--workspace-list-inset) - 28px);
   }
   html.macos-native-window[data-theme]:has(.layout:is(.sidebar-compact,.sidebar-resize-preview)) body .topbar .brand {

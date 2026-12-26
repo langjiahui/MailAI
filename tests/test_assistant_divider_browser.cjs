@@ -69,11 +69,22 @@ async function run(engine){
   // not cache a transformed intermediate rectangle inside the conversation.
   await p.emulateMedia({reducedMotion:'no-preference'});
   await p.locator('#email-list .email-item').first().click();await p.waitForFunction(()=>!!selectedEmailDetail);
-  for(const [width,zoom] of [[1440,1],[2048,1.3],[2048,1.25]]){
+  for(const [width,zoom] of [[1440,1],[1600,1.25],[2048,1.3],[2048,1.25]]){
    await p.setViewportSize({width,height:1000});
    await p.evaluate(z=>{document.body.style.zoom=z;document.documentElement.style.setProperty('--fz',z);closeAssistant();},zoom);
    await panel.waitFor({state:'hidden'});
-   await p.evaluate(()=>openAssistant());await handle.waitFor();
+   const first=await p.evaluate(async()=>{
+    openAssistant();
+    await new Promise(requestAnimationFrame);
+    return {
+     launcher:getComputedStyle(document.getElementById('assistant-orb')).visibility,
+     reading:document.querySelector('.reading-pane').getBoundingClientRect().width,
+     dividerInert:document.getElementById('assistant-dock-divider').inert,
+    };
+   });
+   assert.equal(first.launcher,'hidden','The launcher disappears on the first frame of opening');
+   assert(!first.dividerInert && first.reading/zoom>=439,'The first frame already fits the reader and divider');
+   await handle.waitFor();
    for(let frame=0;frame<24;frame++){await settle();await geometry();}
    assert.equal(await panel.evaluate(n=>getComputedStyle(n).transform),'none');
    const exit=await panel.evaluate(async node=>{
@@ -82,12 +93,23 @@ async function run(engine){
       return {left,top,width,height,radius:getComputedStyle(node).borderRadius};
     };
     const before=shape();
-    closeAssistant();
+    const result=closeAssistant();
     await Promise.resolve();
-    return {before,closing:node.classList.contains('closing'),during:shape(),inert:node.inert};
+    const state={before,closing:node.classList.contains('closing'),during:shape(),inert:node.inert,
+      dividerInert:document.getElementById('assistant-dock-divider').inert,
+      launcher:getComputedStyle(document.getElementById('assistant-orb')).visibility};
+    await result;
+    const layout=document.querySelector('.layout');
+    state.restored=layout.getBoundingClientRect().width;
+    state.transitions=[...layout.getAnimations(),...layout.querySelector('.list-pane').getAnimations()]
+      .map(a=>a.transitionProperty).filter(name=>['margin-right','width','flex-basis'].includes(name));
+    return state;
    });
    assert(exit.closing&&exit.inert,'The outgoing pane becomes noninteractive');
+   assert(exit.dividerInert && exit.launcher==='hidden','The divider and launcher stay inactive during dismissal');
    assert.deepEqual(exit.during,exit.before,'The outgoing pane keeps its docked geometry during the fade');
+   assert.deepEqual(exit.transitions,[],'Closing must not start a second layout animation');
+   assert(Math.abs(exit.restored-width)<2,'Mail gets its full width back as soon as dismissal finishes');
    await panel.waitFor({state:'hidden'});
    await p.waitForFunction(()=>!document.body.matches('.assistant-split,.assistant-docked'));
   }
@@ -226,8 +248,8 @@ async function run(engine){
   assert.equal(await p.evaluate(()=>selectedEmailId),initialMail);
   assert.equal(await p.inputValue('#assistant-input'),draft);
   await p.locator('#assistant-input').fill('');
-  // The security sheet must dim the dock without turning the assistant root
-  // into the containing block of its fixed-position panel and divider.
+  // The lightweight summary leaves the chat usable. Full evidence shares its
+  // dock without unmounting the transcript or changing the divider.
   await p.emulateMedia({reducedMotion:'no-preference'});
   const score=p.locator('.security-result-trigger'),sheet=p.locator('#security-analysis-panel');
   const dockBefore=await geometry(),chatBefore=await tops();
@@ -236,6 +258,12 @@ async function run(engine){
   assert(chatBefore[1]>0,'The test is holding an earlier position in a long conversation');
   await score.evaluate(button=>button.click());
   await sheet.waitFor({state:'visible'});
+  assert.equal(await sheet.getAttribute('data-view'),'summary');
+  assert(await panel.evaluate(node=>!node.closest('#mail-assistant').inert));
+  assert.deepEqual(await geometry(),dockBefore);
+  await sheet.locator('.security-details-link').click();
+  assert.equal(await sheet.getAttribute('data-placement'),'shared');
+
   await sheet.evaluate(node=>Promise.allSettled(node.getAnimations().map(animation=>animation.finished)));
   assert.deepEqual(await geometry(),dockBefore,'Opening evidence leaves the chat and divider anchored');
   assert.deepEqual(await tops(),chatBefore);

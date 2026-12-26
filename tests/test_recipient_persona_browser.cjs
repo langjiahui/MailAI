@@ -53,7 +53,7 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     const leaderSigId = s1.items.find(i => i.name === '管理汇报签名')?.id;
     assert(leaderSigId, 'Expected leader signature ID');
 
-    await page.evaluate(async acc => {
+    const signatures = await page.evaluate(async acc => {
       return api('/api/mail/signatures', {
         accountId: acc,
         method: 'POST',
@@ -98,6 +98,75 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     await page.locator('#btn-close-contacts').click();
     await page.locator('#contact-center').waitFor({ state: 'hidden' });
 
+    // A reply can resolve the persona before signatures arrive. Deliberately
+    // use a different default so a missing match cannot pass by coincidence.
+    const alternateId = signatures.items.find(i => i.name === '日常协作签名').id;
+    const resolves = [], drafts = [];
+    const trackReply = request => {
+      if (request.url().endsWith('/api/mail/contacts/resolve-persona')) resolves.push(request.postDataJSON());
+      if (request.method() === 'POST' && request.url().endsWith('/api/drafts')) drafts.push(request.postDataJSON());
+    };
+    page.on('request', trackReply);
+    let releaseSignatures;
+    const gate = new Promise(resolve => { releaseSignatures = resolve; });
+    await page.route('**/api/mail/signatures', async route => {
+      await gate;
+      await route.fulfill({json:{...signatures, default_id:alternateId}});
+    });
+    try {
+      const emptyReads = await page.evaluate(async () => {
+        const sections = [composeMessageElement(), document.getElementById('compose-signature-content')];
+        const text = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText');
+        const reads = [];
+        for (const section of sections) Object.defineProperty(section, 'innerText', {
+          ...text, get() { if (!this.firstChild) reads.push(this.id); return text.get.call(this); },
+        });
+        try {
+          await openCompose({mode:'reply', to_addr:'陈总 <chenzong@corp.example>', subject:'Re: 进度',
+            message_html:'', quote_html:'<p>引用正文</p>'.repeat(1000)});
+        } finally {
+          for (const section of sections) delete section.innerText;
+        }
+        await mailaiSyncComposePersona(); // Same recipient, first request still pending.
+        return reads;
+      });
+      assert.deepEqual(emptyReads, [], 'Opening a reply must not request layout for empty sections');
+      await page.locator('#compose-persona-strip').waitFor({state:'visible'});
+    } finally {
+      releaseSignatures();
+    }
+    await page.waitForFunction(id => document.getElementById('compose-signature-select').value === id, leaderSigId);
+    await page.unroute('**/api/mail/signatures');
+    await page.locator('#compose-signature-select').selectOption(alternateId);
+    await page.evaluate(() => mailaiSyncComposePersona({signaturesReady:true}));
+    assert.equal(await page.locator('#compose-signature-select').inputValue(), alternateId, 'Keep the manual signature');
+    assert.equal(resolves.length, 1, 'Resolve each recipient once even when signatures arrive late');
+
+    const typing = await page.evaluate(() => {
+      const quote = document.getElementById('compose-quote-content');
+      const html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+      let reads = 0;
+      Object.defineProperty(quote, 'innerHTML', {configurable:true, get() { ++reads; return html.get.call(this); }});
+      try {
+        const editor = composeMessageElement();
+        for (let i = 0; i < 20; i++) {
+          editor.textContent = '进度 ' + i;
+          editor.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:'insertText'}));
+        }
+        const typingReads = reads;
+        editor.replaceChildren();
+        editor.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:'historyUndo'}));
+        return {typingReads, state:document.getElementById('draft-state').dataset.state};
+      } finally { delete quote.innerHTML; }
+    });
+    assert.deepEqual(typing, {typingReads:0, state:'idle'}, 'Undo should restore the initial reply without an autosave');
+    await page.locator('#compose-message').fill('已确认交期');
+    assert.equal(await page.evaluate(() => closeCompose()), true);
+    page.off('request', trackReply);
+    assert.equal(drafts.length, 1);
+    assert(drafts[0].body_html.includes('已确认交期') && drafts[0].body_html.includes(alternateId));
+    assert.equal(drafts[0].body_html.match(/引用正文/g)?.length, 1000, 'Save the entire quote on exit');
+
     // 2. Open Compose -> type recipient -> auto-matches role, tone, signature, strip & AI note
     await page.locator('#btn-compose').click();
     await page.locator('#compose-modal').waitFor({ state: 'visible' });
@@ -113,8 +182,11 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     assert(stripText.includes('角色：领导') && stripText.includes('管理汇报签名') && stripText.includes('陈总您好：'), stripText);
 
     assert.equal(await strip.evaluate(n=>n.open),false);
+    const previewTop = () => page.locator('#btn-compose-preview').evaluate(button => button.getBoundingClientRect().top);
+    const collapsedTop = await previewTop();
     await strip.locator('summary').press('Enter');
     assert.equal(await strip.evaluate(n=>n.open),true);
+    assert(Math.abs(await previewTop() - collapsedTop) < 1, 'Persona height changes must not move the preview action');
     // Click insert-salutation
     await strip.locator('[data-persona-action="insert-salutation"]').click();
     const editorText = await page.locator('#compose-body').innerText();

@@ -175,19 +175,6 @@ html.windows-performance .reading-selection-sheet.arriving { animation:none; }
 .security-flyout { animation:none; }
 dialog[open] { animation:menuReveal 180ms ease-out; }
 
-/* Keep the evidence sheet mounted until its exit and the scrim have settled. */
-@media (prefers-reduced-motion:no-preference) {
-  :root:not([data-ui-motion-paused]) .security-flyout {
-    transition:transform 230ms cubic-bezier(.2,.75,.25,1), opacity 200ms ease-out;
-  }
-  :root:not([data-ui-motion-paused]) .security-flyout[inert] {
-    transition:transform 170ms ease-in, opacity 170ms ease-in;
-  }
-  :root:not([data-ui-motion-paused]) .security-flyout-backdrop { transition:opacity 170ms ease; }
-}
-.security-flyout[inert] { transform:translateX(32px); }
-.security-flyout[inert], .security-flyout-backdrop[inert] { opacity:0; pointer-events:none; }
-
 @supports (transition-behavior:allow-discrete) {
   :is(.modal,.compose-modal,.attachment-center,.compose-subdialog,.task-center,.task-center-backdrop,
       #compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight) {
@@ -259,15 +246,11 @@ dialog[open][data-dialog-exit], dialog[open][data-dialog-exit]::backdrop {
 .compose-modal > .compose-ai-panel:not(.hidden),
 .task-center:not(.hidden) { animation:sidecarArrive 260ms cubic-bezier(.2,.8,.2,1) both; }
 @keyframes assistantOpen {
-  from { opacity:0; transform:translateX(28px); }
+  from { opacity:.25; transform:translateX(12px); }
   to { opacity:1; transform:none; }
 }
-/* Only the wide dock keeps the same panes throughout the transition. */
-@media(min-width:1600px) {
-  .layout { transition:margin-right 280ms cubic-bezier(.2,.8,.2,1); }
-  .layout > .list-pane { transition:width 280ms ease-out, flex-basis 280ms ease-out; }
-  .layout.pane-resize-preview > .list-pane { transition:none; }
-}
+/* Dock/undock changes the available width once. Let only the panel fade. */
+.layout.pane-resize-preview > .list-pane { transition:none; }
 
 @keyframes menuReveal { from { opacity:0; translate:0 -4px; } to { opacity:1; translate:0 0; } }
 .reading-more-actions[open] .reading-more-menu,

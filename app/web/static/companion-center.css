@@ -1432,7 +1432,7 @@ html[data-theme] #companion-growth-dialog.pet-journal .pet-showcase .pet-stage-r
  }
  #companion-growth-dialog [data-piece-count="4"] .pet-series-pieces .pet-equipment-art {grid-row:1/3;width:50px;height:46px}
  #companion-growth-dialog [data-piece-count="4"] .pet-series-pieces .pet-piece-link {margin:0;max-width:100%;text-align:start;overflow-wrap:anywhere}
- #companion-growth-dialog [data-piece-count="4"]:not(:has(.pet-preserve)) .pet-series-pieces button {min-height:114px}
+ #companion-growth-dialog [data-piece-count="4"]:not(:has(.pet-preserve)) .pet-series-pieces [data-pet-preview] {min-height:114px}
 }
 
 /* The selected piece and price share the first screen with the fitting. */
@@ -1694,7 +1694,8 @@ html[data-pet-render="economy"] #companion-growth-dialog .pet-stage-flash { disp
 }
 #companion-growth-dialog :is(.pet-pocket,.pet-quality select,.pet-save):is(:hover,:focus-visible) {outline:2px solid var(--pet-accent);outline-offset:-2px}
 @container xiaoyou (max-width:680px) {
- #companion-growth-dialog .pet-task-panel:has(.pet-pocket) :is(button,select) {scroll-margin-top:80px}
+ #companion-growth-dialog .pet-task-panel:has(.pet-pocket) {--pet-pocket-clearance:80px}
+ #companion-growth-dialog .pet-task-panel :is(button,select) {scroll-margin-top:var(--pet-pocket-clearance,0px)}
  #companion-growth-dialog .pet-backpack-item .pet-equipment-art {height:72px}
  #companion-growth-dialog .pet-quality {display:flex;flex-wrap:wrap}
 }
