@@ -1,8 +1,9 @@
 /* Scoped feedback: no polling/DOM-wide observation and no delays before controls work. */
 (() => {
   const running = new WeakMap(), pending = new WeakMap(), bound = new WeakSet();
-  const media = matchMedia('(prefers-reduced-motion: reduce)');
-  const reduce = () => media.matches || document.documentElement.dataset.perfTier === 'low' || document.documentElement.classList.contains('windows-performance');
+  // WebKit can retain the old MediaQueryList value until the next frame.
+  // Read the preference at the interaction, including the first click after a change.
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perfTier === 'low' || document.documentElement.classList.contains('windows-performance');
   function reveal(node) {
     if (!node?.isConnected || reduce() || !node.animate || document.hidden) return;
     return node.animate([{opacity:.55},{opacity:1}], {duration:180, easing:'ease-out'});

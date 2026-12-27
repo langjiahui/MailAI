@@ -51,7 +51,15 @@ const engine = process.env.MAILAI_BROWSER === 'webkit' ? webkit : chromium;
   assert(await group.locator('.todo-group-details>summary').evaluate(node=>{node.click();return node.parentElement.getAnimations().length>0;}),'Expanding a group has a measured transition');
   await group.locator('.todo-group-details>summary').evaluate(node=>node.click());
   await page.waitForFunction(()=>{const node=document.querySelector('.todo-group-details');return !node.open&&node.style.overflow==='';});
+  const details = await group.locator('.todo-group-details').elementHandle();
   await page.emulateMedia({reducedMotion:'reduce'});
+  assert.deepEqual(await details.evaluate(node=>{
+   node.querySelector('summary').click();
+   const state=[node.open,node.getAnimations().length];
+   node.querySelector('summary').click();
+   return [...state,node.open,node.getAnimations().length];
+  }),[true,0,false,0],'Reduced motion applies to both disclosure directions immediately');
+  await details.dispose();
   await page.locator('#todo-individual-toggle').click();
   assert.equal(await page.locator('.todo-group').count(),0);
   assert.equal(await page.locator('#todo-list .todo-center-item:visible').count(),original.openCount);
