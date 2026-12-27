@@ -56720,12 +56720,18 @@ window.mailaiDrafts=(()=>{
       if (foreground && now-lastRefresh >= 30000) void refresh();
       return;
     }
-    // Preserve this activity batch for the next tick instead of invalidating
-    // the in-flight profile read with a newer heartbeat revision.
-    if (refreshRead?.id === id) return;
-    const batch = pending, rev = ++revision;
+    const batch = pending;
     tickBusy = true;
     try {
+      // An idle refresh may still be applying preferences when activity resumes.
+      // Finish that read before taking a revision, but send this sample now:
+      // deferring it to the next tick would discard the next active interval.
+      if (refreshRead?.id === id) {
+        await refreshRead.done;
+        if (pending !== batch || id !== owner() || id !== account || !state?.enabled || busy || !isForeground()) return;
+        if (Date.now()-batch.at > 30000) { pending = null; return; }
+      }
+      const rev = ++revision;
       const result = await request('heartbeat',{...post(batch.payload),accountId:id});
       if (pending === batch) pending = null;
       accept(result,id,rev);

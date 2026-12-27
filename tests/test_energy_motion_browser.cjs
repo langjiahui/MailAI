@@ -83,6 +83,17 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
     await page.evaluate(async()=>{
       await api('/api/companion/preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:true})});
       await mailaiPet.refresh();
+    });
+    // Keep the idle profile request in flight until the first active sample.
+    // The sample must be sent in this tick, even when the read finishes last.
+    let releaseProfile;
+    const held=new Promise(resolve=>{releaseProfile=resolve;});
+    await page.route('**/api/companion/growth',async route=>{
+      await held;
+      await route.continue();
+    },{times:1});
+    const requested=page.waitForRequest('**/api/companion/growth');
+    await page.evaluate(async()=>{
       const reschedule=mailaiEnergy.reschedule;
       window.energyDelays=[];
       mailaiEnergy.reschedule=(name,delay)=>{if(name==='companion-growth')energyDelays.push(delay);return reschedule(name,delay);};
@@ -91,10 +102,18 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
       Object.defineProperty(performance,'now',{configurable:true,value:()=>now()+energyClockOffset});
       await mailaiEnergy.run('companion-growth');
     });
+    await requested;
     assert.equal(await page.evaluate(()=>energyDelays.at(-1)),60000,'Idle growth checks use a one-minute cadence');
     await page.evaluate(()=>document.dispatchEvent(new Event('pointerdown')));
     assert.equal(await page.evaluate(()=>energyDelays.at(-1)),10000,'Input restores the reading cadence immediately');
-    await page.evaluate(async()=>{energyClockOffset+=10000;await mailaiEnergy.run('companion-growth');delete performance.now;});
+    const beforeResume=heartbeats.length;
+    await page.evaluate(()=>{
+      energyClockOffset+=10000;
+      window.resumedActivity=mailaiEnergy.run('companion-growth');
+    });
+    releaseProfile();
+    await page.evaluate(async()=>{await resumedActivity;delete performance.now;});
+    assert.equal(heartbeats.length,beforeResume+1,'The first resumed sample is sent exactly once');
     assert.equal(heartbeats.at(-1)?.active,10,'Resuming cannot award the 91-second idle interval');
     // A controlled clock covers minutes of ambient behavior without wall-clock sleeps.
     await page.evaluate(async()=>{await closeCompose();closeAssistant();});
