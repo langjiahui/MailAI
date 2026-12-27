@@ -84,8 +84,12 @@ const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
     return filters.status==='inbox' && !filters.unified;
   };
   await page.route(firstInboxPage,async route=>{
-    const response=await route.fetch();
+    // This fixture replaces a row. Request full objects and discard its
+    // original snapshot token so later refreshes cannot reuse the test row.
+    const url=new URL(route.request().url());url.searchParams.delete('bases');
+    const response=await route.fetch({url:url.href});
     const data=await response.json();
+    delete data.snapshots;
     data.items=[{...data.items[0],id:95001,subject:newSubject,date:new Date(Date.now()+60000).toISOString(),is_read:false},...data.items.slice(0,-1)];
     await route.fulfill({response,json:data});
   },{times:1});

@@ -18,7 +18,12 @@ const {chromium,webkit}=require('playwright');
    let done=false, finalVerdict='suspicious', finalScore=35, hold=true, failRefresh=false, failStart=true;
    await page.route('**/api/mailbox/list?**',async route=>{
     if(done && failRefresh)return route.fulfill({status:503,json:{detail:'Fixture refresh failure'}});
-    const response=await route.fetch();const data=await response.json();
+    // Simulate a server-side verdict change on a full row. An unchanged
+    // snapshot would contain only a reference to the old client row.
+    const url=new URL(route.request().url());
+    url.searchParams.delete('bases');
+    const response=await route.fetch({url:url.href});const data=await response.json();
+    delete data.snapshots;
     const row=data.items.find(item=>item.id===original.id && (item._account_id || accountId)===accountId);
     if(row){
      const previous=row.verdict || 'clean',next=done?finalVerdict:'unreviewed';

@@ -2,6 +2,8 @@
 import hashlib
 import json
 import logging
+from contextlib import nullcontext
+from datetime import date
 
 from .. import config, db, parser
 from . import client, prompts
@@ -45,17 +47,6 @@ def _cache_key(kind: str, email: dict, context: str = "") -> str:
     }
     encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
-
-
-def _cached(kind: str, email: dict, context: str, producer):
-    key = _cache_key(kind, email, context)
-    cached = db.get_ai_analysis_cache(key)
-    if cached is not None:
-        return cached
-    result = producer()
-    if isinstance(result, dict):
-        db.save_ai_analysis_cache(key, kind, config.LLM_MODEL, result)
-    return result
 
 
 def _redacted(email: dict) -> dict:
@@ -105,36 +96,66 @@ def thread_summary(context_emails: list[str]) -> str:
         {"role": "user", "content": prompts.thread_summary_user(context_emails)},
     ]
     result = client.chat_completion(messages, temperature=0.3)
-    if not result:
-        return "\n".join(context_emails)
-    return result.get("choices", [{}])[0].get("message", {}).get("content") or "\n".join(context_emails)
+    choices = result.get("choices") if isinstance(result, dict) else None
+    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+        message = choices[0].get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        if isinstance(content, str) and content.strip():
+            return content.encode('utf-8', 'replace').decode('utf-8')
+    return "\n".join(context_emails)
 
 
-def work_analysis(email: dict) -> dict | None:
+def _work_text(value, limit, default=""):
+    # JSON can contain lone surrogate escapes which sqlite3 cannot bind.
+    if not isinstance(value, str):
+        return default
+    return value.strip()[:limit].encode("utf-8", "replace").decode("utf-8") or default
+
+
+def _work_deadline(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return None
+    return value if parsed.isoformat() == value else None
+
+
+def work_analysis(email: dict, *, cache_access=nullcontext) -> dict | None:
     """返回 {'category', 'priority', 'summary', 'todos': [{title, deadline}]}"""
     if not client.available() or email.get("body_decode_warning"):
         return None
-    result = _cached(
-        "work", email, "",
-        lambda: client.chat_json(prompts.ANALYZE_SYSTEM,
-                                 prompts.analyze_user(_redacted(email))),
-    )
-    if not result:
+    key = _cache_key("work", email)
+    with cache_access():
+        result = db.get_ai_analysis_cache(key)
+    cached = result is not None
+    if not cached:
+        result = client.chat_json(prompts.ANALYZE_SYSTEM, prompts.analyze_user(_redacted(email)))
+    if not isinstance(result, dict) or not result:
         return None
+    # Validate old cache entries as well as live results. One malformed
+    # optional field must not roll back priority, alerts and the whole queue.
     todos = []
-    for t in (result.get("todos") or [])[:8]:
-        if isinstance(t, dict) and t.get("title"):
-            todos.append({"title": str(t["title"])[:100],
-                          "deadline": t.get("deadline") or None})
-    summary = str(result.get("summary") or "")[:200]
+    items = result.get("todos")
+    if isinstance(items, list):
+        for item in items[:8]:
+            if isinstance(item, dict) and (title := _work_text(item.get("title"), 100)):
+                todos.append({"title": title, "deadline": _work_deadline(item.get("deadline"))})
+    summary = _work_text(result.get("summary"), 200)
     if parser.looks_corrupted(summary):
-        summary = str(email.get("snippet") or "")[:200]
-    return {
-        "category": str(result.get("category") or "其他")[:20],
-        "priority": str(result.get("priority") or "中")[:4],
+        summary = _work_text(email.get("snippet"), 200)
+    validated = {
+        "category": _work_text(result.get("category"), 20, "其他"),
+        "priority": _work_text(result.get("priority"), 4, "中"),
         "summary": summary,
         "todos": todos,
     }
+    if not cached:
+        with cache_access():
+            db.save_ai_analysis_cache(key, "work", config.LLM_MODEL, validated)
+    return validated
 
 
 def _local_digest(items: list[dict]) -> str:

@@ -1,8 +1,11 @@
 """Account-local reminders for successfully sent mail; never sends a follow-up email."""
 
 import html
+import json
+import logging
 import re
 import time
+from contextlib import nullcontext
 from datetime import datetime, timedelta
 from . import db, config
 from .productivity import local_time
@@ -35,25 +38,45 @@ def initialize(c):
     )
 
 
-def register(sent_id, days=0, at=""):
+def register(sent_id, days=0, at="", *, connection=None):
     if not days and not at:
         return
-    row = db.get_sent_message(sent_id)
-    if not row or row.get("status") != "sent" or not row.get("message_id"):
-        raise ValueError("仅成功发送且带邮件标识的记录可安排跟进")
-    sent_at = datetime.fromisoformat(row["sent_at"])
-    when = (
-        local_time(at)
-        if at
-        else (sent_at + timedelta(days=days)).isoformat(timespec="seconds")
-    )
-    if datetime.fromisoformat(when) <= sent_at:
-        raise ValueError('跟进时间已早于实际发送时间，请重新安排跟进')
-    with db.conn() as c:
+    with (nullcontext(connection) if connection is not None else db.conn()) as c:
+        row = c.execute("SELECT status,message_id,sent_at FROM sent_messages WHERE id=?", (sent_id,)).fetchone()
+        if not row or row["status"] != "sent" or not row["message_id"]:
+            raise ValueError("仅成功发送且带邮件标识的记录可安排跟进")
+        sent_at = datetime.fromisoformat(row["sent_at"])
+        when = (
+            local_time(at)
+            if at
+            else (sent_at + timedelta(days=days)).isoformat(timespec="seconds")
+        )
+        if datetime.fromisoformat(when) <= sent_at:
+            raise ValueError('跟进时间已早于实际发送时间，请重新安排跟进')
         c.execute(
             "INSERT OR IGNORE INTO sent_followups(sent_id,at,created_at) VALUES(?,?,?)",
             (sent_id, when, datetime.now().isoformat()),
         )
+
+
+def register_for_receipt(c, sent_id, token, payload, receipt):
+    """Persist either the requested reminder or a warning in the acceptance transaction."""
+    days, at = payload.get('followup_days', 0), payload.get('followup_at', '')
+    if not days and not at:
+        return
+    c.execute('SAVEPOINT send_followup')
+    try:
+        register(sent_id, days, at, connection=c)
+    except Exception:
+        c.execute('ROLLBACK TO send_followup')
+        logging.getLogger(__name__).exception('邮件已发送，但跟进安排暂未保存')
+        warning = '跟进安排未保存，请在待办中手动安排提醒'
+        receipt['warning'] = (receipt.get('warning', '') + '；' + warning).strip('；')
+        c.execute('UPDATE outbox SET result=?,warning_acknowledged=0 WHERE token=?',
+                  (json.dumps(receipt, ensure_ascii=False), token))
+        c.execute('UPDATE sent_messages SET error=? WHERE id=?', (receipt['warning'], sent_id))
+    finally:
+        c.execute('RELEASE send_followup')
 
 
 def refresh():

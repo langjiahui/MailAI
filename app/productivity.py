@@ -414,7 +414,12 @@ def search(criteria, *, offset=0, limit=50, mailbox_rows=False):
                         attachments = json.loads(item.pop('search_attachments') or '[]')
                     except (ValueError, TypeError):
                         attachments = []
-                    item['attachments'] = [{k:v for k,v in entry.items() if k != 'data_base64'} for entry in attachments if isinstance(entry,dict)] if isinstance(attachments,list) else []
+                    # Search summaries expose display metadata only. Draft
+                    # references belong exclusively to the editable revision.
+                    item['attachments'] = [
+                        {key: value for key, value in entry.items() if key not in ('data_base64', 'draft_file_ref')}
+                        for entry in attachments if isinstance(entry, dict)
+                    ] if isinstance(attachments, list) else []
                     if kind == 'email':
                         item.update(id=-item['id'], remote_email_id=item['id'], _remote=True)
                         try:

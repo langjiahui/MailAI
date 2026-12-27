@@ -1,6 +1,8 @@
 """Bounded local mailbox queries; no original files, IMAP or model calls."""
 import base64
+from collections import OrderedDict
 from contextlib import ExitStack
+from threading import Lock
 import hashlib
 import json
 import logging
@@ -218,8 +220,44 @@ def _connections(stack,q):
     return result
 
 
-def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled=None):
+# Keep hashes only. A miss (including a server restart) simply returns full
+# rows. Scope every page to its filter and mailbox, even for identical mail.
+_page_hashes = OrderedDict()
+_hash_lock = Lock()
+
+
+def _compact_window(items, page_size, bases, scope):
+    known = {}
+    with _hash_lock:
+        for offset, token in enumerate(bases):
+            for i, digest in enumerate(_page_hashes.get((scope, token), ())):
+                known[digest] = offset * page_size + i
+    tokens = []
+    for start in range(0, max(1, len(items)), page_size):
+        hashes = []
+        for index in range(start, min(start + page_size, len(items))):
+            encoded = json.dumps(items[index], ensure_ascii=False, separators=(',', ':')).encode()
+            digest = hashlib.blake2s(encoded, digest_size=16).digest()
+            hashes.append(digest)
+            if digest in known:
+                items[index] = known[digest]
+        token = hashlib.blake2s(b''.join(hashes), digest_size=16).hexdigest()
+        tokens.append(token)
+        with _hash_lock:
+            _page_hashes[scope, token] = hashes
+            _page_hashes.move_to_end((scope, token))
+            while len(_page_hashes) > 32:
+                _page_hashes.popitem(last=False)
+    return tokens
+
+
+def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled=None, window_pages=0, bases=''):
     q=validate(filters);limit=max(1,min(int(limit),200));started=time.monotonic()
+    page_size = limit
+    if window_pages:
+        if not 1 <= window_pages <= 5 or (window_pages > 1 and not refresh):
+            raise ValueError('Invalid refresh window')
+        limit *= window_pages
     fingerprint=hashlib.sha256(json.dumps(q,sort_keys=True,ensure_ascii=True).encode()).hexdigest()
     position=None
     if cursor:
@@ -326,9 +364,15 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
         if position and not refresh and set(position['stamps'])!=set(stamps):raise StalePage()
     items.sort(key=lambda row:(row['_sort_key'],row['id'],row['_owner']),reverse=not ascending)
     more=len(items)>limit;items=items[:limit];next_cursor=''
+    def cursor_after(row):
+        return base64.urlsafe_b64encode(json.dumps({'query':fingerprint,'stamps':stamps,'key':[row['_sort_key'],row['id'],row['_owner']]},separators=(',',':')).encode()).decode()
     if more:
-        row=items[-1]
-        next_cursor=base64.urlsafe_b64encode(json.dumps({'query':fingerprint,'stamps':stamps,'key':[row['_sort_key'],row['id'],row['_owner']]},separators=(',',':')).encode()).decode()
+        next_cursor=cursor_after(items[-1])
+    window = {}
+    if window_pages:
+        # All boundaries and facets come from the same read transaction per
+        # mailbox. Inserts cannot invalidate page two halfway through refresh.
+        window['boundaries'] = [cursor_after(items[i-1]) for i in range(page_size, len(items), page_size)] + [next_cursor]
     for row in items:
         for field in ('_sort_key','_owner','_rank','_score','list_date'):
             row.pop(field,None)
@@ -345,13 +389,16 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
         if isinstance(row.get('attachments'),list):
             row['attachments']=[{key:value for key,value in attachment.items() if key in {'name','filename','size','content_type','content_id','disposition'}}
                                 for attachment in row['attachments'] if isinstance(attachment,dict)]
+    if window_pages:
+        scope = fingerprint, tuple(stamps), page_size
+        window['snapshots'] = _compact_window(items, page_size, bases.split(',')[:5], scope)
     elapsed=time.monotonic()-started
     if elapsed>=1:log.warning('Slow mailbox metadata query: rows=%d total=%d seconds=%.2f',len(items),total,elapsed)
     # Background repair is independent of the current response and account data.
     if not q['unified']:
         from .mail_identities import schedule
         schedule()
-    return {'items':items,'total':total,'facets':facets,'counts':counts,'domains':sorted(domains),'next':next_cursor,'revision':stamps}
+    return {'items':items,'total':total,'facets':facets,'counts':counts,'domains':sorted(domains),'next':next_cursor,'revision':stamps,**window}
 
 
 class StalePage(ValueError):

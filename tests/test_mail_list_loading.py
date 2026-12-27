@@ -299,7 +299,33 @@ def test_failed_and_late_sent_deletions():
         assert {row['id'] for row in mail_list.page({'status':'trash'})['items']} == {copy}
 
 
+def test_refresh_window():
+    with fixture():
+        seed(1002)
+        filters = {'status':'inbox'}
+        current = mail_list.page(filters, refresh=True, window_pages=5)
+        assert len(current['items']) == 1000 and len(current['boundaries']) == 5
+        assert current['boundaries'][0] == mail_list.page(filters)['next']
+        tokens = ','.join(current['snapshots'])
+        seed(1,1002)
+        delta = mail_list.page(filters, refresh=True, window_pages=5, bases=tokens)
+        assert delta['items'][0]['subject'] == 'Message 001002'
+        assert delta['items'][1:] == list(range(999))
+        assert delta['total'] == 1003
+        following = mail_list.page(filters, cursor=delta['next'])
+        assert len(following['items']) == 3
+        assert not set(row['id'] for row in following['items']) & {row['id'] for row in current['items'][:-1]}
+        with db.conn() as c:
+            c.execute("UPDATE emails SET subject='Changed' WHERE uid=1002")
+        edited = mail_list.page(filters, refresh=True, window_pages=5, bases=tokens)
+        assert edited['items'][1]['subject'] == 'Changed'
+        mail_list._page_hashes.clear()
+        recovered = mail_list.page(filters, refresh=True, window_pages=5, bases=tokens)
+        assert all(isinstance(row,dict) for row in recovered['items'])
+
+
 if __name__=='__main__':
+    test_refresh_window()
     test_mailbox_facet_counts()
     test_large_mailbox();test_complete_pagination_and_conversations();test_legacy_identity_recovery();test_special_and_unified()
     test_failed_and_late_sent_deletions()

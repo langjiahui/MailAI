@@ -527,6 +527,7 @@
     dialog.setAttribute('aria-labelledby', 'pet-journal-title');
     dialog.innerHTML = `<header class="pet-journal-head"><div><h2 id="pet-journal-title"></h2><span class="pet-space-subtitle"></span></div><div class="pet-header-wallet pet-shop-wallet"></div><button type="button" class="modern-close" data-pet-close data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="pet-journal-body"></div><footer class="pet-journal-footer"><span data-pet-message role="status" aria-live="polite"></span><button type="button" class="pet-outfit-undo" data-pet-undo-outfit hidden></button><button type="button" data-pet-appearance-back hidden></button></footer>`;
     document.body.append(dialog);
+    updateLetterheadSky(true);
     // Defer replacing the shelf until the resize notification has settled.
     // Keep the selected item in view when a change of zoom alters the page size.
     let shelfFrame=0;
@@ -2271,22 +2272,27 @@
   }
 
   let lastSkyMinute;
-  function updateLetterheadSky() {
+  function updateLetterheadSky(force = false) {
     const local = new Date();
     const instantMinute = Math.floor(local.getTime() / 60000);
-    if (instantMinute === lastSkyMinute) return;
+    if (instantMinute === lastSkyMinute && !force) return;
     lastSkyMinute = instantMinute;
     const minute = local.getHours() * 60 + local.getMinutes();
     const night = minute < 360 || minute >= 1080;
     const progress = Math.max(0, Math.min(1, (minute - 360) / 720));
     const height = Math.sin(progress * Math.PI);
     const daylight = Math.min(1, progress * 24, (1 - progress) * 24);
-    const root = document.documentElement;
-    root.dataset.letterheadSky = night ? 'moon' : 'sun';
-    root.style.setProperty('--letterhead-sun-x', `${(13 + progress * 80).toFixed(2)}%`);
-    root.style.setProperty('--letterhead-sun-y', `${(14 - height * 9.5).toFixed(2)}px`);
-    root.style.setProperty('--letterhead-sun-opacity', daylight.toFixed(3));
-    if (night) root.style.setProperty('--letterhead-moon-mask', letterheadMoonMask(local.getTime()));
+    // Root-level inherited variables force WebKit to restyle every mail row
+    // on a minute change. Only the reader and the decor preview use this sky.
+    const moon = night && letterheadMoonMask(local.getTime());
+    for (const host of [document.getElementById('reading-pane'), dialog]) {
+      if (!host) continue;
+      host.dataset.letterheadSky = night ? 'moon' : 'sun';
+      host.style.setProperty('--letterhead-sun-x', `${(13 + progress * 80).toFixed(2)}%`);
+      host.style.setProperty('--letterhead-sun-y', `${(14 - height * 9.5).toFixed(2)}px`);
+      host.style.setProperty('--letterhead-sun-opacity', daylight.toFixed(3));
+      if (night) host.style.setProperty('--letterhead-moon-mask', moon);
+    }
   }
 
   async function tick() {

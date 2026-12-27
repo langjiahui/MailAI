@@ -80,6 +80,8 @@ def restore_local_sent_trash(record_id, deleted_at):
             for row in copies:
                 _cancel_pending_trash(row['id'], connection=connection)
         connection.execute('UPDATE sent_messages SET local_deleted_at=NULL WHERE id=?', (record_id,))
+        # Resume the matching accepted copy only. Undo must never requeue SMTP.
+        connection.execute('UPDATE sent_archive_jobs SET due_at=0 WHERE record_id=?', (record_id,))
         return True
 
 

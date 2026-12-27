@@ -6,7 +6,7 @@ const {chromium,webkit}=require('playwright');
  try{
   const page=await browser.newPage({viewport:{width:1360,height:950},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  let failed=false,available=false,hold=null,installable=false,macApp=false;
+  let failed=false,available=false,hold=null,installable=false,macApp=false,device='macos-arm64',aborted=0;
   let task={status:'idle',phase:'idle',running:false},downloads=0,installs=0,statusCalls=0;
   const ready=()=>({status:'completed',phase:'ready',running:false,action:'download',version:'2.8.19',total:100,downloaded:100,percent:100,release:{current_version:'2.8.18',latest_version:'2.8.19',device:'macos-arm64',supported:true,available:true,installable:true,notes:'Isolated update fixture. No actual installation.\n'.repeat(35),unsigned_warning:macApp?'':'当前版本未配置代码签名，安装时系统可能显示安全警告。',...(macApp?{install_method:'mac-app'}:{})}});
   await page.route('**/api/system/update/install/status',route=>{statusCalls++;return route.fulfill({json:task});});
@@ -21,9 +21,10 @@ const {chromium,webkit}=require('playwright');
   });
   await page.route(/\/api\/system\/update(?:\?.*)?$/,async route=>{
    if(hold){const wait=hold;hold=null;await wait;return route.fulfill({status:502,json:{detail:'stale check failed'}});}
+   if(failed==='network'){aborted++;return route.abort('failed');}
    if(failed)return route.fulfill({status:502,json:{detail:failed==='sources'?'检查更新失败：无法连接更新服务。国内源：安全证书验证失败，请检查系统日期及公司受信任证书；GitHub：HTTP 403':'连接更新服务中断，请重试或点击“查看发布页”手动下载'}});
    return route.fulfill({json:{current_version:'2.8.18',latest_version:available?'2.8.19':'2.8.18',
-    device:'macos-arm64',supported:true,available,installable,notes:'Isolated update fixture. No actual installation.\n'.repeat(35),unsigned_warning:'当前版本未配置代码签名，安装时系统可能显示安全警告。',
+    device,supported:true,available,installable,notes:'Isolated update fixture. No actual installation.\n'.repeat(35),unsigned_warning:'当前版本未配置代码签名，安装时系统可能显示安全警告。',
     release_url:'https://github.com/langjiahui/MailAI/releases/tag/v2.8.19',...(macApp?{install_method:'mac-app',unsigned_warning:''}:{})}});
   });
   await page.route('**/api/ui-preferences.js',route=>route.fulfill({contentType:'text/javascript',body:''}));
@@ -34,6 +35,29 @@ const {chromium,webkit}=require('playwright');
   const status=page.locator('#app-update-status'),button=page.locator('#btn-check-update');
   await page.waitForFunction(()=>document.getElementById('app-update-status').dataset.updateState==='latest');
   await page.evaluate(()=>setI18nLanguage('zh-CN'));
+  // Automatic discovery must leave the user's search alone, including on a transport failure.
+  await page.locator('#btn-close-system').click();
+  await page.locator('#global-search').focus();
+  const quietCheck=()=>page.evaluate(async()=>{
+   const notice=window.toast,recovery=window.mailaiConnectionFailed,events=[];
+   window.toast=(...args)=>{events.push('toast');return notice(...args);};
+   window.mailaiConnectionFailed=(...args)=>{events.push('recovery');return recovery(...args);};
+   try{
+    const result=await checkForAppUpdate(false);
+    return [result?.available??null,document.activeElement.id,document.getElementById('update-dialog').open,events];
+   }finally{window.toast=notice;window.mailaiConnectionFailed=recovery;}
+  });
+  failed='network';
+  assert.deepEqual(await quietCheck(),[null,'global-search',false,[]]);
+  assert.equal(aborted,1);
+  failed=false;available=true;installable=true;device='windows-x64';
+  assert.deepEqual(await quietCheck(),[true,'global-search',false,[]]);
+  assert.equal(downloads,0);assert.equal(installs,0);
+  assert(await page.locator('#btn-preferences .app-update-indicator').isVisible());
+  available=false;installable=false;
+  assert.deepEqual(await quietCheck(),[false,'global-search',false,[]]);
+  assert.equal(await page.locator('.app-update-indicator:not(.hidden)').count(),0);
+  device='macos-arm64';await page.evaluate(()=>showSystemView('about'));
   failed=true;await button.click();
   await page.waitForFunction(()=>document.getElementById('app-update-status').dataset.updateState==='error');
   assert.match(await status.innerText(),/检查未完成/);assert(!await button.isDisabled());
@@ -62,6 +86,7 @@ const {chromium,webkit}=require('playwright');
   // Defer before download: a quiet interval suppresses automatic prompts, not the manual entry.
   await page.evaluate(()=>checkForAppUpdate(false));
   assert(!await page.locator('#update-dialog').isVisible());
+  assert.equal(await page.locator('.app-update-indicator:not(.hidden)').count(),0);
   assert.equal(await page.locator('#btn-continue-update').innerText(),'Continue update');
   installable=true;await button.click();
   const install=page.locator('#btn-install-update'),later=page.locator('#btn-defer-update'),chip=page.locator('#companion-update');
@@ -213,6 +238,6 @@ const {chromium,webkit}=require('playwright');
   await page.locator('#update-whats-new .update-whats-new-dismiss').click();
   assert.equal(await page.locator('#update-whats-new').count(),0);
   assert(statusCalls>0);assert.deepEqual(errors,[]);
-  console.log('PASS bilingual checks, defer/continue via pet, uninterrupted mail, preserved progress, explicit install, canceled Installer retry, spanned multi-version changelog and responsive static/motion states');
+  console.log('PASS quiet automatic discovery, network failure and focus protection, bilingual checks, defer/continue via pet, uninterrupted mail, preserved progress, explicit install, canceled Installer retry, spanned multi-version changelog and responsive static/motion states');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1});

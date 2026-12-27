@@ -374,6 +374,13 @@ const {chromium,webkit} = require('playwright');
     const noonSun = await showSunAt(12);
     const eveningSun = await showSunAt(17);
     const nightSun = await showSunAt(21);
+    assert(await page.evaluate(() => {
+      const sky = node => getComputedStyle(node).getPropertyValue('--letterhead-sun-x');
+      const reader = sky(document.getElementById('reading-pane'));
+      const preview = document.getElementById('companion-growth-dialog');
+      return reader && !sky(document.getElementById('email-list')) &&
+        (!preview || sky(preview) === reader);
+    }), 'Moving the sun must not invalidate inherited styles across the mail list');
     assert(morningSun[0] < noonSun[0] && noonSun[0] < eveningSun[0], 'The sun travels east to west');
     assert(noonSun[1] < morningSun[1] && noonSun[1] < eveningSun[1], 'It is highest at noon');
     assert(morningSun[2] > 0 && noonSun[2] > 0 && eveningSun[2] > 0);

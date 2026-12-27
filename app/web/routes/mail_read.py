@@ -36,12 +36,14 @@ def api_mailbox_diagnostic(payload: MailboxDiagnostic):
 
 
 @router.get('/api/mailbox/list')
-async def api_mailbox_list(request: Request, filters: str = Query(default='{}', max_length=6000), cursor: str = Query(default='', max_length=16000), limit: int = Query(default=200, ge=1, le=200), refresh: bool = False, around_id: int = 0):
+async def api_mailbox_list(request: Request, filters: str = Query(default='{}', max_length=6000), cursor: str = Query(default='', max_length=16000), limit: int = Query(default=200, ge=1, le=200), refresh: bool = False, around_id: int = 0,
+                           window_pages: int = Query(default=0, ge=0, le=5), bases: str = Query(default='', max_length=164)):
     import json
     from ...mail_list import page, StalePage
     try:
         query = json.loads(filters)
-        options = dict(cursor=cursor, limit=limit, refresh=refresh, around_id=around_id)
+        options = dict(cursor=cursor, limit=limit, refresh=refresh, around_id=around_id,
+                       window_pages=window_pages, bases=bases)
         if not isinstance(query, dict) or not query.get('assistant_query'):
             return await run_in_threadpool(page, query, **options)
         cancelled = Event()

@@ -14,13 +14,15 @@ def process_due(limit: int = 200) -> dict:
         return {'processed': 0, 'failed': 0}
 
     groups = defaultdict(list)
+    obsolete = []
     processed = failed = 0
     for row in rows:
         if row.get('uid') is None or row.get('remote_missing'):
-            db.finish_seen_sync(row['email_id'], row['generation'])
+            obsolete.append((row['email_id'], row['generation']))
             continue
         groups[(row['folder'], bool(row['desired_value']))].append(row)
 
+    db.finish_seen_sync_batch(obsolete)
     if not groups:
         return {'processed': 0, 'failed': 0}
     active = [row for group in groups.values() for row in group]
@@ -29,9 +31,8 @@ def process_due(limit: int = 200) -> dict:
             for (folder, value), group in groups.items():
                 try:
                     mail.set_seen_many([int(row['uid']) for row in group], folder, value)
-                    for row in group:
-                        db.finish_seen_sync(row['email_id'], row['generation'])
-                        processed += 1
+                    db.finish_seen_sync_batch([(row['email_id'], row['generation']) for row in group])
+                    processed += len(group)
                 except Exception as exc:
                     db.retry_seen_sync(
                         [(row['email_id'], row['generation']) for row in group], str(exc)

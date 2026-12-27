@@ -11,6 +11,7 @@ energy-ui.js
 mailai-state.js
 reply-guard.js
 app.js
+energy-updates.js
 compose-draft.js
 assistant-actions.js
 assistant-plans.js
@@ -22,6 +23,7 @@ assistant-desk.js
 assistant-sheet.js
 mail-output.js
 mailbox-store.js
+special-mail-reading.js
 reading-start.js
 conversation-progress.js
 mail-library.js

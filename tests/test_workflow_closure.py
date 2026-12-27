@@ -203,15 +203,15 @@ def reminder_times():
     # Late execution saves a durable warning, rather than an immediate reminder.
     queued=dict(data('delayed follow-up'),followup_at=at)
     outbox.enqueue('late-execution',queued,delay=0)
-    original_finish=db.finish_sent_message
-    def late_finish(record_id,**options):
-        original_finish(record_id,**options)
-        with db.conn() as connection:
-            connection.execute('UPDATE sent_messages SET sent_at=? WHERE id=?',((now+timedelta(days=3)).isoformat(),record_id))
-    with patch.object(smtp_client,'send',side_effect=receipt),patch.object(db,'finish_sent_message',side_effect=late_finish):
+    # The receipt and follow-up now commit together. Advance the clock at
+    # acceptance so the delayed timestamp is visible inside that transaction.
+    with patch.object(smtp_client,'send',side_effect=receipt),patch('app.db.drafts.datetime') as clock:
+        clock.now.return_value=now+timedelta(days=3)
         outbox.process(lambda payload:compose.api_send_mail(SendMailRequest(**payload)))
     late=outbox.item('late-execution')
     assert late['status']=='sent' and late['needs_attention'] and late['warning']
+    assert db.get_sent_message(late['sent_record_id'])['sent_at'] > at
+    assert '跟进安排未保存' in late['warning']
     assert not any(row['sent_id']==late['sent_record_id'] for row in sent_followups.items())
     print('PASS reschedule rollback, delayed-send reminder bounds and 98 next-week combinations')
 

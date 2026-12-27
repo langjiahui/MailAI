@@ -212,6 +212,10 @@ async function verifyDismissal(page) {
   await p.evaluate(language=>setI18nLanguage(language),language);
   for(const[width,height,scale]of widths) {
    await p.setViewportSize({width,height});await p.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale)},scale);
+   // A viewport change can precede WebKit's MediaQueryList change event.
+   // Measure after the real toolbar has moved its controls across the breakpoint.
+   await p.waitForFunction(() => document.getElementById('mobile-more-panel')
+     .contains(document.getElementById('btn-preferences')) === matchMedia('(max-width:760px)').matches);
    const geometry=await p.evaluate(()=>{
     const header=document.querySelector('.topbar').getBoundingClientRect();
     const commands=['btn-compose','btn-contacts','btn-attachments','btn-todos','btn-security-menu','btn-task-center','btn-poll','btn-digest','btn-preferences','btn-mobile-nav'];

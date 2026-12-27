@@ -98,6 +98,13 @@ def main():
             for table in ('assistant_mail_context', 'assistant_document_refs', 'assistant_search_runs', 'assistant_messages', 'assistant_images'):
                 assert c.execute(f'SELECT count(*) FROM {table}').fetchone()[0] == 0, table
 
+        ids = [db.upsert_email({'uid':n, 'folder':'INBOX', 'status':'inbox'}) for n in range(100, 300)]
+        db.queue_seen_sync(ids, True)
+        with patch.object(seen_sync, 'MailClient', FakeMail), patch('app.energy_scheduler.database_changed') as changed:
+            assert seen_sync.process_due() == {'processed':200,'failed':0}
+            changed.assert_called_once()
+        assert not db.due_seen_sync_jobs()
+
     print('Async seen sync: optimistic local state, coalescing, race safety and retry passed')
 
 

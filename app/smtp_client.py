@@ -278,12 +278,28 @@ def _archive_sent(raw: bytes) -> str:
             client.create_folder(target)
         else:
             target = existing
+            # APPEND may have succeeded before its reply was lost. A provider
+            # may also have filed the SMTP copy already. Look only in Sent.
+            from email.parser import BytesHeaderParser
+            # A long recipient list or folded subject can precede Message-ID.
+            # Stop at the MIME header boundary, without copying the body.
+            boundary = re.search(br"\r?\n\r?\n", raw)
+            headers = raw[:boundary.start()] if boundary else raw
+            message_id = BytesHeaderParser().parsebytes(headers).get("Message-ID")
+            if message_id:
+                client.select_folder(target, readonly=True)
+                if client.search(["HEADER", "Message-ID", message_id.strip()]):
+                    return target.decode(errors="replace") if isinstance(target, bytes) else str(target)
         client.append(target, raw, ["\\Seen"])
         return target.decode(errors="replace") if isinstance(target, bytes) else str(target)
 
 
 def send(data: dict) -> dict:
     msg, recipients = build_message(data)
+    on_accepted = data.get('_on_smtp_accepted')
+    # Serialize before contacting SMTP. A local MIME error then has a definite
+    # outcome, and an accepted envelope can be committed before QUIT or IMAP.
+    raw = msg.as_bytes()
     user, password = _credentials()
     ctx = _ssl_context()
     if config.SMTP_SSL:
@@ -301,6 +317,19 @@ def send(data: dict) -> dict:
         smtp_login(client, user, password)
         refused = client.send_message(msg, from_addr=user, to_addrs=recipients)
         accepted = True
+        if refused:
+            warnings.append("部分收件人被拒绝：" + ", ".join(refused) + "。其他收件人已被服务器接受，请勿向全部收件人重复发送。")
+        result = {"message_id": str(msg["Message-ID"]), "recipients": len(recipients) - len(refused),
+                  "refused_recipients": list(refused), "sent_folder": "", "warning": " ".join(warnings)}
+        if on_accepted:
+            try:
+                on_accepted(result, raw if config.IMAP_HOST or config.SMTP_SENT_IMAP_HOST else None)
+                # The acceptance transaction can add a local follow-up warning.
+                warnings = [result['warning']] if result.get('warning') else []
+            except Exception:
+                # The caller retries only its local commit, never SMTP.
+                import logging
+                logging.getLogger(__name__).exception("发送服务器已接受，稍后重新保存本地发送记录")
     finally:
         try:
             client.quit()
@@ -311,14 +340,10 @@ def send(data: dict) -> dict:
                 pass
             if accepted:
                 warnings.append("邮件已被发送服务器接受，关闭连接时出现异常；无需重复发送。")
-    raw = msg.as_bytes()
-    if refused:
-        warnings.append("部分收件人被拒绝：" + ", ".join(refused) + "。其他收件人已被服务器接受，请勿向全部收件人重复发送。")
-    sent_folder = ""
-    try:
-        sent_folder = _archive_sent(raw)
-    except Exception:
-        warnings.append("邮件已被发送服务器接受，但服务器已发送归档失败；请勿重复发送。")
-    return {"message_id": msg["Message-ID"], "recipients": len(recipients) - len(refused),
-            "refused_recipients": list(refused), "sent_folder": sent_folder,
-            "warning": " ".join(warnings)}
+    if not on_accepted:
+        try:
+            result["sent_folder"] = _archive_sent(raw)
+        except Exception:
+            warnings.append("邮件已被发送服务器接受，但服务器已发送归档失败；请勿重复发送。")
+    result["warning"] = " ".join(warnings)
+    return result

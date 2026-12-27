@@ -49,9 +49,12 @@ const {chromium, webkit} = require('playwright');
     // A direct detail lookup can open a message outside the current list window.
     await page.route('**/api/mailbox/list?**', async route => {
       if (route.request().headers()['x-mailai-account'] !== targetAccount) return route.continue();
-      const response = await route.fetch();
+      const url = new URL(route.request().url());
+      url.searchParams.delete('bases');
+      const response = await route.fetch({url:url.href});
       const json = await response.json();
       json.items = json.items.filter(row => row.id !== emailId);
+      delete json.snapshots;
       await route.fulfill({response, json});
     });
     await page.evaluate(accountId => window.mailaiMailboxStore.invalidate(accountId), targetAccount);
@@ -75,6 +78,10 @@ const {chromium, webkit} = require('playwright');
       assert.equal(await page.evaluate(({targetAccount, emailId}) =>
         window.mailaiOpenMailNotification({accountId:targetAccount, emailId}), {targetAccount, emailId}), true);
       assert.equal(await page.evaluate(() => activeMailAccount().id), targetAccount);
+      // A workflow result can repaint the current list at any point. An
+      // explicitly opened notification may have no row in that list.
+      await page.evaluate(() => window.mailaiMailboxStore.rendered());
+      assert.equal(await page.evaluate(() => selectedEmailDetail?.id), emailId);
       assert.equal(await page.evaluate(() => selectedEmailDetail.is_read), 1);
       assert.equal(await page.locator(`#email-list .email-item[data-id="${emailId}"]`).count(), 0);
       assert.equal(await badgeCount(targetAccount), before - 1, 'Direct lookup updates the inbox badge');

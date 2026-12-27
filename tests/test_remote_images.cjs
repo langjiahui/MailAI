@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../app/web/static/app.js'), 'utf8');
+const source = ['app.js', 'special-mail-reading.js']
+  .map(file => fs.readFileSync(path.join(__dirname, '../app/web/static', file), 'utf8')).join('\n');
 const protectSource = source.slice(source.indexOf('function protectRichEmailLinks('), source.indexOf('\nasync function openExternalLink'));
 const context = vm.createContext(i18nContext({}));
 context.window = context;

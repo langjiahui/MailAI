@@ -36,10 +36,45 @@ const advance=async(ms)=>{const target=now+ms;while(true){const next=[...timers.
  window.mailaiEnergy.nativeVisibility(3,true);assert.equal(visibleSignal,true);await Promise.resolve();assert(timers.size<=1);
  assert.equal(motionPaused(),false);
  window.mailaiEnergy.nativeVisibility(2,false);await Promise.resolve();assert(window.mailaiEnergy.active(),'A delayed hide callback cannot disable a restored window');
+ // Exercise the real update job with the same fake clock and foreground
+ // scheduler as the mailbox. Repeated events must not create extra polls.
+ const hour=3600000,quarter=hour/4;
+ let checks=0,result={available:false};
+ context.navigator={onLine:true};
+ context.appUpdateLastCheck=null;
+ context.checkForAppUpdate=manual=>{assert.equal(manual,false);checks++;return result;};
+ vm.runInContext(fs.readFileSync('app/web/static/energy-updates.js','utf8'),context);
+ assert.equal(timers.size,1,'Update discovery shares the existing timer');
+ await advance(1799);assert.equal(checks,0);
+ await advance(1);assert.equal(checks,1);
+ for(let i=0;i<5;i++){windowEvents.online();windowEvents.focus();windowEvents.pageshow();}
+ await advance(hour-1);assert.equal(checks,1);
+ await advance(1);assert.equal(checks,2);
+ window.mailaiEnergy.nativeVisibility(4,false);
+ await advance(6*hour);assert.equal(checks,2);
+ window.mailaiEnergy.nativeVisibility(5,true);windowEvents.focus();
+ await advance(100);assert.equal(checks,3,'Only one catch-up after six missed hours');
+ context.navigator.onLine=false;
+ await advance(2*hour);assert.equal(checks,3);
+ context.navigator.onLine=true;
+ result=null;
+ windowEvents.online();windowEvents.online();windowEvents.pageshow();
+ await advance(100);assert.equal(checks,4,'Reconnect triggers only the overdue check');
+ await advance(quarter-1);assert.equal(checks,4);
+ await advance(1);assert.equal(checks,5,'One quiet retry after 15 minutes');
+ await advance(hour-1);assert.equal(checks,5,'Persistent failure returns to hourly checks');
+ result={available:false};
+ await advance(1);assert.equal(checks,6);
+ const dailyStart=checks;
+ await advance(24*hour);
+ assert.equal(checks-dailyStart,24,'An active day adds exactly one check per hour');
+ context.appUpdateLastCheck={development:true};
+ await advance(hour);assert.equal(checks,dailyStart+24,'Source runs do not keep polling for a desktop release');
+ assert.equal(timers.size,1);
  const workspace=fs.readFileSync('app/web/static/workspace.js','utf8');
  const slice=workspace.slice(workspace.indexOf('async function refreshTaskCenter('),workspace.indexOf('function updateFilterChips('));
  let requests=0;
  const blocked=vm.createContext(i18nContext({document:{getElementById:()=>({classList:{contains:()=>true}})},api:()=>requests++}));
  vm.runInContext(slice,blocked);await blocked.refreshTaskCenter();assert.equal(requests,0);
- console.log('PASS energy UI: one timer, closed panels, focus/visibility pause, deferred updates and resume');
+ console.log('PASS energy UI: one timer, closed panels, focus/visibility pause, hourly updates, wake, reconnect and bounded retry');
 })().catch(e=>{console.error(e);process.exitCode=1;});

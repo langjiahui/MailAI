@@ -45,6 +45,10 @@ def main():
         try: db.save_contact_group('项目组')
         except ValueError: pass
         else: raise AssertionError('duplicate group accepted')
+        with db.conn() as c:
+            c.execute("UPDATE emails SET arrival_kind='new',notification_sent=0,notification_claim='priority' WHERE uid IN (1,2)")
+            c.execute("UPDATE emails SET arrival_kind='new',notification_sent=0,notification_retry_at=1 WHERE uid=3")
+            c.execute("INSERT INTO mail_enrichment_jobs(email_id,analyze,summarize,fresh) SELECT id,1,1,1 FROM emails WHERE uid IN (1,2,3)")
         backup = system_settings.create_backup(True)
         with db.conn() as c:
             c.execute("UPDATE emails SET subject='Current',is_favorite=0")
@@ -77,11 +81,18 @@ def main():
         assert Path(restored['raw_path']).read_text()=='original attachment 3'
         assert Path(db.get_email(2)['raw_path']).read_text()=='original attachment 2'
         assert db.get_email(2)['is_favorite']==1
+        with db.conn() as c:
+            assert [r[0] for r in c.execute("SELECT email_id FROM mail_enrichment_jobs")] == [1]
+            assert c.execute("SELECT notification_claim FROM emails WHERE uid=1").fetchone()[0] == 'priority'
+            assert c.execute("SELECT count(*) FROM emails WHERE uid IN (2,3) AND notification_sent=1 AND notification_retry_at=0 AND notification_claim=''").fetchone()[0] == 2
         assert any(g['name']=='新增组' for g in db.list_contact_groups())
         with db.conn() as c: assert c.execute("SELECT status FROM outbox WHERE token='preserve'").fetchone()[0]=='queued'
         system_settings.restore_backup(backup['filename'],start_date='2026-09-01',end_date='2026-09-02')
         assert len(db.list_emails(days=9999))==4, 'repeat recovery duplicated mail'
         system_settings.restore_backup(backup['filename'])
+        with db.conn() as c:
+            assert not c.execute("SELECT 1 FROM mail_enrichment_jobs").fetchone()
+            assert not c.execute("SELECT 1 FROM emails WHERE notification_sent=0 OR notification_retry_at<>0 OR notification_claim<>''").fetchone()
         assert db.get_email(1)['subject']=='Original 1'
         assert not any(g['name']=='新增组' for g in db.list_contact_groups())
         db.delete_contact_group('项目组')
