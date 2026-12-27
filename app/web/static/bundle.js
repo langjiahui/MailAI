@@ -54400,7 +54400,7 @@ window.mailaiDrafts=(()=>{
   let busy = false, tickBusy = false, pending = null, clicks = 0, lastClick = 0;
   let outfitPending = null, shopReceipt = null, earnReturn = false, shopReturnScroll = 0;
   let lastInput = performance.now(), lastSample = performance.now(), reading = null;
-  let lastRefresh = 0, refreshAccount = '', purchaseIntent = null, feedback = null, renderKey = '';
+  let lastRefresh = 0, refreshRead = null, purchaseIntent = null, feedback = null, renderKey = '';
   let previewItem = 'sparkles', previewPlaying = true, previewOpen = false, previewStage = null, shopFilter = 'all', shopCategory = 'all', previewMode = 'combined', previewAdvanced = false;
   let collectionId = 'post', shopPage = 0, journeyStage = null, shelfSize = 6, previewOrigin = null;
   const decorSlots = ['frame','typeface','pointer'];
@@ -54771,15 +54771,33 @@ window.mailaiDrafts=(()=>{
   }
   async function refresh() {
     const id = owner();
-    if (!id || busy || refreshAccount === id) return;
-    decorDirty = false;
-    refreshAccount = id; lastRefresh = performance.now();
-    const rev = ++revision;
-    try { accept(await request('growth', {accountId:id}), id, rev); }
-    catch (error) { if (id === owner() && rev === revision && dialog?.open) message(mailaiSystemMessage(error.message), true); }
-    finally {
-      if (refreshAccount === id) refreshAccount = '';
-      if (decorDirty) void refresh();
+    if (!id || busy) return;
+    if (refreshRead?.id === id) {
+      // A newer request may reflect a change made after this read started.
+      // Coalesce the callers, but resolve them only after the fresh read.
+      decorDirty = true;
+      return refreshRead.done;
+    }
+    const read = refreshRead = {id};
+    read.done = readGrowth(read);
+    return read.done;
+  }
+  async function readGrowth(read) {
+    const {id} = read;
+    try {
+      do {
+        decorDirty = false;
+        lastRefresh = performance.now();
+        const rev = ++revision;
+        try {
+          const profile = await request('growth', {accountId:id});
+          if (!decorDirty) accept(profile, id, rev);
+        } catch (error) {
+          if (id === owner() && rev === revision && dialog?.open) message(mailaiSystemMessage(error.message), true);
+        }
+      } while (refreshRead === read && decorDirty && id === owner() && !busy);
+    } finally {
+      if (refreshRead === read) refreshRead = null;
     }
   }
   window.addEventListener('storage', event => {
@@ -55281,7 +55299,7 @@ window.mailaiDrafts=(()=>{
       try {
         const result = await request(path, {...post(payload), accountId:id});
         if (path === 'purchase') saveIntent(id,null);
-        if (receiptItem && decorSlots.includes(receiptItem.slot)) {
+        if (receiptItem && isWorkspaceItem(receiptItem)) {
           try { localStorage.setItem(decorChangeKey, crypto.randomUUID()); } catch (_) {}
         }
         const accepted = accept(result, id, rev);
@@ -56702,6 +56720,9 @@ window.mailaiDrafts=(()=>{
       if (foreground && now-lastRefresh >= 30000) void refresh();
       return;
     }
+    // Preserve this activity batch for the next tick instead of invalidating
+    // the in-flight profile read with a newer heartbeat revision.
+    if (refreshRead?.id === id) return;
     const batch = pending, rev = ++revision;
     tickBusy = true;
     try {

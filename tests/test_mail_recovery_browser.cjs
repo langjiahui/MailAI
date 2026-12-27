@@ -6,6 +6,19 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
  try {
   const page=await browser.newPage({viewport:{width:1440,height:980},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  const dnsError = '[Errno 8] nodename nor servname provided, or not known';
+  let sync={running:false,error:dnsError,issue_kind:'dns'};
+  // Startup also refreshes account summaries. Give every response the same
+  // synthetic failure as the recovery endpoint until the sync succeeds.
+  await page.route('**/api/system/config',async route=>{
+   const response=await route.fetch();
+   if(!response.ok() || !sync.error) return route.fulfill({response});
+   const data=await response.json();
+   Object.assign(data.accounts.find(row=>!row.active),{
+    sync_error:sync.error,sync_status:'failed',sync_issue_kind:sync.issue_kind || 'unknown',
+   });
+   await route.fulfill({response,json:data});
+  });
   await page.goto(process.env.MAILAI_FIXTURE_URL || 'http://127.0.0.1:18795/');
   await page.locator('#app-preloader').waitFor({state:'detached'});
   await page.waitForFunction(()=>Boolean(window.mailaiMailRecovery && _systemConfig?.accounts?.length));
@@ -13,7 +26,7 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   const accounts=await page.evaluate(()=>_systemConfig.accounts.map(row=>({id:row.id,user:row.user})));
   const active=await page.evaluate(()=>activeMailAccount().id),target=accounts.find(row=>row.id!==active);
   let items=[{folder:'INBOX',uid:80,size:53*1024**2,error:'邮件 80 超过 50 MB，已暂停自动下载'}];
-  let task={},sync={running:false,error:'邮箱连接中断，请稍后重试同步'};
+  let task={};
   const calls=[];
   await page.route('**/api/mail/sync-issues**',async route=>{
    const request=route.request(),pathname=new URL(request.url()).pathname;
@@ -24,13 +37,6 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
    await route.fulfill({contentType:'application/json',body:JSON.stringify(response)});
   });
   await page.route('**/api/poll',async route=>{calls.push({pathname:'/api/poll',account:route.request().headers()['x-mailai-account']});await route.fulfill({contentType:'application/json',body:'{"ok":true}'});});
-  const dnsError = '[Errno 8] nodename nor servname provided, or not known';
-  sync = {running:false,error:dnsError,issue_kind:'dns'};
-  await page.evaluate(({id,error})=>{
-    const account=_systemConfig.accounts.find(row=>row.id===id);
-    Object.assign(account,{sync_error:error,sync_status:'failed',sync_issue_kind:'dns'});
-    renderSidebarAccounts();
-  },{id:target.id,error:dnsError});
   const toolbarSync=page.locator('#btn-poll');
   assert.equal(await toolbarSync.getAttribute('aria-label'),'查看同步问题');
   await toolbarSync.click();
@@ -40,7 +46,7 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   assert(!calls.some(row=>row.pathname==='/api/poll'),'Toolbar warning opens details before retrying');
   await dialog.locator('[data-recovery-close]').last().click();
   sync = {running:false,error:'邮箱连接中断，请稍后重试同步'};
-  await page.evaluate(id=>{const account=_systemConfig.accounts.find(row=>row.id===id);account.sync_error='synthetic sync failure';account.sync_issue_kind='unknown';renderSidebarAccounts();},target.id);
+  await page.evaluate(()=>refreshMailboxAccountSummaries());
   await page.locator(`.account-sync-state[data-account-recovery="${target.id}"]`).click();
   await dialog.waitFor({state:'visible'});
   assert.equal(await dialog.locator('[data-recovery-account]').inputValue(),target.id);
@@ -48,9 +54,9 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   // Temporary disconnections recover automatically; expired credentials get an
   // explicit account repair action instead of the same generic failure label.
   for (const [kind,label] of [['connection','自动重连中'],['credentials','需要重新登录']]) {
-   await page.evaluate(({id,kind})=>{const account=_systemConfig.accounts.find(row=>row.id===id);account.sync_issue_kind=kind;renderSidebarAccounts();},{id:target.id,kind});
-   assert.equal(await page.locator(`.account-sync-state[data-account-recovery="${target.id}"]`).textContent(),label);
    sync.issue_kind=kind;
+   await page.evaluate(()=>refreshMailboxAccountSummaries());
+   assert.equal(await page.locator(`.account-sync-state[data-account-recovery="${target.id}"]`).textContent(),label);
    await dialog.locator('[data-recovery-refresh]').click();
    await page.waitForFunction(kind=>kind==='credentials' ? document.querySelector('[data-recovery-manage]').textContent==='重新连接邮箱' : document.querySelector('[data-recovery-sync]').textContent.includes('正在重新连接'),kind);
   }
@@ -70,6 +76,7 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   await dialog.waitFor({state:'hidden'});
   const count=calls.length;await page.waitForTimeout(2800);assert.equal(calls.length,count,'Closed recovery dialogs must stop polling');
   task={running:false,email_id:1};items=[];sync={running:false,error:''};
+  await page.unroute('**/api/system/config');
   await page.evaluate(id=>window.mailaiMailRecovery.open(id),target.id);
   await dialog.locator('[data-recovery-open]').waitFor({state:'visible'});
   assert.match(await dialog.locator('[data-recovery-task]').textContent(),/问题记录已移除/);

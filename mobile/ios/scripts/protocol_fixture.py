@@ -104,6 +104,7 @@ async def imap(reader, writer, *, malformed_body=False, malformed_envelope=False
 async def smtp(reader, writer):
     await write(writer, '220 fixture.example ESMTP\r\n')
     uncertain = False
+    photo_recipient = False
     try:
         while line := await reader.readline():
             upper = line.decode().upper().strip()
@@ -121,6 +122,7 @@ async def smtp(reader, writer):
                 if 'REJECTED@EXAMPLE.COM' in upper:
                     await write(writer, '550 5.1.1 rejected synthetic recipient\r\n')
                     continue
+                photo_recipient = photo_recipient or 'PHOTO-INTEGRITY@EXAMPLE.COM' in upper
                 uncertain = uncertain or 'UNCERTAIN@EXAMPLE.COM' in upper
                 await write(writer, '250 2.1.5 accepted\r\n')
             elif upper == 'DATA':
@@ -131,19 +133,20 @@ async def smtp(reader, writer):
                 parsed = BytesParser(policy=policy.default).parsebytes(bytes(content))
                 body = parsed.get_body(preferencelist=('plain',))
                 text = body.get_content() if body else ''
-                if text.startswith('synthetic photo sha256:'):
-                    expected = re.fullmatch(r'synthetic photo sha256:([0-9a-f]{64}) bytes:(\d+)', text.strip())
+                if photo_recipient or text.startswith('synthetic photo sha256:'):
+                    expected = re.fullmatch(r'synthetic photo sha256:([0-9a-f]{64}) bytes:(\d+) locale:(en|zh-Hans)', text.strip())
+                    names = {'en': 'Photo.png', 'zh-Hans': '照片.png'}
                     parts = list(parsed.iter_attachments())
                     photo = parts[0].get_payload(decode=True) if len(parts) == 1 else b''
-                    valid = (expected is not None and parsed.get('Bcc') is None
-                             and len(parts) == 1 and parts[0].get_filename() == '照片.png'
+                    valid = (photo_recipient and expected is not None and parsed.get('Bcc') is None
+                             and len(parts) == 1 and parts[0].get_filename() == names[expected.group(3)]
                              and parts[0].get_content_type() == 'image/png'
                              and not parsed.defects and not parts[0].defects
                              and len(photo) == int(expected.group(2))
                              and hashlib.sha256(photo).hexdigest() == expected.group(1)
                              and photo.startswith(b'\x89PNG\r\n\x1a\n')
                              and photo.endswith(b'\x00\x00\x00\x00IEND\xaeB`\x82'))
-                    if valid: print(json.dumps({'syntheticPhotoBytes': len(photo), 'sha256Verified': True}), flush=True)
+                    if valid: print(json.dumps({'syntheticPhotoBytes': len(photo), 'sha256Verified': True, 'locale': expected.group(3)}), flush=True)
                     await write(writer, '250 2.0.0 photo byte hash verified\r\n' if valid else '550 5.7.1 synthetic photo bytes or MIME differ\r\n')
                 elif parsed.get('Bcc') is not None:
                     await write(writer, '550 5.7.1 Bcc must not be present in delivered headers\r\n')

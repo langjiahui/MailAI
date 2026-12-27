@@ -13,13 +13,22 @@ const {chromium,webkit}=require('playwright');
    const snapshot=await p.evaluate(()=>api('/api/companion/growth'));
    snapshot.items=snapshot.items.map(i=>({...i,owned:i.slot==='theme'||i.id==='stamp_edge'||i.owned}));let reward='',frame='';
    await p.route('**/api/companion/{growth,heartbeat}',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({...snapshot,equipped:{...snapshot.equipped,theme:reward,frame}})}));
-   await p.evaluate(()=>mailaiPet.refresh());
+   // Exercise the cross-window invalidation path and verify both the theme
+   // and the frame before inspecting the illustration in each layout.
+   async function syncDecor(){
+    await p.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'mailai-workspace-decor-changed'})));
+    await p.waitForFunction(({frame,reward})=>{
+     const applied=document.documentElement.dataset;
+     return !!document.body.dataset.petStage&&(applied.frame||'')===frame&&(applied.rewardTheme||'')===reward;
+    },{frame,reward});
+   }
+   await syncDecor();
    const empty=p.locator('#reading-empty'),first=p.locator('#reading-start-first');
    assert(await empty.isVisible());assert(await first.isEnabled());
    const landscape=empty.locator('.reading-start-illustration .letterhead-art');
    assert.equal(await landscape.isVisible(),false);
    for(frame of ['', 'stamp_edge'])for(reward of ['', 'theme_monochrome','theme_baowu']){
-    await p.evaluate(()=>mailaiPet.refresh());
+    await syncDecor();
     for(const mode of ['light','dark'])for(const language of ['zh-CN','en']){
      await p.evaluate(({mode,language})=>{applyTheme(mode);setI18nLanguage(language);},{mode,language});
      for(const width of [1440,900,390]){
@@ -64,8 +73,19 @@ const {chromium,webkit}=require('playwright');
     }
    }
    await p.setViewportSize({width:1440,height:960});await p.evaluate(()=>{applyTheme('light');setI18nLanguage('en');});
+   // The first read still has the old frame. A concurrent caller must wait
+   // for a fresh profile instead of resolving against the previous one.
+   await p.route('**/api/companion/growth',r=>r.fulfill({json:{...snapshot,
+    equipped:{...snapshot.equipped,theme:reward,frame:'stamp_edge'}}}),{times:1});
    frame='';
-   await p.evaluate(()=>mailaiPet.refresh());
+   const applied=await p.evaluate(async()=>{
+    const previous=mailaiPet.refresh();
+    await mailaiPet.refresh();
+    const frame=document.documentElement.dataset.frame||'';
+    await previous;
+    return frame;
+   });
+   assert.equal(applied,'','Refresh resolves after applying the new frame');
    assert.equal(await landscape.isVisible(),false,'Unequipping restores the standalone letter illustration');
    assert.equal(await first.innerText(),'Read first message');
    const row=await p.locator('#email-list .email-item').first().evaluate(n=>({id:Number(n.dataset.id),account:n.dataset.accountId||''}));

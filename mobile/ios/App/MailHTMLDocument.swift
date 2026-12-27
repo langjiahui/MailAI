@@ -19,15 +19,16 @@ enum MailHTMLDocument {
     }
 
     // Fit fixed desktop email layouts as a whole, including positioned images
-    // and table cells. Sender JavaScript remains disabled. CSS zoom participates
-    // in layout, so the native document height also shrinks without blank space.
+    // and table cells. WebKit versions disagree on the coordinate system of
+    // zoomed descendants. Transform one measured box and reserve its rendered
+    // height so drawing, hit testing and native scroll bounds all agree.
     static let layoutScript = #"""
     (() => {
       if (!document.body) return;
       document.querySelectorAll('meta[name="viewport"]').forEach(e=>e.remove());
       const viewport=document.createElement('meta');viewport.name='viewport';
       viewport.content='width=device-width, initial-scale=1, user-scalable=yes';document.head.append(viewport);
-      const body=document.body, root=document.createElement('div');
+      const body=document.body, root=document.createElement('div'), frame=document.createElement('div');
       root.dataset.mailaiLayoutRoot='true';
       while(body.firstChild)root.append(body.firstChild);
       body.append(root);
@@ -40,12 +41,13 @@ enum MailHTMLDocument {
       set(body,'padding','12px');
       set(root,'display','flow-root');set(root,'box-sizing','border-box');
       set(root,'min-width','0');set(root,'max-width','none');set(root,'margin','0');set(root,'padding','0');
-      set(root,'position','relative');set(root,'transform','none');
+      set(root,'position','relative');set(root,'transform-origin','0 0');set(root,'zoom','1');
+      set(frame,'all','revert');set(frame,'display','block');set(frame,'overflow','clip');
       let scheduled=false;
       const fit=()=>{
         scheduled=false;
         const available=Math.max(1,document.documentElement.clientWidth-24);
-        set(root,'zoom','1');set(root,'height','auto');set(root,'width',available+'px');
+        set(root,'transform','none');set(root,'height','auto');set(root,'width',available+'px');
         const elements=[root,...root.querySelectorAll('*')];
         const extent=()=>{
           const origin=root.getBoundingClientRect();
@@ -62,8 +64,15 @@ enum MailHTMLDocument {
           set(root,'width',Math.ceil(bounds.width)+'px');bounds=extent();
         }
         const scale=Math.min(1,available/Math.max(available,bounds.width));
-        set(root,'height',Math.ceil(bounds.height)+'px');
-        set(root,'zoom',String(scale));
+        const height=Math.ceil(bounds.height);
+        set(root,'height',height+'px');
+        if(scale<1){
+          if(root.parentNode!==frame){root.replaceWith(frame);frame.append(root);}
+          set(frame,'width',available+'px');set(frame,'height',Math.ceil(height*scale)+'px');
+          set(root,'transform','scale('+scale+')');
+        }else if(root.parentNode===frame){
+          frame.replaceWith(root);
+        }
         document.documentElement.dataset.mailaiLayout='fit';
         document.documentElement.dataset.mailaiScale=String(scale);
       };

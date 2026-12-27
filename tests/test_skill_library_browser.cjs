@@ -1,6 +1,7 @@
 // Only use workspace_preview.py. Never connect to a real account.
 const assert=require('node:assert/strict');
 const {chromium,webkit}=require('playwright');
+const {selectDirectory}=require('./helpers/directory-input.cjs');
 (async()=>{
   const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   const browser=await engine.launch();
@@ -63,7 +64,9 @@ const {chromium,webkit}=require('playwright');
       if(action==='zip'||action==='import'||action==='folder')await click('import-menu');
       const ready=page.waitForEvent('filechooser');
       await click(action);
-      await (await ready).setFiles(file);
+      const chooser=await ready;
+      if(action==='folder'||action==='update-folder')await selectDirectory(engine,chooser,file);
+      else await chooser.setFiles(file);
     }
     async function upload(file,action){
       await choose(file,action);

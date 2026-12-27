@@ -33,6 +33,16 @@ import MailAICore
             if CommandLine.arguments.contains("--ui-offline") { throw MailFailure.invalid("合成离线状态") }
             return CommandLine.arguments.contains("--ui-empty-inbox") ? [] : DebugPreview.messages(folder: folder).filter { !removed.contains($0.id) }
         }
+        func notificationMessage(_ credential: AccountCredential, target: MailNotificationTarget) async throws -> MailSummary? {
+            if CommandLine.arguments.contains("--ui-refresh-during-notification") {
+                // Reproduce a periodic refresh while the UID lookup is in flight.
+                await MainActor.run { BackgroundMail.shared.refreshID = UUID() }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            return try await summaries(credential, folder: "INBOX", limit: Int.max).first {
+                $0.uid == target.uid && $0.validity == target.validity
+            }
+        }
         func read(_ credential: AccountCredential, summary: MailSummary) async throws -> ReadResult {
             if CommandLine.arguments.contains("--ui-read-failure") { throw MailFailure.invalid("合成正文读取失败，可重试。") }
             let html: String?

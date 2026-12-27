@@ -323,11 +323,24 @@ final class ProtocolTests: XCTestCase {
         let png = try syntheticPhoto(side: 1800)
         XCTAssertGreaterThan(png.count, 9_746_089)
         XCTAssertLessThan(png.count, MailAttachment.singleLimit)
+        let language = Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "en" : "zh-Hans"
+        try await verifyPhotoDelivery(png, attachment: ImportedMailPhoto.attachment(png), language: language)
+    }
+    func testPhotoSMTPPreservesBothLocalizedFilenames() async throws {
+        let png = try syntheticPhoto(side: 32)
+        for (language, name) in [("en", "Photo.png"), ("zh-Hans", "照片.png")] {
+            var attachment = try ImportedMailPhoto.attachment(png)
+            attachment.name = String(localized: "照片.", bundle: try languageBundle(language)) + "png"
+            XCTAssertEqual(attachment.name, name)
+            try await verifyPhotoDelivery(png, attachment: attachment, language: language)
+        }
+    }
+    private func verifyPhotoDelivery(_ png: Data, attachment: MailAttachment, language: String) async throws {
         let digest = SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
         var draft = MailDraft(); draft.to = "photo-integrity@example.com"
         draft.subject = "synthetic photo integrity"
-        draft.text = "synthetic photo sha256:\(digest) bytes:\(png.count)"
-        draft.attachments = [try ImportedMailPhoto.attachment(png)]
+        draft.text = "synthetic photo sha256:\(digest) bytes:\(png.count) locale:\(language)"
+        draft.attachments = [attachment]
         // The real production builder and TLS SMTP submission path are used.
         // The fixture returns 250 only after decoding MIME and verifying the hash.
         try await NativeMailService().send(credential(), draft: draft)

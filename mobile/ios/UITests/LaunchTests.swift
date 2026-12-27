@@ -323,20 +323,20 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(entry.waitForExistence(timeout: 5)); entry.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
     }
-    private func assertMinimumTargetHeight(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        // A 3x display can report a 44 pt frame as 43.99999999999999.
-        // Normalize floating-point geometry without changing the 44 pt target.
-        let height = (element.frame.height * 1000).rounded() / 1000
-        XCTAssertGreaterThanOrEqual(height, 44, file: file, line: line)
+    private func assertMinimumDimension(_ value: CGFloat, _ minimum: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
+        // XCTest on 3x displays can report 36 pt as 35.99999999999999.
+        // Normalize only subpixel noise, keeping the full point requirement.
+        XCTAssertGreaterThanOrEqual((value * 1000).rounded() / 1000, minimum, file: file, line: line)
     }
     private func assertBalancedInboxHeader(_ app: XCUIApplication, toolbarSearch: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let avatar = app.buttons["account-avatar"], search = app.buttons["inbox-search-toolbar"], compose = app.buttons["compose-mail"]
         let title = app.buttons["inbox-title"]
+        if toolbarSearch { assertEventuallyHittable(search, file: file, line: line) }
         XCTAssertEqual(search.exists && search.isHittable, toolbarSearch, file: file, line: line)
         for control in [avatar, compose] + (toolbarSearch ? [search] : []) {
             XCTAssertTrue(control.isHittable, file: file, line: line)
-            XCTAssertGreaterThanOrEqual(control.frame.width, 28, file: file, line: line)
-            XCTAssertGreaterThanOrEqual(control.frame.height, 36, file: file, line: line)
+            assertMinimumDimension(control.frame.width, 28, file: file, line: line)
+            assertMinimumDimension(control.frame.height, 36, file: file, line: line)
             XCTAssertEqual(control.frame.midY, compose.frame.midY, accuracy: 1.5, file: file, line: line)
         }
         XCTAssertEqual(title.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 2, file: file, line: line)
@@ -350,12 +350,12 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(app.tabBars.firstMatch.exists)
         XCTAssertTrue(header.isHittable); XCTAssertFalse(toolbarSearch.isHittable)
         XCTAssertLessThanOrEqual(compose.frame.maxY, navigation.frame.maxY + 2)
-        XCTAssertGreaterThanOrEqual(compose.frame.height, 36)
+        assertMinimumDimension(compose.frame.height, 36)
         assertBalancedInboxHeader(app)
         attach("reading-space-inbox-light")
         app.swipeUp(); app.swipeUp()
         XCTAssertFalse(header.exists && header.isHittable, "Search/filter header must scroll with the mail list")
-        XCTAssertTrue(toolbarSearch.isHittable); XCTAssertTrue(compose.isHittable)
+        assertEventuallyHittable(toolbarSearch); XCTAssertTrue(compose.isHittable)
         assertBalancedInboxHeader(app, toolbarSearch: true)
         attach("reading-space-inbox-scrolled")
         toolbarSearch.tap()
@@ -384,7 +384,7 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertTrue(app.staticTexts["收件箱操作"].waitForExistence(timeout: 5))
             let inboxRows = ["邮箱与文件夹", "草稿与发送记录", "添加邮箱", "按会话显示", "选择邮件"]
             let inboxPanel = app.otherElements["mail-action-panel"]
-            for title in inboxRows { XCTAssertGreaterThanOrEqual(inboxPanel.buttons[title].frame.height, 44) }
+            for title in inboxRows { assertMinimumDimension(inboxPanel.buttons[title].frame.height, 44) }
             let start = inboxPanel.staticTexts[inboxRows[0]].frame.minX
             for title in inboxRows { XCTAssertEqual(inboxPanel.staticTexts[title].frame.minX, start, accuracy: 1) }
             attach(dark ? "panels-inbox-dark" : "panels-inbox-light")
@@ -409,7 +409,7 @@ final class WorkspaceTests: XCTestCase {
             let readerRows = ["查看纯文本", "查看原始样式", "往来邮件", "移动到…", "添加星标", "小邮助手"]
             let readerPanel = app.otherElements["mail-action-panel"]
             let readerStart = readerPanel.staticTexts[readerRows[0]].frame.minX
-            for title in readerRows { XCTAssertGreaterThanOrEqual(readerPanel.buttons[title].frame.height, 44); XCTAssertEqual(readerPanel.staticTexts[title].frame.minX, readerStart, accuracy: 1) }
+            for title in readerRows { assertMinimumDimension(readerPanel.buttons[title].frame.height, 44); XCTAssertEqual(readerPanel.staticTexts[title].frame.minX, readerStart, accuracy: 1) }
             attach(dark ? "panels-reader-dark" : "panels-reader-light")
             app.buttons["移动到…"].tap()
             XCTAssertTrue(app.navigationBars["移动 1 封邮件"].waitForExistence(timeout: 5)); app.buttons["取消"].tap()
@@ -511,7 +511,7 @@ final class WorkspaceTests: XCTestCase {
         let app = launch(extra: ["--ui-header-only"])
         let compose = app.buttons["compose-mail"], avatar = app.buttons["account-avatar"]
         XCTAssertEqual(compose.label, "写邮件")
-        XCTAssertLessThanOrEqual(compose.frame.width, 50); assertMinimumTargetHeight(compose)
+        XCTAssertLessThanOrEqual(compose.frame.width, 50); assertMinimumDimension(compose.frame.height, 44)
         XCTAssertTrue(avatar.isHittable); XCTAssertLessThanOrEqual(avatar.frame.width, 50)
         XCTAssertTrue(app.staticTexts["版本计划确认"].isHittable, "Six header-only messages should fit without excess row whitespace")
         assertBalancedInboxHeader(app)
@@ -1033,6 +1033,13 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '邮件可能已移动或删除'")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["回复全部"].exists)
         attach("notification-stale-target-inbox")
+    }
+    func testNotificationRouteSurvivesRefreshDuringLookup() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "--ui-fixture", "--ui-notification-open", "--ui-refresh-during-notification"]
+        app.launch()
+        XCTAssertTrue(app.buttons["回复全部"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["项目资料确认与下一步安排"].exists)
     }
     func testNotificationSettingsEnableCheckPreviewAndDisable() {
         let app = launch(); openSection("设置", in: app); app.buttons["后台收信与通知"].tap()

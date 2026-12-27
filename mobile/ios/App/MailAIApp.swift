@@ -46,7 +46,7 @@ import Logging
                     await WorkAlerts.shared.clear(except: Set(store.accounts.map(\.id)))
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { if let store, !store.startupReady { retryStorage() }; store?.refresh(); BackgroundMail.shared.activate() }
+                    if phase == .active { if let store, !store.startupReady { retryStorage() }; BackgroundMail.shared.activate() }
                     else if phase == .inactive { try? BackgroundMail.shared.synchronizeAccounts() }
                     else if phase == .background { store?.cancelSubmission(); try? store?.saveDraft(); store?.cancelRefresh(); BackgroundMail.shared.enterBackground() }
                 }
@@ -98,10 +98,20 @@ struct InboxView: View {
     @State private var mailboxes = false
     @State private var searching = false
     @State private var searchHeaderVisible = true
+    @State private var searchHeaderHeight: CGFloat = 44
+    private let searchHeaderInset: CGFloat = 8
     @State private var showingDrafts = false
-    @State private var notificationMessage: MailSummary?
+    // ReaderView stores its initial account and message in @State. Even when
+    // navigation is already presented, a second destination needs a new reader.
+    private struct NotificationReader {
+        let id = UUID()
+        let message: MailSummary
+    }
+    @State private var notificationReader: NotificationReader?
     @State private var notificationTask: Task<Void, Never>?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var notificationOpening = false
+    @State private var refreshAfterNotification = false
     @State private var notificationGeneration = UUID()
     @State private var actionPanel: MailActionPanelData?
     @State private var selecting = false
@@ -129,7 +139,14 @@ struct InboxView: View {
     private var unreadCount: Int { unified ? unifiedMessages.filter { $0.summary.unread }.count : store.messages.filter(\.unread).count }
     var body: some View {
         NavigationStack {
-            mailContent.navigationDestination(isPresented: Binding(get: { notificationMessage != nil }, set: { if !$0 { notificationMessage = nil } })) { if let notificationMessage { ReaderView(store: store, summary: notificationMessage) } }
+            mailContent.navigationDestination(isPresented: Binding(
+                get: { notificationReader != nil },
+                set: { if !$0 { notificationReader = nil } }
+            )) {
+                if let reader = notificationReader {
+                    ReaderView(store: store, summary: reader.message).id(reader.id)
+                }
+            }
                 .navigationDestination(item: $destination) { destination in
                 switch destination {
                 case .contacts: ContactsView(store: store).toolbar(.visible, for: .navigationBar)
@@ -159,30 +176,51 @@ struct InboxView: View {
                 try store.saveDraft()
                 if store.selectedID != account.id { try store.selectAccount(account.id) }
                 mailboxes = false; searching = false; showingDrafts = false
-                if let source = item.source { notificationMessage = source }
+                if let source = item.source { workRoute = nil; notificationReader = NotificationReader(message: source) }
                 else { focusID = value; workRoute = .today }
             } catch { store.error = error.localizedDescription }
         }
         .onChange(of: BackgroundMail.shared.pendingTarget, initial: true) { _, target in
             guard let target else { return }
             BackgroundMail.shared.pendingTarget = nil
-            notificationTask?.cancel(); notificationGeneration = UUID(); let token = notificationGeneration; notificationOpening = true
+            notificationTask?.cancel()
+            let token = UUID()
+            notificationGeneration = token
+            notificationOpening = true
             notificationTask = Task {
-                defer { if notificationGeneration == token { notificationOpening = false } }
+                defer {
+                    if notificationGeneration == token {
+                        notificationOpening = false
+                        if refreshAfterNotification {
+                            refreshAfterNotification = false
+                            // The Task may have captured an inactive launch scene.
+                            if UIApplication.shared.applicationState == .active { store.refresh() }
+                        }
+                    }
+                }
                 do {
                     guard !store.sending, !store.operating else { throw MailFailure.invalid(String(localized: "请等待当前操作完成。")) }
                     try store.saveDraft()
                     let message = try await store.messageForNotification(target)
                     try Task.checkCancellation(); guard notificationGeneration == token else { return }
                     composing = false; addingAccount = false; mailboxes = false; searching = false; showingDrafts = false; destination = nil
-                    notificationMessage = message
-                    if message == nil { store.error = String(localized: "邮件可能已移动或删除，已打开对应收件箱供你核对。") }
+                    workRoute = nil
+                    notificationReader = message.map { NotificationReader(message: $0) }
+                    if message == nil {
+                        unified = false; filter = "all"
+                        store.error = String(localized: "邮件可能已移动或删除，已打开对应收件箱供你核对。")
+                    }
                 }
                 catch { if !Task.isCancelled { store.error = String(localized: "暂时无法打开通知邮件，请保存当前编辑或操作后重试。") } }
             }
         }
         .onChange(of: BackgroundMail.shared.pendingSettings, initial: true) { _, value in if value { BackgroundMail.shared.pendingSettings = false; destination = .notifications } }
-        .onChange(of: BackgroundMail.shared.refreshID) { _, _ in if store.folder == "INBOX" && !store.operating { store.refresh() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshWhenReady() }
+        }
+        .onChange(of: BackgroundMail.shared.refreshID) { _, _ in
+            if store.folder == "INBOX" && !store.operating { refreshWhenReady() }
+        }
         .sheet(isPresented: $addingAccount) { NavigationStack { AccountView(store: store) } }
         .sheet(isPresented: $composing) { ComposerView(store: store) }
         .sheet(isPresented: $showingDrafts) { DraftsView(store: store) }
@@ -206,7 +244,7 @@ struct InboxView: View {
                 return
             }
             #endif
-            store.refresh()
+            refreshWhenReady()
         }
         .onChange(of: store.selectedID) { _, _ in selection = []; selecting = false; deleting = nil }
         .onChange(of: store.folder) { _, _ in selection = []; selecting = false; deleting = nil }
@@ -219,6 +257,16 @@ struct InboxView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             WorkAlerts.shared.revision += 1
+        }
+    }
+    private func refreshWhenReady() {
+        // A list refresh advances MailStore's generation. During a notification
+        // lookup that would cancel validation of the account, UID and UIDVALIDITY.
+        // Coalesce startup, foreground and periodic refreshes until it finishes.
+        if notificationOpening || BackgroundMail.shared.pendingTarget != nil {
+            refreshAfterNotification = true
+        } else {
+            store.refresh()
         }
     }
     private func loadUnified(more: Bool) async {
@@ -254,9 +302,11 @@ struct InboxView: View {
                                 .frame(minWidth: 44, minHeight: 44)
                         }.accessibilityIdentifier("inbox-work").buttonStyle(.plain).foregroundStyle(MailTheme.blue)
                     }.disabled(selecting)
-                            .onScrollVisibilityChange(threshold: 0.1) { searchHeaderVisible = $0 }
-                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                            .listRowSeparator(.hidden).listRowBackground(MailTheme.surface)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            if height > 0 { searchHeaderHeight = height }
+                        }
+                        .listRowInsets(EdgeInsets(top: searchHeaderInset, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden).listRowBackground(MailTheme.surface)
                     if !selecting && todayCount > 0 && (unified || store.folder == "INBOX") && filter == "all" {
                         Button { workRoute = .today } label: {
                             HStack {
@@ -352,6 +402,13 @@ struct InboxView: View {
                             }.font(.caption).foregroundStyle(.secondary)
                         }.listRowBackground(Color.clear).listRowSeparator(.hidden).listSectionSeparator(.hidden)
                     }.listStyle(.plain).navigationLinkIndicatorVisibility(.hidden).scrollContentBackground(.hidden).background(MailTheme.surface)
+                        // List can recycle the first row before its visibility callback fires.
+                        // Observe the list itself, updating only at the 10% visibility boundary.
+                        .onScrollGeometryChange(for: Bool.self) { geometry in
+                            geometry.contentOffset.y + geometry.contentInsets.top < searchHeaderInset + searchHeaderHeight * 0.9
+                        } action: { _, visible in
+                            searchHeaderVisible = visible
+                        }
                         .refreshable {
                             if unified { await loadUnified(more: false) }
                             else { store.refresh() }
