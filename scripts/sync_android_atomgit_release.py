@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.update_trust import canonical, verify
 from scripts.android_release import validate_manifest
 from scripts.publish_update_channel import publish
-from scripts.sync_atomgit_release import api, digest, upload
+from scripts.sync_atomgit_release import api, digest, upload_verified_attachment as upload
 
 
 def sync(tag, assets, token, notes):

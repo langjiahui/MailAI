@@ -87,6 +87,11 @@ def upload(tag, path, token):
         if (manifest.get('version') != tag.removeprefix('v') or expected['size'] != path.stat().st_size
                 or expected['sha256'] != digest(path)):
             raise ValueError('Source installer does not match official manifest: ' + path.name)
+    upload_verified_attachment(tag, path, token)
+
+
+def upload_verified_attachment(tag, path, token):
+    """Transfer bytes after the platform-specific manifest has been verified."""
     endpoint = '/releases/' + urllib.parse.quote(tag, safe='')
     # Existing assets are immutable; re-runs validate instead of overwriting.
     release = api(endpoint, token)

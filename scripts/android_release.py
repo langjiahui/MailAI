@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 
 REPO = 'langjiahui/MailAI'
 PACKAGE = 'com.mailai.mobile'
@@ -22,12 +23,12 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def run(*args, cwd=None):
-    return subprocess.check_output(args, cwd=cwd, text=True).strip()
+def run(*args, cwd=None, timeout=None):
+    return subprocess.check_output(args, cwd=cwd, text=True, timeout=timeout).strip()
 
 
-def gh(*args):
-    return run('gh', *args)
+def gh(*args, timeout=None):
+    return run('gh', *args, timeout=timeout)
 
 
 def metadata(source):
@@ -65,8 +66,9 @@ def check_plan(info, published, baseline=None):
         compare_version(baseline['version'], info['version'], match[1])
 
 
-def remote_releases():
-    pages = json.loads(gh('api', '--paginate', '--slurp', f'repos/{REPO}/releases?per_page=100'))
+def remote_releases(*, timeout=None):
+    pages = json.loads(gh('api', '--paginate', '--slurp', f'repos/{REPO}/releases?per_page=100',
+                          timeout=timeout))
     return [r for page in pages for r in page]
 
 
@@ -201,6 +203,47 @@ def verify_public(output, sdk):
     print(f'PASS: public Android {expected["version"]} manifest, APK hash, metadata and signer')
 
 
+def require_current_baseline(releases, baseline):
+    # Recheck after the build: another formal release may have advanced the baseline.
+    formal = [r for r in releases if not r['draft'] and not r.get('prerelease') and
+              r['tag_name'].startswith('android-v') and
+              VERSION.fullmatch(r['tag_name'].removeprefix('android-v'))]
+    latest = max(formal, key=lambda r: r['published_at'], default=None)
+    require((latest is None and baseline is None) or
+            (latest is not None and baseline is not None and
+             latest['tag_name'] == 'android-v' + baseline['version']),
+            'Release baseline advanced during build; prepare a fresh classified release')
+
+
+def matching_release(releases, tag):
+    matches = [r for r in releases if r['tag_name'] == tag]
+    require(len(matches) <= 1, f'Ambiguous release for {tag}; refusing upload')
+    return matches[0] if matches else None
+
+
+def wait_for_draft(tag, commit, baseline, expected_id):
+    # GitHub's paginated list can lag a successful create. Retry reads only,
+    # never create/upload twice. Include each gh process in the time budget.
+    deadline = time.monotonic() + 60
+    for delay in (0, 1, 2, 4, 8, 15):
+        if delay:
+            time.sleep(min(delay, max(0, deadline - time.monotonic())))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        releases = remote_releases(timeout=remaining)
+        draft = matching_release(releases, tag)
+        if draft is None:
+            continue
+        require(draft.get('draft') is True and not draft.get('prerelease'),
+                f'{tag} is no longer a formal release draft; refusing upload')
+        require(draft.get('target_commitish') == commit, 'Draft source mismatch')
+        require(expected_id is None or draft.get('id') == expected_id, 'Draft identity changed')
+        require_current_baseline(releases, baseline)
+        return draft
+    raise ValueError(f'Draft {tag} did not become visible; no assets uploaded')
+
+
 def publish(output, sdk):
     value = json.loads((output / MANIFEST).read_text())
     validate_manifest(value)
@@ -210,30 +253,24 @@ def publish(output, sdk):
     inspect_apk(apk, sdk, value)
     require(hashlib.sha256(apk.read_bytes()).hexdigest() == value['sha256'], 'Artifact changed')
     tag = f"android-v{value['version']}"
+    require(re.fullmatch(r'[0-9a-f]{40}', evidence['sourceCommit']), 'Invalid source commit SHA')
     require_tag_source(tag, evidence['sourceCommit'])
     releases = remote_releases()
-    existing = next((r for r in releases if r['tag_name'] == tag), None)
+    existing = matching_release(releases, tag)
     if existing:
         if not existing['draft']:
             # Retry only verifies the existing publication. It can never overwrite it.
             verify_public(output, sdk)
             return
         require(existing['target_commitish'] == evidence['sourceCommit'], 'Draft source mismatch')
-    # Recheck after the build: another formal release may have advanced the baseline.
-    formal = [r for r in releases if not r['draft'] and not r.get('prerelease') and
-              r['tag_name'].startswith('android-v') and
-              VERSION.fullmatch(r['tag_name'].removeprefix('android-v'))]
-    latest = max(formal, key=lambda r: r['published_at'], default=None)
     baseline = evidence.get('baseline')
-    require((latest is None and baseline is None) or
-            (latest is not None and baseline is not None and
-             latest['tag_name'] == 'android-v' + baseline['version']),
-            'Release baseline advanced during build; prepare a fresh classified release')
+    require_current_baseline(releases, baseline)
     if not existing:
         gh('release', 'create', tag, '--repo', REPO, '--draft', '--latest=false',
            '--target', evidence['sourceCommit'], '--title', f"MailAI Android {value['version']}",
            '--notes-file', str(output / 'RELEASE.md'))
-    remote = next(r for r in remote_releases() if r['tag_name'] == tag)
+    remote = wait_for_draft(tag, evidence['sourceCommit'], baseline, existing and existing.get('id'))
+    require_tag_source(tag, evidence['sourceCommit'])
     assets = {a['name']: a for a in remote['assets']}
     for file in sorted(output.iterdir()):
         if not file.is_file():
