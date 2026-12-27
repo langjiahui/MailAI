@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -239,10 +240,18 @@ def test_retries_after_fresh():
 
 
 def test_important_notifications():
+    for platform, shell in [('darwin', 'desktop'), ('win32', 'windows_desktop')]:
+        _check_important_notifications(platform, shell)
+
+
+def _check_important_notifications(platform, shell):
+    # Simulate only notification dispatch. The enrichment thread needs the real
+    # host platform for native QoS, including when this test runs on Windows.
+    host = sys.platform
     prefs = {'notifications': 'important', 'muted_threads': []}
     with fixture(), patch.object(mail_assistant, 'preferences', return_value=prefs), \
-            patch.object(sys, 'frozen', True, create=True), patch.object(sys, 'platform', 'darwin'), \
-            patch('app.desktop.notify_poll_result', return_value=True) as native, \
+            patch.object(mailbox_jobs, 'sys', SimpleNamespace(frozen=True, platform=platform)), \
+            patch(f'app.{shell}.notify_poll_result', return_value=True) as native, \
             patch.object(jobs.client, 'chat_json', side_effect=lambda *a, **kw: generated()):
         account = {'db_path': config.DB_PATH, 'user': config.IMAP_USER}
         def deliver():
@@ -269,6 +278,7 @@ def test_important_notifications():
         with db.conn() as c:
             c.execute('UPDATE emails SET is_read=1 WHERE id=?', (read,))
         db.init_db()  # Simulate restart with deferred notifications.
+        assert sys.platform == host
         jobs.schedule(recover=True)
         idle()
         assert set(db.pending_mail_notifications()) == {first, read, muted}

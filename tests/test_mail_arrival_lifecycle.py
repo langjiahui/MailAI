@@ -3,6 +3,7 @@ import sys
 import tempfile
 from pathlib import Path
 from concurrent.futures import Future
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -67,7 +68,7 @@ def main():
         assert [call.args[1] for call in cursor.call_args_list] == [10, 11]
         deferred.assert_called_once()
         assert process.call_args.args[1] == 11, 'Missing body must not block later new mail'
-    with patch.object(sys, 'frozen', True, create=True), patch.object(sys, 'platform', 'darwin'), \
+    with patch.object(mailbox_jobs, 'sys', SimpleNamespace(frozen=True, platform='darwin')), \
             patch('app.desktop.notify_poll_result') as native:
         future = Future()
         future.set_result(result)
@@ -172,7 +173,7 @@ def main():
         mail_assistant.alerts()  # Quiet baseline before arrivals.
         email_id = db.upsert_email(dict(uid=20, subject='new', arrival_kind='new', score=80,
                                        verdict='phishing', processing_complete=1))
-        with patch.object(sys, 'frozen', True, create=True), patch.object(sys, 'platform', 'darwin'), \
+        with patch.object(mailbox_jobs, 'sys', SimpleNamespace(frozen=True, platform='darwin')), \
              patch('app.desktop.notify_poll_result') as notify:
             mailbox_jobs.notify_new_message(email_id)
             mailbox_jobs.notify_new_message(email_id)

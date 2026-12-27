@@ -1,5 +1,6 @@
 """Background synchronization for every connected account."""
 from concurrent.futures import ThreadPoolExecutor, wait
+import sys
 import threading
 import time
 from . import config, db, pipeline, system_settings
@@ -175,7 +176,6 @@ def notify_new_message(email_id, *, retry=False):
         return
     accepted = False
     try:
-        import sys
         if not getattr(sys, 'frozen', False) or sys.platform not in ('darwin', 'win32'):
             accepted = True  # Source/browser builds use application-owned alerts.
             return
@@ -212,7 +212,6 @@ def notify_new_message(email_id, *, retry=False):
 
 @account_work
 def retry_mail_notifications(account_id, account):
-    import sys
     if not getattr(sys, 'frozen', False) or sys.platform not in ('darwin', 'win32'):
         return
     with use({'ACCOUNT_ID': account_id, 'DB_PATH': account['db_path'], 'IMAP_USER': account['user']}):
@@ -395,7 +394,6 @@ def _notify(future):
         # suppress duplicate system banners when per-message delivery is used.
         if result.get('notifications_delivered') and not result.get('fetched'):
             return
-        import sys
         if getattr(sys, 'frozen', False):
             if sys.platform == 'darwin':
                 from .desktop import notify_poll_result
