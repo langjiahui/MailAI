@@ -1,5 +1,7 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.R
+import com.mailai.mobile.appText
 import android.app.Activity
 import android.content.Intent
 import android.provider.ContactsContract
@@ -41,16 +43,14 @@ internal fun ContactsScreen(vm: MailViewModel) {
     var editing by remember { mutableStateOf<MailContact?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
-        PageHeader("通讯录", { vm.go("boxes") }) {
-            TextButton(onClick = { adding = true }, enabled = !vm.busy) {
-                Text("新建联系人", fontSize = 13.sp)
-            }
+        PageHeader(appText(R.string.mail_contacts), { vm.go("boxes") }) {
+            AddHeaderAction(appText(R.string.mail_new_contact), !vm.busy) { adding = true }
         }
         val filtered = vm.contacts.filter { (it.name + it.email).contains(query, true) }
         LazyColumn(Modifier.weight(1f).testTag("contacts-list")) {
             item(key = "search") {
                 Text(
-                    "此邮箱的往来联系人，保存在这台设备",
+                    appText(R.string.mail_people_you_email_from_this_account),
                     Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -58,14 +58,14 @@ internal fun ContactsScreen(vm: MailViewModel) {
                 SearchInput(
                     query,
                     { query = it },
-                    "搜索联系人",
+                    appText(if (narrowMailLabels()) R.string.mail_short_search else R.string.mail_search_contacts),
                     Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
             if (filtered.isEmpty())
                 item {
                     Text(
-                        if (query.isBlank()) "暂无联系人，收信或写信后会逐步整理，也可以新建。" else "没有匹配的联系人",
+                        if (query.isBlank()) appText(R.string.mail_no_contacts_yet_add_one_or) else appText(R.string.mail_no_matching_contacts),
                         Modifier.padding(22.dp),
                         fontSize = 14.sp,
                     )
@@ -108,17 +108,17 @@ private fun ContactRow(contact: MailContact, edit: () -> Unit, action: () -> Uni
                 )
         }
         Box {
-            IconButton(onClick = { menu = true }) { MailIcon(MailGlyph.More, "联系人操作") }
+            IconButton(onClick = { menu = true }) { MailIcon(MailGlyph.More, appText(R.string.mail_contact_actions)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
-                    text = { Text("编辑联系人") },
+                    text = { Text(appText(R.string.mail_edit_contact)) },
                     onClick = {
                         menu = false
                         edit()
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("写信") },
+                    text = { Text(appText(R.string.mail_compose)) },
                     onClick = {
                         menu = false
                         action()
@@ -136,13 +136,13 @@ internal fun AddContactDialog(vm: MailViewModel, contact: MailContact? = null, c
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(if (contact == null) "新建联系人" else "编辑联系人") },
+        title = { Text(if (contact == null) appText(R.string.mail_new_contact) else appText(R.string.mail_edit_contact)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     name,
                     { name = it },
-                    label = { Text("姓名（选填）") },
+                    label = { Text(appText(R.string.mail_name_optional)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                 )
@@ -152,7 +152,7 @@ internal fun AddContactDialog(vm: MailViewModel, contact: MailContact? = null, c
                         email = it
                         error = ""
                     },
-                    label = { Text("邮箱地址") },
+                    label = { Text(appText(R.string.mail_email_address)) },
                     enabled = contact == null,
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -170,15 +170,15 @@ internal fun AddContactDialog(vm: MailViewModel, contact: MailContact? = null, c
                         vm.saveContact(MailContact(address.single().address, name.trim()))
                         close()
                     } catch (_: Exception) {
-                        error = "请填写一个有效邮箱地址"
+                        error = appText(R.string.mail_enter_one_valid_email_address)
                     }
                 },
                 enabled = !vm.busy,
             ) {
-                Text("保存联系人")
+                Text(appText(R.string.mail_save_contact))
             }
         },
-        dismissButton = { TextButton(onClick = close) { Text("取消") } },
+        dismissButton = { TextButton(onClick = close) { Text(appText(R.string.mail_cancel)) } },
     )
 }
 
@@ -223,7 +223,7 @@ internal fun ContactPicker(
                                 }
                             }
                     }
-                    .onFailure { vm.showMessage("无法读取所选邮箱地址，请手动填写", true) }
+                    .onFailure { vm.showMessage(appText(R.string.mail_could_not_read_this_email_address), true) }
             }
         }
     Dialog(
@@ -245,9 +245,9 @@ internal fun ContactPicker(
             ) {
                 PageHeader(
                     when (field) {
-                        "cc" -> "选择抄送"
-                        "bcc" -> "选择密送"
-                        else -> if (LocalDensity.current.fontScale > 1.5f) "收件人" else "选择收件人"
+                        "cc" -> appText(R.string.mail_choose_cc)
+                        "bcc" -> appText(R.string.mail_choose_bcc)
+                        else -> if (LocalDensity.current.fontScale > 1.5f) appText(R.string.mail_to) else appText(R.string.mail_choose_recipients)
                     },
                     close,
                 ) {
@@ -268,13 +268,13 @@ internal fun ContactPicker(
                         shape = RoundedCornerShape(24.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
-                        Text("确定 (${selected.size})", fontSize = 13.sp)
+                        Text(appText(R.string.mail_done, selected.size), fontSize = 13.sp)
                     }
                 }
                 SearchInput(
                     query,
                     { query = it },
-                    "搜索姓名或邮箱",
+                    appText(R.string.mail_search_by_name_or_email),
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("contact-search"),
                 )
                 val list = vm.contacts.filter { (it.name + it.email).contains(query, true) }
@@ -284,20 +284,20 @@ internal fun ContactPicker(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            if (query.isBlank()) "往来联系人" else "搜索结果",
+                            if (query.isBlank()) appText(R.string.mail_recent_contacts) else appText(R.string.mail_results),
                             Modifier.weight(1f),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            "${list.size} 位",
+                            appText(R.string.mail_count, list.size),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 if (selected.size + existing.size > 50)
                     Text(
-                        "单封邮件最多添加 50 位收件人，请减少选择",
+                        appText(R.string.mail_choose_up_to_50_recipients_per),
                         Modifier.padding(horizontal = 20.dp),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.error,
@@ -309,7 +309,7 @@ internal fun ContactPicker(
                     if (list.isEmpty())
                         item {
                             Text(
-                                "暂无匹配的往来联系人，可从手机选择或返回手动填写。",
+                                appText(R.string.mail_no_matching_contacts_choose_from_your),
                                 Modifier.padding(20.dp),
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -368,7 +368,7 @@ internal fun ContactPicker(
                                 }
                                 if (added)
                                     Text(
-                                        "已添加",
+                                        appText(R.string.mail_added),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -418,12 +418,12 @@ internal fun ContactPicker(
                                         )
                                 )
                             } catch (_: android.content.ActivityNotFoundException) {
-                                vm.showMessage("此设备没有可用的手机通讯录，请使用往来联系人或手动填写")
+                                vm.showMessage(appText(R.string.mail_no_contacts_app_available_use_recent))
                             }
                         },
                         modifier = Modifier.fillMaxWidth().padding(8.dp),
                     ) {
-                        Text("从手机通讯录选择")
+                        Text(appText(R.string.mail_choose_from_phone_contacts))
                     }
             }
         }

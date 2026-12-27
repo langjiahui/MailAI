@@ -1,5 +1,6 @@
 package com.mailai.mobile.mail
 
+import com.mailai.mobile.mailText
 import com.mailai.mobile.data.*
 import java.io.File
 import java.io.InputStream
@@ -12,15 +13,15 @@ import org.jsoup.Jsoup
 
 object MimeCodec {
     fun fileName(raw: String?): String =
-        runCatching { MailHeaderCodec.decode(raw ?: "附件") }
-            .getOrDefault("附件")
+        runCatching { MailHeaderCodec.decode(raw ?: mailText("附件", "Attachment")) }
+            .getOrDefault(mailText("附件", "Attachment"))
             .replace(Regex("[\\\\/\\p{Cntrl}]"), "_")
             .trim()
             .take(150)
-            .ifBlank { "附件" }
+            .ifBlank { mailText("附件", "Attachment") }
 
     fun addresses(raw: String): Array<InternetAddress> {
-        require(raw.isNotBlank() && '\r' !in raw && '\n' !in raw) { "请填写有效收件人地址" }
+        require(raw.isNotBlank() && '\r' !in raw && '\n' !in raw) { mailText("请填写有效收件人地址", "Enter a valid recipient address.") }
         return InternetAddress.parse(raw, true).also { list ->
             require(list.isNotEmpty() && list.size <= 50)
             list.forEach {
@@ -44,7 +45,7 @@ object MimeCodec {
             val n = input.read(bytes)
             if (n < 0) break
             count += n
-            require(count <= limit) { "文件超过 25 MB 限制" }
+            require(count <= limit) { mailText("文件超过 25 MB 限制", "File exceeds the 25 MB limit.") }
             output.write(bytes, 0, n)
             progress(count)
         }
@@ -64,7 +65,7 @@ object MimeCodec {
                 }
                 out.toByteArray()
             }
-        require(bytes.size <= MAX_TEXT_BYTES) { "正文超过 2 MB，请使用其他客户端查看" }
+        require(bytes.size <= MAX_TEXT_BYTES) { mailText("正文超过 2 MB，请使用其他客户端查看", "Message body exceeds 2 MB. Use another mail client to read it.") }
         val encoding =
             runCatching { ContentType(part.contentType).getParameter("charset") ?: "UTF-8" }
                 .getOrDefault("UTF-8")
@@ -81,7 +82,7 @@ object MimeCodec {
         var textSize = 0
         data class Body(val plain: String = "", val html: String? = null)
         fun walk(p: Part, path: String, depth: Int): Body {
-            require(depth < 20 && ++parts <= 200) { "邮件结构过于复杂" }
+            require(depth < 20 && ++parts <= 200) { mailText("邮件结构过于复杂", "The message structure is too complex.") }
             val cid =
                 p.getHeader("Content-ID")
                     ?.firstOrNull()
@@ -99,7 +100,7 @@ object MimeCodec {
                 files +=
                     Attachment(
                         path,
-                        fileName(p.fileName ?: if (cid.isNotBlank()) "内嵌图片" else null),
+                        fileName(p.fileName ?: if (cid.isNotBlank()) mailText("内嵌图片", "Inline image") else null),
                         runCatching {
                                 ContentType(p.contentType).baseType.lowercase(java.util.Locale.ROOT)
                             }
@@ -139,7 +140,7 @@ object MimeCodec {
             if (p.isMimeType("text/plain") || p.isMimeType("text/html")) {
                 val value = text(p)
                 textSize += value.length
-                require(textSize <= MAX_TEXT_BYTES) { "正文超过 2 MB，请使用其他客户端查看" }
+                require(textSize <= MAX_TEXT_BYTES) { mailText("正文超过 2 MB，请使用其他客户端查看", "Message body exceeds 2 MB. Use another mail client to read it.") }
                 return if (p.isMimeType("text/html")) Body(html = value) else Body(plain = value)
             }
             return Body()
@@ -161,7 +162,7 @@ object MimeCodec {
                         }
                         .orEmpty()
                 }
-                .ifBlank { "这封邮件没有可显示的文本正文。" }
+                .ifBlank { mailText("这封邮件没有可显示的文本正文。", "This message has no text to display.") }
         return Content(plain, result.html, files)
     }
 
@@ -192,7 +193,7 @@ object MimeCodec {
                         .filter { seen.add(it.address.lowercase(java.util.Locale.ROOT)) }
                         .toTypedArray()
             }
-        require(seen.size <= 50) { "收件人、抄送和密送合计最多 50 人" }
+        require(seen.size <= 50) { mailText("收件人、抄送和密送合计最多 50 人", "Up to 50 recipients in total across To, Cc and Bcc.") }
         return parsed
     }
 
@@ -203,14 +204,14 @@ object MimeCodec {
         file: (String) -> File,
     ): MimeMessage {
         require(draft.subject.none { it == '\r' || it == '\n' })
-        require(draft.body.isNotBlank() || draft.attachments.isNotEmpty()) { "请填写正文或添加附件" }
+        require(draft.body.isNotBlank() || draft.attachments.isNotEmpty()) { mailText("请填写正文或添加附件", "Enter a message or attach a file.") }
         val targets = recipients(draft)
         val html = RichBody.html(draft.body, draft.styles)
         require(
             draft.body.toByteArray(Charsets.UTF_8).size <= MAX_TEXT_BYTES &&
                 (html == null || html.toByteArray(Charsets.UTF_8).size <= MAX_TEXT_BYTES)
         ) {
-            "正文超过 2 MB，请精简后发送"
+            mailText("正文超过 2 MB，请精简后发送", "Message body exceeds 2 MB. Shorten it before sending.")
         }
         fun bodyPart() =
             MimeBodyPart().apply {
@@ -258,7 +259,7 @@ object MimeCodec {
                     require(
                         draft.attachments.sumOf { file(it.local).length() } <= MAX_ATTACHMENT_BYTES
                     ) {
-                        "附件合计不能超过 25 MB"
+                        mailText("附件合计不能超过 25 MB", "Attachments must total 25 MB or less.")
                     }
                     draft.attachments.forEach { attachment ->
                         mixed.addBodyPart(

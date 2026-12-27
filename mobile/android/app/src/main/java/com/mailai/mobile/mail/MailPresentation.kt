@@ -1,20 +1,26 @@
 package com.mailai.mobile.mail
 
+import com.mailai.mobile.mailText
+import com.mailai.mobile.MailLanguage
 import com.mailai.mobile.data.*
 import java.util.Locale
 
-internal enum class MailFilter(val title: String) {
-    ALL("全部"),
-    UNREAD("未读"),
-    STARRED("星标邮件"),
-    ATTACHMENTS("附件邮件"),
+internal enum class MailFilter(private val zh: String, private val en: String) {
+    ALL("全部", "All"),
+    UNREAD("未读", "Unread"),
+    STARRED("星标邮件", "Starred"),
+    ATTACHMENTS("附件邮件", "With attachments");
+
+    val title: String get() = mailText(zh, en)
 }
 
-internal enum class SearchScope(val title: String) {
-    ALL("全部"),
-    SENDER("发件人"),
-    SUBJECT("主题"),
-    ATTACHMENTS("附件"),
+internal enum class SearchScope(private val zh: String, private val en: String) {
+    ALL("全部", "All"),
+    SENDER("发件人", "From"),
+    SUBJECT("主题", "Subject"),
+    ATTACHMENTS("附件", "Attachments");
+
+    val title: String get() = mailText(zh, en)
 }
 
 internal fun MailItem.visibleAttachments() =
@@ -33,28 +39,39 @@ internal fun MailItem.matches(query: String, scope: SearchScope): Boolean {
             matches(q, SearchScope.SENDER) ||
                 matches(q, SearchScope.SUBJECT) ||
                 matches(q, SearchScope.ATTACHMENTS) ||
+                recipients.contains(q, true) ||
+                cc.contains(q, true) ||
                 body.orEmpty().contains(q, true)
     }
 }
 
-/** Reply-all excludes the current mailbox and deduplicates addresses across To and Cc. */
-internal fun replyRecipients(mail: MailItem, ownAddress: String, all: Boolean): String {
+internal data class ReplyGroups(val to: String, val cc: String)
+
+internal fun replyGroups(
+    mail: MailItem,
+    ownAddress: String,
+    all: Boolean,
+    aliases: Collection<String> = emptyList(),
+): ReplyGroups {
+    val seen = (aliases + ownAddress).mapTo(mutableSetOf()) { it.trim().lowercase(Locale.ROOT) }
     val primary = MailAddresses.parse(mail.replyTo).ifEmpty { MailAddresses.parse(mail.sender) }
-    val people =
-        if (all) primary + MailAddresses.parse(mail.recipients) + MailAddresses.parse(mail.cc)
-        else primary
-    val recipients =
-        people
-            .filterNot { it.email.equals(ownAddress, true) }
-            .distinctBy { it.email.lowercase(Locale.ROOT) }
-    require(recipients.size <= 50) { "收件人超过 50 位，请手动选择本次回复对象" }
-    return recipients.joinToString { it.address() }
+    val to = (if (all) primary + MailAddresses.parse(mail.recipients) else primary)
+        .filter { seen.add(it.email.lowercase(Locale.ROOT)) }
+    val cc = if (all) MailAddresses.parse(mail.cc)
+        .filter { seen.add(it.email.lowercase(Locale.ROOT)) } else emptyList()
+    require(to.size + cc.size <= 50) { mailText("收件人超过 50 位，请手动选择本次回复对象", "More than 50 recipients. Select who to include in this reply.") }
+    return ReplyGroups(to.joinToString { it.address() }, cc.joinToString { it.address() })
 }
 
+internal fun replyRecipients(mail: MailItem, ownAddress: String, all: Boolean): String =
+    replyGroups(mail, ownAddress, all).let { groups ->
+        listOf(groups.to, groups.cc).filter { it.isNotBlank() }.joinToString()
+    }
+
 internal fun quotedForward(mail: MailItem): String = buildString {
-    append("\n\n---------- 转发的邮件 ----------\n")
-    append("发件人：${MailAddresses.display(mail.sender)}\n")
-    append("主题：${mail.subject}\n")
-    append("收件人：${MailAddresses.display(mail.recipients)}\n\n")
+    append(mailText("\n\n---------- 转发的邮件 ----------\n", "\n\n---------- Forwarded message ----------\n"))
+    append(if (MailLanguage.english) "From: ${MailAddresses.display(mail.sender)}\n" else "发件人：${MailAddresses.display(mail.sender)}\n")
+    append(if (MailLanguage.english) "Subject: ${mail.subject}\n" else "主题：${mail.subject}\n")
+    append(if (MailLanguage.english) "To: ${MailAddresses.display(mail.recipients)}\n\n" else "收件人：${MailAddresses.display(mail.recipients)}\n\n")
     append(mail.body.orEmpty())
 }

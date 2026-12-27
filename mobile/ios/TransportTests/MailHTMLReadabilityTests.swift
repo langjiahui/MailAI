@@ -42,7 +42,15 @@ import WebKit
                 let delegate = Ready(ready); view.navigationDelegate = delegate
                 view.loadHTMLString(MailHTMLDocument.render(DebugPreview.wideHTML, dark: dark), baseURL: nil)
                 await fulfillment(of: [ready], timeout: 15)
-                try await Task.sleep(for: .milliseconds(150))
+                try await waitForAppearance(dark, in: view)
+                let readyToMeasure = """
+                document.documentElement.dataset.mailaiLayout === 'fit' &&
+                document.getElementById('wide-image').complete && innerWidth === \(Int(width))
+                """
+                for _ in 0..<100 {
+                    if try await view.evaluateJavaScript(readyToMeasure) as? Bool == true { break }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
                 let evaluated = try await view.evaluateJavaScript("""
                 JSON.stringify((()=>{
                   const image=document.getElementById('wide-image'),button=document.getElementById('wide-action');
@@ -58,6 +66,9 @@ import WebKit
                   return {width:innerWidth,scroll:document.documentElement.scrollWidth,imageLeft:i.left,imageRight:i.right,
                     imageRatio:i.width/i.height,imageLoaded:image.complete&&image.naturalWidth===180,
                     buttonLeft:b.left,buttonRight:b.right,scale:Number(document.documentElement.dataset.mailaiScale),
+                    buttonHittable:document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===button,
+                    endVisible:document.getElementById('wide-end').getBoundingClientRect().bottom <=
+                      document.querySelector('[data-mailai-layout-root]').parentElement.getBoundingClientRect().bottom+1,
                     overlappingTextLines:overlap,
                     height:document.documentElement.scrollHeight,viewports:document.querySelectorAll('meta[name=viewport]').length,
                     senderScriptRan:window.untrustedMailScriptRan===true};
@@ -69,6 +80,9 @@ import WebKit
                 for key in ["imageRight", "buttonRight"] { XCTAssertLessThanOrEqual(try XCTUnwrap(value[key] as? Double), width+1, json) }
                 for key in ["imageLeft", "buttonLeft"] { XCTAssertGreaterThanOrEqual(try XCTUnwrap(value[key] as? Double), 0, json) }
                 XCTAssertEqual(try XCTUnwrap(value["imageRatio"] as? Double), 1, accuracy: 0.01, json)
+                XCTAssertEqual(try XCTUnwrap(value["width"] as? Double), width, accuracy: 1, json)
+                XCTAssertEqual(value["buttonHittable"] as? Bool, true, json)
+                XCTAssertEqual(value["endVisible"] as? Bool, true, json)
                 XCTAssertEqual(value["imageLoaded"] as? Bool, true, json)
                 XCTAssertEqual(value["overlappingTextLines"] as? Bool, false, json)
                 XCTAssertEqual(value["viewports"] as? Int, 1)

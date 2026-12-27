@@ -25,6 +25,9 @@ import org.junit.Test
 class UpdatePanelTest {
     @get:Rule val compose = createEmptyComposeRule()
     private var scenario: ActivityScenario<MainActivity>? = null
+    private val english get() = InstrumentationRegistry.getInstrumentation()
+        .targetContext.resources.configuration.locales[0].language == "en"
+    private fun label(zh: String, en: String) = if (english) en else zh
     private val candidate =
         UpdateCandidate(
             "1.3.2",
@@ -50,7 +53,7 @@ class UpdatePanelTest {
                 launched.onActivity { activity ->
                     activity.setContent {
                         MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light) {
-                            MailBottomSheet("应用更新", {}) {
+                            MailBottomSheet(label("应用更新", "App updates"), {}) {
                                 UpdatePanelContent(
                                     current.value,
                                     "1.3.1",
@@ -83,12 +86,15 @@ class UpdatePanelTest {
     @Test
     fun primaryActionRemainsVisibleAfterExpandingLongNotesAndPreferences() {
         show()
-        compose.onNodeWithText("下载更新").assertIsDisplayed()
+        compose.onNodeWithText(label("下载更新", "Download update")).assertIsDisplayed()
         screenshot("available")
-        compose.onNodeWithText("展开更新内容").performScrollTo().performClick()
-        compose.onNodeWithText("更新偏好").performScrollTo().performClick()
-        compose.onNodeWithText("Wi-Fi 自动下载").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("下载更新").assertIsDisplayed().performClick()
+        if (english) compose.onNodeWithText("第 1 项", substring = true).assertDoesNotExist()
+        compose.onNodeWithText(label("展开更新内容", "Read original notes in Chinese"))
+            .performScrollTo().performClick()
+        compose.onNodeWithText("第 16 项", substring = true).assertExists()
+        compose.onNodeWithText(label("更新偏好", "Update preferences")).performScrollTo().performClick()
+        compose.onNodeWithText(label("Wi-Fi 自动下载", "Download on Wi-Fi")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(label("下载更新", "Download update")).assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals("download", action) }
         compose.onNodeWithText("基准版本", substring = true).assertDoesNotExist()
     }
@@ -99,11 +105,13 @@ class UpdatePanelTest {
             current.value.copy(
                 failed = true,
                 failureStage = UpdateFailureStage.CHECK,
-                message = "连接超时，请换个网络后重试",
+                notice = UpdateNotice.TIMEOUT,
             )
         show()
         screenshot("check-failed")
-        compose.onNodeWithText("重试检查").assertIsDisplayed().performClick()
+        compose.onNodeWithText(label("连接超时，请换个网络后重试", "Connection timed out. Try another network."))
+            .assertExists()
+        compose.onNodeWithText(label("重试检查", "Check again")).assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals("check", action)
             current.value =
@@ -114,18 +122,18 @@ class UpdatePanelTest {
                     waitingForWifi = true,
                 )
         }
-        compose.onNodeWithText("取消下载").assertIsDisplayed().performClick()
+        compose.onNodeWithText(label("取消下载", "Cancel download")).assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals("cancel", action)
             current.value =
-                current.value.copy(queued = false, waitingForWifi = false, message = "下载已取消，可稍后重试")
+                current.value.copy(queued = false, waitingForWifi = false, notice = UpdateNotice.DOWNLOAD_CANCELLED)
         }
-        compose.onNodeWithText("下载更新").assertIsDisplayed().performClick()
+        compose.onNodeWithText(label("下载更新", "Download update")).assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals("download", action)
             current.value = current.value.copy(ready = true)
         }
-        compose.onNodeWithText("安装更新").assertIsDisplayed().performClick()
+        compose.onNodeWithText(label("安装更新", "Install update")).assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals("install", action) }
     }
 
@@ -134,13 +142,13 @@ class UpdatePanelTest {
         current.value = current.value.copy(queued = true, waitingForWifi = true)
         show()
         compose.onNodeWithTag("update-primary").assertIsNotEnabled()
-        compose.onNodeWithText("使用当前网络下载").assertIsDisplayed().performClick()
+        compose.onNodeWithText(label("使用当前网络下载", "Use current network")).assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals("download", action)
             current.value = current.value.copy(queued = false, downloading = true, verifying = true)
         }
         compose.onNodeWithTag("update-primary").assertIsNotEnabled()
-        compose.onNodeWithText("取消下载").assertIsDisplayed()
-        compose.onNodeWithText("安装更新").assertDoesNotExist()
+        compose.onNodeWithText(label("取消下载", "Cancel download")).assertIsDisplayed()
+        compose.onNodeWithText(label("安装更新", "Install update")).assertDoesNotExist()
     }
 }

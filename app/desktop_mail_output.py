@@ -185,7 +185,7 @@ class MailOutputStore:
 
     def prepare(self, email_id, account_id, language='zh-CN', source='email'):
         from .account_context import snapshot, use
-        from .mail_output import snapshot as output_snapshot, original
+        from .mail_output import preview as output_snapshot, original
         if not account_id:
             raise ValueError('请先选择邮箱账号。')
         with use(snapshot(str(account_id))):
@@ -225,6 +225,8 @@ class MailOutputStore:
         # capability so closing the dialog cannot delete an in-flight file.
         with self.lock:
             item = self.get(token)
+            if item['data'].get('raw_only'):
+                raise ValueError('邮件正文过大，请导出原始邮件。')
             if item['pdf'] is None:
                 target = Path(self.storage.name) / (token + '.pdf')
                 render_pdf(item['data']['document'], target)

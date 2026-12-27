@@ -3,11 +3,44 @@ import MailAICore
 import Security
 import UIKit
 import SwiftMail
+import NIOSSL
 import ImageIO
 import CryptoKit
 @testable import MailAI
 
 final class ProtocolTests: XCTestCase {
+    private func languageBundle(_ language: String) throws -> Bundle {
+        let path = Bundle.main.bundleURL.appendingPathComponent("\(language).lproj")
+        return try XCTUnwrap(Bundle(url: path))
+    }
+
+    func testBuiltAppLocalizesRuntimeValuesWithoutTranslatingUserContent() throws {
+        let english = try languageBundle("en"), chinese = try languageBundle("zh-Hans")
+        let count = 12, name = "测试邮箱 · 50% %@"
+        XCTAssertEqual(String(localized: "收件箱", bundle: english), "Inbox")
+        XCTAssertEqual(String(localized: "收件箱", bundle: chinese), "收件箱")
+        XCTAssertEqual(String(localized: "外观主题", bundle: english), "Theme")
+        XCTAssertEqual(String(localized: "主题", bundle: english), "Subject")
+        XCTAssertEqual(String(localized: "已选 \(count) 封", bundle: english), "Selected: 12")
+        XCTAssertEqual(String(localized: "已选 \(count) 封", bundle: chinese), "已选 12 封")
+        XCTAssertEqual(String(localized: "移除附件 \(name)", bundle: english), "Remove attachment " + name)
+        XCTAssertEqual(String(localized: "邮箱服务器拒绝连接。请在高级设置核对 IMAP／SMTP 地址、端口和加密方式。", bundle: english),
+                       "Connection refused. Check the IMAP and SMTP server addresses, ports and encryption in Advanced Settings.")
+    }
+
+    func testSavedBackgroundStatusUsesCurrentLanguageAfterUpgrade() throws {
+        let english = try languageBundle("en"), chinese = try languageBundle("zh-Hans")
+        for key in ["尚无系统后台检查记录", "尚未提交系统调度", "尚未检查", "后台收信已关闭",
+                    "3 个邮箱检查完成，1 个连接失败；已保留未送达提醒。", "检查完成，已向系统提交 17 封新邮件提醒。"] {
+            XCTAssertEqual(BackgroundStatus.localized(key, bundle: chinese), key)
+            let translated = BackgroundStatus.localized(key, bundle: english)
+            XCTAssertFalse(translated.isEmpty)
+            XCTAssertNil(translated.range(of: #"\p{Han}"#, options: .regularExpression))
+        }
+        XCTAssertEqual(BackgroundStatus.localized("3 个邮箱检查完成，1 个连接失败；已保留未送达提醒。", bundle: english),
+                       "Accounts checked: 3. Connection failures: 1. Pending notifications have been kept.")
+    }
+
     @MainActor func testBackgroundCredentialsUseSeparateAfterFirstUnlockRecordAndCanBeRemoved() throws {
         let foregroundService = "com.mailai.tests.foreground." + UUID().uuidString
         let backgroundService = "com.mailai.tests.background." + UUID().uuidString
@@ -62,20 +95,49 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(exhausted.messages.isEmpty); XCTAssertEqual(exhausted.total, 2); XCTAssertNil(exhausted.nextUID)
     }
     func testMalformedMetadataRecoversWithFreshReadOnlyHeaderFetch() async throws {
-        let service = NativeMailService()
-        for port in [1995, 1996] {
-            var entry = credential(); entry.account.imapPort = port
-            let list = try await service.summaries(entry, folder: "INBOX", limit: 50)
-            XCTAssertEqual(list.count, 1)
-            XCTAssertEqual(list.first?.uid, 7); XCTAssertEqual(list.first?.validity, 10)
-            XCTAssertEqual(list.first?.subject, "Synthetic mail")
-            XCTAssertEqual(list.first?.senderName, "测试发件人")
-            XCTAssertEqual(list.first?.senderAddress, "sender@example.com")
-            // The next refresh must reuse the successful per-account mode.
-            let again = try await service.summaries(entry, folder: "INBOX", limit: 50)
-            XCTAssertEqual(again.map(\.uid), [7])
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = try MailFiles(root: root)
+        let service = NativeMailService(listCompatibility: MailListCompatibility(files: files))
+        for (port, expectedMode) in [(1995, 1), (1996, 2)] {
+            var entry = credential()
+            entry.account.imapPort = port
+            let snapshot = try await service.mailboxSnapshot(entry, folder: "INBOX", limit: 50)
+            XCTAssertEqual(snapshot.folders.first?.name, "INBOX")
+            XCTAssertEqual(snapshot.messages.count, 1)
+            let message = try XCTUnwrap(snapshot.messages.first)
+            XCTAssertEqual(message.uid, 7)
+            XCTAssertEqual(message.validity, 10)
+            XCTAssertEqual(message.subject, "Synthetic mail")
+            XCTAssertEqual(message.senderName, "测试发件人")
+            XCTAssertEqual(message.senderAddress, "sender@example.com")
+            XCTAssertNil(message.hasAttachments)
+
+            // A new service and cache actor simulate restarting the app.
+            let reopened = MailListCompatibility(files: try MailFiles(root: root))
+            let reused = await reopened.mode(entry.account)
+            XCTAssertEqual(reused, expectedMode)
+            let again = try await NativeMailService(listCompatibility: reopened)
+                .mailboxSnapshot(entry, folder: "INBOX", limit: 50)
+            XCTAssertEqual(again.messages.map(\.uid), [7])
+            var changed = entry.account
+            changed.imapPort = 1993
+            let onDifferentPort = await reopened.mode(changed)
+            let afterExpiration = await reopened.mode(entry.account, now: Date().addingTimeInterval(8 * 24 * 60 * 60))
+            XCTAssertEqual(onDifferentPort, 0)
+            XCTAssertEqual(afterExpiration, 0)
         }
     }
+    func testTLSHandshakeIsDistinguishedFromDisconnectAndServerText() {
+        XCTAssertEqual(NativeMailService.diagnostic(NIOSSLError.handshakeFailed(.zeroReturn), phase: .imapConnect).0, .tlsNegotiation)
+        XCTAssertEqual(NativeMailService.diagnostic(NIOSSLError.uncleanShutdown, phase: .imapFetch).0, .connectionClosed)
+        XCTAssertEqual(NativeMailService.diagnostic(NIOSSLError.unableToValidateCertificate, phase: .imapConnect).0, .certificate)
+        XCTAssertEqual(NativeMailService.diagnostic(IMAPConnectionError.timeout, phase: .imapFetch).0, .timedOut)
+        XCTAssertEqual(NativeMailService.diagnostic(IMAPError.loginFailed("TLS required by account policy"), phase: .imapLogin).0, .authentication)
+        XCTAssertEqual(NativeMailService.diagnostic(IMAPError.commandFailed("TLS mentioned in a server reply"), phase: .imapFolders).0, .serverResponse)
+        XCTAssertEqual(NativeMailService.diagnostic(IMAPError.connectionFailed("Server rejected STARTTLS"), phase: .imapConnect).0, .tlsNegotiation)
+    }
+
     func testConnectionDiagnosticsExcludeServerResponsesAndCredentials() throws {
         let secret = "synthetic-sensitive@example.invalid synthetic-password"
         let (issue, record) = NativeMailService.diagnostic(IMAPError.loginFailed(secret), phase: .imapLogin)
@@ -242,12 +304,12 @@ final class ProtocolTests: XCTestCase {
     func testImportedPhotoUsesActualImageBytesAndPreservesRepresentation() throws {
         let png = try syntheticPhoto(side: 32)
         let imported = try ImportedMailPhoto.attachment(png)
-        XCTAssertEqual(imported.name, "照片.png"); XCTAssertEqual(imported.mimeType, "image/png")
+        XCTAssertEqual(imported.name, String(localized: "照片.") + "png"); XCTAssertEqual(imported.mimeType, "image/png")
         XCTAssertEqual(imported.data, png)
         let image = try XCTUnwrap(UIImage(data: png))
         let jpeg = try XCTUnwrap(image.jpegData(compressionQuality: 0.9))
         let importedJPEG = try ImportedMailPhoto.attachment(jpeg)
-        XCTAssertTrue(["照片.jpg", "照片.jpeg"].contains(importedJPEG.name))
+        XCTAssertTrue(["jpg", "jpeg"].map { String(localized: "照片.") + $0 }.contains(importedJPEG.name))
         XCTAssertEqual(importedJPEG.mimeType, "image/jpeg"); XCTAssertEqual(importedJPEG.data, jpeg)
     }
     func testImportedPhotoRejectsEmptyAndTruncatedPNG() throws {
@@ -261,11 +323,24 @@ final class ProtocolTests: XCTestCase {
         let png = try syntheticPhoto(side: 1800)
         XCTAssertGreaterThan(png.count, 9_746_089)
         XCTAssertLessThan(png.count, MailAttachment.singleLimit)
+        let language = Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "en" : "zh-Hans"
+        try await verifyPhotoDelivery(png, attachment: ImportedMailPhoto.attachment(png), language: language)
+    }
+    func testPhotoSMTPPreservesBothLocalizedFilenames() async throws {
+        let png = try syntheticPhoto(side: 32)
+        for (language, name) in [("en", "Photo.png"), ("zh-Hans", "照片.png")] {
+            var attachment = try ImportedMailPhoto.attachment(png)
+            attachment.name = String(localized: "照片.", bundle: try languageBundle(language)) + "png"
+            XCTAssertEqual(attachment.name, name)
+            try await verifyPhotoDelivery(png, attachment: attachment, language: language)
+        }
+    }
+    private func verifyPhotoDelivery(_ png: Data, attachment: MailAttachment, language: String) async throws {
         let digest = SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
         var draft = MailDraft(); draft.to = "photo-integrity@example.com"
         draft.subject = "synthetic photo integrity"
-        draft.text = "synthetic photo sha256:\(digest) bytes:\(png.count)"
-        draft.attachments = [try ImportedMailPhoto.attachment(png)]
+        draft.text = "synthetic photo sha256:\(digest) bytes:\(png.count) locale:\(language)"
+        draft.attachments = [attachment]
         // The real production builder and TLS SMTP submission path are used.
         // The fixture returns 250 only after decoding MIME and verifying the hash.
         try await NativeMailService().send(credential(), draft: draft)
@@ -292,6 +367,39 @@ final class ProtocolTests: XCTestCase {
     func testSMTPAcceptsSyntheticMessage() async throws {
         var draft = MailDraft(); draft.to = "recipient@example.com"; draft.subject = "synthetic 测试"; draft.text = "synthetic 中文正文"
         try await NativeMailService().send(credential(), draft: draft)
+    }
+    func testSMTPSecondRecipientRejectedAbortsEnvelope() async throws {
+        var draft = MailDraft()
+        draft.to = "recipient@example.com"
+        draft.cc = "rejected@example.com"
+        draft.subject = "synthetic"; draft.text = "synthetic mixed envelope"
+        do {
+            try await NativeMailService().send(credential(), draft: draft)
+            XCTFail("A failed envelope must not reach DATA")
+        } catch let error as SubmissionFailure {
+            XCTAssertFalse(error.uncertain)
+            XCTAssertEqual(error.rejectedRecipient, "rejected@example.com")
+        }
+    }
+    func testIncrementalListAndNotificationLookupRespectGeneration() async throws {
+        let service = NativeMailService(), entry = credential()
+        let head = try await service.mailboxHead(entry, folder: "INBOX", limit: 51, includeFolders: true, cached: [])
+        XCTAssertEqual(head.messages.map(\.uid), [7])
+        var cached = try XCTUnwrap(head.messages.first)
+        cached.preview = "Synthetic offline preview"
+        let refreshed = try await service.mailboxHead(entry, folder: "INBOX", limit: 51, includeFolders: true, cached: [cached])
+        XCTAssertEqual(refreshed.messages.first?.preview, cached.preview)
+        let baseline = try await service.arrivalPage(entry, after: nil, limit: 200)
+        XCTAssertEqual(baseline.messages.map(\.uid), [7])
+        let target = MailNotificationTarget(accountID: entry.account.id, uid: 7, validity: 10)
+        let found = try await service.notificationMessage(entry, target: target)
+        XCTAssertEqual(found?.subject, "Synthetic mail")
+        let wrong = try await service.notificationMessage(entry, target: .init(accountID: entry.account.id, uid: 7, validity: 99))
+        XCTAssertNil(wrong)
+        do {
+            _ = try await service.olderMessages(entry, folder: "INBOX", before: 8, validity: 99, limit: 50)
+            XCTFail("Must not page across UIDVALIDITY generations")
+        } catch { XCTAssertEqual(error as? MailFailure, .changedMailbox) }
     }
     func testSMTPDisconnectAfterDataIsUnsafeToRetry() async throws {
         var draft = MailDraft(); draft.to = "uncertain@example.com"; draft.subject = "synthetic"; draft.text = "synthetic unknown acceptance"

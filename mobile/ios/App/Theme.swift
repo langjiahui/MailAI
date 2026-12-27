@@ -64,7 +64,7 @@ struct MailSearchField: View {
             Image(systemName: "magnifyingglass").foregroundStyle(MailTheme.secondary)
             TextField(prompt, text: $text).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
                 .onSubmit(submitted).accessibilityIdentifier("mail-search-input")
-            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(MailTheme.secondary).frame(width: 44, height: 44) }.accessibilityLabel("清空搜索") }
+            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(MailTheme.secondary).frame(width: 44, height: 44) }.accessibilityLabel(String(localized: "清空搜索")) }
         }.padding(.leading, 12).padding(.trailing, text.isEmpty ? 12 : 0).frame(minHeight: 44).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 12))
     }
 }
@@ -104,16 +104,6 @@ struct MailPrimaryButton: ButtonStyle {
     }
 }
 struct AttachmentPreview: Identifiable { let id = UUID(); let url: URL }
-@MainActor func previewFile(name: String, data: Data) throws -> URL {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("MailAI-Previews", isDirectory: true)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let target = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-    let url = target.appendingPathComponent(MailAttachment.safeName(name))
-    try data.write(to: url, options: [.atomic, .completeFileProtection])
-    return url
-}
-
 struct MailPanelAction: Identifiable {
     let id = UUID()
     let title: String
@@ -135,7 +125,7 @@ struct MailPanelHeader: View {
             Text(title).font(.headline).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(MailTheme.ink).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             Button(action: close) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(MailTheme.secondary).frame(width: 44, height: 44).background(MailTheme.canvas, in: Circle()) }
-                .buttonStyle(MailPressButtonStyle(cornerRadius: 22, pressedScale: 0.96)).accessibilityLabel("关闭" + title).accessibilityIdentifier("close-mail-panel")
+                .buttonStyle(MailPressButtonStyle(cornerRadius: 22, pressedScale: 0.96)).accessibilityLabel(String(localized: "关闭\(title)")).accessibilityIdentifier("close-mail-panel")
         }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 8)
     }
 }
@@ -161,7 +151,7 @@ private struct MailActionPanel: View {
                                         if item.selected { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(MailTheme.blue) }
                                     }.frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, 16).contentShape(Rectangle())
                                 }.buttonStyle(MailPressButtonStyle(cornerRadius: 12, pressedScale: 0.99)).disabled(!item.enabled)
-                                    .accessibilityValue(item.selected ? "已选择" : "")
+                                    .accessibilityValue(item.selected ? String(localized: "已选择") : "")
                             }
                         }.padding(.vertical, 3).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 14))
                     }

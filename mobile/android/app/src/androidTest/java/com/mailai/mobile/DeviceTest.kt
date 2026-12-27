@@ -6,6 +6,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mailai.mobile.data.*
+import com.mailai.mobile.update.UpdateHttp
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import okhttp3.OkHttpClient
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -15,6 +20,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class DeviceTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val returningMailbox = ReturningMailboxRule()
     private val context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -228,10 +234,39 @@ class DeviceTest {
             compose.onNodeWithText("完成").performClick()
             compose.onNodeWithText("应用更新").performScrollTo().performClick()
             compose.waitForIdle()
-            scenario.onActivity { (it.application as MailApplication).updates.cancelCheck() }
-            compose.onNodeWithText("检查更新").assertIsDisplayed().performClick()
-            compose.waitUntil(10000) {
-                compose.onAllNodesWithText("正在检查更新…").fetchSemanticsNodes().isNotEmpty()
+            val updates = (context.applicationContext as MailApplication).updates
+            updates.cancelCheck()
+            // Use a local interceptor to hold the previous check while its cancellation
+            // unwinds. The manual worker queues behind that check, so even an offline
+            // device has time to draw the real pending state before the check completes.
+            val entered = CountDownLatch(1)
+            val finish = CountDownLatch(1)
+            val client = OkHttpClient.Builder().addInterceptor {
+                entered.countDown()
+                finish.await(30, TimeUnit.SECONDS)
+                throw java.io.IOException("Local test ended")
+            }.build()
+            val previous = thread {
+                try {
+                    kotlinx.coroutines.runBlocking { updates.check(UpdateHttp(client)) }
+                } catch (_: java.util.concurrent.CancellationException) {
+                    // Cancellation is part of this scenario.
+                }
+            }
+            try {
+                assertTrue(entered.await(10, TimeUnit.SECONDS))
+                updates.cancelCheck()
+                assertFalse(updates.state.value.checking)
+                compose.onNodeWithText("检查更新").assertIsDisplayed().performClick()
+                compose.waitUntil(10000) {
+                    compose.onAllNodesWithText("正在检查更新…").fetchSemanticsNodes().isNotEmpty()
+                }
+                assertTrue(updates.state.value.checking)
+            } finally {
+                updates.cancelCheck()
+                finish.countDown()
+                previous.join(5000)
+                assertFalse(previous.isAlive)
             }
         } finally {
             (context.applicationContext as MailApplication).updates.cancelCheck()

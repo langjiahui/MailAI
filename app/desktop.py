@@ -724,12 +724,22 @@ class DesktopApi:
     def save_portable_backup(self, filename: str):
         """Save a generated migration package to a selected location."""
         from .portable_backup import stored_path
-        return self._save_backup_file(Path(stored_path(str(filename or ""))))
+        source = Path(stored_path(str(filename or "")))
+        if source.is_dir():
+            from webview import FileDialog
+            from .backup_volumes import save_as
+            selected = self._runtime.window.create_file_dialog(FileDialog.FOLDER)
+            if not selected:
+                return {"ok": False, "canceled": True, "retained": True}
+            return save_as(source, selected[0] if isinstance(selected, (tuple, list)) else selected)
+        return self._save_backup_file(source)
 
     def save_local_backup(self, filename: str):
         """Save an account-scoped rollback snapshot without navigating the UI."""
         from .system_settings import backup_path
-        return self._save_backup_file(Path(backup_path(str(filename or ""))))
+        from .incremental_backup import standalone
+        with standalone(backup_path(str(filename or ""))) as source:
+            return self._save_backup_file(source)
 
     def clipboard_attachments(self):
         """Read actual file-list clipboard formats only, after an explicit paste."""

@@ -22,7 +22,7 @@
     })();
   </script>
   <link rel="icon" type="image/svg+xml" href="/static/assets/mailai-mark.svg?v=glass-green-baowu-1" />
-  <link rel="stylesheet" href="/static/bundle.css?v=0b88de138250" />
+  <link rel="stylesheet" href="/static/bundle.css?v=d3338840f6ed" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -404,12 +404,12 @@
 </ol><button type="button" class="help-entry-action" data-help-action="rules"><span data-i18n="guide.topic.security.action">打开规则中心</span><span aria-hidden="true"> →</span></button><button type="button" class="help-collapse" data-help-collapse data-i18n="guide.collapse">收起步骤</button></div></details></article>
 <article data-guide-topic="import" class="help-topic" data-help-entry data-help-category="data"><details name="help-topics"><summary><span class="help-topic-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 11v6h14v-6M10 2v11M6 9l4 4 4-4"/></svg></span><span class="help-topic-copy"><h5 data-i18n="guide.topic.import.title">导入 Foxmail 旧邮件</h5><span data-i18n="guide.topic.import.desc">扫描去重后导入，历史邮件保留在本地归档。</span></span><svg class="help-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg></summary><div class="help-topic-body"><p class="help-location"><span data-i18n="guide.location">入口</span><span aria-hidden="true"> · </span><span data-i18n="guide.topic.import.location">设置 → 数据与维护 → 从 Foxmail 导入</span></p><ol>
 <li data-i18n="guide.topic.import.step1">先在原客户端导出完整 EML、MBOX 或邮件目录，再核对 MailAI 中的目标邮箱并选择文件。</li>
-<li data-i18n="guide.topic.import.step2">先扫描并去重，查看新增、重复和问题文件，再点击导入缺少的邮件；不会覆盖原客户端邮件，也不会上传服务器。</li>
+<li data-i18n="guide.topic.import.step2">开始导入后会自动跳过重复邮件。完成后可查看新增、重复和问题文件。原客户端邮件会保留，导入的邮件仅保存在本机。</li>
 <li data-i18n="guide.topic.import.step3">完成后从目标邮箱的本地归档阅读。暂停、重启或失败后，可从最近导入记录继续；问题文件可重新导出并重试。</li>
 </ol><button type="button" class="help-entry-action" data-help-settings="maintenance"><span data-i18n="guide.topic.import.action">进入数据与维护</span><span aria-hidden="true"> →</span></button><button type="button" class="help-collapse" data-help-collapse data-i18n="guide.collapse">收起步骤</button></div></details></article>
 <article class="help-topic" data-help-entry data-help-category="data"><details name="help-topics"><summary><span class="help-topic-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 3h12v5H4zM5 8v9h10V8M8 12h4"/></svg></span><span class="help-topic-copy"><h5 data-i18n="guide.topic.backup.title">备份、换机与服务器清理</h5><span data-i18n="guide.topic.backup.desc">区分本机恢复、设备迁移和服务器空间释放。</span></span><svg class="help-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg></summary><div class="help-topic-body"><p class="help-location"><span data-i18n="guide.location">入口</span><span aria-hidden="true"> · </span><span data-i18n="guide.topic.backup.location">设置 → 数据与维护</span></p><ol>
-<li data-i18n="guide.topic.backup.step1">本机备份用于当前设备恢复，可在备份记录中另存为或恢复；恢复前会保留安全副本。</li>
-<li data-i18n="guide.topic.backup.step2">换电脑使用导出到新设备和从旧设备导入，可限定导出日期并设置迁移密码。新设备需重新配置邮箱授权码和模型密钥。</li>
+<li data-i18n="guide.topic.backup.step1">勾选增量后，首次创建完整备份，随后复用已校验的原件。每三次重建一份完整备份，另存时会自动合成独立 ZIP。</li>
+<li data-i18n="guide.topic.backup.step2">大迁移包会自动分卷，请在新设备上同时选中所有分卷。限定日期时只添加缺少的邮件。完整迁移前会保留安全副本。新设备需重新配置邮箱授权码和模型密钥。</li>
 <li data-i18n="guide.topic.backup.step3">清理服务器邮件时，先选择范围并预览，再核对列表和邮箱地址。执行前会备份，本机邮件保留；网页版和其他设备可能不再显示，恢复本地备份不会重新上传。</li>
 </ol><button type="button" class="help-entry-action" data-help-settings="maintenance"><span data-i18n="guide.topic.backup.action">管理备份与迁移</span><span aria-hidden="true"> →</span></button><button type="button" class="help-collapse" data-help-collapse data-i18n="guide.collapse">收起步骤</button></div></details></article>
 </div></section>
@@ -585,7 +585,7 @@
         <div class="maintenance-grid">
           <section class="diagnostic-card client-import-card">
             <div class="maintenance-card-head"><span class="connection-icon"><svg viewBox="0 0 20 20"><path d="M3 6h14v10H3zM3 6l7 5 7-5M10 2v5M8 5l2 2 2-2"/></svg></span><div class="maintenance-card-copy"><h3><span data-i18n="ui.f4362de9e3b9">导入旧邮件</span></h3><p><span data-i18n="ui.33981ff36dc7">把 Foxmail 等客户端导出的历史邮件补到本机。</span></p></div><span class="maintenance-badge"><span data-i18n="ui.04627c2bc960">仅保存在本机</span></span></div>
-            <div class="maintenance-card-actions"><button id="btn-import-client-mail" type="button" class="action-btn action-secondary"><span data-i18n="ui.a3033d54535c">从 Foxmail 导入</span></button><span><span data-i18n="ui.0b1243da98e7">先扫描去重，再确认导入；原邮件不会被覆盖。</span></span></div>
+            <div class="maintenance-card-actions"><button id="btn-import-client-mail" type="button" class="action-btn action-secondary"><span data-i18n="ui.a3033d54535c">从 Foxmail 导入</span></button><span><span data-i18n="ui.0b1243da98e7">自动去重，仅在本机导入，不覆盖已有邮件。</span></span></div>
           </section>
           <section class="diagnostic-card maintenance-diagnostics">
             <div class="maintenance-card-head"><span class="connection-icon"><svg viewBox="0 0 20 20"><path d="M4 10h2l1.5-4 3 8 1.8-4H16M10 2.8a7.2 7.2 0 1 1 0 14.4 7.2 7.2 0 0 1 0-14.4Z"/></svg></span><div class="maintenance-card-copy"><h3 data-i18n="maint.diagTitle">运行诊断</h3><p data-i18n="maint.diagCopy">检查本地数据与邮箱、AI 服务连接，不发送邮件。</p></div><span id="diagnostic-card-status" class="maintenance-badge" role="status" aria-live="polite" data-i18n="maint.diagUnchecked">尚未检查</span></div>
@@ -595,13 +595,13 @@
             <div class="maintenance-card-head"><span class="connection-icon"><svg viewBox="0 0 20 20"><path d="M4 4h12v4H4zM5 8v8h10V8M8 11h4"/></svg></span><div class="maintenance-card-copy"><h3 data-i18n="maint.backupTitle">备份与换机</h3><p data-i18n="maint.backupCopy">本地备份用于当前设备回滚；迁移包用于换电脑或跨系统迁移。</p></div><span class="maintenance-badge" data-i18n="maint.backupBadge">本机与迁移</span></div>
             <div class="maintenance-backup-body">
               <section class="maintenance-local-backups" aria-labelledby="maintenance-records-title">
-                <div class="maintenance-subsection-head"><div><h4 id="maintenance-records-title" data-i18n="maint.backupRecords">备份记录</h4><p data-i18n="maint.backupRecordsHint">恢复前会自动保留安全副本</p></div><button id="btn-create-backup" type="button" class="action-btn action-primary" data-i18n="maint.backupBtn">＋ 本机备份</button></div>
+                <div class="maintenance-subsection-head"><div><h4 id="maintenance-records-title" data-i18n="maint.backupRecords">备份记录</h4><p data-i18n="maint.backupRecordsHint">每周自动增量，定期完整备份。另存时自动合成完整副本。</p></div><div class="backup-create-actions"><label><input id="backup-incremental" type="checkbox"><span data-i18n="backup.incremental">增量</span></label><button id="btn-create-backup" type="button" class="action-btn action-primary" data-i18n="maint.backupBtn">＋ 本机备份</button></div></div>
                 <div id="backup-list" class="backup-list"></div>
               </section>
               <section class="maintenance-migration" aria-labelledby="maintenance-migration-title">
-                <div class="maintenance-subsection-head"><div><h4 id="maintenance-migration-title" data-i18n="maint.migrationTitle">设备迁移</h4><p data-i18n="maint.migrationHint">把邮件带到新电脑，或从旧设备接续使用。</p></div></div>
-                <div class="portable-export-range"><label><span data-i18n="maint.rangeSince">导出起始</span><input id="portable-export-since" type="date"></label><label><span data-i18n="maint.rangeUntil">导出截止</span><input id="portable-export-until" type="date"></label><span data-i18n="maint.rangeHint">留空迁移全部。限定日期时不含小邮对话、简报、技能、运行文件和持续任务。</span></div>
-                <div class="maintenance-card-actions"><button id="btn-export-portable" type="button" class="action-btn action-secondary" data-i18n="maint.exportBtn">导出到新设备</button><button id="btn-import-portable" type="button" class="action-btn action-secondary" data-i18n="maint.importBtn">从旧设备导入</button><input id="portable-backup-file" type="file" accept=".mailai-backup,application/octet-stream" hidden></div>
+                <div class="maintenance-subsection-head"><div><h4 id="maintenance-migration-title" data-i18n="maint.migrationTitle">设备迁移</h4><p data-i18n="maint.migrationHint">大文件自动分卷，导入时请选中所有分卷。</p></div></div>
+                <div class="portable-export-range"><label><span data-i18n="maint.rangeSince">开始日期</span><input id="portable-export-since" type="date"></label><label><span data-i18n="maint.rangeUntil">截止日期</span><input id="portable-export-until" type="date"></label><span data-i18n="maint.rangeHint">日期适用于导入和导出。限定日期只补缺少的邮件。完整迁移会替换本地邮箱。</span></div>
+                <div class="maintenance-card-actions"><button id="btn-export-portable" type="button" class="action-btn action-secondary" data-i18n="maint.exportBtn">导出到新设备</button><button id="btn-import-portable" type="button" class="action-btn action-secondary" data-i18n="maint.importBtn">从旧设备导入</button><input id="portable-backup-file" type="file" multiple accept=".mailai-backup,application/octet-stream" hidden></div>
                 <p class="maintenance-migration-note" data-i18n="maint.portableNote">迁移包包含邮件内容，建议设置密码；不包含邮箱授权码和模型密钥</p>
               </section>
             </div>
@@ -1690,7 +1690,7 @@
       </form>
     </dialog>
   </div>
-  <script src="/static/bundle.js?v=a39f68f958e0"></script>
+  <script src="/static/bundle.js?v=b8a8c165eae4"></script>
   <script src="/static/settings-scroll.js?v=5"></script>
   <script type="module" src="/static/author-logo.js?v=10"></script>
 </body>

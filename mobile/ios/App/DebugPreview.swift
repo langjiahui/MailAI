@@ -33,6 +33,16 @@ import MailAICore
             if CommandLine.arguments.contains("--ui-offline") { throw MailFailure.invalid("合成离线状态") }
             return CommandLine.arguments.contains("--ui-empty-inbox") ? [] : DebugPreview.messages(folder: folder).filter { !removed.contains($0.id) }
         }
+        func notificationMessage(_ credential: AccountCredential, target: MailNotificationTarget) async throws -> MailSummary? {
+            if CommandLine.arguments.contains("--ui-refresh-during-notification") {
+                // Reproduce a periodic refresh while the UID lookup is in flight.
+                await MainActor.run { BackgroundMail.shared.refreshID = UUID() }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            return try await summaries(credential, folder: "INBOX", limit: Int.max).first {
+                $0.uid == target.uid && $0.validity == target.validity
+            }
+        }
         func read(_ credential: AccountCredential, summary: MailSummary) async throws -> ReadResult {
             if CommandLine.arguments.contains("--ui-read-failure") { throw MailFailure.invalid("合成正文读取失败，可重试。") }
             let html: String?
@@ -52,7 +62,7 @@ import MailAICore
                 let data = await MainActor.run { DebugPreview.pdfData() }
                 attachment = .init(id: "pdf", name: "合成项目方案.pdf", mimeType: "application/pdf", size: data.count)
             } else { attachment = .init(id: "2", name: "测试说明.txt", mimeType: "text/plain", size: 9) }
-            return .init(body: .init(text: "这是一封用于界面验收的合成邮件。\n请于周五前确认测试材料。", html: html,
+            return .init(body: .init(text: (CommandLine.arguments.contains("--ui-work") && summary.uid >= 15) ? (summary.preview ?? "") : "这是一封用于界面验收的合成邮件。\n请于周五前确认测试材料。", html: html,
                 attachments: [attachment],
                 recipients: [.init(name: "测试用户", email: "demo@example.com"), .init(name: "协作人", email: "team@example.com")]), markedRead: true)
         }
@@ -129,6 +139,17 @@ import MailAICore
             var extra = MailSummary(uid: UInt32(8 + index), validity: 10, folder: folder, subject: titles[index], sender: senders[index] + " <team@example.com>", replyAddress: "team@example.com", date: Date(timeIntervalSince1970: 1793102000 - Double(index * 3600)), unread: index == 1, messageID: "<ui-\(index)@example.com>")
             extra.senderName = senders[index]; extra.preview = "仅用于界面验收的合成内容，请确认下一步安排。"; extra.isFlagged = index == 0; extra.hasAttachments = index == 1
             result.append(extra)
+        }
+        if CommandLine.arguments.contains("--ui-work") {
+            var request = MailSummary(uid: 16, validity: 10, folder: folder, subject: "采购合同 · 交付时间调整",
+                sender: "林晓雨 <lin@example.com>", replyAddress: "lin@example.com", date: Date().addingTimeInterval(-3600), unread: true, messageID: "<proposal@example.com>")
+            request.preview = "能否将 17 日交货改到 18 日？请于今天 16 点前回复。"
+            request.senderName = "林晓雨"; request.hasAttachments = true
+            var earlier = MailSummary(uid: 15, validity: 10, folder: folder, subject: "采购合同 · 交付确认",
+                sender: request.sender, replyAddress: request.replyAddress, date: Date().addingTimeInterval(-7*86400), unread: false, messageID: "<contract@example.com>")
+            earlier.preview = "双方已确认 17 日交货。"; earlier.senderName = "林晓雨"; earlier.hasAttachments = true
+            request.parentMessageID = earlier.messageID
+            result.insert(contentsOf: [request, earlier], at: 0)
         }
         if CommandLine.arguments.contains("--ui-long-inbox") {
             for index in 7...36 {

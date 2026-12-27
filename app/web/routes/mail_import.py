@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import logging
+import threading
 import time
 
 from fastapi import APIRouter, HTTPException, Request
@@ -15,6 +16,7 @@ from ... import mail_import as importer
 router = APIRouter()
 log = logging.getLogger(__name__)
 UPLOAD_IDLE_SECONDS = 20
+SMALL_UPLOAD_BYTES = 256 * 1024
 
 
 class ImportRequest(BaseModel):
@@ -65,7 +67,7 @@ def api_mail_import_report(token: str):
                         headers={'Cache-Control': 'no-store'})
 
 
-async def _disk_io(function, *args):
+async def _disk_io(function, *args, on_cancel=None):
     # Await the actual disk operation even if the request is canceled. Otherwise
     # cleanup could unlink a file or release its writer while it is still in use.
     started = time.monotonic()
@@ -81,6 +83,8 @@ async def _disk_io(function, *args):
                 # Shutdown can cancel a request again during cleanup. Keep
                 # shielding until the worker has actually released the file.
                 canceled = True
+                if on_cancel is not None:
+                    on_cancel()
                 continue
             except BaseException:
                 if canceled:
@@ -118,13 +122,14 @@ class _Upload:
             replay = self.index is not None and self.index < job['files']
             needed = max(job['bytes'], int(declared)) if replay else job['bytes'] + int(declared) * 2
             importer.ensure_space(self.path.parent, needed)
+            self.checkpoint = min(int(declared), 4 * 1024**2)
         self.output = self.path.open('wb')
 
     def write(self, chunk):
         self.size += len(chunk)
         if self.size > self.limit:
             raise ValueError(f'邮件大小至少 {self.size / 1024**2:.1f} MB，超过当前 {self.limit // 1024**2} MB 限制')
-        if self.size >= self.checkpoint:
+        if self.size > self.checkpoint:
             importer.ensure_space(self.path.parent, len(chunk))
             self.checkpoint = self.size + 4 * 1024**2
         self.output.write(chunk)
@@ -137,6 +142,17 @@ class _Upload:
         self.succeeded = True
         return result
 
+    def commit(self, pending, canceled):
+        # One worker can flush the bounded tail, commit its receipt and release
+        # ownership. Cancellation during the write still discards the file.
+        try:
+            if pending and not canceled.is_set():
+                self.write(pending)
+            if not canceled.is_set():
+                return self.finish()
+        finally:
+            self.close()
+
     def close(self):
         try:
             if self.output is not None:
@@ -148,6 +164,7 @@ class _Upload:
                     if not self.succeeded:
                         self.path.unlink(missing_ok=True)
                 finally:
+                    self.key = None
                     importer.end_upload(self.token, committed=self.succeeded)
 
 
@@ -159,14 +176,26 @@ async def api_mail_import_upload(token: str, request: Request, name: str, index:
         skipped = await _disk_io(upload.open, declared)
         if skipped is not None:
             return skipped
+        pending = bytearray() if declared.isdigit() and int(declared) <= SMALL_UPLOAD_BYTES else None
         stream = request.stream().__aiter__()
         while True:
             try:
                 chunk = await asyncio.wait_for(anext(stream), timeout=UPLOAD_IDLE_SECONDS)
             except StopAsyncIteration:
                 break
+            if not chunk:
+                continue
+            if pending is not None:
+                if len(pending) + len(chunk) <= SMALL_UPLOAD_BYTES:
+                    pending.extend(chunk)
+                    continue
+                # An understated length must never cause unbounded buffering.
+                if pending:
+                    await _disk_io(upload.write, pending)
+                pending = None
             await _disk_io(upload.write, chunk)
-        return await _disk_io(upload.finish)
+        canceled = threading.Event()
+        return await _disk_io(upload.commit, pending, canceled, on_cancel=canceled.set)
     except importer.UploadMismatch as exc:
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
@@ -181,7 +210,8 @@ async def api_mail_import_upload(token: str, request: Request, name: str, index:
         log.warning('Local mail upload disk error: index=%s bytes=%s errno=%s', index, upload.size, exc.errno)
         raise HTTPException(507, importer.file_error(exc)) from exc
     finally:
-        await _disk_io(upload.close)
+        if upload.key is not None:
+            await _disk_io(upload.close)
 
 
 @router.post('/api/mail/client-imports/{token}/skip-file')

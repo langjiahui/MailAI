@@ -1,5 +1,6 @@
 package com.mailai.mobile.ui
 
+import androidx.core.graphics.drawable.toDrawable
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -85,7 +86,7 @@ internal fun MailSystemBars() {
 
                 @Deprecated("Deprecated in Android") override fun getOpacity() = PixelFormat.OPAQUE
             }
-        window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(background))
+        window?.setBackgroundDrawable(background.toDrawable())
         // The full-screen Compose Surface paints over Window.background, including the
         // inset area. Paint the native-button protection above that Surface instead.
         overlayHost.overlay.add(protection)

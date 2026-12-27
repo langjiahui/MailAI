@@ -18,8 +18,9 @@ from pathlib import Path
 from dotenv import set_key
 from imapclient import IMAPClient
 
-from . import config, db, credential_store, smtp_client
+from . import config, db, credential_store, smtp_client, incremental_backup
 from .mail_providers import discover
+from .mail_time import LOCAL_DAY
 from .mail_connection import issue_kind
 from .llm import client as llm_client
 from .llm.providers import KEYLESS_PLACEHOLDER, KEYLESS_PROVIDERS, PRESETS, completion_url, validate_extra
@@ -993,14 +994,23 @@ def diagnostics(lang: str = "zh", progress=None) -> dict:
 
     begin('backup')
     if account:
-        from .automatic_backup import _automatic_files, INTERVAL_SECONDS
+        from .automatic_backup import _automatic_files, INTERVAL_SECONDS, problem
         automatic = _automatic_files(account_id)
         recent = bool(automatic and time.time() - automatic[0].stat().st_mtime < INTERVAL_SECONDS + 24 * 3600)
-        add(t('自动备份', 'Automatic backup'), 'pass' if recent else 'warning',
-            t('最近 8 天已有完整本地备份' if recent else '尚无近期自动备份；软件运行时会定期尝试，空间不足时请手动备份',
-              'A full local backup exists from the last 8 days' if recent else
-              'No recent automatic backup; the app retries while running. Back up manually if space is low'),
-            check_id='backup')
+        reason, _ = problem(account_id)
+        if reason == 'space':
+            detail = t('磁盘空间不足，释放空间后将自动重试', 'Not enough space. Free up disk space for the next retry.')
+        elif reason == 'missing':
+            detail = t('存在缺失的邮件原文，请检查本地文件或重新下载', 'Some originals are missing. Check local files or download them again.')
+        elif reason:
+            detail = t('上次自动备份未完成，请检查磁盘和邮件文件', 'The last backup failed. Check storage and mail files.')
+        elif recent:
+            detail = t('最近 8 天已有完整本地备份', 'A full local backup exists from the last 8 days')
+        else:
+            detail = t('尚无近期自动备份，软件运行时会定期尝试', 'No recent automatic backup. The app retries while running.')
+        if automatic:
+            detail += ' · ' + datetime.fromtimestamp(automatic[0].stat().st_mtime).strftime('%Y-%m-%d %H:%M')
+        add(t('自动备份', 'Automatic backup'), 'pass' if recent and not reason else 'warning', detail, check_id='backup')
 
     else:
         add(names['backup'],'warning',t('尚未登录邮箱，未检查自动备份','No mailbox signed in; backup not checked'),check_id='backup')
@@ -1127,33 +1137,111 @@ def diagnostics(lang: str = "zh", progress=None) -> dict:
             "checked_at": datetime.now().isoformat(timespec="seconds")}
 
 
-def create_backup(include_raw: bool = True, *, automatic: bool = False) -> dict:
-    """备份当前账号数据库和原始邮件，不包含授权码与模型密钥。"""
+def _reserve_storage(*requirements):
+    """Combine overlapping working sets on each destination volume."""
+    volumes = {}
+    for folder, size in requirements:
+        device = os.stat(folder).st_dev
+        volumes[device] = (folder, volumes.get(device, (None, 0))[1] + size)
+    for folder, size in volumes.values():
+        if shutil.disk_usage(folder).free < size + 64 * 1024**2:
+            raise ValueError('磁盘空间不足，请释放空间后重试')
+
+
+def _raw_files(directory=None):
+    """Never follow links, skip unreadable directories or include devices."""
+    def fail(error):
+        raise error
+    directory = directory or config.RAW_DIR
+    if os.path.islink(directory):
+        raise ValueError('原始邮件目录包含符号链接')
+    if not os.path.exists(directory):
+        return
+    for root, dirs, files in os.walk(directory, onerror=fail):
+        if any(os.path.islink(os.path.join(root, name)) for name in dirs):
+            raise ValueError('原始邮件目录包含符号链接')
+        for name in files:
+            path = os.path.join(root, name)
+            info = os.stat(path, follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError('原始邮件目录包含符号链接或特殊文件')
+            relative = os.path.relpath(path, directory).replace(os.sep, '/')
+            if ':' in relative or chr(92) in relative or relative.startswith('..'):
+                raise ValueError('备份中包含不安全的文件路径')
+            yield path, 'raw/' + relative, info
+
+
+def create_backup(include_raw: bool = True, *, automatic: bool = False, incremental: bool = False,
+                  cleanup_hashes: dict[int, str] | None = None, before_restore: bool = False) -> dict:
+    if include_raw and cleanup_hashes is None and not before_restore:
+        from .automatic_backup import _automatic_files
+        key = _account_key(config.IMAP_HOST, config.IMAP_USER) if config.IMAP_USER else "local"
+        with incremental_backup.lock:
+            generation, previous = 0, {}
+            if automatic or incremental:
+                points = (_automatic_files(key) if automatic else
+                          incremental_backup.manual_points(Path(config.DATA_DIR, 'backups'), key))
+                generation, previous = incremental_backup.plan(points)
+            return _write_backup(include_raw, automatic=automatic, generation=generation, previous=previous)
+    return _write_backup(include_raw, cleanup_hashes=cleanup_hashes, before_restore=before_restore)
+
+
+def _write_backup(include_raw, *, automatic=False, cleanup_hashes=None, before_restore=False, generation=0, previous=None):
+    """Manual and weekly backups require every reference.
+
+    A rollback copy must also work when restoring an already-damaged mailbox.
+    Only pre-existing missing files outside the cleanup set may become cache-only
+    rows. Every object selected for deletion must pass a read-back digest check.
+    """
+    if cleanup_hashes is not None and (not cleanup_hashes or not include_raw):
+        raise ValueError('备份文件校验失败，已保留现有备份')
+    protected = cleanup_hashes or {}
+    protected_paths = {}
+    missing = 0
     backup_dir = os.path.join(config.DATA_DIR, "backups")
     os.makedirs(backup_dir, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     account_id = _account_key(config.IMAP_HOST, config.IMAP_USER) if config.IMAP_USER else "local"
     filename = f"MailAI-{account_id}-{stamp}{'-auto' if automatic else ''}.zip"
+    if previous is not None:
+        family = 'auto' if automatic else 'manual'
+        filename = f"MailAI-{account_id}-{stamp}{'-delta' if generation else ''}-{family}.zip"
     target = os.path.join(backup_dir, filename)
     partial = target + ".part"
     try:
-        with tempfile.TemporaryDirectory() as temp_dir:
+        _reserve_storage((backup_dir, os.path.getsize(config.DB_PATH) * 2))
+        with tempfile.TemporaryDirectory(dir=backup_dir) as temp_dir:
             db_copy = os.path.join(temp_dir, "mailai.db")
             with _sqlite_connection(config.DB_PATH) as source, _sqlite_connection(db_copy) as destination:
                 source.backup(destination)
             # Portable paths belong only to the snapshot, never the live database.
             referenced_raw = set()
             with _sqlite_connection(db_copy) as snapshot:
-                if automatic and snapshot.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
-                    raise ValueError('数据库校验未通过，自动备份已停止')
-                for email_id, raw_path in snapshot.execute("SELECT id,raw_path FROM emails WHERE raw_path IS NOT NULL").fetchall():
+                if snapshot.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
+                    raise ValueError('数据库校验未通过，备份已停止')
+                for email_id, raw_path in snapshot.execute("SELECT id,raw_path FROM emails NOT INDEXED WHERE raw_path IS NOT NULL"):
                     relative = os.path.relpath(raw_path, config.RAW_DIR).replace(os.sep, "/")
                     if relative == ".." or relative.startswith("../"):
                         raise ValueError("邮件原文位于当前账号目录之外，无法创建可迁移备份")
+                    if email_id in protected:
+                        protected_paths[email_id] = 'raw/' + relative
+                    elif not automatic and (before_restore or protected):
+                        try:
+                            os.stat(raw_path)
+                        except FileNotFoundError:
+                            snapshot.execute("UPDATE emails SET raw_path=NULL WHERE id=?", (email_id,))
+                            missing += 1
+                            continue
                     snapshot.execute("UPDATE emails SET raw_path=? WHERE id=?", (relative, email_id))
-                    if automatic and include_raw:
+                    if include_raw:
                         referenced_raw.add('raw/' + relative)
+            if protected_paths.keys() != protected.keys():
+                raise ValueError('备份文件校验失败，已保留现有备份')
+            if missing:
+                filename = filename[:-4] + '-partial.zip'
+                target = os.path.join(backup_dir, filename)
             manifest = {
+                "missing_raw_messages": missing, "verified_cleanup_messages": len(protected),
                 "version": 2, "created_at": datetime.now().isoformat(timespec="seconds"),
                 "account": config.IMAP_USER, "imap_host": config.IMAP_HOST,
                 "includes_raw_mail": include_raw,
@@ -1162,20 +1250,46 @@ def create_backup(include_raw: bool = True, *, automatic: bool = False) -> dict:
             from . import companion_growth
             companion_copy = os.path.join(temp_dir, 'companion.sqlite3')
             companion_growth.export_store(companion_copy)
-            with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            with ExitStack() as dependencies, zipfile.ZipFile(partial, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
+                capture = incremental_backup.Capture(target, previous, dependencies) if previous is not None else None
+                os.chmod(partial, stat.S_IRUSR | stat.S_IWUSR)
                 archive.write(db_copy, "mailai.db")
                 archive.write(companion_copy, 'companion.sqlite3')
+                if include_raw:
+                    budget = 0
+                    for path, name, before in _raw_files():
+                        cost = before.st_size + before.st_size // 1000 + 512
+                        reused = capture and capture.reuse(path, name)
+                        if not reused and budget < cost:
+                            _reserve_storage((backup_dir, cost))
+                            budget = min(32 * 1024**2, max(0, shutil.disk_usage(backup_dir).free - 64 * 1024**2))
+                        if not reused:
+                            budget -= cost
+                            if capture:
+                                capture.write(archive, path, name, before.st_size)
+                            else:
+                                archive.write(path, name)
+                        after = os.stat(path, follow_symlinks=False)
+                        if (after.st_ino, after.st_size, after.st_mtime_ns) != (before.st_ino, before.st_size, before.st_mtime_ns):
+                            raise ValueError('备份期间邮件原文发生变化，请重试')
+                        referenced_raw.discard(name)
+                if referenced_raw:
+                    raise ValueError(f'备份缺少邮件原文（{len(referenced_raw)} 份），已保留现有备份')
+                if capture:
+                    manifest.update(version=4 if generation else 2, generation=generation)
+                    capture.finish(archive, manifest)
                 archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-                if include_raw and os.path.isdir(config.RAW_DIR):
-                    for root, _, files in os.walk(config.RAW_DIR):
-                        for name in files:
-                            path = os.path.join(root, name)
-                            if os.path.islink(path):
-                                raise ValueError("原始邮件目录包含符号链接，备份已停止")
-                            archive.write(path, os.path.join("raw", os.path.relpath(path, config.RAW_DIR)))
-                if referenced_raw and not referenced_raw.issubset(archive.namelist()):
-                    raise ValueError('自动备份缺少邮件原文，已保留现有备份')
-            os.chmod(partial, stat.S_IRUSR | stat.S_IWUSR)
+            # Only publish a closed, readable snapshot. testzip streams each
+            # member, checking the local headers and CRC including the DB.
+            with zipfile.ZipFile(partial) as check:
+                if check.testzip() is not None:
+                    raise ValueError('备份文件校验失败，已保留现有备份')
+                for email_id, name in protected_paths.items():
+                    with check.open(name) as original:
+                        if hashlib.file_digest(original, 'sha256').hexdigest() != protected[email_id]:
+                            raise ValueError('备份文件校验失败，已保留现有备份')
+            with open(partial, 'r+b') as saved:
+                os.fsync(saved.fileno())
             os.replace(partial, target)
     finally:
         try:
@@ -1184,8 +1298,11 @@ def create_backup(include_raw: bool = True, *, automatic: bool = False) -> dict:
             pass
     size = os.path.getsize(target)
     db.add_audit_log(None, "local_backup", actor="system" if automatic else "user",
-                     reason=f"创建{'自动' if automatic else '本地'}备份 {filename}", meta={"size": size})
-    return {"ok": True, "filename": filename, "size": size, "created_at": manifest["created_at"]}
+                     reason=f"创建{'自动' if automatic else '本地'}备份 {filename}",
+                     meta={"size": size, "missing_raw_messages": missing, "verified_cleanup_messages": len(protected)})
+    return {"ok": True, "filename": filename, "size": size, "created_at": manifest["created_at"],
+            "incremental": bool(generation), "reused": manifest.get("reused", 0),
+            "missing_raw_messages": missing, "verified_cleanup_messages": len(protected)}
 
 
 def list_backups() -> list[dict]:
@@ -1197,8 +1314,8 @@ def list_backups() -> list[dict]:
     result = []
     for name in sorted(os.listdir(backup_dir), reverse=True):
         path = os.path.join(backup_dir, name)
-        if name.startswith(prefix) and name.endswith(".zip") and os.path.isfile(path):
-            result.append({"filename": name, "size": os.path.getsize(path),
+        if name.startswith(prefix) and name.endswith(".zip") and os.path.isfile(path) and not os.path.islink(path):
+            result.append({"filename": name, "size": os.path.getsize(path), "incremental": incremental_backup.is_delta(name),
                            "created_at": datetime.fromtimestamp(os.path.getmtime(path)).isoformat(timespec="seconds")})
     return result[:30]
 
@@ -1209,7 +1326,7 @@ def backup_path(filename: str) -> str:
     if filename != os.path.basename(filename) or not filename.startswith(prefix) or not filename.endswith(".zip"):
         raise ValueError("备份文件名无效")
     path = os.path.join(config.DATA_DIR, "backups", filename)
-    if not os.path.isfile(path):
+    if os.path.islink(path) or not os.path.isfile(path):
         raise FileNotFoundError(filename)
     return path
 
@@ -1218,7 +1335,15 @@ def delete_backup(filename: str) -> dict:
     """Delete one validated backup belonging to the active account."""
     path = backup_path(filename)
     size = os.path.getsize(path)
-    os.unlink(path)
+    if filename.endswith(('-auto.zip', '-manual.zip')):
+        from .automatic_backup import _automatic_files
+        key = filename.split('-')[1]
+        with incremental_backup.lock:
+            points = (_automatic_files(key) if filename.endswith('-auto.zip') else
+                      incremental_backup.manual_points(Path(path).parent, key))
+            incremental_backup.remove(Path(path), points)
+    else:
+        os.unlink(path)
     db.add_audit_log(None, "local_backup_delete", actor="user",
                      reason=f"删除本地备份 {filename}", meta={"size": size})
     return {"ok": True, "filename": filename, "deleted_size": size}
@@ -1242,6 +1367,17 @@ def _freeze_restored_side_effects(snapshot_path: str):
                 "error='记录来自恢复的备份，请核对实际发送结果后处理' "
                 "WHERE status IN ('queued','sending')"
             )
+        if 'trash_tombstones' in tables:
+            # Keep local suppression markers but discard every historical
+            # path, including completed tasks with pending file cleanup.
+            connection.execute("UPDATE trash_tombstones SET raw_path=''")
+            connection.execute("UPDATE trash_tombstones SET state='blocked',error='已从备份恢复，请重新核对服务器' WHERE state='pending'")
+        if 'runtime_settings' in tables:
+            connection.execute("DELETE FROM runtime_settings WHERE key='server_cleanup_automation'")
+        if 'server_cleanup_jobs' in tables:
+            connection.execute("DELETE FROM server_cleanup_jobs WHERE status='preview'")
+        if 'undo_operations' in tables:
+            connection.execute("DELETE FROM undo_operations")
         if 'seen_sync_jobs' in tables:
             connection.execute("DELETE FROM seen_sync_jobs")
         if 'sent_archive_jobs' in tables:
@@ -1271,24 +1407,23 @@ def _stage_range_restore(snapshot_path, staged_raw, temp_dir, start_date, end_da
     merged_db = os.path.join(temp_dir, 'merged.db')
     _copy_database(config.DB_PATH, merged_db)
     merged_raw = os.path.join(temp_dir, 'merged-raw')
-    if os.path.isdir(config.RAW_DIR):
-        shutil.copytree(config.RAW_DIR, merged_raw)
-    else:
-        os.makedirs(merged_raw)
+    # Install only the new namespace. Unrelated live files never move.
+    os.makedirs(merged_raw)
     namespace = 'restored-' + os.path.basename(temp_dir)
     restored = 0
+    moved = {}
     with _sqlite_connection(snapshot_path) as source, _sqlite_connection(merged_db) as target:
         source.row_factory = sqlite3.Row
         target.row_factory = sqlite3.Row
         columns = {row[1] for row in target.execute('PRAGMA table_info(emails)')}
-        with closing(source.execute("SELECT * FROM emails WHERE substr(COALESCE(NULLIF(date,''),created_at),1,10) BETWEEN ? AND ?", (start_date, end_date))) as rows:
+        with closing(source.execute(f"SELECT * FROM emails WHERE {LOCAL_DAY} BETWEEN ? AND ?", (start_date, end_date))) as rows:
             for row in rows:
                 values = {key: row[key] for key in row.keys() if key in columns and key != 'id'}
-                existing = target.execute('SELECT * FROM emails WHERE folder=? AND uid=?', (row['folder'], row['uid'])).fetchone()
+                existing = target.execute(f'SELECT *, {LOCAL_DAY} AS local_day FROM emails WHERE folder=? AND uid=?', (row['folder'], row['uid'])).fetchone()
                 if existing and (existing['message_id'] or '') != (row['message_id'] or ''):
                     raise ValueError('备份邮件与当前邮件的服务器编号冲突，未恢复任何邮件')
                 # A current row outside the selected dates must remain untouched.
-                if existing and not start_date <= (existing['date'] or existing['created_at'] or '')[:10] <= end_date:
+                if existing and not start_date <= (existing['local_day'] or '') <= end_date:
                     raise ValueError('备份邮件与范围外现有邮件冲突，未恢复任何邮件')
                 raw_path = values.get('raw_path')
                 if raw_path:
@@ -1296,12 +1431,14 @@ def _stage_range_restore(snapshot_path, staged_raw, temp_dir, start_date, end_da
                     if relative == '..' or relative.startswith('../') or os.path.isabs(relative):
                         raise ValueError('备份原文路径无效')
                     source_raw = os.path.join(staged_raw, relative)
-                    if os.path.isfile(source_raw):
+                    if source_raw in moved:
+                        values['raw_path'] = moved[source_raw]
+                    elif os.path.isfile(source_raw):
                         relative = os.path.join(namespace, str(row['id']) + '.eml')
                         output = os.path.join(merged_raw, relative)
                         os.makedirs(os.path.dirname(output), exist_ok=True)
-                        shutil.copy2(source_raw, output)
-                        values['raw_path'] = os.path.join(config.RAW_DIR, relative)
+                        os.replace(source_raw, output)
+                        values['raw_path'] = moved[source_raw] = os.path.join(config.RAW_DIR, relative)
                     elif existing and existing['raw_path'] and os.path.isfile(existing['raw_path']):
                         values['raw_path'] = existing['raw_path']
                     else:
@@ -1328,7 +1465,8 @@ def _stage_range_restore(snapshot_path, staged_raw, temp_dir, start_date, end_da
     return merged_db, merged_raw, restored
 
 
-def restore_backup(filename: str, *, start_date: str = "", end_date: str = "") -> dict:
+def restore_backup(filename: str, *, start_date: str = "", end_date: str = "",
+                   repair_existing: bool = False) -> dict:
     """校验并恢复当前账号备份；恢复前自动创建安全快照。"""
     ranged = bool(start_date or end_date)
     if ranged:
@@ -1344,21 +1482,28 @@ def restore_backup(filename: str, *, start_date: str = "", end_date: str = "") -
     # Stage on the same filesystem as RAW_DIR so directory replacement is atomic.
     raw_parent = os.path.dirname(os.path.abspath(config.RAW_DIR))
     os.makedirs(raw_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".mailai-restore-", dir=raw_parent) as temp_dir:
+    with incremental_backup.standalone(source_path) as source_path, \
+            tempfile.TemporaryDirectory(prefix=".mailai-restore-", dir=raw_parent) as temp_dir:
         with zipfile.ZipFile(source_path) as archive:
             names = set(archive.namelist())
+            if len(names) != len(archive.infolist()):
+                raise ValueError("备份文件包含重复项目")
             if "mailai.db" not in names or "manifest.json" not in names:
                 raise ValueError("备份内容不完整")
+            if archive.getinfo("manifest.json").file_size > 1024**2:
+                raise ValueError("备份内容不完整")
             manifest = json.loads(archive.read("manifest.json"))
-            if manifest.get("version") not in (1, 2):
+            if not isinstance(manifest, dict) or manifest.get("version") not in (1, 2):
                 raise ValueError("不支持的备份版本")
             if (manifest.get("account") or "").lower() != (config.IMAP_USER or "").lower():
                 raise ValueError("该备份不属于当前邮箱账号")
             if (manifest.get("imap_host") or "").lower() != (config.IMAP_HOST or "").lower():
                 raise ValueError("该备份的收件服务器与当前账号不一致")
+            _reserve_storage((temp_dir, archive.getinfo('mailai.db').file_size + os.path.getsize(config.DB_PATH) * (2 if ranged else 1)))
             db_restore = os.path.join(temp_dir, "mailai.db")
             with open(db_restore, "wb") as output:
-                output.write(archive.read("mailai.db"))
+                with archive.open("mailai.db") as source:
+                    shutil.copyfileobj(source, output, 1024 * 1024)
             companion_restore = os.path.join(temp_dir, 'companion.sqlite3')
             if 'companion.sqlite3' in names and not ranged:
                 with archive.open('companion.sqlite3') as src, open(companion_restore, 'wb') as dst:
@@ -1367,7 +1512,25 @@ def restore_backup(filename: str, *, start_date: str = "", end_date: str = "") -
                 integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
             if integrity != "ok":
                 raise ValueError(f"备份数据库校验失败：{integrity}")
-            raw_members = [name for name in names if name.startswith("raw/") and not name.endswith("/")]
+            raw_members = [item.filename for item in archive.infolist()
+                           if item.filename.startswith("raw/") and not item.is_dir()]
+            if manifest.get("version") == 2:
+                with _sqlite_connection(db_restore) as connection:
+                    required = set()
+                    where = f" AND {LOCAL_DAY} BETWEEN ? AND ?" if ranged else ""
+                    for email_id, relative in connection.execute(
+                            "SELECT id,raw_path FROM emails NOT INDEXED WHERE raw_path IS NOT NULL" + where,
+                            (start_date, end_date) if ranged else ()):
+                        if (not relative or relative.startswith("/") or "\\" in relative or ":" in relative
+                                or ".." in relative.split("/")):
+                            raise ValueError("备份数据库包含不安全的原文路径")
+                        required.add("raw/" + relative)
+                        if manifest.get("includes_raw_mail") and "raw/" + relative not in names:
+                            raise ValueError("备份缺少邮件原文，恢复已停止")
+                        connection.execute("UPDATE emails SET raw_path=? WHERE id=?",
+                                           (os.path.join(config.RAW_DIR, *relative.split("/")), email_id))
+                if ranged:
+                    raw_members = [name for name in raw_members if name in required]
             for name in raw_members:
                 relative = os.path.normpath(name[4:])
                 if (relative.startswith("..") or os.path.isabs(relative) or "\\" in name
@@ -1377,24 +1540,16 @@ def restore_backup(filename: str, *, start_date: str = "", end_date: str = "") -
                 destination = os.path.realpath(os.path.join(config.RAW_DIR, relative))
                 if os.path.commonpath([destination, os.path.realpath(config.RAW_DIR)]) != os.path.realpath(config.RAW_DIR):
                     raise ValueError("恢复目标包含越界符号链接")
-            if manifest.get("version") == 2:
-                with _sqlite_connection(db_restore) as connection:
-                    for email_id, relative in connection.execute("SELECT id,raw_path FROM emails WHERE raw_path IS NOT NULL").fetchall():
-                        if (not relative or relative.startswith("/") or "\\" in relative or ":" in relative
-                                or ".." in relative.split("/")):
-                            raise ValueError("备份数据库包含不安全的原文路径")
-                        if manifest.get("includes_raw_mail") and "raw/" + relative not in names:
-                            raise ValueError("备份缺少邮件原文，恢复已停止")
-                        connection.execute("UPDATE emails SET raw_path=? WHERE id=?",
-                                           (os.path.join(config.RAW_DIR, *relative.split("/")), email_id))
-        # Extract every raw message before touching live state. A full-raw v2
+            raw_size = sum(archive.getinfo(name).file_size for name in raw_members)
+            _reserve_storage((temp_dir, raw_size + os.path.getsize(config.DB_PATH) * (2 if ranged else 1)))
+        # Extract selected originals before touching live state. A full-raw v2
         # backup replaces the directory as one unit, so interrupted restores
         # cannot leave a database pointing at a half-written mail tree.
         staged_raw = os.path.join(temp_dir, "staged-raw")
         full_raw = manifest.get("version") == 2 and manifest.get("includes_raw_mail")
         if full_raw or raw_members:
             os.makedirs(staged_raw, exist_ok=True)
-            if not full_raw and os.path.exists(config.RAW_DIR):
+            if not ranged and not full_raw and os.path.exists(config.RAW_DIR):
                 shutil.copytree(config.RAW_DIR, staged_raw, dirs_exist_ok=True)
         if raw_members:
             with zipfile.ZipFile(source_path) as archive:
@@ -1402,11 +1557,18 @@ def restore_backup(filename: str, *, start_date: str = "", end_date: str = "") -
                     relative = os.path.normpath(name[4:])
                     destination = os.path.join(staged_raw, relative)
                     os.makedirs(os.path.dirname(destination), exist_ok=True)
-                    with archive.open(name) as src, open(destination, "wb") as dst:
-                        shutil.copyfileobj(src, dst)
+                    mode = "xb" if full_raw or ranged else "wb"
+                    with archive.open(name) as src, open(destination, mode) as dst:
+                        shutil.copyfileobj(src, dst, 1024 * 1024)
         if ranged:
             if manifest.get('version') != 2:
                 raise ValueError('旧版备份仅支持完整恢复，请使用新版备份进行范围恢复')
+            if not repair_existing:
+                from .mail_merge import merge
+                result = merge(db_restore, staged_raw, temp_dir, since=start_date + 'T00:00:00',
+                               until=end_date + 'T23:59:59')
+                return dict(result, filename=filename)
+            # Explicit offline repair is retained for recovering a damaged original.
             db_restore, staged_raw, restored_count = _stage_range_restore(
                 db_restore, staged_raw, temp_dir, start_date, end_date)
             full_raw = True
@@ -1414,36 +1576,96 @@ def restore_backup(filename: str, *, start_date: str = "", end_date: str = "") -
             # This happens while the database is still staged. A process death
             # after installation therefore cannot replay restored remote work.
             _freeze_restored_side_effects(db_restore)
-        safety = create_backup(include_raw=True)
-        os.makedirs(os.path.dirname(config.DB_PATH), exist_ok=True)
-        rollback_db = os.path.join(temp_dir, "rollback.db")
-        _copy_database(config.DB_PATH, rollback_db)
-        rollback_raw = os.path.join(temp_dir, "rollback-raw")
-        raw_moved = False
-        raw_swapped = False
-        try:
-            if full_raw or raw_members:
-                if os.path.exists(config.RAW_DIR):
-                    os.replace(config.RAW_DIR, rollback_raw)
-                    raw_moved = True
-                os.replace(staged_raw, config.RAW_DIR)
-                raw_swapped = True
-            _copy_database(db_restore, config.DB_PATH)
-            if os.path.isfile(companion_restore):
-                from . import companion_growth
-                companion_growth.import_store(companion_restore)
-        except BaseException:
-            if raw_swapped or raw_moved:
-                if os.path.exists(config.RAW_DIR):
-                    shutil.rmtree(config.RAW_DIR)
-                if raw_moved:
-                    os.replace(rollback_raw, config.RAW_DIR)
-            _copy_database(rollback_db, config.DB_PATH)
-            raise
-        else:
-            if os.path.exists(rollback_raw):
-                shutil.rmtree(rollback_raw)
-    db.init_db()
+        safety = create_backup(include_raw=True, before_restore=True)
+        _install_restored(db_restore, staged_raw if full_raw or raw_members else None, companion_restore, ranged=ranged)
     db.add_audit_log(None, "local_backup_restore", actor="user", reason=f"恢复备份 {filename}",
                      meta={"safety_backup": safety["filename"]})
     return {"ok": True, "filename": filename, "safety_backup": safety["filename"], "restored_count": restored_count, "mode": "range" if ranged else "full"}
+
+
+def _rollback_directory():
+    key = hashlib.sha256(os.path.realpath(config.DB_PATH).encode()).hexdigest()[:24]
+    return Path(config.RAW_DIR).absolute().parent / ('.mailai-recovery-' + key)
+
+
+def _recover_interrupted_restore():
+    """Called with the per-database initialization lock, even after a restart."""
+    journal = _rollback_directory()
+    if not journal.exists():
+        return
+    rollback = journal / 'rollback.db'
+    if journal.is_symlink() or rollback.is_symlink() or not rollback.is_file():
+        raise ValueError('恢复记录不完整，请保留恢复文件并检查磁盘')
+    raw = Path(config.RAW_DIR)
+    previous = journal / 'previous'
+    if previous.is_symlink() or raw.is_symlink():
+        raise ValueError('恢复目录不能是符号链接')
+    # The database copy is repeatable. A crash between the two renames below
+    # leaves either previous/ or the original live directory ready to use.
+    _copy_database(str(rollback), config.DB_PATH)
+    if previous.exists() or (journal / 'no-original').exists():
+        if raw.exists():
+            os.replace(raw, journal / 'abandoned')
+        if previous.exists():
+            os.replace(previous, raw)
+    # A date merge adds a unique namespace next to existing originals. Only
+    # take back a directory that is still the very same staged object.
+    changes = journal / 'additions.json'
+    if changes.is_file() and not changes.is_symlink():
+        for name, inode in json.loads(changes.read_text('utf-8')):
+            if (not name.startswith(('merged-', 'restored-.mailai-restore-')) or
+                    Path(name).name != name or ':' in name or chr(92) in name):
+                raise ValueError('恢复记录不完整，请保留恢复文件并检查磁盘')
+            child = raw / name
+            if child.is_dir() and not child.is_symlink() and inode and child.stat().st_ino == inode:
+                os.replace(child, journal / name)
+    with tempfile.TemporaryDirectory(dir=journal.parent) as retired:
+        os.replace(journal, Path(retired) / 'done')
+
+
+def _install_restored(staged_db, staged_raw, companion, *, ranged=False):
+    """Commit staged files and SQLite as a unit, or roll back on next startup."""
+    from .db import core
+    with core.initialization_lock():
+        _recover_interrupted_restore()
+        raw = Path(config.RAW_DIR)
+        if raw.is_symlink():
+            raise ValueError('恢复目录不能是符号链接')
+        journal = _rollback_directory()
+        parent = Path(staged_db).parent
+        prepared = parent / 'prepared'
+        prepared.mkdir(mode=0o700)
+        _reserve_storage((parent, os.path.getsize(config.DB_PATH)),
+                         (Path(config.DB_PATH).absolute().parent, os.path.getsize(staged_db)))
+        _copy_database(config.DB_PATH, str(prepared / 'rollback.db'))
+        if staged_raw and not ranged and not raw.exists():
+            (prepared / 'no-original').touch()
+        if ranged:
+            additions = [(p.name,p.stat().st_ino) for p in Path(staged_raw).iterdir()]
+            with (prepared / 'additions.json').open('x', encoding='utf-8') as record:
+                json.dump(additions,record)
+                record.flush()
+                os.fsync(record.fileno())
+        # Remains outside the staging directory if rollback itself fails.
+        os.replace(prepared, journal)
+        try:
+            if ranged:
+                raw.mkdir(parents=True, exist_ok=True)
+                for child in Path(staged_raw).iterdir():
+                    destination = raw / child.name
+                    if destination.exists() or destination.is_symlink():
+                        raise ValueError('恢复目录已存在，请重试')
+                    os.replace(child, destination)
+            elif staged_raw:
+                if raw.exists():
+                    os.replace(raw, journal / 'previous')
+                os.replace(staged_raw, raw)
+            _copy_database(staged_db, config.DB_PATH)
+            core._initialize_db()
+            if os.path.isfile(companion):
+                from . import companion_growth
+                companion_growth.import_store(companion)
+            os.replace(journal, parent / 'finished')
+        except BaseException:
+            _recover_interrupted_restore()
+            raise

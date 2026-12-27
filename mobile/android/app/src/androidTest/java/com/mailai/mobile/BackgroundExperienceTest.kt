@@ -149,7 +149,10 @@ class BackgroundExperienceTest {
         val (scenario, _) = launch()
         try {
             assertTrue(BackgroundAccess.open(context, "autostart"))
-            device.waitForIdle(1000)
+            // Compose can be idle before the external Settings process has drawn its first frame.
+            compose.waitUntil(10000) {
+                device.currentPackageName?.let { it != context.packageName && it != context.packageName + ".test" } == true
+            }
             assertNotEquals(context.packageName, device.currentPackageName)
             device.pressBack()
         } finally {

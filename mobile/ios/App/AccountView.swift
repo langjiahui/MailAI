@@ -34,7 +34,7 @@ struct AccountView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Image(systemName: "lock.shield").font(.system(size: 32)).foregroundStyle(MailTheme.blue)
-                    Text(editingAccount == nil ? "连接你的邮箱" : "登录与发信偏好").font(.title2.bold())
+                    Text(editingAccount == nil ? String(localized: "连接你的邮箱") : String(localized: "登录与发信偏好")).font(.title2.bold())
                     Text("收发设置自动填写，连接成功后即可使用。").font(.subheadline).foregroundStyle(MailTheme.secondary)
                 }.padding(.top, 12)
                 VStack(alignment: .leading, spacing: 16) {
@@ -56,13 +56,13 @@ struct AccountView: View {
                                 Image(systemName: visiblePassword ? "eye.slash" : "eye")
                                     .dynamicTypeSize(.large ... .xxxLarge)
                                     .frame(width: 44, height: 44)
-                            }.accessibilityLabel(visiblePassword ? "隐藏密码" : "显示密码")
+                            }.accessibilityLabel(visiblePassword ? String(localized: "隐藏密码") : String(localized: "显示密码"))
                         }.padding(.leading, 12).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 12))
                     }
                     if setup.manualServers {
                         Label("使用手动服务器配置", systemImage: "slider.horizontal.3").font(.footnote).foregroundStyle(MailTheme.secondary)
                     } else if let provider = setup.provider {
-                        Label("已识别\(provider.title)，收发设置已自动填好", systemImage: "checkmark.circle.fill")
+                        Label(String(localized: "已识别\(provider.title)，收发设置已自动填好"), systemImage: "checkmark.circle.fill")
                             .font(.footnote).foregroundStyle(MailTheme.blue).accessibilityIdentifier("provider-status")
                     } else if AccountSetup.suggestedDomain(email: setup.account.email) != nil {
                         Label("默认收发设置 · 尚未验证", systemImage: "info.circle").font(.footnote).foregroundStyle(MailTheme.secondary).accessibilityIdentifier("provider-status")
@@ -73,7 +73,7 @@ struct AccountView: View {
                 if let error { MailNotice(text: error, symbol: "exclamationmark.triangle", critical: true).accessibilityIdentifier("account-error") }
                 VStack(spacing: 12) {
                     Button(action: connect) {
-                        HStack(spacing: 8) { if testing { ProgressView().tint(.white) }; Text(testing ? "正在验证…" : (editingAccount == nil ? "验证并添加" : "验证并保存")) }
+                        HStack(spacing: 8) { if testing { ProgressView().tint(.white) }; Text(testing ? String(localized: "正在验证…") : (editingAccount == nil ? String(localized: "验证并添加") : String(localized: "验证并保存"))) }
                     }.buttonStyle(MailPrimaryButton())
                         .disabled(testing || setup.account.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (password.isEmpty && editingAccount == nil))
                         .opacity(testing || setup.account.email.isEmpty || (password.isEmpty && editingAccount == nil) ? 0.5 : 1)
@@ -84,10 +84,10 @@ struct AccountView: View {
                 if editingAccount != nil {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("发信偏好").font(.headline)
-                        labeled("发件人显示名称") { TextField("选填", text: field(\.displayName)) }
-                        labeled("发件人签名") { TextField("选填", text: Binding(get: { setup.account.signature ?? "" }, set: { setup.set(\.signature, $0) }), axis: .vertical) }
+                        labeled(String(localized: "发件人显示名称")) { TextField("选填", text: field(\.displayName)) }
+                        labeled(String(localized: "发件人签名")) { TextField("选填", text: Binding(get: { setup.account.signature ?? "" }, set: { setup.set(\.signature, $0) }), axis: .vertical) }
                         Toggle("保存已发送副本", isOn: Binding(get: { setup.account.shouldSaveSentCopy }, set: { setup.set(\.saveSentCopy, $0) }))
-                        labeled("已发送文件夹") { TextField("留空自动识别", text: Binding(get: { setup.account.sentFolder ?? "" }, set: { setup.set(\.sentFolder, $0.isEmpty ? nil : $0) })) }
+                        labeled(String(localized: "已发送文件夹")) { TextField("留空自动识别", text: Binding(get: { setup.account.sentFolder ?? "" }, set: { setup.set(\.sentFolder, $0.isEmpty ? nil : $0) })) }
                         Text("副本存档失败不会重复发送邮件。").font(.footnote).foregroundStyle(MailTheme.secondary)
                     }.disabled(testing)
                 }
@@ -96,7 +96,7 @@ struct AccountView: View {
         }.frame(maxWidth: .infinity).background(MailTheme.surface).scrollDismissesKeyboard(.interactively)
             .textInputAutocapitalization(.never).autocorrectionDisabled()
             .onAppear { if !initialized { if let editingAccount { setup = AccountSetup(account: editingAccount) }; initialized = true; if showServerSettingsOnOpen { advanced = true } } }
-            .navigationTitle(editingAccount == nil ? "添加邮箱" : "编辑邮箱").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(editingAccount == nil ? String(localized: "添加邮箱") : String(localized: "编辑邮箱")).navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(true).toolbar(.hidden, for: .tabBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消", action: cancelAndClose) } }
             .navigationDestination(isPresented: $advanced) { advancedSettings }
@@ -124,10 +124,10 @@ struct AccountView: View {
             }.listRowBackground(MailTheme.surface)
             Section {
                 if setup.manualServers { Button("恢复自动服务器设置") { setup.restoreAutomaticServers(); error = nil } }
-                Text("支持公司内网域名和 IP。请填写管理员提供的服务器与加密方式；证书须与域名或 IP 匹配。连接内网时请允许 MailAI 访问本地网络。").font(.footnote).foregroundStyle(MailTheme.secondary)
+                Text(String(localized: "支持公司内网域名和 IP。请填写管理员提供的服务器与加密方式；证书须与域名或 IP 匹配。连接内网时请允许 MailAI 访问本地网络。")).font(.footnote).foregroundStyle(MailTheme.secondary)
             }.listRowBackground(MailTheme.surface)
         }.textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing)
-            .scrollContentBackground(.hidden).background(MailTheme.canvas).navigationTitle("高级设置").navigationBarTitleDisplayMode(.inline)
+            .scrollContentBackground(.hidden).background(MailTheme.canvas).navigationTitle(String(localized: "高级设置")).navigationBarTitleDisplayMode(.inline)
     }
 
     private func close() {
@@ -147,9 +147,9 @@ struct AccountView: View {
         let account: MailAccount
         do {
             guard MailValidation.isAddress(setup.account.email.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-                throw MailFailure.invalid("请填写完整的邮箱地址。")
+                throw MailFailure.invalid(String(localized: "请填写完整的邮箱地址。"))
             }
-            guard !password.isEmpty || editingAccount != nil else { throw MailFailure.invalid("请填写密码或邮箱授权码。") }
+            guard !password.isEmpty || editingAccount != nil else { throw MailFailure.invalid(String(localized: "请填写密码或邮箱授权码。")) }
             account = try setup.preparedAccount()
         } catch {
             self.error = error.localizedDescription
@@ -170,7 +170,7 @@ struct AccountView: View {
 
                 self.error = (error as? MailFailure)?.localizedDescription ??
                     (error as? MailConnectionFailure)?.localizedDescription ??
-                    "添加失败，请检查网络及密码／授权码，并确认邮箱已开启 IMAP/SMTP 服务。仍无法连接时，可在高级设置中核对服务器配置。"
+                    String(localized: "添加失败，请检查网络及密码／授权码，并确认邮箱已开启 IMAP/SMTP 服务。仍无法连接时，可在高级设置中核对服务器配置。")
             }
             if requestID == id { testing = false; task = nil }
         }

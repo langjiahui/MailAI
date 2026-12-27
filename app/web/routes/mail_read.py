@@ -258,9 +258,9 @@ def api_conversation_progress(email_id: int):
 
 @router.get('/api/emails/{email_id}/output')
 def api_email_output(email_id: int, language: Literal['zh-CN', 'en'] = 'zh-CN', source: Literal['email', 'sent'] = 'email'):
-    from ...mail_output import snapshot
+    from ...mail_output import preview
     try:
-        return snapshot(email_id, language, source)
+        return preview(email_id, language, source)
     except ValueError as error:
         raise HTTPException(404 if str(error) == '邮件不存在' else 409, str(error)) from error
 

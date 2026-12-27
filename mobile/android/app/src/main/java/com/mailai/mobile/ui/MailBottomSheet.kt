@@ -1,5 +1,7 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.R
+import com.mailai.mobile.appText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -25,7 +26,7 @@ internal fun MailBottomSheet(
     title: String,
     onDismiss: () -> Unit,
     sheetState: SheetState = rememberModalBottomSheetState(),
-    closeLabel: String = "完成",
+    closeLabel: String = appText(R.string.mail_done_label),
     closeEnabled: Boolean = true,
     onClose: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
@@ -36,7 +37,7 @@ internal fun MailBottomSheet(
     val density = LocalDensity.current
     val safe = WindowInsets.safeDrawing
     val safeHeight =
-        LocalConfiguration.current.screenHeightDp.dp -
+        mailWindowHeight() -
             with(density) { (safe.getTop(this) + safe.getBottom(this)).toDp() }
     val bodyHeight = (safeHeight * .94f - 68.dp).coerceAtLeast(48.dp)
     val expandedBeforeResize = sheetState.targetValue == SheetValue.Expanded

@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra("accountId"),
                 false,
                 intent.getStringExtra("messageKey"),
+                messageFolder = intent.getStringExtra("messageFolder") ?: "INBOX",
             )
     }
 
@@ -74,11 +75,11 @@ class MainActivity : ComponentActivity() {
                 intent.clipData =
                     android.content.ClipData.newUri(contentResolver, attachment.name, uri)
                 try {
-                    startActivity(Intent.createChooser(intent, if (share) "分享附件" else "打开附件"))
+                    startActivity(Intent.createChooser(intent, if (share) getString(R.string.mail_share_attachment) else getString(R.string.mail_open_attachment)))
                 } catch (_: android.content.ActivityNotFoundException) {
                     android.widget.Toast.makeText(
                             this,
-                            "没有可打开此文件的应用，请选择分享",
+                            getString(R.string.mail_no_app_can_open_this_file),
                             android.widget.Toast.LENGTH_LONG,
                         )
                         .show()

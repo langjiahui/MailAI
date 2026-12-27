@@ -1,5 +1,6 @@
 package com.mailai.mobile.data
 
+import com.mailai.mobile.mailText
 import java.net.URI
 
 enum class BodyStyleKind {
@@ -86,7 +87,7 @@ object RichBody {
                 }
                 .toMutableList()
         if (!covered || !toggle) result.add(BodyStyle(start, end, kind, value))
-        require(result.size <= 512) { "格式较多，请先清除部分格式" }
+        require(result.size <= 512) { mailText("格式较多，请先清除部分格式", "Too many formatting changes. Clear some formatting first.") }
         return clean(text, result)
     }
 

@@ -7,6 +7,7 @@ struct ReaderView: View {
     let store: MailStore
     @State private var summary: MailSummary
     let thread: [MailSummary]
+    @State private var sharing = false
     @State private var ownerID: UUID?
     @State private var adoptedReply = false
     @State private var localFlag: Bool?
@@ -46,7 +47,7 @@ struct ReaderView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text((thread.first ?? summary).subject.isEmpty ? "（无主题）" : (thread.first ?? summary).subject).font(.title2.bold()).textSelection(.enabled)
+                Text((thread.first ?? summary).subject.isEmpty ? String(localized: "（无主题）") : (thread.first ?? summary).subject).font(.title2.bold()).textSelection(.enabled)
                 if thread.count > 1 {
                     ForEach(thread.sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }) { item in
                         if item.id == summary.id { expandedMessage }
@@ -74,13 +75,13 @@ struct ReaderView: View {
             }
         }
         .simultaneousGesture(TapGesture().onEnded { if !showBottomActions { setBottomActions(true) } })
-        .navigationTitle("邮件").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(String(localized: "邮件")).navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { moveToRole("trash") } label: { Image(systemName: "trash") }.accessibilityLabel("移到废纸篓").disabled(store.operating || store.selectedID != ownerID)
-                Button { moveToRole("archive") } label: { Image(systemName: "archivebox") }.accessibilityLabel("归档邮件").disabled(store.operating || store.selectedID != ownerID)
-                Button { showReaderActions() } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("更多邮件操作").disabled(store.selectedID != ownerID)
+                Button { moveToRole("trash") } label: { Image(systemName: "trash") }.accessibilityLabel(String(localized: "移到废纸篓")).disabled(store.operating || store.selectedID != ownerID)
+                Button { moveToRole("archive") } label: { Image(systemName: "archivebox") }.accessibilityLabel(String(localized: "归档邮件")).disabled(store.operating || store.selectedID != ownerID)
+                Button { showReaderActions() } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel(String(localized: "更多邮件操作")).disabled(store.selectedID != ownerID)
             }
         }
         .toolbar(.hidden, for: .tabBar)
@@ -101,40 +102,55 @@ struct ReaderView: View {
             readTask?.cancel(); downloadTask?.cancel(); downloading = false; downloadingID = nil
             bodyContent = nil; error = nil; details = false; htmlHeight = 260; localFlag = nil; originalHTML = false; showBottomActions = true; lastScrollOffset = 0; load()
         }
-        .onChange(of: store.selectedID) { _, id in if id != ownerID { readTask?.cancel(); downloadTask?.cancel(); bodyContent = nil; error = "邮箱已切换，请返回列表重新打开这封邮件。" } }
+        .onChange(of: store.selectedID) { _, id in if id != ownerID { readTask?.cancel(); downloadTask?.cancel(); bodyContent = nil; error = String(localized: "邮箱已切换，请返回列表重新打开这封邮件。") } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { readTask?.cancel(); downloadTask?.cancel(); downloading = false; downloadingID = nil } else if bodyContent == nil { load() } }
         .mailActionPanel($actionPanel)
         .sheet(isPresented: $composing) { ComposerView(store: store) }
         .navigationDestination(isPresented: $correspondence) { CorrespondenceView(store: store, address: correspondent, seed: summary) }
         .sheet(isPresented: $moving) { MovePicker(store: store, items: [summary]) }
+        .sheet(isPresented: $sharing) {
+            NavigationStack {
+                let content = MailChecks.protectedText(summary.subject + "\n\n" + (bodyContent?.text ?? ""))
+                ScrollView { Text(content).textSelection(.enabled).padding() }
+                    .navigationTitle(String(localized: "核对分享内容")).navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("取消") { sharing = false } }
+                        ToolbarItem(placement: .confirmationAction) { ShareLink(item: content) }
+                    }
+            }
+        }
         .sheet(isPresented: $assistant) {
-            AssistantPanel(text: summary.subject + "\n" + (bodyContent?.text ?? "")) { output in
-                guard let bodyContent, !store.sending else { return false }
+            AssistantPanel(text: summary.subject + "\n" + (bodyContent?.text ?? ""), store: store, source: summary,
+                           owner: ownerID, attachments: bodyContent?.attachments ?? []) { output in
+                guard let bodyContent, !store.sending, store.selectedID == ownerID else { return false }
                 do { try store.compose(mode: .reply, summary: summary, body: bodyContent); store.updateDraft { $0.text = output; $0.html = nil }; adoptedReply = true; return true }
                 catch { self.error = error.localizedDescription; return false }
             }.onDisappear { if adoptedReply { adoptedReply = false; composing = true } }
         }
         .quickLookPreview($previewURL)
-        .alert("用 Safari 打开外部链接？", isPresented: Binding(get: { externalURL != nil }, set: { if !$0 { externalURL = nil } })) {
+        .alert(String(localized: "用 Safari 打开外部链接？"), isPresented: Binding(get: { externalURL != nil }, set: { if !$0 { externalURL = nil } })) {
             if let url = externalURL { Button("打开链接") { openURL(url); externalURL = nil } }
             Button("取消", role: .cancel) { externalURL = nil }
         } message: { Text(externalURL?.host ?? "") }
     }
     private func showReaderActions() {
         var reading: [MailPanelAction] = []
-        if bodyContent?.html != nil { reading.append(MailPanelAction(title: plainText ? "查看图文" : "查看纯文本", symbol: plainText ? "doc.richtext" : "doc.plaintext") { plainText.toggle() }) }
-        if bodyContent?.html != nil, !plainText { reading.append(MailPanelAction(title: originalHTML ? "跟随系统主题" : "查看原始样式", symbol: "circle.lefthalf.filled") { originalHTML.toggle() }) }
+        if bodyContent?.html != nil { reading.append(MailPanelAction(title: plainText ? String(localized: "查看图文") : String(localized: "查看纯文本"), symbol: plainText ? "doc.richtext" : "doc.plaintext") { plainText.toggle() }) }
+        if bodyContent?.html != nil, !plainText { reading.append(MailPanelAction(title: originalHTML ? String(localized: "跟随系统主题") : String(localized: "查看原始样式"), symbol: "circle.lefthalf.filled") { originalHTML.toggle() }) }
         let organize = [
-            MailPanelAction(title: "往来邮件", symbol: "arrow.left.arrow.right", enabled: MailValidation.isAddress(correspondent)) { correspondence = true },
-            MailPanelAction(title: "移动到…", symbol: "folder") { moving = true },
-            MailPanelAction(title: currentFlag ? "取消星标" : "添加星标", symbol: currentFlag ? "star.fill" : "star") {
+            MailPanelAction(title: String(localized: "往来邮件"), symbol: "arrow.left.arrow.right", enabled: MailValidation.isAddress(correspondent)) { correspondence = true },
+            MailPanelAction(title: String(localized: "移动到…"), symbol: "folder") { moving = true },
+            MailPanelAction(title: currentFlag ? String(localized: "取消星标") : String(localized: "添加星标"), symbol: currentFlag ? "star.fill" : "star") {
                 guard store.selectedID == ownerID else { return }
                 let next = !currentFlag
-                Task { do { try await store.perform(.flagged(next), on: [summary]); localFlag = next } catch { self.error = "标记失败，请刷新核对。" } }
+                Task { do { try await store.perform(.flagged(next), on: [summary]); localFlag = next } catch { self.error = String(localized: "标记失败，请刷新核对。") } }
             }
         ]
-        let help = [MailPanelAction(title: "小邮助手", symbol: "sparkles", enabled: bodyContent != nil) { assistant = true }]
-        actionPanel = MailActionPanelData(title: "邮件操作", groups: reading.isEmpty ? [organize, help] : [reading, organize, help])
+        var help = [MailPanelAction(title: String(localized: "小邮助手"), symbol: "sparkles", enabled: bodyContent != nil) { assistant = true }]
+        if let bodyContent, !bodyContent.text.isEmpty {
+            help.append(MailPanelAction(title: String(localized: "分享邮件文字"), symbol: "square.and.arrow.up") { sharing = true })
+        }
+        actionPanel = MailActionPanelData(title: String(localized: "邮件操作"), groups: reading.isEmpty ? [organize, help] : [reading, organize, help])
     }
     private func setBottomActions(_ visible: Bool) {
         if reduceMotion { showBottomActions = visible }
@@ -142,20 +158,20 @@ struct ReaderView: View {
     }
     @ViewBuilder private var readerBottomCapsule: some View {
         let content = HStack(spacing: 2) {
-            Button { compose(.reply) } label: { replyActionLabel("回复", symbol: "arrowshape.turn.up.left") }
-                .accessibilityLabel("回复")
+            Button { compose(.reply) } label: { replyActionLabel(String(localized: "回复"), symbol: "arrowshape.turn.up.left") }
+                .accessibilityLabel(String(localized: "回复"))
                 .sensoryFeedback(.selection, trigger: composing)
                 .disabled(bodyContent == nil || store.sending)
-            Button { compose(.replyAll) } label: { replyActionLabel("回复全部", symbol: "arrowshape.turn.up.left.2") }
-                .accessibilityLabel("回复全部")
+            Button { compose(.replyAll) } label: { replyActionLabel(String(localized: "回复全部"), symbol: "arrowshape.turn.up.left.2") }
+                .accessibilityLabel(String(localized: "回复全部"))
                 .sensoryFeedback(.selection, trigger: composing)
                 .disabled(bodyContent == nil || store.sending)
             Button {
-                var actions = [MailPanelAction(title: "转发正文", symbol: "arrowshape.turn.up.right") { compose(.forward) }]
-                if bodyContent?.attachments?.isEmpty == false { actions.append(MailPanelAction(title: "转发正文与全部附件", symbol: "paperclip") { forwardWithAttachments() }) }
-                actionPanel = MailActionPanelData(title: "转发邮件", groups: [actions])
-            } label: { replyActionLabel("转发", symbol: "arrowshape.turn.up.right") }
-                .accessibilityLabel("转发")
+                var actions = [MailPanelAction(title: String(localized: "转发正文"), symbol: "arrowshape.turn.up.right") { compose(.forward) }]
+                if bodyContent?.attachments?.isEmpty == false { actions.append(MailPanelAction(title: String(localized: "转发正文与全部附件"), symbol: "paperclip") { forwardWithAttachments() }) }
+                actionPanel = MailActionPanelData(title: String(localized: "转发邮件"), groups: [actions])
+            } label: { replyActionLabel(String(localized: "转发"), symbol: "arrowshape.turn.up.right") }
+                .accessibilityLabel(String(localized: "转发"))
                 .sensoryFeedback(.selection, trigger: actionPanel?.id)
                 .disabled(bodyContent == nil || store.sending || downloading)
         }
@@ -199,7 +215,7 @@ struct ReaderView: View {
                         Text(summary.displaySender).font(.subheadline.weight(.semibold)).textSelection(.enabled)
                         if dynamicTypeSize.isAccessibilitySize, let date = summary.date { Text(date.formatted()).font(.caption2).foregroundStyle(MailTheme.secondary) }
                         HStack(spacing: 8) {
-                            Button { details.toggle() } label: { HStack(spacing: 4) { Text("发送至 " + (bodyContent?.recipients ?? summary.recipients ?? []).map { $0.title }.joined(separator: "、")).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true); Image(systemName: "chevron.down").rotationEffect(.degrees(details ? 180 : 0)).font(.caption2) }.font(.caption).foregroundStyle(MailTheme.secondary).frame(minHeight: 44, alignment: .leading) }.buttonStyle(.plain).accessibilityLabel("邮件详细信息")
+                            Button { details.toggle() } label: { HStack(spacing: 4) { Text(String(localized: "发送至 ") + (bodyContent?.recipients ?? summary.recipients ?? []).map { $0.title }.joined(separator: String(localized: "、"))).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true); Image(systemName: "chevron.down").rotationEffect(.degrees(details ? 180 : 0)).font(.caption2) }.font(.caption).foregroundStyle(MailTheme.secondary).frame(minHeight: 44, alignment: .leading) }.buttonStyle(.plain).accessibilityLabel(String(localized: "邮件详细信息"))
                             Spacer(minLength: 0)
                             Button("往来邮件") { correspondence = true }
                                 .font(.caption).foregroundStyle(MailTheme.blue).fixedSize()
@@ -212,25 +228,32 @@ struct ReaderView: View {
                 }
                 if details {
                     VStack(alignment: .leading, spacing: 8) {
-                        if let date = summary.date { Text("时间：" + date.formatted()) }
-                        Text("发件人：" + (summary.contactAddresses.first.map { $0.title == $0.email ? $0.email : $0.title + " <" + $0.email + ">" } ?? summary.displaySender))
-                        Text("收件人：" + (bodyContent?.recipients ?? summary.recipients ?? []).map { $0.title == $0.email ? $0.email : $0.title + " <" + $0.email + ">" }.joined(separator: "; "))
-                        if let cc = bodyContent?.carbonCopies ?? summary.carbonCopies, !cc.isEmpty { Text("抄送：" + cc.map(\.email).joined(separator: "; ")) }
+                        if let date = summary.date { Text(String(localized: "时间：") + date.formatted()) }
+                        Text(String(localized: "发件人：") + (summary.contactAddresses.first.map { $0.title == $0.email ? $0.email : $0.title + " <" + $0.email + ">" } ?? summary.displaySender))
+                        Text(String(localized: "收件人：") + (bodyContent?.recipients ?? summary.recipients ?? []).map { $0.title == $0.email ? $0.email : $0.title + " <" + $0.email + ">" }.joined(separator: "; "))
+                        if let cc = bodyContent?.carbonCopies ?? summary.carbonCopies, !cc.isEmpty { Text(String(localized: "抄送：") + cc.map(\.email).joined(separator: "; ")) }
                     }.font(.footnote).foregroundStyle(MailTheme.secondary).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }
         }
     }
     @ViewBuilder private var messageContents: some View {
+                ForEach(MailChecks.incoming(summary, body: bodyContent), id: \.self) { warning in
+                    Label(warning, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.secondary)
+                }
                 if let bodyContent {
                     if let html = bodyContent.html, !plainText {
                         SafeMailHTML(html: html, externalURL: $externalURL, fontSize: readerSize * scaledBody / 17, originalStyle: originalHTML, contentHeight: $htmlHeight)
                             .frame(height: htmlHeight).clipShape(RoundedRectangle(cornerRadius: 12))
                     } else {
-                        Text(bodyContent.text.isEmpty ? "这封邮件没有纯文本正文，可切换原版查看。" : bodyContent.text)
+                        let parts = MailChecks.splitHistory(bodyContent.text)
+                        Text(parts.current.isEmpty ? String(localized: "这封邮件没有纯文本正文，可切换原版查看。") : parts.current)
                             .font(.system(size: readerSize * scaledBody / 17)).lineSpacing(6).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                        if let history = parts.history {
+                            DisclosureGroup("历史引用") { Text(history).textSelection(.enabled).foregroundStyle(.secondary).padding(.vertical, 8) }
+                        }
                     }
                     if let attachments = bodyContent.attachments, !attachments.isEmpty {
-                        DisclosureGroup("附件（\(attachments.count)）", isExpanded: $attachmentsExpanded) {
+                        DisclosureGroup(String(localized: "附件（\(attachments.count)）"), isExpanded: $attachmentsExpanded) {
                             VStack(spacing: 8) {
                                 ForEach(attachments) { item in
                                     Button { download(item) } label: {
@@ -245,7 +268,7 @@ struct ReaderView: View {
                             }.padding(.top, 12)
                         }.font(.subheadline).padding(.top, 8)
                     }
-                    if bodyContent.attachments == nil { MailNotice(text: "附件信息等待联网更新，已缓存正文仍可阅读。", symbol: "wifi.slash") }
+                    if bodyContent.attachments == nil { MailNotice(text: String(localized: "附件信息等待联网更新，已缓存正文仍可阅读。"), symbol: "wifi.slash") }
                 } else if let error {
                     ContentUnavailableView { Label("暂时无法阅读", systemImage: "wifi.exclamationmark") } description: { Text(error) } actions: { Button("重试") { retry += 1 } }
                 } else { ProgressView("加载正文…").frame(maxWidth: .infinity, minHeight: 220) }
@@ -262,13 +285,13 @@ struct ReaderView: View {
                 }
                 Image(systemName: "chevron.down").font(.caption).padding(.top, 4)
             }.padding(.vertical, 12).frame(minHeight: 64).overlay(alignment: .bottom) { Divider() }
-        }.buttonStyle(.plain).accessibilityLabel("展开会话邮件：" + (item.displaySender))
+        }.buttonStyle(.plain).accessibilityLabel(String(localized: "展开会话邮件：") + (item.displaySender))
     }
     private func moveToRole(_ role: String) {
         guard store.selectedID == ownerID else { return }
         let configured = role == "trash" ? store.selected?.trashFolder : store.selected?.archiveFolder
-        guard let target = configured ?? store.folders.first(where: { $0.role == role || $0.title == (role == "trash" ? "废纸篓" : "归档") })?.name else { moving = true; return }
-        Task { do { try await store.perform(.move(target), on: [summary]); dismiss() } catch { self.error = "操作未完成，请刷新核对服务器状态。" } }
+        guard let target = configured ?? store.folders.first(where: { $0.kind == (role == "trash" ? .trash : .archive) })?.name else { moving = true; return }
+        Task { do { try await store.perform(.move(target), on: [summary]); dismiss() } catch { self.error = String(localized: "操作未完成，请刷新核对服务器状态。") } }
     }
     private var correspondent: String { summary.correspondent(ownAddress: store.selected?.email ?? "") }
     private var currentFlag: Bool { localFlag ?? store.messages.first(where: { $0.id == summary.id })?.isFlagged ?? summary.isFlagged ?? false }
@@ -286,7 +309,7 @@ struct ReaderView: View {
                     }
                 } else { try? await store.markReadIfNeeded(summary) }
             }
-            catch { if !Task.isCancelled { self.error = (error as? MailFailure)?.localizedDescription ?? (error as? MailConnectionFailure)?.localizedDescription ?? "请检查网络后重试，已缓存的正文可离线阅读。" } }
+            catch { if !Task.isCancelled { self.error = (error as? MailFailure)?.localizedDescription ?? (error as? MailConnectionFailure)?.localizedDescription ?? String(localized: "请检查网络后重试，已缓存的正文可离线阅读。") } }
         }
     }
     private func compose(_ mode: DraftMode) {
@@ -297,7 +320,8 @@ struct ReaderView: View {
     private func download(_ item: MailAttachment) {
         downloading = true; downloadingID = item.id; error = nil
         downloadTask = Task {
-            do { let data = try await store.attachmentData(item, summary: summary); try Task.checkCancellation(); previewURL = try previewFile(name: item.name, data: data) }
+            do { let data = try await store.attachmentData(item, summary: summary); try Task.checkCancellation(); guard let ownerID, store.selectedID == ownerID else { throw MailFailure.changedMailbox }
+                previewURL = try MailFiles.previewURL(name: item.name, data: data, account: ownerID) }
             catch { if !Task.isCancelled { self.error = error.localizedDescription } }
             if !Task.isCancelled { downloading = false; downloadingID = nil }
         }
@@ -307,11 +331,11 @@ struct ReaderView: View {
         downloadTask = Task {
             do {
                 let items = bodyContent.attachments ?? []
-                guard items.count <= 20 else { throw MailFailure.invalid("附件超过 20 个，可选择仅转发正文并手动添加需要的附件。") }
+                guard items.count <= 20 else { throw MailFailure.invalid(String(localized: "附件超过 20 个，可选择仅转发正文并手动添加需要的附件。")) }
                 var loaded: [(MailAttachment, Data)] = []; var total = 0
                 for item in items {
                     let data = try await store.attachmentData(item, summary: summary); try Task.checkCancellation()
-                    total += data.count; guard total <= MailAttachment.totalLimit else { throw MailFailure.invalid("附件合计超过 25 MB，请选择转发正文并手动添加附件。") }
+                    total += data.count; guard total <= MailAttachment.totalLimit else { throw MailFailure.invalid(String(localized: "附件合计超过 25 MB，请选择转发正文并手动添加附件。")) }
                     loaded.append((item, data))
                 }
                 try store.compose(mode: .forward, summary: summary, body: bodyContent)

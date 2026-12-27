@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.mailai.mobile.R
 import com.mailai.mobile.background.*
 import com.mailai.mobile.data.Account
 import java.text.SimpleDateFormat
@@ -111,9 +112,9 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
     }
     fun open(destination: String) {
-        if (!BackgroundAccess.open(context, destination)) feedback("系统设置暂时打不开，请从手机设置进入 MailAI 应用信息")
+        if (!BackgroundAccess.open(context, destination)) feedback(context.getString(R.string.settings_unavailable))
     }
-    MailBottomSheet(title = "后台收信", onDismiss = onDismiss) {
+    MailBottomSheet(title = context.getString(R.string.settings_checks), onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().testTag("background-settings")) {
             Column(
                 Modifier.weight(1f, fill = false)
@@ -122,13 +123,13 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("静默收信，按需提醒", style = MaterialTheme.typography.titleMedium)
+                Text(context.getString(R.string.settings_quiet), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "后台只检查邮件列表，不自动下载正文与附件，也不调用小邮。检查结束即断开，不显示常驻通知。",
+                    context.getString(R.string.settings_quiet_detail),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("后台收信", Modifier.weight(1f))
+                    Text(context.getString(R.string.settings_checks), Modifier.weight(1f))
                     Switch(
                         checked = prefs.background,
                         onCheckedChange = {
@@ -139,7 +140,7 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                     )
                 }
                 if (prefs.background) {
-                    Text("检查间隔 · 深度休眠时可能延后", style = MaterialTheme.typography.labelLarge)
+                    Text(context.getString(R.string.settings_interval), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(15, 30, 60).forEach { value ->
                             FilterChip(
@@ -148,15 +149,15 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                                     prefs.interval = value
                                     BackgroundSchedule.configure(context)
                                 },
-                                label = { Text(if (value == 60) "1 小时" else "$value 分钟") },
+                                label = { Text(if (value == 60) context.getString(R.string.settings_hour) else context.getString(R.string.settings_minutes, value)) },
                             )
                         }
                     }
                 }
                 HorizontalDivider()
-                Text(if (allowed) "邮件通知已允许" else "邮件通知未允许", fontWeight = FontWeight.Medium)
+                Text(if (allowed) context.getString(R.string.settings_allowed) else context.getString(R.string.settings_blocked), fontWeight = FontWeight.Medium)
                 if (!allowed) {
-                    Text("可以收信，但系统不会显示邮件提醒。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(context.getString(R.string.settings_blocked_detail), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(
                         onClick = {
                             if (
@@ -172,65 +173,65 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("开启邮件通知")
+                        Text(context.getString(R.string.settings_allow))
                     }
                 }
                 OutlinedButton(
                     onClick = {
                         feedback(
-                            if (MailNotifications.test(context)) "测试通知已交给系统，请下拉通知栏查看"
-                            else "请先允许邮件通知，并开启新邮件通知类别"
+                            if (MailNotifications.test(context)) context.getString(R.string.settings_test_queued)
+                            else context.getString(R.string.settings_allow_first)
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("发送一条测试通知")
+                    Text(context.getString(R.string.settings_test))
                 }
                 Text(
-                    "此测试只检查通知显示，锁屏后台收信请看下方记录。",
+                    context.getString(R.string.settings_test_detail),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { open("notifications") }) { Text("声音、锁屏与通知类别") }
+                TextButton(onClick = { open("notifications") }) { Text(context.getString(R.string.settings_sounds)) }
                 HorizontalDivider()
                 Text(
-                    if (BackgroundAccess.xiaomi) "小米 / 澎湃 OS 后台设置" else "后台运行设置",
+                    if (BackgroundAccess.xiaomi) context.getString(R.string.settings_xiaomi) else context.getString(R.string.settings_limits),
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
                     when {
-                        access.restricted -> "系统已限制后台运行，可能只能打开应用后收信。"
-                        access.saving -> "手机处于省电模式，后台检查可能推迟。"
-                        access.optimized -> "系统正在优化电池使用，长时间锁屏后检查可能推迟。"
-                        else -> "Android 电池优化已放行，收信时间仍由系统调度。"
+                        access.restricted -> context.getString(R.string.settings_restricted)
+                        access.saving -> context.getString(R.string.settings_saving_power)
+                        access.optimized -> context.getString(R.string.settings_optimized)
+                        else -> context.getString(R.string.settings_unrestricted)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (BackgroundAccess.xiaomi) {
                     Text(
-                        "请在系统中允许 MailAI“后台自启动”，并在应用省电设置选“无限制”。这里无法读取小米自启动开关，请以系统页面为准。",
+                        context.getString(R.string.settings_xiaomi_detail),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedButton(
                         onClick = { open("autostart") },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("设置后台自启动")
+                        Text(context.getString(R.string.settings_autostart))
                     }
                     Text(
-                        "如果未跳到对应页面，可在系统设置搜索“后台自启动”。应用信息 → 省电策略中设置“无限制”；名称因系统版本可能不同。",
+                        context.getString(R.string.settings_autostart_detail),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { open("battery") }) { Text("打开应用省电设置") }
+                TextButton(onClick = { open("battery") }) { Text(context.getString(R.string.settings_battery)) }
                 Text(
-                    "系统强行停止、极限省电或禁止后台联网仍会阻止收信。允许后台运行不代表应用会持续占用网络。",
+                    context.getString(R.string.settings_limits_detail),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 HorizontalDivider()
-                Text("最近后台检查", fontWeight = FontWeight.Medium)
+                Text(context.getString(R.string.settings_recent), fontWeight = FontWeight.Medium)
                 // Reading revision also invalidates records when a worker finishes off-screen.
                 key(revision) {
                     accounts.forEach { account ->
@@ -239,12 +240,12 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                             Text(account.email, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 when {
-                                    record.started == 0L -> "尚无后台检查记录；前台刷新与此分开记录"
+                                    record.started == 0L -> context.getString(R.string.settings_never)
                                     record.interrupted ->
-                                        "${backgroundStamp(record.started)} · ${if (running) "正在检查" else "上次检查未完成，将在下次继续"}"
+                                        "${backgroundStamp(record.started)} · ${if (running) context.getString(R.string.settings_checking) else context.getString(R.string.settings_interrupted)}"
                                     record.failure.isNotBlank() ->
                                         "${backgroundStamp(record.finished)} · ${BackgroundHealth.explanation(record.failure)}"
-                                    else -> "${backgroundStamp(record.finished)} · 后台收信检查成功"
+                                    else -> context.getString(R.string.settings_successful, backgroundStamp(record.finished))
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -254,7 +255,7 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                 }
                 if (pending) {
                     Text(
-                        if (running) "正在检查收信…" else "等待网络或系统允许后台检查…",
+                        if (running) context.getString(R.string.settings_checking_now) else context.getString(R.string.settings_waiting),
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     TextButton(
@@ -262,7 +263,7 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                             WorkManager.getInstance(context).cancelUniqueWork("mail-catch-up")
                         }
                     ) {
-                        Text("取消本次检查")
+                        Text(context.getString(R.string.settings_cancel_check))
                     }
                 } else {
                     Button(
@@ -270,14 +271,14 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                         enabled = prefs.background && accounts.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("立即检查收信")
+                        Text(context.getString(R.string.settings_check_now))
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("通知显示发件人与主题")
+                        Text(context.getString(R.string.settings_preview))
                         Text(
-                            "关闭时仅提醒有新邮件",
+                            context.getString(R.string.settings_preview_detail),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -295,7 +296,7 @@ internal fun BackgroundSettingsSheet(accounts: List<Account>, onDismiss: () -> U
                     )
                 }
                 Text(
-                    "当前是手机独立定期收信，并非即时推送；锁屏及时性需要在这台手机上验证。",
+                    context.getString(R.string.settings_schedule),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

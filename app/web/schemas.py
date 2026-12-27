@@ -333,6 +333,8 @@ class PortableExportRequest(BaseModel):
 
 
 class PortableImportRequest(BaseModel):
+    since: str = Field(default="", max_length=40)
+    until: str = Field(default="", max_length=40)
     import_token: str = Field(min_length=32, max_length=32)
     password: str = Field(default="", max_length=1024)
 

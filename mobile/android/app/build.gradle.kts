@@ -6,11 +6,11 @@ plugins {
 
 android {
     namespace = "com.mailai.mobile"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.mailai.mobile"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = providers.gradleProperty("androidVersionCode").orElse(rootProject.file("VERSION_CODE").readText().trim()).get().toInt()
         versionName = providers.gradleProperty("androidVersionName").orElse(rootProject.file("VERSION").readText().trim()).get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -49,7 +49,14 @@ android {
         resources.excludes +=
             setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES")
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Match the Chinese fixture data regardless of the development or CI host locale.
+        unitTests.all {
+            it.systemProperty("user.language", "zh")
+            it.systemProperty("user.country", "CN")
+        }
+    }
 }
 
 dependencies {
@@ -60,7 +67,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
-    implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("net.i2p.crypto:eddsa:0.3.0")

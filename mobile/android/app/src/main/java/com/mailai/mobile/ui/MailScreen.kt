@@ -1,5 +1,7 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.appText
+import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -41,6 +43,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.res.stringResource
+import com.mailai.mobile.care.MailCare
+import com.mailai.mobile.care.CareMode
 import com.mailai.mobile.R
 import com.mailai.mobile.data.*
 import com.mailai.mobile.mail.*
@@ -144,7 +149,7 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
             }
         val pageStates = rememberSaveableStateHolder()
         var leave by remember { mutableStateOf(false) }
-        var confirmSend by remember { mutableStateOf(false) }
+        var confirmSend by remember(vm.account?.id, vm.page, vm.draft?.id, vm.draft?.version) { mutableStateOf(false) }
         fun back() {
             if (vm.busy) {
                 vm.cancel()
@@ -175,7 +180,7 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
                 Column(Modifier.fillMaxSize()) {
                     if (!vm.ready)
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("正在读取此设备上的邮箱…")
+                            Text(appText(R.string.mail_loading_accounts_on_this_device))
                         }
                     else
                         AnimatedContent(
@@ -211,7 +216,7 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
                                         (outgoing + fadeOut(tween(80))))
                                     .using(SizeTransform(clip = false) { _, _ -> snap() })
                             },
-                            label = "页面切换",
+                            label = appText(R.string.mail_page_transition),
                         ) { page ->
                             // Each page owns its scroll state. Outgoing content fills the same
                             // frame;
@@ -264,9 +269,9 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
                             .padding(22.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("保留这封草稿？", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text(appText(R.string.mail_keep_this_draft), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "正文和附件会保存在这台手机，稍后可继续编辑。",
+                            appText(R.string.mail_the_message_and_attachments_will_be),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -278,13 +283,13 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             shape = RoundedCornerShape(14.dp),
                         ) {
-                            Text("保存并返回")
+                            Text(appText(R.string.mail_save_and_go_back))
                         }
                         TextButton(
                             onClick = { leave = false },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Text("继续编辑")
+                            Text(appText(R.string.mail_keep_editing))
                         }
                         TextButton(
                             onClick = {
@@ -293,24 +298,31 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
                             },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                            Text("放弃草稿", color = MaterialTheme.colorScheme.error)
+                            Text(appText(R.string.mail_discard_draft), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
             }
         AssistantSheet(vm)
+        CarePanel(vm)
         if (confirmSend)
             AlertDialog(
                 onDismissRequest = { confirmSend = false },
-                title = { Text("发送这封邮件？") },
+                title = { Text(appText(R.string.mail_send_this_message)) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        Text("发件人：${vm.account?.email}")
+                        Text(appText(R.string.mail_sender_address, vm.account?.email))
                         Spacer(Modifier.height(12.dp))
-                        Text("收件人：${vm.draft?.to}")
-                        vm.draft?.cc?.takeIf { it.isNotBlank() }?.let { Text("抄送：$it") }
-                        vm.draft?.bcc?.takeIf { it.isNotBlank() }?.let { Text("密送：$it（其他收件人不可见）") }
-                        Text("附件：${vm.draft?.attachments?.size ?: 0} 个")
+                        Text(appText(R.string.mail_to_address, vm.draft?.to))
+                        vm.draft?.cc?.takeIf { it.isNotBlank() }?.let { Text(appText(R.string.mail_cc_address, it)) }
+                        vm.draft?.bcc?.takeIf { it.isNotBlank() }?.let { Text(appText(R.string.mail_bcc_address, it)) }
+                        Text(appText(R.string.mail_send_attachment_count, vm.draft?.attachments?.size ?: 0))
+                        vm.draft?.let { d ->
+                            val owner = vm.account
+                            d.attachments.forEach { Text(it.name, style = MaterialTheme.typography.bodySmall) }
+                            if (owner != null) RiskList(remember(d, owner, vm.selected) { MailCare.outgoing(d, owner, vm.selected) })
+                        }
+                        Text(stringResource(R.string.care_revoke_hint), style = MaterialTheme.typography.bodySmall)
                     }
                 },
                 confirmButton = {
@@ -320,16 +332,16 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
                             vm.send()
                         }
                     ) {
-                        Text("发送")
+                        Text(appText(R.string.mail_send))
                     }
                 },
-                dismissButton = { TextButton(onClick = { confirmSend = false }) { Text("继续编辑") } },
+                dismissButton = { TextButton(onClick = { confirmSend = false }) { Text(appText(R.string.mail_keep_editing)) } },
             )
         vm.availableFile?.let { (account, attachment) ->
             AlertDialog(
                 onDismissRequest = { vm.availableFile = null },
                 title = { Text(attachment.name) },
-                text = { Text("已下载到此设备。打开前请确认你信任发件人。") },
+                text = { Text(appText(R.string.mail_downloaded_to_this_device_make_sure)) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -337,7 +349,7 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
                             open(account, attachment, false)
                         }
                     ) {
-                        Text("打开")
+                        Text(appText(R.string.mail_open))
                     }
                 },
                 dismissButton = {
@@ -348,9 +360,9 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
                                 open(account, attachment, true)
                             }
                         ) {
-                            Text("分享")
+                            Text(appText(R.string.mail_share))
                         }
-                        TextButton(onClick = { vm.availableFile = null }) { Text("关闭") }
+                        TextButton(onClick = { vm.availableFile = null }) { Text(appText(R.string.mail_close)) }
                     }
                 },
             )
@@ -382,7 +394,7 @@ private fun Nav(
         TextButton(
             onClick = back,
             enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = "返回" },
+            modifier = Modifier.semantics { contentDescription = appText(R.string.mail_back) },
         ) {
             Text("‹  $label")
         }
@@ -408,33 +420,37 @@ private fun date(value: Long) =
 
 internal fun boxName(value: String) =
     when (value.lowercase(Locale.ROOT)) {
-        "inbox" -> "收件箱"
+        "inbox" -> appText(R.string.mail_inbox)
         "sent",
         "sent items",
-        "sent messages" -> "已发送"
-        "drafts" -> "草稿箱"
+        "sent messages" -> appText(R.string.mail_sent)
+        "drafts" -> appText(R.string.mail_drafts)
         "trash",
         "deleted items",
-        "deleted messages" -> "已删除"
+        "deleted messages" -> appText(R.string.mail_trash)
         "archive",
-        "archives" -> "已归档"
+        "archives" -> appText(R.string.mail_archive)
         "junk",
-        "spam" -> "垃圾邮件"
+        "spam" -> appText(R.string.mail_spam)
         else -> value
     }
 
 @Composable
 private fun Mailboxes(vm: MailViewModel) {
     Column(Modifier.fillMaxSize()) {
-        PageHeader("邮箱文件夹", { vm.go("inbox") }) {
-            TextButton(onClick = { vm.go("add") }, enabled = !vm.busy) {
-                Text("添加邮箱", fontSize = 13.sp)
-            }
+        PageHeader(appText(R.string.mail_folders), { vm.go("inbox") }) {
+            AddHeaderAction(appText(R.string.mail_add_account), !vm.busy) { vm.go("add") }
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (vm.accounts.size > 1)
+                MailCard {
+                    MenuRow(stringResource(R.string.care_inbox), icon = MailGlyph.Inbox, enabled = !vm.busy) {
+                        vm.openCare(CareMode.ALL)
+                    }
+                }
             MailCard {
                 vm.accounts.forEachIndexed { i, a ->
                     if (i > 0)
@@ -454,7 +470,7 @@ private fun Mailboxes(vm: MailViewModel) {
             MailCard {
                 Column(Modifier.padding(6.dp)) {
                     MenuRow(
-                        "收件箱",
+                        appText(R.string.mail_inbox),
                         count =
                             if (vm.folder.equals("INBOX", true)) vm.mails.size.toString() else "",
                         icon = MailGlyph.Inbox,
@@ -465,7 +481,7 @@ private fun Mailboxes(vm: MailViewModel) {
                         vm.openFilter(MailFilter.ALL)
                     }
                     MenuRow(
-                        "未读",
+                        appText(R.string.mail_unread),
                         count = vm.mails.count { it.unread }.toString(),
                         icon = MailGlyph.Mail,
                         enabled = !vm.busy,
@@ -473,7 +489,7 @@ private fun Mailboxes(vm: MailViewModel) {
                         vm.openFilter(MailFilter.UNREAD)
                     }
                     MenuRow(
-                        "星标邮件",
+                        appText(R.string.mail_starred),
                         count = vm.mails.count { it.key in vm.stars }.toString(),
                         icon = MailGlyph.Star,
                         enabled = !vm.busy,
@@ -481,7 +497,7 @@ private fun Mailboxes(vm: MailViewModel) {
                         vm.openFilter(MailFilter.STARRED)
                     }
                     MenuRow(
-                        "附件邮件",
+                        appText(R.string.mail_with_attachments),
                         count = vm.mails.count { it.visibleAttachments().isNotEmpty() }.toString(),
                         icon = MailGlyph.Attachment,
                         enabled = !vm.busy,
@@ -493,8 +509,8 @@ private fun Mailboxes(vm: MailViewModel) {
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                     MenuRow(
-                        "草稿与发送记录",
-                        "保存在此设备",
+                        appText(R.string.mail_drafts_activity),
+                        appText(R.string.mail_saved_on_this_device),
                         vm.drafts.size.toString(),
                         !vm.busy,
                         icon = MailGlyph.Draft,
@@ -511,18 +527,18 @@ private fun Mailboxes(vm: MailViewModel) {
                 }
             }
             Text(
-                "未读、星标与附件数量基于当前文件夹的本地缓存",
+                appText(R.string.mail_unread_starred_and_attachment_counts_reflect),
                 Modifier.padding(horizontal = 4.dp),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             MailCard {
-                MenuRow("通讯录", "往来联系人与手机通讯录", icon = MailGlyph.Contacts) { vm.go("contacts") }
+                MenuRow(appText(R.string.mail_contacts), appText(R.string.mail_recent_and_phone_contacts), icon = MailGlyph.Contacts) { vm.go("contacts") }
                 HorizontalDivider(
                     Modifier.padding(horizontal = 16.dp),
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
-                MenuRow("账号与设置", icon = MailGlyph.Settings) { vm.go("settings") }
+                MenuRow(appText(R.string.mail_accounts_settings), icon = MailGlyph.Settings) { vm.go("settings") }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -541,7 +557,21 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
     var outputAccount by remember(m.key) { mutableStateOf<Account?>(null) }
     var outputMail by remember(m.key) { mutableStateOf<MailItem?>(null) }
     var attachmentList by remember(m.key) { mutableStateOf(false) }
-    var link by remember { mutableStateOf<String?>(null) }
+    var link by remember(vm.account?.id, m.key) { mutableStateOf<String?>(null) }
+    var riskyFile by remember(vm.account?.id, m.key) { mutableStateOf<Attachment?>(null) }
+    val risks = remember(m) { MailCare.risks(m) }
+    val privateCode = remember(m) { MailCare.hasCode(m) }
+    var revealed by remember(vm.account?.id, m.key) { mutableStateOf(false) }
+    val masked = privateCode && !revealed
+    if (revealed) LaunchedEffect(m.key) { kotlinx.coroutines.delay(30000); revealed = false }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner, m.key) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) revealed = false
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val sender = remember(m.sender) { MailAddresses.sender(m.sender) }
     val files =
@@ -564,14 +594,14 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
     if (output != null && outputAccount != null && outputMail != null)
         MailOutputSheet(vm, outputAccount!!, outputMail!!, output!!) { output = null }
     if (attachmentList)
-        MailBottomSheet(title = "附件 · ${files.size}", onDismiss = { attachmentList = false }) {
+        MailBottomSheet(title = appText(R.string.mail_attachments_label, files.size), onDismiss = { attachmentList = false }) {
             Column(Modifier.fillMaxWidth().testTag("attachment-sheet")) {
                 LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                     items(files, key = { it.part }) { file ->
                         Surface(
                             onClick = {
                                 attachmentList = false
-                                vm.download(file)
+                                if (risks.isNotEmpty()) riskyFile = file else vm.download(file)
                             },
                             enabled = !vm.busy,
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -587,7 +617,7 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
                                 MailIcon(
                                     if (file.local.isBlank()) MailGlyph.Download
                                     else MailGlyph.Chevron,
-                                    if (file.local.isBlank()) "下载" else "打开",
+                                    if (file.local.isBlank()) appText(R.string.mail_download) else appText(R.string.mail_open),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
@@ -596,12 +626,22 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
                 }
             }
         }
+    riskyFile?.let { file ->
+        CareConfirm(stringResource(R.string.care_unsafe_confirm), file.name, { riskyFile = null }) {
+            riskyFile = null
+            if (vm.selected?.key == m.key) vm.download(file)
+        }
+    }
     link?.let { url ->
         AlertDialog(
             onDismissRequest = { link = null },
-            title = { Text("打开链接？", fontSize = 18.sp) },
+            title = { Text(appText(R.string.mail_open_link), fontSize = 18.sp) },
             text = {
                 Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+                    val uri = url.toUri()
+                    if (!uri.scheme.equals("https", true) || uri.userInfo != null || risks.isNotEmpty())
+                        Text(stringResource(R.string.care_unsafe_link), color = MaterialTheme.colorScheme.error)
+                    Text(uri.host.orEmpty(), fontWeight = FontWeight.SemiBold)
                     SelectionContainer { Text(url, fontSize = 14.sp, lineHeight = 22.sp) }
                 }
             },
@@ -613,36 +653,36 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
                             context.startActivity(
                                 android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(url),
+                                    url.toUri(),
                                 )
                             )
                         } catch (_: android.content.ActivityNotFoundException) {
-                            vm.showMessage("没有可打开此链接的应用", true)
+                            vm.showMessage(appText(R.string.mail_no_app_can_open_this_link), true)
                         }
                     }
                 ) {
-                    Text("打开")
+                    Text(appText(R.string.mail_open))
                 }
             },
-            dismissButton = { TextButton(onClick = { link = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { link = null }) { Text(appText(R.string.mail_cancel)) } },
         )
     }
     val reading = remember { ReadingPreferences(context) }
     Column(Modifier.fillMaxSize()) {
-        PageHeader("邮件详情", back) {
+        PageHeader(appText(R.string.mail_message_details), back) {
             XiaoyouButton(vm)
             if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.5f)
                 IconButton(onClick = { vm.toggleStar(m) }) {
                     MailIcon(
                         MailGlyph.Star,
-                        if (m.key in vm.stars) "取消星标" else "添加星标",
+                        if (m.key in vm.stars) appText(R.string.mail_unstar) else appText(R.string.mail_star),
                         tint =
                             if (m.key in vm.stars) Color(0xFFD58C12)
                             else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             IconButton(onClick = { details = true }) {
-                MailIcon(MailGlyph.More, "详情", tint = MaterialTheme.colorScheme.onSurface)
+                MailIcon(MailGlyph.More, appText(R.string.mail_details), tint = MaterialTheme.colorScheme.onSurface)
             }
         }
         Surface(
@@ -717,7 +757,7 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
                             )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text(
-                            m.subject,
+                            if (masked) MailCare.subject(m) else m.subject,
                             Modifier.clickable { details = true }
                                 .padding(
                                     top = if (compactHeader) 8.dp else 12.dp,
@@ -729,8 +769,10 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
                             maxLines = if (compactHeader) 1 else 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        RiskList(risks)
+                        if (privateCode) PrivateCode(remember(m) { MailCare.otp(m) }, revealed) { revealed = true }
                     }
-                    if (m.html != null)
+                    if (m.html != null && !masked)
                         HtmlMailBody(
                             vm,
                             m,
@@ -744,20 +786,29 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
                                 .verticalScroll(readingScroll)
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
+                            val body = remember(m.body, masked) {
+                                if (masked) m.body?.let { MailCare.snippet(m, it) } else m.body
+                            }
+                            val brief = remember(body) { body?.let(MailCare::ownPart) }
+                            var history by remember(m.key) { mutableStateOf(false) }
                             SelectionContainer {
                                 Text(
-                                    m.body ?: if (vm.busy) "正在读取正文…" else "正文未下载，请联网后重试。",
+                                    (if (history) body else brief) ?: if (vm.busy) appText(R.string.mail_loading_message) else appText(R.string.mail_message_body_unavailable_connect_and_try),
                                     fontSize = reading.bodySize.sp,
                                     lineHeight = (reading.bodySize + 10).sp,
                                 )
                             }
+                            if (brief != body) TextButton(onClick = { history = !history }) {
+                                MailIcon(if (history) MailGlyph.Expand else MailGlyph.Chevron)
+                                Text(stringResource(R.string.care_history))
+                            }
                             if (!vm.busy && (m.body == null || m.contentVersion == 0 || vm.error))
                                 TextButton(onClick = { vm.fetchBody(true) }) {
-                                    Text(if (vm.error) "重试读取" else "重新读取原邮件")
+                                    Text(if (vm.error) appText(R.string.mail_retry_read) else appText(R.string.mail_reload_original))
                                 }
                         }
                     if (vm.canRetry && vm.error && m.html != null)
-                        TextButton(onClick = vm::retry, enabled = !vm.busy) { Text("重试读取") }
+                        TextButton(onClick = vm::retry, enabled = !vm.busy) { Text(appText(R.string.mail_retry_read)) }
                     if (files.isNotEmpty())
                         Surface(
                             onClick = { attachmentList = true },
@@ -770,7 +821,7 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 MailIcon(MailGlyph.Attachment, modifier = Modifier.size(18.dp))
-                                Text("附件 ${files.size}", fontSize = 13.sp)
+                                Text(appText(R.string.mail_attachments_title, files.size), fontSize = 13.sp)
                                 Text(
                                     files.first().name,
                                     Modifier.weight(1f),
@@ -790,22 +841,25 @@ private fun Reader(vm: MailViewModel, back: () -> Unit) {
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surface,
         ) {
+            val narrow = narrowMailLabels() && com.mailai.mobile.MailLanguage.english
             Row(
                 Modifier.padding(5.dp).height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 listOf(
-                        Triple("回复", MailGlyph.Reply, { vm.compose(true) }),
-                        Triple("回复全部", MailGlyph.ReplyAll, { vm.compose(true, replyAll = true) }),
-                        Triple("转发", MailGlyph.Forward, { vm.compose(forward = true) }),
+                        Triple(appText(R.string.mail_reply), MailGlyph.Reply, { vm.compose(true) }),
+                        Triple(appText(R.string.mail_reply_all), MailGlyph.ReplyAll, { vm.compose(true, replyAll = true) }),
+                        Triple(appText(R.string.mail_forward), MailGlyph.Forward, { vm.compose(forward = true) }),
                     )
                     .forEach { (title, glyph, action) ->
+                        // Allow Reply all to wrap at its space and keep Forward on one line.
+                        val weight = if (narrow && glyph == MailGlyph.Forward) 1.34f else 1f
                         FilledTonalButton(
                             onClick = action,
                             enabled = !vm.busy && m.body != null,
                             shape = RoundedCornerShape(24.dp),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
-                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
+                            modifier = Modifier.weight(weight).fillMaxHeight().heightIn(min = 48.dp),
                         ) {
                             if (
                                 androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f
@@ -849,7 +903,7 @@ private fun paperFields() =
 @Composable
 private fun Drafts(vm: MailViewModel) {
     Column(Modifier.fillMaxSize()) {
-        PageHeader("草稿与发送记录", { vm.go("boxes") })
+        PageHeader(appText(R.string.mail_drafts_activity), { vm.go("boxes") })
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(
@@ -859,13 +913,13 @@ private fun Drafts(vm: MailViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "继续编辑草稿，或查看此设备的发送状态",
+                    appText(R.string.mail_resume_a_draft_or_check_delivery),
                     Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (vm.drafts.isEmpty()) item { Empty("暂无草稿", "写信时会自动保存，下次打开仍可继续。") }
+            if (vm.drafts.isEmpty()) item { Empty(appText(R.string.mail_no_drafts), appText(R.string.mail_messages_save_automatically_as_you_type)) }
             items(vm.drafts, key = { it.id }) { d ->
                 MailCard(Modifier.padding(horizontal = 22.dp)) {
                     Column(
@@ -875,14 +929,14 @@ private fun Drafts(vm: MailViewModel) {
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Text(
-                            d.subject.ifBlank { "（无主题）" },
+                            d.subject.ifBlank { appText(R.string.mail_no_subject) },
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            d.to.ifBlank { "尚未填写收件人" },
+                            d.to.ifBlank { appText(R.string.mail_no_recipients_yet) },
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -901,12 +955,12 @@ private fun Drafts(vm: MailViewModel) {
                         Surface(color = tone.copy(alpha = .08f), shape = RoundedCornerShape(6.dp)) {
                             Text(
                                 when (d.state) {
-                                    SendState.SENT -> "已发送 · 此设备记录"
-                                    SendState.UNCERTAIN -> "发送结果待确认 · 请勿重复发送"
-                                    SendState.FAILED -> "未提交成功 · 可编辑后重试"
+                                    SendState.SENT -> appText(R.string.mail_sent_on_this_device)
+                                    SendState.UNCERTAIN -> appText(R.string.mail_delivery_unconfirmed_do_not_resend)
+                                    SendState.FAILED -> appText(R.string.mail_not_submitted_edit_and_retry)
                                     SendState.CONNECTING,
-                                    SendState.TRANSMITTING -> "发送中 · 内容已保留"
-                                    else -> "草稿 · ${date(d.updated)}"
+                                    SendState.TRANSMITTING -> appText(R.string.mail_sending_content_saved)
+                                    else -> appText(R.string.mail_draft, date(d.updated))
                                 },
                                 Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                 fontSize = 12.sp,
@@ -918,7 +972,7 @@ private fun Drafts(vm: MailViewModel) {
             }
             item {
                 Text(
-                    "仅保存在此设备",
+                    appText(R.string.mail_on_this_device_only),
                     Modifier.fillMaxWidth().padding(22.dp),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -964,7 +1018,7 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
     val canSubmit = hasAddress && password.isNotBlank() && imap.isNotBlank() && smtp.isNotBlank()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (vm.accounts.isNotEmpty()) {
-            PageHeader(if (editing == null) "添加邮箱" else "邮箱登录设置", back)
+            PageHeader(if (editing == null) appText(R.string.mail_add_account) else appText(R.string.mail_account_settings), back)
         }
         Column(
             Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp),
@@ -982,18 +1036,18 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                 Text("MailAI", fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
             Text(
-                if (editing == null) "连接你的邮箱" else "更新邮箱登录",
+                if (editing == null) appText(R.string.mail_add_your_email_account) else appText(R.string.mail_update_sign_in),
                 fontSize = 27.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            Text("收发邮件，从这里开始", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(appText(R.string.mail_start_sending_and_receiving_mail), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(
             Modifier.padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             AccountField(
-                "邮箱地址",
+                appText(R.string.mail_email_address),
                 email,
                 { next ->
                     if (AccountSetup.domain(next) != AccountSetup.domain(email)) {
@@ -1014,7 +1068,7 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                 KeyboardType.Email,
             )
             AccountField(
-                title = "密码或授权码",
+                title = appText(R.string.mail_password_or_app_password),
                 value = password,
                 change = {
                     password = it
@@ -1027,7 +1081,7 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                         onClick = { visiblePassword = !visiblePassword },
                         enabled = !vm.busy,
                     ) {
-                        Text(if (visiblePassword) "隐藏" else "显示", fontSize = 12.sp)
+                        Text(if (visiblePassword) appText(R.string.mail_hide) else appText(R.string.mail_show), fontSize = 12.sp)
                     }
                 },
                 keyboard = KeyboardType.Password,
@@ -1047,21 +1101,21 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                if (profile != null) profile.label else "收发服务器",
+                                if (profile != null) profile.label else appText(R.string.mail_mail_servers),
                                 modifier = Modifier.weight(1f),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             TextButton(onClick = { custom = !custom }, enabled = !vm.busy) {
-                                Text(if (custom) "收起" else "修改", fontSize = 12.sp)
+                                Text(if (custom) appText(R.string.mail_collapse) else appText(R.string.mail_edit), fontSize = 12.sp)
                             }
                         }
                         if (!showServers) {
-                            ServerSummary("收信", imap)
-                            ServerSummary("发信", smtp)
+                            ServerSummary(appText(R.string.mail_incoming), imap)
+                            ServerSummary(appText(R.string.mail_outgoing), smtp)
                             if (profile == null && editing == null)
                                 Text(
-                                    "按邮箱域名填入，连接前请确认",
+                                    appText(R.string.mail_suggested_for_this_domain_check_before),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1072,7 +1126,7 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
             AnimatedVisibility(showServers || (hasAddress && (imap.isBlank() || smtp.isBlank()))) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AccountField(
-                        "收信服务器",
+                        appText(R.string.mail_incoming_server),
                         imap,
                         {
                             imap = it
@@ -1082,7 +1136,7 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                         KeyboardType.Uri,
                     )
                     AccountField(
-                        "发信服务器",
+                        appText(R.string.mail_outgoing_server),
                         smtp,
                         {
                             smtp = it
@@ -1111,7 +1165,7 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                             inPort !in 1..65535 ||
                             outPort !in 1..65535
                     ) {
-                        validation = "请在高级设置中填写有效端口（1–65535）"
+                        validation = appText(R.string.mail_enter_valid_ports_1_65535_in)
                         advanced = true
                     } else {
                         val account =
@@ -1165,25 +1219,25 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    if (vm.busy) "正在连接…" else if (editing == null) "连接邮箱" else "保存并连接",
+                    if (vm.busy) appText(R.string.mail_connecting) else if (editing == null) appText(R.string.mail_connect) else appText(R.string.mail_save_and_connect),
                     fontSize = 15.sp,
                 )
             }
             Text(
-                if (!hasAddress) "密码仅加密保存在这台设备上"
-                else if (profile != null && !custom) "请先在邮箱网页开启 IMAP/SMTP，并使用客户端授权码。"
-                else "使用加密连接；专用端口或登录名可在高级设置中修改",
+                if (!hasAddress) appText(R.string.mail_your_password_is_encrypted_and_stored)
+                else if (profile != null && !custom) appText(R.string.mail_enable_imap_smtp_in_webmail_then)
+                else appText(R.string.mail_connections_are_encrypted_change_ports_or),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = { advanced = !advanced }, enabled = !vm.busy) {
-                Text(if (advanced) "收起高级设置" else "高级设置")
+                Text(if (advanced) appText(R.string.mail_hide_advanced_settings) else appText(R.string.mail_advanced_settings))
             }
             AnimatedVisibility(advanced) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AccountField("发件人名称（选填）", name, { name = it }, !vm.busy)
-                    AccountField("登录用户名（默认邮箱地址）", username, { username = it }, !vm.busy)
-                    AccountField("IMAP 端口", ip, { ip = it }, !vm.busy, KeyboardType.Number)
+                    AccountField(appText(R.string.mail_sender_name_optional), name, { name = it }, !vm.busy)
+                    AccountField(appText(R.string.mail_username_defaults_to_email), username, { username = it }, !vm.busy)
+                    AccountField(appText(R.string.mail_imap_port), ip, { ip = it }, !vm.busy, KeyboardType.Number)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = itls,
@@ -1193,9 +1247,9 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                             },
                             enabled = !vm.busy,
                         )
-                        Text(if (itls) "收信 · TLS" else "收信 · STARTTLS", fontSize = 13.sp)
+                        Text(if (itls) appText(R.string.mail_incoming_tls) else appText(R.string.mail_incoming_starttls), fontSize = 13.sp)
                     }
-                    AccountField("SMTP 端口", sp, { sp = it }, !vm.busy, KeyboardType.Number)
+                    AccountField(appText(R.string.mail_smtp_port), sp, { sp = it }, !vm.busy, KeyboardType.Number)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = stls,
@@ -1205,15 +1259,16 @@ private fun AddAccount(vm: MailViewModel, back: () -> Unit) {
                             },
                             enabled = !vm.busy,
                         )
-                        Text(if (stls) "发信 · TLS" else "发信 · STARTTLS", fontSize = 13.sp)
+                        Text(if (stls) appText(R.string.mail_outgoing_tls) else appText(R.string.mail_outgoing_starttls), fontSize = 13.sp)
                     }
                     Text(
-                        "只支持 IMAP/SMTP；需要 OAuth 的邮箱暂不支持。",
+                        appText(R.string.mail_imap_smtp_only_accounts_requiring_oauth),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+            if (editing != null) RemoveMailbox(vm, editing)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -1317,7 +1372,7 @@ internal fun listDate(value: Long): String {
             .timeInMillis
     return when {
         value >= today -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(value))
-        value >= today - 24 * 60 * 60 * 1000L -> "昨天"
+        value >= today - 24 * 60 * 60 * 1000L -> appText(R.string.mail_yesterday)
         else -> SimpleDateFormat("MM-dd", Locale.getDefault()).format(Date(value))
     }
 }

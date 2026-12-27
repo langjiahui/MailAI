@@ -1,5 +1,7 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.R
+import com.mailai.mobile.appText
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -71,7 +73,7 @@ internal fun printMailDocument(
         if (!started) {
             started = true
             view.destroy()
-            failed("邮件排版加载超时，请重试")
+            failed(appText(R.string.mail_layout_took_too_long_to_load))
         }
     }
     handler.postDelayed(timeout, 20000)
@@ -122,7 +124,7 @@ internal fun printMailDocument(
                     )
                 } catch (_: Exception) {
                     view.destroy()
-                    failed("无法打开系统打印服务，请稍后重试")
+                    failed(appText(R.string.mail_cannot_open_the_system_print_service))
                 }
             }
         }
@@ -211,7 +213,7 @@ internal fun MailOutputSheet(
                     }
                 }
         } catch (failure: Exception) {
-            error = failure.message ?: "无法准备邮件输出"
+            error = failure.message ?: appText(R.string.mail_could_not_prepare_the_message)
         }
     }
     fun shareFile(file: File, type: String, name: String) {
@@ -225,9 +227,9 @@ internal fun MailOutputSheet(
                     clipData = ClipData.newUri(context.contentResolver, name, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-            context.startActivity(Intent.createChooser(intent, "分享邮件"))
+            context.startActivity(Intent.createChooser(intent, appText(R.string.mail_share_message)))
         } catch (_: android.content.ActivityNotFoundException) {
-            error = "没有可接收此文件的应用，请保存到本地"
+            error = appText(R.string.mail_no_app_can_receive_this_file)
         }
     }
     val saveRaw =
@@ -241,11 +243,11 @@ internal fun MailOutputSheet(
                         withContext(Dispatchers.IO) {
                             context.contentResolver.openOutputStream(uri)?.use { output ->
                                 raw!!.inputStream().use { it.copyTo(output) }
-                            } ?: error("无法打开保存位置")
+                            } ?: error(appText(R.string.mail_cannot_open_the_save_location))
                         }
-                        error = "已保存原始邮件"
+                        error = appText(R.string.mail_original_message_saved)
                     } catch (_: Exception) {
-                        error = "原始邮件保存失败，请重试"
+                        error = appText(R.string.mail_could_not_save_the_original_message)
                     } finally {
                         working = false
                     }
@@ -263,13 +265,13 @@ internal fun MailOutputSheet(
                         withContext(Dispatchers.IO) {
                             context.contentResolver.openOutputStream(uri)?.use { output ->
                                 file.inputStream().use { it.copyTo(output) }
-                            } ?: error("无法打开保存位置")
+                            } ?: error(appText(R.string.mail_cannot_open_the_save_location))
                         }
-                        error = "PDF 已保存"
+                        error = appText(R.string.mail_pdf_saved)
                     } catch (_: java.io.IOException) {
-                        error = "PDF 保存失败，请重试"
+                        error = appText(R.string.mail_could_not_save_pdf_try_again)
                     } catch (_: IllegalStateException) {
-                        error = "PDF 保存失败，请重试"
+                        error = appText(R.string.mail_could_not_save_pdf_try_again)
                     } finally {
                         working = false
                     }
@@ -278,7 +280,7 @@ internal fun MailOutputSheet(
     fun preparePdf(output: MailOutput.Document, ready: (File) -> Unit) {
         scope.launch {
             working = true
-            error = "正在生成 PDF…"
+            error = appText(R.string.mail_creating_pdf)
             try {
                 val file =
                     pdf?.takeIf { it.isFile }
@@ -289,7 +291,7 @@ internal fun MailOutputSheet(
             } catch (failure: kotlinx.coroutines.CancellationException) {
                 throw failure
             } catch (_: Exception) {
-                error = "PDF 生成失败，请重试"
+                error = appText(R.string.mail_could_not_create_pdf_try_again)
             } finally {
                 working = false
             }
@@ -304,8 +306,8 @@ internal fun MailOutputSheet(
         }
     }
     MailBottomSheet(
-        title = if (printing) "打印邮件" else "分享邮件",
-        closeLabel = "关闭",
+        title = if (printing) appText(R.string.mail_print_message) else appText(R.string.mail_share_message),
+        closeLabel = appText(R.string.mail_close),
         onDismiss = close,
     ) {
         Column(
@@ -316,13 +318,13 @@ internal fun MailOutputSheet(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(mail.subject.ifBlank { "（无主题）" }, style = MaterialTheme.typography.titleMedium)
+                Text(mail.subject.ifBlank { appText(R.string.mail_no_subject) }, style = MaterialTheme.typography.titleMedium)
                 if (!printing)
                     FlowRow(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        listOf("pdf" to "PDF", "text" to "文本", "eml" to "原始邮件").forEach {
+                        listOf("pdf" to "PDF", "text" to appText(R.string.mail_text), "eml" to appText(R.string.mail_original)).forEach {
                             (value, label) ->
                             FilterChip(
                                 selected = selectedFormat == value,
@@ -338,9 +340,9 @@ internal fun MailOutputSheet(
                 if (!printing)
                     Text(
                         when (selectedFormat) {
-                            "pdf" -> "从当前邮件生成 PDF，附件仅列出名称及大小。"
-                            "eml" -> "EML 包含完整邮件头、正文和全部附件。首次导出需要联网读取原始邮件，之后可离线使用。"
-                            else -> "复制或分享主题、邮件头及完整正文，附件仅列出名称。"
+                            "pdf" -> appText(R.string.mail_create_a_pdf_for_attachments_only)
+                            "eml" -> appText(R.string.mail_eml_includes_all_headers_the_body)
+                            else -> appText(R.string.mail_copy_or_share_the_subject_headers)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -402,7 +404,7 @@ internal fun MailOutputSheet(
                                 },
                                 enabled = document != null && !working,
                             ) {
-                                Text("打印")
+                                Text(appText(R.string.mail_print))
                             }
                         } else {
                             Button(
@@ -415,7 +417,7 @@ internal fun MailOutputSheet(
                                 },
                                 enabled = document != null && !working,
                             ) {
-                                Text("分享 PDF")
+                                Text(appText(R.string.mail_share_pdf))
                             }
                             OutlinedButton(
                                 onClick = {
@@ -425,7 +427,7 @@ internal fun MailOutputSheet(
                                 },
                                 enabled = document != null && !working,
                             ) {
-                                Text("另存为 PDF")
+                                Text(appText(R.string.mail_save_as_pdf))
                             }
                         }
                     }
@@ -436,13 +438,13 @@ internal fun MailOutputSheet(
                                     context.getSystemService(Context.CLIPBOARD_SERVICE)
                                         as android.content.ClipboardManager
                                 clipboard.setPrimaryClip(
-                                    ClipData.newPlainText("邮件", document!!.text)
+                                    ClipData.newPlainText(appText(R.string.mail_message), document!!.text)
                                 )
-                                error = "已复制邮件文本"
+                                error = appText(R.string.mail_message_text_copied)
                             },
                             enabled = document != null,
                         ) {
-                            Text("复制文本")
+                            Text(appText(R.string.mail_copy_text))
                         }
                         OutlinedButton(
                             onClick = {
@@ -453,16 +455,16 @@ internal fun MailOutputSheet(
                                                 type = "text/plain"
                                                 putExtra(Intent.EXTRA_TEXT, document!!.text)
                                             },
-                                            "分享邮件",
+                                            appText(R.string.mail_share_message),
                                         )
                                     )
                                 } catch (_: android.content.ActivityNotFoundException) {
-                                    error = "没有可接收文本的应用，请复制文本"
+                                    error = appText(R.string.mail_no_app_can_receive_this_text)
                                 }
                             },
                             enabled = document != null,
                         ) {
-                            Text("系统分享")
+                            Text(appText(R.string.mail_system_share))
                         }
                     }
                     "eml" -> {
@@ -478,7 +480,7 @@ internal fun MailOutputSheet(
                             },
                             enabled = !vm.busy && !working,
                         ) {
-                            Text("分享 EML")
+                            Text(appText(R.string.mail_share_eml))
                         }
                         OutlinedButton(
                             onClick = {
@@ -488,7 +490,7 @@ internal fun MailOutputSheet(
                             },
                             enabled = !vm.busy && !working,
                         ) {
-                            Text("保存 EML")
+                            Text(appText(R.string.mail_save_eml))
                         }
                     }
                 }

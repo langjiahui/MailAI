@@ -1,5 +1,6 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.appText
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ScrollState
@@ -16,9 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -45,6 +46,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
     val subjectFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     var bodyFocused by remember { mutableStateOf(false) }
+    var subjectFocused by remember { mutableStateOf(false) }
     var showCopies by
         rememberSaveable(draft.id) {
             mutableStateOf(draft.cc.isNotBlank() || draft.bcc.isNotBlank())
@@ -55,10 +57,10 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
             if (uri != null) vm.attach(uri)
         }
     val colors = MaterialTheme.colorScheme
-    val compact =
-        LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.3f
+    val compact = compactMailWindow()
+    val stackedLabels = narrowMailLabels()
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val shortKeyboard = imeVisible && LocalConfiguration.current.screenHeightDp < 480
+    val shortKeyboard = imeVisible && mailWindowHeight() < 480.dp
     val shortEditing = shortKeyboard && bodyFocused
     val paper = colors.surface
     val wash = colors.background
@@ -74,10 +76,10 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                     enabled = !vm.busy,
                     modifier = Modifier.testTag("compose-back"),
                 ) {
-                    ComposeIcon(R.drawable.ic_compose_back, "返回")
+                    ComposeIcon(R.drawable.ic_compose_back, appText(R.string.mail_back))
                 }
                 Text(
-                    "写信",
+                    appText(if (compact) R.string.mail_short_compose else R.string.mail_compose),
                     Modifier.weight(1f).testTag("compose-title"),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -89,18 +91,18 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                         enabled = editable,
                         modifier = Modifier.size(48.dp).testTag("compose-photo"),
                     ) {
-                        ComposeIcon(R.drawable.ic_compose_photo, "添加图片")
+                        ComposeIcon(R.drawable.ic_compose_photo, appText(R.string.mail_add_image))
                     }
                     IconButton(
                         onClick = { picker.launch(arrayOf("*/*")) },
                         enabled = editable,
                         modifier = Modifier.size(48.dp).testTag("compose-attachment"),
                     ) {
-                        ComposeIcon(R.drawable.ic_compose_attach, "添加附件，合计 25 MB 内")
+                        ComposeIcon(R.drawable.ic_compose_attach, appText(R.string.mail_add_attachment_25_mb_total))
                     }
                 } else if (!compact)
                     IconButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = editable) {
-                        ComposeIcon(R.drawable.ic_compose_attach, "添加附件")
+                        ComposeIcon(R.drawable.ic_compose_attach, appText(R.string.mail_attach_file))
                     }
                 Button(
                     onClick = send,
@@ -111,7 +113,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                 ) {
                     ComposeIcon(R.drawable.ic_compose_send, null, Modifier.size(19.dp))
                     Spacer(Modifier.width(7.dp))
-                    Text("发送", fontSize = 14.sp, lineHeight = 20.sp, maxLines = 1, softWrap = false)
+                    Text(appText(R.string.mail_send), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 1, softWrap = false)
                 }
             }
         BoxWithConstraints(Modifier.weight(1f)) {
@@ -126,25 +128,27 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                     )
             Column(
                 Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (stackedLabels) 6.dp else 12.dp),
             ) {
                 Text(
-                    "发件人  ${vm.account?.email.orEmpty()}",
+                    appText(R.string.mail_composer_from, vm.account?.email.orEmpty()),
                     Modifier.fillMaxWidth().padding(top = 4.dp),
                     fontSize = 12.sp,
+                    lineHeight = if (stackedLabels) 16.sp else LocalTextStyle.current.lineHeight,
                     color = colors.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = if (stackedLabels) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                DeliveryInfo(vm, draft)
                 RecipientEditor(vm, draft, editable) { subjectFocus.requestFocus() }
                 TextButton(
                     onClick = { showCopies = !showCopies },
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
                     Text(
-                        if (showCopies) "收起抄送 / 密送"
-                        else if (draft.cc.isNotBlank() || draft.bcc.isNotBlank()) "抄送 / 密送 · 已填写"
-                        else "抄送 / 密送",
+                        if (showCopies) appText(R.string.mail_hide_cc_bcc)
+                        else if (draft.cc.isNotBlank() || draft.bcc.isNotBlank()) appText(R.string.mail_cc_bcc_added)
+                        else appText(R.string.mail_cc_bcc),
                         fontSize = 12.sp,
                     )
                 }
@@ -155,24 +159,29 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("主题", Modifier.width(composerLabelWidth()), fontSize = 15.sp)
+                    if (!stackedLabels)
+                        Text(appText(R.string.mail_subject), Modifier.width(composerLabelWidth()), fontSize = 15.sp)
                     TextField(
                         value = draft.subject,
+                        label = if (stackedLabels) ({ Text(appText(R.string.mail_subject)) }) else null,
                         onValueChange = { value ->
                             vm.draft
                                 ?.takeIf { it.id == draft.id }
                                 ?.let { vm.update(it.copy(subject = value)) }
                         },
-                        placeholder = { Text("请输入邮件主题", fontSize = 15.sp) },
+                        placeholder = { Text(appText(R.string.mail_enter_subject), fontSize = 15.sp) },
                         readOnly = !editable,
-                        singleLine = true,
+                        // Let long subjects wrap for review. Editing keeps a single-line header.
+                        singleLine = !stackedLabels || subjectFocused,
+                        maxLines = if (stackedLabels && !subjectFocused) 3 else 1,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { bodyFocus.requestFocus() }),
                         modifier =
                             Modifier.weight(1f)
                                 .focusRequester(subjectFocus)
+                                .onFocusChanged { subjectFocused = it.isFocused }
                                 .testTag("compose-subject")
-                                .semantics { contentDescription = "主题" },
+                                .semantics { contentDescription = appText(R.string.mail_subject) },
                         colors = composePaperColors(),
                         textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
                     )
@@ -199,7 +208,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                                         },
                                         enabled = editable,
                                     ) {
-                                        Text("移除", fontSize = 12.sp)
+                                        Text(appText(R.string.mail_remove), fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -231,14 +240,14 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                                         enabled = !vm.busy,
                                         modifier = Modifier.size(48.dp).testTag("compose-back"),
                                     ) {
-                                        ComposeIcon(R.drawable.ic_compose_back, "返回")
+                                        ComposeIcon(R.drawable.ic_compose_back, appText(R.string.mail_back))
                                     }
                                     IconButton(
                                         onClick = { picker.launch(arrayOf("image/*")) },
                                         enabled = editable,
                                         modifier = Modifier.size(48.dp).testTag("compose-photo"),
                                     ) {
-                                        ComposeIcon(R.drawable.ic_compose_photo, "添加图片")
+                                        ComposeIcon(R.drawable.ic_compose_photo, appText(R.string.mail_add_image))
                                     }
                                     IconButton(
                                         onClick = { picker.launch(arrayOf("*/*")) },
@@ -246,7 +255,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                                         modifier =
                                             Modifier.size(48.dp).testTag("compose-attachment"),
                                     ) {
-                                        ComposeIcon(R.drawable.ic_compose_attach, "添加附件，合计 25 MB 内")
+                                        ComposeIcon(R.drawable.ic_compose_attach, appText(R.string.mail_add_attachment_25_mb_total))
                                     }
                                 })
                             else null,
@@ -261,7 +270,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                                         modifier =
                                             Modifier.heightIn(min = 48.dp).testTag("compose-send"),
                                     ) {
-                                        Text("发送", fontSize = 14.sp, maxLines = 1, softWrap = false)
+                                        Text(appText(R.string.mail_send), fontSize = 14.sp, maxLines = 1, softWrap = false)
                                     }
                                 })
                             else null,
@@ -271,7 +280,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
             }
         }
         // Persistent save failures remain actionable; success stays quiet and compact.
-        val saveFailed = vm.saveStatus.contains("失败") || draft.state == SendState.UNCERTAIN
+        val saveFailed = vm.canRetrySave || draft.state == SendState.UNCERTAIN
         if (!imeVisible || saveFailed)
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
@@ -288,8 +297,8 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                     maxLines = if (saveFailed) 3 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (vm.saveStatus.startsWith("保存失败")) {
-                    TextButton(onClick = vm::retrySave, enabled = !vm.busy) { Text("重试保存") }
+                if (vm.canRetrySave) {
+                    TextButton(onClick = vm::retrySave, enabled = !vm.busy) { Text(appText(R.string.mail_retry_save)) }
                 }
             }
         if (!shortKeyboard)
@@ -306,7 +315,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                         modifier =
                             Modifier.weight(1f).heightIn(min = 48.dp).testTag("compose-photo"),
                     ) {
-                        ComposeIcon(R.drawable.ic_compose_photo, "添加图片")
+                        ComposeIcon(R.drawable.ic_compose_photo, appText(R.string.mail_add_image))
                     }
                     IconButton(
                         onClick = { picker.launch(arrayOf("*/*")) },
@@ -314,7 +323,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                         modifier =
                             Modifier.weight(1f).heightIn(min = 48.dp).testTag("compose-attachment"),
                     ) {
-                        ComposeIcon(R.drawable.ic_compose_attach, "添加附件，合计 25 MB 内")
+                        ComposeIcon(R.drawable.ic_compose_attach, appText(R.string.mail_add_attachment_25_mb_total))
                     }
                 } else {
                     TextButton(
@@ -328,7 +337,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                         ComposeIcon(R.drawable.ic_compose_photo, null, Modifier.size(21.dp))
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            "图片",
+                            appText(R.string.mail_image),
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
                             maxLines = 1,
@@ -342,12 +351,12 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                             (if (compact) Modifier.weight(1f) else Modifier)
                                 .heightIn(min = 48.dp)
                                 .testTag("compose-attachment")
-                                .semantics { contentDescription = "附件，合计 25 MB 内" },
+                                .semantics { contentDescription = appText(R.string.mail_files_25_mb_total) },
                     ) {
                         ComposeIcon(R.drawable.ic_compose_attach, null, Modifier.size(21.dp))
                         Spacer(Modifier.width(7.dp))
                         Text(
-                            "附件",
+                            appText(R.string.mail_short_files),
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
                             maxLines = 1,
@@ -357,7 +366,7 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
                 }
                 if (!compact)
                     Text(
-                        "合计 25 MB 内",
+                        appText(R.string.mail_25_mb_total),
                         Modifier.weight(1f).padding(end = 4.dp),
                         fontSize = 11.sp,
                         color = colors.onSurfaceVariant,
@@ -373,9 +382,9 @@ internal fun ComposeEditor(vm: MailViewModel, back: () -> Unit, send: () -> Unit
 internal fun ComposeIcon(
     resource: Int,
     description: String?,
-    modifier: Modifier = Modifier.size(24.dp),
+    modifier: Modifier = Modifier,
 ) {
-    Icon(painterResource(resource), contentDescription = description, modifier = modifier)
+    Icon(painterResource(resource), contentDescription = description, modifier = modifier.size(24.dp))
 }
 
 @Composable
@@ -392,4 +401,4 @@ private fun composePaperColors() =
 /** Soft fills separate editable areas without drawing a grid around the content. */
 @Composable internal fun composerFieldColor() = MaterialTheme.colorScheme.surfaceVariant
 
-@Composable internal fun composerLabelWidth() = maxOf(56f, 48f * LocalDensity.current.fontScale).dp
+@Composable internal fun composerLabelWidth() = maxOf(60f, 56f * LocalDensity.current.fontScale).dp

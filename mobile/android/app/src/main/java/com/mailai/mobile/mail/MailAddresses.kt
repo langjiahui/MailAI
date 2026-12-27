@@ -1,5 +1,6 @@
 package com.mailai.mobile.mail
 
+import com.mailai.mobile.mailText
 import javax.mail.internet.InternetAddress
 
 /** Decode display names at both the network and cache boundary (old caches contain raw headers). */
@@ -55,6 +56,6 @@ object MailAddresses {
     fun add(raw: String, selected: List<MailContact>): String =
         (parse(raw) + selected)
             .distinctBy { it.email.lowercase(java.util.Locale.ROOT) }
-            .also { require(it.size <= 50) { "单封邮件最多添加 50 位收件人" } }
+            .also { require(it.size <= 50) { mailText("单封邮件最多添加 50 位收件人", "Each message can have up to 50 recipients.") } }
             .joinToString { it.address() }
 }

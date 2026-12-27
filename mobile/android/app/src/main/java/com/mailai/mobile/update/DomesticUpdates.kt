@@ -1,5 +1,6 @@
 package com.mailai.mobile.update
 
+import com.mailai.mobile.mailText
 import java.security.MessageDigest
 import java.util.Base64
 import net.i2p.crypto.eddsa.EdDSAEngine
@@ -27,7 +28,7 @@ internal object DomesticUpdates {
 
     internal fun verify(raw: String, publicKey: String): UpdateCandidate {
         val envelope = JSONObject(raw)
-        require(envelope.getString("algorithm") == "ed25519") { "更新清单签名算法无效" }
+        require(envelope.getString("algorithm") == "ed25519") { mailText("更新清单签名算法无效", "Invalid update manifest signature algorithm.") }
         val payload = Base64.getDecoder().decode(envelope.getString("payload"))
         require(payload.size <= 128 * 1024)
         val curve = EdDSANamedCurveTable.getByName("Ed25519")
@@ -36,7 +37,7 @@ internal object DomesticUpdates {
         verifier.initVerify(key)
         verifier.update(payload)
         require(verifier.verify(Base64.getDecoder().decode(envelope.getString("signature")))) {
-            "更新清单签名校验失败"
+            mailText("更新清单签名校验失败", "Update manifest signature verification failed.")
         }
         // Parse only the verified payload; unauthenticated envelope fields never affect an update.
         val manifest = JSONObject(payload.toString(Charsets.UTF_8))

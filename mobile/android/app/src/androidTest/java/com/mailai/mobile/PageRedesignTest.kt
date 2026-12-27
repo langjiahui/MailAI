@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PageRedesignTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val returningMailbox = ReturningMailboxRule()
     private val context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -147,11 +148,18 @@ class PageRedesignTest {
             compose.waitUntil(15000) { vm.ready && !vm.busy }
             compose.assertReaderStar("取消星标")
             compose.onNodeWithText("回复全部").performClick()
+            val reply = requireNotNull(vm.draft)
+            val to = MailAddresses.parse(reply.to).map { it.email.lowercase() }
+            val cc = MailAddresses.parse(reply.cc).map { it.email.lowercase() }
             assertEquals(
                 setOf("sender@example.test", "lin@example.test", "chen@example.test"),
-                MailAddresses.parse(vm.draft!!.to).map { it.email.lowercase() }.toSet(),
+                (to + cc).toSet(),
             )
-            assertFalse(vm.draft!!.to.contains(account.email))
+            assertEquals(listOf("sender@example.test", "lin@example.test"), to)
+            assertEquals(listOf("chen@example.test"), cc)
+            assertTrue(reply.bcc.isBlank())
+            assertFalse(reply.to.contains(account.email))
+            assertFalse(reply.cc.contains(account.email))
             scenario.onActivity { vm.saveAndLeave() }
             compose.waitUntil(10000) { vm.page == "reader" && !vm.busy }
             compose.onNodeWithText("转发").performClick()

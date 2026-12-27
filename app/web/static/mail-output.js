@@ -135,6 +135,7 @@
     find('#mail-output-notes').textContent = scope.data?.notes.join(' ') || '';
     const ready = !!scope.data, busy = scope.busy;
     format.disabled = !ready || busy;
+    for (const input of format.querySelectorAll('input:not([value="eml"])')) input.disabled = !!scope.data?.raw_only;
     for (const el of dialog.querySelectorAll('footer button')) el.disabled = !ready || busy;
     find('[data-output-print]').disabled = !ready || busy || (!scope.data.token && !scope.previewReady);
     find('[data-output-print]').hidden = !printing;
@@ -287,6 +288,12 @@
       const data = native()?.prepare_mail_output ? await native().prepare_mail_output(id,accountId,language,source) : await api(`/api/emails/${id}/output?language=${language}&source=${source}`,{accountId,signal:scope.controller.signal});
       scope.data = data;
       if (!current(scope)) {release(scope);return;}
+      if (data.raw_only) {
+        scope.mode = 'share';
+        format.querySelector('[value="eml"]').checked = true;
+        status.textContent = '';
+        return;
+      }
       const frame = document.createElement('iframe');
       frame.id = 'mail-output-preview';
       frame.title = t('preview');

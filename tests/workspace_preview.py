@@ -219,6 +219,8 @@ def main():
             yield '## 生成中的日报\n\n第一段已到达。\n'
             time.sleep(1)
             yield '\n## 后续内容\n\n这是完整日报。'
+            # Keep the final delta observable before the separate save and done event.
+            time.sleep(0.25)
         pipeline.today_digest_stream = digest_stream
     if os.environ.get('MAILAI_MEMORY_FIXTURE') == '1':
         import json

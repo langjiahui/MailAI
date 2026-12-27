@@ -1,5 +1,8 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.R
+import com.mailai.mobile.appText
+import com.mailai.mobile.care.MailCare
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -96,14 +99,14 @@ internal fun MessageRow(vm: MailViewModel, mail: MailItem, query: String = "") {
                 )
             }
             MatchText(
-                mail.subject.ifBlank { "（无主题）" },
+                MailCare.subject(mail).ifBlank { appText(R.string.mail_no_subject) },
                 query,
                 Modifier.padding(top = 4.dp),
                 14,
                 if (mail.unread) FontWeight.Medium else FontWeight.Normal,
             )
             MatchText(
-                mailSnippet(mail.body, query),
+                MailCare.snippet(mail, mailSnippet(mail.body, query)),
                 query,
                 Modifier.padding(top = 3.dp),
                 13,
@@ -120,8 +123,8 @@ internal fun MessageRow(vm: MailViewModel, mail: MailItem, query: String = "") {
                     MatchText(
                         if (query.isNotBlank())
                             files.firstOrNull { it.name.contains(query, true) }?.name
-                                ?: "${files.size} 个附件"
-                        else "${files.size} 个附件",
+                                ?: appText(R.string.mail_attachment_count, files.size)
+                        else appText(R.string.mail_attachment_count, files.size),
                         query,
                         size = 11,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -142,7 +145,7 @@ internal fun MessageRow(vm: MailViewModel, mail: MailItem, query: String = "") {
                 val starred = mail.key in vm.stars
                 MailIcon(
                     MailGlyph.Star,
-                    if (starred) "取消星标" else "添加星标",
+                    if (starred) appText(R.string.mail_unstar) else appText(R.string.mail_star),
                     tint = if (starred) Color(0xFFD58C12) else MaterialTheme.colorScheme.outline,
                 )
             }
@@ -193,18 +196,18 @@ internal fun SearchScreen(vm: MailViewModel) {
         vm.go("inbox")
     }
     Column(Modifier.fillMaxSize().testTag("search-page")) {
-        PageHeader("搜索结果", ::close) {
+        PageHeader(appText(R.string.mail_results), ::close) {
             IconButton(
                 onClick = { if (query.isNotBlank()) vm.searchServer() else vm.refresh() },
                 enabled = !vm.busy,
             ) {
-                MailIcon(MailGlyph.Refresh, "刷新")
+                MailIcon(MailGlyph.Refresh, appText(R.string.mail_refresh))
             }
         }
         SearchInput(
             vm.query,
             vm::changeSearchQuery,
-            "搜索邮件",
+            appText(R.string.mail_search_mail),
             Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("mail-search"),
             ::close,
             {
@@ -237,9 +240,9 @@ internal fun SearchScreen(vm: MailViewModel) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
                 Text(
                     if (remoteActive && vm.serverSearchFailure.isNotBlank()) vm.serverSearchFailure
-                    else if (vm.serverSearchLoading) "正在搜索整个${boxName(vm.folder)}…"
-                    else if (remoteActive) "服务器匹配 ${vm.serverSearchTotal} 封，已显示 ${remote.size} 封"
-                    else "当前为本机结果，可继续搜索整个文件夹",
+                    else if (vm.serverSearchLoading) appText(R.string.mail_searching_all_of, boxName(vm.folder))
+                    else if (remoteActive) appText(R.string.mail_server_matches_showing, vm.serverSearchTotal, remote.size)
+                    else appText(R.string.mail_local_results_search_the_full_folder),
                     fontSize = 12.sp,
                     color =
                         if (remoteActive && vm.serverSearchFailure.isNotBlank())
@@ -249,7 +252,7 @@ internal fun SearchScreen(vm: MailViewModel) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    if (vm.serverSearchLoading) TextButton(onClick = vm::cancel) { Text("取消搜索") }
+                    if (vm.serverSearchLoading) TextButton(onClick = vm::cancel) { Text(appText(R.string.mail_cancel_search)) }
                     else
                         TextButton(
                             onClick = {
@@ -259,8 +262,8 @@ internal fun SearchScreen(vm: MailViewModel) {
                             enabled = !vm.busy,
                         ) {
                             Text(
-                                if (remoteActive && vm.serverSearchFailure.isNotBlank()) "重试"
-                                else "搜索服务器",
+                                if (remoteActive && vm.serverSearchFailure.isNotBlank()) appText(R.string.mail_retry)
+                                else appText(R.string.mail_search_server),
                                 fontSize = 12.sp,
                             )
                         }
@@ -275,30 +278,30 @@ internal fun SearchScreen(vm: MailViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (query.isBlank())
-                item { SearchEmpty("查找邮件", "输入发件人、邮箱、主题或正文；本机立即查找，联网可搜索整个文件夹。附件名称在已缓存内容中查找。") }
+                item { SearchEmpty(appText(R.string.mail_find_mail_label), appText(R.string.mail_search_by_sender_email_subject_or)) }
             else if (!loading && matches.isEmpty())
                 item {
                     SearchEmpty(
-                        if (vm.serverSearchLoading) "正在查找邮件" else "没有匹配的邮件",
+                        if (vm.serverSearchLoading) appText(R.string.mail_searching_mail) else appText(R.string.mail_no_matching_messages),
                         if (
                             remoteActive &&
                                 vm.serverSearchFailure.isBlank() &&
                                 !vm.serverSearchLoading
                         )
-                            "整个文件夹未找到匹配，试试姓名、邮箱或主题关键词。"
-                        else "本机未找到，可搜索服务器上的更早邮件。",
+                            appText(R.string.mail_no_matches_in_this_folder_try)
+                        else appText(R.string.mail_no_local_matches_search_the_server),
                     )
                     TextButton(onClick = ::close, modifier = Modifier.fillMaxWidth()) {
-                        Text("查看全部邮件")
+                        Text(appText(R.string.mail_view_all_messages))
                     }
                 }
             else if (scope == SearchScope.ALL) {
                 val groups =
                     listOf(
-                        "主题" to matches.filter { it.matches(query, SearchScope.SUBJECT) },
-                        "发件人" to matches.filter { it.matches(query, SearchScope.SENDER) },
-                        "附件" to matches.filter { it.matches(query, SearchScope.ATTACHMENTS) },
-                        "正文与其他匹配" to
+                        SearchScope.SUBJECT to matches.filter { it.matches(query, SearchScope.SUBJECT) },
+                        SearchScope.SENDER to matches.filter { it.matches(query, SearchScope.SENDER) },
+                        SearchScope.ATTACHMENTS to matches.filter { it.matches(query, SearchScope.ATTACHMENTS) },
+                        null to
                             matches.filter { m ->
                                 SearchScope.entries
                                     .filterNot { it == SearchScope.ALL }
@@ -307,30 +310,30 @@ internal fun SearchScreen(vm: MailViewModel) {
                     )
                 groups
                     .filter { it.second.isNotEmpty() }
-                    .forEach { (title, list) ->
-                        item(key = title) {
+                    .forEach { (group, list) ->
+                        item(key = group?.name ?: "other") {
+                            val title = group?.title ?: appText(R.string.mail_body_and_other_matches)
                             MailCard {
                                 Row(
                                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        "$title（${list.size}）",
+                                        appText(R.string.mail_title_and_count, title, list.size),
                                         Modifier.weight(1f),
                                         fontSize = 13.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    if (title != "正文与其他匹配" && list.size > 3)
+                                    if (group != null && list.size > 3)
                                         TextButton(
                                             onClick = {
-                                                scope =
-                                                    SearchScope.entries.first { it.title == title }
+                                                scope = group
                                             }
                                         ) {
-                                            Text("查看全部", fontSize = 12.sp)
+                                            Text(appText(R.string.mail_see_all), fontSize = 12.sp)
                                         }
                                 }
-                                (if (title == "正文与其他匹配") list else list.take(3)).forEachIndexed {
+                                (if (group == null) list else list.take(3)).forEachIndexed {
                                     index,
                                     mail ->
                                     if (index > 0)
@@ -345,7 +348,7 @@ internal fun SearchScreen(vm: MailViewModel) {
                     }
             } else {
                 val list = matches.filter { it.matches(query, scope) }
-                if (list.isEmpty() && !loading) item { SearchEmpty("此分类没有匹配结果", "试试其他分类或换个关键词。") }
+                if (list.isEmpty() && !loading) item { SearchEmpty(appText(R.string.mail_no_matches_in_this_category), appText(R.string.mail_try_another_category_or_keyword)) }
                 items(list, key = { it.key }) { mail -> MailCard { MessageRow(vm, mail, query) } }
             }
             if (
@@ -360,7 +363,7 @@ internal fun SearchScreen(vm: MailViewModel) {
                         enabled = !vm.busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("加载更多匹配邮件")
+                        Text(appText(R.string.mail_load_more_results))
                     }
                 }
         }
@@ -393,7 +396,7 @@ internal fun mailListDate(value: Long): String =
             .format(Date(value))
 
 internal fun mailSnippet(body: String?, query: String): String {
-    if (body == null) return "点开读取正文"
+    if (body == null) return appText(R.string.mail_tap_to_read)
     val match =
         if (query.isBlank()) 0 else body.indexOf(query.trim(), ignoreCase = true).coerceAtLeast(0)
     val start = (match - 24).coerceAtLeast(0)

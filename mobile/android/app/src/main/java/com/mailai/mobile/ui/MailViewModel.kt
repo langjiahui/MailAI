@@ -1,5 +1,6 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.appText
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.*
@@ -7,6 +8,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.mailai.mobile.MailApplication
+import com.mailai.mobile.R
+import com.mailai.mobile.care.CareDesk
+import com.mailai.mobile.care.CareMode
+import com.mailai.mobile.care.MailCare
 import com.mailai.mobile.assistant.*
 import com.mailai.mobile.data.*
 import com.mailai.mobile.mail.*
@@ -31,6 +36,18 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         private set
 
     val repo = (app as MailApplication).repository
+    internal val care = CareDesk(app, repo, viewModelScope)
+    internal var sendCountdown by mutableIntStateOf(0)
+        private set
+
+    internal fun openCare(mode: CareMode) {
+        if (busy || assistant.busy) return
+        val owner = account ?: return
+        val mail = selected?.takeIf { page == "reader" }
+        assistant.navigation()
+        care.open(mode, owner, accounts, mail, drafts)
+    }
+
     private val _feedback = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val feedback = _feedback.asSharedFlow()
     var accounts by mutableStateOf<List<Account>>(emptyList())
@@ -91,8 +108,10 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
     var error by mutableStateOf(false)
         private set
 
-    var saveStatus by mutableStateOf("")
-        private set
+    private var saveMessage by mutableIntStateOf(0)
+    val saveStatus: String get() = if (saveMessage == 0) "" else appText(saveMessage)
+    val canRetrySave: Boolean get() = saveMessage == R.string.mail_keep_draft
+    val operationCanceled: Boolean get() = status == appText(R.string.mail_operation_canceled)
 
     var ready by mutableStateOf(false)
         private set
@@ -169,7 +188,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                                 if (composerOrigin == "reader")
                                     selected = mails.find { it.key == location.getOrNull(4) }
                                 page = "compose"
-                                saveStatus = draftStatus(restored)
+                                saveMessage = draftStatus(restored)
                             }
                         }
                         "reader" -> {
@@ -187,7 +206,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                 )
                     fetchBody()
             } catch (t: Throwable) {
-                status = "无法读取本地数据，请勿卸载应用。"
+                status = appText(R.string.mail_cannot_read_local_data_please_keep)
                 error = true
                 ready = true
             }
@@ -234,6 +253,8 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
     }
 
     internal fun assistantBackground() {
+        if (sendCountdown > 0) cancel()
+        care.stop()
         if (assistantState.isInitialized()) assistant.background()
     }
 
@@ -241,7 +262,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         if (busy) return
         val a = account
         if (a == null) {
-            assistant.open(AssistantContext("", "此设备", "", "", ""))
+            assistant.open(AssistantContext("", appText(R.string.mail_this_device), "", "", ""))
             return
         }
         val d =
@@ -249,13 +270,13 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                 page == "compose" && it.state in setOf(SendState.DRAFT, SendState.FAILED)
             }
         val m = selected?.takeIf { page == "reader" }
-        val text = d?.body ?: m?.body.orEmpty()
+        val text = d?.body ?: m?.let { MailCare.snippet(it, it.body.orEmpty()) }.orEmpty()
         assistant.open(
             AssistantContext(
                 a.id,
                 a.email,
                 d?.id ?: m?.key.orEmpty(),
-                d?.subject ?: m?.subject.orEmpty(),
+                d?.subject ?: m?.let { MailCare.subject(it) }.orEmpty(),
                 text,
                 d,
                 if (d != null) start?.coerceIn(0, text.length) ?: 0 else 0,
@@ -273,7 +294,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         val result = assistant.text
         val task = assistant.task ?: return
         if (a.id != source.accountId) {
-            assistant.adoptionFailed("邮箱已切换，请回到原邮箱重新打开小邮")
+            assistant.adoptionFailed(appText(R.string.mail_account_changed_reopen_xiaoyou_in_the))
             return
         }
         val before = draft
@@ -281,16 +302,16 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
             try {
                 when (task) {
                     AssistantTask.POLISH ->
-                        AssistantDraftEdits.polish(requireNotNull(before), source, result)
+                        AssistantDraftEdits.polish(requireNotNull(before), source, result).copy(version = before.version + 1)
                     AssistantTask.REPLY -> {
                         val m = requireNotNull(selected)
                         check(
                             page == "reader" &&
                                 m.key == source.sourceId &&
-                                AssistantContext(a.id, a.email, m.key, m.subject, m.body.orEmpty())
+                                AssistantContext(a.id, a.email, m.key, MailCare.subject(m), MailCare.snippet(m, m.body.orEmpty()))
                                     .sourceVersion == source.sourceVersion
                         ) {
-                            "原邮件已变化，请重新生成回复"
+                            appText(R.string.mail_the_original_message_changed_generate_a)
                         }
                         val signature =
                             ReadingPreferences(getApplication())
@@ -299,7 +320,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                                 ?.let { "\n\n$it" }
                                 .orEmpty()
                         Draft(
-                            to = replyRecipients(m, a.email, false),
+                            to = replyGroups(m, a.email, false, listOf(a.username)).to,
                             subject =
                                 if (m.subject.startsWith("Re:", true)) m.subject
                                 else "Re: ${m.subject}",
@@ -310,11 +331,11 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                     else -> return
                 }
             } catch (e: Exception) {
-                assistant.adoptionFailed(e.message ?: "草稿已变化，请重新生成；当前内容保留")
+                assistant.adoptionFailed(e.message ?: appText(R.string.mail_draft_changed_generate_again_your_edits))
                 return
             }
         assistant.applying(true)
-        run("正在保存小邮草稿…", false) { _, _ ->
+        run(appText(R.string.mail_saving_xiaoyou_draft), false) { _, _ ->
             try {
                 latestSave?.join()
                 saves.withLock { withContext(Dispatchers.IO) { repo.store(a).save(next) } }
@@ -323,14 +344,14 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                     if (task == AssistantTask.POLISH && before != null) before to next else null
                 draft = next
                 page = "compose"
-                saveStatus = "草稿已保存在此设备"
+                saveMessage = R.string.mail_draft_saved_on_this_device
                 assistant.applied()
                 try {
                     loadCache()
                 } catch (_: Exception) {}
-                status = if (task == AssistantTask.POLISH) "润色已保存，可在编辑工具条撤回" else "回复已保存为草稿，请核对后发送"
+                status = if (task == AssistantTask.POLISH) appText(R.string.mail_edit_saved_undo_it_in_the) else appText(R.string.mail_reply_saved_to_drafts_review_before)
             } catch (e: Exception) {
-                assistant.adoptionFailed("未能保存这份文字，请重试；原稿与候选结果保留")
+                assistant.adoptionFailed(appText(R.string.mail_could_not_save_your_draft_and))
                 throw e
             }
         }
@@ -341,29 +362,29 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         val a = account ?: return
         val (before, _) = assistantUndo ?: return
         val current = draft ?: return
-        val restored = current.copy(body = before.body, styles = before.styles)
-        run("正在恢复润色前正文…", false) { _, _ ->
+        val restored = current.copy(body = before.body, styles = before.styles, version = current.version + 1)
+        run(appText(R.string.mail_restoring_the_original_wording), false) { _, _ ->
             latestSave?.join()
             saves.withLock { withContext(Dispatchers.IO) { repo.store(a).save(restored) } }
             draft = restored
             assistantUndo = null
-            saveStatus = "草稿已保存在此设备"
-            status = "已恢复润色前正文"
+            saveMessage = R.string.mail_draft_saved_on_this_device
+            status = appText(R.string.mail_original_wording_restored)
         }
     }
 
     private fun draftStatus(d: Draft) =
         when (d.state) {
             SendState.UNCERTAIN,
-            SendState.TRANSMITTING -> "发送结果待确认，请先核查邮箱；为避免重复发送，已锁定重发"
-            SendState.SENT -> "服务器已接受 · 此设备的发送记录"
-            SendState.CONNECTING -> "正在连接发件服务器，请勿重复发送"
-            SendState.FAILED -> "未提交成功 · 草稿已保留，可编辑后重新发送"
-            else -> "草稿已保存在此设备"
+            SendState.TRANSMITTING -> R.string.mail_delivery_unconfirmed_check_your_mailbox_first
+            SendState.SENT -> R.string.mail_accepted_by_server_recorded_on_this
+            SendState.CONNECTING -> R.string.mail_connecting_to_outgoing_server_do_not
+            SendState.FAILED -> R.string.mail_not_submitted_draft_saved_edit_before
+            else -> R.string.mail_draft_saved_on_this_device
         }
 
     private fun requireOnline() {
-        check(online) { "当前离线，已缓存邮件与草稿仍可使用；联网后重试" }
+        check(online) { appText(R.string.mail_offline_cached_messages_and_drafts_are) }
     }
 
     fun resumeCache() {
@@ -382,11 +403,11 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                             persisted?.state in setOf(SendState.SENT, SendState.UNCERTAIN)
                     ) {
                         draft = persisted
-                        saveStatus = draftStatus(requireNotNull(persisted))
+                        saveMessage = draftStatus(requireNotNull(persisted))
                     }
                 }
             } catch (_: Exception) {
-                status = "本地邮件暂时无法读取，请稍后重试"
+                status = appText(R.string.mail_could_not_read_local_mail_try)
                 error = true
             }
         }
@@ -397,6 +418,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         settings: Boolean,
         messageKey: String? = null,
         backgroundSettings: Boolean = false,
+        messageFolder: String = "INBOX",
     ) {
         viewModelScope.launch {
             notificationRoutes.withLock {
@@ -415,31 +437,48 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                         try {
                             saves.withLock { withContext(Dispatchers.IO) { repo.store(a).save(d) } }
                         } catch (_: Exception) {
-                            status = "草稿尚未保存，请先保留当前内容"
+                            status = appText(R.string.mail_draft_not_saved_yet_keep_a)
                             error = true
                             return@withLock
                         }
                     }
                 }
                 if (assistantState.isInitialized()) assistant.navigation()
+                care.close()
                 if (settings) {
                     if (backgroundSettings) backgroundRequested = true else updatesRequested = true
                     go("settings")
                 } else {
                     val target = accounts.find { it.id == accountId }
                     if (target == null) {
-                        status = "此通知对应的邮箱已不可用，请在邮箱列表中确认"
+                        status = appText(R.string.mail_the_account_for_this_notification_is)
                         error = true
                         return@withLock
                     }
+                    val box = if (messageFolder != "INBOX" && messageKey != null) {
+                        val valid = withContext(Dispatchers.IO) {
+                            runCatching { repo.store(target).cachedFolders().contains(messageFolder) }.getOrDefault(false)
+                        }
+                        if (!valid) {
+                            showMessage(getApplication<Application>().getString(R.string.care_unavailable), true)
+                            return@withLock
+                        }
+                        messageFolder
+                    } else "INBOX"
                     account = target
-                    folder = "INBOX"
+                    folder = box
+                    mails = emptyList()
+                    drafts = emptyList()
+                    contacts = emptyList()
+                    draft = null
+                    availableFile = null
+                    serverSearchResults = emptyList()
                     query = ""
                     filter = MailFilter.ALL
                     unreadOnly = false
                     selected = null
                     limit = 50
-                    folders = listOf("INBOX")
+                    folders = listOf("INBOX", box).distinct()
                     page = "inbox"
                     dismissStatus()
                     try {
@@ -450,7 +489,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                             val item = mails.find { it.key == messageKey }
                             if (item != null) read(item)
                             else {
-                                status = "这封邮件已移出本地列表，可能已移动或删除；请刷新邮箱确认"
+                                status = appText(R.string.mail_the_message_is_no_longer_cached)
                                 error = true
                                 retry = { refresh() }
                             }
@@ -472,17 +511,18 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                 val store = repo.store(a)
                 val legacy = ReadingPreferences(getApplication())
                 // One-time import of stars created by earlier development builds.
-                store
-                    .messages(currentFolder)
-                    .filter { it.key in legacy.stars(a.id) }
+                val rows = store.messages(currentFolder)
+                val oldStars = legacy.stars(a.id)
+                val imported = if (oldStars.isNotEmpty()) rows.filter { it.key in oldStars } else emptyList()
+                imported
                     .forEach {
                         store.setStarred(currentFolder, it.key, true)
                         legacy.star(a.id, it.key, false)
                     }
                 Triple(
-                    store.messages(currentFolder),
-                    repo.store(a).drafts(),
-                    repo.store(a).contacts() to repo.store(a).cachedFolders(),
+                    if (imported.isEmpty()) rows else store.messages(currentFolder),
+                    store.drafts(),
+                    store.contacts() to store.cachedFolders(),
                 )
             }
         if (account?.id == a.id && folder == currentFolder) {
@@ -496,6 +536,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
             }
             folders = (folders + result.third.second + currentFolder).distinct()
             contacts = result.third.first.filterNot { it.email.equals(a.email, true) }
+            if (currentFolder.equals("INBOX", true)) care.preview(a, mails, drafts)
         }
     }
 
@@ -503,21 +544,21 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         var cause: Throwable? = t
         repeat(8) {
             when (cause) {
-                is MailSearchFailure -> return "服务器未完成检索，可换用邮箱地址或主题关键词后重试；本机结果仍可用"
-                is MailLoginFailure -> return "${cause.stage}登录未通过（${cause.host}），请核对服务器、用户名及密码或授权码"
-                is AuthenticationFailedException -> return "登录失败，请检查授权码及邮箱的 IMAP/SMTP 设置"
-                is SSLException -> return "安全连接验证失败，请检查服务器地址与证书"
-                is android.database.sqlite.SQLiteException -> return "本地存储不可用，请检查可用空间后重试"
-                is SocketTimeoutException -> return "连接服务器超时，请检查当前网络是否允许邮箱端口后重试"
+                is MailSearchFailure -> return appText(R.string.mail_server_search_incomplete_try_an_email)
+                is MailLoginFailure -> return appText(R.string.mail_sign_in_failed_check_the_server, cause.stage, cause.host)
+                is AuthenticationFailedException -> return appText(R.string.mail_sign_in_failed_check_the_app)
+                is SSLException -> return appText(R.string.mail_secure_connection_failed_check_the_server)
+                is android.database.sqlite.SQLiteException -> return appText(R.string.mail_local_storage_unavailable_check_free_space)
+                is SocketTimeoutException -> return appText(R.string.mail_connection_timed_out_check_that_your)
                 is UnknownHostException ->
-                    return if (online) "无法解析邮箱服务器，请检查 Wi-Fi、VPN 与服务器地址" else "网络已断开，联网后可重试"
+                    return if (online) appText(R.string.mail_cannot_resolve_the_mail_server_check) else appText(R.string.mail_offline_reconnect_and_try_again)
             }
             cause = cause?.cause
         }
         return when (t) {
             is IllegalArgumentException,
-            is IllegalStateException -> t.message?.take(140) ?: "操作未完成，请检查填写内容"
-            else -> if (online) "操作未完成，请检查网络或稍后重试" else "网络已断开，已缓存内容仍可使用；联网后重试"
+            is IllegalStateException -> t.message?.take(140) ?: appText(R.string.mail_could_not_finish_check_your_entries)
+            else -> if (online) appText(R.string.mail_could_not_finish_check_your_connection) else appText(R.string.mail_offline_cached_content_is_still_available)
         }
     }
 
@@ -543,8 +584,8 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                 delay(8000)
                 if (op === token && !token.isCancelled)
                     operationHint =
-                        if (!canCancel && network) "仍在等待服务器，请勿重复发送；结果会保存在发送记录中"
-                        else if (network) "连接较慢，仍在等待响应；可以取消后稍后重试" else "仍在处理中，请稍候"
+                        if (!cancellable && network) appText(R.string.mail_waiting_for_the_server_do_not)
+                        else if (network) appText(R.string.mail_slow_connection_still_waiting_for_a) else appText(R.string.mail_still_working_please_wait)
             }
         job =
             viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -555,10 +596,10 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                         }
                     }
                 } catch (e: CancellationException) {
-                    if (op === token) status = "已取消，原有内容已保留"
+                    if (op === token) status = appText(R.string.mail_operation_canceled)
                 } catch (t: Throwable) {
                     if (op === token) {
-                        status = if (token.isCancelled) "已取消，原有内容已保留" else failureMessage(t)
+                        status = if (token.isCancelled) appText(R.string.mail_operation_canceled) else failureMessage(t)
                         error = !token.isCancelled
                     }
                 } finally {
@@ -569,7 +610,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                         withContext(Dispatchers.IO) { token.release() }
                         if (op === token) {
                             if (token.isCancelled) {
-                                status = "已取消，原有内容已保留"
+                                status = appText(R.string.mail_operation_canceled)
                                 error = false
                             }
                             busy = false
@@ -583,7 +624,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     fun cancel() {
         if (!busy || !cancellable) return
-        status = "正在取消，请稍候…"
+        status = appText(R.string.mail_canceling)
         operationHint = ""
         cancellable = false
         op?.cancel()
@@ -610,6 +651,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     fun go(target: String) {
         if (target == page) return
+        care.close()
         if (!busy) dismissStatus()
         if (target == "add") editingAccount = null
         if (busy) {
@@ -636,8 +678,14 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
             if (online) refresh()
             return
         }
+        care.close()
         account = a
         folder = box
+        draft = null
+        drafts = emptyList()
+        contacts = emptyList()
+        serverSearchResults = emptyList()
+        availableFile = null
         limit = 50
         query = ""
         unreadOnly = false
@@ -654,19 +702,19 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
     fun refresh(more: Boolean = false, localFirst: Boolean = false) {
         if (busy) return
         val a = account ?: return
-        if (more) limit += 50
+        if (more) limit = maxOf(limit, mails.size) + 50
         val box = folder
-        val count = limit
-        run("正在同步邮件…", again = { refresh(localFirst = localFirst) }, network = true) {
+        val count = if (more) limit else 50
+        run(appText(R.string.mail_syncing_mail), again = { refresh(more = more, localFirst = localFirst) }, network = true) {
             token,
             progress ->
             if (localFirst) loadCache()
             token.check()
             requireOnline()
-            repo.sync(a, box, count, token)
+            repo.sync(a, box, count, token) { token.check(); loadCache() }
             token.check()
             loadCache()
-            progress("邮件已更新 · 已缓存 ${mails.size} 封")
+            progress(appText(R.string.mail_mail_updated_cached, mails.size))
             // Folder discovery failure must not discard a successful inbox refresh.
             try {
                 folders = repo.folders(a, token)
@@ -679,7 +727,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
     }
 
     fun add(a: Account, password: String) {
-        run("正在验证邮箱…", network = true) { token, progress ->
+        run(appText(R.string.mail_verifying_account), network = true) { token, progress ->
             requireOnline()
             repo.add(a, password, token, progress)
             accounts = repo.initialize()
@@ -687,10 +735,10 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
             folder = "INBOX"
             mails = emptyList()
             page = "inbox"
-            progress("邮箱已添加，正在收取邮件…")
-            repo.sync(a, folder, limit, token)
+            progress(appText(R.string.mail_account_added_checking_mail))
+            repo.sync(a, folder, limit, token) { token.check(); loadCache() }
             loadCache()
-            status = "邮箱已添加，邮件已更新"
+            status = appText(R.string.mail_account_added_mail_updated)
             _feedback.tryEmit(Unit)
         }
     }
@@ -721,7 +769,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                     _feedback.tryEmit(Unit)
                 }
             } catch (_: Exception) {
-                showMessage("星标未保存，请重试", true)
+                showMessage(appText(R.string.mail_could_not_save_star_try_again_label), true)
             } finally {
                 starPending = starPending - item.key
             }
@@ -771,7 +819,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
             serverSearchResults = emptyList()
             serverSearchTotal = 0
         }
-        run("正在搜索整个文件夹…", again = { searchServer(more) }, network = true) { token, _ ->
+        run(appText(R.string.mail_searching_the_entire_folder), again = { searchServer(more) }, network = true) { token, _ ->
             serverSearchLoading = true
             try {
                 requireOnline()
@@ -784,10 +832,10 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                             cached[m.key]?.takeIf { it.validity == m.validity } ?: m
                         }
                     serverSearchTotal = found.total
-                    status = "服务器搜索完成"
+                    status = appText(R.string.mail_server_search_complete)
                 }
             } catch (e: CancellationException) {
-                serverSearchFailure = "搜索已取消，可重试；已有结果保留"
+                serverSearchFailure = appText(R.string.mail_server_search_canceled)
                 throw e
             } catch (e: Exception) {
                 serverSearchFailure = message(e)
@@ -825,7 +873,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
             return
         }
         run(
-            if (item.body == null || force || item.contentVersion == 0) "正在读取原邮件…" else "正在更新已读状态…",
+            if (item.body == null || force || item.contentVersion == 0) appText(R.string.mail_loading_original_message) else appText(R.string.mail_updating_read_status),
             again = { fetchBody(force) },
             network = true,
         ) { token, progress ->
@@ -844,7 +892,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                progress("正文已保留，已读状态未同步；联网后可重试")
+                progress(appText(R.string.mail_message_saved_read_status_did_not))
                 error = true
             }
             loadCache()
@@ -858,7 +906,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         ready: (java.io.File) -> Unit,
     ) {
         run(
-            "正在准备原始邮件…",
+            appText(R.string.mail_preparing_original_message),
             network = true,
             failureMessage = { failure -> message(failure).also(failed) },
         ) { operation, _ ->
@@ -876,12 +924,12 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     fun saveContact(contact: MailContact) {
         val a = account ?: return
-        run("正在保存联系人…", false) { _, _ ->
+        run(appText(R.string.mail_saving_contact), false) { _, _ ->
             val address = contact.address()
-            require(MimeCodec.addresses(address).size == 1) { "请填写一个有效邮箱地址" }
+            require(MimeCodec.addresses(address).size == 1) { appText(R.string.mail_enter_one_valid_email_address) }
             withContext(Dispatchers.IO) { repo.store(a).saveContact(contact) }
             loadCache()
-            status = "联系人已保存"
+            status = appText(R.string.mail_contact_saved)
         }
     }
 
@@ -901,7 +949,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                     .distinctBy { it.email.lowercase() }
                     .size <= 50
             ) {
-                "收件人、抄送和密送合计最多 50 人"
+                appText(R.string.mail_up_to_50_recipients_in_total)
             }
             update(next)
             return true
@@ -929,7 +977,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                 m != null &&
                 m.attachments.any { it.local.isBlank() || !repo.file(a, it.local).isFile }
         ) {
-            showMessage("请先下载原邮件的全部附件，再转发，避免遗漏附件", true)
+            showMessage(appText(R.string.mail_download_all_original_attachments_before_forwarding), true)
             return
         }
         if (
@@ -937,7 +985,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                 m != null &&
                 m.attachments.sumOf { it.size.coerceAtLeast(0) } > MAX_ATTACHMENT_BYTES
         ) {
-            showMessage("原邮件附件超过 25 MB，请新建邮件并选择要发送的附件", true)
+            showMessage(appText(R.string.mail_the_original_attachments_exceed_25_mb), true)
             return
         }
         val signature =
@@ -956,16 +1004,18 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                         body = signature + quotedForward(m),
                         attachments = m.attachments.map { it.copy(contentId = "") },
                     )
-                else if (reply && m != null)
+                else if (reply && m != null) {
+                    val recipients = replyGroups(m, a.email, replyAll, listOf(a.username))
                     Draft(
-                        to = replyRecipients(m, a.email, replyAll),
+                        to = recipients.to,
+                        cc = recipients.cc,
                         body = signature,
                         subject =
                             if (m.subject.startsWith("Re:", true)) m.subject
                             else "Re: ${m.subject}",
                         replyId = m.messageId,
                     )
-                else Draft(body = signature)
+                } else Draft(body = signature)
             } catch (e: IllegalArgumentException) {
                 showMessage(e.message.orEmpty(), true)
                 return
@@ -985,7 +1035,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         dismissStatus()
         draft = d
         page = "compose"
-        saveStatus = draftStatus(d)
+        saveMessage = draftStatus(d)
     }
 
     fun update(d: Draft) {
@@ -996,26 +1046,27 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                 d.state !in setOf(SendState.DRAFT, SendState.FAILED)
         )
             return
-        draft = d.copy(state = SendState.DRAFT)
+        draft = d.copy(state = SendState.DRAFT, version = requireNotNull(draft).version + 1,
+            accepted = emptyList(), rejected = emptyList(), unknown = emptyList())
         account?.let { save(requireNotNull(draft), it) }
     }
 
     private fun save(d: Draft, a: Account) {
-        saveStatus = "正在保存草稿…"
+        saveMessage = R.string.mail_saving_draft
         latestSave =
             viewModelScope.launch {
                 saves.withLock {
                     try {
                         withContext(Dispatchers.IO) { repo.store(a).save(d) }
                         if (draft?.id == d.id && draft == d) {
-                            saveStatus = "草稿已保存在此设备"
-                            if (!busy && status.startsWith("草稿保存失败")) dismissStatus()
+                            saveMessage = R.string.mail_draft_saved_on_this_device
+                            if (!busy && status == appText(R.string.mail_keep_draft_retry)) dismissStatus()
                         }
                     } catch (_: Exception) {
                         if (draft?.id == d.id && draft == d) {
-                            saveStatus = "保存失败，请保留当前页面并重试"
+                            saveMessage = R.string.mail_keep_draft
                             if (!busy) {
-                                status = "草稿保存失败，当前内容仍在编辑器中，请重试保存"
+                                status = appText(R.string.mail_keep_draft_retry)
                                 error = true
                                 retry = ::retrySave
                             }
@@ -1029,10 +1080,10 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         val a = account ?: return
         val d = draft ?: return
         if (d.state !in setOf(SendState.DRAFT, SendState.FAILED)) return
-        run("正在保存草稿…", false, again = ::retrySave) { _, _ ->
+        run(appText(R.string.mail_saving_draft), false, again = ::retrySave) { _, _ ->
             latestSave?.join()
             saves.withLock { withContext(Dispatchers.IO) { repo.store(a).save(d) } }
-            saveStatus = "草稿已保存在此设备"
+            saveMessage = R.string.mail_draft_saved_on_this_device
             status = saveStatus
         }
     }
@@ -1040,13 +1091,13 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
     fun saveAndLeave() {
         val a = account ?: return
         val d = draft ?: return
-        run("正在保存草稿…", false, again = { saveAndLeave() }) { _, _ ->
+        run(appText(R.string.mail_saving_draft), false, again = { saveAndLeave() }) { _, _ ->
             latestSave?.join()
             saves.withLock { withContext(Dispatchers.IO) { repo.store(a).save(d) } }
-            saveStatus = "草稿已保存在此设备"
+            saveMessage = R.string.mail_draft_saved_on_this_device
             loadCache()
             page = composerDestination()
-            status = "草稿已保存，可从邮箱 → 草稿继续编辑"
+            status = appText(R.string.mail_draft_saved_continue_in_mailboxes_drafts)
             _feedback.tryEmit(Unit)
         }
     }
@@ -1054,37 +1105,37 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
     fun discard() {
         val a = account ?: return
         val d = draft ?: return
-        run("正在移除草稿…", false) { _, _ ->
+        run(appText(R.string.mail_removing_draft), false) { _, _ ->
             latestSave?.join()
             saves.withLock { withContext(Dispatchers.IO) { repo.store(a).discard(d.id) } }
             draft = null
             page = composerDestination()
             loadCache()
-            status = "草稿已移除"
+            status = appText(R.string.mail_draft_removed)
         }
     }
 
     fun attach(uri: Uri) {
         val a = account ?: return
         val d = draft ?: return
-        run("正在复制附件到此设备…", again = { attach(uri) }) { token, _ ->
+        run(appText(R.string.mail_copying_attachment_to_this_device), again = { attach(uri) }) { token, _ ->
             val attachment = repo.import(a, uri, token)
             token.check()
             require(d.attachments.sumOf { it.size } + attachment.size <= MAX_ATTACHMENT_BYTES) {
-                "附件合计不能超过 25 MB"
+                appText(R.string.mail_attachments_must_total_25_mb_or)
             }
-            val next = d.copy(attachments = d.attachments + attachment)
+            val next = d.copy(attachments = d.attachments + attachment, version = d.version + 1)
             draft = next
             saves.withLock { withContext(Dispatchers.IO) { repo.store(a).save(next) } }
-            saveStatus = "草稿和附件已保存在此设备"
-            status = "附件已添加"
+            saveMessage = R.string.mail_draft_and_attachments_saved_on_this
+            status = appText(R.string.mail_attachment_added)
         }
     }
 
     fun download(file: Attachment) {
         val a = account ?: return
         val m = selected ?: return
-        run("正在下载 ${file.name}…", again = { download(file) }, network = true) { token, progress ->
+        run(appText(R.string.mail_downloading, file.name), again = { download(file) }, network = true) { token, progress ->
             if (file.local.isBlank() || !repo.file(a, file.local).isFile) requireOnline()
             var lastProgress = 0L
             val (next, cached) =
@@ -1092,13 +1143,13 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
                     val now = System.nanoTime()
                     if (now - lastProgress >= 100_000_000L) {
                         lastProgress = now
-                        progress("正在下载 · ${bytes/1024} KB")
+                        progress(appText(R.string.mail_downloading_kb, bytes/1024))
                     }
                 }
             token.check()
             selected = next
             availableFile = a to cached
-            status = "附件已下载，可打开或分享"
+            status = appText(R.string.mail_attachment_downloaded_you_can_open_or)
         }
     }
 
@@ -1108,7 +1159,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         val d = draft ?: return
         try {
             MimeCodec.recipients(d)
-            require(d.body.isNotBlank() || d.attachments.isNotEmpty()) { "请填写正文或添加附件" }
+            require(d.body.isNotBlank() || d.attachments.isNotEmpty()) { appText(R.string.mail_enter_a_message_or_attach_a) }
         } catch (t: Exception) {
             retry = null
             status = message(t)
@@ -1117,40 +1168,57 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         }
         var attempted = false
         run(
-            "正在保存并准备发送…",
-            false,
+            appText(R.string.mail_saving_and_preparing_to_send),
+            true,
             network = true,
             failureMessage = { cause ->
                 when (draft?.state) {
                     SendState.UNCERTAIN,
-                    SendState.TRANSMITTING -> draftStatus(requireNotNull(draft))
-                    SendState.SENT -> "服务器已接受邮件，本地列表暂未刷新；请勿重复发送"
-                    else -> "未提交成功 · ${message(cause)}；请核对草稿后重新发送"
+                    SendState.TRANSMITTING -> appText(draftStatus(requireNotNull(draft)))
+                    SendState.SENT -> appText(R.string.mail_accepted_by_server_the_local_list)
+                    else -> appText(R.string.mail_not_submitted_check_the_draft_before, message(cause))
                 }
             },
         ) { token, progress ->
-            latestSave?.join()
+            sendCountdown = 5
             try {
+                latestSave?.join()
                 saves.withLock { withContext(Dispatchers.IO) { repo.store(a).save(d) } }
                 requireOnline()
+                for (seconds in 5 downTo 1) {
+                    sendCountdown = seconds
+                    status = getApplication<Application>().getString(R.string.care_delayed, seconds)
+                    delay(1000)
+                }
+                token.check()
+                requireOnline()
+                if (d.followTaskId.isNotBlank()) {
+                    status = getApplication<Application>().getString(R.string.care_server)
+                    care.verifyFollowup(a, d, token)
+                    token.check()
+                    requireOnline()
+                }
+                cancellable = false
+                sendCountdown = 0
                 attempted = true
                 saves.withLock { repo.send(a, d, token, progress) }
             } finally {
+                sendCountdown = 0
                 // Even a dropped connection/cancelled UI must reflect the durable SMTP state.
                 withContext(NonCancellable) {
                     try {
                         val persisted = withContext(Dispatchers.IO) { repo.store(a).draft(d.id) }
                         if (persisted != null) {
                             draft = persisted
-                            saveStatus = draftStatus(persisted)
+                            saveMessage = draftStatus(persisted)
                         } else if (attempted) {
                             draft = d.copy(state = SendState.UNCERTAIN)
-                            saveStatus = "暂时无法核对发送记录，请先检查邮箱，避免重复发送"
+                            saveMessage = R.string.mail_cannot_verify_delivery_check_your_mailbox
                         }
                     } catch (t: Exception) {
                         if (attempted) {
                             draft = d.copy(state = SendState.UNCERTAIN)
-                            saveStatus = "暂时无法核对发送记录，请先检查邮箱，避免重复发送"
+                            saveMessage = R.string.mail_cannot_verify_delivery_check_your_mailbox
                         }
                         throw t
                     }
@@ -1159,7 +1227,7 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
             loadCache()
             if (draft?.state == SendState.SENT) {
                 page = "inbox"
-                status = "邮件已发送 · 发送记录保存在此设备"
+                status = appText(R.string.mail_message_sent_recorded_on_this_device)
                 _feedback.tryEmit(Unit)
             } else {
                 status = saveStatus
@@ -1168,7 +1236,65 @@ class MailViewModel(app: Application, private val savedState: SavedStateHandle) 
         }
     }
 
+    internal fun reviewDraft(owner: Account, value: Draft) {
+        if (busy || account != owner || value.state != SendState.DRAFT || page !in setOf("reader", "inbox", "compose")) {
+            return
+        }
+        care.close()
+        if (page != "compose") setComposerOrigin(page)
+        draft = value
+        page = "compose"
+        save(value, owner)
+    }
+
+    internal fun saveCopy() {
+        val a = account ?: return
+        val d = draft ?: return
+        if (d.state != SendState.SENT || d.sentCopyStored || page != "compose") return
+        val app = getApplication<Application>()
+        run(app.getString(R.string.care_append), network = true,
+            failureMessage = { app.getString(R.string.care_append_failed) }) { operation, _ ->
+            requireOnline()
+            draft = repo.saveSentCopy(a, d.id, operation)
+            status = app.getString(R.string.care_append_success)
+            loadCache()
+        }
+    }
+
+    internal fun removeAccount(a: Account) {
+        if (busy || page != "add" || editingAccount != a) return
+        run(getApplication<Application>().getString(R.string.care_remove_account), false) { _, _ ->
+            latestSave?.join()
+            care.clear()
+            if (assistantState.isInitialized()) assistant.forget(a.id)
+            repo.remove(a)
+            accounts = repo.initialize()
+            account = accounts.firstOrNull { it.id == account?.id } ?: accounts.firstOrNull()
+            folder = "INBOX"
+            folders = listOf(folder)
+            editingAccount = null
+            query = ""
+            serverSearchQuery = ""
+            serverSearchResults = emptyList()
+            selected = null
+            mails = emptyList()
+            contacts = emptyList()
+            drafts = emptyList()
+            draft = null
+            assistantUndo = null
+            availableFile = null
+            stars = emptySet()
+            filter = MailFilter.ALL
+            unreadOnly = false
+            limit = 50
+            page = if (account == null) "add" else "inbox"
+            if (account != null) loadCache()
+            status = ""
+        }
+    }
+
     override fun onCleared() {
+        care.stop()
         if (assistantState.isInitialized()) assistant.dispose()
         connection.close()
         op?.cancel()

@@ -177,7 +177,7 @@
     const total = job?.phase === 'upload' ? job.expected_files : job?.total || 0;
     progress.max = Math.max(total, 1);
     if (total) progress.value = job?.phase === 'upload' ? (uploading ? uploadCursor : job.files) : job?.processed || 0; else progress.removeAttribute('value');
-    mailaiBindUI($('[data-import-progress-note]'), "textContent", () => (uploading ? mailaiText('正在复制到本机工作目录。中断可继续；关闭软件后可重选原批次文件恢复。') : state === 'importing' ? mailaiText('可暂停或关闭窗口。关闭后会在后台继续导入。') : state === 'scanning' ? (job.auto_import ? mailaiText('正在自动去重和整理，随后直接导入。关闭窗口后会在后台继续。') : mailaiText('扫描只核对邮件，尚未导入。关闭窗口后会继续扫描。')) : ['paused','failed'].includes(state) ? (job.phase === 'import' ? mailaiText('已成功导入的邮件会保留，继续时会自动跳过。') : mailaiText('继续后会重新扫描整批文件，扫描不会修改已有邮件。')) : ''));
+    mailaiBindUI($('[data-import-progress-note]'), "textContent", () => (uploading ? mailaiText('正在复制到本机工作目录。中断可继续；关闭软件后可重选原批次文件恢复。') : state === 'importing' ? mailaiText('可暂停或关闭窗口。关闭后会在后台继续导入。') : state === 'scanning' ? (job.auto_import ? mailaiText('正在自动去重和整理，随后直接导入。关闭窗口后会在后台继续。') : mailaiText('扫描只核对邮件，尚未导入。关闭窗口后会继续扫描。')) : ['paused','failed'].includes(state) ? (job.phase === 'import' ? mailaiText('已成功导入的邮件会保留，继续时会自动跳过。') : mailaiText('继续后会从上次保存的位置扫描，已有邮件不会改变。')) : ''));
     const current = $('[data-import-current]');
     current.hidden = !job?.current_source || job?.phase === 'upload';
     mailaiBindUI(current, "textContent", () => (job?.current_source ? mailaiTemplate`当前文件：${job.current_source}${job.phase === 'scan' && job.source_total ? mailaiTemplate` · 已扫描 ${Number(job.source_processed || 0).toLocaleString(currentI18nLanguage())} / ${Number(job.source_total).toLocaleString(currentI18nLanguage())} 封` : ''}` : ''));

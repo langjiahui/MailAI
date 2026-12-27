@@ -58,7 +58,7 @@ def main():
         Path(config.RAW_DIR,'2.eml').write_text('changed raw')
         db.save_contact_group('新增组')
         for start,end in [('2026-09-03','2026-09-01'),('bad','2026-09-01'),('2025-01-01','2025-01-02')]:
-            try: system_settings.restore_backup(backup['filename'],start_date=start,end_date=end)
+            try: system_settings.restore_backup(backup['filename'],repair_existing=True,start_date=start,end_date=end)
             except ValueError: pass
             else: raise AssertionError('invalid/empty range accepted')
             assert db.get_email(2)['subject'] == 'Current'
@@ -67,12 +67,12 @@ def main():
             if src.endswith('merged.db') and dst == config.DB_PATH: raise OSError('injected write failure')
             return original_copy(src,dst)
         with patch.object(system_settings,'_copy_database',side_effect=fail_commit):
-            try: system_settings.restore_backup(backup['filename'],start_date='2026-09-01',end_date='2026-09-02')
+            try: system_settings.restore_backup(backup['filename'],repair_existing=True,start_date='2026-09-01',end_date='2026-09-02')
             except OSError: pass
             else: raise AssertionError('failure expected')
         assert db.get_email(2)['subject'] == 'Current'
         assert Path(config.RAW_DIR,'2.eml').read_text() == 'changed raw'
-        result=system_settings.restore_backup(backup['filename'],start_date='2026-09-01',end_date='2026-09-02')
+        result=system_settings.restore_backup(backup['filename'],repair_existing=True,start_date='2026-09-01',end_date='2026-09-02')
         assert result['restored_count'] == 2 and Path(system_settings.backup_path(result['safety_backup'])).is_file()
         rows=db.list_emails(days=9999)
         assert len(rows)==4
@@ -87,7 +87,7 @@ def main():
             assert c.execute("SELECT count(*) FROM emails WHERE uid IN (2,3) AND notification_sent=1 AND notification_retry_at=0 AND notification_claim=''").fetchone()[0] == 2
         assert any(g['name']=='新增组' for g in db.list_contact_groups())
         with db.conn() as c: assert c.execute("SELECT status FROM outbox WHERE token='preserve'").fetchone()[0]=='queued'
-        system_settings.restore_backup(backup['filename'],start_date='2026-09-01',end_date='2026-09-02')
+        system_settings.restore_backup(backup['filename'],repair_existing=True,start_date='2026-09-01',end_date='2026-09-02')
         assert len(db.list_emails(days=9999))==4, 'repeat recovery duplicated mail'
         system_settings.restore_backup(backup['filename'])
         with db.conn() as c:
@@ -102,7 +102,7 @@ def main():
         server.api_save_contact(server.ContactRequest(email='z-last@example.test',group_name='尾部分组'))
         assert db.search_contacts(limit=300,group_name='尾部分组')[0]['email']=='z-last@example.test'
         with db.conn() as c: c.execute("UPDATE emails SET message_id='<collision>' WHERE id=2")
-        try: system_settings.restore_backup(backup['filename'],start_date='2026-09-01',end_date='2026-09-02')
+        try: system_settings.restore_backup(backup['filename'],repair_existing=True,start_date='2026-09-01',end_date='2026-09-02')
         except ValueError: pass
         else: raise AssertionError('UID collision accepted')
         assert db.get_email(2)['message_id']=='<collision>'

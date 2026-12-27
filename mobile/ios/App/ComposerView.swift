@@ -29,6 +29,9 @@ struct ComposerView: View {
     @State private var error: String?
     @State private var quotedExpanded = false
     @State private var editor = ComposerEditorCommands()
+    @State private var following: MailWorkItem?
+    @State private var confirmed: MailDraft?
+    @State private var confirmedAccount: MailAccount?
     private var showingResult: Bool { store.draft.state == .sent || store.draft.state == .uncertain }
     private var editable: Bool { store.draft.state == .editing && !store.sending }
     private func field(_ keyPath: WritableKeyPath<MailDraft, String>) -> Binding<String> {
@@ -40,28 +43,37 @@ struct ComposerView: View {
                 if showingResult { submissionResult }
                 else { editorContent }
             }
-            .navigationTitle(store.draft.state == .sent ? "发送完成" : (store.draft.state == .uncertain ? "发送结果待确认" : "写邮件")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(store.draft.state == .sent ? String(localized: "发送完成") : (store.draft.state == .uncertain ? String(localized: "发送结果待确认") : String(localized: "写邮件"))).navigationBarTitleDisplayMode(.inline)
                 .background(MailTheme.surface)
-                .safeAreaInset(edge: .bottom, spacing: 0) { if !showingResult { composerTools } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if store.canCancelSubmission {
+                    HStack {
+                        Text("即将提交邮件…").font(.subheadline)
+                        Spacer()
+                        Button("撤销发送") { store.cancelSubmission() }.fontWeight(.semibold).frame(minHeight: 44).accessibilityIdentifier("cancel-submission")
+                    }.padding(.horizontal).background(.regularMaterial)
+                } else if store.sending && store.draft.followUp != nil && store.draft.state == .editing {
+                    ProgressView("正在核对最新回复…").padding()
+                } else if !showingResult { composerTools } }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("关闭") { confirmExit = true }.disabled(store.sending) }
                     ToolbarItem(placement: .confirmationAction) {
-                        if !showingResult { Button("发送") { do { _ = try store.draft.validateForSending(); confirmSend = true } catch { self.error = error.localizedDescription } }.disabled(!editable || (try? store.draft.validateForSending()) == nil).accessibilityIdentifier("send-mail") }
+                        if !showingResult { Button("发送") { do { _ = try store.draft.validateForSending(); confirmed = store.draft; confirmedAccount = store.selected; confirmSend = true } catch { self.error = error.localizedDescription } }.disabled(!editable || (try? store.draft.validateForSending()) == nil).accessibilityIdentifier("send-mail") }
                     }
                 }
                 .interactiveDismissDisabled(store.sending || store.draftSaveFailed || !store.draft.isEmpty)
-                .alert("发送这封邮件？", isPresented: $confirmSend) {
-                    Button("确认发送") { Task { do { try await store.send() } catch { self.error = error.localizedDescription } } }
+                .alert(String(localized: "发送这封邮件？"), isPresented: $confirmSend) {
+                    Button("确认发送") { Task { do { guard store.draft == confirmed, confirmedAccount == store.selected else { throw MailFailure.changedMailbox }
+                        try await store.send(undoSeconds: 5) } catch { self.error = error.localizedDescription } } }
                     Button("取消", role: .cancel) {}
-                } message: { Text("发件人：\(store.selected?.email ?? "")\n收件人：\(store.draft.to)\n抄送：\(store.draft.cc.isEmpty ? "无" : store.draft.cc)\n密送：\(store.draft.bcc.isEmpty ? "无" : store.draft.bcc)\n\(store.draft.subject)\n附件：\(store.draft.attachments.count) 个") }
-                .alert("离开写信？", isPresented: $confirmExit) {
+                } message: { Text(String(localized: "发件人：\(store.selected?.email ?? "")\n收件人：\(store.draft.to)\n抄送：\(store.draft.cc.isEmpty ? String(localized: "无") : store.draft.cc)\n密送：\(store.draft.bcc.isEmpty ? String(localized: "无") : store.draft.bcc)\n\(store.draft.subject)\n附件：\(store.draft.attachments.count) 个") + MailChecks.beforeSending(store.draft, from: store.selected?.email ?? "").map { "\n" + $0 }.joined()) }
+                .alert(String(localized: "离开写信？"), isPresented: $confirmExit) {
                     Button("保存并返回") { do { try store.saveDraft(); dismiss() } catch { self.error = error.localizedDescription } }
-                    Button(store.draft.state == .editing ? "继续编辑" : "继续查看", role: .cancel) {}
+                    Button(store.draft.state == .editing ? String(localized: "继续编辑") : String(localized: "继续查看"), role: .cancel) {}
                     if store.draft.state == .editing || store.draft.state == .sent {
-                        Button(store.draft.state == .editing ? "放弃草稿" : "删除本机发送记录", role: .destructive) { do { try store.discardDraft(store.draft.id); dismiss() } catch { self.error = error.localizedDescription } }
+                        Button(store.draft.state == .editing ? String(localized: "放弃草稿") : String(localized: "删除本机发送记录"), role: .destructive) { do { try store.discardDraft(store.draft.id); dismiss() } catch { self.error = error.localizedDescription } }
                     }
                 }
-                .alert("确认邮件未送达？", isPresented: $confirmRetry) {
+                .alert(String(localized: "确认邮件未送达？"), isPresented: $confirmRetry) {
                     Button("确认未送达，解除发送锁定") { do { try store.resolveUncertain() } catch { self.error = error.localizedDescription } }
                     Button("保留记录", role: .cancel) {}
                 } message: { Text("请先核对收件方或服务器。已发送文件夹没有副本，并不代表未送达。只有确认上一封未送达后再解除锁定，避免重复发送。") }
@@ -69,7 +81,7 @@ struct ComposerView: View {
                     DraftFilePicker { urls in
                         importing = false
                         guard !urls.isEmpty else { return }
-                        do { guard store.draft.id == importDraftID, editable else { throw MailFailure.invalid("草稿已改变，文件未添加。") }; for url in urls { try importFile(url) } } catch { self.error = "部分文件未添加：\(error.localizedDescription)" }
+                        do { guard store.draft.id == importDraftID, editable else { throw MailFailure.invalid(String(localized: "草稿已改变，文件未添加。")) }; for url in urls { try importFile(url) } } catch { self.error = String(localized: "部分文件未添加：\(error.localizedDescription)") }
                     }
                 }
                 .onChange(of: photo) { _, value in
@@ -80,10 +92,10 @@ struct ComposerView: View {
                         do {
                             if let data = try await value.loadTransferable(type: Data.self) {
                                 try Task.checkCancellation()
-                                guard store.draft.id == draftID, store.selectedID == accountID, editable else { throw MailFailure.invalid("草稿已改变，照片未添加。") }
+                                guard store.draft.id == draftID, store.selectedID == accountID, editable else { throw MailFailure.invalid(String(localized: "草稿已改变，照片未添加。")) }
                                 let attachment = try ImportedMailPhoto.attachment(data)
                                 try store.addAttachment(name: attachment.name, mimeType: attachment.mimeType, data: data)
-                            } else { throw MailFailure.invalid("照片读取失败，请从相册重新选择。") }
+                            } else { throw MailFailure.invalid(String(localized: "照片读取失败，请从相册重新选择。")) }
                         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
                         if !Task.isCancelled { photo = nil }
                     }
@@ -92,6 +104,7 @@ struct ComposerView: View {
                     guard editable, store.draft.id == request.draftID else { return }
                     for email in emails { switch request.target { case "cc": store.updateDraft { $0.cc = append(email, to: $0.cc) }; case "bcc": store.updateDraft { $0.bcc = append(email, to: $0.bcc) }; default: store.updateDraft { $0.to = append(email, to: $0.to) } } }
                 } }
+                .sheet(item: $following) { WorkEditor(store: store, item: $0) }
                 .sheet(item: $polishRequest) { request in AssistantPanel(text: request.text, composing: true) { output in
                     guard editable, store.draft.id == request.draftID, store.draft.text == request.fullText else { return false }
                     undoText = request.fullText; undoHTML = store.draft.html; undoDraftID = store.draft.id
@@ -109,22 +122,22 @@ struct ComposerView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(spacing: 0) {
                         ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 12) { fieldLabel("发件人"); Text(store.selected?.email ?? "").font(.subheadline).lineLimit(1).fixedSize(); Spacer(minLength: 0) }.frame(minHeight: 48)
-                            VStack(alignment: .leading, spacing: 8) { fieldLabel("发件人"); Text(store.selected?.email ?? "").font(.subheadline).textSelection(.enabled) }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
+                            HStack(spacing: 12) { fieldLabel(String(localized: "发件人")); Text(store.selected?.email ?? "").font(.subheadline).lineLimit(1).fixedSize(); Spacer(minLength: 0) }.frame(minHeight: 48)
+                            VStack(alignment: .leading, spacing: 8) { fieldLabel(String(localized: "发件人")); Text(store.selected?.email ?? "").font(.subheadline).textSelection(.enabled) }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
                         }
                         Divider()
-                        address("收件人", target: "to", binding: field(\.to))
+                        address(String(localized: "收件人"), target: "to", binding: field(\.to))
                         if copies || !store.draft.cc.isEmpty || !store.draft.bcc.isEmpty {
-                            Divider(); address("抄送", target: "cc", binding: field(\.cc))
-                            Divider(); address("密送", target: "bcc", binding: field(\.bcc))
+                            Divider(); address(String(localized: "抄送"), target: "cc", binding: field(\.cc))
+                            Divider(); address(String(localized: "密送"), target: "bcc", binding: field(\.bcc))
                         }
                         if store.draft.cc.isEmpty && store.draft.bcc.isEmpty {
-                            Button(copies ? "收起抄送与密送" : "抄送 / 密送") { copies.toggle() }.font(.caption).frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
+                            Button(copies ? String(localized: "收起抄送与密送") : String(localized: "抄送 / 密送")) { copies.toggle() }.font(.caption).frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
                         }
                         Divider()
                         if dynamicTypeSize.isAccessibilitySize {
-                            VStack(alignment: .leading, spacing: 8) { fieldLabel("主题"); subjectField }.padding(.vertical, 12)
-                        } else { HStack(spacing: 12) { fieldLabel("主题").frame(width: 56, alignment: .leading); subjectField }.frame(minHeight: 52) }
+                            VStack(alignment: .leading, spacing: 8) { fieldLabel(String(localized: "主题")); subjectField }.padding(.vertical, 12)
+                        } else { HStack(spacing: 12) { fieldLabel(String(localized: "主题")).frame(width: 56, alignment: .leading); subjectField }.frame(minHeight: 52) }
                         Divider()
                     }.disabled(!editable)
                     if !store.draft.attachments.isEmpty {
@@ -160,17 +173,17 @@ struct ComposerView: View {
                     Image(systemName: store.draft.state == .sent ? "checkmark" : "exclamationmark")
                         .font(.system(size: 32, weight: .semibold)).foregroundStyle(store.draft.state == .sent ? MailTheme.blue : .orange)
                         .frame(width: 76, height: 76).background((store.draft.state == .sent ? MailTheme.blue : .orange).opacity(0.10), in: Circle())
-                    Text(store.draft.state == .sent ? "服务器已接受邮件" : "发送结果待确认").font(.title2.bold())
-                    Text(store.draft.state == .sent ? "邮件已提交给服务器，尚不代表收件人已阅读或已送达对方。" : "尚未收到明确的服务器结果。请先核对收件方或服务器，避免重复发送。")
+                    Text(store.draft.state == .sent ? String(localized: "服务器已接受邮件") : String(localized: "发送结果待确认")).font(.title2.bold())
+                    Text(store.draft.state == .sent ? String(localized: "邮件已提交给服务器，尚不代表收件人已阅读或已送达对方。") : String(localized: "尚未收到明确的服务器结果。请先核对收件方或服务器，避免重复发送。"))
                         .font(.subheadline).foregroundStyle(MailTheme.secondary).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(.top, 24)
                 VStack(alignment: .leading, spacing: 12) {
-                    resultField("收件人", value: store.draft.to)
-                    if !store.draft.cc.isEmpty { resultField("抄送", value: store.draft.cc) }
-                    if !store.draft.bcc.isEmpty { resultField("密送", value: store.draft.bcc) }
-                    resultField("主题", value: store.draft.subject.isEmpty ? "（无主题）" : store.draft.subject)
-                    if let date = store.draft.updatedAt { resultField("时间", value: date.formatted(date: .abbreviated, time: .shortened)) }
-                    resultField("附件", value: "\(store.draft.attachments.count) 个 · " + ByteCountFormatter.string(fromByteCount: Int64(store.draft.attachments.reduce(0) { $0 + $1.size }), countStyle: .file))
+                    resultField(String(localized: "收件人"), value: store.draft.to)
+                    if !store.draft.cc.isEmpty { resultField(String(localized: "抄送"), value: store.draft.cc) }
+                    if !store.draft.bcc.isEmpty { resultField(String(localized: "密送"), value: store.draft.bcc) }
+                    resultField(String(localized: "主题"), value: store.draft.subject.isEmpty ? String(localized: "（无主题）") : store.draft.subject)
+                    if let date = store.draft.updatedAt { resultField(String(localized: "时间"), value: date.formatted(date: .abbreviated, time: .shortened)) }
+                    resultField(String(localized: "附件"), value: String(localized: "\(store.draft.attachments.count) 个 · ") + ByteCountFormatter.string(fromByteCount: Int64(store.draft.attachments.reduce(0) { $0 + $1.size }), countStyle: .file))
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 12))
                 DisclosureGroup("查看邮件内容") {
                     Text(store.draft.text).font(.body).lineSpacing(5).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
@@ -197,9 +210,17 @@ struct ComposerView: View {
             Text("请先核对收件方或服务器已发送邮件。不会自动重发。服务器已发送无副本也不代表未送达。").font(.footnote)
             Button("已确认未送达，继续编辑") { confirmRetry = true }.buttonStyle(.bordered).frame(maxWidth: .infinity, minHeight: 48)
         case .sent:
-            if store.draft.sentCopyPending == true {
+            if store.archivingSentCopy { ProgressView("正在保存已发送副本…") }
+            else if store.draft.sentCopyPending == true {
                 Text("已发送副本待保存；重试存档不会重新发送邮件。").font(.footnote)
                 Button("重试保存副本") { Task { do { try await store.retrySentCopy() } catch { self.error = error.localizedDescription } } }.buttonStyle(MailPrimaryButton()).disabled(store.sending)
+            }
+            if let account = store.selectedID, let group = try? store.draft.recipientGroups(), !group.to.isEmpty {
+                Button("跟进回复", systemImage: "clock") {
+                    following = MailWorkItem(account: account, title: store.draft.subject, due: Date().addingTimeInterval(86400),
+                                             kind: .followUp, people: group.to + group.cc, messageID: "<\(store.draft.id)@mailai.local>",
+                                             created: store.draft.updatedAt ?? Date())
+                }.frame(minHeight: 44)
             }
             Button("写一封新邮件") { do { try store.newDraft() } catch { self.error = error.localizedDescription } }
         }
@@ -220,8 +241,10 @@ struct ComposerView: View {
     }
     private var quotedText: String? {
         guard store.draft.inReplyTo != nil || store.draft.subject.lowercased().hasPrefix("fwd:") else { return nil }
-        guard let range = store.draft.text.range(of: "\n\n—— 原邮件 ——\n") else { return nil }
-        return String(store.draft.text[range.lowerBound...])
+        // Existing drafts must keep their quote boundary after a language change.
+        let separators = ["\n\n—— 原邮件 ——\n", "\n\n—— Original Message ——\n"]
+        guard let start = separators.compactMap({ store.draft.text.range(of: $0)?.lowerBound }).min() else { return nil }
+        return String(store.draft.text[start...])
     }
     private var editingText: String {
         guard let quote = quotedText else { return store.draft.text }
@@ -232,30 +255,33 @@ struct ComposerView: View {
             Menu {
                 Button("选择文件", systemImage: "doc") { importDraftID = store.draft.id; importing = true }
                 Button { editor.dismissKeyboard(); choosingPhoto = true } label: { Label("从照片选择", systemImage: "photo") }
-            } label: { Image(systemName: "paperclip").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("添加附件").frame(maxWidth: .infinity)
-            Button { editor.dismissKeyboard(); choosingPhoto = true } label: { Image(systemName: "photo").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("照片").frame(maxWidth: .infinity)
+            } label: { Image(systemName: "paperclip").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "添加附件")).frame(maxWidth: .infinity)
+            Button { editor.dismissKeyboard(); choosingPhoto = true } label: { Image(systemName: "photo").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "照片")).frame(maxWidth: .infinity)
             Menu {
                 Button("加粗", systemImage: "bold") { editor.format(.bold) }
                 Button("斜体", systemImage: "italic") { editor.format(.italic) }
                 Button("下划线", systemImage: "underline") { editor.format(.underline) }
-            } label: { Text("Aa").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("文字格式").frame(maxWidth: .infinity)
-            Button { polishRequest = DraftPolishRequest(draftID: store.draft.id, text: editingText, fullText: store.draft.text, quote: quotedText ?? "") } label: { Group { if dynamicTypeSize.isAccessibilitySize { Image(systemName: "sparkles") } else { Label("小邮", systemImage: "sparkles") } }.frame(minHeight: 44) }.accessibilityLabel("小邮润色").disabled(store.draft.text.isEmpty).frame(maxWidth: .infinity)
-            Button { editor.dismissKeyboard() } label: { Image(systemName: "keyboard.chevron.compact.down").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("收起键盘").frame(maxWidth: .infinity)
+            } label: { Text("Aa").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "文字格式")).frame(maxWidth: .infinity)
+            Button { polishRequest = DraftPolishRequest(draftID: store.draft.id, text: editingText, fullText: store.draft.text, quote: quotedText ?? "") } label: { Group { if dynamicTypeSize.isAccessibilitySize { Image(systemName: "sparkles") } else { Label("小邮", systemImage: "sparkles") } }.frame(minHeight: 44) }.accessibilityLabel(String(localized: "小邮润色")).disabled(store.draft.text.isEmpty).frame(maxWidth: .infinity)
+            Button { editor.dismissKeyboard() } label: { Image(systemName: "keyboard.chevron.compact.down").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "收起键盘")).frame(maxWidth: .infinity)
         }.font(.callout).dynamicTypeSize(...DynamicTypeSize.xxxLarge).padding(.horizontal, 8).background(MailTheme.surface).overlay(alignment: .top) { Divider() }.disabled(!editable)
     }
     private func attachmentRow(_ item: MailAttachment) -> some View {
         HStack(spacing: 12) {
-            Button { Task { do { previewURL = try previewFile(name: item.name, data: await store.attachmentData(item)) } catch { self.error = error.localizedDescription } } } label: {
+            Button { Task { do { guard let owner = store.selectedID else { throw MailFailure.changedMailbox }
+                let id = store.draft.id, bytes = try await store.attachmentData(item)
+                guard owner == store.selectedID, id == store.draft.id else { throw MailFailure.changedMailbox }
+                previewURL = try MailFiles.previewURL(name: item.name, data: bytes, account: owner) } catch { self.error = error.localizedDescription } } } label: {
                 Label { VStack(alignment: .leading, spacing: 3) { Text(item.name).lineLimit(1); Text(ByteCountFormatter.string(fromByteCount: Int64(item.size), countStyle: .file)).font(.caption).foregroundStyle(MailTheme.secondary) } } icon: { Image(systemName: "doc.text").font(.title3) }
             }.buttonStyle(.plain)
             Spacer()
-            if editable { Button { store.updateDraft { $0.attachments.removeAll { $0.id == item.id } } } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }.accessibilityLabel("移除附件 \(item.name)") }
+            if editable { Button { store.updateDraft { $0.attachments.removeAll { $0.id == item.id } } } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }.accessibilityLabel(String(localized: "移除附件 \(item.name)")) }
         }.padding(.leading, 12).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 10))
     }
     private func fieldLabel(_ title: String) -> some View { Text(title).font(.subheadline).foregroundStyle(MailTheme.secondary).fixedSize(horizontal: true, vertical: false) }
     private var subjectField: some View { TextField("填写主题", text: field(\.subject), axis: .vertical).accessibilityIdentifier("compose-subject") }
     private func recipientButton(_ title: String, target: String) -> some View {
-        Button { editor.dismissKeyboard(); recipientRequest = RecipientSelectionRequest(draftID: store.draft.id, target: target) } label: { Image(systemName: "person.crop.circle.badge.plus").font(.body).frame(width: 44, height: 44) }.accessibilityLabel("选择\(title)")
+        Button { editor.dismissKeyboard(); recipientRequest = RecipientSelectionRequest(draftID: store.draft.id, target: target) } label: { Image(systemName: "person.crop.circle.badge.plus").font(.body).frame(width: 44, height: 44) }.accessibilityLabel(String(localized: "选择\(title)"))
     }
     @ViewBuilder private func address(_ title: String, target: String, binding: Binding<String>) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
@@ -279,7 +305,7 @@ struct ComposerView: View {
     private func importFile(_ url: URL) throws {
         let access = url.startAccessingSecurityScopedResource(); defer { if access { url.stopAccessingSecurityScopedResource() } }
         let info = try url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey, .isRegularFileKey])
-        guard info.isRegularFile == true, (info.fileSize ?? Int.max) <= MailAttachment.singleLimit else { throw MailFailure.invalid("文件不可读或超过 15 MB。") }
+        guard info.isRegularFile == true, (info.fileSize ?? Int.max) <= MailAttachment.singleLimit else { throw MailFailure.invalid(String(localized: "文件不可读或超过 15 MB。")) }
         try store.addAttachment(name: url.lastPathComponent, mimeType: info.contentType?.preferredMIMEType ?? "application/octet-stream", data: Data(contentsOf: url))
     }
 }
@@ -290,7 +316,7 @@ enum ImportedMailPhoto {
     /// retain its original bytes rather than encoding a second time.
     static func attachment(_ data: Data) throws -> MailAttachment {
         guard !data.isEmpty, data.count <= MailAttachment.singleLimit else {
-            throw MailFailure.invalid("照片不可读或超过 15 MB，请重新选择。")
+            throw MailFailure.invalid(String(localized: "照片不可读或超过 15 MB，请重新选择。"))
         }
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               CGImageSourceGetStatus(source) == .statusComplete,
@@ -299,14 +325,14 @@ enum ImportedMailPhoto {
               let type = UTType(identifier as String), type.conforms(to: .image),
               let ext = type.preferredFilenameExtension, let mime = type.preferredMIMEType,
               CGImageSourceCreateImageAtIndex(source, 0, nil) != nil else {
-            throw MailFailure.invalid("照片数据不完整或格式无法识别，请从相册重新选择。")
+            throw MailFailure.invalid(String(localized: "照片数据不完整或格式无法识别，请从相册重新选择。"))
         }
         if type == .png {
             guard data.suffix(12) == Data([0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]) else {
-                throw MailFailure.invalid("照片数据不完整，请从相册重新选择。")
+                throw MailFailure.invalid(String(localized: "照片数据不完整，请从相册重新选择。"))
             }
         }
-        return MailAttachment(name: "照片." + ext, mimeType: mime, data: data)
+        return MailAttachment(name: String(localized: "照片.") + ext, mimeType: mime, data: data)
     }
 }
 // Keep the document picker in its own presentation. Cancelling it must only
@@ -363,15 +389,15 @@ struct RecipientPicker: View {
                                 VStack(alignment: .leading, spacing: 4) { Text(address.name.isEmpty ? address.email : address.name).foregroundStyle(MailTheme.ink); Text(address.email).font(.caption).foregroundStyle(MailTheme.secondary) }
                                 Spacer(); Image(systemName: chosen.contains(address.email) ? "checkmark.circle.fill" : "circle").font(.title3)
                             }.frame(minHeight: 48)
-                        }.accessibilityIdentifier("recipient-" + address.email).accessibilityValue(chosen.contains(address.email) ? "已选择" : "未选择").listRowBackground(MailTheme.surface)
+                        }.accessibilityIdentifier("recipient-" + address.email).accessibilityValue(chosen.contains(address.email) ? String(localized: "已选择") : String(localized: "未选择")).listRowBackground(MailTheme.surface)
                     }
                 }
             }.listStyle(.plain).scrollContentBackground(.hidden).background(MailTheme.surface)
-                .safeAreaInset(edge: .top, spacing: 0) { MailSearchField(text: $query, prompt: "姓名或邮箱").padding(.horizontal, 16).padding(.vertical, 8).background(MailTheme.surface) }
-                .navigationTitle("选择联系人").navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .top, spacing: 0) { MailSearchField(text: $query, prompt: String(localized: "姓名或邮箱")).padding(.horizontal, 16).padding(.vertical, 8).background(MailTheme.surface) }
+                .navigationTitle(String(localized: "选择联系人")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("完成（\(chosen.count)）") { selected(addresses.filter { chosen.contains($0.email) }.map(\.email)); dismiss() }.disabled(chosen.isEmpty) }
+                    ToolbarItem(placement: .confirmationAction) { Button(String(localized: "完成（\(chosen.count)）")) { selected(addresses.filter { chosen.contains($0.email) }.map(\.email)); dismiss() }.disabled(chosen.isEmpty) }
                 }
                 .sheet(isPresented: $phone) { PhoneContactPicker { address in phoneAddresses.append(address); chosen.insert(address.email); phone = false } }
         }
@@ -390,12 +416,12 @@ struct RecipientEntry: View {
         RecipientFlow(spacing: 6) {
             ForEach(chips, id: \.self) { email in
                 HStack(spacing: 4) {
-                    Text(recipientName(email)).lineLimit(1).truncationMode(.middle).accessibilityLabel(recipientName(email) == email ? email : recipientName(email) + "，" + email)
+                    Text(recipientName(email)).lineLimit(1).truncationMode(.middle).accessibilityLabel(recipientName(email) == email ? email : recipientName(email) + String(localized: "，") + email)
                         .contextMenu { Button("复制邮箱地址", systemImage: "doc.on.doc") { UIPasteboard.general.string = email } }
-                    Button { chips.removeAll { $0 == email }; persist() } label: { Image(systemName: "xmark").font(.caption).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("移除收件人 \(email)")
+                    Button { chips.removeAll { $0 == email }; persist() } label: { Image(systemName: "xmark").font(.caption).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "移除收件人 \(email)"))
                 }.font(.subheadline).padding(.leading, 8).foregroundStyle(MailTheme.blue).background(MailTheme.blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
             }
-            TextField(chips.isEmpty ? "填写邮箱" : "添加", text: $input).font(.subheadline).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused).submitLabel(.done)
+            TextField(chips.isEmpty ? String(localized: "填写邮箱") : String(localized: "添加"), text: $input).font(.subheadline).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused).submitLabel(.done)
                 .frame(minWidth: 90, minHeight: 36).accessibilityIdentifier(identifier + "-input")
                 .onSubmit { commit() }
                 .onChange(of: input) { _, newValue in if newValue.last.map({ ",;，；".contains($0) }) == true { commit() } else { persist() } }

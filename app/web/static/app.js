@@ -7384,10 +7384,14 @@ async function openDigestModal() {
   document.getElementById('digest-account-label').textContent = digestAccountLabel(account);
   document.getElementById('digest-modal').classList.remove('hidden');
   document.getElementById('digest-body').innerHTML = "<p><span data-i18n=\"ui.8652d88c6b1a\">正在加载日报…</span></p>";
-  const loaded = await loadDigestHistory(accountId);
+  // Rejoin the stream before awaiting history. A completed generation can
+  // replace today's row while this list is in flight. The post-save refresh
+  // advances digestHistoryRevision and discards the older response.
+  const history = loadDigestHistory(accountId);
+  if (digestGenerationJobs.has(accountId)) { await generateDigest(); return; }
+  const loaded = await history;
   if (!digestViewCurrent(revision, accountId)) return;
   if (!loaded) { mailaiBindUI(document.getElementById('digest-body'), "textContent", () => (mailaiText('日报历史加载失败，请关闭后重试；已保存的日报不会被删除。'))); return; }
-  if (digestGenerationJobs.has(accountId)) { await generateDigest(); return; }
   // 默认显示今天的日报：优先从历史记录里取，没有才提示生成
   const today = localDateKey();
   const todayDigest = _digestHistory.find(d => d.digest_date === today);

@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
-import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,12 +26,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mailai.mobile.BuildConfig
+import com.mailai.mobile.MailLanguage
 import com.mailai.mobile.background.AppPreferences
 import com.mailai.mobile.background.BackgroundSchedule
+import com.mailai.mobile.mailText
 import com.mailai.mobile.update.AppUpdates
 import com.mailai.mobile.update.UpdateFailureStage
+import com.mailai.mobile.update.UpdateNotice
 import com.mailai.mobile.update.UpdateState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -68,20 +71,20 @@ internal fun updateHighlights(notes: String): List<String> {
 
 internal fun updateHeading(state: UpdateState): String =
     when {
-        state.checking -> "正在检查更新"
-        state.verifying -> "正在验证安装包"
-        state.downloading -> "正在下载更新"
-        state.queued -> if (state.waitingForWifi) "等待 Wi-Fi" else "等待网络连接"
+        state.checking -> mailText("正在检查更新", "Checking for updates")
+        state.verifying -> mailText("正在验证安装包", "Verifying package")
+        state.downloading -> mailText("正在下载更新", "Downloading update")
+        state.queued -> if (state.waitingForWifi) mailText("等待 Wi-Fi", "Waiting for Wi-Fi") else mailText("等待网络连接", "Waiting for a connection")
         state.failed ->
             when (state.failureStage) {
-                UpdateFailureStage.CHECK -> "检查失败"
-                UpdateFailureStage.VERIFY -> "安装包需要重新下载"
-                else -> "下载未完成"
+                UpdateFailureStage.CHECK -> mailText("检查失败", "Update check failed")
+                UpdateFailureStage.VERIFY -> mailText("安装包需要重新下载", "Download the update again")
+                else -> mailText("下载未完成", "Download incomplete")
             }
-        state.ready -> "更新已准备好"
-        state.candidate != null -> "有可用更新"
-        state.checkedAt > 0 && state.message == "已是最新版本" -> "已是最新版本"
-        else -> "检查可用更新"
+        state.ready -> mailText("更新已准备好", "Ready to install")
+        state.candidate != null -> mailText("有可用更新", "Update available")
+        state.checkedAt > 0 && state.notice == UpdateNotice.UP_TO_DATE -> UpdateNotice.UP_TO_DATE.text
+        else -> mailText("检查可用更新", "Check for updates")
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +107,7 @@ internal fun AppUpdateSheet(updates: AppUpdates, prefs: AppPreferences, onDismis
     fun installVerified() {
         if (installing) return
         installing = true
-        installMessage = "正在核对安装包…"
+        installMessage = mailText("正在核对安装包…", "Checking package…")
         scope.launch {
             try {
                 val apk = updates.verifiedApk()
@@ -114,14 +117,14 @@ internal fun AppUpdateSheet(updates: AppUpdates, prefs: AppPreferences, onDismis
                         .setDataAndType(uri, "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         .apply {
-                            clipData = ClipData.newUri(context.contentResolver, "MailAI 更新", uri)
+                            clipData = ClipData.newUri(context.contentResolver, mailText("MailAI 更新", "MailAI update"), uri)
                         }
                 )
-                installMessage = "请在系统页面确认安装；取消后可再次安装"
+                installMessage = mailText("请在系统页面确认安装；取消后可再次安装", "Confirm installation in the system prompt. You can try again if you cancel.")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                installMessage = if (updates.state.value.failed) "" else "无法打开安装页面，请重试或从 GitHub 下载"
+                installMessage = if (updates.state.value.failed) "" else mailText("无法打开安装页面，请重试或从 GitHub 下载", "Cannot open the installer. Try again or download from GitHub.")
             } finally {
                 installing = false
             }
@@ -130,21 +133,21 @@ internal fun AppUpdateSheet(updates: AppUpdates, prefs: AppPreferences, onDismis
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (context.packageManager.canRequestPackageInstalls()) installVerified()
-            else installMessage = "尚未允许安装更新，可再次点击安装并授权"
+            else installMessage = mailText("尚未允许安装更新，可再次点击安装并授权", "Permission required. Tap Install again to allow updates.")
         }
     fun install() {
         if (context.packageManager.canRequestPackageInstalls()) installVerified()
         else {
-            installMessage = "请允许安装更新，返回后将继续安装"
+            installMessage = mailText("请允许安装更新，返回后将继续安装", "Allow installations and return to continue.")
             try {
                 permission.launch(
                     Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:${context.packageName}"),
+                        "package:${context.packageName}".toUri(),
                     )
                 )
             } catch (_: Exception) {
-                installMessage = "无法打开安装权限设置，请在系统设置中允许 MailAI 安装应用"
+                installMessage = mailText("无法打开安装权限设置，请在系统设置中允许 MailAI 安装应用", "Allow MailAI to install apps in system settings.")
             }
         }
     }
@@ -159,7 +162,7 @@ internal fun AppUpdateSheet(updates: AppUpdates, prefs: AppPreferences, onDismis
         if (!state.ready && !state.checking && !state.downloading && !state.queued)
             updates.checkNow()
     }
-    MailBottomSheet(title = "应用更新", onDismiss = onDismiss) {
+    MailBottomSheet(title = mailText("应用更新", "App updates"), onDismiss = onDismiss) {
         UpdatePanelContent(
             state,
             BuildConfig.VERSION_NAME,
@@ -180,9 +183,9 @@ internal fun AppUpdateSheet(updates: AppUpdates, prefs: AppPreferences, onDismis
                         "https://github.com/langjiahui/MailAI/releases"
                     else state.candidate!!.page
                 try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                 } catch (_: Exception) {
-                    installMessage = "无法打开浏览器，请检查是否已安装浏览器"
+                    installMessage = mailText("无法打开浏览器，请检查是否已安装浏览器", "Cannot open a browser. Check that one is installed.")
                 }
             },
             onAutoCheck = {
@@ -200,8 +203,11 @@ internal fun AppUpdateSheet(updates: AppUpdates, prefs: AppPreferences, onDismis
     if (mobileConfirmation)
         AlertDialog(
             onDismissRequest = { mobileConfirmation = false },
-            title = { Text("使用当前网络下载？") },
-            text = { Text("安装包约 ${fileSize(state.candidate?.size ?: 0)}，当前网络可能产生流量费用。") },
+            title = { Text(mailText("使用当前网络下载？", "Download on this network?")) },
+            text = {
+                val size = fileSize(state.candidate?.size ?: 0)
+                Text(mailText("安装包约 ${size}，当前网络可能产生流量费用。", "About $size. Data charges may apply."))
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -209,10 +215,10 @@ internal fun AppUpdateSheet(updates: AppUpdates, prefs: AppPreferences, onDismis
                         updates.download(replaceQueued = true)
                     }
                 ) {
-                    Text("下载")
+                    Text(mailText("下载", "Download"))
                 }
             },
-            dismissButton = { TextButton(onClick = { mobileConfirmation = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { mobileConfirmation = false }) { Text(mailText("取消", "Cancel")) } },
         )
 }
 
@@ -234,12 +240,35 @@ internal fun ColumnScope.UpdatePanelContent(
     onAutoCheck: (Boolean) -> Unit,
     onAutoDownload: (Boolean) -> Unit,
 ) {
-    var expandedNotes by rememberSaveable(state.candidate?.code) { mutableStateOf(false) }
+    var expandedNotes by rememberSaveable(state.candidate?.code, MailLanguage.english) { mutableStateOf(false) }
     var expandedPreferences by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val candidate = state.candidate
     val busy = state.checking || state.downloading || state.queued || installing
     val checkFailure = state.failed && state.failureStage == UpdateFailureStage.CHECK
+    val percent = (state.progress * 100).toInt().coerceIn(0, 100)
+    // In a short window leave room for the scrollable summary as well as the primary action.
+    val inlineActions = mailWindowHeight() < 480.dp
+    val secondaryActions: @Composable () -> Unit = {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            if (state.checking || state.downloading || state.queued)
+                TextButton(onClick = onCancel) {
+                    Text(if (state.checking) mailText("取消检查", "Cancel check")
+                        else mailText("取消下载", "Cancel download"))
+                }
+            if (state.queued && state.waitingForWifi)
+                TextButton(onClick = onDownload) {
+                    Text(mailText("使用当前网络下载", "Use current network"))
+                }
+            if (!busy && candidate != null && !checkFailure)
+                TextButton(onClick = onCheck) { Text(mailText("重新检查", "Recheck")) }
+            if (!busy)
+                TextButton(onClick = onBrowser) {
+                    Text(if (state.failed) mailText("从 GitHub 下载", "Get it on GitHub")
+                        else mailText("完整发布说明", "Full release notes"))
+                }
+        }
+    }
     Column(
         Modifier.weight(1f, fill = false)
             .fillMaxWidth()
@@ -255,6 +284,7 @@ internal fun ColumnScope.UpdatePanelContent(
             modifier =
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("update-heading"),
         )
+        if (inlineActions) secondaryActions()
         if (state.message.isNotBlank() && !state.checking && !state.downloading && !state.ready)
             Text(
                 state.message,
@@ -262,7 +292,7 @@ internal fun ColumnScope.UpdatePanelContent(
                 color = if (state.failed) colors.error else colors.onSurfaceVariant,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-        Text("当前版本 $installedVersion", fontSize = 13.sp, color = colors.onSurfaceVariant)
+        Text(mailText("当前版本 $installedVersion", "Installed version $installedVersion"), fontSize = 13.sp, color = colors.onSurfaceVariant)
         if (candidate != null) {
             Surface(color = colors.surfaceContainer, shape = MaterialTheme.shapes.large) {
                 Column(
@@ -270,19 +300,19 @@ internal fun ColumnScope.UpdatePanelContent(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        if (checkFailure) "上次发现 ${candidate.version}"
-                        else if (candidate.version == installedVersion) "此版本有更新安装包"
+                        if (checkFailure) mailText("上次发现 ${candidate.version}", "Last available version ${candidate.version}")
+                        else if (candidate.version == installedVersion) mailText("此版本有更新安装包", "Updated package available")
                         else "MailAI ${candidate.version}",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        "${fileSize(candidate.size)} · 覆盖安装，保留邮箱和草稿",
+                        mailText("${fileSize(candidate.size)} · 覆盖安装，保留邮箱和草稿", "${fileSize(candidate.size)} · Keeps your accounts and drafts"),
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant,
                     )
                     if (candidate.version == installedVersion)
-                        Text("可直接安装，无需逐级升级", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                        Text(mailText("可直接安装，无需逐级升级", "Install directly without intermediate updates."), fontSize = 12.sp, color = colors.onSurfaceVariant)
                 }
             }
         }
@@ -293,7 +323,7 @@ internal fun ColumnScope.UpdatePanelContent(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                "${(state.progress * 100).toInt().coerceIn(0, 100)}% · 可以关闭此页，下载会继续",
+                mailText("$percent% · 可以关闭此页，下载会继续", "$percent% · You can close this screen while downloading."),
                 fontSize = 12.sp,
                 color = colors.onSurfaceVariant,
             )
@@ -307,8 +337,18 @@ internal fun ColumnScope.UpdatePanelContent(
         if (candidate != null) {
             val highlights = remember(candidate.notes) { updateHighlights(candidate.notes) }
             if (highlights.isNotEmpty()) {
-                Text("本次更新", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                (if (expandedNotes) highlights else highlights.take(3)).forEach {
+                Text(mailText("本次更新", "What’s new"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                // Release notes come from the publisher's manifest. Keep originals
+                // accessible even when a publisher has only supplied Chinese text.
+                val originalNotes = MailLanguage.english && highlights.any { line ->
+                    line.any { it in '\u4e00'..'\u9fff' }
+                }
+                val lines = when {
+                    expandedNotes -> highlights
+                    originalNotes -> emptyList()
+                    else -> highlights.take(3)
+                }
+                lines.forEach {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("·", color = colors.onSurfaceVariant)
                         Text(
@@ -319,29 +359,43 @@ internal fun ColumnScope.UpdatePanelContent(
                         )
                     }
                 }
-                if (highlights.size > 3)
+                if (highlights.size > 3 || originalNotes)
                     TextButton(onClick = { expandedNotes = !expandedNotes }) {
-                        Text(if (expandedNotes) "收起更新内容" else "展开更新内容")
+                        Text(when {
+                            expandedNotes -> mailText("收起更新内容", "Show less")
+                            originalNotes -> "Read original notes in Chinese"
+                            else -> mailText("展开更新内容", "Show more")
+                        })
                     }
             }
         }
-        if (state.checkedAt > 0)
+        if (state.checkedAt > 0) {
+            val lastCheck = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(state.checkedAt))
             Text(
-                "上次成功检查 ${SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(state.checkedAt))}",
+                mailText("上次成功检查 $lastCheck", "Last checked $lastCheck"),
                 fontSize = 12.sp,
                 color = colors.onSurfaceVariant,
             )
+        }
         HorizontalDivider(color = colors.outlineVariant)
         TextButton(
             onClick = { expandedPreferences = !expandedPreferences },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (expandedPreferences) "收起更新偏好" else "更新偏好", Modifier.weight(1f))
+            Text(if (expandedPreferences) mailText("收起更新偏好", "Hide preferences") else mailText("更新偏好", "Update preferences"), Modifier.weight(1f))
             Text(if (expandedPreferences) "−" else "+")
         }
         if (expandedPreferences) {
-            UpdatePreference("自动检查更新", "每天检查一次正式版本", autoCheck, onAutoCheck)
-            UpdatePreference("Wi-Fi 自动下载", "下载完成后，由你确认安装", autoDownload, onAutoDownload)
+            UpdatePreference(
+                mailText("自动检查更新", "Check automatically"),
+                mailText("每天检查一次正式版本", "Check for stable releases daily"),
+                autoCheck, onAutoCheck,
+            )
+            UpdatePreference(
+                mailText("Wi-Fi 自动下载", "Download on Wi-Fi"),
+                mailText("下载完成后，由你确认安装", "You confirm before installing."),
+                autoDownload, onAutoDownload,
+            )
         }
         Spacer(Modifier.height(4.dp))
     }
@@ -353,15 +407,15 @@ internal fun ColumnScope.UpdatePanelContent(
     ) {
         val label =
             when {
-                installing -> "正在准备安装…"
-                state.checking -> "正在检查更新…"
-                state.verifying -> "正在验证安装包…"
-                state.downloading -> "正在下载 ${(state.progress * 100).toInt().coerceIn(0, 100)}%"
-                state.queued -> if (state.waitingForWifi) "连接 Wi-Fi 后下载" else "联网后继续下载"
-                checkFailure -> "重试检查"
-                state.ready -> "安装更新"
-                candidate != null -> if (state.failed) "重新下载" else "下载更新"
-                else -> "检查更新"
+                installing -> mailText("正在准备安装…", "Preparing to install…")
+                state.checking -> UpdateNotice.CHECKING.text
+                state.verifying -> UpdateNotice.VERIFYING.text
+                state.downloading -> mailText("正在下载 $percent%", "Downloading $percent%")
+                state.queued -> if (state.waitingForWifi) mailText("连接 Wi-Fi 后下载", "Download on Wi-Fi") else mailText("联网后继续下载", "Resume when online")
+                checkFailure -> mailText("重试检查", "Check again")
+                state.ready -> mailText("安装更新", "Install update")
+                candidate != null -> if (state.failed) mailText("重新下载", "Download again") else mailText("下载更新", "Download update")
+                else -> mailText("检查更新", "Check for updates")
             }
         Button(
             onClick = {
@@ -376,18 +430,7 @@ internal fun ColumnScope.UpdatePanelContent(
         ) {
             Text(label)
         }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            if (state.checking || state.downloading || state.queued)
-                TextButton(onClick = onCancel) { Text(if (state.checking) "取消检查" else "取消下载") }
-            if (state.queued && state.waitingForWifi)
-                TextButton(onClick = onDownload) { Text("使用当前网络下载") }
-            if (!busy && candidate != null && !checkFailure)
-                TextButton(onClick = onCheck) { Text("重新检查") }
-            if (!busy)
-                TextButton(onClick = onBrowser) {
-                    Text(if (state.failed) "从 GitHub 下载" else "完整发布说明")
-                }
-        }
+        if (!inlineActions) secondaryActions()
     }
 }
 
