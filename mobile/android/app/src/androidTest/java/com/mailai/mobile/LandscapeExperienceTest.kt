@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 class LandscapeExperienceTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val returningMailbox = ReturningMailboxRule()
 
     @Test
     fun landscapePagesAndKeyboardKeepContentAndActionsReachable() {
@@ -102,7 +103,10 @@ class LandscapeExperienceTest {
                 .performScrollTo()
                 .performClick()
                 .performTextInput("横屏正文与格式不丢失")
-            device.waitForIdle(1000)
+            // The IME is a separate window. Accessibility can be idle while its
+            // insets are still animating and Compose is laying out the editor.
+            compose.onNodeWithTag("compose-body").assertIsFocused()
+            compose.waitUntilDoesNotExist(hasTestTag("compose-title"), 5000)
             compose.onNodeWithTag("compose-title").assertDoesNotExist()
             compose.onNodeWithTag("compose-body").performTextInputSelection(TextRange(0, 2))
             compose.onNodeWithContentDescription("加粗").performScrollTo()

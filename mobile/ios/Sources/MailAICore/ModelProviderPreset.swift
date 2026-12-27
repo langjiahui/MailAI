@@ -7,9 +7,9 @@ public enum ModelProviderPreset: String, CaseIterable, Identifiable, Codable, Se
     public var title: String {
         switch self {
         case .deepseek: return "DeepSeek"
-        case .kimi: return "Kimi（月之暗面）"
-        case .kimiCode: return "Kimi Code（编程订阅）"
-        case .custom: return "其他／自部署服务"
+        case .kimi: return String(localized: "Kimi（月之暗面）")
+        case .kimiCode: return String(localized: "Kimi Code（编程订阅）")
+        case .custom: return String(localized: "其他／自部署服务")
         }
     }
     public var endpoint: String {

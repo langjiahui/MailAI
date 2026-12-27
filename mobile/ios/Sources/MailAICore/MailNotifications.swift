@@ -13,8 +13,8 @@ public struct MailNotice: Codable, Equatable, Sendable {
     public var subject: String?
     public init(accountID: UUID, summary: MailSummary, preview: Bool) {
         target = .init(accountID: accountID, uid: summary.uid, validity: summary.validity)
-        sender = preview ? summary.senderName ?? summary.sender : nil
-        subject = preview ? summary.subject : nil
+        sender = preview ? MailChecks.protectedText(summary.senderName ?? summary.sender) : nil
+        subject = preview ? MailChecks.protectedText(summary.subject) : nil
     }
 }
 public struct MailNotificationLedger: Codable, Sendable {
@@ -24,12 +24,23 @@ public struct MailNotificationLedger: Codable, Sendable {
     public init() {}
     public mutating func retainAccounts(_ ids: Set<UUID>) { cursors = cursors.filter { ids.contains($0.key) }; pending.removeAll { !ids.contains($0.target.accountID) } }
     public mutating func hidePreviews() { for i in pending.indices { pending[i].sender = nil; pending[i].subject = nil } }
-    public mutating func observe(account: UUID, messages: [MailSummary], permitted: Bool, preview: Bool) throws {
+    mutating func sanitizePreviews() {
+        for i in pending.indices {
+            pending[i].sender = pending[i].sender.map(MailChecks.protectedText)
+            pending[i].subject = pending[i].subject.map(MailChecks.protectedText)
+        }
+    }
+    public mutating func observe(account: UUID, messages: [MailSummary], permitted: Bool, preview: Bool, validity: UInt32? = nil) throws {
         guard messages.allSatisfy({ $0.folder == "INBOX" && $0.uid > 0 }), Set(messages.map(\.validity)).count <= 1 else { throw MailFailure.changedMailbox }
         let newest = messages.max { $0.uid < $1.uid }
         let previous = cursors[account]
         // Empty first checks still establish a baseline; later first mail must alert.
-        guard let newest else { if previous == nil { cursors[account] = Cursor(validity: nil, uid: 0) }; if !permitted { pending.removeAll { $0.target.accountID == account } }; return }
+        guard let newest else {
+            let reset = validity != nil && previous?.validity != validity
+            if previous == nil || reset { cursors[account] = Cursor(validity: validity, uid: 0) }
+            if !permitted || reset { pending.removeAll { $0.target.accountID == account } }
+            return
+        }
         let changed = previous?.validity != nil && previous?.validity != newest.validity
         if changed || !permitted { pending.removeAll { $0.target.accountID == account } }
         if let previous, !changed, permitted {
@@ -80,32 +91,81 @@ public final class MailNotificationFile {
         public var failedAccounts = 0
         public var submittedMessages = 0
         public var deliveryFailures = 0
+        public var deferredAccounts = 0
+        public var hasNewHeaders = false
     }
     public static func run(credentials: [AccountCredential], service: any MailService, file: MailNotificationFile, permitted: Bool, preview: Bool,
+                           current: @MainActor () -> Bool = { true },
                            deliver: @MainActor ([MailNotice]) async throws -> Void) async throws -> Result {
+        try Task.checkCancellation()
+        guard current() else { throw CancellationError() }
         var ledger = try file.load(), result = Result()
         ledger.retainAccounts(Set(credentials.map { $0.account.id }))
-        if !preview { ledger.hidePreviews() }
+        if preview { ledger.sanitizePreviews() } else { ledger.hidePreviews() }
         if !permitted { ledger.acknowledge(ledger.pending) }
         try file.save(ledger)
-        for entry in credentials {
-            try Task.checkCancellation()
-            let messages: [MailSummary]
-            do { messages = try await service.summaries(entry, folder: "INBOX", limit: 200) }
-            catch { try Task.checkCancellation(); result.failedAccounts += 1; continue }
-            try Task.checkCancellation()
-            try ledger.observe(account: entry.account.id, messages: messages, permitted: permitted, preview: preview)
-            // Fail closed if durable storage fails; never deliver an unpersisted queue.
-            try file.save(ledger); result.checkedAccounts += 1
+        // Fetch at most two accounts concurrently. One task per account at a
+        // time, in round-robin order, and only this coordinator mutates disk.
+        var seen = Set<UUID>()
+        var queue = credentials.filter { seen.insert($0.account.id).inserted }.map { ($0, 0) }
+        try await withThrowingTaskGroup(of: (AccountCredential, Int, MailSearchResult?).self) { group in
+            var running = 0
+            while !queue.isEmpty || running > 0 {
+                try Task.checkCancellation()
+                guard current() else { throw CancellationError() }
+                while !queue.isEmpty && running < 2 {
+                    let (entry, pageIndex) = queue.removeFirst()
+                    let cursor = ledger.cursors[entry.account.id]
+                    group.addTask {
+                        do {
+                            let page = try await service.arrivalPage(entry, after: cursor, limit: 200)
+                            return (entry, pageIndex, page)
+                        } catch {
+                            try Task.checkCancellation()
+                            return (entry, pageIndex, nil)
+                        }
+                    }
+                    running += 1
+                }
+                guard let (entry, pageIndex, fetched) = try await group.next() else { break }
+                running -= 1
+                try Task.checkCancellation()
+                guard current() else { throw CancellationError() }
+                let account = entry.account.id
+                guard let page = fetched else { result.failedAccounts += 1; continue }
+                let cursor = ledger.cursors[account]
+                if let next = page.nextUID, next <= (cursor?.uid ?? 0) || next != page.messages.map(\.uid).max() {
+                    result.failedAccounts += 1; continue
+                }
+                do {
+                    try ledger.observe(account: account, messages: page.messages, permitted: permitted,
+                                       preview: preview, validity: page.validity)
+                } catch { result.failedAccounts += 1; continue }
+                // Never advance past an uncommitted page. A task expiration,
+                // disconnect or disk error resumes from the preceding checkpoint.
+                if cursor != ledger.cursors[account] {
+                    try file.save(ledger)
+                    if cursor != nil { result.hasNewHeaders = true }
+                }
+                if page.nextUID == nil { result.checkedAccounts += 1 }
+                else if pageIndex < 7 { queue.append((entry, pageIndex + 1)) }
+                else { result.deferredAccounts += 1 }
+            }
         }
         if permitted {
             for account in Set(ledger.pending.map { $0.target.accountID }).sorted(by: { $0.uuidString < $1.uuidString }) {
                 try Task.checkCancellation()
+                guard current() else { throw CancellationError() }
                 let batch = ledger.pending.filter { $0.target.accountID == account }
                 do {
                     try await deliver(batch); try Task.checkCancellation()
+                    guard current() else { throw CancellationError() }
                     ledger.acknowledge(batch); try file.save(ledger); result.submittedMessages += batch.count
-                } catch { try Task.checkCancellation(); result.deliveryFailures += 1 }
+                } catch {
+                    try Task.checkCancellation()
+                    guard current() else { throw CancellationError() }
+                    result.deliveryFailures += 1
+                }
             }
         }
         return result

@@ -15,6 +15,7 @@ import kotlin.concurrent.thread
 class FaultSmtpServer(
     private val rejectFirstConnection: Boolean = false,
     holdAcknowledgement: Boolean = false,
+    private val rejectAddress: String? = null,
 ) : Closeable {
     private val sockets = CopyOnWriteArrayList<Socket>()
     private val ssl =
@@ -70,6 +71,8 @@ class FaultSmtpServer(
                                             "250-localhost\r\n250-AUTH PLAIN LOGIN\r\n250 SIZE 40000000"
                                         )
                                     line.startsWith("AUTH") -> reply("235 authenticated")
+                                    line.startsWith("RCPT") && rejectAddress != null &&
+                                        line.contains(rejectAddress) -> reply("550 no such recipient")
                                     line.startsWith("MAIL") || line.startsWith("RCPT") ->
                                         reply("250 accepted")
                                     line == "DATA" -> {

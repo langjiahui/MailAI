@@ -42,14 +42,15 @@ public struct MailAttachment: Codable, Equatable, Identifiable, Sendable {
     public var size: Int
     public var data: Data?
     public var localReference: String?
+    public var contentDigest: Data?
     public init(id: String = UUID().uuidString, name: String, mimeType: String = "application/octet-stream", size: Int = 0, data: Data? = nil) {
         self.id = id; self.name = Self.safeName(name); self.mimeType = mimeType; self.size = data?.count ?? size; self.data = data
     }
     public static func safeName(_ name: String) -> String {
-        let clean = name.replacingOccurrences(of: "\\", with: "/").split(separator: "/").last.map(String.init) ?? "附件"
+        let clean = name.replacingOccurrences(of: "\\", with: "/").split(separator: "/").last.map(String.init) ?? String(localized: "附件")
         let filtered = clean.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
         let value = String(String.UnicodeScalarView(filtered)).prefix(160)
-        return value.isEmpty || value == "." || value == ".." ? "附件" : String(value)
+        return value.isEmpty || value == "." || value == ".." ? String(localized: "附件") : String(value)
     }
 }
 public struct MailContact: Codable, Equatable, Identifiable, Sendable {
@@ -77,7 +78,10 @@ public struct MailSearchResult: Sendable {
     public var messages: [MailSummary]
     public var total: Int
     public var nextUID: UInt32?
-    public init(messages: [MailSummary], total: Int, nextUID: UInt32? = nil) { self.messages = messages; self.total = total; self.nextUID = nextUID }
+    public var validity: UInt32?
+    public init(messages: [MailSummary], total: Int, nextUID: UInt32? = nil, validity: UInt32? = nil) {
+        self.messages = messages; self.total = total; self.nextUID = nextUID; self.validity = validity
+    }
 }
 public struct MailBatchMoveResult: Sendable {
     public let completed: [MailSummary]

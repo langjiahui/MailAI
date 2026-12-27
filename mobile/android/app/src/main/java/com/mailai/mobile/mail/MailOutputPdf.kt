@@ -1,9 +1,10 @@
 package com.mailai.mobile.mail
 
+import com.mailai.mobile.mailText
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
+import androidx.core.graphics.drawable.toDrawable
 import android.graphics.pdf.PdfDocument
 import android.text.Html
 import android.text.StaticLayout
@@ -58,7 +59,7 @@ internal fun createMailPdf(context: Context, document: MailOutput.Document): Fil
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                     ?: return@ImageGetter null
             val scale = minOf(1f, width.toFloat() / bitmap.width, 360f / bitmap.height)
-            BitmapDrawable(context.resources, bitmap).apply {
+            bitmap.toDrawable(context.resources).apply {
                 setBounds(
                     0,
                     0,
@@ -91,7 +92,7 @@ internal fun createMailPdf(context: Context, document: MailOutput.Document): Fil
             while (last + 1 < layout.lineCount && layout.getLineBottom(last + 1) - top <= height) {
                 last++
             }
-            require(number <= 500) { "邮件过长，无法生成 PDF" }
+            require(number <= 500) { mailText("邮件过长，无法生成 PDF", "This message is too long to export as a PDF.") }
             val page =
                 pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, number).create())
             page.canvas.apply {

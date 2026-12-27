@@ -1,5 +1,6 @@
 package com.mailai.mobile.mail
 
+import com.mailai.mobile.mailText
 import java.net.*
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -21,7 +22,7 @@ class Operation {
     private val sockets = CopyOnWriteArrayList<Socket>()
 
     fun check() {
-        if (cancelled) throw CancellationException("已取消")
+        if (cancelled) throw CancellationException(mailText("已取消", "Canceled"))
     }
 
     fun track(socket: Socket): Socket {
@@ -86,9 +87,9 @@ object NetworkPolicy {
                 !host.contains('@') &&
                 host.none { it.isWhitespace() }
         ) {
-            "请填写有效的服务器地址"
+            mailText("请填写有效的服务器地址", "Enter a valid server address.")
         }
-        return lookup(host).also { require(it.isNotEmpty()) { "服务器地址没有可用的解析结果" } }
+        return lookup(host).also { require(it.isNotEmpty()) { mailText("服务器地址没有可用的解析结果", "The server address could not be resolved.") } }
     }
 
     /** Mail endpoints are explicitly configured by the user, unlike URLs in incoming mail. */
@@ -110,14 +111,17 @@ object NetworkPolicy {
         lookup: (String) -> Array<InetAddress> = InetAddress::getAllByName,
     ): InetAddress {
         val addresses = addresses(host, lookup)
-        require(addresses.all(::isMailServer)) { "邮箱服务器解析到不可用地址，请检查服务器设置" }
+        require(addresses.all(::isMailServer)) { mailText(
+            "邮箱服务器解析到不可用地址，请检查服务器设置",
+            "The mail server returned an unusable address. Check server settings.",
+        ) }
         return addresses.firstOrNull { it is Inet4Address } ?: addresses.first()
     }
 
     /** Remote images and update URLs retain the public-only policy. */
     fun resolve(host: String): InetAddress {
         val addresses = addresses(host, InetAddress::getAllByName)
-        require(addresses.all(::isPublic)) { "外部资源仅支持公网地址" }
+        require(addresses.all(::isPublic)) { mailText("外部资源仅支持公网地址", "External content requires a public network address.") }
         return addresses.first()
     }
 }

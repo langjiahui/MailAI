@@ -1,5 +1,7 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.R
+import com.mailai.mobile.appText
 import android.content.ClipData
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -23,8 +25,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -50,8 +50,8 @@ internal fun peopleSummary(mail: MailItem, ownEmail: String): String {
             it.email.lowercase()
         }
     val me = people.any { it.email.equals(ownEmail, true) }
-    val first = if (me) "我" else people.firstOrNull()?.label ?: "收件人"
-    return if (people.size > 1) "发给$first · 共 ${people.size} 人" else "发给$first"
+    val first = if (me) appText(R.string.mail_me) else people.firstOrNull()?.label ?: appText(R.string.mail_to)
+    return if (people.size > 1) appText(R.string.mail_to_total, first, people.size) else appText(R.string.mail_recipient_preview, first)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,15 +65,15 @@ internal fun MailPeopleDialog(
     val groups =
         remember(mail.sender, mail.recipients, mail.cc) {
             listOf(
-                    "发件人" to MailAddresses.parse(mail.sender),
-                    "收件人" to MailAddresses.parse(mail.recipients),
-                    "抄送" to MailAddresses.parse(mail.cc),
+                    appText(R.string.mail_from) to MailAddresses.parse(mail.sender),
+                    appText(R.string.mail_to) to MailAddresses.parse(mail.recipients),
+                    appText(R.string.mail_cc) to MailAddresses.parse(mail.cc),
                 )
                 .filter { it.second.isNotEmpty() }
         }
     val listState = rememberLazyListState()
     var expandedKey by remember(mail.key) { mutableStateOf<String?>(null) }
-    MailBottomSheet(title = "邮件详情", onDismiss = close) {
+    MailBottomSheet(title = appText(R.string.mail_message_details), onDismiss = close) {
         Column(Modifier.fillMaxWidth().testTag("mail-details-sheet")) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -83,13 +83,13 @@ internal fun MailPeopleDialog(
                     onClick = { onOutput("print") },
                     enabled = mail.body != null || mail.html != null,
                 ) {
-                    Text("打印")
+                    Text(appText(R.string.mail_print))
                 }
                 TextButton(
                     onClick = { onOutput("share") },
                     enabled = mail.body != null || mail.html != null,
                 ) {
-                    Text("分享")
+                    Text(appText(R.string.mail_share))
                 }
             }
             TextButton(
@@ -97,7 +97,7 @@ internal fun MailPeopleDialog(
                 enabled = !vm.busy,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (mail.key in vm.stars) "取消星标" else "添加星标")
+                Text(if (mail.key in vm.stars) appText(R.string.mail_unstar) else appText(R.string.mail_star))
             }
             Box(Modifier.weight(1f, fill = false)) {
                 LazyColumn(
@@ -108,7 +108,7 @@ internal fun MailPeopleDialog(
                     item(key = "subject") {
                         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                             Text(
-                                "主题",
+                                appText(R.string.mail_subject),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -123,7 +123,7 @@ internal fun MailPeopleDialog(
                             }
                             if (mail.date > 0)
                                 Text(
-                                    SimpleDateFormat("yyyy年M月d日 HH:mm", Locale.getDefault())
+                                    SimpleDateFormat(appText(R.string.mail_details_date_format), Locale.getDefault())
                                         .format(Date(mail.date)),
                                     Modifier.padding(top = 8.dp),
                                     fontSize = 12.sp,
@@ -156,7 +156,7 @@ internal fun MailPeopleDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    "${people.size} 人",
+                                    appText(R.string.mail_people_count, people.size),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -246,14 +246,14 @@ private fun MailPersonActions(vm: MailViewModel, contact: MailContact) {
                 onClick = {
                     scope.launch {
                         clipboard.setClipEntry(
-                            ClipEntry(ClipData.newPlainText("邮箱", contact.email))
+                            ClipEntry(ClipData.newPlainText(appText(R.string.mail_mailbox), contact.email))
                         )
                         copied = true
                     }
                 }
             ) {
                 Text(
-                    if (copied) "已复制邮箱" else "复制邮箱",
+                    if (copied) appText(R.string.mail_address_copied) else appText(R.string.mail_copy_address),
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     fontSize = 12.sp,
                 )
@@ -266,12 +266,12 @@ private fun MailPersonActions(vm: MailViewModel, contact: MailContact) {
                     },
                     enabled = !vm.busy,
                 ) {
-                    Text(if (vm.busy) "保存中…" else "存入通讯录", fontSize = 12.sp)
+                    Text(if (vm.busy) appText(R.string.mail_saving_label) else appText(R.string.mail_save_contact_label), fontSize = 12.sp)
                 }
         }
         if (saved)
             Text(
-                "已在通讯录",
+                appText(R.string.mail_in_contacts),
                 Modifier.padding(start = 12.dp),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -300,13 +300,13 @@ internal fun RecipientEditor(
             "bcc" -> draft.bcc
             else -> draft.to
         }
-    val compact =
-        LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.3f
+    val compact = compactMailWindow()
+    val stackedLabels = narrowMailLabels()
     val label =
         when (field) {
-            "cc" -> "抄送"
-            "bcc" -> "密送"
-            else -> "收件人"
+            "cc" -> appText(R.string.mail_cc)
+            "bcc" -> appText(R.string.mail_bcc)
+            else -> appText(R.string.mail_to)
         }
     fun change(value: String) {
         val current = vm.draft?.takeIf { it.id == draft.id } ?: return
@@ -332,12 +332,12 @@ internal fun RecipientEditor(
         }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(composerLabelWidth()), fontSize = 15.sp)
+        Text(label, if (stackedLabels) Modifier.padding(end = 10.dp) else Modifier.width(composerLabelWidth()), fontSize = 15.sp)
         if (editing || !valid || people.isEmpty()) {
             OutlinedTextField(
                 value = raw,
                 onValueChange = ::change,
-                placeholder = { Text("输入邮箱地址", fontSize = 14.sp) },
+                placeholder = { Text(appText(R.string.mail_enter_email_address), fontSize = 14.sp) },
                 readOnly = !editable,
                 minLines = 1,
                 maxLines = 3,
@@ -382,13 +382,13 @@ internal fun RecipientEditor(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     val count =
-                        if (people.size > 2) "等 ${people.size} 人 ›" else "${people.size} 人 ›"
+                        if (people.size > 2) appText(R.string.mail_more_people_count, people.size) else appText(R.string.mail_recipient_count, people.size)
                     if (compact) {
                         Text(
                             people.take(1).joinToString { it.label },
                             fontSize = 15.sp,
                             lineHeight = 20.sp,
-                            maxLines = 1,
+                            maxLines = if (stackedLabels) 3 else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
@@ -403,7 +403,7 @@ internal fun RecipientEditor(
                     } else
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                people.take(2).joinToString("、") { it.label },
+                                people.take(2).joinToString(appText(R.string.mail_recipient_separator)) { it.label },
                                 Modifier.weight(1f),
                                 fontSize = 15.sp,
                                 maxLines = 2,
@@ -423,7 +423,7 @@ internal fun RecipientEditor(
         IconButton(onClick = { picking = true }, enabled = editable) {
             ComposeIcon(
                 com.mailai.mobile.R.drawable.ic_compose_contacts,
-                if (field == "to") "通讯录" else "$label 通讯录",
+                if (field == "to") appText(R.string.mail_contacts) else appText(R.string.mail_field_contacts, label),
             )
         }
     }
@@ -435,7 +435,7 @@ internal fun RecipientEditor(
     if (details)
         AlertDialog(
             onDismissRequest = { details = false },
-            title = { Text("$label · ${people.size} 人") },
+            title = { Text(appText(R.string.mail_recipient_group, label, people.size)) },
             text = {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(people, key = { it.email.lowercase() }) { contact ->
@@ -457,13 +457,13 @@ internal fun RecipientEditor(
                                         )
                                     }
                                 ) {
-                                    Text("移除", fontSize = 12.sp)
+                                    Text(appText(R.string.mail_remove), fontSize = 12.sp)
                                 }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { details = false }) { Text("完成") } },
+            confirmButton = { TextButton(onClick = { details = false }) { Text(appText(R.string.mail_done_label)) } },
             dismissButton = {
                 if (editable)
                     TextButton(
@@ -473,7 +473,7 @@ internal fun RecipientEditor(
                             requestFocus = true
                         }
                     ) {
-                        Text("编辑地址")
+                        Text(appText(R.string.mail_edit_address))
                     }
             },
         )

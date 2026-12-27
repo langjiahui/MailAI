@@ -2,6 +2,7 @@ package com.mailai.mobile.update
 
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.core.content.edit
 import androidx.work.*
 import com.mailai.mobile.BuildConfig
 import com.mailai.mobile.MailApplication
@@ -9,6 +10,7 @@ import com.mailai.mobile.background.AppPreferences
 import com.mailai.mobile.background.MailNotifications
 import com.mailai.mobile.background.cancellableIo
 import com.mailai.mobile.mail.NetworkPolicy
+import com.mailai.mobile.mailText
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -76,7 +78,7 @@ data class UpdateState(
     val downloading: Boolean = false,
     val progress: Float = 0f,
     val ready: Boolean = false,
-    val message: String = "",
+    val notice: UpdateNotice? = null,
     val failed: Boolean = false,
     val checkedAt: Long = 0,
     val queued: Boolean = false,
@@ -84,7 +86,43 @@ data class UpdateState(
     val verifying: Boolean = false,
     val automatic: Boolean = false,
     val failureStage: UpdateFailureStage? = null,
-)
+) {
+    val message: String
+        get() = when {
+            notice == UpdateNotice.AVAILABLE && candidate != null -> "${notice.text} ${candidate.version}"
+            else -> notice?.text.orEmpty()
+        }
+}
+
+// The worker can outlive the Activity, including a language change. Localize on display.
+enum class UpdateNotice(private val zh: String, private val en: String) {
+    CHECKING("正在检查更新…", "Checking for updates…"),
+    CHECK_CANCELLED("检查已取消", "Update check cancelled"),
+    WAITING_WIFI("连接 Wi-Fi 后自动下载", "Download will start on Wi-Fi."),
+    WAITING_NETWORK("等待网络，连接后开始下载", "Download will start when connected."),
+    DOWNLOAD_CANCELLED("下载已取消，可稍后重试", "Download cancelled. You can try again later."),
+    UP_TO_DATE("已是最新版本", "Up to date"),
+    AVAILABLE("发现新版本", "New version available"),
+    DOWNLOADING("正在下载更新…", "Downloading update…"),
+    VERIFYING("正在验证安装包…", "Verifying package…"),
+    READY("更新已准备好，点击安装", "Update ready. Tap to install."),
+    WILL_RESUME("网络恢复后将重新下载", "Download will restart when connected."),
+    TIMEOUT("连接超时，请换个网络后重试", "Connection timed out. Try another network."),
+    UNREACHABLE("无法连接更新服务，请检查网络后重试", "Cannot reach the update service. Check your connection and try again."),
+    TLS("无法建立安全连接，请换个网络后重试", "Cannot establish a secure connection. Try another network."),
+    RATE_LIMITED("更新服务暂时限制访问，请稍后重试", "Too many requests. Try again later."),
+    UNAVAILABLE("更新服务暂时不可用，请稍后重试", "Update service is temporarily unavailable. Try again later."),
+    NO_SPACE("手机空间不足，请释放空间后重试", "Free up some storage and try again."),
+    REJECTED("安装包未通过验证，已阻止安装，请重新下载", "Installation blocked. Verification failed. Download the update again."),
+    INVALID_INFO("更新信息暂时无法确认，请稍后重试", "Cannot verify update information. Try again later."),
+    OFFLINE("网络连接中断，请检查网络后重试", "Connection lost. Check your network and try again."),
+    SIZE_MISMATCH("下载文件大小不符，请重新下载", "File size does not match. Download the update again."),
+    INCOMPLETE_DOWNLOAD("下载未完成，请重新下载", "Download incomplete. Try again."),
+    INCOMPLETE_PACKAGE("安装包不完整，请重新下载", "Incomplete package. Download the update again."),
+    CHECKSUM_MISMATCH("安装包校验失败，已阻止安装，请重新下载", "Installation blocked. Package checksum failed. Download the update again.");
+
+    val text: String get() = mailText(zh, en)
+}
 
 enum class UpdateFailureStage {
     CHECK,
@@ -94,21 +132,21 @@ enum class UpdateFailureStage {
 
 internal class UpdateHttpException(val status: Int) : IOException("HTTP $status")
 
-internal class UpdateValidationException(val explanation: String) : IOException(explanation)
+internal class UpdateValidationException(val explanation: UpdateNotice) : IOException(explanation.text)
 
-internal fun updateFailureMessage(error: Exception, stage: UpdateFailureStage): String =
+internal fun updateFailureNotice(error: Exception, stage: UpdateFailureStage): UpdateNotice =
     when {
         error is UpdateValidationException -> error.explanation
-        error is SocketTimeoutException -> "连接超时，请换个网络后重试"
-        error is UnknownHostException -> "无法连接更新服务，请检查网络后重试"
-        error is SSLException -> "无法建立安全连接，请换个网络后重试"
-        error is UpdateHttpException && error.status in listOf(403, 429) -> "更新服务暂时限制访问，请稍后重试"
-        error is UpdateHttpException -> "更新服务暂时不可用，请稍后重试"
+        error is SocketTimeoutException -> UpdateNotice.TIMEOUT
+        error is UnknownHostException -> UpdateNotice.UNREACHABLE
+        error is SSLException -> UpdateNotice.TLS
+        error is UpdateHttpException && error.status in listOf(403, 429) -> UpdateNotice.RATE_LIMITED
+        error is UpdateHttpException -> UpdateNotice.UNAVAILABLE
         error.message.orEmpty().contains("ENOSPC") ||
-            error.message.orEmpty().contains("No space left") -> "手机空间不足，请释放空间后重试"
-        stage == UpdateFailureStage.VERIFY -> "安装包未通过验证，已阻止安装，请重新下载"
-        stage == UpdateFailureStage.CHECK && error !is IOException -> "更新信息暂时无法确认，请稍后重试"
-        else -> "网络连接中断，请检查网络后重试"
+            error.message.orEmpty().contains("No space left") -> UpdateNotice.NO_SPACE
+        stage == UpdateFailureStage.VERIFY -> UpdateNotice.REJECTED
+        stage == UpdateFailureStage.CHECK && error !is IOException -> UpdateNotice.INVALID_INFO
+        else -> UpdateNotice.OFFLINE
     }
 
 /** URL allowlist is applied on every redirect; DNS answers are validated and used by OkHttp. */
@@ -134,7 +172,7 @@ internal object UpdatePolicy {
                     "file-cdn.gitcode.com",
                 )
         ) {
-            "更新地址不受信任"
+            mailText("更新地址不受信任", "Untrusted update URL")
         }
         when (u.host) {
             "api.github.com" -> require(u.path.startsWith("/repos/langjiahui/MailAI/releases"))
@@ -151,7 +189,7 @@ internal object UpdatePolicy {
         require(
             j.getInt("schema") == 1 && j.getString("applicationId") == BuildConfig.APPLICATION_ID
         ) {
-            "更新包不适用于当前应用"
+            mailText("更新包不适用于当前应用", "This update is for a different app.")
         }
         val candidate = UpdateCandidate.from(j)
         require(
@@ -175,7 +213,7 @@ internal object UpdatePolicy {
                 }
             }
         ) {
-            "安装包与发布清单不一致"
+            mailText("安装包与发布清单不一致", "The package does not match the release manifest.")
         }
         return candidate
     }
@@ -209,7 +247,7 @@ internal class UpdateHttp(clientOverride: OkHttpClient? = null) {
     }
 
     fun check() {
-        if (isCancelled) throw CancellationException("更新已取消")
+        if (isCancelled) throw CancellationException(mailText("更新已取消", "Update cancelled"))
     }
 
     fun response(url: String): Response {
@@ -241,7 +279,7 @@ internal class UpdateHttp(clientOverride: OkHttpClient? = null) {
                 return response
             }
         }
-        throw IOException("更新跳转次数过多")
+        throw IOException(mailText("更新跳转次数过多", "Too many redirects while checking for updates."))
     }
 
     fun json(url: String): String =
@@ -294,7 +332,7 @@ class AppUpdates(private val context: Context) {
     val state = mutable.asStateFlow()
 
     init {
-        if (initial == null) prefs.edit().remove("downloadRequest").commit()
+        if (initial == null) prefs.edit(commit = true) { remove("downloadRequest") }
     }
 
     private fun current(key: String, id: String) =
@@ -302,12 +340,12 @@ class AppUpdates(private val context: Context) {
 
     private fun begin(key: String): String =
         synchronized(requestLock) {
-            UUID.randomUUID().toString().also { prefs.edit().putString(key, it).commit() }
+            UUID.randomUUID().toString().also { prefs.edit(commit = true) { putString(key, it) } }
         }
 
     private fun finish(key: String, id: String) =
         synchronized(requestLock) {
-            if (prefs.getString(key, null) == id) prefs.edit().remove(key).commit()
+            if (prefs.getString(key, null) == id) prefs.edit(commit = true) { remove(key) }
         }
 
     private fun publish(key: String, id: String, change: (UpdateState) -> UpdateState) =
@@ -315,7 +353,7 @@ class AppUpdates(private val context: Context) {
 
     private fun ensureCurrent(key: String, id: String, http: UpdateHttp) {
         http.check()
-        if (!current(key, id)) throw CancellationException("更新操作已取消")
+        if (!current(key, id)) throw CancellationException(mailText("更新操作已取消", "Update cancelled"))
     }
 
     fun apk(c: UpdateCandidate) = File(directory, "mailai-${c.code}.apk")
@@ -324,7 +362,7 @@ class AppUpdates(private val context: Context) {
         if (state.value.checking || state.value.downloading || state.value.queued) return
         val id = begin("checkRequest")
         mutable.update {
-            it.copy(message = "正在检查更新…", failed = false, failureStage = null, checking = true)
+            it.copy(notice = UpdateNotice.CHECKING, failed = false, failureStage = null, checking = true)
         }
         WorkManager.getInstance(context)
             .enqueueUniqueWork(
@@ -337,11 +375,11 @@ class AppUpdates(private val context: Context) {
     }
 
     fun cancelCheck() {
-        synchronized(requestLock) { prefs.edit().remove("checkRequest").commit() }
+        synchronized(requestLock) { prefs.edit(commit = true) { remove("checkRequest") } }
         checkHttp?.cancel()
         WorkManager.getInstance(context).cancelUniqueWork("update-check-now")
         mutable.update {
-            it.copy(checking = false, failed = false, failureStage = null, message = "检查已取消")
+            it.copy(checking = false, failed = false, failureStage = null, notice = UpdateNotice.CHECK_CANCELLED)
         }
     }
 
@@ -355,14 +393,14 @@ class AppUpdates(private val context: Context) {
         )
             return
         val id = begin("downloadRequest")
-        prefs.edit().putBoolean("wifiOnly", automatic).commit()
+        prefs.edit(commit = true) { putBoolean("wifiOnly", automatic) }
         mutable.update {
             it.copy(
                 queued = true,
                 waitingForWifi = automatic,
                 automatic = automatic,
                 ready = false,
-                message = if (automatic) "连接 Wi-Fi 后自动下载" else "等待网络，连接后开始下载",
+                notice = if (automatic) UpdateNotice.WAITING_WIFI else UpdateNotice.WAITING_NETWORK,
                 failed = false,
                 failureStage = null,
                 verifying = false,
@@ -388,7 +426,7 @@ class AppUpdates(private val context: Context) {
     }
 
     fun cancelDownload() {
-        synchronized(requestLock) { prefs.edit().remove("downloadRequest").commit() }
+        synchronized(requestLock) { prefs.edit(commit = true) { remove("downloadRequest") } }
         downloadHttp?.cancel()
         val manager = WorkManager.getInstance(context)
         manager.cancelUniqueWork("update-download")
@@ -401,7 +439,7 @@ class AppUpdates(private val context: Context) {
                 verifying = false,
                 failed = false,
                 failureStage = null,
-                message = "下载已取消，可稍后重试",
+                notice = UpdateNotice.DOWNLOAD_CANCELLED,
             )
         }
     }
@@ -421,7 +459,7 @@ class AppUpdates(private val context: Context) {
             if (!current("checkRequest", id)) return@withLock true
             checkHttp = http
             publish("checkRequest", id) {
-                it.copy(checking = true, message = "正在检查更新…", failed = false, failureStage = null)
+                it.copy(checking = true, notice = UpdateNotice.CHECKING, failed = false, failureStage = null)
             }
             try {
                 var domestic: UpdateCandidate? = null
@@ -492,19 +530,18 @@ class AppUpdates(private val context: Context) {
                 val previous = state.value
                 synchronized(requestLock) {
                     ensureCurrent("checkRequest", id, http)
-                    prefs
-                        .edit()
-                        .putLong("checkedAt", now)
-                        .putString("candidate", best?.json()?.toString())
-                        .putBoolean("preferDomestic", domestic != null)
-                        .commit()
+                    prefs.edit(commit = true) {
+                        putLong("checkedAt", now)
+                        putString("candidate", best?.json()?.toString())
+                        putBoolean("preferDomestic", domestic != null)
+                    }
                     mutable.update {
                         it.copy(
                             candidate = best,
                             checking = false,
                             checkedAt = now,
                             ready = best?.let { c -> apk(c).isFile } == true,
-                            message = if (best == null) "已是最新版本" else "发现新版本 ${best!!.version}",
+                            notice = if (best == null) UpdateNotice.UP_TO_DATE else UpdateNotice.AVAILABLE,
                             failed = false,
                             failureStage = null,
                         )
@@ -519,14 +556,14 @@ class AppUpdates(private val context: Context) {
                     e is CancellationException || http.isCancelled || !current("checkRequest", id)
                 ) {
                     publish("checkRequest", id) {
-                        it.copy(checking = false, failed = false, message = "检查已取消")
+                        it.copy(checking = false, failed = false, notice = UpdateNotice.CHECK_CANCELLED)
                     }
-                    throw CancellationException("检查已取消")
+                    throw CancellationException(UpdateNotice.CHECK_CANCELLED.text)
                 }
                 publish("checkRequest", id) {
                     it.copy(
                         checking = false,
-                        message = updateFailureMessage(e, UpdateFailureStage.CHECK),
+                        notice = updateFailureNotice(e, UpdateFailureStage.CHECK),
                         failed = true,
                         failureStage = UpdateFailureStage.CHECK,
                     )
@@ -557,7 +594,7 @@ class AppUpdates(private val context: Context) {
                     progress = 0f,
                     failed = false,
                     failureStage = null,
-                    message = "正在下载更新…",
+                    notice = UpdateNotice.DOWNLOADING,
                 )
             }
             try {
@@ -576,7 +613,7 @@ class AppUpdates(private val context: Context) {
                             http.response(downloadUrl).use { response ->
                                 val body = requireNotNull(response.body)
                                 if (body.contentLength() != -1L && body.contentLength() != c.size)
-                                    throw UpdateValidationException("下载文件大小不符，请重新下载")
+                                    throw UpdateValidationException(UpdateNotice.SIZE_MISMATCH)
                                 body.byteStream().use { input ->
                                     pending.outputStream().use { output ->
                                         val buffer = ByteArray(32768)
@@ -588,7 +625,7 @@ class AppUpdates(private val context: Context) {
                                             if (n < 0) break
                                             count += n
                                             if (count > c.size || count > MAX_APK)
-                                                throw UpdateValidationException("下载文件大小不符，请重新下载")
+                                                throw UpdateValidationException(UpdateNotice.SIZE_MISMATCH)
                                             output.write(buffer, 0, n)
                                             val now = System.nanoTime()
                                             if (now - last > 150_000_000) {
@@ -599,7 +636,7 @@ class AppUpdates(private val context: Context) {
                                             }
                                         }
                                         if (count != c.size)
-                                            throw UpdateValidationException("下载未完成，请重新下载")
+                                            throw UpdateValidationException(UpdateNotice.INCOMPLETE_DOWNLOAD)
                                         output.fd.sync()
                                     }
                                 }
@@ -616,7 +653,7 @@ class AppUpdates(private val context: Context) {
                     ensureCurrent("downloadRequest", id, http)
                     stage = UpdateFailureStage.VERIFY
                     publish("downloadRequest", id) {
-                        it.copy(message = "正在验证安装包…", progress = 1f, verifying = true)
+                        it.copy(notice = UpdateNotice.VERIFYING, progress = 1f, verifying = true)
                     }
                     verifyFile(pending, c)
                     ensureCurrent("downloadRequest", id, http)
@@ -630,7 +667,7 @@ class AppUpdates(private val context: Context) {
                         verifying = false,
                         ready = true,
                         progress = 1f,
-                        message = "更新已准备好，点击安装",
+                        notice = UpdateNotice.READY,
                         failed = false,
                         failureStage = null,
                     )
@@ -657,10 +694,10 @@ class AppUpdates(private val context: Context) {
                             waitingForWifi = resumeQueuedWork && it.automatic,
                             verifying = false,
                             failed = false,
-                            message = if (resumeQueuedWork) "网络恢复后将重新下载" else "下载已取消，可稍后重试",
+                            notice = if (resumeQueuedWork) UpdateNotice.WILL_RESUME else UpdateNotice.DOWNLOAD_CANCELLED,
                         )
                     }
-                    throw CancellationException("下载已暂停或取消")
+                    throw CancellationException(mailText("下载已暂停或取消", "Download paused or cancelled"))
                 }
                 publish("downloadRequest", id) {
                     it.copy(
@@ -668,7 +705,7 @@ class AppUpdates(private val context: Context) {
                         queued = false,
                         verifying = false,
                         ready = false,
-                        message = updateFailureMessage(e, stage),
+                        notice = updateFailureNotice(e, stage),
                         failed = true,
                         failureStage = stage,
                     )
@@ -684,7 +721,7 @@ class AppUpdates(private val context: Context) {
 
     suspend fun verifiedApk(): File =
         withContext(Dispatchers.IO) {
-            val c = requireNotNull(state.value.candidate) { "请先检查更新" }
+            val c = requireNotNull(state.value.candidate) { mailText("请先检查更新", "Check for updates first.") }
             try {
                 verify(c)
                 apk(c)
@@ -695,7 +732,7 @@ class AppUpdates(private val context: Context) {
                         ready = false,
                         failed = true,
                         failureStage = UpdateFailureStage.VERIFY,
-                        message = updateFailureMessage(e, UpdateFailureStage.VERIFY),
+                        notice = updateFailureNotice(e, UpdateFailureStage.VERIFY),
                     )
                 }
                 throw e
@@ -708,7 +745,7 @@ class AppUpdates(private val context: Context) {
         c.mirrorUrl.isNotBlank() && prefs.getBoolean("preferDomestic", false)
 
     private fun verifyFile(file: File, c: UpdateCandidate) {
-        if (file.length() != c.size) throw UpdateValidationException("安装包不完整，请重新下载")
+        if (file.length() != c.size) throw UpdateValidationException(UpdateNotice.INCOMPLETE_PACKAGE)
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(32768)
@@ -719,7 +756,7 @@ class AppUpdates(private val context: Context) {
             }
         }
         if (digest.digest().joinToString("") { "%02x".format(it) } != c.sha256)
-            throw UpdateValidationException("安装包校验失败，已阻止安装，请重新下载")
+            throw UpdateValidationException(UpdateNotice.CHECKSUM_MISMATCH)
         @Suppress("DEPRECATION")
         val archive =
             requireNotNull(
@@ -740,7 +777,7 @@ class AppUpdates(private val context: Context) {
                 c.code > current.longVersionCode &&
                 archive.versionName == c.version
         ) {
-            "安装包版本不匹配"
+            mailText("安装包版本不匹配", "The package version does not match.")
         }
         val a =
             requireNotNull(archive.signingInfo)
@@ -752,7 +789,7 @@ class AppUpdates(private val context: Context) {
                 .apkContentsSigners
                 .map { it.toCharsString() }
                 .toSet()
-        require(a.isNotEmpty() && a == b) { "安装包签名不匹配" }
+        require(a.isNotEmpty() && a == b) { mailText("安装包签名不匹配", "The package signature does not match.") }
     }
 }
 

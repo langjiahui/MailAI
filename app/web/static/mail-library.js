@@ -74,6 +74,7 @@ function openBackupRestore(filename) {
   dialog.dataset.filename = filename;
   dialog.dataset.accountId = activeMailAccount()?.id || '';
   document.getElementById('restore-filename').textContent = filename;
+  document.getElementById('restore-partial-notice').hidden = !filename.endsWith('-partial.zip');
   document.getElementById('restore-error').textContent = '';
   document.getElementById('restore-mode').value = 'range';
   document.getElementById('restore-dates').disabled = false;
@@ -81,7 +82,7 @@ function openBackupRestore(filename) {
   document.getElementById('restore-end').value = '';
   dialog.showModal();
 }
-document.body.insertAdjacentHTML('beforeend', `<dialog id="backup-restore-dialog" class="library-dialog"><form id="backup-restore-form"><header class="dialog-dismiss-heading"><h2><span data-i18n="ui.9efbae489bd2">恢复邮件备份</span></h2><button type="button" data-library-close="backup-restore-dialog" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p id="restore-filename" class="library-filename"></p><label><span data-i18n="ui.08a4fbe4d6ae">恢复方式</span><select id="restore-mode" autofocus><option value="range" data-i18n="ui.0a1c05c630d5">按时间范围恢复邮件</option><option value="full" data-i18n="ui.1339bc94e01f">完整恢复所有备份数据</option></select></label><fieldset id="restore-dates"><legend><span data-i18n="ui.3bdda5f3718c">按邮件日期（包含开始和结束当天）</span></legend><label><span data-i18n="ui.760506491eef">开始日期</span><input type="date" id="restore-start" required></label><label><span data-i18n="ui.895cd52fbbb6">结束日期</span><input type="date" id="restore-end" required></label></fieldset><p><span data-i18n="ui.592c17cedc4e">按范围恢复会合并所选邮件及原文附件，保留范围外邮件、通讯录和设置。完整恢复会替换当前数据。恢复前均会自动创建安全备份。</span></p><p id="restore-error" role="alert"></p><footer><button type="button" data-library-close="backup-restore-dialog"><span data-i18n="ui.2cd0f3be8738">取消</span></button><button id="restore-submit" type="submit"><span data-i18n="ui.d558c25cd315">开始恢复</span></button></footer></form></dialog>`);
+document.body.insertAdjacentHTML('beforeend', `<dialog id="backup-restore-dialog" class="library-dialog"><form id="backup-restore-form"><header class="dialog-dismiss-heading"><h2><span data-i18n="ui.9efbae489bd2">恢复邮件备份</span></h2><button type="button" data-library-close="backup-restore-dialog" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p id="restore-partial-notice" data-i18n="backup.partialNotice" hidden>制作此副本时已有部分邮件缺少原文，这些邮件只能恢复缓存内容。</p><p id="restore-filename" class="library-filename"></p><label><span data-i18n="ui.08a4fbe4d6ae">恢复方式</span><select id="restore-mode" autofocus><option value="range" data-i18n="ui.0a1c05c630d5">按时间范围恢复邮件</option><option value="full" data-i18n="ui.1339bc94e01f">完整恢复所有备份数据</option></select></label><fieldset id="restore-dates"><legend><span data-i18n="ui.3bdda5f3718c">按邮件日期（包含开始和结束当天）</span></legend><label><span data-i18n="ui.760506491eef">开始日期</span><input type="date" id="restore-start" required></label><label><span data-i18n="ui.895cd52fbbb6">结束日期</span><input type="date" id="restore-end" required></label></fieldset><p><span data-i18n="ui.592c17cedc4e">按日期只添加缺少的邮件及原件，保留现有邮件和设置。完整恢复会替换当前数据。修改前自动保留安全副本。</span></p><p id="restore-error" role="alert"></p><footer><button type="button" data-library-close="backup-restore-dialog"><span data-i18n="ui.2cd0f3be8738">取消</span></button><button id="restore-submit" type="submit"><span data-i18n="ui.d558c25cd315">开始恢复</span></button></footer></form></dialog>`);
 document.getElementById('restore-mode').onchange = event => { document.getElementById('restore-dates').disabled = event.target.value === 'full'; };
 document.addEventListener('click', event => { const button = event.target.closest('[data-library-close]'); if (button) mailaiDismissDialog(document.getElementById(button.dataset.libraryClose)); });
 document.getElementById('backup-restore-form').onsubmit = async event => {
@@ -100,7 +101,8 @@ document.getElementById('backup-restore-form').onsubmit = async event => {
     const query = ranged ? '?' + new URLSearchParams({start_date:start,end_date:end}) : '';
     const result = await postWithAccountGuardRetry(`/api/system/backups/${encodeURIComponent(dialog.dataset.filename)}/restore${query}`, {accountId:dialog.dataset.accountId,method:'POST'});
     dialog.close();
-    toast(mailaiTemplate`${ranged ? mailaiTemplate`已恢复 ${result.restored_count} 封邮件` : mailaiText('完整恢复完成')}，已保留安全备份`, 'success');
+    if (result.mode === 'merge') toast(mailaiTemplate`已新增 ${result.emails} 封，跳过重复邮件 ${result.duplicates} 封`, 'success');
+    else toast(mailaiTemplate`${ranged ? mailaiTemplate`已恢复 ${result.restored_count} 封邮件` : mailaiText('完整恢复完成')}，已保留安全备份`, 'success');
     await loadData(); await loadBackups();
   } catch (error) { errorBox.textContent = mailaiSystemMessage(error.message); }
   finally { setLoading(button, false); dismissButtons.forEach(button => button.disabled = false); dialog.oncancel = null; }

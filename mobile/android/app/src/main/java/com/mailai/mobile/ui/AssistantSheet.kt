@@ -1,5 +1,6 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.appText
 import android.animation.ValueAnimator
 import android.os.PowerManager
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mailai.mobile.R
+import com.mailai.mobile.care.CareMode
 import com.mailai.mobile.assistant.*
 import kotlinx.coroutines.launch
 
@@ -40,7 +42,7 @@ internal fun XiaoyouButton(vm: MailViewModel) {
         enabled = !vm.busy,
         modifier = Modifier.size(48.dp).testTag("xiaoyou-open"),
     ) {
-        Image(painterResource(R.drawable.ic_xiaoyou), "小邮", Modifier.size(30.dp))
+        Image(painterResource(R.drawable.ic_xiaoyou), appText(R.string.mail_xiaoyou), Modifier.size(30.dp))
     }
 }
 
@@ -55,7 +57,7 @@ private fun XiaoyouFace(a: AssistantController) {
         animateFloatAsState(
             if (motion && a.generating) -4f else 0f,
             tween(if (motion) 160 else 0),
-            label = "小邮状态回应",
+            label = appText(R.string.mail_xiaoyou_status),
         )
     val art =
         when {
@@ -97,10 +99,10 @@ internal fun AssistantSheet(vm: MailViewModel) {
         a.start(task)
     }
     MailBottomSheet(
-        title = "小邮",
+        title = appText(R.string.mail_xiaoyou),
         onDismiss = { a.close() },
         sheetState = sheet,
-        closeLabel = "关闭",
+        closeLabel = appText(R.string.mail_close),
         closeEnabled = !a.loading && !a.applying && !closing,
         onClose = { leave { a.close() } },
         leading = { XiaoyouFace(a) },
@@ -116,24 +118,26 @@ internal fun AssistantSheet(vm: MailViewModel) {
                 run {
                     if (source.sourceId.isNotBlank()) {
                         Text(
-                            source.title.ifBlank { "无主题" },
+                            source.title.ifBlank { appText(R.string.mail_untitled) },
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            "${if (source.draft != null) { if (source.start != 0 || source.end != source.text.length) "选中文字" else "当前草稿" } else "这封邮件"} · ${source.accountLabel}",
+                            "${if (source.draft != null) { if (source.start != 0 || source.end != source.text.length) appText(R.string.mail_selected_text) else appText(R.string.mail_current_draft) } else appText(R.string.mail_this_message)} · ${source.accountLabel}",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    if (source.draft == null && !a.busy && vm.account != null && choose)
+                        CareActions(vm, source.sourceId.isNotBlank())
                     if (a.loading)
-                        Text("正在读取此设备的小邮配置…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(appText(R.string.mail_loading_xiaoyou_settings_from_this_device), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else if (!a.configured) {
-                        Text("看懂一封邮件，写好一份回复。", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(appText(R.string.mail_make_sense_of_a_message_and), fontSize = 17.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "接入你的模型服务后就能开始。只在你主动操作时处理当前文字。",
+                            appText(R.string.mail_connect_a_model_service_to_start),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -142,41 +146,41 @@ internal fun AssistantSheet(vm: MailViewModel) {
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
                         ) {
-                            Text("前往设置")
+                            Text(appText(R.string.mail_go_to_settings))
                         }
                     } else if (source.sourceId.isNotBlank() && choose) {
                         if (source.draft != null) {
                             AssistantAction(
-                                "润色文字",
-                                "保留原意，让表达更顺畅",
+                                appText(R.string.mail_polish_text),
+                                appText(R.string.mail_smooth_the_wording_while_keeping_your),
                                 source.selectedText.isNotBlank() && !a.busy,
                             ) {
                                 start(AssistantTask.POLISH)
                             }
                         } else {
                             AssistantAction(
-                                "提炼要点",
-                                "先把重点和要做的事理清",
+                                appText(R.string.mail_summarize),
+                                appText(R.string.mail_summarize_the_key_points_and_next),
                                 source.text.isNotBlank() && !a.busy,
                             ) {
                                 start(AssistantTask.SUMMARY)
                             }
                             AssistantAction(
-                                "起草回复",
-                                "先拟一份，你来决定怎么发",
+                                appText(R.string.mail_draft_reply),
+                                appText(R.string.mail_preview_a_draft_before_deciding_what),
                                 source.text.isNotBlank() && !a.busy,
                             ) {
                                 start(AssistantTask.REPLY)
                             }
                         }
-                        if (source.text.isBlank()) Text("正文还没读完，加载完成后再叫我。", fontSize = 14.sp)
+                        if (source.text.isBlank()) Text(appText(R.string.mail_please_wait_for_the_full_message), fontSize = 14.sp)
                         else if (!addInstruction && a.instruction.isBlank())
-                            TextButton(onClick = { addInstruction = true }) { Text("补充一句要求") }
+                            TextButton(onClick = { addInstruction = true }) { Text(appText(R.string.mail_additional_instructions)) }
                         else
                             TextField(
                                 value = a.instruction,
                                 onValueChange = a::changeInstruction,
-                                placeholder = { Text("例如：简短一些，语气自然") },
+                                placeholder = { Text(appText(R.string.mail_for_example_keep_it_brief_and)) },
                                 minLines = 1,
                                 maxLines = 3,
                                 modifier = Modifier.fillMaxWidth().testTag("xiaoyou-instruction"),
@@ -185,14 +189,14 @@ internal fun AssistantSheet(vm: MailViewModel) {
                                 colors = assistantFieldColors(),
                             )
                         Text(
-                            "仅使用当前文字，不包含附件和其他邮件",
+                            appText(R.string.mail_uses_only_this_text_excludes_attachments),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else if (source.sourceId.isBlank()) {
-                        Text("从一封邮件开始", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(appText(R.string.mail_start_with_a_message), fontSize = 17.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "打开邮件可以提炼和回复，写信时可以润色。",
+                            appText(R.string.mail_open_a_message_to_summarize_or),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -202,18 +206,16 @@ internal fun AssistantSheet(vm: MailViewModel) {
                                 vm.go("search")
                             }
                         ) {
-                            Text("去找邮件")
+                            Text(appText(R.string.mail_find_mail))
                         }
                     }
                     if (a.text.isNotBlank()) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)
-                        )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             when (a.task) {
-                                AssistantTask.SUMMARY -> "邮件要点"
-                                AssistantTask.REPLY -> "回复预览"
-                                else -> "润色预览"
+                                AssistantTask.SUMMARY -> appText(R.string.mail_key_points)
+                                AssistantTask.REPLY -> appText(R.string.mail_reply_preview)
+                                else -> appText(R.string.mail_edit_preview)
                             },
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -227,6 +229,8 @@ internal fun AssistantSheet(vm: MailViewModel) {
                             )
                         }
                     }
+                    if (a.complete && !a.busy && source.draft == null && a.task == AssistantTask.SUMMARY)
+                        CareActions(vm, true)
                     if (a.message.isNotBlank())
                         Text(
                             a.message,
@@ -236,7 +240,7 @@ internal fun AssistantSheet(vm: MailViewModel) {
                             fontSize = 13.sp,
                             modifier = Modifier.testTag("xiaoyou-status"),
                         )
-                    if (a.applying) Text("正在保存草稿…")
+                    if (a.applying) Text(appText(R.string.mail_saving_draft))
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
@@ -247,14 +251,14 @@ internal fun AssistantSheet(vm: MailViewModel) {
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp),
                     ) {
-                        Text(if (a.stopping) "正在停止…" else "停止生成")
+                        Text(if (a.stopping) appText(R.string.mail_stopping) else appText(R.string.mail_stop))
                     }
                 if (!a.complete && !a.busy && a.task != null)
                     TextButton(
                         onClick = { a.start(requireNotNull(a.task), true) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (a.failed) "重试" else "重新生成")
+                        Text(if (a.failed) appText(R.string.mail_retry) else appText(R.string.mail_regenerate))
                     }
                 if (a.complete && !a.busy) {
                     Button(
@@ -268,15 +272,15 @@ internal fun AssistantSheet(vm: MailViewModel) {
                     ) {
                         Text(
                             when (a.task) {
-                                AssistantTask.SUMMARY -> "起草回复"
-                                AssistantTask.REPLY -> "用这份回复"
-                                else -> "用这版文字"
+                                AssistantTask.SUMMARY -> appText(R.string.mail_draft_reply)
+                                AssistantTask.REPLY -> appText(R.string.mail_use_reply)
+                                else -> appText(R.string.mail_use_edit)
                             }
                         )
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         TextButton(onClick = { a.start(requireNotNull(a.task), true) }) {
-                            Text("重新生成")
+                            Text(appText(R.string.mail_regenerate))
                         }
                         TextButton(
                             onClick = {
@@ -284,7 +288,7 @@ internal fun AssistantSheet(vm: MailViewModel) {
                                 addInstruction = true
                             }
                         ) {
-                            Text("调整要求")
+                            Text(appText(R.string.mail_edit_instructions))
                         }
                     }
                 }
@@ -297,7 +301,7 @@ internal fun AssistantSheet(vm: MailViewModel) {
 internal fun AssistantSettingsScreen(vm: MailViewModel) {
     val a = vm.assistant
     Column(Modifier.fillMaxSize()) {
-        PageHeader("小邮与模型服务", vm::closeAssistantSettings)
+        PageHeader(appText(R.string.mail_xiaoyou_models), vm::closeAssistantSettings)
         Column(
             Modifier.weight(1f)
                 .verticalScroll(rememberScrollState())
@@ -376,7 +380,7 @@ private fun AssistantChoice(
             readOnly = true,
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor().testTag(tag),
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled).testTag(tag),
             enabled = enabled,
             shape = RoundedCornerShape(14.dp),
             colors = assistantFieldColors(),
@@ -443,14 +447,14 @@ private fun AssistantSettingsForm(a: AssistantController) {
         }
     }
     LaunchedEffect(a.loading) { if (!a.loading && !a.failed) key = "" }
-    Text("接入模型服务", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+    Text(appText(R.string.mail_connect_a_model), fontSize = 17.sp, fontWeight = FontWeight.Medium)
     Text(
-        "选好服务，填入 API Key 就能开始。模型已默认选好，也可以自行更换。",
+        appText(R.string.mail_choose_a_provider_and_enter_your),
         fontSize = 13.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     AssistantChoice(
-        "模型服务商",
+        appText(R.string.mail_provider),
         provider.name,
         AssistantProviders.all.map { it.id to it.name },
         "xiaoyou-provider",
@@ -469,10 +473,10 @@ private fun AssistantSettingsForm(a: AssistantController) {
     }
     if (provider.models.isNotEmpty()) {
         AssistantChoice(
-            "模型",
-            if (manualModel) "手动填写模型"
+            appText(R.string.mail_model),
+            if (manualModel) appText(R.string.mail_enter_model_manually)
             else provider.models.firstOrNull { it.id == model }?.name.orEmpty(),
-            provider.models.map { it.id to it.name } + ("manual" to "手动填写模型"),
+            provider.models.map { it.id to it.name } + ("manual" to appText(R.string.mail_enter_model_manually)),
             "xiaoyou-model-choice",
             !a.busy,
         ) { id ->
@@ -488,8 +492,8 @@ private fun AssistantSettingsForm(a: AssistantController) {
                 a.settingsEdited()
                 model = it.take(128)
             },
-            label = { Text("模型名称") },
-            placeholder = { Text("例如：Qwen2.5-72B 或 Kimi-K2.6") },
+            label = { Text(appText(R.string.mail_model_name)) },
+            placeholder = { Text(appText(R.string.mail_for_example_qwen2_5_72b_or)) },
             modifier = Modifier.fillMaxWidth().testTag("xiaoyou-model"),
             singleLine = true,
             enabled = !a.busy,
@@ -505,7 +509,7 @@ private fun AssistantSettingsForm(a: AssistantController) {
         label = {
             Text(
                 if (a.configured && endpoint.trimEnd('/') == a.endpoint.trimEnd('/'))
-                    "API Key（留空保留原值）"
+                    appText(R.string.mail_api_key_leave_blank_to_keep)
                 else "API Key"
             )
         },
@@ -519,13 +523,13 @@ private fun AssistantSettingsForm(a: AssistantController) {
     )
     if (providerId == "kimi_code")
         Text(
-            "这里使用 Kimi Code 编程订阅 Key，与 Kimi 开放平台 Key 不通用。",
+            appText(R.string.mail_use_a_kimi_code_subscription_key),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     if (provider.preset)
         TextButton(onClick = { advanced = !advanced }, enabled = !a.busy) {
-            Text(if (advanced) "收起高级设置" else "高级设置")
+            Text(if (advanced) appText(R.string.mail_hide_advanced_settings) else appText(R.string.mail_advanced_settings))
         }
     if (!provider.preset || advanced) {
         TextField(
@@ -534,9 +538,9 @@ private fun AssistantSettingsForm(a: AssistantController) {
                 a.settingsEdited()
                 endpoint = it.take(2048)
             },
-            label = { Text("API 地址") },
+            label = { Text(appText(R.string.mail_api_endpoint)) },
             placeholder = { Text("https://api.example.com/v1") },
-            supportingText = { Text("支持基础地址或完整 /chat/completions 地址；HTTP 须勾选企业内网服务") },
+            supportingText = { Text(appText(R.string.mail_enter_the_base_url_or_full)) },
             modifier = Modifier.fillMaxWidth().testTag("xiaoyou-endpoint"),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             enabled = !a.busy,
@@ -553,11 +557,11 @@ private fun AssistantSettingsForm(a: AssistantController) {
                 enabled = !a.busy,
                 modifier = Modifier.testTag("xiaoyou-private-network"),
             )
-            Text("这是我配置的企业内网模型服务", fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(appText(R.string.mail_this_is_my_enterprise_intranet_model), fontSize = 14.sp, modifier = Modifier.weight(1f))
         }
         if (privateNetwork)
             Text(
-                "使用可见 VPN 或公司 Wi-Fi。HTTPS 校验证书；HTTP 仅限内网，密钥与文字以明文传输，请确认公司网络可信。",
+                appText(R.string.mail_use_your_company_wi_fi_or),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -572,7 +576,7 @@ private fun AssistantSettingsForm(a: AssistantController) {
             enabled = !a.busy,
             modifier = Modifier.testTag("xiaoyou-consent"),
         )
-        Text("允许将当前操作所需文字发送至这个服务", fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(appText(R.string.mail_allow_sending_the_text_required_for), fontSize = 14.sp, modifier = Modifier.weight(1f))
     }
     if (a.message.isNotBlank())
         Text(
@@ -600,17 +604,17 @@ private fun AssistantSettingsForm(a: AssistantController) {
         modifier = Modifier.fillMaxWidth().testTag("xiaoyou-test-settings"),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Text(if (a.testing) "正在测试连接…" else "测试连接")
+        Text(if (a.testing) appText(R.string.mail_testing) else appText(R.string.mail_test_connection))
     }
     if (a.testing)
         TextButton(
             onClick = a::stop,
             modifier = Modifier.fillMaxWidth().testTag("xiaoyou-cancel-test"),
         ) {
-            Text("取消测试")
+            Text(appText(R.string.mail_cancel_test))
         }
     Text(
-        "测试仅发送一句测试文字，不包含邮件，可能产生少量服务费用。保存配置不会自动联网。",
+        appText(R.string.mail_the_test_sends_one_short_prompt),
         fontSize = 12.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -620,7 +624,7 @@ private fun AssistantSettingsForm(a: AssistantController) {
         modifier = Modifier.fillMaxWidth().testTag("xiaoyou-save-settings"),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Text(if (a.loading) "正在保存…" else "保存配置")
+        Text(if (a.loading) appText(R.string.mail_saving) else appText(R.string.mail_save_settings))
     }
     if (a.configured)
         TextButton(
@@ -628,13 +632,13 @@ private fun AssistantSettingsForm(a: AssistantController) {
             enabled = !a.busy,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("移除配置与候选结果", color = MaterialTheme.colorScheme.error)
+            Text(appText(R.string.mail_remove_settings_and_suggestions), color = MaterialTheme.colorScheme.error)
         }
     if (removing)
         AlertDialog(
             onDismissRequest = { removing = false },
-            title = { Text("移除此设备的小邮数据？") },
-            text = { Text("移除模型配置与候选结果，邮件和草稿仍保留。") },
+            title = { Text(appText(R.string.mail_remove_xiaoyou_data_from_this_device)) },
+            text = { Text(appText(R.string.mail_this_removes_model_settings_and_suggestions)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -642,9 +646,9 @@ private fun AssistantSettingsForm(a: AssistantController) {
                         a.clearSettings()
                     }
                 ) {
-                    Text("移除")
+                    Text(appText(R.string.mail_remove))
                 }
             },
-            dismissButton = { TextButton(onClick = { removing = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { removing = false }) { Text(appText(R.string.mail_cancel)) } },
         )
 }

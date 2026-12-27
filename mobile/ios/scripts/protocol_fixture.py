@@ -118,6 +118,9 @@ async def smtp(reader, writer):
                     await write(writer, '334 \r\n'); await reader.readline()
                 await write(writer, '235 2.7.0 authenticated\r\n')
             elif upper.startswith('RCPT TO:'):
+                if 'REJECTED@EXAMPLE.COM' in upper:
+                    await write(writer, '550 5.1.1 rejected synthetic recipient\r\n')
+                    continue
                 uncertain = uncertain or 'UNCERTAIN@EXAMPLE.COM' in upper
                 await write(writer, '250 2.1.5 accepted\r\n')
             elif upper == 'DATA':

@@ -15,11 +15,13 @@ private actor MockMailService: MailService {
     enum Outcome { case accepted, rejected, unknown, network }
     var outcome: Outcome = .accepted
     var submissions = 0
+    private var inbox: [MailSummary] = []
+    func arrive(_ row: MailSummary) { inbox.append(row) }
     func setOutcome(_ value: Outcome) { outcome = value }
     func count() -> Int { submissions }
     func validate(_ credential: AccountCredential) async throws {}
     func folders(_ credential: AccountCredential) async throws -> [MailFolder] { [.init(name: "INBOX")] }
-    func summaries(_ credential: AccountCredential, folder: String, limit: Int) async throws -> [MailSummary] { [] }
+    func summaries(_ credential: AccountCredential, folder: String, limit: Int) async throws -> [MailSummary] { inbox }
     func read(_ credential: AccountCredential, summary: MailSummary) async throws -> ReadResult {
         ReadResult(body: .init(text: "合成正文", html: nil), markedRead: true)
     }
@@ -160,5 +162,72 @@ private actor MockMailService: MailService {
         try FileManager.default.removeItem(at: directory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try store.saveDraft(); XCTAssertFalse(store.draftSaveFailed)
+    }
+}
+
+extension MailCoreTests {
+    func testReminderDedupAndStaleWriteNeverRecreateDeletedMailbox() async throws {
+        let (store, _, _, files) = try await setup()
+        let owner = try XCTUnwrap(store.selectedID)
+        let source = MailSummary(uid: 1, validity: 42, folder: "INBOX", subject: "交付", sender: "lin@example.test", replyAddress: "lin@example.test", date: Date(), unread: true)
+        let reminder = MailWorkItem(account: owner, title: "提醒", due: Date(), source: source)
+        try store.saveWork(reminder)
+        let duplicate = MailWorkItem(account: owner, title: "同一封", due: Date(), source: source)
+        XCTAssertEqual(try store.saveWork(duplicate), reminder)
+        var changed = reminder; changed.finished = true
+        try store.saveWork(changed, replacing: reminder)
+        XCTAssertThrowsError(try store.saveWork(reminder, replacing: reminder))
+        XCTAssertThrowsError(try store.removeWork(reminder))
+        XCTAssertEqual(try store.workItems(account: owner), [changed])
+        let row = LocatedMessage(accountID: owner, summary: source)
+        XCTAssertNil(try store.cachedSource(row))
+        try files.write(MailBody(text: "已缓存", html: nil), account: owner, key: "body:" + source.id)
+        XCTAssertEqual(try store.cachedSource(row)?.text, "已缓存")
+        XCTAssertTrue(source.unread)
+        try store.removeAccount(owner)
+        XCTAssertThrowsError(try store.saveWork(reminder))
+        XCTAssertThrowsError(try store.cachedSource(row))
+        XCTAssertNil(try files.read([MailWorkItem].self, account: owner, key: "work-items-v1"))
+    }
+}
+
+extension MailCoreTests {
+    func testFollowUpChecksSurviveRelaunchAndRejectStaleRecipientsBeforeSMTP() async throws {
+        let (store, vault, service, files) = try await setup()
+        let owner = try XCTUnwrap(store.selectedID)
+        let person = "recipient@example.com"
+        let task = MailWorkItem(account: owner, title: "交货", due: nil, kind: .followUp, people: [person], messageID: "<origin>")
+        try store.saveWork(task)
+        store.updateDraft { $0.followUp = FollowUpCheck(item: task, person: person); $0.cc = "other@example.com" }
+        try store.saveDraft()
+        let restored = MailStore(vault: vault, files: files, service: service)
+        XCTAssertEqual(restored.draft.followUp, store.draft.followUp)
+        do { try await restored.send(); XCTFail("收件人已变化") } catch { }
+        restored.updateDraft { $0.cc = "" }
+        try restored.removeWork(task)
+        do { try await restored.send(); XCTFail("已删除跟进") } catch { }
+        let count = await service.count()
+        XCTAssertEqual(count, 0)
+        XCTAssertEqual(restored.draft.state, .editing)
+    }
+}
+
+extension MailCoreTests {
+    func testLateReplyBetweenDraftAndConfirmationPreventsDelivery() async throws {
+        let (store, _, service, _) = try await setup()
+        let owner = try XCTUnwrap(store.selectedID), person = "recipient@example.com"
+        let task = MailWorkItem(account: owner, title: "交货", due: nil, kind: .followUp, people: [person], messageID: "<order>")
+        try store.saveWork(task)
+        store.updateDraft { $0.followUp = FollowUpCheck(item: task, person: person) }
+        var answer = MailSummary(uid: 3, validity: 1, folder: "INBOX", subject: "Re: 交货", sender: person, replyAddress: person,
+                                 date: Date().addingTimeInterval(1), unread: true)
+        answer.parentMessageID = "<order>"
+        await service.arrive(answer)
+        do { try await store.send(); XCTFail("对方已回复，不能再投递催办") }
+        catch { XCTAssertTrue(error.localizedDescription.contains("新回复")) }
+        let count = await service.count()
+        XCTAssertEqual(count, 0)
+        XCTAssertEqual(store.draft.state, .editing)
+        XCTAssertEqual(store.messages.first?.unread, true)
     }
 }

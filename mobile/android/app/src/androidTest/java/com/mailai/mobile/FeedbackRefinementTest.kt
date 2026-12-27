@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class FeedbackRefinementTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val returningMailbox = ReturningMailboxRule()
     private val instrumentation
         get() = InstrumentationRegistry.getInstrumentation()
 

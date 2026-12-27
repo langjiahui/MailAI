@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mailai.mobile.BuildConfig
 import com.mailai.mobile.MailApplication
+import com.mailai.mobile.R
 import com.mailai.mobile.background.*
 import com.mailai.mobile.data.ReadingPreferences
 import java.io.File
@@ -59,11 +60,13 @@ internal fun PreferencesScreen(vm: MailViewModel) {
         }
     var cacheRevision by remember { mutableIntStateOf(0) }
     var clearing by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
     val cacheSize by
         produceState(0L, cacheRevision) {
             value =
                 withContext(Dispatchers.IO) {
-                    File(context.cacheDir, "mail-images").listFiles().orEmpty().sumOf {
+                    File(context.cacheDir, "mail-images").walkTopDown().sumOf {
                         if (it.isFile) it.length() else 0
                     }
                 }
@@ -94,7 +97,7 @@ internal fun PreferencesScreen(vm: MailViewModel) {
     val interval = remember(revision) { prefs.interval }
     val previews = remember(revision) { prefs.previews }
     Column(Modifier.fillMaxSize()) {
-        PageHeader("账号与设置", { vm.go(if (vm.accounts.isEmpty()) "add" else "boxes") })
+        PageHeader(context.getString(R.string.settings_title), { vm.go(if (vm.accounts.isEmpty()) "add" else "boxes") })
         Column(
             Modifier.weight(1f)
                 .verticalScroll(rememberScrollState())
@@ -112,26 +115,26 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                         Column(Modifier.weight(1f)) {
                             Text(account.email, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text(
-                                account.name.ifBlank { "当前邮箱" },
+                                account.name.ifBlank { context.getString(R.string.settings_current) },
                                 Modifier.padding(top = 4.dp),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         IconButton(onClick = { vm.editAccount(account) }, enabled = !vm.busy) {
-                            MailIcon(MailGlyph.Chevron, "登录设置", Modifier.size(18.dp))
+                            MailIcon(MailGlyph.Chevron, context.getString(R.string.settings_login), Modifier.size(18.dp))
                         }
                     }
                 }
             }
-            SectionCaption("小邮")
-            MailCard { MenuRow("小邮与模型服务", "按需提炼、回复与润色；无后台自动分析") { vm.openAssistantSettings() } }
-            SectionCaption("邮件设置")
+            SectionCaption(context.getString(R.string.settings_ai))
+            MailCard { MenuRow(context.getString(R.string.settings_ai_settings), context.getString(R.string.settings_ai_detail)) { vm.openAssistantSettings() } }
+            SectionCaption(context.getString(R.string.settings_mail))
             MailCard {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     SettingToggle(
-                        "新邮件通知",
-                        if (notificationEnabled) "后台定期收信并提醒" else "系统通知未开启，点击下方设置",
+                        context.getString(R.string.settings_notify),
+                        if (notificationEnabled) context.getString(R.string.settings_notify_on) else context.getString(R.string.settings_notify_off),
                         background,
                         MailGlyph.Bell,
                     ) {
@@ -145,84 +148,85 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                 }
                 SettingsDivider()
                 MenuRow(
-                    "邮件同步频率",
-                    "系统省电时可能延后",
-                    if (interval == 60) "1 小时" else "$interval 分钟",
+                    context.getString(R.string.settings_frequency),
+                    context.getString(R.string.settings_frequency_detail),
+                    if (interval == 60) context.getString(R.string.settings_hour) else context.getString(R.string.settings_minutes, interval),
                     icon = MailGlyph.Refresh,
                 ) {
                     option = "interval"
                 }
                 SettingsDivider()
                 MenuRow(
-                    "默认签名",
-                    "仅用于此邮箱的新建、回复与转发",
-                    if (reading.signature(vm.account?.id.orEmpty()).isBlank()) "未设置" else "已设置",
+                    context.getString(R.string.settings_signature),
+                    context.getString(R.string.settings_signature_detail),
+                    if (reading.signature(vm.account?.id.orEmpty()).isBlank()) context.getString(R.string.settings_empty) else context.getString(R.string.settings_configured),
                     enabled = vm.account != null,
                     icon = MailGlyph.Pen,
                 ) {
                     signature = reading.signature(vm.account?.id.orEmpty())
+                    saveFailed = false
                     option = "signature"
                 }
                 SettingsDivider()
-                MenuRow("正文字号", "邮件原排版按比例缩放", "${reading.bodySize}", icon = MailGlyph.Font) {
+                MenuRow(context.getString(R.string.settings_body_size), context.getString(R.string.settings_body_size_detail), "${reading.bodySize}", icon = MailGlyph.Font) {
                     option = "font"
                 }
                 SettingsDivider()
                 Box(Modifier.padding(horizontal = 16.dp)) {
-                    SettingToggle("保留邮件原始配色", "关闭时，正文中性色跟随深浅外观；图片与强调色保留", originalColors) {
+                    SettingToggle(context.getString(R.string.settings_colors), context.getString(R.string.settings_colors_detail), originalColors) {
                         originalColors = it
                         reading.originalColors = it
                     }
                 }
                 SettingsDivider()
-                MenuRow("通知与后台运行", "声音、预览、省电设置与最近收信", icon = MailGlyph.Bell) {
+                MenuRow(context.getString(R.string.settings_background), context.getString(R.string.settings_background_detail), icon = MailGlyph.Bell) {
                     showNotifications = true
                 }
             }
-            SectionCaption("通用")
+            SectionCaption(context.getString(R.string.settings_general))
             MailCard {
                 MenuRow(
-                    "外观",
+                    context.getString(R.string.settings_appearance),
                     count =
                         when (reading.theme) {
-                            "dark" -> "深色"
-                            "light" -> "浅色"
-                            else -> "跟随系统"
+                            "dark" -> context.getString(R.string.settings_dark)
+                            "light" -> context.getString(R.string.settings_light)
+                            else -> context.getString(R.string.settings_auto)
                         },
                     icon = MailGlyph.Moon,
                 ) {
                     option = "theme"
                 }
                 SettingsDivider()
-                MenuRow("安全与隐私", "设备存储、链接与通知隐私", icon = MailGlyph.Shield) { option = "privacy" }
+                MenuRow(context.getString(R.string.settings_privacy), context.getString(R.string.settings_privacy_detail), icon = MailGlyph.Shield) { option = "privacy" }
                 SettingsDivider()
                 MenuRow(
-                    "清理图片缓存",
-                    "不删除邮件、附件或草稿",
+                    context.getString(R.string.settings_cache),
+                    context.getString(R.string.settings_cache_detail),
                     fileSize(cacheSize),
                     icon = MailGlyph.Trash,
-                    enabled = !clearing,
+                    enabled = !clearing && !saving,
                 ) {
                     option = "cache"
                 }
             }
-            SectionCaption("关于与帮助")
+            SectionCaption(context.getString(R.string.settings_about))
             MailCard {
-                MenuRow("版本号", "当前应用版本", BuildConfig.VERSION_NAME, icon = MailGlyph.Info) {
+                MenuRow(context.getString(R.string.settings_version), context.getString(R.string.settings_version_detail), BuildConfig.VERSION_NAME, icon = MailGlyph.Info) {
                     showUpdates = !showUpdates
                 }
                 SettingsDivider()
                 MenuRow(
-                    "应用更新",
+                    context.getString(R.string.settings_updates),
                     if (state.failed) state.message
-                    else if (state.ready) "更新已下载，等待安装" else "检查版本与管理下载",
+                    else if (state.ready) context.getString(R.string.settings_update_ready) else context.getString(R.string.settings_update_detail),
                     icon = MailGlyph.Download,
                 ) {
                     showUpdates = !showUpdates
                 }
             }
             Text(
-                "MailAI · 邮件与草稿保存在这台设备",
+                context.getString(R.string.settings_footer),
                 Modifier.padding(vertical = 22.dp).align(Alignment.CenterHorizontally),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -236,16 +240,16 @@ internal fun PreferencesScreen(vm: MailViewModel) {
 
     if (option.isNotBlank())
         AlertDialog(
-            onDismissRequest = { if (!clearing) option = "" },
+            onDismissRequest = { if (!clearing && !saving) option = "" },
             title = {
                 Text(
                     when (option) {
-                        "interval" -> "邮件同步频率"
-                        "font" -> "正文字号"
-                        "theme" -> "外观"
-                        "signature" -> "默认签名"
-                        "cache" -> "清理图片缓存？"
-                        else -> "安全与隐私"
+                        "interval" -> context.getString(R.string.settings_frequency)
+                        "font" -> context.getString(R.string.settings_body_size)
+                        "theme" -> context.getString(R.string.settings_appearance)
+                        "signature" -> context.getString(R.string.settings_signature)
+                        "cache" -> context.getString(R.string.settings_clear_question)
+                        else -> context.getString(R.string.settings_privacy)
                     },
                     fontSize = 18.sp,
                 )
@@ -256,7 +260,7 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                         "interval" ->
                             listOf(15, 30, 60).forEach { value ->
                                 PreferenceChoice(
-                                    if (value == 60) "1 小时" else "$value 分钟",
+                                    if (value == 60) context.getString(R.string.settings_hour) else context.getString(R.string.settings_minutes, value),
                                     interval == value,
                                 ) {
                                     prefs.interval = value
@@ -266,13 +270,13 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                             }
                         "font" ->
                             listOf(14, 16, 18, 20).forEach { value ->
-                                PreferenceChoice("${value} 号", reading.bodySize == value) {
+                                PreferenceChoice(context.getString(R.string.settings_size_value, value), reading.bodySize == value) {
                                     reading.bodySize = value
                                     option = ""
                                 }
                             }
                         "theme" ->
-                            listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach {
+                            listOf("system" to context.getString(R.string.settings_auto), "light" to context.getString(R.string.settings_light), "dark" to context.getString(R.string.settings_dark)).forEach {
                                 (value, label) ->
                                 PreferenceChoice(label, reading.theme == value) {
                                     reading.theme = value
@@ -282,8 +286,11 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                         "signature" ->
                             TextField(
                                 signature,
-                                { signature = it.take(2000) },
-                                placeholder = { Text("写下你的邮件签名") },
+                                { signature = it.take(2000); saveFailed = false },
+                                enabled = !saving,
+                                isError = saveFailed,
+                                supportingText = if (saveFailed) ({ Text(context.getString(R.string.settings_signature_failed)) }) else null,
+                                placeholder = { Text(context.getString(R.string.settings_signature_hint)) },
                                 minLines = 3,
                                 maxLines = 6,
                                 shape = RoundedCornerShape(14.dp),
@@ -291,12 +298,12 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                             )
                         "cache" ->
                             Text(
-                                "将清理 ${fileSize(cacheSize)} 的远程图片缓存。邮件正文、内嵌图、下载的附件和草稿都会保留；远程图片之后需联网重新加载。",
+                                context.getString(R.string.settings_cache_confirm, fileSize(cacheSize)),
                                 fontSize = 14.sp,
                             )
                         else ->
                             Text(
-                                "邮箱凭据由 Android 密钥库保护。邮件、附件、草稿和通讯录存储在本机。邮件脚本不执行，外部链接确认后再打开。\n\n可在“通知与后台运行”中关闭邮件预览，减少锁屏信息展示。",
+                                context.getString(R.string.settings_privacy_info),
                                 fontSize = 14.sp,
                             )
                     }
@@ -307,9 +314,22 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                     onClick = {
                         when (option) {
                             "signature" -> {
-                                vm.account?.let { reading.signature(it.id, signature.trim()) }
-                                vm.showMessage("签名已保存")
-                                option = ""
+                                val owner = vm.account
+                                val next = signature.trim()
+                                saving = true
+                                scope.launch {
+                                    val success = withContext(Dispatchers.IO) {
+                                        owner != null && runCatching { reading.saveSignature(owner.id, next) }.getOrDefault(false)
+                                    }
+                                    saving = false
+                                    if (vm.account == owner && option == "signature") {
+                                        saveFailed = !success
+                                        if (success) {
+                                            option = ""
+                                            vm.showMessage(context.getString(R.string.settings_signature_saved))
+                                        }
+                                    }
+                                }
                             }
                             "cache" -> {
                                 clearing = true
@@ -319,13 +339,13 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                                             File(context.cacheDir, "mail-images")
                                                 .listFiles()
                                                 .orEmpty()
-                                                .all { !it.isFile || it.delete() }
+                                                .map { it.deleteRecursively() }.all { it }
                                         }
                                     clearing = false
                                     cacheRevision++
                                     option = ""
                                     vm.showMessage(
-                                        if (success) "图片缓存已清理" else "部分图片缓存未能清理，请重试",
+                                        if (success) context.getString(R.string.settings_cache_cleared) else context.getString(R.string.settings_cache_error),
                                         !success,
                                     )
                                 }
@@ -333,18 +353,19 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                             else -> option = ""
                         }
                     },
-                    enabled = !clearing,
+                    enabled = !clearing && !saving,
                 ) {
                     Text(
-                        if (clearing) "正在清理…"
-                        else if (option == "signature") "保存"
-                        else if (option == "cache") "清理" else "完成"
+                        if (saving) context.getString(R.string.settings_saving)
+                        else if (clearing) context.getString(R.string.settings_clearing)
+                        else if (option == "signature") context.getString(R.string.settings_save)
+                        else if (option == "cache") context.getString(R.string.settings_clear) else context.getString(R.string.settings_done)
                     )
                 }
             },
             dismissButton = {
                 if (option in listOf("signature", "cache"))
-                    TextButton(onClick = { option = "" }, enabled = !clearing) { Text("取消") }
+                    TextButton(onClick = { option = "" }, enabled = !clearing && !saving) { Text(context.getString(R.string.settings_cancel)) }
             },
         )
 }

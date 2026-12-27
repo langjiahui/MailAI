@@ -13,7 +13,7 @@ private enum LicenseCatalog {
         return text.components(separatedBy: "==================================================").enumerated().compactMap { index, raw in
             let content = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !content.isEmpty else { return nil }
-            let title = index == 0 ? "MailAI 与 SwiftMail" : String(content.split(separator: "\n").first ?? "开源项目")
+            let title = index == 0 ? String(localized: "MailAI 与 SwiftMail") : (content.split(separator: "\n").first.map(String.init) ?? String(localized: "开源项目"))
             return LicenseEntry(id: index, title: title, text: content)
         }
     }()
@@ -34,8 +34,8 @@ struct LicensesView: View {
                         }.background(MailTheme.surface).navigationTitle(entry.title).navigationBarTitleDisplayMode(.inline)
                     }.accessibilityIdentifier("license-\(entry.id)")
                 }
-                if LicenseCatalog.entries.isEmpty { MailNotice(text: "无法读取许可文件，请重新打开应用或更新安装包。", critical: true) }
+                if LicenseCatalog.entries.isEmpty { MailNotice(text: String(localized: "无法读取许可文件，请重新打开应用或更新安装包。"), critical: true) }
             }.listRowBackground(MailTheme.surface)
-        }.scrollContentBackground(.hidden).background(MailTheme.canvas).navigationTitle("开源许可").navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
+        }.scrollContentBackground(.hidden).background(MailTheme.canvas).navigationTitle(String(localized: "开源许可")).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
     }
 }

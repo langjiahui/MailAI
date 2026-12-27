@@ -613,14 +613,14 @@ const I18N_MESSAGES = {
     "guide.topic.import.location": "Settings → Data & Maintenance → Import from Foxmail",
     "guide.topic.import.action": "Open maintenance",
     "guide.topic.import.step1": "Export complete EML, MBOX or a mail folder from the old client, then select the target mailbox and files in MailAI.",
-    "guide.topic.import.step2": "Scan and deduplicate first. Review new, duplicate and problematic items, then import missing mail. Original client data stays intact and no mail is uploaded.",
+    "guide.topic.import.step2": "Import skips duplicates automatically. Review new, duplicate and problematic items when it finishes. The original mail stays intact and imported mail is stored locally.",
     "guide.topic.import.step3": "Read imported mail in that account’s Local archive. Resume a paused, interrupted or failed task from recent import records; re-export problematic files and retry.",
     "guide.topic.backup.title": "Back up, migrate & clean server mail",
     "guide.topic.backup.desc": "Separate local restoration, device migration and freeing server space.",
     "guide.topic.backup.location": "Settings → Data & Maintenance",
     "guide.topic.backup.action": "Manage backups & migration",
-    "guide.topic.backup.step1": "Local backups restore this device. Save or restore them from the backup list; a safety copy is kept before restoration.",
-    "guide.topic.backup.step2": "Use Export to a new device and Import from an old device for migration. Choose dates and a migration password as needed. Configure mailbox credentials and model keys again on the new computer.",
+    "guide.topic.backup.step1": "Incremental backups start with a full copy and reuse verified originals. Every third interval starts a new full copy. Save As produces a standalone ZIP.",
+    "guide.topic.backup.step2": "Select all parts of a split transfer together. A date selection only adds missing mail. Full transfers create a safety copy before replacement. Set up authorization codes and model keys again on the new device.",
     "guide.topic.backup.step3": "Preview a cleanup range and verify the messages and account address. MailAI backs up first and keeps local mail, but webmail and other devices may lose access. Restoring a local backup does not upload mail again.",
     "guide.faq.ai-unavailable.title": "AI does not reply or the connection fails?",
     "guide.faq.ai-unavailable.copy": "Check the provider, URL, model and API key in AI Services and test the connection. If it still fails, run diagnostics in Maintenance and follow the failed check’s advice. Synced mail remains readable.",
@@ -730,13 +730,13 @@ const I18N_MESSAGES = {
     'maint.exportBtn': 'Export to a new device',
     'maint.importBtn': 'Import from an old device',
     'maint.portableNote': 'The package contains mail content; set a password. Authorization codes and model keys are excluded.',
-    'maint.rangeSince': 'Export from',
-    'maint.rangeUntil': 'Export until',
-    'maint.rangeHint': 'Leave blank for a full transfer. Date filters exclude XiaoYou chats, digests, skills, run files and ongoing tasks.',
+    'maint.rangeSince': 'From',
+    'maint.rangeUntil': 'Through',
+    'maint.rangeHint': 'Dates apply to imports and exports. Date selections only add missing mail. A full transfer replaces local data.',
     'maint.backupRecords': 'Backups',
-    'maint.backupRecordsHint': 'A safety copy is kept automatically before restore',
+    'maint.backupRecordsHint': 'Weekly increments with periodic full backups. Save As creates a standalone copy.',
     'maint.migrationTitle': 'Device migration',
-    'maint.migrationHint': 'Take your mail to a new computer or continue from an old device.',
+    'maint.migrationHint': 'Large transfers split automatically. Select all parts together when importing.',
     'backup.localFallback': 'Local backup',
     'backup.saveAs': 'Save as',
     'backup.delete': 'Delete',
@@ -1606,6 +1606,50 @@ if (typeof document !== 'undefined') {
 /* ---- i18n-catalog.js ---- */
 /* Code-defined interface and service copy. Stable keys preserve protocol values and user content. */
 const MAILAI_UI_COPY = {
+  "backup.incremental": ["增量", "Incremental"],
+  "backup.incrementDone": ["增量备份完成 · {0}，复用 {1} 份原件", "Increment saved · {0}, {1} originals reused"],
+  "backup.fullDone": ["已建立完整备份 · {0}", "Created a full backup · {0}"],
+  "backup.increment": ["自动增量", "Incremental"],
+  "backup.parts": ["{0} 卷", "{0} parts"],
+  "backup.partTitle": ["迁移包已分为 {0} 卷", "Transfer split into {0} parts"],
+  "backup.partLabel": ["下载第 {0} 卷 · {1}", "Download part {0} · {1}"],
+  "backup.partHelp": ["请逐卷下载并放在同一目录。导入时一次选中所有分卷，顺序不限。", "Save all parts in one folder. Select them together in any order to import."],
+  "backup.partInvalid": ["迁移分卷缺失、重复或损坏，请重新选择同一组的所有分卷", "Missing, duplicate or damaged parts. Select all parts of the same transfer."],
+  "backup.targetExists": ["目标目录已存在，请选择其他位置", "The destination folder already exists. Choose a different location."],
+  "backup.doneMerge": ["已新增 {0} 封，跳过重复邮件 {1} 封", "Added {0} messages and skipped {1} duplicates"],
+  "backup.askMerge": ["合并邮件至 {0}\n日期范围 {1} — {2}\n包内共 {3} 封邮件。{4}\n\n只添加缺少的邮件，保留现有邮件和设置。继续吗？", "Merge mail into {0}\nDates {1} — {2}\n{3} messages in the package. {4}\n\nOnly missing mail will be added. Existing mail and settings will be kept. Continue?"],
+  "backup.dependent": ["仍有增量备份依赖此备份，请先删除相关增量备份", "Other restore points still need this backup. Remove the dependent increments first."],
+  "backup.badIndex": ["增量备份索引无效", "Invalid incremental backup index"],
+  "backup.missingIndex": ["增量备份索引缺失", "Missing incremental backup index"],
+  "backup.invalidReference": ["增量备份引用无效", "Invalid incremental backup reference"],
+  "backup.indexIntegrity": ["增量备份索引校验失败", "Backup index verification failed"],
+  "backup.noBase": ["增量备份依赖缺失，请选择其他备份", "A required backup is missing. Choose another restore point."],
+  "backup.baseExists": ["备份依赖文件已存在", "The base file already exists"],
+  "backup.noOriginal": ["增量备份缺少原文", "Missing original in incremental backup"],
+  "backup.badOriginal": ["增量备份原文校验失败", "Incremental original verification failed"],
+  "backup.partialLabel": ["部分原文缺失", "Missing originals"],
+  "backup.partialNotice": ["制作此副本时已有部分邮件缺少原文，这些邮件只能恢复缓存内容。", "Some originals were already missing when this copy was made. Only cached content can be restored for those messages."],
+  "backup.busy": ["导入期间邮箱持续变化，请稍后重试", "The mailbox changed during import. Please retry shortly."],
+  "backup.rawSpecial": ["原始邮件目录包含符号链接或特殊文件", "The original mail folder contains a symbolic link or special file."],
+  "backup.duplicateEntry": ["备份文件包含重复项目", "The backup contains duplicate entries."],
+  "backup.crcFailed": ["备份文件校验失败，已保留现有备份", "Verification failed. Existing backups have been kept."],
+  "backup.rawChanged": ["备份期间邮件原文发生变化，请重试", "Original mail changed during backup. Please retry."],
+  "backup.missingCount": ["备份缺少邮件原文（{1} 份），已保留现有备份", "{1} originals are missing. Existing backups have been kept."],
+  "backup.badRecord": ["导入记录不完整，请重新选择文件", "Import records are incomplete. Select the files again."],
+  "backup.noSymlink": ["恢复目录不能是符号链接", "The restore folder cannot be a symbolic link."],
+  "backup.exists": ["恢复目录已存在，请重试", "The restore folder already exists. Please retry."],
+  "backup.journal": ["恢复记录不完整，请保留恢复文件并检查磁盘", "The recovery record is incomplete. Keep the recovery files and check storage."],
+  "backup.dbCheck": ["数据库校验未通过，备份已停止", "Backup stopped because the database failed verification."],
+  "backup.space": ["磁盘空间不足，请释放空间后重试", "Free up disk space and try again."],
+  "backup.duplicateObject": ["迁移包包含重复文件", "The migration package contains duplicate files."],
+  "backup.expandedLimit": ["迁移包展开后的大小或文件数量超出限制，请分时间段导出", "The expanded size or file count exceeds the limit. Export a smaller date range."],
+  "backup.manifestLimit": ["迁移包清单过大", "The migration manifest is too large."],
+  "backup.packageLimit": ["迁移包超过支持的大小，请分时间段导出", "The migration package is too large. Export a smaller date range."],
+  "backup.invalidId": ["迁移包邮件编号无效", "Invalid message identifiers in the migration package."],
+  "backup.passwordLength": ["迁移密码长度无效", "Invalid migration password length."],
+  "backup.reading": ["正在读取文件 {1}%", "Reading file · {1}%"],
+  "backup.frozen": ["已从备份恢复，请重新核对服务器", "Restored from backup. Check the server before taking further action."],
+  "backup.partial": ["迁移包缺少 {0} 份邮件原文，请保留源设备上的邮件。", "The package lacks {0} originals. Keep the mail on the source device."],
   "evidence.title": ["邮件安全", "Message security"],
   "evidence.details": ["查看完整安全分析", "View full security analysis"],
   "evidence.technical": ["技术详情", "Technical details"],
@@ -5395,8 +5439,8 @@ const MAILAI_UI_COPY = {
     "Import from Foxmail"
   ],
   "ui.0b1243da98e7": [
-    "先扫描去重，再确认导入；原邮件不会被覆盖。",
-    "Scan for duplicates before confirming. Existing mail is not overwritten."
+    "自动去重，仅在本机导入，不覆盖已有邮件。",
+    "Imports locally and skips duplicates. Existing mail stays intact."
   ],
   "ui.bcee46358a45": [
     "检查进度与结果",
@@ -9659,8 +9703,8 @@ const MAILAI_UI_COPY = {
     "End date"
   ],
   "ui.592c17cedc4e": [
-    "按范围恢复会合并所选邮件及原文附件，保留范围外邮件、通讯录和设置。完整恢复会替换当前数据。恢复前均会自动创建安全备份。",
-    "Date-range restore merges selected mail, originals and attachments, retaining other mail, contacts and settings. Full restore replaces current data. Both create a safety backup first."
+    "按日期只添加缺少的邮件及原件，保留现有邮件和设置。完整恢复会替换当前数据。修改前自动保留安全副本。",
+    "Date selections only add missing mail and originals. Full restore replaces local data. A safety copy is kept before changes."
   ],
   "ui.d558c25cd315": [
     "开始恢复",
@@ -13811,8 +13855,8 @@ const MAILAI_UI_COPY = {
     "Successfully imported emails are kept and skipped automatically when continuing."
   ],
   "ui.f8532fc15336": [
-    "继续后会重新扫描整批文件，扫描不会修改已有邮件。",
-    "Continuing rescans the entire batch without changing existing emails."
+    "继续后会从上次保存的位置扫描，已有邮件不会改变。",
+    "Scanning resumes at the last checkpoint without changing existing mail."
   ],
   "ui.78dea5f9e68c": [
     "当前文件：{0}{1}",
@@ -19895,14 +19939,14 @@ const MAILAI_I18N_CHINESE = {
   "guide.topic.import.desc": "扫描去重后导入，历史邮件保留在本地归档。",
   "guide.topic.import.location": "设置 → 数据与维护 → 从 Foxmail 导入",
   "guide.topic.import.step1": "先在原客户端导出完整 EML、MBOX 或邮件目录，再核对 MailAI 中的目标邮箱并选择文件。",
-  "guide.topic.import.step2": "先扫描并去重，查看新增、重复和问题文件，再点击导入缺少的邮件；不会覆盖原客户端邮件，也不会上传服务器。",
+  "guide.topic.import.step2": "开始导入后会自动跳过重复邮件。完成后可查看新增、重复和问题文件。原客户端邮件会保留，导入的邮件仅保存在本机。",
   "guide.topic.import.step3": "完成后从目标邮箱的本地归档阅读。暂停、重启或失败后，可从最近导入记录继续；问题文件可重新导出并重试。",
   "guide.topic.import.action": "进入数据与维护",
   "guide.topic.backup.title": "备份、换机与服务器清理",
   "guide.topic.backup.desc": "区分本机恢复、设备迁移和服务器空间释放。",
   "guide.topic.backup.location": "设置 → 数据与维护",
-  "guide.topic.backup.step1": "本机备份用于当前设备恢复，可在备份记录中另存为或恢复；恢复前会保留安全副本。",
-  "guide.topic.backup.step2": "换电脑使用导出到新设备和从旧设备导入，可限定导出日期并设置迁移密码。新设备需重新配置邮箱授权码和模型密钥。",
+  "guide.topic.backup.step1": "勾选增量后，首次创建完整备份，随后复用已校验的原件。每三次重建一份完整备份，另存时会自动合成独立 ZIP。",
+  "guide.topic.backup.step2": "大迁移包会自动分卷，请在新设备上同时选中所有分卷。限定日期时只添加缺少的邮件。完整迁移前会保留安全副本。新设备需重新配置邮箱授权码和模型密钥。",
   "guide.topic.backup.step3": "清理服务器邮件时，先选择范围并预览，再核对列表和邮箱地址。执行前会备份，本机邮件保留；网页版和其他设备可能不再显示，恢复本地备份不会重新上传。",
   "guide.topic.backup.action": "管理备份与迁移",
   "guide.empty.title": "没有找到相关帮助",
@@ -20052,13 +20096,13 @@ const MAILAI_I18N_CHINESE = {
   "maint.backupCopy": "本地备份用于当前设备回滚；迁移包用于换电脑或跨系统迁移。",
   "maint.backupBadge": "本机与迁移",
   "maint.backupRecords": "备份记录",
-  "maint.backupRecordsHint": "恢复前会自动保留安全副本",
+  "maint.backupRecordsHint": "每周自动增量，定期完整备份。另存时自动合成完整副本。",
   "maint.backupBtn": "＋ 本机备份",
   "maint.migrationTitle": "设备迁移",
-  "maint.migrationHint": "把邮件带到新电脑，或从旧设备接续使用。",
-  "maint.rangeSince": "导出起始",
-  "maint.rangeUntil": "导出截止",
-  "maint.rangeHint": "留空迁移全部。限定日期时不含小邮对话、简报、技能、运行文件和持续任务。",
+  "maint.migrationHint": "大文件自动分卷，导入时请选中所有分卷。",
+  "maint.rangeSince": "开始日期",
+  "maint.rangeUntil": "截止日期",
+  "maint.rangeHint": "日期适用于导入和导出。限定日期只补缺少的邮件。完整迁移会替换本地邮箱。",
   "maint.exportBtn": "导出到新设备",
   "maint.importBtn": "从旧设备导入",
   "maint.portableNote": "迁移包包含邮件内容，建议设置密码；不包含邮箱授权码和模型密钥",
@@ -21020,7 +21064,7 @@ const MAILAI_I18N_CHINESE = {
   "ui.3bdda5f3718c": "按邮件日期（包含开始和结束当天）",
   "ui.760506491eef": "开始日期",
   "ui.895cd52fbbb6": "结束日期",
-  "ui.592c17cedc4e": "按范围恢复会合并所选邮件及原文附件，保留范围外邮件、通讯录和设置。完整恢复会替换当前数据。恢复前均会自动创建安全备份。",
+  "ui.592c17cedc4e": "按日期只添加缺少的邮件及原件，保留现有邮件和设置。完整恢复会替换当前数据。修改前自动保留安全副本。",
   "ui.d558c25cd315": "开始恢复",
   "ui.9e72765c53ed": "添加已有人员",
   "ui.a0d79b9840f7": "搜索已有联系人",
@@ -35569,6 +35613,7 @@ window.mailaiSheet=(()=>{
     find('#mail-output-notes').textContent = scope.data?.notes.join(' ') || '';
     const ready = !!scope.data, busy = scope.busy;
     format.disabled = !ready || busy;
+    for (const input of format.querySelectorAll('input:not([value="eml"])')) input.disabled = !!scope.data?.raw_only;
     for (const el of dialog.querySelectorAll('footer button')) el.disabled = !ready || busy;
     find('[data-output-print]').disabled = !ready || busy || (!scope.data.token && !scope.previewReady);
     find('[data-output-print]').hidden = !printing;
@@ -35721,6 +35766,12 @@ window.mailaiSheet=(()=>{
       const data = native()?.prepare_mail_output ? await native().prepare_mail_output(id,accountId,language,source) : await api(`/api/emails/${id}/output?language=${language}&source=${source}`,{accountId,signal:scope.controller.signal});
       scope.data = data;
       if (!current(scope)) {release(scope);return;}
+      if (data.raw_only) {
+        scope.mode = 'share';
+        format.querySelector('[value="eml"]').checked = true;
+        status.textContent = '';
+        return;
+      }
       const frame = document.createElement('iframe');
       frame.id = 'mail-output-preview';
       frame.title = t('preview');
@@ -36823,6 +36874,7 @@ function openBackupRestore(filename) {
   dialog.dataset.filename = filename;
   dialog.dataset.accountId = activeMailAccount()?.id || '';
   document.getElementById('restore-filename').textContent = filename;
+  document.getElementById('restore-partial-notice').hidden = !filename.endsWith('-partial.zip');
   document.getElementById('restore-error').textContent = '';
   document.getElementById('restore-mode').value = 'range';
   document.getElementById('restore-dates').disabled = false;
@@ -36830,7 +36882,7 @@ function openBackupRestore(filename) {
   document.getElementById('restore-end').value = '';
   dialog.showModal();
 }
-document.body.insertAdjacentHTML('beforeend', `<dialog id="backup-restore-dialog" class="library-dialog"><form id="backup-restore-form"><header class="dialog-dismiss-heading"><h2><span data-i18n="ui.9efbae489bd2">恢复邮件备份</span></h2><button type="button" data-library-close="backup-restore-dialog" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p id="restore-filename" class="library-filename"></p><label><span data-i18n="ui.08a4fbe4d6ae">恢复方式</span><select id="restore-mode" autofocus><option value="range" data-i18n="ui.0a1c05c630d5">按时间范围恢复邮件</option><option value="full" data-i18n="ui.1339bc94e01f">完整恢复所有备份数据</option></select></label><fieldset id="restore-dates"><legend><span data-i18n="ui.3bdda5f3718c">按邮件日期（包含开始和结束当天）</span></legend><label><span data-i18n="ui.760506491eef">开始日期</span><input type="date" id="restore-start" required></label><label><span data-i18n="ui.895cd52fbbb6">结束日期</span><input type="date" id="restore-end" required></label></fieldset><p><span data-i18n="ui.592c17cedc4e">按范围恢复会合并所选邮件及原文附件，保留范围外邮件、通讯录和设置。完整恢复会替换当前数据。恢复前均会自动创建安全备份。</span></p><p id="restore-error" role="alert"></p><footer><button type="button" data-library-close="backup-restore-dialog"><span data-i18n="ui.2cd0f3be8738">取消</span></button><button id="restore-submit" type="submit"><span data-i18n="ui.d558c25cd315">开始恢复</span></button></footer></form></dialog>`);
+document.body.insertAdjacentHTML('beforeend', `<dialog id="backup-restore-dialog" class="library-dialog"><form id="backup-restore-form"><header class="dialog-dismiss-heading"><h2><span data-i18n="ui.9efbae489bd2">恢复邮件备份</span></h2><button type="button" data-library-close="backup-restore-dialog" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p id="restore-partial-notice" data-i18n="backup.partialNotice" hidden>制作此副本时已有部分邮件缺少原文，这些邮件只能恢复缓存内容。</p><p id="restore-filename" class="library-filename"></p><label><span data-i18n="ui.08a4fbe4d6ae">恢复方式</span><select id="restore-mode" autofocus><option value="range" data-i18n="ui.0a1c05c630d5">按时间范围恢复邮件</option><option value="full" data-i18n="ui.1339bc94e01f">完整恢复所有备份数据</option></select></label><fieldset id="restore-dates"><legend><span data-i18n="ui.3bdda5f3718c">按邮件日期（包含开始和结束当天）</span></legend><label><span data-i18n="ui.760506491eef">开始日期</span><input type="date" id="restore-start" required></label><label><span data-i18n="ui.895cd52fbbb6">结束日期</span><input type="date" id="restore-end" required></label></fieldset><p><span data-i18n="ui.592c17cedc4e">按日期只添加缺少的邮件及原件，保留现有邮件和设置。完整恢复会替换当前数据。修改前自动保留安全副本。</span></p><p id="restore-error" role="alert"></p><footer><button type="button" data-library-close="backup-restore-dialog"><span data-i18n="ui.2cd0f3be8738">取消</span></button><button id="restore-submit" type="submit"><span data-i18n="ui.d558c25cd315">开始恢复</span></button></footer></form></dialog>`);
 document.getElementById('restore-mode').onchange = event => { document.getElementById('restore-dates').disabled = event.target.value === 'full'; };
 document.addEventListener('click', event => { const button = event.target.closest('[data-library-close]'); if (button) mailaiDismissDialog(document.getElementById(button.dataset.libraryClose)); });
 document.getElementById('backup-restore-form').onsubmit = async event => {
@@ -36849,7 +36901,8 @@ document.getElementById('backup-restore-form').onsubmit = async event => {
     const query = ranged ? '?' + new URLSearchParams({start_date:start,end_date:end}) : '';
     const result = await postWithAccountGuardRetry(`/api/system/backups/${encodeURIComponent(dialog.dataset.filename)}/restore${query}`, {accountId:dialog.dataset.accountId,method:'POST'});
     dialog.close();
-    toast(mailaiTemplate`${ranged ? mailaiTemplate`已恢复 ${result.restored_count} 封邮件` : mailaiText('完整恢复完成')}，已保留安全备份`, 'success');
+    if (result.mode === 'merge') toast(mailaiTemplate`已新增 ${result.emails} 封，跳过重复邮件 ${result.duplicates} 封`, 'success');
+    else toast(mailaiTemplate`${ranged ? mailaiTemplate`已恢复 ${result.restored_count} 封邮件` : mailaiText('完整恢复完成')}，已保留安全备份`, 'success');
     await loadData(); await loadBackups();
   } catch (error) { errorBox.textContent = mailaiSystemMessage(error.message); }
   finally { setLoading(button, false); dismissButtons.forEach(button => button.disabled = false); dialog.oncancel = null; }
@@ -67003,7 +67056,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     const total = job?.phase === 'upload' ? job.expected_files : job?.total || 0;
     progress.max = Math.max(total, 1);
     if (total) progress.value = job?.phase === 'upload' ? (uploading ? uploadCursor : job.files) : job?.processed || 0; else progress.removeAttribute('value');
-    mailaiBindUI($('[data-import-progress-note]'), "textContent", () => (uploading ? mailaiText('正在复制到本机工作目录。中断可继续；关闭软件后可重选原批次文件恢复。') : state === 'importing' ? mailaiText('可暂停或关闭窗口。关闭后会在后台继续导入。') : state === 'scanning' ? (job.auto_import ? mailaiText('正在自动去重和整理，随后直接导入。关闭窗口后会在后台继续。') : mailaiText('扫描只核对邮件，尚未导入。关闭窗口后会继续扫描。')) : ['paused','failed'].includes(state) ? (job.phase === 'import' ? mailaiText('已成功导入的邮件会保留，继续时会自动跳过。') : mailaiText('继续后会重新扫描整批文件，扫描不会修改已有邮件。')) : ''));
+    mailaiBindUI($('[data-import-progress-note]'), "textContent", () => (uploading ? mailaiText('正在复制到本机工作目录。中断可继续；关闭软件后可重选原批次文件恢复。') : state === 'importing' ? mailaiText('可暂停或关闭窗口。关闭后会在后台继续导入。') : state === 'scanning' ? (job.auto_import ? mailaiText('正在自动去重和整理，随后直接导入。关闭窗口后会在后台继续。') : mailaiText('扫描只核对邮件，尚未导入。关闭窗口后会继续扫描。')) : ['paused','failed'].includes(state) ? (job.phase === 'import' ? mailaiText('已成功导入的邮件会保留，继续时会自动跳过。') : mailaiText('继续后会从上次保存的位置扫描，已有邮件不会改变。')) : ''));
     const current = $('[data-import-current]');
     current.hidden = !job?.current_source || job?.phase === 'upload';
     mailaiBindUI(current, "textContent", () => (job?.current_source ? mailaiTemplate`当前文件：${job.current_source}${job.phase === 'scan' && job.source_total ? mailaiTemplate` · 已扫描 ${Number(job.source_processed || 0).toLocaleString(currentI18nLanguage())} / ${Number(job.source_total).toLocaleString(currentI18nLanguage())} 封` : ''}` : ''));
@@ -69009,6 +69062,54 @@ globalThis.MailAIModules?.register('signatureManager', {
 ;
 /* ---- backup-migration.js ---- */
 /* Local backups, encrypted portable migration packages, and account logout confirmation. */
+function migrationLinks(item, accountId) {
+  // Explicit links also work when browsers block multiple automatic downloads.
+  const dialog = document.createElement('dialog');
+  dialog.className = 'migration-password-dialog migration-volumes';
+  dialog.setAttribute('aria-labelledby', 'migration-volumes-title');
+  dialog.innerHTML = '<form method="dialog"><header><h3 id="migration-volumes-title"></h3><button type="submit">×</button></header><p></p><ol></ol></form>';
+  dialog.querySelector('h3').textContent = mailaiTemplate`迁移包已分为 ${item.volumes.length} 卷`;
+  dialog.querySelector('button').setAttribute('aria-label', mailaiT('dlg.close'));
+  dialog.querySelector('p').textContent = mailaiText('请逐卷下载并放在同一目录。导入时一次选中所有分卷，顺序不限。');
+  const list = dialog.querySelector('ol');
+  for (const part of item.volumes) {
+    const row = document.createElement('li'), link = document.createElement('a');
+    link.href = `/api/system/portable-backups/download/${encodeURIComponent(item.filename)}?` +
+        new URLSearchParams({part:part.index, mailai_account:accountId || ''});
+    link.download = part.filename;
+    link.textContent = mailaiTemplate`下载第 ${part.index} 卷 · ${formatFileSize(part.size)}`;
+    row.append(link); list.append(row);
+  }
+  dialog.addEventListener('close', () => dialog.remove(), {once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+async function readMigrationSet(files) {
+  const invalid = () => new Error(mailaiText('迁移分卷缺失、重复或损坏，请重新选择同一组的所有分卷'));
+  if (files.length > 4096) throw invalid();
+  const parts = [];
+  let group, encrypted;
+  for (const file of files) {
+    const header = new Uint8Array(await file.slice(0,81).arrayBuffer());
+    const magic = String.fromCharCode(...header.slice(0,8));
+    if (magic !== 'MAILAIP1') {
+      if (files.length !== 1) throw invalid();
+      return {file, encrypted:magic === 'MAILAI3\u0000', multipart:false};
+    }
+    if (header.length !== 81) throw invalid();
+    const view = new DataView(header.buffer);
+    const id = header.slice(8,24).join('-'), i = view.getUint32(24);
+    if ((group && group !== id) || i < 1 || i > files.length || parts[i-1] ||
+        view.getUint32(28) !== files.length || files.length < 2 ||
+        view.getUint32(40) !== 0 || view.getUint32(44) + 81 !== file.size) throw invalid();
+    group = id;
+    encrypted = !!header[48];
+    parts[i-1] = file;
+  }
+  return {file:new Blob(parts), encrypted, multipart:true};
+}
+
 function renderBackupItem(item, index) {
   const date = new Date(item.created_at);
   const locale = currentI18nLanguage() === 'en' ? 'en-US' : 'zh-CN';
@@ -69016,11 +69117,11 @@ function renderBackupItem(item, index) {
   const tSave = mailaiT('backup.saveAs') || '另存为';
   const tDelete = mailaiT('backup.delete') || '删除';
   const tRestore = mailaiT('backup.restore') || '恢复';
-  const tPortable = mailaiT('backup.portable') || '迁移包';
+  const tPortable = item.volumes?.length ? mailaiTemplate`${item.volumes.length} 卷` : mailaiT('backup.portable') || '迁移包';
   const download = `<button type="button" data-download-backup="${esc(item.filename)}" data-portable="${item.portable ? 'true' : 'false'}" aria-label="${item.portable ? (mailaiT('backup.ariaExport') || '导出迁移包到指定位置') : (mailaiT('backup.ariaDownload') || `下载 ${esc(label)} 的备份`)}" data-i18n="backup.saveAs" data-i18n-aria="${item.portable ? 'backup.ariaExport' : 'backup.ariaDownload'}">${tSave}</button>`;
   const remove = `<button type="button" data-delete-backup="${esc(item.filename)}" data-portable="${item.portable ? 'true' : 'false'}" aria-label="${mailaiT('backup.ariaDelete') || '删除'} ${item.portable ? tPortable : (mailaiT('backup.ariaBackup') || '备份')}" data-i18n="backup.delete" data-i18n-aria="${item.portable ? 'backup.deleteMigrationAria' : 'backup.deleteLocalAria'}">${tDelete}</button>`;
   const actions = item.portable ? `${download}${remove}` : `<button type="button" data-restore-backup="${esc(item.filename)}" aria-label="${mailaiT('backup.ariaRestore') || `恢复 ${esc(label)} 的备份`}" data-i18n="backup.restore" data-i18n-aria="backup.ariaRestore">${tRestore}</button>${download}${remove}`;
-  return `<div class="backup-item"><div class="backup-record-copy"><b>${Number.isNaN(date.getTime()) ? `<span data-i18n="backup.localFallback">${esc(label)}</span>` : esc(label)}${item.portable ? `<em data-i18n="backup.portable">${tPortable}</em>` : index === 0 ? `<em data-i18n="backup.latest">${mailaiT('backup.latest') || '最新'}</em>` : ''}</b><small title="${esc(item.filename)}">${esc(item.filename)}</small></div><small class="backup-record-size">${formatFileSize(item.size)}</small><div class="backup-record-actions">${actions}</div></div>`;
+  return `<div class="backup-item"><div class="backup-record-copy"><b>${Number.isNaN(date.getTime()) ? `<span data-i18n="backup.localFallback">${esc(label)}</span>` : esc(label)}${item.portable ? `<em>${tPortable}</em>` : item.incremental ? `<em>${item.filename.endsWith('-auto.zip') ? mailaiText('自动增量') : mailaiText('增量')}</em>` : item.filename.endsWith('-partial.zip') ? `<em data-i18n="backup.partialLabel">${mailaiText('部分原文缺失')}</em>` : item.filename.endsWith('-auto.zip') ? `<em data-i18n="ui.ba3dfa68377f">${mailaiText('自动备份')}</em>` : index === 0 ? `<em data-i18n="backup.latest">${mailaiT('backup.latest') || '最新'}</em>` : ''}</b><small title="${esc(item.filename)}">${esc(item.filename)}</small></div><small class="backup-record-size">${formatFileSize(item.size)}</small><div class="backup-record-actions">${actions}</div></div>`;
 }
 
 async function loadBackups() {
@@ -69040,7 +69141,14 @@ async function loadBackups() {
 
 document.getElementById('btn-create-backup').addEventListener('click', async () => {
   const button = document.getElementById('btn-create-backup'); setLoading(button, true, mailaiText('备份中…'));
-  try { const result = await api('/api/system/backups?include_raw=true', {method:'POST'}); toast(mailaiTemplate`备份完成 · ${formatFileSize(result.size)}`, 'success'); await loadBackups(); }
+  const incremental = document.getElementById('backup-incremental').checked;
+  try {
+    const result = await api('/api/system/backups?include_raw=true&incremental=' + incremental, {method:'POST'});
+    const size = formatFileSize(result.size);
+    toast(result.incremental ? mailaiTemplate`增量备份完成 · ${size}，复用 ${result.reused} 份原件` :
+      incremental ? mailaiTemplate`已建立完整备份 · ${size}` : mailaiTemplate`备份完成 · ${size}`, 'success');
+    await loadBackups();
+  }
   catch (err) { toast(mailaiSystemMessage(err.message), 'error'); } finally { setLoading(button, false); }
 });
 
@@ -69061,7 +69169,7 @@ function askMigrationPassword(mode) {
   password.disabled = false; confirmation.disabled = importing;
   return new Promise(resolve => {
     let completed = false;
-    const finish = value => { if (completed) return; completed = true; cleanup(); resolve(value); };
+    const finish = value => { if (completed) return; completed = true; cleanup(); password.value = confirmation.value = ""; resolve(value); };
     const cleanup = () => { form.removeEventListener('submit', submit); noPassword.removeEventListener('change', toggle); dialog.removeEventListener('close', close); };
     const close = () => { if (dialog.returnValue !== 'migration-ok') finish(null); };
     const toggle = () => { password.disabled = noPassword.checked; confirmation.disabled = noPassword.checked; error.textContent = ''; };
@@ -69069,7 +69177,7 @@ function askMigrationPassword(mode) {
       event.preventDefault();
       if (event.submitter?.value === 'cancel') { mailaiDismissDialog(dialog, 'cancel'); return; }
       if (!importing && noPassword.checked) { dialog.close('migration-ok'); finish(''); return; }
-      if (password.value.length < 12 && !importing) { mailaiBindUI(error, "textContent", () => (mailaiText('迁移密码至少需要 12 位'))); password.focus(); return; }
+      if (Array.from(password.value).length < 12 && !importing) { mailaiBindUI(error, "textContent", () => (mailaiText('迁移密码至少需要 12 位'))); password.focus(); return; }
       if (!password.value && importing) { mailaiBindUI(error, "textContent", () => (mailaiText('请输入迁移密码'))); password.focus(); return; }
       if (!importing && password.value !== confirmation.value) { mailaiBindUI(error, "textContent", () => (mailaiText('两次输入的密码不一致'))); confirmation.focus(); return; }
       const value = password.value; dialog.close('migration-ok'); finish(value);
@@ -69081,6 +69189,7 @@ function askMigrationPassword(mode) {
 
 document.getElementById('btn-export-portable').addEventListener('click', async () => {
   const button = document.getElementById('btn-export-portable');
+  const accountId = activeMailAccount()?.id || '';
   const since = document.getElementById('portable-export-since')?.value || '';
   const until = document.getElementById('portable-export-until')?.value || '';
   if (since && until && since > until) { toast(mailaiText('导出起始日期不能晚于截止日期'), 'warn'); return; }
@@ -69088,14 +69197,20 @@ document.getElementById('btn-export-portable').addEventListener('click', async (
   if (password === null) return;
   setLoading(button, true, mailaiText('导出中…'));
   try {
-    const result = await api('/api/system/portable-backups', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({include_raw:true,password,since,until})});
+    const result = await api('/api/system/portable-backups', {accountId,method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({include_raw:true,password,since,until})});
+    if (accountId !== (activeMailAccount()?.id || '')) return;
+    if (result.missing_raw_messages) {
+      window.alert(mailaiTemplate`迁移包缺少 ${result.missing_raw_messages} 份邮件原文，请保留源设备上的邮件。`);
+    }
     if (window.pywebview?.api?.save_portable_backup) {
       const saved = await window.pywebview.api.save_portable_backup(result.filename);
       if (saved?.ok) toast(mailaiTemplate`迁移包已保存到 ${saved.path}`, 'success');
       else if (saved?.canceled) toast(mailaiText('已取消选择位置；迁移包仍保存在下方记录中，可随时重新下载'), 'warn');
       else throw new Error(mailaiText('无法保存迁移包'));
+    } else if (result.volumes?.length) {
+      migrationLinks(result, accountId);
     } else {
-      const link = document.createElement('a'); link.href = result.download_url; link.download = result.filename; document.body.appendChild(link); link.click(); link.remove();
+      const link = document.createElement('a'); link.href = result.download_url + '?' + new URLSearchParams({mailai_account:accountId}); link.download = result.filename; document.body.appendChild(link); link.click(); link.remove();
       toast(mailaiTemplate`迁移包已交给浏览器下载 · ${formatFileSize(result.size)}，请在下载列表中查看位置`, 'success');
     }
     await loadBackups();
@@ -69104,19 +69219,23 @@ document.getElementById('btn-export-portable').addEventListener('click', async (
 document.getElementById('btn-import-portable').addEventListener('click', () => document.getElementById('portable-backup-file').click());
 
 document.getElementById('portable-backup-file').addEventListener('change', async event => {
-  const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
-  const signature = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-  const encrypted = [77,65,73,76,65,73,51,0].every((value,index) => signature[index] === value);
-  let password = '';
-  if (encrypted) {
-    password = await askMigrationPassword('import');
-    if (password === null) return;
-  }
+  const files = Array.from(event.target.files || []); event.target.value = ''; if (!files.length) return;
+  const accountId = activeMailAccount()?.id || '';
+  const since = document.getElementById('portable-export-since').value;
+  const until = document.getElementById('portable-export-until').value;
+  if (since && until && since > until) { toast(mailaiText('请选择有效日期，开始日期不能晚于结束日期'), 'warn'); return; }
   const button = document.getElementById('btn-import-portable'); setLoading(button, true, mailaiText('检查中…'));
   try {
-    const accountId = activeMailAccount()?.id || '';
-    const response = await fetch('/api/system/portable-backups/inspect', {method:'POST', headers:{'Content-Type':'application/octet-stream','X-Migration-Password':password,...(accountId ? {'X-MailAI-Account':accountId} : {})}, body:file});
+    const {file, encrypted, multipart} = await readMigrationSet(files);
+    const password = encrypted ? await askMigrationPassword('import') : '';
+    if (password === null || accountId !== (activeMailAccount()?.id || '')) return;
+    const prefix = new TextEncoder().encode(password);
+    const response = await fetch('/api/system/portable-backups/inspect', {method:'POST', headers:{'Content-Type':'application/octet-stream','X-Migration-Prefix':String(prefix.length),'X-Migration-Volumes':multipart?'1':'0',...(accountId ? {'X-MailAI-Account':accountId} : {})}, body:prefix.length ? new Blob([prefix,file]) : file});
     const preview = await response.json(); if (!response.ok) throw new Error(preview.detail || mailaiText('迁移包检查失败'));
+    if (accountId !== (activeMailAccount()?.id || '')) {
+      await api(`/api/system/portable-backups/import/${encodeURIComponent(preview.import_token)}`, {method:'DELETE',accountId}).catch(()=>{});
+      return;
+    }
     const content = preview.content || {}, account = preview.account || {};
     if (!preview.current_account_matches) {
       await api(`/api/system/portable-backups/import/${encodeURIComponent(preview.import_token)}`, {method:'DELETE'}).catch(()=>{});
@@ -69124,11 +69243,20 @@ document.getElementById('portable-backup-file').addEventListener('change', async
     }
     const sourceDate = preview.created_at ? new Date(preview.created_at).toLocaleString(currentI18nLanguage()) : mailaiText('未知时间');
     const rawState = content.includes_raw_mail ? mailaiTemplate`${content.raw_messages || 0} 份邮件原文` : mailaiText('不含邮件原文');
+    const merging = !!(since || until || preview.selection?.since || preview.selection?.until || preview.selection?.excluded_emails);
     const missing = content.missing_raw_messages ? mailaiTemplate`\n注意：源设备有 ${content.missing_raw_messages} 份原文缺失。` : '';
-    const confirmed = window.confirm(mailaiTemplate`迁移包检查通过\n\n账号：${account.email}\n来源：${preview.source_platform || mailaiText('未知系统')}\n导出时间：${sourceDate}\n内容：${content.emails || 0} 封邮件，${rawState}\n文件大小：${formatFileSize(preview.source_size || file.size)}${missing}\n\n导入会替换当前账号的本地数据，并先自动创建安全备份。服务器邮件不会被删除或修改。继续吗？`);
+    const start = since || preview.selection?.since || '…', end = until || preview.selection?.until || '…';
+    const confirmed = merging
+      ? window.confirm(mailaiTemplate`合并邮件至 ${account.email}\n日期范围 ${start} — ${end}\n包内共 ${content.emails || 0} 封邮件。${missing}\n\n只添加缺少的邮件，保留现有邮件和设置。继续吗？`)
+      : window.confirm(mailaiTemplate`迁移包检查通过\n\n账号：${account.email}\n来源：${preview.source_platform || mailaiText('未知系统')}\n导出时间：${sourceDate}\n内容：${content.emails || 0} 封邮件，${rawState}\n文件大小：${formatFileSize(preview.source_size || file.size)}${missing}\n\n导入会替换当前账号的本地数据，并先自动创建安全备份。服务器邮件不会被删除或修改。继续吗？`);
     if (!confirmed) { await api(`/api/system/portable-backups/import/${encodeURIComponent(preview.import_token)}`, {method:'DELETE'}).catch(()=>{}); return; }
     setLoading(button, true, mailaiText('导入中…'));
-    const result = await api('/api/system/portable-backups/restore', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({import_token:preview.import_token,password})});
+    const result = await postWithAccountGuardRetry('/api/system/portable-backups/restore', {accountId,method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({import_token:preview.import_token,password,since,until})});
+    if (result.mode === 'merge') {
+      toast(mailaiTemplate`已新增 ${result.emails} 封，跳过重复邮件 ${result.duplicates} 封`, 'success');
+      await loadData(); await loadBackups();
+      return;
+    }
     if (window.confirm(mailaiTemplate`已导入 ${result.emails || 0} 封邮件。\n\n是否现在重新同步邮箱，以建立新设备的服务器关联？邮件较多时可能需要较长时间。`)) {
       await api('/api/fetch_all', {method:'POST'});
     }
@@ -69173,8 +69301,14 @@ document.getElementById('backup-list').addEventListener('click', event => {
           return;
         }
       }
+      const accountId = activeMailAccount()?.id || '';
+      if (portable) {
+        const items = await api('/api/system/portable-backups', {accountId});
+        const item = items.find(entry => entry.filename === filename);
+        if (item?.volumes?.length) { migrationLinks(item, accountId); return; }
+      }
       const href = portable ? `/api/system/portable-backups/download/${encodeURIComponent(filename)}` : `/api/system/backups/${encodeURIComponent(filename)}`;
-      const link = document.createElement('a'); link.href = href; link.download = filename; link.hidden = true; document.body.appendChild(link); link.click(); link.remove();
+      const link = document.createElement('a'); link.href = href + '?' + new URLSearchParams({mailai_account:accountId}); link.download = filename.replace(/-delta-(auto|manual)\.zip$/,'-full.zip'); link.hidden = true; document.body.appendChild(link); link.click(); link.remove();
       toast(mailaiText('已交给浏览器下载，请在下载列表中查看保存位置'), 'success');
     } catch (err) { toast(mailaiTemplate`备份另存失败：${mailaiSystemMessage(err.message)}`, 'error'); }
     finally { setLoading(downloadButton, false); }

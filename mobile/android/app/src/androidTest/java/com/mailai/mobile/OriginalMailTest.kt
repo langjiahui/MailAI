@@ -261,50 +261,53 @@ class OriginalMailTest {
             }
             scenario.onActivity { web(it.window.decorView)?.scrollTo(0, 0) }
             scenario.onActivity { vm.dismissStatus() }
-            capture("rendering-check")
-            // WebView's virtual accessibility tree can arrive after its first painted frame.
-            // Verify the actual original heading pixels, not a cached UiAutomator node.
-            val bounds = android.graphics.Rect()
+            // progress == 100 only indicates loading is complete. Chromium paints on a
+            // separate thread, so sample the on-screen renderer after its visual callback.
+            val paintReady = java.util.concurrent.atomic.AtomicBoolean()
             scenario.onActivity { activity ->
                 val renderer = requireNotNull(web(activity.window.decorView))
-                val location = IntArray(2)
-                renderer.getLocationOnScreen(location)
-                bounds.set(
-                    location[0],
-                    location[1],
-                    location[0] + renderer.width,
-                    location[1] +
-                        minOf(
-                            renderer.height,
-                            (120 * context.resources.displayMetrics.density).toInt(),
-                        ),
-                )
+                renderer.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) {
+                        renderer.postOnAnimation { paintReady.set(true) }
+                    }
+                })
             }
-            val rendered =
-                android.graphics.BitmapFactory.decodeFile(
-                    File(
-                            context.getExternalFilesDir(null),
-                            "original-mail-checks/rendering-check.png",
-                        )
-                        .path
-                )
-            try {
-                var headingPixels = 0
-                for (y in
-                    bounds.top.coerceAtLeast(0) until
-                        bounds.bottom.coerceAtMost(rendered.height)) for (x in
-                    bounds.left.coerceAtLeast(0) until
-                        bounds.right.coerceAtMost(rendered.width)) if (
-                    rendered.getPixel(x, y) and 0xffffff == 0x334a3b
-                )
-                    headingPixels++
-                assertTrue(
-                    "Original green heading must be painted inside the mail renderer",
-                    headingPixels > 100,
-                )
-            } finally {
-                rendered.recycle()
+            compose.waitUntil(10000) { paintReady.get() }
+            val bounds = android.graphics.Rect()
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            var headingPixels = 0
+            compose.waitUntil(10000) {
+                scenario.onActivity { activity ->
+                    val renderer = requireNotNull(web(activity.window.decorView))
+                    val location = IntArray(2)
+                    renderer.getLocationOnScreen(location)
+                    val height = minOf(renderer.height, (120 * context.resources.displayMetrics.density).toInt())
+                    bounds.set(location[0], location[1], location[0] + renderer.width, location[1] + height)
+                }
+                val screen = automation.takeScreenshot() ?: return@waitUntil false
+                val frame = if (screen.config == Bitmap.Config.HARDWARE) {
+                    try {
+                        screen.copy(Bitmap.Config.ARGB_8888, false)
+                    } finally {
+                        screen.recycle()
+                    }
+                } else screen
+                try {
+                    headingPixels = 0
+                    if (bounds.intersect(0, 0, frame.width, frame.height)) {
+                        val row = IntArray(bounds.width())
+                        for (y in bounds.top until bounds.bottom) {
+                            frame.getPixels(row, 0, row.size, bounds.left, y, row.size, 1)
+                            headingPixels += row.count { (it and 0xffffff) == 0x334a3b }
+                        }
+                    }
+                    headingPixels > 100
+                } finally {
+                    frame.recycle()
+                }
             }
+            assertTrue("Original green heading must be painted inside the mail renderer", headingPixels > 100)
+            capture("rendering-check")
             assertFalse(device.hasObject(By.textContains("SCRIPT_EXECUTED")))
             scenario.onActivity {
                 val renderer = requireNotNull(web(it.window.decorView))
@@ -738,6 +741,9 @@ class OriginalMailTest {
                 }
                 rendered
             }
+            // The offline banner uses the Compose clock. Elapse its four-second display
+            // period before waiting for the exit animation and the platform WebView.
+            compose.mainClock.advanceTimeBy(4000)
             compose.waitUntil(6000) {
                 compose.onAllNodesWithTag("operation-bubble").fetchSemanticsNodes().isEmpty()
             }

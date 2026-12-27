@@ -15,6 +15,7 @@ import org.junit.Test
 
 class ContactEditingTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val returningMailbox = ReturningMailboxRule()
 
     @Test
     fun editedNameSurvivesLaterMailAndTheContactStillStartsACompose() {

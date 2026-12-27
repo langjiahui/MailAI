@@ -24,10 +24,25 @@ const {chromium,webkit} = require('playwright');
     assert.deepEqual(await entries.locator('span').allTextContents(),['打印邮件','分享邮件']);
     assert.equal(await entries.locator('svg').count(),2);
     assert.deepEqual(await entries.locator('svg').evaluateAll(icons=>icons.map(icon=>icon.getBoundingClientRect().width)),[16,16]);
+    // Let startup finish applying the actual account theme. Keep subsequent
+    // refreshes in sync with the tested palette, including language changes.
+    await page.waitForFunction(()=>!!document.body.dataset.petStage);
+    const growth=await page.evaluate(()=>api('/api/companion/growth'));
+    growth.items=growth.items.map(item=>({...item,owned:item.slot==='theme'||item.owned}));
+    let equipped=growth.equipped.theme || '';
+    await page.route('**/api/companion/growth',route=>route.fulfill({
+      json:{...growth,equipped:{...growth.equipped,theme:equipped}}
+    }));
+    async function setPalette(theme) {
+      if (equipped!==theme) {
+        equipped=theme;
+        await page.evaluate(()=>mailaiPet.refresh());
+      }
+      await page.waitForFunction(value=>(document.documentElement.dataset.rewardTheme||'')===value,theme);
+    }
     for(const palette of ['theme_monochrome','theme_baowu','']) for(const mode of ['light','dark']) {
-      const hoverColor=await page.evaluate(({palette,mode})=>{
-        if(palette)document.documentElement.dataset.rewardTheme=palette;
-        else delete document.documentElement.dataset.rewardTheme;
+      await setPalette(palette);
+      const hoverColor=await page.evaluate(mode=>{
         applyTheme(mode);
         const probe=document.createElement('span');
         probe.style.backgroundColor='var(--desk-hover)';
@@ -35,7 +50,7 @@ const {chromium,webkit} = require('playwright');
         const color=getComputedStyle(probe).backgroundColor;
         probe.remove();
         return color;
-      },{palette,mode});
+      },mode);
       const actions=page.locator('.reading-more-panel button:not([data-reading-action="delete-current"]):enabled');
       for(const action of await actions.all()){
         await action.hover();
@@ -268,10 +283,10 @@ const {chromium,webkit} = require('playwright');
     assert.ok(await dialog.evaluate(el=>el.getBoundingClientRect().width<=innerWidth));
     assert.ok(await frame.evaluate(el=>el.getBoundingClientRect().height>=innerHeight*.6));
     for(const language of ['zh-CN','en']) for(const theme of ['','theme_monochrome','theme_baowu']) {
-      await page.evaluate(({language,theme})=>{
+      await setPalette(theme);
+      await page.evaluate(language=>{
         setI18nLanguage(language);document.body.style.zoom='1.25';document.documentElement.style.setProperty('--fz','1.25');
-        if(theme)document.documentElement.dataset.rewardTheme=theme;else document.documentElement.removeAttribute('data-reward-theme');
-      },{language,theme});
+      },language);
       for(const mode of ['light','dark']) {
         await page.evaluate(mode=>applyTheme(mode),mode);
         const metrics=await dialog.evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,overflow:el.scrollWidth>el.clientWidth+2};});
@@ -284,7 +299,8 @@ const {chromium,webkit} = require('playwright');
     const landscapeActions=await dialog.locator('footer').boundingBox();
     assert.ok(landscapeActions.y+landscapeActions.height<=320);
     await page.setViewportSize({width:375,height:812});
-    await page.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');setI18nLanguage('zh-CN');document.documentElement.removeAttribute('data-reward-theme');});
+    await setPalette('');
+    await page.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');setI18nLanguage('zh-CN');});
     const pdfRequests=[];
     await page.route(/\/api\/emails\/\d+\/pdf/,async route=>{
       pdfRequests.push(route.request());

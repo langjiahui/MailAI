@@ -245,10 +245,20 @@ def api_portable_backups():
 
 
 @router.get("/api/system/portable-backups/download/{filename}")
-def api_download_portable_backup(filename: str):
+def api_download_portable_backup(filename: str, part: int = 0):
     from ... import portable_backup
     try:
-        return FileResponse(portable_backup.stored_path(filename), filename=filename,
+        path = portable_backup.stored_path(filename)
+        if os.path.isdir(path):
+            from ... import backup_volumes
+            parts = backup_volumes.parts(path)
+            if not 1 <= part <= len(parts):
+                raise ValueError(backup_volumes.INVALID)
+            filename = parts[part-1]['filename']
+            path = os.path.join(path, filename)
+        elif part:
+            raise ValueError("迁移包文件名无效")
+        return FileResponse(path, filename=filename,
                             media_type="application/octet-stream")
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(404, str(exc))
@@ -269,21 +279,56 @@ def api_delete_portable_backup(filename: str):
 async def api_inspect_portable_backup(request: Request, x_migration_password: str = Header(default="", max_length=1024)):
     from ... import portable_backup
     import tempfile
+    import zipfile
+    from .mail_import import _disk_io
+    from ... import backup_volumes
+    multipart = request.headers.get("x-migration-volumes", "") == "1"
+    limit = backup_volumes.MAX_TRANSFER if multipart else portable_backup.MAX_ARCHIVE_SIZE
     upload_dir = os.path.join(config.DATA_DIR, "imports")
     os.makedirs(upload_dir, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(prefix=".upload-", dir=upload_dir)
     try:
+        # The optional bounded UTF-8 prefix is never stored with the upload
+        # or sent in a URL/header. Keep accepting older desktop clients.
         size = 0
+        prefix = bytearray()
         with os.fdopen(descriptor, "wb") as output:
+            sink = backup_volumes.Receiver(output) if multipart else output
+            remaining = int(request.headers.get("x-migration-prefix", "0"))
+            if not 0 <= remaining <= 4096:
+                raise ValueError("迁移密码长度无效")
+            declared = max(0, int(request.headers.get("content-length", "0")) - remaining)
+            if declared > limit:
+                raise ValueError("迁移包超过支持的大小")
+            checked_until = 0
+            if declared:
+                await _disk_io(system_settings._reserve_storage, (upload_dir, declared))
+                checked_until = min(declared, 32 * 1024**2)
             async for chunk in request.stream():
+                if remaining:
+                    part = chunk[:remaining]
+                    prefix.extend(part)
+                    remaining -= len(part)
+                    chunk = chunk[len(part):]
                 size += len(chunk)
-                if size > portable_backup.MAX_ARCHIVE_SIZE:
+                if size > limit:
                     raise ValueError("迁移包超过支持的大小")
-                output.write(chunk)
-        if not size:
+                if chunk:
+                    # Also protect chunked uploads and recheck free space while
+                    # other accounts may be downloading mail on this volume.
+                    if size > checked_until:
+                        needed = max(len(chunk), declared - size + len(chunk))
+                        await _disk_io(system_settings._reserve_storage, (upload_dir, needed))
+                        checked_until = size + 32 * 1024**2
+                    await _disk_io(sink.write, chunk)
+            await _disk_io(sink.finish if multipart else output.flush)
+        if not size or remaining:
             raise ValueError("迁移包为空")
-        return portable_backup.stage_file(temporary, password=x_migration_password)
-    except (ValueError, RuntimeError, OSError, sqlite3.Error, json.JSONDecodeError) as exc:
+        password = prefix.decode('utf-8') if prefix else x_migration_password
+        if len(password) > 1024:
+            raise ValueError("迁移密码长度无效")
+        return await _disk_io(portable_backup.stage_file, temporary, password)
+    except (ValueError, RuntimeError, OSError, sqlite3.Error, zipfile.BadZipFile) as exc:
         raise HTTPException(400, str(exc))
     finally:
         try: os.unlink(temporary)
@@ -296,7 +341,8 @@ def api_restore_portable_backup(payload: PortableImportRequest):
     if not pipeline._poll_lock.acquire(blocking=False):
         raise HTTPException(409, "邮件正在同步，请等待同步完成后导入")
     try:
-        return portable_backup.restore_staged(payload.import_token, password=payload.password)
+        return portable_backup.restore_staged(payload.import_token, password=payload.password,
+                                             since=payload.since, until=payload.until)
     except (ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
         raise HTTPException(400, str(exc))
     finally:
@@ -313,9 +359,9 @@ def api_discard_portable_backup(token: str):
 
 
 @router.post("/api/system/backups")
-def api_create_backup(include_raw: bool = True):
+def api_create_backup(include_raw: bool = True, incremental: bool = False):
     try:
-        return system_settings.create_backup(include_raw)
+        return system_settings.create_backup(include_raw, incremental=incremental)
     except Exception as exc:
         log.exception("创建备份失败")
         raise HTTPException(500, f"创建备份失败: {exc}")
@@ -324,7 +370,15 @@ def api_create_backup(include_raw: bool = True):
 @router.get("/api/system/backups/{filename}")
 def api_download_backup(filename: str):
     try:
-        return FileResponse(system_settings.backup_path(filename), filename=filename,
+        path = system_settings.backup_path(filename)
+        if system_settings.incremental_backup.is_delta(filename):
+            from ...incremental_backup import standalone
+            from starlette.background import BackgroundTask
+            context = standalone(path)
+            complete = context.__enter__()
+            return FileResponse(complete, filename=complete.name, media_type="application/zip",
+                                background=BackgroundTask(context.__exit__, None, None, None))
+        return FileResponse(path, filename=filename,
                             media_type="application/zip")
     except (ValueError, FileNotFoundError):
         raise HTTPException(404, "备份文件不存在")
@@ -334,7 +388,9 @@ def api_download_backup(filename: str):
 def api_delete_backup(filename: str):
     try:
         return system_settings.delete_backup(filename)
-    except (ValueError, FileNotFoundError):
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except FileNotFoundError:
         raise HTTPException(404, "备份文件不存在")
     except OSError as exc:
         raise HTTPException(409, f"无法删除备份：{exc}")

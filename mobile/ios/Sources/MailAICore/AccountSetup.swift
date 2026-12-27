@@ -14,29 +14,29 @@ public struct MailProvider: Equatable, Sendable {
         guard MailValidation.isAddress(address), let domain = address.split(separator: "@").last?.lowercased() else { return nil }
         switch domain {
         case "qq.com", "foxmail.com":
-            return MailProvider(title: domain == "qq.com" ? "QQ 邮箱" : "Foxmail 邮箱",
+            return MailProvider(title: domain == "qq.com" ? String(localized: "QQ 邮箱") : String(localized: "Foxmail 邮箱"),
                 imapHost: "imap.qq.com", smtpHost: "smtp.qq.com",
-                passwordHint: "请在 QQ 邮箱网页版开启 IMAP/SMTP 服务，并使用生成的授权码。")
+                passwordHint: String(localized: "请在 QQ 邮箱网页版开启 IMAP/SMTP 服务，并使用生成的授权码。"))
         case "163.com", "126.com", "yeah.net":
-            return MailProvider(title: domain == "yeah.net" ? "yeah 邮箱" : "\(domain == "163.com" ? "163" : "126") 邮箱",
+            return MailProvider(title: domain == "yeah.net" ? String(localized: "yeah 邮箱") : String(localized: "\(domain == "163.com" ? "163" : "126") 邮箱"),
                 imapHost: "imap.\(domain)", smtpHost: "smtp.\(domain)",
-                passwordHint: "请在邮箱网页版开启 IMAP/SMTP 服务，并使用客户端授权码。")
+                passwordHint: String(localized: "请在邮箱网页版开启 IMAP/SMTP 服务，并使用客户端授权码。"))
         case "icloud.com", "me.com", "mac.com":
-            return MailProvider(title: "iCloud 邮箱", imapHost: "imap.mail.me.com", smtpHost: "smtp.mail.me.com",
-                smtpPort: 587, smtpSecurity: .startTLS, passwordHint: "请使用 Apple 账户生成的 App 专用密码。")
+            return MailProvider(title: String(localized: "iCloud 邮箱"), imapHost: "imap.mail.me.com", smtpHost: "smtp.mail.me.com",
+                smtpPort: 587, smtpSecurity: .startTLS, passwordHint: String(localized: "请使用 Apple 账户生成的 App 专用密码。"))
         case "gmail.com", "googlemail.com":
             return MailProvider(title: "Gmail", imapHost: "imap.gmail.com", smtpHost: "smtp.gmail.com",
-                passwordHint: "请使用开启两步验证后生成的应用专用密码。当前 iOS 版暂不支持 Google 网页授权登录。")
+                passwordHint: String(localized: "请使用开启两步验证后生成的应用专用密码。当前 iOS 版暂不支持 Google 网页授权登录。"))
         case "outlook.com", "hotmail.com", "live.com", "office365.com":
             return MailProvider(title: "Outlook / Microsoft 365", imapHost: "outlook.office365.com", smtpHost: "smtp.office365.com",
                 smtpPort: 587, smtpSecurity: .startTLS,
-                passwordHint: "这类邮箱可能仅允许官方授权登录。当前 iOS 版暂不支持 Microsoft 网页授权；若服务商禁用密码登录，填写服务器也无法连接。")
+                passwordHint: String(localized: "这类邮箱可能仅允许官方授权登录。当前 iOS 版暂不支持 Microsoft 网页授权；若服务商禁用密码登录，填写服务器也无法连接。"))
         case "yahoo.com":
-            return MailProvider(title: "Yahoo 邮箱", imapHost: "imap.mail.yahoo.com", smtpHost: "smtp.mail.yahoo.com",
-                passwordHint: "请使用邮箱服务商提供的客户端应用密码。")
+            return MailProvider(title: String(localized: "Yahoo 邮箱"), imapHost: "imap.mail.yahoo.com", smtpHost: "smtp.mail.yahoo.com",
+                passwordHint: String(localized: "请使用邮箱服务商提供的客户端应用密码。"))
         case "aliyun.com", "sina.com", "sohu.com", "139.com":
-            return MailProvider(title: "\(domain) 邮箱", imapHost: "imap.\(domain)", smtpHost: "smtp.\(domain)",
-                passwordHint: "请开启 IMAP/SMTP 服务，并按邮箱服务商要求使用密码或客户端授权码。")
+            return MailProvider(title: String(localized: "\(domain) 邮箱"), imapHost: "imap.\(domain)", smtpHost: "smtp.\(domain)",
+                passwordHint: String(localized: "请开启 IMAP/SMTP 服务，并按邮箱服务商要求使用密码或客户端授权码。"))
         default: return nil
         }
     }

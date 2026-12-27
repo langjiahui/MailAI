@@ -1,5 +1,6 @@
 package com.mailai.mobile.background
 
+import androidx.core.content.edit
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,44 +22,46 @@ import com.mailai.mobile.mail.Operation
 import com.mailai.mobile.update.UpdateCheckWorker
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class AppPreferences(context: Context) {
     val data = context.getSharedPreferences("mailai.preferences", Context.MODE_PRIVATE)
     var background: Boolean
         get() = data.getBoolean("background", true)
         set(value) {
-            data.edit().putBoolean("background", value).apply()
+            data.edit { putBoolean("background", value) }
         }
 
     var interval: Int
         get() = data.getInt("interval", 15).let { if (it in listOf(15, 30, 60)) it else 15 }
         set(value) {
             require(value in listOf(15, 30, 60))
-            data.edit().putInt("interval", value).apply()
+            data.edit { putInt("interval", value) }
         }
 
     var previews: Boolean
         get() = data.getBoolean("previews", false)
         set(value) {
-            data.edit().putBoolean("previews", value).apply()
+            data.edit { putBoolean("previews", value) }
         }
 
     var autoCheck: Boolean
         get() = data.getBoolean("autoCheck", true)
         set(value) {
-            data.edit().putBoolean("autoCheck", value).apply()
+            data.edit { putBoolean("autoCheck", value) }
         }
 
     var autoDownload: Boolean
         get() = data.getBoolean("autoDownload", true)
         set(value) {
-            data.edit().putBoolean("autoDownload", value).apply()
+            data.edit { putBoolean("autoDownload", value) }
         }
 
     var notificationPrompted: Boolean
         get() = data.getBoolean("notificationPrompted", false)
         set(value) {
-            data.edit().putBoolean("notificationPrompted", value).apply()
+            data.edit { putBoolean("notificationPrompted", value) }
         }
 
     fun needsSync(id: String, now: Long = System.currentTimeMillis()): Boolean {
@@ -70,11 +73,10 @@ class AppPreferences(context: Context) {
     }
 
     fun syncResult(id: String, ok: Boolean) {
-        data
-            .edit()
-            .putLong("sync.$id.time", System.currentTimeMillis())
-            .putBoolean("sync.$id.ok", ok)
-            .apply()
+        data.edit {
+            putLong("sync.$id.time", System.currentTimeMillis())
+            putBoolean("sync.$id.ok", ok)
+        }
     }
 }
 
@@ -139,6 +141,14 @@ object BackgroundSchedule {
     }
 }
 
+/** Keep verification codes off notification surfaces even when previews are enabled. */
+internal fun privateNotification(mail: MailItem): Boolean {
+    val headers = mail.sender + "\n" + mail.subject
+    return com.mailai.mobile.care.MailCare.isCode(headers) ||
+        Regex("安全码|一次性|密码|verification|passcode|security code", RegexOption.IGNORE_CASE)
+            .containsMatchIn(headers)
+}
+
 object MailNotifications {
     const val CHANNEL = "mail-arrivals"
     const val UPDATES = "app-updates"
@@ -146,13 +156,13 @@ object MailNotifications {
     fun channels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "新邮件", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "后台收取到的新邮件"
+            NotificationChannel(CHANNEL, context.getString(R.string.settings_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = context.getString(R.string.settings_channel_detail)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             }
         )
         manager.createNotificationChannel(
-            NotificationChannel(UPDATES, "应用更新", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(UPDATES, context.getString(R.string.settings_updates), NotificationManager.IMPORTANCE_LOW)
         )
     }
 
@@ -200,7 +210,7 @@ object MailNotifications {
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        val preview = AppPreferences(context).previews
+        val preview = AppPreferences(context).previews && !privateNotification(latest)
         val existing =
             context
                 .getSystemService(NotificationManager::class.java)
@@ -212,9 +222,9 @@ object MailNotifications {
         val notification =
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(if (preview) latest.sender else "MailAI · 有新邮件")
-                .setContentText(if (preview) latest.subject else "轻点查看最新邮件")
-                .setSubText(if (mails.size > 1) "${mails.size} 封新邮件" else "")
+                .setContentTitle(if (preview) latest.sender else context.getString(R.string.settings_private_title))
+                .setContentText(if (preview) latest.subject else context.getString(R.string.settings_latest))
+                .setSubText(if (mails.size > 1) context.resources.getQuantityString(R.plurals.settings_new_count, mails.size, mails.size) else "")
                 .setContentIntent(pending)
                 .setAutoCancel(true)
                 // Retry the same batch silently, but a genuinely newer mail may alert again.
@@ -225,8 +235,8 @@ object MailNotifications {
                 .setPublicVersion(
                     NotificationCompat.Builder(context, CHANNEL)
                         .setSmallIcon(R.drawable.ic_notification)
-                        .setContentTitle("MailAI · 有新邮件")
-                        .setContentText("解锁后查看")
+                        .setContentTitle(context.getString(R.string.settings_private_title))
+                        .setContentText(context.getString(R.string.settings_unlock))
                         .build()
                 )
                 .build()
@@ -260,8 +270,8 @@ object MailNotifications {
                     3,
                     NotificationCompat.Builder(context, CHANNEL)
                         .setSmallIcon(R.drawable.ic_notification)
-                        .setContentTitle("MailAI · 通知测试")
-                        .setContentText("看到这条通知，说明系统允许显示邮件提醒")
+                        .setContentTitle(context.getString(R.string.settings_test_title))
+                        .setContentText(context.getString(R.string.settings_test_body))
                         .setContentIntent(pending)
                         .setAutoCancel(true)
                         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -291,8 +301,8 @@ object MailNotifications {
         val n =
             NotificationCompat.Builder(context, UPDATES)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(if (ready) "MailAI 更新已准备好" else "MailAI 有新版本")
-                .setContentText(if (ready) "轻点查看并安装，邮件和草稿会保留" else "轻点查看更新内容")
+                .setContentTitle(if (ready) context.getString(R.string.settings_install_ready) else context.getString(R.string.settings_new_version))
+                .setContentText(if (ready) context.getString(R.string.settings_install) else context.getString(R.string.settings_changes))
                 .setContentIntent(pending)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
@@ -305,40 +315,45 @@ object MailNotifications {
 
 class MailSyncWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
-    private val operation = Operation()
-
-    override suspend fun doWork(): Result =
-        cancellableIo(operation::cancel) {
-            val prefs = AppPreferences(applicationContext)
-            if (!prefs.background) return@cancellableIo Result.success()
-            val repo = (applicationContext as MailApplication).repository
-            var failed = false
-            try {
-                for (account in repo.initialize()) {
-                    if (!prefs.background || isStopped) break
-                    try {
-                        repo.deliverPending(account)
-                        repo.syncBackground(
-                            account,
-                            operation,
-                            inputData.getBoolean("force", false),
-                        )
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        failed = true
-                        // syncBackground records network failures while holding its account lock.
-                    }
-                }
-                if (failed && runAttemptCount < 3) Result.retry() else Result.success()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (runAttemptCount < 3) Result.retry() else Result.failure()
-            } finally {
-                operation.release()
+    override suspend fun doWork(): Result = try {
+        val prefs = AppPreferences(applicationContext)
+        val repo = (applicationContext as MailApplication).repository
+        val failures = syncAccounts(repo.accounts.all()) { account, operation ->
+            if (prefs.background && !isStopped) {
+                repo.deliverPending(account)
+                repo.syncBackground(account, operation, inputData.getBoolean("force", false))
             }
         }
+        if (failures.isNotEmpty() && runAttemptCount < 3) Result.retry() else Result.success()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        if (runAttemptCount < 3) Result.retry() else Result.failure()
+    }
+}
+
+/** A stalled server must not hold up every mailbox or share a cancellation token with another. */
+internal suspend fun syncAccounts(
+    accounts: List<Account>, sync: suspend (Account, Operation) -> Unit,
+): List<String> = coroutineScope {
+    val permits = Semaphore(2)
+    accounts.map { account ->
+        async(Dispatchers.IO) {
+            permits.withPermit {
+                val operation = Operation()
+                try {
+                    cancellableIo(operation::cancel) { sync(account, operation) }
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    account.id
+                } finally {
+                    operation.release()
+                }
+            }
+        }
+    }.awaitAll().filterNotNull()
 }
 
 /** Closing sockets on cancellation makes WorkManager stop promptly, including blocked reads. */

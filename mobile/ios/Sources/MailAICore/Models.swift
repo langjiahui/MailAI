@@ -10,9 +10,9 @@ public enum MailFailure: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .invalid(let message): return message
-        case .missingPassword: return "无法读取邮箱凭据，请重新添加账号。"
-        case .changedMailbox: return "服务器文件夹已重建，请刷新列表后重新打开邮件。"
-        case .uncertainSend: return "发送结果待确认。请先查看收件方或服务器已发送邮件，确认未送达后才能再次发送。"
+        case .missingPassword: return String(localized: "无法读取邮箱凭据，请重新添加账号。")
+        case .changedMailbox: return String(localized: "服务器文件夹已重建，请刷新列表后重新打开邮件。")
+        case .uncertainSend: return String(localized: "发送结果待确认。请先查看收件方或服务器已发送邮件，确认未送达后才能再次发送。")
         }
     }
 }
@@ -20,7 +20,7 @@ public enum MailFailure: LocalizedError, Equatable {
 public enum TransportSecurity: String, Codable, CaseIterable, Identifiable, Sendable {
     case tls, startTLS
     public var id: String { rawValue }
-    public var title: String { self == .tls ? "SSL / TLS" : "STARTTLS（强制加密）" }
+    public var title: String { self == .tls ? "SSL / TLS" : String(localized: "STARTTLS（强制加密）") }
 }
 
 public struct MailAccount: Codable, Identifiable, Equatable, Sendable {
@@ -62,13 +62,13 @@ public struct MailAccount: Codable, Identifiable, Equatable, Sendable {
         result.smtpHost = smtpHost.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard MailValidation.isAddress(result.email), !result.username.isEmpty,
               !MailValidation.hasControl(result.username), !MailValidation.hasControl(displayName) else {
-            throw MailFailure.invalid("请填写完整邮箱地址、登录用户名和有效显示名称。")
+            throw MailFailure.invalid(String(localized: "请填写完整邮箱地址、登录用户名和有效显示名称。"))
         }
         for host in [result.imapHost, result.smtpHost] {
             try MailValidation.validateHost(host)
         }
         guard (1...65535).contains(imapPort), (1...65535).contains(smtpPort) else {
-            throw MailFailure.invalid("端口必须在 1 到 65535 之间。")
+            throw MailFailure.invalid(String(localized: "端口必须在 1 到 65535 之间。"))
         }
         return result
     }
@@ -87,11 +87,11 @@ public enum MailValidation {
     }
 
     public static func recipients(_ value: String) throws -> [String] {
-        guard !hasControl(value) else { throw MailFailure.invalid("收件地址不能包含换行。") }
+        guard !hasControl(value) else { throw MailFailure.invalid(String(localized: "收件地址不能包含换行。")) }
         let parts = value.split(whereSeparator: { ",;，；".contains($0) })
             .map { $0.trimmingCharacters(in: .whitespaces) }
         guard !parts.isEmpty, parts.count <= 50, parts.allSatisfy(isAddress) else {
-            throw MailFailure.invalid("请输入完整邮箱地址，以逗号分隔；最多 50 位收件人。")
+            throw MailFailure.invalid(String(localized: "请输入完整邮箱地址，以逗号分隔；最多 50 位收件人。"))
         }
         var seen = Set<String>()
         return parts.filter { seen.insert($0.lowercased()).inserted }
@@ -104,7 +104,7 @@ public enum MailValidation {
               !host.hasPrefix("127."), !host.hasPrefix("169.254."),
               !["0.0.0.0", "::", "::1"].contains(host),
               !host.lowercased().hasPrefix("fe80:") else {
-            throw MailFailure.invalid("请填写邮箱服务器域名，不能使用网址、回环或链路本地地址。")
+            throw MailFailure.invalid(String(localized: "请填写邮箱服务器域名，不能使用网址、回环或链路本地地址。"))
         }
         // NIOSSL fullVerification checks an IP literal against the peer's IP SAN,
         // even when SNI is omitted. User-configured private mail endpoints are valid.
@@ -113,7 +113,7 @@ public enum MailValidation {
             let bytes = withUnsafeBytes(of: v4) { Array($0) }
             guard (1...223).contains(bytes[0]), bytes[0] != 127,
                   !(bytes[0] == 169 && bytes[1] == 254) else {
-                throw MailFailure.invalid("邮箱服务器不能使用回环、链路本地、组播或未指定地址。")
+                throw MailFailure.invalid(String(localized: "邮箱服务器不能使用回环、链路本地、组播或未指定地址。"))
             }
             return
         }
@@ -121,7 +121,7 @@ public enum MailValidation {
         if inet_pton(AF_INET6, host, &v6) == 1 {
             let bytes = withUnsafeBytes(of: v6) { Array($0) }
             guard bytes[0] & 0xe0 == 0x20 || bytes[0] & 0xfe == 0xfc else {
-                throw MailFailure.invalid("请使用公网或公司内网 IPv6 地址，不能使用回环、链路本地或映射地址。")
+                throw MailFailure.invalid(String(localized: "请使用公网或公司内网 IPv6 地址，不能使用回环、链路本地或映射地址。"))
             }
             return
         }
@@ -131,7 +131,7 @@ public enum MailValidation {
               labels.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 63 &&
                   $0.first != "-" && $0.last != "-" &&
                   $0.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 } }) else {
-            throw MailFailure.invalid("请填写有效的邮箱服务器域名或 IP 地址，不包含端口或网址。")
+            throw MailFailure.invalid(String(localized: "请填写有效的邮箱服务器域名或 IP 地址，不包含端口或网址。"))
         }
     }
 }
@@ -162,21 +162,55 @@ public struct MailFolder: Codable, Identifiable, Hashable, Sendable {
         }
         return result
     }
-    public var title: String {
+    /// Keep routing, folder ordering and move commands independent of the UI language.
+    public enum Kind: Int, Sendable {
+        case inbox, sent, drafts, archive, trash, junk, custom
+    }
+    public var kind: Kind {
         let displayed = displayName
         let value = role ?? displayed.lowercased().split(separator: "/").last.map(String.init) ?? displayed.lowercased()
         switch value {
-        case "inbox": return "收件箱"
-        case "sent", "sent messages", "sent items", "已发送邮件", "已发送的邮件": return "已发送"
-        case "drafts", "draft", "草稿箱": return "草稿"
-        case "trash", "deleted", "deleted messages", "deleted items", "已删除邮件", "已删除的邮件", "已删除项目", "已删除": return "废纸篓"
-        case "archive", "archives", "all mail": return "归档"
-        case "junk", "spam": return "垃圾邮件"
-        default: return displayed
+        case "inbox": return .inbox
+        case "sent", "sent messages", "sent items", "已发送邮件", "已发送的邮件": return .sent
+        case "drafts", "draft", "草稿箱": return .drafts
+        case "trash", "deleted", "deleted messages", "deleted items", "已删除邮件", "已删除的邮件", "已删除项目", "已删除": return .trash
+        case "archive", "archives", "all mail": return .archive
+        case "junk", "spam": return .junk
+        default:
+            // Chinese names were also recognized by their exact display title.
+            // Do not treat an arbitrary nested user folder as a special mailbox.
+            switch displayed {
+            case "收件箱": return .inbox
+            case "已发送": return .sent
+            case "草稿": return .drafts
+            case "废纸篓": return .trash
+            case "归档": return .archive
+            case "垃圾邮件": return .junk
+            default: return .custom
+            }
+        }
+    }
+    public var title: String {
+        switch kind {
+        case .inbox: return String(localized: "收件箱")
+        case .sent: return String(localized: "已发送")
+        case .drafts: return String(localized: "草稿")
+        case .archive: return String(localized: "归档")
+        case .trash: return String(localized: "废纸篓")
+        case .junk: return String(localized: "垃圾邮件")
+        case .custom: return displayName
         }
     }
     public var symbol: String {
-        switch title { case "收件箱": return "tray"; case "已发送": return "paperplane"; case "草稿": return "doc"; case "废纸篓": return "trash"; case "归档": return "archivebox"; case "垃圾邮件": return "exclamationmark.shield"; default: return "folder" }
+        switch kind {
+        case .inbox: return "tray"
+        case .sent: return "paperplane"
+        case .drafts: return "doc"
+        case .archive: return "archivebox"
+        case .trash: return "trash"
+        case .junk: return "exclamationmark.shield"
+        case .custom: return "folder"
+        }
     }
     public init(name: String) { self.name = name }
 }
@@ -276,6 +310,7 @@ public struct MailDraft: Codable, Equatable, Identifiable, Sendable {
     public var attachments: [MailAttachment] { get { attachmentItems ?? [] } set { attachmentItems = newValue } }
     public var html: String?
     public var sentCopyPending: Bool?
+    public var followUp: FollowUpCheck?
     public var to = ""
     public var subject = ""
     public var text = ""
@@ -287,16 +322,16 @@ public struct MailDraft: Codable, Equatable, Identifiable, Sendable {
     public func validateForSending() throws -> [String] {
         guard state == .editing else { throw MailFailure.uncertainSend }
         guard !MailValidation.hasControl(subject), subject.count <= 998 else {
-            throw MailFailure.invalid("主题不能包含换行，长度不能超过 998 字符。")
+            throw MailFailure.invalid(String(localized: "主题不能包含换行，长度不能超过 998 字符。"))
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty else {
-            throw MailFailure.invalid("请先填写邮件正文。")
+            throw MailFailure.invalid(String(localized: "请先填写邮件正文。"))
         }
-        guard text.utf8.count <= 1_000_000 else { throw MailFailure.invalid("首版正文上限为 1 MB。") }
+        guard text.utf8.count <= 1_000_000 else { throw MailFailure.invalid(String(localized: "首版正文上限为 1 MB。")) }
         let groups = try recipientGroups()
         guard attachments.count <= 20, attachments.reduce(0, { $0 + ($1.data?.count ?? $1.size) }) <= MailAttachment.totalLimit,
               attachments.allSatisfy({ ($0.data != nil || $0.localReference != nil) && ($0.data?.count ?? $0.size) <= MailAttachment.singleLimit }) else {
-            throw MailFailure.invalid("附件最多 20 个、单个 15 MB、合计 25 MB，请检查附件是否完整。")
+            throw MailFailure.invalid(String(localized: "附件最多 20 个、单个 15 MB、合计 25 MB，请检查附件是否完整。"))
         }
         return groups.to
     }
@@ -308,7 +343,7 @@ public struct MailDraft: Codable, Equatable, Identifiable, Sendable {
         }
         let primary = try parse(to), copies = try parse(cc), blind = try parse(bcc)
         guard !primary.isEmpty, primary.count + copies.count + blind.count <= 50 else {
-            throw MailFailure.invalid("请填写至少一位收件人；收件人、抄送和密送合计最多 50 位。")
+            throw MailFailure.invalid(String(localized: "请填写至少一位收件人；收件人、抄送和密送合计最多 50 位。"))
         }
         return MailRecipients(to: primary, cc: copies, bcc: blind)
     }

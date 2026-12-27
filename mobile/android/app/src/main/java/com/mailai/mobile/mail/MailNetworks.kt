@@ -1,5 +1,6 @@
 package com.mailai.mobile.mail
 
+import com.mailai.mobile.mailText
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -34,7 +35,7 @@ internal class MailNetworks(context: Context) {
     }
 
     fun route(): MailRoute {
-        val network = selected() ?: throw SocketException("没有可用网络，请连接 Wi-Fi 或移动网络后重试")
+        val network = selected() ?: throw SocketException(mailText("没有可用网络，请连接 Wi-Fi 或移动网络后重试", "No network. Connect to Wi-Fi or mobile data and try again."))
         return MailRoute(
             { host -> NetworkPolicy.resolveMail(host, network::getAllByName) },
             network::bindSocket,

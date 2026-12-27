@@ -1,7 +1,12 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.appText
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
+import com.mailai.mobile.care.MailCare
+import com.mailai.mobile.care.CareMode
+import com.mailai.mobile.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +36,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -73,17 +77,19 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
     val paper = MaterialTheme.colorScheme.surface
     val green = MaterialTheme.colorScheme.primary
     val mint = MaterialTheme.colorScheme.primaryContainer
-    val compact =
-        LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.3f
+    val compact = compactMailWindow()
     val focus = LocalFocusManager.current
     val density = LocalDensity.current
-    val composeDiameter =
-        maxOf(64f, 44f + 16f * density.fontScale, 16f + 24f * density.fontScale).dp
+    // At very large text sizes even the first row can sit under a floating action.
+    // Keep the circular action in its own space and let the list scroll above it.
+    val dockCompose = narrowMailLabels() && mailWindowHeight() >= 480.dp
+    val composeDiameter = if (dockCompose) 52.dp
+        else maxOf(64f, 44f + 16f * density.fontScale, 16f + 24f * density.fontScale).dp
     var composeHeight by rememberSaveable { mutableFloatStateOf(composeDiameter.value) }
     val haptic = LocalHapticFeedback.current
     var moreOpen by remember { mutableStateOf(false) }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val shortScreen = LocalConfiguration.current.screenHeightDp < 480
+    val shortScreen = mailWindowHeight() < 480.dp
     val filtered =
         remember(vm.mails, vm.query, vm.unreadOnly, vm.filter) {
             vm.mails.filter {
@@ -116,23 +122,26 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                 Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(
-                    onClick = { vm.go("boxes") },
-                    enabled = !vm.busy,
-                    modifier = Modifier.semantics { contentDescription = "返回" },
-                ) {
-                    InboxIcon(InboxGlyph.Back, ink)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (shortScreen) boxName(vm.folder) else "邮箱",
-                        color = ink,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
-                    )
+                Box(Modifier.weight(1f)) {
+                    TextButton(
+                        onClick = { vm.go("boxes") },
+                        enabled = !vm.busy,
+                        modifier = Modifier.semantics { contentDescription = appText(R.string.mail_back) },
+                    ) {
+                        InboxIcon(InboxGlyph.Back, ink)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (shortScreen) boxName(vm.folder) else appText(if (compact) R.string.mail_short_folder else R.string.mail_mailbox),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = ink,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                        )
+                    }
                 }
-                Spacer(Modifier.weight(1f))
                 XiaoyouButton(vm)
-                val retry = vm.canRetry && (vm.error || vm.status.startsWith("已取消"))
+                val retry = vm.canRetry && (vm.error || vm.operationCanceled)
                 IconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -142,7 +151,7 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                     modifier =
                         Modifier.semantics {
                             contentDescription =
-                                if (vm.busy) "取消同步" else if (retry) "重试同步" else "刷新邮件"
+                                if (vm.busy) appText(R.string.mail_cancel_sync) else if (retry) appText(R.string.mail_retry_sync) else appText(R.string.mail_refresh_mail)
                         },
                 ) {
                     if (vm.busy)
@@ -155,7 +164,7 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                 }
                 Box {
                     IconButton(onClick = { moreOpen = true }, enabled = !vm.busy) {
-                        InboxIcon(InboxGlyph.More, ink, "更多选项")
+                        InboxIcon(InboxGlyph.More, ink, appText(R.string.mail_more_options))
                     }
                     DropdownMenu(
                         expanded = moreOpen,
@@ -163,7 +172,7 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                         shape = RoundedCornerShape(18.dp),
                         containerColor = paper,
                     ) {
-                        listOf("通讯录" to "contacts", "草稿与发送记录" to "drafts", "通知与更新" to "settings")
+                        listOf(appText(R.string.mail_contacts) to "contacts", appText(R.string.mail_drafts_activity) to "drafts", appText(R.string.mail_notifications_updates) to "settings")
                             .forEach { (title, route) ->
                                 DropdownMenuItem(
                                     text = { Text(title) },
@@ -179,10 +188,12 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
             }
             // Title scrolls away; search stays within thumb reach and never covers the list.
             LazyColumn(
-                modifier = Modifier.weight(1f).testTag("inbox-list"),
+                modifier = Modifier.weight(1f)
+                    .padding(bottom = if (dockCompose && !keyboardVisible) composeDiameter + 16.dp else 0.dp)
+                    .testTag("inbox-list"),
                 state = listState,
                 contentPadding =
-                    PaddingValues(bottom = if (keyboardVisible) 24.dp else composeHeight.dp + 40.dp),
+                    PaddingValues(bottom = if (keyboardVisible || dockCompose) 24.dp else composeHeight.dp + 40.dp),
             ) {
                 // Keep the focused search visible when the IME leaves a short viewport.
                 if (!keyboardVisible && !shortScreen)
@@ -190,18 +201,18 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                         Column(
                             Modifier.fillMaxWidth()
                                 .padding(horizontal = 22.dp)
-                                .padding(top = 12.dp, bottom = 18.dp)
+                                .padding(top = if (dockCompose) 2.dp else 12.dp, bottom = if (dockCompose) 8.dp else 18.dp)
                         ) {
                             Text(
                                 if (vm.filter !in listOf(MailFilter.ALL, MailFilter.UNREAD))
                                     vm.filter.title
                                 else boxName(vm.folder),
-                                fontSize = 30.sp,
+                                fontSize = if (dockCompose) 24.sp else 30.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ink,
                             )
                             Text(
-                                vm.account?.email ?: "添加邮箱后即可收发邮件",
+                                vm.account?.email ?: appText(R.string.mail_add_an_account_to_send_and),
                                 Modifier.padding(top = 3.dp),
                                 color = secondary,
                                 fontSize = 14.sp,
@@ -238,6 +249,12 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                     )
                     Spacer(Modifier.height(10.dp))
                 }
+                val day = vm.care.day
+                if (!keyboardVisible && vm.query.isBlank() && vm.filter == MailFilter.ALL && !vm.unreadOnly &&
+                    day.account == vm.account?.id && vm.folder.equals("INBOX", true) && day.count > 0)
+                    item(key = "today") {
+                        CareTodayRow(day.count, !vm.busy) { vm.openCare(CareMode.BOARD) }
+                    }
                 if (filtered.isEmpty())
                     item(key = "empty") {
                         Column(
@@ -250,21 +267,21 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                                     vm.filter != MailFilter.ALL
                             Text(
                                 when {
-                                    vm.query.isNotBlank() -> "没有匹配的邮件"
-                                    vm.unreadOnly -> "暂无未读邮件"
-                                    vm.filter == MailFilter.STARRED -> "暂无星标邮件"
-                                    vm.filter == MailFilter.ATTACHMENTS -> "暂无附件邮件"
-                                    vm.busy -> "正在收取邮件…"
-                                    else -> "暂无邮件"
+                                    vm.query.isNotBlank() -> appText(R.string.mail_no_matching_messages)
+                                    vm.unreadOnly -> appText(R.string.mail_no_unread_messages)
+                                    vm.filter == MailFilter.STARRED -> appText(R.string.mail_no_starred_messages)
+                                    vm.filter == MailFilter.ATTACHMENTS -> appText(R.string.mail_no_messages_with_attachments)
+                                    vm.busy -> appText(R.string.mail_checking_mail)
+                                    else -> appText(R.string.mail_no_messages_yet)
                                 },
                                 color = ink,
                                 fontSize = 18.sp,
                             )
                             Text(
                                 when {
-                                    vm.query.isNotBlank() -> "搜索范围是此设备已缓存的邮件"
-                                    vm.unreadOnly -> "可以查看全部邮件，或刷新检查新邮件。"
-                                    else -> "刷新收取邮件；离线时可阅读已缓存内容。"
+                                    vm.query.isNotBlank() -> appText(R.string.mail_searching_messages_cached_on_this_device)
+                                    vm.unreadOnly -> appText(R.string.mail_view_all_messages_or_refresh_to)
+                                    else -> appText(R.string.mail_refresh_to_check_for_mail_cached)
                                 },
                                 Modifier.padding(top = 10.dp),
                                 color = secondary,
@@ -280,7 +297,7 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                                     enabled = !vm.busy,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("搜索整个${boxName(vm.folder)}")
+                                    Text(appText(R.string.mail_search_all_of, boxName(vm.folder)))
                                 }
                             if (searching)
                                 TextButton(
@@ -289,10 +306,10 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                                         focus.clearFocus()
                                     }
                                 ) {
-                                    Text("查看全部邮件")
+                                    Text(appText(R.string.mail_view_all_messages))
                                 }
                             else if (vm.account == null)
-                                TextButton(onClick = { vm.go("add") }) { Text("添加邮箱") }
+                                TextButton(onClick = { vm.go("add") }) { Text(appText(R.string.mail_add_account)) }
                         }
                     }
                 items(filtered, key = { it.key }) { mail ->
@@ -318,7 +335,7 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                             enabled = !vm.busy,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("加载更早邮件")
+                            Text(appText(R.string.mail_load_older_messages))
                         }
                     }
             }
@@ -334,11 +351,11 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                 enabled = !vm.busy && vm.account != null,
                 modifier =
                     Modifier.align(Alignment.BottomEnd)
-                        .padding(20.dp)
+                        .padding(end = 20.dp, bottom = if (dockCompose) 8.dp else 20.dp)
                         .size(composeDiameter)
                         .onSizeChanged { composeHeight = with(density) { it.height.toDp().value } }
                         .testTag("inbox-compose")
-                        .semantics { contentDescription = if (vm.busy) "同步完成后可写信" else "写信" },
+                        .semantics { contentDescription = if (vm.busy) appText(R.string.mail_compose_after_sync) else appText(R.string.mail_compose) },
                 shape = CircleShape,
                 shadowElevation = 4.dp,
                 color = if (!vm.busy && vm.account != null) green else mint,
@@ -356,8 +373,8 @@ internal fun RefinedInbox(vm: MailViewModel, listState: LazyListState) {
                         if (!vm.busy && vm.account != null) MaterialTheme.colorScheme.onPrimary
                         else secondary,
                     )
-                    Text(
-                        "写信",
+                    if (!dockCompose) Text(
+                        appText(R.string.mail_short_compose),
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         fontWeight = FontWeight.Medium,
@@ -388,6 +405,9 @@ private fun InboxSearch(
     var expanded by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
+    // A short prompt and a small count fit together. Keep the full row for typing and long filters.
+    val inlineSearch = compact && query.isEmpty() && filter == MailFilter.ALL &&
+        (counts[filter] ?: 0) < 100 && mailContentWidth() >= 320.dp
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 4.dp),
         shape = RoundedCornerShape(30.dp),
@@ -397,14 +417,14 @@ private fun InboxSearch(
         Column(Modifier.padding(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onSearch, modifier = Modifier.testTag("open-search")) {
-                    InboxIcon(InboxGlyph.Search, secondary, "分类搜索")
+                    InboxIcon(InboxGlyph.Search, secondary, appText(R.string.mail_search_by_field))
                 }
                 BasicTextField(
                     query,
                     onQuery,
                     modifier =
                         Modifier.weight(1f).heightIn(min = 44.dp).testTag("mail-search").semantics {
-                            contentDescription = "搜索本地邮件"
+                            contentDescription = appText(R.string.mail_search_on_device)
                         },
                     singleLine = true,
                     textStyle = TextStyle(color = ink, fontSize = 14.sp),
@@ -421,7 +441,11 @@ private fun InboxSearch(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (query.isEmpty())
                                 Text(
-                                    if (compact) "搜索邮件" else "搜索邮件（发件人、主题）",
+                                    when {
+                                        inlineSearch -> appText(R.string.mail_short_search)
+                                        compact -> appText(R.string.mail_search_mail)
+                                        else -> appText(R.string.mail_search_mail_by_sender_or_subject)
+                                    },
                                     color = secondary,
                                     fontSize = 14.sp,
                                     maxLines = 1,
@@ -433,9 +457,9 @@ private fun InboxSearch(
                 )
                 if (query.isNotEmpty())
                     IconButton(onClick = { onQuery("") }) {
-                        InboxIcon(InboxGlyph.Close, secondary, "清除")
+                        InboxIcon(InboxGlyph.Close, secondary, appText(R.string.mail_clear))
                     }
-                if (!compact) {
+                if (!compact || inlineSearch) {
                     Box(Modifier.width(1.dp).height(22.dp).background(secondary.copy(alpha = .16f)))
                     InboxFilter(
                         filter,
@@ -453,7 +477,7 @@ private fun InboxSearch(
                     )
                 }
             }
-            if (compact) {
+            if (compact && !inlineSearch) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     InboxFilter(
                         filter,
@@ -494,7 +518,7 @@ private fun InboxFilter(
             shape = RoundedCornerShape(24.dp),
             modifier =
                 Modifier.testTag("inbox-filter").semantics {
-                    contentDescription = "筛选邮件，${filter.title} ${counts[filter] ?: 0} 封，当前已缓存"
+                    contentDescription = appText(R.string.mail_cached_count, filter.title, counts[filter] ?: 0)
                 },
         ) {
             Row(
@@ -503,8 +527,8 @@ private fun InboxFilter(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    if (filter == MailFilter.STARRED) "星标"
-                    else if (filter == MailFilter.ATTACHMENTS) "附件" else filter.title,
+                    if (filter == MailFilter.STARRED) appText(R.string.mail_starred_label)
+                    else if (filter == MailFilter.ATTACHMENTS) appText(R.string.mail_short_files) else filter.title,
                     color = green,
                     fontSize = 14.sp,
                 )
@@ -525,7 +549,7 @@ private fun InboxFilter(
                     animateColorAsState(
                         if (selected) mint else Color.Transparent,
                         tween(140),
-                        label = "邮件筛选",
+                        label = appText(R.string.mail_mail_filters),
                     )
                 DropdownMenuItem(
                     text = {
@@ -533,7 +557,7 @@ private fun InboxFilter(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
-                            Text(item.title)
+                            Text(item.title, Modifier.weight(1f, fill = false))
                             Text(count.toString())
                         }
                     },
@@ -571,7 +595,7 @@ private fun InboxMailRow(
     onClick: () -> Unit,
 ) {
     val sender = remember(mail.sender) { MailAddresses.sender(mail.sender) }
-    val label = sender.label.ifBlank { "未知发件人" }
+    val label = sender.label.ifBlank { appText(R.string.mail_unknown_sender) }
     val preview = remember(mail.body) { mail.body?.replace(Regex("\\s+"), " ")?.trim().orEmpty() }
     Row(
         Modifier.fillMaxWidth()
@@ -608,12 +632,12 @@ private fun InboxMailRow(
                     if (mail.unread)
                         Box(
                             Modifier.size(7.dp).clip(CircleShape).background(green).semantics {
-                                contentDescription = "未读"
+                                contentDescription = appText(R.string.mail_unread)
                             }
                         )
                 }
                 Text(
-                    mail.subject.ifBlank { "（无主题）" },
+                    MailCare.subject(mail).ifBlank { appText(R.string.mail_no_subject) },
                     Modifier.padding(end = 40.dp),
                     color = ink,
                     fontSize = 14.sp,
@@ -622,7 +646,7 @@ private fun InboxMailRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    preview.ifBlank { "点开读取正文" },
+                    MailCare.snippet(mail, preview.take(350)).ifBlank { appText(R.string.mail_tap_to_read) },
                     Modifier.padding(end = 40.dp),
                     color = secondary,
                     fontSize = 13.sp,
@@ -638,7 +662,7 @@ private fun InboxMailRow(
                     ) {
                         InboxIcon(InboxGlyph.Attachment, secondary, modifier = Modifier.size(16.dp))
                         Text(
-                            "${mail.visibleAttachments().size} 个附件",
+                            appText(R.string.mail_attachment_count, mail.visibleAttachments().size),
                             color = secondary,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
@@ -653,7 +677,7 @@ private fun InboxMailRow(
                     enabled = enabled && starEnabled,
                     modifier =
                         Modifier.size(48.dp).semantics {
-                            contentDescription = if (mail.starred) "取消星标（此设备）" else "标记星标（此设备）"
+                            contentDescription = if (mail.starred) appText(R.string.mail_unstar_on_this_device) else appText(R.string.mail_star_on_this_device)
                         },
                 ) {
                     InboxIcon(

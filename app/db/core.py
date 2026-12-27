@@ -526,14 +526,19 @@ def _columns_of(c, table: str) -> set:
     return {row["name"] for row in c.execute(f"PRAGMA table_info({table})")}
 
 
-def init_db():
+def initialization_lock():
     # Startup, outbox and mailbox workers can initialize the same account at
     # once. Serialize the complete setup per database, including initializers
     # that use executescript (which commits an existing SQLite transaction).
     key = os.path.normcase(os.path.realpath(config.DB_PATH))
     with _init_locks_guard:
-        lock = _init_locks.setdefault(key, threading.RLock())
-    with lock:
+        return _init_locks.setdefault(key, threading.RLock())
+
+
+def init_db():
+    with initialization_lock():
+        from ..system_settings import _recover_interrupted_restore
+        _recover_interrupted_restore()
         _initialize_db()
 
 

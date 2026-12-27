@@ -1,5 +1,6 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.appText
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -48,7 +49,7 @@ internal fun Brand() {
 @Composable
 internal fun ContactAvatar(name: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
     val palette = listOf(Color(0xFF4288F5), Color(0xFF8A67DF), Color(0xFFF3A13B), Color(0xFF329675))
-    val label = name.trim().trim('"', '\'').ifBlank { "邮" }
+    val label = name.trim().trim('"', '\'').ifBlank { appText(R.string.mail_avatar_initial) }
     val color = palette[(label.lowercase(Locale.ROOT).hashCode() and Int.MAX_VALUE) % palette.size]
     val scale = LocalDensity.current.fontScale
     val initialSize = (size.value * .44f * minOf(scale, 1.25f) / scale).sp
@@ -85,6 +86,7 @@ internal fun MenuRow(
     selected: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val stackCount = count.isNotBlank() && (compactMailWindow() || count.length > 12)
     Surface(
         color =
             if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f)
@@ -99,13 +101,14 @@ internal fun MenuRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (icon != null)
+            if (icon != null) {
                 MailIcon(
                     icon,
                     tint =
                         if (selected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 if (detail.isNotBlank())
@@ -115,8 +118,15 @@ internal fun MenuRow(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                if (stackCount)
+                    Text(
+                        count,
+                        Modifier.padding(top = 3.dp),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
             }
-            if (count.isNotBlank())
+            if (count.isNotBlank() && !stackCount)
                 Text(count, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             MailIcon(MailGlyph.Chevron, modifier = Modifier.size(16.dp))
         }
@@ -191,25 +201,36 @@ internal fun AccountRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                account.name.ifBlank { if (current) "当前邮箱" else "切换邮箱" },
+                account.name.ifBlank { if (current) appText(R.string.mail_current_account) else appText(R.string.mail_switch_account) },
                 Modifier.padding(top = 4.dp),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         IconButton(onClick = edit, enabled = enabled) {
-            MailIcon(MailGlyph.Chevron, "登录设置", Modifier.size(18.dp))
+            MailIcon(MailGlyph.Chevron, appText(R.string.mail_sign_in_settings), Modifier.size(18.dp))
         }
     }
 }
 
 internal fun fileSize(size: Long): String =
     when {
-        size < 0 -> "大小未知"
+        size < 0 -> appText(R.string.mail_unknown_size)
         size < 1024 -> "$size B"
         size < 1024 * 1024 -> "${size / 1024} KB"
         else -> java.lang.String.format(java.util.Locale.getDefault(), "%.1f MB", size / 1048576.0)
     }
+
+@Composable
+internal fun AddHeaderAction(label: String, enabled: Boolean, onClick: () -> Unit) {
+    if (narrowMailLabels()) {
+        IconButton(onClick = onClick, enabled = enabled) {
+            MailIcon(MailGlyph.Add, label, tint = MaterialTheme.colorScheme.primary)
+        }
+    } else {
+        TextButton(onClick = onClick, enabled = enabled) { Text(label, fontSize = 13.sp) }
+    }
+}
 
 @Composable
 internal fun PageHeader(
@@ -222,7 +243,7 @@ internal fun PageHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = back) {
-            MailIcon(MailGlyph.Back, "返回", tint = MaterialTheme.colorScheme.onSurface)
+            MailIcon(MailGlyph.Back, appText(R.string.mail_back), tint = MaterialTheme.colorScheme.onSurface)
         }
         Text(
             title,
@@ -254,8 +275,8 @@ internal fun SearchInput(
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (value.isNotEmpty())
-                    IconButton(onClick = { change("") }) { MailIcon(MailGlyph.Clear, "清除") }
-                if (cancel != null) TextButton(onClick = cancel) { Text("取消") }
+                    IconButton(onClick = { change("") }) { MailIcon(MailGlyph.Clear, appText(R.string.mail_clear)) }
+                if (cancel != null) TextButton(onClick = cancel) { Text(appText(R.string.mail_cancel)) }
             }
         },
         singleLine = true,

@@ -103,6 +103,25 @@ private actor FeatureService: MailService {
         XCTAssertEqual(actions, [.move("Trash"), .move("INBOX")])
         XCTAssertEqual(uids, [107, 108])
     }
+    func testFolderRoutingDoesNotDependOnLocalizedTitles() {
+        let cases: [(String, MailFolder.Kind, String)] = [
+            ("INBOX", .inbox, "tray"), ("Sent Items", .sent, "paperplane"),
+            ("草稿箱", .drafts, "doc"), ("Archives", .archive, "archivebox"),
+            ("已删除项目", .trash, "trash"), ("垃圾邮件", .junk, "exclamationmark.shield"),
+            ("项目/已发送", .custom, "folder"), ("发件箱", .custom, "folder")
+        ]
+        for (name, kind, symbol) in cases {
+            let folder = MailFolder(name: name)
+            XCTAssertEqual(folder.kind, kind)
+            XCTAssertEqual(folder.symbol, symbol)
+            XCTAssertEqual(folder.id, name)
+            if kind == .custom { XCTAssertEqual(folder.title, name) }
+        }
+        var explicit = MailFolder(name: "私有文件夹")
+        explicit.role = "sent"
+        XCTAssertEqual(explicit.kind, .sent)
+        XCTAssertEqual(explicit.name, "私有文件夹")
+    }
     func testLegacyFolderDisplayDecodesWithoutChangingProtocolIdentity() {
         let raw = "&lpR5u1M6-", folder = MailFolder(name: raw)
         XCTAssertEqual(folder.title, "隔离区"); XCTAssertEqual(folder.name, raw); XCTAssertEqual(folder.id, raw)
@@ -285,6 +304,10 @@ private actor FeatureService: MailService {
         store.updateDraft { $0.to = "a@example.com"; $0.text = "synthetic" }
         try store.addAttachment(name: "test.txt", mimeType: "text/plain", data: Data("synthetic".utf8))
         try await store.send(); XCTAssertEqual(store.draft.state, .sent); XCTAssertEqual(store.draft.sentCopyPending, true)
+        await store.waitForSentCopy()
+        let firstAttempt = await service.counts()
+        XCTAssertEqual(firstAttempt.0, 1); XCTAssertEqual(firstAttempt.1, 1)
+        XCTAssertTrue(store.draft.sentCopyPending == true)
         await service.allowArchive(); try await store.retrySentCopy()
         let counts = await service.counts(); XCTAssertEqual(counts.0, 1); XCTAssertEqual(counts.1, 2)
         XCTAssertEqual(store.draft.sentCopyPending, false)

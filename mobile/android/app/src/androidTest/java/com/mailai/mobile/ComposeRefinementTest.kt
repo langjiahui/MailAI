@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ComposeRefinementTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val returningMailbox = ReturningMailboxRule()
     private val context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 

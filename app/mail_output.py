@@ -162,6 +162,22 @@ def _body(source: str, row: dict) -> tuple[str, int]:
     return cleaner.clean(html.tostring(doc, encoding='unicode')), omitted
 
 
+def preview(email_id: int, language: str = 'zh-CN', source: str = 'email') -> dict:
+    """Keep a revision-bound EML export even when a document cannot render."""
+    try:
+        return snapshot(email_id, language, source)
+    except (ValueError, RecursionError, OverflowError) as error:
+        try:
+            path, name = original(email_id, source)
+            revision = original_revision(path)
+        except (OSError, ValueError):
+            raise error
+        note = ('Preview unavailable. Save the complete original as EML.' if language == 'en'
+                else '无法生成预览，可将完整原始邮件保存为 EML。')
+        return dict(filename=name[:-4], has_raw=True, original_revision=revision,
+                    raw_only=True, notes=[note], document='', text='')
+
+
 def snapshot(email_id: int, language: str = 'zh-CN', source: str = 'email') -> dict:
     row = message(email_id, source)
     en = language == 'en'

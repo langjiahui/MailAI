@@ -1,5 +1,7 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.R
+import com.mailai.mobile.appText
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -38,7 +40,7 @@ internal fun OperationBubble(vm: MailViewModel, modifier: Modifier = Modifier) {
                 ) ?: 4000
             )
             visible = false
-            if (!vm.error && !vm.status.startsWith("已取消")) vm.dismissStatus()
+            if (!vm.error && !vm.operationCanceled) vm.dismissStatus()
         }
     }
     LaunchedEffect(vm.online, vm.ready) {
@@ -53,8 +55,8 @@ internal fun OperationBubble(vm: MailViewModel, modifier: Modifier = Modifier) {
             vm.matchingServerSearch() &&
             (vm.serverSearchLoading ||
                 vm.status == vm.serverSearchFailure ||
-                vm.status == "服务器搜索完成" ||
-                (vm.status.startsWith("已取消") && vm.serverSearchFailure.startsWith("搜索已取消")))
+                vm.status == appText(R.string.mail_server_search_complete) ||
+                (vm.operationCanceled && vm.serverSearchFailure == appText(R.string.mail_server_search_canceled)))
     AnimatedVisibility(
         visible = (visible || offline) && !inlineSearch,
         modifier = modifier.widthIn(max = 560.dp),
@@ -83,7 +85,7 @@ internal fun OperationBubble(vm: MailViewModel, modifier: Modifier = Modifier) {
                         .semantics { liveRegion = LiveRegionMode.Polite }
                 ) {
                     Text(
-                        if (visible) vm.status else "当前离线 · 邮件缓存与草稿仍可使用",
+                        if (visible) vm.status else appText(R.string.mail_offline_cached_mail_and_drafts_are),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.inverseOnSurface,
                         maxLines = 2,
@@ -99,13 +101,13 @@ internal fun OperationBubble(vm: MailViewModel, modifier: Modifier = Modifier) {
                 }
                 if (visible && vm.busy && vm.cancellable)
                     TextButton(onClick = vm::cancel) {
-                        Text("取消", color = MaterialTheme.colorScheme.inversePrimary)
+                        Text(if (vm.sendCountdown > 0) androidx.compose.ui.res.stringResource(com.mailai.mobile.R.string.care_revoke) else appText(R.string.mail_cancel), color = MaterialTheme.colorScheme.inversePrimary)
                     }
                 else if (
-                    visible && !vm.busy && vm.canRetry && (vm.error || vm.status.startsWith("已取消"))
+                    visible && !vm.busy && vm.canRetry && (vm.error || vm.operationCanceled)
                 )
                     TextButton(onClick = vm::retry) {
-                        Text("重试", color = MaterialTheme.colorScheme.inversePrimary)
+                        Text(appText(R.string.mail_retry), color = MaterialTheme.colorScheme.inversePrimary)
                     }
             }
         }
@@ -113,8 +115,8 @@ internal fun OperationBubble(vm: MailViewModel, modifier: Modifier = Modifier) {
     if (details)
         AlertDialog(
             onDismissRequest = { details = false },
-            title = { Text(if (vm.error) "操作未完成" else "操作提示") },
-            text = { Text(vm.status.ifBlank { "当前离线，已缓存邮件与草稿仍可使用。" }) },
-            confirmButton = { TextButton(onClick = { details = false }) { Text("知道了") } },
+            title = { Text(if (vm.error) appText(R.string.mail_could_not_finish) else appText(R.string.mail_status)) },
+            text = { Text(vm.status.ifBlank { appText(R.string.mail_offline_cached_mail_and_drafts_are_label) }) },
+            confirmButton = { TextButton(onClick = { details = false }) { Text(appText(R.string.mail_ok)) } },
         )
 }

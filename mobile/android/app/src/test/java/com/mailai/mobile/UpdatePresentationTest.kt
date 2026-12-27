@@ -40,28 +40,28 @@ class UpdatePresentationTest {
             "安装包需要重新下载",
             updateHeading(state.copy(failureStage = UpdateFailureStage.VERIFY)),
         )
-        assertEquals("检查可用更新", updateHeading(UpdateState(checkedAt = 1, message = "检查已取消")))
+        assertEquals("检查可用更新", updateHeading(UpdateState(checkedAt = 1, notice = UpdateNotice.CHECK_CANCELLED)))
     }
 
     @Test
     fun actionableFailureMessagesNeverEchoSensitiveServerText() {
         assertTrue(
-            updateFailureMessage(SocketTimeoutException(), UpdateFailureStage.DOWNLOAD)
+            updateFailureNotice(SocketTimeoutException(), UpdateFailureStage.DOWNLOAD).text
                 .contains("超时")
         )
         assertTrue(
-            updateFailureMessage(UnknownHostException(), UpdateFailureStage.CHECK).contains("检查网络")
+            updateFailureNotice(UnknownHostException(), UpdateFailureStage.CHECK).text.contains("检查网络")
         )
         assertTrue(
-            updateFailureMessage(UpdateHttpException(403), UpdateFailureStage.CHECK)
+            updateFailureNotice(UpdateHttpException(403), UpdateFailureStage.CHECK).text
                 .contains("限制访问")
         )
         assertTrue(
-            updateFailureMessage(IOException("ENOSPC"), UpdateFailureStage.DOWNLOAD)
+            updateFailureNotice(IOException("ENOSPC"), UpdateFailureStage.DOWNLOAD).text
                 .contains("空间不足")
         )
         val message =
-            updateFailureMessage(IOException("synthetic-private-token"), UpdateFailureStage.VERIFY)
+            updateFailureNotice(IOException("synthetic-private-token"), UpdateFailureStage.VERIFY).text
         assertFalse(message.contains("synthetic-private-token"))
         assertTrue(message.contains("阻止安装"))
     }

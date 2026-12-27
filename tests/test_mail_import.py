@@ -363,7 +363,10 @@ def test_slow_upload_disk_io_and_cancellation():
     class Request:
         async def stream(self): yield message('slow-disk', attachment=False)
     with fixture() as (_, account), account('work'):
-        async def exercise(stage, cancel):
+        async def exercise(stage, cancel, buffered):
+            request = Request()
+            if buffered:
+                request.headers = {"content-length": str(len(message("slow-disk", attachment=False)))}
             token = imp.create(expected_files=1)['token']
             started, release = threading.Event(), threading.Event()
             original = getattr(route._Upload, stage)
@@ -373,7 +376,7 @@ def test_slow_upload_disk_io_and_cancellation():
                 assert release.wait(3), 'The event loop was blocked by upload disk I/O'
                 return result
             with patch.object(route._Upload, stage, slow):
-                task = asyncio.create_task(route.api_mail_import_upload(token, Request(), 'slow.eml', 0))
+                task = asyncio.create_task(route.api_mail_import_upload(token, request, 'slow.eml', 0))
                 try:
                     assert await asyncio.to_thread(started.wait, 2), stage
                     assert not task.done(), stage
@@ -404,7 +407,8 @@ def test_slow_upload_disk_io_and_cancellation():
             assert len(list((imp._path(token) / 'sources').glob('*.eml'))) == int(committed)
         for stage in ('open', 'write', 'finish', 'close'):
             for cancel in (False, True):
-                asyncio.run(exercise(stage, cancel))
+                for buffered in (False, True):
+                    asyncio.run(exercise(stage, cancel, buffered))
 
 
 def test_upload_writer_ownership_and_start_failure():

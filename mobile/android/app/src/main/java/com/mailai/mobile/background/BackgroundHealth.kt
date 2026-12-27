@@ -1,13 +1,15 @@
 package com.mailai.mobile.background
 
+import androidx.core.net.toUri
+import androidx.core.content.edit
 import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import com.mailai.mobile.mailText
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -31,22 +33,24 @@ class BackgroundHealth(context: Context) {
             data.getString("$id.failure", "").orEmpty(),
         )
 
+    internal fun remove(id: String) {
+        data.edit(commit = true) { remove("$id.start").remove("$id.finish").remove("$id.failure") }
+    }
+
     fun started(id: String) {
         // Commit before network I/O so process death cannot turn an unfinished check into success.
-        data
-            .edit()
-            .putLong("$id.start", System.currentTimeMillis())
-            .putLong("$id.finish", 0)
-            .putString("$id.failure", "")
-            .commit()
+        data.edit(commit = true) {
+            putLong("$id.start", System.currentTimeMillis())
+            putLong("$id.finish", 0)
+            putString("$id.failure", "")
+        }
     }
 
     fun finished(id: String, failure: String = "") {
-        data
-            .edit()
-            .putLong("$id.finish", System.currentTimeMillis())
-            .putString("$id.failure", failure)
-            .commit()
+        data.edit(commit = true) {
+            putLong("$id.finish", System.currentTimeMillis())
+            putString("$id.failure", failure)
+        }
     }
 
     companion object {
@@ -68,14 +72,14 @@ class BackgroundHealth(context: Context) {
 
         fun explanation(code: String): String =
             when (code) {
-                "login" -> "登录未通过，请检查邮箱密码或授权码"
-                "tls" -> "安全连接未通过，请检查邮箱服务器与证书"
-                "dns" -> "无法解析服务器，请检查 Wi-Fi、VPN 与服务器地址"
-                "timeout" -> "连接超时，请检查网络及邮箱端口是否可用"
-                "connect" -> "无法连接服务器，请检查当前 Wi-Fi 或 VPN"
-                "storage" -> "本地存储未完成，请检查手机可用空间"
-                "interrupted" -> "检查被中断，下次会继续；已保存邮件和草稿保留"
-                else -> "连接未完成，联网后会重试；也可点“立即检查收信”"
+                "login" -> mailText("登录未通过，请检查邮箱密码或授权码", "Sign-in failed. Check your password or app password.")
+                "tls" -> mailText("安全连接未通过，请检查邮箱服务器与证书", "Secure connection failed. Check the mail server and certificate.")
+                "dns" -> mailText("无法解析服务器，请检查 Wi-Fi、VPN 与服务器地址", "Server name not found. Check Wi-Fi, VPN and the server address.")
+                "timeout" -> mailText("连接超时，请检查网络及邮箱端口是否可用", "Connection timed out. Check the network and mail server port.")
+                "connect" -> mailText("无法连接服务器，请检查当前 Wi-Fi 或 VPN", "Cannot reach the server. Check Wi-Fi or VPN.")
+                "storage" -> mailText("本地存储未完成，请检查手机可用空间", "Could not save changes. Check available storage.")
+                "interrupted" -> mailText("检查被中断，下次会继续；已保存邮件和草稿保留", "Check interrupted. Saved mail and drafts are safe. The next check will resume.")
+                else -> mailText("连接未完成，联网后会重试；也可点“立即检查收信”", "MailAI will retry when connected. You can also select “Check mail now”.")
             }
     }
 }
@@ -105,7 +109,7 @@ object BackgroundAccess {
         val fallback =
             Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:${context.packageName}"),
+                "package:${context.packageName}".toUri(),
             )
         val preferred =
             when (destination) {

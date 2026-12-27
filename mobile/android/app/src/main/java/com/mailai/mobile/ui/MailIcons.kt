@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 
 internal enum class MailGlyph {
     Back,
+    Add,
     Chevron,
     Expand,
     Search,
@@ -84,6 +85,10 @@ internal fun MailIcon(
                 MailGlyph.Search -> {
                     circle(10.5f, 10.5f, 6.5f)
                     line(16, 16, 21, 21)
+                }
+                MailGlyph.Add -> {
+                    line(12, 4, 12, 20)
+                    line(4, 12, 20, 12)
                 }
                 MailGlyph.Clear -> {
                     line(7, 7, 17, 17)

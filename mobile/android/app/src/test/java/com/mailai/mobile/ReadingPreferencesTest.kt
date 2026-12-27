@@ -1,5 +1,8 @@
 package com.mailai.mobile
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.mailai.mobile.data.ReadingPreferences
 import java.util.concurrent.Executors
@@ -13,6 +16,28 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ReadingPreferencesTest {
+    @Test
+    fun failedSynchronousWritesDoNotAcknowledgeASignatureOrStar() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val source = context.getSharedPreferences("mailai.reading.failed", Context.MODE_PRIVATE)
+        var attempts = 0
+        val failing = object : SharedPreferences by source {
+            override fun edit() = object : SharedPreferences.Editor by source.edit() {
+                override fun commit(): Boolean {
+                    attempts++
+                    return false
+                }
+                override fun apply() = error("A durable receipt cannot use apply()")
+            }
+        }
+        val prefs = ReadingPreferences(object : ContextWrapper(context) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = failing
+        })
+        assertFalse(prefs.saveSignature("a", "signature"))
+        assertThrows(IllegalStateException::class.java) { prefs.star("a", "INBOX:1:1", true) }
+        assertEquals(2, attempts)
+    }
+
     @Test
     fun concurrentStarsSurviveReloadAndStayScopedToAccount() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()

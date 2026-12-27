@@ -1,14 +1,63 @@
 import XCTest
 import Foundation
 
+// Only use this on fixture screens without message bodies. A localized app must
+// keep user-supplied addresses, display names, subjects and drafts verbatim.
+private func assertEnglishControls(_ app: XCUIApplication, accountName: String? = nil, file: StaticString = #filePath, line: UInt = #line) throws {
+    var untranslated = Set<String>()
+    func inspect(_ element: XCUIElementSnapshot) {
+        if element.elementType == .keyboard { return }
+        if [.button, .staticText, .switch, .textField, .secureTextField, .navigationBar, .image].contains(element.elementType) {
+            for text in [element.label, element.value as? String, element.placeholderValue].compactMap({ $0 }) {
+                var control = text
+                if let accountName {
+                    // The avatar also shows the first character of the user's display name.
+                    if element.elementType == .staticText && text == String(accountName.prefix(1)) { continue }
+                    control = text.replacingOccurrences(of: accountName, with: "")
+                }
+                if control.range(of: #"\p{Han}"#, options: .regularExpression) != nil {
+                    untranslated.insert(control)
+                }
+            }
+        }
+        element.children.forEach(inspect)
+    }
+    inspect(try app.snapshot())
+    XCTAssertEqual(untranslated, [], file: file, line: line)
+}
+
 final class LaunchTests: XCTestCase {
+    func testEnglishAccountFieldsAndAdvancedSettings() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let add = app.buttons["add-account"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        try assertEnglishControls(app)
+        add.tap()
+        let email = app.textFields["email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertEqual(email.value as? String, "Email Address")
+        XCTAssertFalse(app.buttons["validate-account"].isEnabled)
+        try assertEnglishControls(app)
+        email.tap()
+        email.typeText("demo@corp.example")
+        XCTAssertTrue(app.staticTexts["provider-status"].waitForExistence(timeout: 5))
+        attach("english-account")
+        app.swipeUp()
+        app.buttons["Advanced Settings (Optional)"].tap()
+        XCTAssertTrue(app.textFields["imap-host"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["imap-host"].value as? String, "imap.corp.example")
+        try assertEnglishControls(app)
+    }
+
     private func declineSystemPasswordSave(_ app: XCUIApplication) {
         // iOS may offer Passwords storage when a filled login form disappears,
         // including cancellation. Never save the synthetic test credential.
-        let saveSheet = app.sheets["Save Password?"]
+        let saveSheet = app.sheets.matching(NSPredicate(format: "label IN %@", ["Save Password?", "存储密码？", "保存密码？"])).firstMatch
         if saveSheet.waitForExistence(timeout: 3) {
             attach("system-password-save-offer")
-            let notNow = saveSheet.buttons["Not Now"]
+            let notNow = saveSheet.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "以后", "暂不", "现在不要"])).firstMatch
             XCTAssertTrue(notNow.waitForExistence(timeout: 3))
             notNow.tap()
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: saveSheet)
@@ -16,6 +65,7 @@ final class LaunchTests: XCTestCase {
         }
     }
     private func openAccountForm(_ app: XCUIApplication) {
+        app.launchArguments += ["-AppleLanguages", "(zh-Hans)"]
         app.launch()
         XCTAssertTrue(app.buttons["add-account"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.alerts["操作提示"].exists, "Startup must not hide a Keychain failure")
@@ -94,11 +144,172 @@ final class LaunchTests: XCTestCase {
 }
 
 final class WorkspaceTests: XCTestCase {
+    func testEnglishSettingsNotificationAndAppearanceLabels() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "--ui-fixture", "--ui-dark"]
+        app.launch()
+        XCTAssertTrue(app.buttons["compose-mail"].waitForExistence(timeout: 10))
+        openSection("Settings", in: app)
+        XCTAssertTrue(app.buttons["Xiaoyou & AI Services"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "测试邮箱")).firstMatch.exists)
+        try assertEnglishControls(app, accountName: "测试邮箱")
+        attach("english-settings-dark")
+        app.buttons["appearance-settings"].tap()
+        XCTAssertTrue(app.navigationBars["Appearance & Reading"].waitForExistence(timeout: 5))
+        try assertEnglishControls(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        let entry = app.buttons["Background Mail & Notifications"]
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        entry.tap()
+        XCTAssertTrue(app.switches["background-mail-toggle"].waitForExistence(timeout: 5))
+        try assertEnglishControls(app)
+        app.swipeUp()
+        try assertEnglishControls(app)
+        attach("english-notifications")
+    }
+
+    func testEnglishReadingAndComposerPreserveChineseSource() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--ui-fixture"]
+        app.launch()
+        let compose = app.buttons["compose-mail"]
+        XCTAssertTrue(compose.waitForExistence(timeout: 10))
+        XCTAssertEqual(compose.label, "Compose")
+        let subject = "项目资料确认与下一步安排"
+        let row = app.staticTexts[subject].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.buttons["Reply All"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["Message Details"].exists)
+        XCTAssertTrue(app.staticTexts[subject].firstMatch.exists)
+        attach("english-reader")
+        app.buttons["Reply All"].tap()
+        let send = app.buttons["send-mail"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertEqual(send.label, "Send")
+        let to = app.descendants(matching: .any).matching(identifier: "compose-to").firstMatch
+        XCTAssertTrue((to.value as? String)?.contains("sender@example.com") == true)
+        XCTAssertTrue(app.buttons["Add Attachment"].exists)
+        attach("english-reply")
+    }
+
     private func launch(dark: Bool = false, large: Bool = false, extra: [String] = []) -> XCUIApplication {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-fixture"] + extra
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "--ui-fixture"] + extra
         if dark { app.launchArguments.append("--ui-dark") }
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", large ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launch(); XCTAssertTrue(app.buttons["compose-mail"].waitForExistence(timeout: 10)); return app
+    }
+    func testEnglishWorkHubUsesTheSameSourcesAndActions() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "--ui-fixture", "--ui-work"]
+        app.launch()
+        let hub = app.buttons["inbox-work"]
+        XCTAssertTrue(hub.waitForExistence(timeout: 10))
+        hub.tap()
+        XCTAssertTrue(app.buttons["Find Mail"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["采购合同 · 交付时间调整"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["work-add"].tap()
+        XCTAssertTrue(app.buttons["New Task"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Collect Files"].firstMatch.exists)
+        attach("mobile-english-tasks")
+    }
+    func testWorkHubLocalSearchAndSourcesWithoutModel() {
+        let app = launch(extra: ["--ui-work"])
+        let today = app.buttons["inbox-today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 6))
+        attach("mobile-inbox")
+        today.tap()
+        XCTAssertTrue(app.staticTexts["采购合同 · 交付时间调整"].firstMatch.waitForExistence(timeout: 5))
+        attach("mobile-today")
+        app.buttons["找邮件"].firstMatch.tap()
+        let search = app.textFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap(); search.typeText("lin@example.com")
+        let row = app.buttons["选择来源 采购合同 · 交付时间调整"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap(); app.buttons["选择来源 采购合同 · 交付确认"].tap()
+        let review = app.buttons["work-evidence"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        attach("mobile-evidence")
+        review.tap()
+        XCTAssertTrue(app.buttons["配置小邮与模型服务"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["提炼要点"].exists)
+        XCTAssertFalse(app.buttons["创建回复草稿"].exists)
+    }
+    func testWorkSourcesRequireExplicitAdoptionAndOpenCorrectComposer() {
+        let app = launch(extra: ["--ui-work", "--ui-assistant"])
+        app.buttons["inbox-work"].tap()
+        let search = app.buttons["找邮件"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        for subject in ["采购合同 · 交付时间调整", "采购合同 · 交付确认"] {
+            let source = app.buttons["选择来源 " + subject]
+            XCTAssertTrue(source.waitForExistence(timeout: 5))
+            source.tap()
+        }
+        app.buttons["work-evidence"].tap()
+        XCTAssertTrue(app.buttons["提炼要点"].waitForExistence(timeout: 5))
+        let toggle = app.buttons.containing(NSPredicate(format: "label BEGINSWITH '查看发送范围'")).firstMatch
+        toggle.tap()
+        let disclosure = app.staticTexts["assistant-scope-text"]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 5))
+        XCTAssertTrue(disclosure.label.contains("改到 18 日"))
+        XCTAssertTrue(disclosure.label.contains("双方已确认 17 日"))
+        XCTAssertFalse(disclosure.label.contains("测试联系人"))
+        attach("mobile-selected-sources")
+        toggle.tap()
+        XCTAssertFalse(app.buttons["send-mail"].exists)
+        XCTAssertTrue(app.buttons["起草回复"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["起草回复"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        app.buttons["起草回复"].tap()
+        let use = app.buttons["创建回复草稿"]
+        XCTAssertTrue(use.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["send-mail"].exists)
+        use.tap()
+        XCTAssertTrue(app.buttons["send-mail"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textViews["compose-body-editor"].value as? String, "synthetic model response")
+        attach("mobile-review-draft")
+    }
+    func testWorkHubExplicitSaveAndRestoreInDarkMode() {
+        let app = launch(dark: true, extra: ["--ui-work"])
+        app.buttons["inbox-work"].tap()
+        XCTAssertTrue(app.buttons["work-add"].waitForExistence(timeout: 6))
+        attach("mobile-dark-agenda")
+        app.buttons["work-add"].tap()
+        app.buttons["添加待办"].firstMatch.tap()
+        let title = app.textFields["work-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["work-save"].isEnabled)
+        title.tap(); title.typeText("Check delivery")
+        app.buttons["work-save"].tap()
+        let record = app.staticTexts["Check delivery"].firstMatch
+        XCTAssertTrue(record.waitForExistence(timeout: 5))
+        record.tap()
+        XCTAssertTrue(app.buttons["标记完成"].waitForExistence(timeout: 5))
+        app.buttons["标记完成"].tap()
+        XCTAssertTrue(app.buttons["恢复待办"].waitForExistence(timeout: 5))
+        app.buttons["恢复待办"].tap()
+        XCTAssertTrue(app.buttons["标记完成"].waitForExistence(timeout: 5))
+    }
+    private func openSavedDraft(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // Drafts are presented by the menu's onDismiss. AX may expose the
+        // cell while the new sheet is still sliding up, before it takes taps.
+        let saved = app.buttons.containing(.staticText, identifier: "合成待办草稿").firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), file: file, line: line)
+        XCTAssertTrue(saved.wait(for: \.isHittable, toEqual: true, timeout: 5), file: file, line: line)
+        saved.tap()
+        XCTAssertTrue(app.buttons["send-mail"].waitForExistence(timeout: 5), file: file, line: line)
+    }
+    func testCancelBeforeSubmissionRestoresDraft() {
+        let app = launch(extra: ["--ui-records", "--ui-send-slow"])
+        app.buttons["更多邮件操作"].tap(); app.buttons["草稿与发送记录"].tap()
+        openSavedDraft(in: app)
+        app.buttons["send-mail"].tap(); app.buttons["确认发送"].tap()
+        let cancel = app.buttons["cancel-submission"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 3)); cancel.tap()
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["send-mail"])
+        waitForExpectations(timeout: 4)
+        XCTAssertTrue((app.textViews["compose-body-editor"].value as? String)?.contains("用于设计验收") == true)
     }
     private func openSection(_ title: String, in app: XCUIApplication) {
         let avatar = app.buttons["account-avatar"]
@@ -380,7 +591,7 @@ final class WorkspaceTests: XCTestCase {
         attach("redesign-cc-recipient-target")
     }
     func testValidationFailureKeepsFormAndCanBeCancelled() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-fixture", "--ui-empty-accounts", "--ui-account-failure"]
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "--ui-fixture", "--ui-empty-accounts", "--ui-account-failure"]
         app.launch(); app.buttons["add-account"].tap()
         app.textFields["email"].tap(); app.textFields["email"].typeText("audit@example.com")
         app.secureTextFields["password"].tap(); app.secureTextFields["password"].typeText("synthetic-never-networked")
@@ -433,6 +644,8 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["synthetic model response"].waitForExistence(timeout: 10)); attach("redesign-ai-summary-result")
         XCTAssertFalse(app.buttons["创建回复草稿"].exists)
         app.buttons["查看原文对照"].tap(); attach("redesign-ai-original-comparison")
+        XCTAssertTrue(app.buttons["起草回复"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["起草回复"].wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.buttons["起草回复"].tap()
         XCTAssertTrue(app.buttons["创建回复草稿"].waitForExistence(timeout: 10))
         app.buttons["创建回复草稿"].tap()
@@ -757,8 +970,11 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(share.waitForExistence(timeout: 5)); assertEventuallyHittable(share); attach("redesign-quicklook-pdf")
         share.tap()
         let copyAction = app.cells.matching(NSPredicate(format: "label IN %@", ["Copy", "拷贝", "复制"])).firstMatch
-        XCTAssertTrue(copyAction.waitForExistence(timeout: 15)); XCTAssertTrue(copyAction.isHittable)
-        XCTAssertTrue(app.cells.matching(NSPredicate(format: "label IN %@", ["Save to Files", "存储到文件", "保存到文件"])).firstMatch.waitForExistence(timeout: 15))
+        assertEventuallyHittable(copyAction)
+        // Newer share sheets put Chinese quotation marks around the Files app name.
+        let saveActions = ["Save to Files", "存储到文件", "保存到文件", "存储到“文件”", "保存到“文件”"]
+        let save = app.cells.matching(NSPredicate(format: "label IN %@", saveActions)).firstMatch
+        assertEventuallyHittable(save)
         attach("redesign-system-share")
     }
     func testAttachmentCancellationAndFailureKeepBody() {
@@ -808,7 +1024,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '通知权限' AND label CONTAINS '已允许'")).firstMatch.waitForExistence(timeout: 5))
     }
     func testNotificationRouteOpensExactMessageAndRejectsStaleMailbox() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-fixture", "--ui-notification-open"]
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "--ui-fixture", "--ui-notification-open"]
         app.launch()
         XCTAssertTrue(app.buttons["回复全部"].waitForExistence(timeout: 10)); XCTAssertTrue(app.staticTexts["项目资料确认与下一步安排"].exists)
         attach("notification-opens-mail-reader")
@@ -838,15 +1054,23 @@ final class WorkspaceTests: XCTestCase {
     func testLocalNotificationAppearsInBackgroundAndOpensSettings() {
         let app = launch(); openSection("设置", in: app); app.buttons["后台收信与通知"].tap()
         allowNotificationPermission(in: app)
-        app.swipeUp()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         let test = app.buttons["notification-test"]
-        XCTAssertTrue(test.waitForExistence(timeout: 5)); test.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '已提交测试提醒'")).firstMatch.waitForExistence(timeout: 5))
+        // Permission approval changes the form height. Do not send a tap to a
+        // partially visible row as it moves underneath the navigation bar.
+        if !test.isHittable || test.frame.maxY > app.frame.maxY - 110 { app.swipeUp() }
+        assertEventuallyHittable(test)
+        XCTAssertTrue(test.isEnabled)
+        test.tap()
+        let submitted = app.staticTexts.containing(NSPredicate(format: "label CONTAINS '已提交测试提醒'")).firstMatch
+        XCTAssertTrue(submitted.waitForExistence(timeout: 5))
         attach("notification-test-submitted")
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let notice = springboard.staticTexts["MailAI 测试提醒"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 18)); attach("notification-background-banner")
+        XCTAssertTrue(notice.waitForExistence(timeout: 18))
+        assertEventuallyHittable(notice)
+        attach("notification-background-banner")
         notice.tap()
         XCTAssertTrue(app.navigationBars["后台收信与通知"].waitForExistence(timeout: 8))
         attach("notification-tap-opens-settings")
@@ -871,7 +1095,7 @@ final class WorkspaceTests: XCTestCase {
     func testDraftAttachmentsFormatAndDecisionDialogs() {
         let app = launch(extra: ["--ui-records"])
         app.buttons["更多邮件操作"].tap(); app.buttons["草稿与发送记录"].tap()
-        app.buttons.containing(.staticText, identifier: "合成待办草稿").firstMatch.tap()
+        openSavedDraft(in: app)
         XCTAssertTrue(app.buttons["移除附件 合成附件.txt"].waitForExistence(timeout: 5)); attach("redesign-composer-attachment")
         app.buttons["移除附件 合成附件.txt"].tap()
         XCTAssertFalse(app.staticTexts["合成附件.txt"].exists)
@@ -885,8 +1109,16 @@ final class WorkspaceTests: XCTestCase {
         app.buttons["继续编辑"].tap()
         XCTAssertTrue(app.buttons["send-mail"].exists)
         app.buttons["关闭"].tap(); app.buttons["保存并返回"].tap()
-        app.cells.containing(.staticText, identifier: "合成待办草稿").firstMatch.swipeLeft()
-        app.buttons["删除"].firstMatch.tap()
+        // A full swipe can already present the confirmation. Reveal the action
+        // with a short drag so we exercise the explicit delete button as well.
+        let row = app.cells.containing(.staticText, identifier: "合成待办草稿").firstMatch
+        assertEventuallyHittable(row)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.56, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 0.1)
+        let delete = app.buttons["删除"].firstMatch
+        assertEventuallyHittable(delete)
+        delete.tap()
         XCTAssertTrue(app.buttons["删除草稿"].waitForExistence(timeout: 5)); attach("redesign-delete-draft-confirmation")
         app.buttons["Cancel"].firstMatch.exists ? app.buttons["Cancel"].firstMatch.tap() : app.buttons["取消"].firstMatch.tap()
     }
@@ -895,8 +1127,18 @@ final class WorkspaceTests: XCTestCase {
         openSection("通讯录", in: app)
         app.buttons["联系人操作"].tap(); attach("redesign-contact-add-menu")
         app.buttons["新建联系人"].tap()
+        let addressField = app.textFields["contact-email"]
+        assertEventuallyHittable(addressField)
         XCTAssertFalse(app.buttons["保存"].isEnabled)
-        app.textFields["contact-email"].tap(); app.textFields["contact-email"].typeText("audit@example.com")
+        addressField.tap()
+        // The sheet can expose the controls before its keyboard transition completes.
+        // A hardware keyboard may keep the software keyboard hidden.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+            assertEventuallyHittable(addressField)
+            addressField.tap()
+        }
+        addressField.typeText("audit@example.com")
+        XCTAssertEqual(addressField.value as? String, "audit@example.com")
         XCTAssertTrue(app.buttons["保存"].isEnabled); attach("redesign-new-contact")
         app.buttons["取消"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["audit@example.com"].exists)
@@ -934,7 +1176,7 @@ final class WorkspaceTests: XCTestCase {
         attach("redesign-forward-empty-recipients")
     }
     func testDraftSaveFailureKeepsInputAndBlocksExit() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-fixture", "--ui-save-failure"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "--ui-fixture", "--ui-save-failure"]; app.launch()
         let body = app.textViews["compose-body-editor"]
         XCTAssertTrue(body.waitForExistence(timeout: 5)); body.tap(); body.typeText("Unsaved synthetic text")
         app.buttons["收起键盘"].tap(); app.swipeUp()
@@ -946,7 +1188,7 @@ final class WorkspaceTests: XCTestCase {
     func testSubmissionDisablesControlsUntilServerResult() {
         let app = launch(extra: ["--ui-records", "--ui-send-slow"])
         app.buttons["更多邮件操作"].tap(); app.buttons["草稿与发送记录"].tap()
-        app.buttons.containing(.staticText, identifier: "合成待办草稿").firstMatch.tap()
+        openSavedDraft(in: app)
         app.buttons["send-mail"].tap(); app.buttons["确认发送"].tap()
         XCTAssertFalse(app.buttons["关闭"].isEnabled); XCTAssertFalse(app.buttons["send-mail"].exists && app.buttons["send-mail"].isEnabled)
         app.swipeUp(); attach("redesign-submitting")
@@ -957,6 +1199,8 @@ final class WorkspaceTests: XCTestCase {
     func testAssistantFailureAndCancellationNeverExposePartialResult() {
         var app = launch(extra: ["--ui-assistant", "--ui-ai-failure"])
         app.staticTexts["项目资料确认与下一步安排"].firstMatch.tap(); app.buttons["更多邮件操作"].tap(); app.buttons["小邮助手"].tap()
+        XCTAssertTrue(app.buttons["起草回复"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["起草回复"].wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.buttons["起草回复"].tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '未返回完整文字'")).firstMatch.waitForExistence(timeout: 10)); attach("redesign-ai-failure")
         XCTAssertFalse(app.buttons["创建回复草稿"].exists)
@@ -965,6 +1209,8 @@ final class WorkspaceTests: XCTestCase {
         defer { modelFixtureControl("release") }
         app = launch(extra: ["--ui-assistant", "--ui-ai-slow"])
         app.staticTexts["项目资料确认与下一步安排"].firstMatch.tap(); app.buttons["更多邮件操作"].tap(); app.buttons["小邮助手"].tap()
+        XCTAssertTrue(app.buttons["起草回复"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["起草回复"].wait(for: \.isHittable, toEqual: true, timeout: 5))
         app.buttons["起草回复"].tap()
         // Hold the actual request until cancellation is observed. A fixed
         // response delay races screenshot capture and taps on slower runners.
@@ -1022,8 +1268,22 @@ final class WorkspaceTests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             app.buttons["appearance-settings"].tap(); attach("tour-" + variant + "-appearance")
             app.navigationBars.buttons.element(boundBy: 0).tap()
-            app.buttons["小邮与模型服务"].tap(); attach("tour-" + variant + "-model-settings")
-            app.buttons["model-provider"].tap(); app.buttons["DeepSeek"].tap()
+            let modelSettings = app.buttons["小邮与模型服务"]
+            if !modelSettings.isHittable { app.swipeUp() }
+            assertEventuallyHittable(modelSettings)
+            modelSettings.tap(); attach("tour-" + variant + "-model-settings")
+            app.buttons["model-provider"].tap()
+            let deepSeek = app.buttons["DeepSeek"]
+            // The native picker opens at its selected (last) row. With
+            // accessibility text the first preset may not be loaded yet.
+            if !deepSeek.isHittable {
+                let selected = app.collectionViews.buttons["其他／自部署服务"].firstMatch
+                assertEventuallyHittable(selected)
+                selected.swipeDown()
+            }
+            assertEventuallyHittable(deepSeek)
+            deepSeek.tap()
+            XCTAssertTrue(app.buttons["model-provider"].label.contains("DeepSeek"))
             XCTAssertFalse(app.textFields["model-endpoint"].exists)
             attach("refinement-" + variant + "-model-key-only")
             app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -1091,7 +1351,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(app.buttons["提炼要点"].exists); XCTAssertFalse(app.buttons["起草回复"].exists); XCTAssertFalse(app.buttons["开始处理"].exists)
     }
     func testStorageFailureOffersRetryWithoutDeletingData() {
-        let app = XCUIApplication(); app.launchArguments = ["--ui-fixture", "--ui-storage-error"]; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "--ui-fixture", "--ui-storage-error"]; app.launch()
         XCTAssertTrue(app.buttons["重试"].waitForExistence(timeout: 5)); attach("redesign-storage-error")
         app.buttons["重试"].tap()
         XCTAssertTrue(app.buttons["compose-mail"].waitForExistence(timeout: 5))

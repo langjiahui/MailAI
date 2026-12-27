@@ -1,5 +1,7 @@
 package com.mailai.mobile.assistant
 
+import com.mailai.mobile.mailText
+import com.mailai.mobile.MailLanguage
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,7 +21,7 @@ internal data class AssistantProvider(
  * Web provider choices, with explicit mobile defaults. This catalog never makes network requests.
  */
 internal object AssistantProviders {
-    val all =
+    val all: List<AssistantProvider> get() =
         listOf(
             AssistantProvider(
                 "deepseek",
@@ -32,18 +34,18 @@ internal object AssistantProviders {
             ),
             AssistantProvider(
                 "kimi",
-                "Kimi（月之暗面）",
+                mailText("Kimi（月之暗面）", "Kimi (Moonshot AI)"),
                 "https://api.moonshot.cn/v1/chat/completions",
                 listOf(
                     AssistantModel("kimi-k2.6", "Kimi K2.6"),
                     AssistantModel("kimi-k3", "Kimi K3"),
                 ),
             ),
-            AssistantProvider("custom", "自部署模型"),
-            AssistantProvider("other", "其他厂商（通用 API）"),
+            AssistantProvider("custom", mailText("自部署模型", "Self-hosted model")),
+            AssistantProvider("other", mailText("其他厂商（通用 API）", "Other provider (standard API)")),
             AssistantProvider(
                 "kimi_code",
-                "Kimi Code（编程订阅）",
+                mailText("Kimi Code（编程订阅）", "Kimi Code (coding subscription)"),
                 "https://api.kimi.com/coding/v1/chat/completions",
                 listOf(
                     AssistantModel("kimi-for-coding", "Kimi for Coding"),
@@ -124,7 +126,7 @@ internal object AssistantServiceErrors {
                 .joinToString(" ") { error?.optString(it).orEmpty() }
                 .lowercase()
         val isCode = AssistantProviders.detect(config.endpoint)?.id == "kimi_code"
-        val status = "（HTTP $code）"
+        val status = if (MailLanguage.english) " (HTTP $code)" else "（HTTP $code）"
         return when {
             isCode &&
                 listOf(
@@ -136,24 +138,40 @@ internal object AssistantServiceErrors {
                         "client not allowed",
                     )
                     .any { it in detail } ->
-                "Kimi Code 未开放当前客户端的调用权限$status。请改选 Kimi（月之暗面），使用开放平台 API Key。"
+                if (MailLanguage.english)
+                    "Kimi Code does not allow this client$status. Select Kimi (Moonshot AI) and enter a platform API key."
+                else "Kimi Code 未开放当前客户端的调用权限$status。请改选 Kimi（月之暗面），使用开放平台 API Key。"
             listOf(
                     "insufficient_balance",
                     "insufficient_quota",
                     "balance is not enough",
                     "credit balance",
                 )
-                .any { it in detail } -> "模型服务额度不足$status，请检查当前服务的余额与权限"
+                .any { it in detail } -> if (MailLanguage.english) "Insufficient model quota$status. Check your balance and permissions." else "模型服务额度不足$status，请检查当前服务的余额与权限"
             code == 401 || code == 403 ->
-                if (isCode) "Kimi Code 未接受密钥或客户端权限$status；编程订阅 Key 与 Kimi 开放平台 Key 不能混用"
+                if (isCode) if (MailLanguage.english)
+                    "Kimi Code rejected the key or client permissions$status. Coding subscription and Kimi platform keys are separate."
+                else "Kimi Code 未接受密钥或客户端权限$status；编程订阅 Key 与 Kimi 开放平台 Key 不能混用"
+                else if (MailLanguage.english)
+                    "API key rejected$status. Check the provider, key and permissions."
                 else "模型服务未接受 API Key$status，请核对所选服务、密钥与权限"
-            code == 429 -> "模型服务限流或额度不足$status，请稍后手动重试"
+            code == 429 -> if (MailLanguage.english) "Rate or quota limit reached$status. Try again later." else "模型服务限流或额度不足$status，请稍后手动重试"
             code == 404 || "model_not_found" in detail || "invalid_model" in detail ->
-                "接口或模型未找到$status，请核对服务商和模型；自定义服务请展开高级设置"
-            code == 400 || code == 422 -> "模型与请求参数不兼容$status，请更换预设模型或核对自定义模型名称"
-            code in 300..399 -> "模型接口发生跳转$status，请填写最终接口地址；HTTP 仅限企业内网"
-            code in 500..599 -> "模型服务暂时不可用$status，原邮件和草稿未改动"
-            else -> "模型服务未接受请求$status，请在模型设置中测试连接"
+                if (MailLanguage.english)
+                    "Endpoint or model not found$status. Check the provider and model. For custom services, open Advanced settings."
+                else "接口或模型未找到$status，请核对服务商和模型；自定义服务请展开高级设置"
+            code == 400 || code == 422 -> if (MailLanguage.english)
+                "Incompatible model or parameters$status. Try a preset or check the custom model name."
+            else "模型与请求参数不兼容$status，请更换预设模型或核对自定义模型名称"
+            code in 300..399 -> if (MailLanguage.english)
+                "The endpoint redirected$status. Enter the final URL. HTTP is limited to enterprise intranets."
+            else "模型接口发生跳转$status，请填写最终接口地址；HTTP 仅限企业内网"
+            code in 500..599 -> if (MailLanguage.english)
+                "Model service temporarily unavailable$status. Your message and draft are unchanged."
+            else "模型服务暂时不可用$status，原邮件和草稿未改动"
+            else -> if (MailLanguage.english)
+                "The service rejected the request$status. Test your connection in model settings."
+            else "模型服务未接受请求$status，请在模型设置中测试连接"
         }
     }
 }

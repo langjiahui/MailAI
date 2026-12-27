@@ -111,7 +111,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "ios-preview-${GITHUB_RUN_ID}" --draft --prerelease --target "$GITHUB_SHA" --title 'MailAI iOS 1.0.0 beta.1（待签名测试包）' --notes-file 'docs/发布-iOS-1.0.0-beta.1-2026-10-20.md' mobile/ios/build/distribution/*
+          gh release create "ios-preview-${GITHUB_RUN_ID}" --draft --prerelease --target "$GITHUB_SHA" --title 'MailAI iOS 1.0.0 beta.2（待签名测试包）' --notes-file 'docs/发布-iOS-1.0.0-beta.2-2026-12-27.md' mobile/ios/build/distribution/*
       - uses: actions/upload-artifact@v4
         if: always()
         with:

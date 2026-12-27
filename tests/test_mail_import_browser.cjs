@@ -285,7 +285,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     assert.match(await dialog.locator('[data-import-status]').textContent(),/扫描已暂停/);
     assert.equal(await dialog.locator('[data-import-live]').isVisible(),true);
     assert.match(await dialog.locator('[data-import-live]').textContent(),/已识别.*待新增.*重复.*无法导入/);
-    assert.match(await dialog.locator('[data-import-progress-note]').textContent(),/重新扫描整批文件/);
+    assert.equal(await dialog.locator('[data-import-progress-note]').textContent(),'继续后会从上次保存的位置扫描，已有邮件不会改变。');
     await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'});
     await page.evaluate(()=>window.mailaiMailImport.open());
     await dialog.locator('[data-import-history] summary').click();

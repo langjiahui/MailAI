@@ -1,5 +1,7 @@
 package com.mailai.mobile.assistant
 
+import com.mailai.mobile.mailText
+import com.mailai.mobile.MailLanguage
 import android.content.Context
 import androidx.compose.runtime.*
 import java.net.SocketTimeoutException
@@ -119,7 +121,7 @@ internal class AssistantController(
                     publishSettings()
                     loaded = true
                 } catch (_: Exception) {
-                    message = "小邮配置暂时无法读取，请重新配置；邮件仍可正常使用"
+                    message = mailText("小邮配置暂时无法读取，请重新配置；邮件仍可正常使用", "Set up Xiaoyou again. You can still use your email.")
                     failed = true
                 } finally {
                     loading = false
@@ -161,7 +163,10 @@ internal class AssistantController(
         provider: String = "",
     ): AssistantConfig? {
         if (!consent) {
-            message = "请确认当前操作所需文字将发送至你配置的模型服务"
+            message = mailText(
+                "请确认当前操作所需文字将发送至你配置的模型服务",
+                "Confirm that the selected text can be sent to the model service you configured.",
+            )
             failed = true
             return null
         }
@@ -217,10 +222,13 @@ internal class AssistantController(
                     text = ""
                     complete = false
                     task = null
-                    message = "配置已保存在此设备；使用功能时才联网"
+                    message = mailText(
+                        "配置已保存在此设备；使用功能时才联网",
+                        "Settings saved on this device. The service connects only when you use it.",
+                    )
                     failed = false
                 } catch (_: Exception) {
-                    message = "配置未保存，请重试；原有设置保留"
+                    message = mailText("配置未保存，请重试；原有设置保留", "Could not save. Your previous settings are intact. Try again.")
                     failed = true
                 } finally {
                     loading = false
@@ -248,7 +256,7 @@ internal class AssistantController(
         message = ""
         failed = false
         testing = true
-        verificationMessage = "正在测试连接，可随时取消…"
+        verificationMessage = mailText("正在测试连接，可随时取消…", "Testing connection… You can cancel anytime.")
         verificationFailed = false
         val operation = AssistantCall()
         probeOperation = operation
@@ -262,16 +270,19 @@ internal class AssistantController(
                                 value,
                                 JSONArray()
                                     .put(
-                                        JSONObject().put("role", "user").put("content", "请只回复 OK。")
+                                        JSONObject().put("role", "user").put("content", mailText("请只回复 OK。", "Reply with OK only."))
                                     ),
                                 operation,
                             ) {}
                         }
                     operation.check()
                     check(answer.isNotBlank())
-                    verificationMessage = "连接成功，模型已返回文字；尚未保存更改"
+                    verificationMessage = mailText(
+                        "连接成功，模型已返回文字；尚未保存更改",
+                        "Connected. The model returned text. Changes have not been saved yet.",
+                    )
                 } catch (_: CancellationException) {
-                    verificationMessage = "测试已取消，原配置保留"
+                    verificationMessage = mailText("测试已取消，原配置保留", "Test canceled. Your previous settings are intact.")
                 } catch (e: Exception) {
                     verificationMessage = failure(e)
                     verificationFailed = true
@@ -298,10 +309,10 @@ internal class AssistantController(
                     complete = false
                     task = null
                     withContext(Dispatchers.IO) { cache.clear() }
-                    message = "已移除此设备的小邮配置与候选结果"
+                    message = mailText("已移除此设备的小邮配置与候选结果", "Xiaoyou settings and suggestions removed from this device.")
                     failed = false
                 } catch (_: Exception) {
-                    message = "未能清理小邮数据，请重试"
+                    message = mailText("未能清理小邮数据，请重试", "Could not clear Xiaoyou data. Try again.")
                     failed = true
                 } finally {
                     loading = false
@@ -332,7 +343,7 @@ internal class AssistantController(
         val c =
             config
                 ?: run {
-                    message = "请先在账号与设置中配置模型服务"
+                    message = mailText("请先在账号与设置中配置模型服务", "Set up a model service in Accounts & settings first.")
                     failed = true
                     return
                 }
@@ -357,13 +368,13 @@ internal class AssistantController(
         latest.set("")
         generating = true
         stopping = false
-        message = "正在${value.label}…"
+        message = if (MailLanguage.english) "${value.label}…" else "正在${value.label}…"
         failed = false
         job =
             scope.launch {
                 val slow = launch {
                     delay(8000)
-                    if (epoch == revision && generating) message = "服务响应较慢，可以停止后稍后重试"
+                    if (epoch == revision && generating) message = mailText("服务响应较慢，可以停止后稍后重试", "The service is slow to respond. You can stop and try again later.")
                 }
                 var saved = false
                 var finished = false
@@ -375,13 +386,13 @@ internal class AssistantController(
                     if (!fresh && prior?.complete == true) {
                         text = prior.text
                         complete = true
-                        message = "上次的结果 · 保存在此设备"
+                        message = mailText("上次的结果 · 保存在此设备", "Previous result · Saved on this device")
                         saved = true
                         return@launch
                     }
                     if (!fresh && prior != null) {
                         text = prior.text
-                        message = "上次结果未完成，正在重新生成…"
+                        message = mailText("上次结果未完成，正在重新生成…", "Previous result incomplete. Generating again…")
                     }
                     var checkpoint = System.nanoTime()
                     val answer =
@@ -407,14 +418,14 @@ internal class AssistantController(
                         complete = true
                         message =
                             when (value) {
-                                AssistantTask.SUMMARY -> "要点整理好了"
-                                AssistantTask.REPLY -> "回复拟好了"
-                                AssistantTask.POLISH -> "文字润色好了"
-                            } + " · 请核对后使用"
+                                AssistantTask.SUMMARY -> mailText("要点整理好了", "Summary ready")
+                                AssistantTask.REPLY -> mailText("回复拟好了", "Reply ready")
+                                AssistantTask.POLISH -> mailText("文字润色好了", "Edited text ready")
+                            } + mailText(" · 请核对后使用", " · Review before using")
                     }
                 } catch (e: CancellationException) {
                     if (epoch == revision) {
-                        message = "已停止，已有文字保留；原稿未改动"
+                        message = mailText("已停止，已有文字保留；原稿未改动", "Stopped. Partial text is available and your draft is unchanged.")
                         failed = false
                     }
                 } catch (e: Exception) {
@@ -447,10 +458,13 @@ internal class AssistantController(
                             stopping = false
                             operation = null
                             if (persistenceFailed) {
-                                message = "候选未能保存到此设备，请先复制保留；原稿未改动"
+                                message = mailText(
+                                    "候选未能保存到此设备，请先复制保留；原稿未改动",
+                                    "Could not save this suggestion. Copy it now to keep it. Your draft is unchanged.",
+                                )
                                 failed = true
                             } else if (!finished && !complete && text.isNotEmpty())
-                                message += "（已有文字未完成）"
+                                message += mailText("（已有文字未完成）", " (partial response)")
                         }
                     }
                 }
@@ -460,13 +474,13 @@ internal class AssistantController(
 
     fun stop() {
         if (testing) {
-            verificationMessage = "正在取消测试…"
+            verificationMessage = mailText("正在取消测试…", "Canceling test…")
             probeOperation?.cancel()
             probeJob?.cancel()
         }
         if (generating) {
             stopping = true
-            message = "正在停止，已有文字会保留…"
+            message = mailText("正在停止，已有文字会保留…", "Stopping… Text received so far will be kept.")
         }
         operation?.cancel()
         if (generating) job?.cancel()
@@ -503,6 +517,19 @@ internal class AssistantController(
         failed = true
     }
 
+    suspend fun forget(accountId: String) {
+        if (source?.accountId == accountId) {
+            navigation()
+            generationJob?.join()
+            source = null
+            task = null
+            instruction = ""
+            text = ""
+            complete = false
+            message = ""
+        }
+    }
+
     fun dispose() {
         probeOperation?.cancel()
         probeJob?.cancel()
@@ -515,9 +542,18 @@ internal class AssistantController(
         when (e) {
             is AssistantFailure,
             is IllegalArgumentException -> e.message.orEmpty()
-            is SSLException -> "模型服务安全验证失败，请检查地址与证书；原稿未改动"
-            is UnknownHostException -> "无法解析模型服务，请检查网络或企业内网设置"
-            is SocketTimeoutException -> "模型服务响应超时，可重试；原稿未改动"
-            else -> "小邮未完成本次操作，原稿未改动；请检查网络后重试"
+            is SSLException -> mailText(
+                "模型服务安全验证失败，请检查地址与证书；原稿未改动",
+                "Model service verification failed. Check its address and certificate. Your draft is unchanged.",
+            )
+            is UnknownHostException -> mailText(
+                "无法解析模型服务，请检查网络或企业内网设置",
+                "Cannot resolve the model server. Check your network or intranet settings.",
+            )
+            is SocketTimeoutException -> mailText("模型服务响应超时，可重试；原稿未改动", "The model service timed out. Your draft is unchanged. Try again.")
+            else -> mailText(
+                "小邮未完成本次操作，原稿未改动；请检查网络后重试",
+                "Xiaoyou could not finish. Your draft is unchanged. Check your connection and try again.",
+            )
         }
 }

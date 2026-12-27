@@ -4,9 +4,9 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 
 [下载安装](#下载安装) · [国内镜像][mirror] · [首次使用](#首次使用) · [小邮](#使用小邮) · [隐私](#数据与隐私) · [源码](#从源码运行)
 
-当前版本：**v2026.12.40** [发布说明](docs/发布-v2026.12.40-邮件收发与静默更新.md) · [完整版本历史][history]
+当前版本：**v2026.12.41** [发布说明](docs/发布-v2026.12.41-邮件导入与增量备份.md) · [完整版本历史][history]
 
-本次更新：新邮件优先收取，发信后更快看到撤销入口。优化多账号收发、大附件草稿和连续来信时的列表刷新，修复后台刷新清空阅读内容的问题。桌面端在前台联网时每小时静默检查更新，保留「稍后提醒」的 24 小时免打扰。
+本次更新：邮件导入支持中断后续扫，导入和恢复时只补缺失的邮件。新增增量备份和大文件分卷迁移，支持按恢复点找回邮件。正文无法预览时仍可导出原始邮件。
 
 ![MailAI 工作台，左侧是邮箱和邮件列表，中间是采购合同原信，右侧是小邮提取的两项待确认事项和回复草稿](docs/screenshots/mailai-workspace.png)
 
@@ -20,8 +20,8 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 | macOS | Apple 芯片（M 系列） | [DMG 镜像][mac-arm-dmg] |
 | macOS | Intel 芯片 | [DMG 镜像][mac-intel-dmg] |
 | Linux | x64 | [AppImage][linux]，添加执行权限后运行 |
-| Android | Android 10 及以上 · 正式版 **1.5.0** | [下载 APK][android] · [国内 APK][android-cn] · [使用说明](mobile/android/README.md) |
-| iPhone / iPad | iOS 18 及以上 · 首版测试中 | [测试安装](mobile/ios/INSTALL.md)需自行签名，详见 [iOS 说明](mobile/ios/README.md) |
+| Android | Android 10 及以上 · 正式版 **1.6.0** | [下载 APK][android] · [国内 APK][android-cn] · [使用说明](mobile/android/README.md) |
+| iPhone / iPad | iOS 18 及以上 · [1.0.0 beta.2](https://github.com/langjiahui/MailAI/releases/tag/ios-v1.0.0-beta.2) | [测试安装](mobile/ios/INSTALL.md)需自行签名，详见 [iOS 说明](mobile/ios/README.md) |
 
 **macOS 安装与升级**　打开对应芯片的 DMG，把 MailAI 拖入右侧的「应用程序」。从旧版升级请先完全退出 MailAI（⌘Q），拖入后选择「替换」，再从「应用程序」打开。签名身份变更后，系统可能要求重新授权钥匙串。
 
@@ -147,5 +147,5 @@ py -m venv .venv
 [mac-arm-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-arm64.dmg
 [mac-intel-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-x64.dmg
 [linux]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-Linux-x64.AppImage
-[android]: https://github.com/langjiahui/MailAI/releases/download/android-v1.5.0/MailAI-Android-1.5.0.apk
-[android-cn]: https://atomgit.com/langjiahui2011/MailAI/releases/download/android-v1.5.0/MailAI-Android-1.5.0.apk
+[android]: https://github.com/langjiahui/MailAI/releases/download/android-v1.6.0/MailAI-Android-1.6.0.apk
+[android-cn]: https://atomgit.com/langjiahui2011/MailAI/releases/download/android-v1.6.0/MailAI-Android-1.6.0.apk

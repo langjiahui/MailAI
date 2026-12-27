@@ -1,5 +1,7 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.R
+import com.mailai.mobile.appText
 import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.*
@@ -176,7 +178,7 @@ internal fun HtmlMailBody(
     val document = remember(mail.html, dark) { MailHtml.prepare(mail.html.orEmpty(), dark) }
     val loader =
         remember(mail.key, account.id) {
-            MailImageLoader(File(context.cacheDir, "mail-images"), account.id + mail.key)
+            MailImageLoader(File(context.cacheDir, "mail-images/${account.id}"), account.id + mail.key)
         }
     DisposableEffect(loader) { onDispose { loader.close() } }
     var failed by remember(mail.key) { mutableStateOf(false) }
@@ -194,14 +196,14 @@ internal fun HtmlMailBody(
                     .verticalScroll(rememberScrollState())
                     .padding(18.dp)
             ) {
-                Text("原版暂时无法显示，已保留文本正文", fontSize = 13.sp)
+                Text(appText(R.string.mail_original_layout_unavailable_the_text_is), fontSize = 13.sp)
                 TextButton(
                     onClick = {
                         failed = false
                         revision++
                     }
                 ) {
-                    Text("重新显示原邮件")
+                    Text(appText(R.string.mail_show_original_again))
                 }
                 SelectionContainer { Text(mail.body.orEmpty(), fontSize = 16.sp) }
             }

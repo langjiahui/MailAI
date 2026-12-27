@@ -1,5 +1,8 @@
 package com.mailai.mobile.ui
 
+import com.mailai.mobile.R
+import com.mailai.mobile.appText
+import androidx.core.graphics.toColorInt
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -42,7 +45,7 @@ private fun editorColor(value: String, dark: Boolean): Color =
         dark && value == "#122338" -> Color(0xFFEAF0F7)
         dark && value == "#176648" -> Color(0xFF9CDBBC)
         dark && value == "#A33F35" -> Color(0xFFFFB4A9)
-        else -> Color(android.graphics.Color.parseColor(value))
+        else -> Color(value.toColorInt())
     }
 
 /** Compose text editing retains Android selection/copy/paste and IME composing ranges. */
@@ -197,17 +200,17 @@ internal fun RichComposeBody(
                     enabled = editable && draft.body.isNotBlank(),
                     modifier = Modifier.testTag("xiaoyou-polish"),
                 ) {
-                    Text("润色")
+                    Text(appText(R.string.mail_polish))
                 }
                 if (undoAssistant != null)
-                    TextButton(onClick = undoAssistant, enabled = editable) { Text("撤回润色") }
+                    TextButton(onClick = undoAssistant, enabled = editable) { Text(appText(R.string.mail_undo_edit)) }
                 IconButton(
                     onClick = {
                         redo.add(snapshot())
                         restore(undo.removeAt(undo.lastIndex))
                     },
                     enabled = editable && undo.isNotEmpty(),
-                    modifier = Modifier.semantics { contentDescription = "撤销" },
+                    modifier = Modifier.semantics { contentDescription = appText(R.string.mail_undo) },
                 ) {
                     Text("↶", fontSize = (24f / glyphScale).sp, lineHeight = (28f / glyphScale).sp)
                 }
@@ -217,7 +220,7 @@ internal fun RichComposeBody(
                         restore(redo.removeAt(redo.lastIndex))
                     },
                     enabled = editable && redo.isNotEmpty(),
-                    modifier = Modifier.semantics { contentDescription = "重做" },
+                    modifier = Modifier.semantics { contentDescription = appText(R.string.mail_redo) },
                 ) {
                     Text("↷", fontSize = (24f / glyphScale).sp, lineHeight = (28f / glyphScale).sp)
                 }
@@ -225,14 +228,14 @@ internal fun RichComposeBody(
                     TextButton(
                         onClick = { sizeMenu = true },
                         enabled = editable,
-                        modifier = Modifier.semantics { contentDescription = "字号" },
+                        modifier = Modifier.semantics { contentDescription = appText(R.string.mail_font_size) },
                     ) {
                         Text("${active(BodyStyleKind.SIZE) ?: "16"}⌄")
                     }
                     DropdownMenu(sizeMenu, { sizeMenu = false }) {
                         listOf("14", "16", "18", "20").forEach { size ->
                             DropdownMenuItem(
-                                text = { Text("$size 号") },
+                                text = { Text(appText(R.string.mail_size, size)) },
                                 onClick = {
                                     format(BodyStyleKind.SIZE, size)
                                     sizeMenu = false
@@ -242,9 +245,9 @@ internal fun RichComposeBody(
                     }
                 }
                 listOf(
-                        Triple(BodyStyleKind.BOLD, "B", "加粗"),
-                        Triple(BodyStyleKind.ITALIC, "I", "斜体"),
-                        Triple(BodyStyleKind.UNDERLINE, "U", "下划线"),
+                        Triple(BodyStyleKind.BOLD, "B", appText(R.string.mail_bold)),
+                        Triple(BodyStyleKind.ITALIC, "I", appText(R.string.mail_italic)),
+                        Triple(BodyStyleKind.UNDERLINE, "U", appText(R.string.mail_underline)),
                     )
                     .forEach { (kind, label, description) ->
                         IconToggleButton(
@@ -273,7 +276,7 @@ internal fun RichComposeBody(
                     TextButton(
                         onClick = { colorMenu = true },
                         enabled = editable,
-                        modifier = Modifier.semantics { contentDescription = "文字颜色" },
+                        modifier = Modifier.semantics { contentDescription = appText(R.string.mail_text_color) },
                     ) {
                         Text(
                             "A⌄",
@@ -283,7 +286,7 @@ internal fun RichComposeBody(
                         )
                     }
                     DropdownMenu(colorMenu, { colorMenu = false }) {
-                        RichBody.colors.zip(listOf("森林绿", "墨黑", "砖红")).forEach { (color, label) ->
+                        RichBody.colors.zip(listOf(appText(R.string.mail_forest_green), appText(R.string.mail_black), appText(R.string.mail_brick_red))).forEach { (color, label) ->
                             DropdownMenuItem(
                                 text = { Text(label, color = editorColor(color, dark)) },
                                 onClick = {
@@ -303,13 +306,13 @@ internal fun RichComposeBody(
                     },
                     enabled = editable,
                 ) {
-                    Text("链接")
+                    Text(appText(R.string.mail_link))
                 }
                 TextButton(
                     onClick = {
                         if (selection.collapsed) {
                             pending = BodyStyleKind.entries.associateWith { null }
-                            notice("后续输入使用默认格式")
+                            notice(appText(R.string.mail_new_text_will_use_default_formatting))
                         } else {
                             rememberUndo()
                             var styles = draft.styles
@@ -328,7 +331,7 @@ internal fun RichComposeBody(
                     },
                     enabled = editable,
                 ) {
-                    Text("清除格式")
+                    Text(appText(R.string.mail_clear_formatting))
                 }
             }
             trailingControls?.invoke()
@@ -364,7 +367,7 @@ internal fun RichComposeBody(
                                             false,
                                         )
                             } catch (_: IllegalArgumentException) {
-                                notice("格式数量达到上限，正文已保留")
+                                notice(appText(R.string.mail_formatting_limit_reached_your_text_is))
                             }
                         }
                     editor = next
@@ -379,7 +382,7 @@ internal fun RichComposeBody(
                     editor = next
                 }
             },
-            placeholder = { Text("请输入邮件正文…") },
+            placeholder = { Text(appText(R.string.mail_write_a_message)) },
             readOnly = !editable,
             textStyle = LocalTextStyle.current.copy(fontSize = 16.sp, lineHeight = 27.sp),
             modifier =
@@ -401,13 +404,13 @@ internal fun RichComposeBody(
     if (linkDialog)
         AlertDialog(
             onDismissRequest = { linkDialog = false },
-            title = { Text("插入链接") },
+            title = { Text(appText(R.string.mail_insert_link)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         linkText,
                         { linkText = it },
-                        label = { Text("显示文字") },
+                        label = { Text(appText(R.string.mail_display_text)) },
                         singleLine = true,
                     )
                     OutlinedTextField(
@@ -416,7 +419,7 @@ internal fun RichComposeBody(
                             linkUrl = it
                             linkError = ""
                         },
-                        label = { Text("HTTPS 链接") },
+                        label = { Text(appText(R.string.mail_https_link)) },
                         singleLine = true,
                         isError = linkError.isNotEmpty(),
                     )
@@ -427,7 +430,7 @@ internal fun RichComposeBody(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (!RichBody.safeLink(linkUrl.trim())) linkError = "请填写有效的 HTTPS 链接"
+                        if (!RichBody.safeLink(linkUrl.trim())) linkError = appText(R.string.mail_enter_a_valid_https_link)
                         else {
                             val insert = linkText.ifBlank { linkUrl.trim() }
                             val text = draft.body.replaceRange(selection.min, selection.max, insert)
@@ -448,15 +451,15 @@ internal fun RichComposeBody(
                                 change(draft.copy(body = text, styles = styles))
                                 linkDialog = false
                             } catch (_: IllegalArgumentException) {
-                                linkError = "格式数量达到上限，请先清除部分格式"
+                                linkError = appText(R.string.mail_formatting_limit_reached_clear_some_formatting)
                             }
                         }
                     },
                     enabled = editable,
                 ) {
-                    Text("插入")
+                    Text(appText(R.string.mail_insert))
                 }
             },
-            dismissButton = { TextButton(onClick = { linkDialog = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { linkDialog = false }) { Text(appText(R.string.mail_cancel)) } },
         )
 }

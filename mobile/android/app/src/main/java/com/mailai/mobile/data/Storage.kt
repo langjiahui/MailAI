@@ -1,5 +1,7 @@
 package com.mailai.mobile.data
 
+import com.mailai.mobile.mailText
+import androidx.core.database.sqlite.transaction
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -28,6 +30,7 @@ internal fun attachmentsJson(items: List<Attachment>) =
                     .put("size", it.size)
                     .put("local", it.local)
                     .put("contentId", it.contentId)
+                    .put("sha256", it.sha256)
             )
         }
     }
@@ -42,9 +45,15 @@ internal fun attachments(a: JSONArray): List<Attachment> =
                 it.getLong("size"),
                 it.getString("local"),
                 it.optString("contentId"),
+                it.optString("sha256"),
             )
         }
     }
+
+private fun JSONObject.strings(name: String): List<String> {
+    val array = optJSONArray(name) ?: return emptyList()
+    return List(array.length()) { array.getString(it) }
+}
 
 internal fun draftJson(d: Draft) =
     JSONObject()
@@ -59,6 +68,14 @@ internal fun draftJson(d: Draft) =
         .put("updated", d.updated)
         .put("cc", d.cc)
         .put("bcc", d.bcc)
+        .put("accepted", JSONArray(d.accepted))
+        .put("rejected", JSONArray(d.rejected))
+        .put("unknown", JSONArray(d.unknown))
+        .put("sentCopyStored", d.sentCopyStored)
+        .put("sentCopyPending", d.sentCopyPending)
+        .put("version", d.version)
+        .put("followTaskId", d.followTaskId)
+        .put("followPerson", d.followPerson)
         .put(
             "styles",
             JSONArray().apply {
@@ -103,6 +120,14 @@ internal fun draftFrom(j: JSONObject) =
             }
             .filter { RichBody.valid(it, j.getString("body").length) }
             .take(512),
+        j.strings("accepted"),
+        j.strings("rejected"),
+        j.strings("unknown"),
+        j.optBoolean("sentCopyStored"),
+        j.optBoolean("sentCopyPending"),
+        j.optLong("version"),
+        j.optString("followTaskId"),
+        j.optString("followPerson"),
     )
 
 internal fun mailJson(m: MailItem) =
@@ -124,6 +149,8 @@ internal fun mailJson(m: MailItem) =
         .put("cc", m.cc)
         .put("contentVersion", m.contentVersion)
         .put("starred", m.starred)
+        .put("references", JSONArray(m.references))
+        .put("automatic", m.automatic)
 
 internal fun mailFrom(j: JSONObject) =
     MailItem(
@@ -144,6 +171,8 @@ internal fun mailFrom(j: JSONObject) =
         j.optString("cc"),
         j.optInt("contentVersion", 0),
         j.optBoolean("starred", false),
+        j.strings("references"),
+        j.optBoolean("automatic"),
     )
 
 interface SecretCipher {
@@ -235,10 +264,13 @@ class AccountStore(context: Context, private val cipher: SecretCipher = DeviceCi
     @Synchronized
     fun put(account: Account, password: String) {
         require(all().none { it.id == account.id && !it.email.equals(account.email, true) }) {
-            "更换邮箱地址请添加新账户"
+            mailText("更换邮箱地址请添加新账户", "Add a new account to change your email address.")
         }
         require(all().none { it.id != account.id && it.email.equals(account.email, true) }) {
-            "这个邮箱已经添加，请在账户中更新登录信息"
+            mailText(
+                "这个邮箱已经添加，请在账户中更新登录信息",
+                "This account already exists. Update its sign-in settings instead.",
+            )
         }
         fun endpoint(s: Server) =
             JSONObject().put("host", s.host).put("port", s.port).put("security", s.security.name)
@@ -256,6 +288,21 @@ class AccountStore(context: Context, private val cipher: SecretCipher = DeviceCi
                 .put("smtp", endpoint(account.smtp))
                 .put("secret", cipher.encrypt(password))
         )
+        write(next)
+    }
+
+    @Synchronized
+    fun remove(id: String) {
+        val old = raw()
+        val next = JSONArray()
+        for (i in 0 until old.length()) {
+            val item = old.getJSONObject(i)
+            if (item.getString("id") != id) next.put(item)
+        }
+        write(next)
+    }
+
+    private fun write(next: JSONArray) {
         val stream = file.startWrite()
         try {
             stream.write(next.toString().toByteArray())
@@ -284,7 +331,7 @@ class MailStore(context: Context, id: String) :
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
         if (old < 2) createNotificationTables(db)
         if (old < 3) createContacts(db) else if (old < 4) ContactLearning.migrateV3(db)
-        check(new == 4) { "需要受支持的数据库迁移" }
+        check(new == 4) { mailText("需要受支持的数据库迁移", "A supported database migration is required.") }
     }
 
     private fun createContacts(db: SQLiteDatabase) = ContactLearning.create(db)
@@ -321,54 +368,101 @@ class MailStore(context: Context, id: String) :
         )
     }
 
-    /** First sync and UIDVALIDITY changes establish a baseline without alerting old mail. */
     @Synchronized
-    fun recordArrivals(validity: Long, incoming: List<MailItem>) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            val previous =
-                db.rawQuery("SELECT validity,uid FROM arrival_cursor WHERE folder='INBOX'", null)
-                    .use { if (it.moveToFirst()) it.getLong(0) to it.getLong(1) else null }
-            if (previous?.first != validity) db.delete("arrival_pending", null, null)
-            else
-                incoming
-                    .filter { it.unread && it.uid > previous.second }
-                    .forEach { m ->
-                        db.insertWithOnConflict(
-                            "arrival_pending",
-                            null,
-                            ContentValues().apply {
-                                put("key", m.key)
-                                put("payload", mailJson(m).toString())
-                            },
-                            SQLiteDatabase.CONFLICT_IGNORE,
-                        )
-                    }
-            // Mail read on another device while notifications were blocked is no longer pending.
-            incoming
-                .filter { !it.unread }
-                .forEach { db.delete("arrival_pending", "key=?", arrayOf(it.key)) }
-            val high =
-                maxOf(
-                    incoming.maxOfOrNull { it.uid } ?: 0L,
-                    if (previous?.first == validity) previous.second else 0L,
-                )
-            db.insertWithOnConflict(
-                "arrival_cursor",
-                null,
-                ContentValues().apply {
-                    put("folder", "INBOX")
-                    put("validity", validity)
-                    put("uid", high)
-                },
-                SQLiteDatabase.CONFLICT_REPLACE,
+    fun cursor(folder: String): Pair<Long, Long>? =
+        readableDatabase.rawQuery(
+            "SELECT validity,uid FROM arrival_cursor WHERE folder=?", arrayOf(folder)
+        ).use { if (it.moveToFirst()) it.getLong(0) to it.getLong(1) else null }
+
+    /** Only a proven contiguous UID prefix may advance the notification watermark. */
+    @Synchronized
+    fun recordArrivals(validity: Long, incoming: List<MailItem>) =
+        writableDatabase.transaction { advance("INBOX", validity, incoming) }
+
+    private fun SQLiteDatabase.advance(folder: String, validity: Long, incoming: List<MailItem>) {
+        val previous = cursor(folder)?.takeIf { it.first == validity }?.second
+        if (folder.equals("INBOX", true)) {
+            if (previous == null) delete("arrival_pending", null, null)
+            else for (m in incoming) {
+                if (!m.unread) delete("arrival_pending", "key=?", arrayOf(m.key))
+                else if (m.uid > previous) {
+                    // Arrival data never needs a body, attachment list or HTML.
+                    val envelope = m.copy(body = null, html = null, attachments = emptyList())
+                    insertOrThrow(
+                        "arrival_pending", null, ContentValues().apply {
+                            put("key", m.key)
+                            put("payload", mailJson(envelope).toString())
+                        },
+                    )
+                }
+            }
+        }
+        val high = maxOf(previous ?: 0L, incoming.maxOfOrNull { it.uid } ?: 0L)
+        if (high != previous) {
+            execSQL(
+                "INSERT OR REPLACE INTO arrival_cursor(folder,validity,uid) VALUES (?,?,?)",
+                arrayOf<Any>(folder, validity, high),
             )
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
+
+    /**
+     * Commit one page, including any cursor change, in a single transaction. A provisional
+     * newest page is visible immediately, but cannot move the cursor over an unqueried gap.
+     * Reconcile deletions only inside a range the server actually returned in full.
+     */
+    @Synchronized
+    internal fun mergePage(folder: String, page: SyncPage) = writableDatabase.transaction {
+        val validity = page.validity
+        val previous = cursor(folder)
+        require(validity > 0 && page.items.all {
+            it.folder == folder && it.validity == validity && it.uid > 0
+        })
+        if (page.latest) {
+            if (previous != null && previous.first != validity) {
+                delete("messages", "folder=?", arrayOf(folder))
+            } else {
+                val present = page.items.mapTo(hashSetOf()) { it.key }
+                val missing = mutableListOf<String>()
+                rawQuery("SELECT key FROM messages WHERE folder=?", arrayOf(folder)).use { rows ->
+                    while (rows.moveToNext()) {
+                        val key = rows.getString(0)
+                        if (key in present) continue
+                        val uid = key.substringAfterLast(':').toLongOrNull()
+                        if (!key.startsWith("$folder:$validity:") || uid == null || uid >= page.fromUid)
+                            missing.add(key)
+                    }
+                }
+                for (key in missing) {
+                    delete("messages", "key=?", arrayOf(key))
+                    delete("arrival_pending", "key=?", arrayOf(key))
+                }
+            }
+        } else check(previous?.first == validity) { mailText("文件夹索引已变化，请重新同步", "Folder index changed. Sync again.") }
+        for (m in page.items) {
+            val old = message(m.key)
+            val next = if (old?.validity == validity) m.copy(
+                body = old.body, attachments = old.attachments, html = old.html,
+                contentVersion = old.contentVersion, starred = old.starred,
+            ) else m
+            if (next != old) writeMessage(next)
+        }
+        if (page.advance) advance(folder, validity, page.items)
+    }
+
+    @Synchronized
+    internal fun cachedEnvelope(key: String): MailItem? =
+        readableDatabase.rawQuery("SELECT payload FROM messages WHERE key=?", arrayOf(key)).use {
+            if (!it.moveToFirst()) return@use null
+            val json = JSONObject(it.getString(0))
+            if (!json.has("references")) null else mailFrom(json)
+        }
+
+    @Synchronized
+    fun message(key: String): MailItem? =
+        readableDatabase.rawQuery("SELECT payload FROM messages WHERE key=?", arrayOf(key)).use {
+            if (it.moveToFirst()) mailFrom(JSONObject(it.getString(0))) else null
+        }
 
     @Synchronized
     fun pendingArrivals(): List<MailItem> =
@@ -378,21 +472,16 @@ class MailStore(context: Context, id: String) :
 
     @Synchronized
     fun acknowledgeArrivals(keys: List<String> = pendingArrivals().map { it.key }) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            keys.forEach { db.delete("arrival_pending", "key=?", arrayOf(it)) }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+        writableDatabase.transaction {
+            keys.forEach { delete("arrival_pending", "key=?", arrayOf(it)) }
         }
     }
 
     @Synchronized
-    fun clearMessageCache() {
-        writableDatabase.delete("messages", null, null)
-        writableDatabase.delete("arrival_cursor", null, null)
-        writableDatabase.delete("arrival_pending", null, null)
+    fun clearMessageCache(): Unit = writableDatabase.transaction {
+        delete("messages", null, null)
+        delete("arrival_cursor", null, null)
+        delete("arrival_pending", null, null)
     }
 
     @Synchronized
@@ -400,6 +489,11 @@ class MailStore(context: Context, id: String) :
         readableDatabase
             .rawQuery("SELECT DISTINCT folder FROM messages ORDER BY folder", null)
             .use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+
+    @Synchronized
+    fun messageCount(folder: String): Int =
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM messages WHERE folder=?", arrayOf(folder))
+            .use { it.moveToFirst(); it.getInt(0) }
 
     @Synchronized
     fun messages(folder: String) =
@@ -412,25 +506,53 @@ class MailStore(context: Context, id: String) :
                 buildList { while (c.moveToNext()) add(mailFrom(JSONObject(c.getString(0)))) }
             }
 
+    /** Cross-folder search omits rendered HTML, and never fetches or marks anything seen. */
+    @Synchronized
+    internal fun summaries(folder: String): List<MailItem> =
+        readableDatabase.rawQuery(
+            "SELECT payload FROM messages WHERE folder=? ORDER BY date DESC", arrayOf(folder)
+        ).use { rows ->
+            buildList {
+                while (rows.moveToNext()) {
+                    val item = mailFrom(JSONObject(rows.getString(0)))
+                    add(item.copy(html = null, contentVersion = if (item.html == null) item.contentVersion else 0))
+                }
+            }
+        }
+
     @Synchronized
     fun put(m: MailItem) {
-        ContactLearning.remember(writableDatabase, listOf(m.sender, m.recipients, m.cc), m.date)
-        val existingStar =
-            readableDatabase
-                .rawQuery("SELECT payload FROM messages WHERE key=?", arrayOf(m.key))
-                .use {
-                    if (it.moveToFirst()) JSONObject(it.getString(0)).optBoolean("starred", false)
-                    else m.starred
-                }
-        val persisted = m.copy(starred = existingStar)
+        val old = message(m.key)
+        check(cursor(m.folder)?.first?.let { it == m.validity } != false) {
+            mailText("邮箱索引已变化，请刷新列表后重试", "Mailbox index changed. Refresh the list and try again.")
+        }
+        val next = if (old == null) m else m.copy(
+            starred = old.starred,
+            body = m.body ?: old.body,
+            html = m.html ?: old.html,
+            attachments = if (m.body == null && m.attachments.isEmpty()) old.attachments
+                          else m.attachments.map { part ->
+                              if (part.local.isNotEmpty()) part else old.attachments.firstOrNull {
+                                  it.part == part.part && it.name == part.name && it.local.isNotEmpty()
+                              } ?: part
+                          },
+        )
+        writeMessage(next)
+        if (!next.unread) writableDatabase.delete("arrival_pending", "key=?", arrayOf(next.key))
+    }
+
+    private fun writeMessage(persisted: MailItem) {
+        ContactLearning.remember(
+            writableDatabase, listOf(persisted.sender, persisted.recipients, persisted.cc), persisted.date
+        )
         writableDatabase
             .insertWithOnConflict(
                 "messages",
                 null,
                 ContentValues().apply {
-                    put("key", m.key)
-                    put("folder", m.folder)
-                    put("date", m.date)
+                    put("key", persisted.key)
+                    put("folder", persisted.folder)
+                    put("date", persisted.date)
                     put("payload", mailJson(persisted).toString())
                 },
                 SQLiteDatabase.CONFLICT_REPLACE,
@@ -441,7 +563,7 @@ class MailStore(context: Context, id: String) :
     /** A local flag, separate from server read state and scoped to this account + UIDVALIDITY. */
     @Synchronized
     fun setStarred(folder: String, key: String, value: Boolean) {
-        val current = messages(folder).firstOrNull { it.key == key } ?: error("邮件已不在本地列表，请刷新后重试")
+        val current = message(key)?.takeIf { it.folder == folder } ?: error(mailText("邮件已不在本地列表，请刷新后重试", "This message is no longer in the local list. Refresh and try again."))
         check(
             writableDatabase.update(
                 "messages",
@@ -452,18 +574,16 @@ class MailStore(context: Context, id: String) :
                 arrayOf(key, folder),
             ) == 1
         ) {
-            "星标未保存，请重试"
+            mailText("星标未保存，请重试", "Could not save star. Try again.")
         }
     }
 
     @Synchronized
     fun replaceWindow(folder: String, validity: Long, incoming: List<MailItem>) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
+        writableDatabase.transaction {
             val previous = messages(folder).associateBy { it.key }
             // This is a bounded latest-window cache, not an unchecked incremental cursor.
-            db.delete("messages", "folder=?", arrayOf(folder))
+            delete("messages", "folder=?", arrayOf(folder))
             incoming.forEach { m ->
                 val old = previous[m.key]
                 put(
@@ -478,9 +598,6 @@ class MailStore(context: Context, id: String) :
                     else m
                 )
             }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 
@@ -491,42 +608,45 @@ class MailStore(context: Context, id: String) :
             buildList { while (c.moveToNext()) add(draftFrom(JSONObject(c.getString(0)))) }
         }
 
-    @Synchronized fun draft(id: String) = drafts().find { it.id == id }
+    @Synchronized
+    fun draft(id: String): Draft? =
+        readableDatabase.rawQuery("SELECT payload FROM drafts WHERE id=?", arrayOf(id)).use {
+            if (it.moveToFirst()) draftFrom(JSONObject(it.getString(0))) else null
+        }
 
     @Synchronized
     fun save(d: Draft) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            check(d.state in setOf(SendState.DRAFT, SendState.FAILED)) { "发送记录不能作为草稿保存" }
+        writableDatabase.transaction {
+            check(d.state in setOf(SendState.DRAFT, SendState.FAILED)) { mailText("发送记录不能作为草稿保存", "A send record cannot be saved as a draft.") }
             val current = draft(d.id)
             check(current == null || current.state in setOf(SendState.DRAFT, SendState.FAILED)) {
-                "邮件已进入发送流程，不能覆盖"
+                mailText("邮件已进入发送流程，不能覆盖", "Sending has started. You cannot overwrite this message.")
+            }
+            check(current == null || current.version < d.version ||
+                (current.version == d.version &&
+                    (d.version == 0L || current.copy(updated = d.updated) == d))) {
+                mailText("草稿已有更新，请重新打开", "Draft updated. Reopen it to continue.")
             }
             writeDraft(d.copy(updated = System.currentTimeMillis()))
-            ContactLearning.remember(db, listOf(d.to, d.cc, d.bcc), d.updated)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+            ContactLearning.remember(this, listOf(d.to, d.cc, d.bcc), d.updated)
         }
     }
 
     /** Reserve the exact content and sending state in one durable transaction. */
     @Synchronized
     fun beginSend(d: Draft) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            check(d.state in setOf(SendState.DRAFT, SendState.FAILED)) { "这封邮件不能重复发送" }
+        writableDatabase.transaction {
+            check(d.state in setOf(SendState.DRAFT, SendState.FAILED)) { mailText("这封邮件不能重复发送", "This message cannot be sent again.") }
             val current = draft(d.id)
             check(current == null || current.state in setOf(SendState.DRAFT, SendState.FAILED)) {
-                "这封邮件已在处理中，请勿重复发送"
+                mailText("这封邮件已在处理中，请勿重复发送", "This message is being processed. Do not send it again.")
             }
-            writeDraft(d.copy(state = SendState.CONNECTING, updated = System.currentTimeMillis()))
-            ContactLearning.remember(db, listOf(d.to, d.cc, d.bcc), d.updated)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+            check(current == null || current.copy(
+                state = d.state, updated = d.updated, rejected = d.rejected, unknown = d.unknown
+            ) == d) { mailText("草稿或附件已更新，请重新核对后再发送", "The draft or its attachments changed. Review again before sending.") }
+            writeDraft(d.copy(state = SendState.CONNECTING, updated = System.currentTimeMillis(),
+                accepted = emptyList(), rejected = emptyList(), unknown = emptyList()))
+            ContactLearning.remember(this, listOf(d.to, d.cc, d.bcc), d.updated)
         }
     }
 
@@ -547,18 +667,21 @@ class MailStore(context: Context, id: String) :
     }
 
     @Synchronized
-    fun transition(id: String, expected: Set<SendState>, next: SendState): Draft {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
+    fun transition(
+        id: String,
+        expected: Set<SendState>,
+        next: SendState,
+        update: (Draft) -> Draft = { it },
+    ): Draft {
+        return writableDatabase.transaction {
             val current = requireNotNull(draft(id))
-            check(current.state in expected) { "这封邮件已在处理中，请勿重复发送" }
-            val updated = current.copy(state = next, updated = System.currentTimeMillis())
+            check(current.state in expected) { mailText("这封邮件已在处理中，请勿重复发送", "This message is being processed. Do not send it again.") }
+            val updated = update(current).copy(
+                state = next,
+                updated = if (current.state == SendState.SENT) current.updated else System.currentTimeMillis()
+            )
             writeDraft(updated)
-            db.setTransactionSuccessful()
-            return updated
-        } finally {
-            db.endTransaction()
+            updated
         }
     }
 
@@ -567,7 +690,10 @@ class MailStore(context: Context, id: String) :
         drafts().forEach { d ->
             when (d.state) {
                 SendState.CONNECTING -> transition(d.id, setOf(d.state), SendState.FAILED)
-                SendState.TRANSMITTING -> transition(d.id, setOf(d.state), SendState.UNCERTAIN)
+                SendState.TRANSMITTING -> transition(d.id, setOf(d.state), SendState.UNCERTAIN) {
+                    // A process death during submission never implies acceptance or rejection.
+                    it.copy(unknown = runCatching { addressesOf(it) }.getOrDefault(it.unknown))
+                }
                 else -> Unit
             }
         }

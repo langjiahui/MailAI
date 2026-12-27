@@ -191,8 +191,14 @@ def _execute(token, *, automatic=False):
                 result['items'].append({'id': row['id'], 'local_id': local_id, 'original_uid': row['uid'], 'status': 'preserved'})
                 result['preserved'] += 1
                 _save_result(token, result)
-            # A full recoverable snapshot exists before the very first DELETE.
-            result['backup'] = system_settings.create_backup(include_raw=True)['filename']
+            # Verify every protected original from the finished ZIP before
+            # performing even the first remote mutation.
+            protected = {row['id']: _digest(raw) for row, raw in prepared}
+            backup = system_settings.create_backup(include_raw=True, cleanup_hashes=protected)
+            if backup.get('verified_cleanup_messages') != len(prepared):
+                raise ValueError('备份文件校验失败，已保留现有备份')
+            result['backup'] = backup['filename']
+            result['missing_raw_messages'] = backup['missing_raw_messages']
             _save_result(token, result)
             for (row, raw), state in zip(prepared, result['items']):
                 _select(mail, payload['folder'], readonly=False, expected=payload['uidvalidity'])

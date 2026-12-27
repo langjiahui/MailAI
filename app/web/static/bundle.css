@@ -7374,6 +7374,14 @@ body.assistant-home #assistant-panel {
   max-height:calc(var(--assistant-viewport-height) - var(--assistant-home-top))!important;
 }
 
+.migration-volumes form { min-width:0; }
+.migration-volumes ol { list-style:none; margin:0; padding:0; max-height:calc(48vh / var(--fz, 1)); overflow:auto; overscroll-behavior:contain; }
+.migration-volumes a { display:block; min-height:36px; padding:9px 10px; color:var(--accent); border-radius:8px; overflow-wrap:anywhere; }
+.migration-volumes a:is(:hover,:focus-visible) { background:var(--desk-hover); }
+.backup-create-actions { display:flex; flex-wrap:wrap; gap:6px 12px; justify-content:flex-end; align-items:center; }
+.backup-create-actions label { display:inline-flex; align-items:center; min-height:32px; gap:5px; color:var(--desk-ink); font-size:12px; cursor:pointer; }
+.backup-create-actions input { accent-color:var(--accent); margin:0; }
+
 
 /* ---- companion.css ---- */
 mailai-sheet[data-s="companion.css"]{--s:0}

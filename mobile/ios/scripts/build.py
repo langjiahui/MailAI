@@ -80,7 +80,16 @@ def main():
         "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "CODE_SIGN_IDENTITY=",
         f"CURRENT_PROJECT_VERSION={build}", f"MARKETING_VERSION={version}", "build")
     if resolved.exists(): shutil.copy2(resolved, ROOT / "build/Dependencies.resolved")
-    package(derived / "Build/Products/Release-iphoneos/MailAI.app", args.output.resolve(), version, build)
+    app = derived / "Build/Products/Release-iphoneos/MailAI.app"
+    # XcodeGen builds the two Resources/*.lproj directories as variant groups.
+    # Verify the actual bundle, including localization of the local-network text.
+    for language in ("zh-Hans", "en"):
+        for table in ("Localizable", "InfoPlist"):
+            resource = app / f"{language}.lproj" / f"{table}.strings"
+            if not resource.is_file() or not resource.stat().st_size:
+                raise SystemExit(f"Missing localization in iOS bundle: {language}/{table}")
+            run("plutil", "-lint", str(resource))
+    package(app, args.output.resolve(), version, build)
 
 
 if __name__ == "__main__":

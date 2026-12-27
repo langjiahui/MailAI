@@ -2,6 +2,7 @@ package com.mailai.mobile
 
 import android.graphics.Color
 import androidx.compose.ui.test.*
+import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -20,6 +21,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UnifiedExperienceTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val returningMailbox = ReturningMailboxRule()
     private val instrumentation
         get() = InstrumentationRegistry.getInstrumentation()
 
@@ -79,19 +81,37 @@ class UnifiedExperienceTest {
         compose.mainClock.advanceTimeBy(400)
         compose.waitForIdle()
         device.waitForIdle(500)
-        val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
-        val pixel = bitmap.getPixel(3, bitmap.height / 3)
-        val brightness = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
+        // The system draws its gesture indicator in a separate process. Waiting for the
+        // Compose clock alone can capture the new background with the previous indicator.
+        var brightness = 0
+        var contrasting = 0
+        compose.waitUntil(8000) {
+            val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            try {
+                val pixel = bitmap.getPixel(3, bitmap.height / 3)
+                brightness = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
+                contrasting = navigationContrast(bitmap)
+                (if (dark) brightness < 100 else brightness > 190) && contrasting > 30
+            } finally {
+                bitmap.recycle()
+            }
+        }
         assertTrue(
             "Page $name must follow the app theme, brightness=$brightness",
             if (dark) brightness < 100 else brightness > 190,
         )
+        assertTrue("System navigation remains readable on $name", contrasting > 30)
+        val dir = File(context.getExternalFilesDir(null), "unified-checks").apply { mkdirs() }
+        assertTrue(device.takeScreenshot(File(dir, "$name.png")))
+    }
+
+    private fun navigationContrast(bitmap: android.graphics.Bitmap): Int {
         // Check real system navigation pixels on every page, not only the settings page.
         val sideNavigation = bitmap.width > bitmap.height
         val navigation =
             if (sideNavigation) bitmap.getPixel(bitmap.width - 3, bitmap.height / 2)
             else bitmap.getPixel(3, bitmap.height - 3)
-        val lightNavigation = Color.red(navigation) > 170
+        val backdrop = ColorUtils.setAlphaComponent(navigation, 255)
         var contrasting = 0
         val barHeight = (40 * context.resources.displayMetrics.density).toInt()
         val scanTop = if (sideNavigation) 0 else bitmap.height - barHeight
@@ -99,23 +119,15 @@ class UnifiedExperienceTest {
         for (y in scanTop until bitmap.height step 2) {
             for (x in scanLeft until bitmap.width step 2) {
                 val color = bitmap.getPixel(x, y)
-                if (
-                    if (lightNavigation)
-                        Color.red(color) < 100 &&
-                            Color.green(color) < 100 &&
-                            Color.blue(color) < 100
-                    else
-                        Color.red(color) > 170 &&
-                            Color.green(color) > 170 &&
-                            Color.blue(color) > 170
-                )
+                // Android 16 blends the handle with the app surface. Its #616364
+                // on #f3f8fb is clearly visible, but one channel is exactly 100.
+                // Assert the actual luminance contrast for either polarity.
+                if (color != navigation && ColorUtils.calculateContrast(color, backdrop) >= 4.5) {
                     contrasting++
+                }
             }
         }
-        assertTrue("System navigation remains readable on $name", contrasting > 30)
-        bitmap.recycle()
-        val dir = File(context.getExternalFilesDir(null), "unified-checks").apply { mkdirs() }
-        assertTrue(device.takeScreenshot(File(dir, "$name.png")))
+        return contrasting
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.mailai.mobile.assistant
 
+import com.mailai.mobile.mailText
 import android.content.Context
 import com.mailai.mobile.BuildConfig
 import com.mailai.mobile.mail.MailNetworks
@@ -34,7 +35,7 @@ internal class AssistantCall {
     }
 
     fun check() {
-        if (cancelled.get()) throw java.util.concurrent.CancellationException("已停止")
+        if (cancelled.get()) throw java.util.concurrent.CancellationException(mailText("已停止", "Stopped"))
     }
 }
 
@@ -96,7 +97,7 @@ internal class AssistantClient(
                         override fun lookup(hostname: String): List<InetAddress> {
                             require(hostname == url.host)
                             val addresses = InetAddress.getAllByName(hostname)
-                            require(addresses.isNotEmpty()) { "模型地址没有可用的解析结果" }
+                            require(addresses.isNotEmpty()) { mailText("模型地址没有可用的解析结果", "The model server address could not be resolved.") }
                             addresses.forEach(config::validateAddress)
                             return addresses.toList()
                         }
@@ -126,7 +127,7 @@ internal class AssistantClient(
                         AssistantServiceErrors.message(config, response.code, detail)
                     )
                 }
-                val source = response.body?.source() ?: throw AssistantFailure("服务没有返回内容")
+                val source = response.body?.source() ?: throw AssistantFailure(mailText("服务没有返回内容", "The service returned no content."))
                 return if (
                     response.header("Content-Type").orEmpty().contains("text/event-stream", true)
                 )
@@ -135,11 +136,11 @@ internal class AssistantClient(
                     val raw = source.readUtf8LineStrictOrAll(256000)
                     val choice = JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)
                     if (choice?.optString("finish_reason") != "stop")
-                        throw AssistantFailure("结果未完整返回，请重试；原稿未改动")
+                        throw AssistantFailure(mailText("结果未完整返回，请重试；原稿未改动", "The response was incomplete. Try again. Your draft is unchanged."))
                     val text =
                         AssistantContent.text(choice.optJSONObject("message")?.opt("content"))
                     if (text.isBlank() || text.length > 32000)
-                        throw AssistantFailure("服务未返回可用文字，请重试")
+                        throw AssistantFailure(mailText("服务未返回可用文字，请重试", "No usable text came back. Try again."))
                     progress(text)
                     text
                 }
@@ -161,7 +162,7 @@ private fun BufferedSource.readUtf8LineStrictOrAll(limit: Long): String {
         val n = read(buffer, minOf(8192, limit + 1 - total))
         if (n < 0) break
         total += n
-        if (total > limit) throw AssistantFailure("服务响应过大，已停止接收")
+        if (total > limit) throw AssistantFailure(mailText("服务响应过大，已停止接收", "The response was too large. Download stopped."))
     }
     return buffer.readUtf8()
 }
@@ -186,7 +187,10 @@ internal object AssistantStream {
                 return
             }
             val j = JSONObject(data)
-            if (j.has("error")) throw AssistantFailure("模型服务中断了生成，已有文字已保留")
+            if (j.has("error")) throw AssistantFailure(mailText(
+                "模型服务中断了生成，已有文字已保留",
+                "The service stopped generating. The text received so far is still available.",
+            ))
             val choice = j.optJSONArray("choices")?.optJSONObject(0) ?: return
             val delta = choice.optJSONObject("delta")
             val toolCalls = delta?.opt("tool_calls")
@@ -195,15 +199,21 @@ internal object AssistantStream {
                     toolCalls != JSONObject.NULL &&
                     (toolCalls !is JSONArray || toolCalls.length() > 0)
             )
-                throw AssistantFailure("此任务只支持文字结果，请检查模型配置")
+                throw AssistantFailure(mailText("此任务只支持文字结果，请检查模型配置", "This task requires a text response. Check your model settings."))
             val content = delta?.opt("content") ?: choice.optJSONObject("message")?.opt("content")
             text.append(AssistantContent.text(content))
-            if (text.length > 32000) throw AssistantFailure("结果较长，已停止；请缩小处理范围")
+            if (text.length > 32000) throw AssistantFailure(mailText("结果较长，已停止；请缩小处理范围", "The response was too long. Narrow the selection and try again."))
             when (choice.optString("finish_reason")) {
                 "stop" -> stopped = true
-                "length" -> throw AssistantFailure("结果达到输出上限，未作为完整结果；请缩小范围后重试")
+                "length" -> throw AssistantFailure(mailText(
+                    "结果达到输出上限，未作为完整结果；请缩小范围后重试",
+                    "Output limit reached. The result is incomplete. Narrow the selection and try again.",
+                ))
                 "content_filter",
-                "tool_calls" -> throw AssistantFailure("模型服务未完成文字结果，请调整要求后重试")
+                "tool_calls" -> throw AssistantFailure(mailText(
+                    "模型服务未完成文字结果，请调整要求后重试",
+                    "The service did not finish the text. Adjust your request and try again.",
+                ))
             }
             val now = System.nanoTime()
             if (text.isNotEmpty() && now - last >= 100_000_000) {
@@ -219,16 +229,16 @@ internal object AssistantStream {
             }
             val line = source.readUtf8LineStrict(16384)
             total += line.toByteArray(Charsets.UTF_8).size + 1
-            if (total > MAX_STREAM_BYTES) throw AssistantFailure("服务响应过大，已停止接收")
+            if (total > MAX_STREAM_BYTES) throw AssistantFailure(mailText("服务响应过大，已停止接收", "The response was too large. Download stopped."))
             if (line.isEmpty()) consume()
             else if (line.startsWith("data:")) {
                 if (event.isNotEmpty()) event.append('\n')
                 event.append(line.substring(5).trimStart())
-                if (event.length > 32000) throw AssistantFailure("服务响应异常，已停止接收")
+                if (event.length > 32000) throw AssistantFailure(mailText("服务响应异常，已停止接收", "Unexpected response. Download stopped."))
             }
         }
         operation.check()
-        if ((!stopped && !done) || text.isBlank()) throw AssistantFailure("连接中断，结果尚未完成；已有文字已保留")
+        if ((!stopped && !done) || text.isBlank()) throw AssistantFailure(mailText("连接中断，结果尚未完成；已有文字已保留", "Connection lost. The partial response is still available."))
         progress(text.toString())
         return text.toString()
     }

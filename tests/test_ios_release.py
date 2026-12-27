@@ -26,7 +26,7 @@ class IOSReleaseTest(unittest.TestCase):
         return app
 
     def test_independent_ios_metadata_is_consistent(self):
-        self.assertEqual(build.version_metadata(), ('1.0.0', '1'))
+        self.assertEqual(build.version_metadata(), ('1.0.0', '2'))
 
     def test_simulator_bundles_cannot_be_packaged_as_device_ipa(self):
         with tempfile.TemporaryDirectory() as temp:
