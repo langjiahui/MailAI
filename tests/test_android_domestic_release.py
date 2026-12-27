@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import update_trust
 from scripts import sign_android_update as signer, sync_android_atomgit_release as mirror
+from scripts import sync_atomgit_release as storage
 
 
 class AndroidMirrorTest(unittest.TestCase):
@@ -43,6 +44,20 @@ class AndroidMirrorTest(unittest.TestCase):
         with patch.object(mirror,'api') as api:
             with self.assertRaises(ValueError):mirror.sync('android-v1.4.0',self.root,'synthetic-token','notes')
             api.assert_not_called()
+
+    def test_android_upload_reuses_only_identical_bytes_without_desktop_version_parsing(self):
+        tag='android-v1.4.0'
+        # Exercise the actual upload boundary. Mock only remote reads.
+        for path in self.root.iterdir():
+            with self.subTest(asset=path.name), patch.object(storage,'api',return_value={
+                    'assets':[{'name':path.name}]}) as request, patch.object(storage,'matches') as matches:
+                matches.return_value=True
+                mirror.upload(tag,path,'synthetic-token')
+                request.assert_called_once_with('/releases/'+tag,'synthetic-token')
+                matches.assert_called_once_with(tag,path)
+                matches.return_value=False
+                with self.assertRaisesRegex(ValueError,'Existing domestic attachment differs'):
+                    mirror.upload(tag,path,'synthetic-token')
 
     def test_publishing_android_restores_desktop_latest_and_uses_independent_pointer(self):
         desktop=dict(tag_name='v2.10.3',name='MailAI 2.10.3',body='desktop',prerelease=False)
