@@ -209,10 +209,11 @@ def update_todo(todo_id: int, *, title: str | None = None, deadline: str | None 
         c.execute(f"UPDATE todos SET user_edited=1,{', '.join(sets)} WHERE id=?", values)
 
 
-def refresh_generated_todos(email_id: int, todos: list):
+def refresh_generated_todos(email_id: int, todos: list, *, connection=None):
     """Refresh machine-only suggestions without racing a user's task edits."""
-    with conn() as c:
-        c.execute('BEGIN IMMEDIATE')
+    with (nullcontext(connection) if connection is not None else conn()) as c:
+        if connection is None:
+            c.execute('BEGIN IMMEDIATE')
         if c.execute("SELECT 1 FROM todos WHERE email_id=? AND (user_edited=1 OR status='done' OR remind_at IS NOT NULL OR stage='waiting') LIMIT 1", (email_id,)).fetchone():
             return
         existing = {}

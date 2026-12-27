@@ -37,6 +37,7 @@ def update_thread(email_id: int, email: dict, *, allow_ai: bool = True):
 
     summary = _summarize_thread(thread_id, email, allow_ai=allow_ai)
     db.upsert_thread(thread_id, message_ids, participant_domains, summary, email_id)
+    return bool(summary)
 
 
 def get_thread_summary(thread_id: str) -> str:
@@ -56,15 +57,13 @@ def get_thread_summary(thread_id: str) -> str:
     return "\n".join(lines)
 
 
-def _summarize_thread(thread_id: str, current_email: dict, *, allow_ai: bool = True) -> str:
-    """用 LLM 生成会话摘要；失败时返回简单拼接。"""
+def summary_context(thread_id: str, current_email: dict) -> list[str]:
+    """Collect the local context separately from the potentially slow model call."""
     emails = db.list_thread_emails(thread_id, limit=10)
-    if not emails:
-        return ""
 
     # 如果只有当前邮件，不需要摘要
     if len(emails) <= 1:
-        return ""
+        return []
 
     # 优先使用历史邮件（不含当前邮件正文，避免重复）
     context = []
@@ -80,7 +79,12 @@ def _summarize_thread(thread_id: str, current_email: dict, *, allow_ai: bool = T
         )
         if len(context) >= 3:
             break
+    return context
 
+
+def _summarize_thread(thread_id: str, current_email: dict, *, allow_ai: bool = True) -> str:
+    """用 LLM 生成会话摘要；失败时返回简单拼接。"""
+    context = summary_context(thread_id, current_email)
     if not context:
         return ""
 

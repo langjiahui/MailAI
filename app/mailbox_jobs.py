@@ -1,10 +1,11 @@
 """Background synchronization for every connected account."""
 from concurrent.futures import ThreadPoolExecutor, wait
+import sys
 import threading
 import time
 from . import config, db, pipeline, system_settings
 from .account_context import snapshot, use
-from .account_guard import account_work, guard
+from .account_guard import account_work
 
 # Two concurrent mailboxes keep multi-account sync responsive without letting MIME,
 # attachment and rule analysis saturate the desktop process on Windows laptops.
@@ -175,15 +176,28 @@ def notify_new_message(email_id, *, retry=False):
         return
     accepted = False
     try:
-        allowed = mail_assistant.notification_allowed(email) and not (retry and email.get('is_read'))
+        if not getattr(sys, 'frozen', False) or sys.platform not in ('darwin', 'win32'):
+            accepted = True  # Source/browser builds use application-owned alerts.
+            return
+        prefs = mail_assistant.preferences()
+        allowed = mail_assistant.notification_allowed(email, prefs) and not (retry and email.get('is_read'))
+        if (not allowed and prefs['notifications'] == 'important' and email.get('priority') is None
+                and not email.get('is_read')
+                and mail_assistant.notification_allowed({**email, 'priority': '高'}, prefs, set())):
+            # Only a model-dependent alert waits. Risk, favorite senders and
+            # muted threads retain their normal delivery path.
+            if db.await_mail_priority(email_id, token):
+                token = None
+                return
+            # The analysis may have committed between the read and transfer.
+            email = db.get_email(email_id)
+            if not email:
+                return
+            allowed = mail_assistant.notification_allowed(email, prefs) and not email.get('is_read')
         result = dict(ok=True, received=1, fetched=int(allowed),
                       quarantined=int(allowed and mail_assistant.needs_risk_attention(email)),
                       account_user=config.IMAP_USER, account_id=getattr(config, 'ACCOUNT_ID', ''),
                       mail={key: email.get(key) for key in ('id', 'subject', 'from_name', 'from_addr')})
-        import sys
-        if not getattr(sys, 'frozen', False) or sys.platform not in ('darwin', 'win32'):
-            accepted = True  # Source/browser builds use application-owned alerts.
-            return
         if sys.platform == 'darwin':
             from .desktop import notify_poll_result
         else:
@@ -192,12 +206,12 @@ def notify_new_message(email_id, *, retry=False):
     finally:
         # A queue submission is not delivery. Persist only the native acknowledgement;
         # failed submissions retain a durable retry deadline, including across restart.
-        db.finish_mail_notification(email_id, token, accepted)
+        if token:
+            db.finish_mail_notification(email_id, token, accepted)
 
 
 @account_work
 def retry_mail_notifications(account_id, account):
-    import sys
     if not getattr(sys, 'frozen', False) or sys.platform not in ('darwin', 'win32'):
         return
     with use({'ACCOUNT_ID': account_id, 'DB_PATH': account['db_path'], 'IMAP_USER': account['user']}):
@@ -205,83 +219,151 @@ def retry_mail_notifications(account_id, account):
             notify_new_message(email_id, retry=True)
 
 
-def _check_outboxes(initialized, retries, now, send):
-    """One bounded pass; a broken account must not spin or starve other accounts."""
+def _sync_account(account_id):
+    """Run flag and trash work outside the delivery pool, with fresh credentials."""
+    from . import seen_sync, trash_purge, trash_queue
+    healthy = True
+    try:
+        with use(snapshot(account_id)):
+            for operation in (trash_purge.schedule, trash_queue.process_due, seen_sync.process_due):
+                try:
+                    operation()
+                except Exception:
+                    healthy = False
+                    __import__('logging').getLogger(__name__).exception('后台邮箱同步暂不可用，将稍后重试')
+    except ValueError:
+        # The account may have been removed while waiting for a worker.
+        return False
+    return healthy
+
+
+class _OutboxWorkers:
+    """At most one outstanding job per account in each pool. Only the scheduler mutates state."""
+    def __init__(self, wake=None):
+        self.delivery = ThreadPoolExecutor(max_workers=2, thread_name_prefix='outbox-send')
+        self.maintenance = ThreadPoolExecutor(max_workers=2, thread_name_prefix='outbox-sync')
+        self.sending = {}
+        self.syncing = {}
+        self.wake = wake
+        self.send_after = {}
+        self.sync_after = {}
+
+    def submit(self, jobs, key, pool, function, *args):
+        future = pool.submit(function, key, *args)
+        jobs[key] = future
+        if self.wake is not None:
+            # A commit by this worker does not signal the scheduler. One
+            # completion wake covers new arrivals and all retry deadlines.
+            future.add_done_callback(lambda _: self.wake.set())
+
+    def reap(self, accounts, initialized, retries, now):
+        for key, job in list(self.syncing.items()):
+            if job.done():
+                del self.syncing[key]
+                if key in accounts and (job.cancelled() or job.exception() or job.result() is False):
+                    # A missing credential or unavailable database cannot set
+                    # its own per-item backoff. Leave sending independent.
+                    self.sync_after[key] = now + 30
+        for key, job in list(self.sending.items()):
+            if not job.done():
+                continue
+            del self.sending[key]
+            if key not in accounts:
+                continue
+            try:
+                initialized[key] = job.result()
+                retries.pop(key, None)
+                if self.wake is None and key not in self.syncing:
+                    self.submit(self.syncing, key, self.maintenance, account_work(_sync_account))
+            except Exception:
+                failures = retries.get(key, (0, 0))[0]
+                retries[key] = (min(failures + 1, 7), now + min(300, 5 * 2 ** min(failures, 6)))
+                __import__('logging').getLogger(__name__).exception('检查发件箱失败，将稍后重试')
+
+    def close(self):
+        self.delivery.shutdown(wait=True, cancel_futures=True)
+        self.maintenance.shutdown(wait=True, cancel_futures=True)
+
+
+@account_work
+def _deliver_account(account_id, initialized_path, send):
     from . import outbox
-    accounts = {key: account for key, account in
-                system_settings._load_registry().get('accounts', {}).items()
+    # snapshot rechecks visibility and credentials once the account lease is held.
+    with use(snapshot(account_id)):
+        if initialized_path != config.DB_PATH:
+            db.init_db()
+        outbox.process(send)
+        return config.DB_PATH
+
+
+def _check_outboxes(initialized, retries, now, send, workers=None):
+    from .energy_scheduler import outbox_plan
+    accounts = {key: account for key, account in system_settings._load_registry().get('accounts', {}).items()
                 if account.get('visible', True)}
-    for cache in (initialized, retries):
-        for account_id in list(cache):
-            if account_id not in accounts:
-                del cache[account_id]
-    for account_id in accounts:
-        failures, due = retries.get(account_id, (0, 0))
-        if now < due:
-            continue
-        guard.acquire_work()
-        try:
-            with use(snapshot(account_id)):
-                if initialized.get(account_id) != config.DB_PATH:
-                    db.init_db()
-                    initialized[account_id] = config.DB_PATH
-                from . import trash_purge
-                try:
-                    trash_purge.schedule()
-                except Exception:
-                    __import__('logging').getLogger(__name__).exception('远端删除调度暂不可用，不影响发件箱')
-                outbox.process(send)
-                from . import trash_queue
-                try:
-                    trash_queue.process_due()
-                except Exception:
-                    # Mail deletion retries are independently persisted. A
-                    # provider-specific failure must not pause the send queue
-                    # or prevent another account from being serviced.
-                    __import__('logging').getLogger(__name__).exception(
-                        '后台垃圾箱同步暂不可用，将稍后重试'
-                    )
-                from . import seen_sync
-                try:
-                    seen_sync.process_due()
-                except Exception:
-                    # Read markers are optimistic and durable. Connectivity
-                    # failures must not pause outgoing mail or trash retries.
-                    __import__('logging').getLogger(__name__).exception(
-                        '后台已读状态同步暂不可用，将稍后重试'
-                    )
-            retries.pop(account_id, None)
-        except Exception:
-            retries[account_id] = (min(failures + 1, 7), now + min(300, 5 * 2 ** min(failures, 6)))
-            __import__('logging').getLogger(__name__).exception('检查发件箱失败，将稍后重试')
-        finally:
-            guard.release()
+    single_pass = workers is None
+    workers = workers or _OutboxWorkers()
+    try:
+        for cache in (initialized, retries, workers.send_after, workers.sync_after):
+            for key in list(cache):
+                if key not in accounts:
+                    del cache[key]
+        workers.reap(accounts, initialized, retries, now)
+        if workers.wake is not None:
+            due_send, due_sync, delay = outbox_plan(accounts, retries=retries, workers=workers,
+                                                    initialized=initialized)
+            # Bound retries if another process owns the outbox or a due job
+            # could not advance. Never apply a maintenance delay to SMTP.
+            for due, after in ((due_send, workers.send_after), (due_sync, workers.sync_after)):
+                for key in list(due):
+                    if now < after.get(key, 0):
+                        delay = min(delay, after[key] - now)
+                        due.remove(key)
+                    else:
+                        after[key] = now + 1
+            for key in due_send:
+                workers.submit(workers.sending, key, workers.delivery, _deliver_account, initialized.get(key), send)
+            for key in due_sync:
+                workers.submit(workers.syncing, key, workers.maintenance, account_work(_sync_account))
+            return delay
+
+        # Explicit one-shot callers still request a full pass for every mailbox.
+        for key in accounts:
+            if key not in workers.sending and now >= retries.get(key, (0, 0))[1]:
+                workers.submit(workers.sending, key, workers.delivery, _deliver_account, initialized.get(key), send)
+        if workers.sending:
+            wait(workers.sending.values(), timeout=None if single_pass else .075)
+        workers.reap(accounts, initialized, retries, now)
+        if single_pass and workers.syncing:
+            wait(workers.syncing.values())
+    finally:
+        if single_pass:
+            workers.close()
 
 
 def start_outbox():
     global _outbox_started, _outbox_thread
     def run():
         global _outbox_started
-        import time
+        from .energy_scheduler import outbox_changed, next_delay
         initialized, retries = {}, {}
+        workers = _OutboxWorkers(outbox_changed)
         try:
             from .web.server import api_send_mail, SendMailRequest
-            from .energy_scheduler import outbox_changed, next_delay
-            changed = True
             while not _outbox_stop.is_set():
                 outbox_changed.clear()  # Preserve commits that arrive during a pass.
                 try:
-                    accounts = system_settings._load_registry().get('accounts', {})
-                    if changed or next_delay(accounts, 'outbox', retries=retries) <= 1:
-                        _check_outboxes(initialized, retries, time.monotonic(), lambda data: api_send_mail(SendMailRequest(**data)))
-                    delay = next_delay(accounts, 'outbox', retries=retries)
+                    delay = _check_outboxes(initialized, retries, time.monotonic(),
+                                            lambda data: api_send_mail(SendMailRequest(**data)), workers)
+                    if delay is None:  # A synchronous dispatcher may have serviced the entire pass.
+                        accounts = system_settings._load_registry().get('accounts', {})
+                        delay = next_delay(accounts, 'outbox', retries=retries)
                 except Exception:
                     delay = 30
                     __import__('logging').getLogger(__name__).exception('发件箱检查暂不可用，将稍后重试')
-                if not _outbox_stop.is_set():
-                    changed = outbox_changed.wait(delay)
-                    if changed: _outbox_stop.wait(.15)  # Coalesce batch writes without delaying a due send.
+                if not _outbox_stop.is_set() and outbox_changed.wait(delay):
+                    _outbox_stop.wait(.15)  # Coalesce writes and worker completions.
         finally:
+            workers.close()
             with _outbox_lock:
                 _outbox_started = False
     with _outbox_lock:
@@ -312,7 +394,6 @@ def _notify(future):
         # suppress duplicate system banners when per-message delivery is used.
         if result.get('notifications_delivered') and not result.get('fetched'):
             return
-        import sys
         if getattr(sys, 'frozen', False):
             if sys.platform == 'darwin':
                 from .desktop import notify_poll_result

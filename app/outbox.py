@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta
 from . import db
+from .db.core import LEGACY_ACCEPTED
 
 _active = set()
 _lock = threading.Lock()
@@ -100,6 +101,15 @@ def enqueue(token, payload, delay=10):
             pending = c.execute("SELECT token FROM outbox WHERE status IN ('queued','sending','unknown') AND json_extract(payload,'$.id')=?", (payload['id'],)).fetchone()
             if pending:
                 raise ValueError('这份草稿已有发送任务，请先在任务与发件箱中撤销或确认发送结果')
+            # A legacy client could leave an accepted draft behind. Saving it
+            # again bumps its revision, so compare the actual submitted content.
+            for previous in c.execute(f"""SELECT payload FROM outbox WHERE {LEGACY_ACCEPTED}
+                    AND json_extract(payload,'$.id')=?""",
+                    (payload['id'],)):
+                accepted = json.loads(previous[0])
+                if all((accepted.get(field) or '') == (payload.get(field) or '')
+                       for field in ('to_addr', 'cc_addr', 'bcc_addr', 'subject', 'body_html', 'attachments')):
+                    raise ValueError('这封邮件已发送，请勿重复发送')
         if not old:
             check_collection_delivery(payload, connection=c)
         if old and old['payload'] != body:
@@ -186,22 +196,12 @@ def resolve(token, delivered):
         if record_id:
             c.execute('UPDATE sent_messages SET status=?,error=?,sent_at=CASE WHEN ? THEN COALESCE(sent_at,created_at) ELSE sent_at END WHERE id=?',
                       ('sent' if delivered else 'failed', '用户已核对发送结果', delivered, record_id))
-    if delivered:
-        payload = json.loads(row['payload'])
-        if record_id:
-            try:
-                from .sent_followups import register
-                register(record_id,payload.get('followup_days',0),payload.get('followup_at',''))
-            except Exception:
-                __import__('logging').getLogger(__name__).warning('已核对发送结果，但跟进安排未恢复，请手动安排待办')
-                warning = '跟进安排未保存，请在待办中手动安排提醒'
-                with db.conn() as c:
-                    result = json.loads(row['result'] or '{}')
-                    result['warning'] = (result.get('warning', '') + '；' + warning).strip('；')
-                    c.execute('UPDATE outbox SET result=?,warning_acknowledged=0 WHERE token=?',
-                              (json.dumps(result, ensure_ascii=False), token))
-                    c.execute('UPDATE sent_messages SET error=? WHERE id=?', (result['warning'], record_id))
-        db.complete_sent_draft(json.loads(row['payload']).get('id'))
+        if delivered:
+            payload = json.loads(row['payload'])
+            db.complete_sent_draft(payload.get('id'), connection=c)
+            if record_id:
+                from .sent_followups import register_for_receipt
+                register_for_receipt(c, record_id, token, payload, json.loads(row['result'] or '{}'))
     db.add_audit_log(None, 'resolve_send_outcome', actor='user', reason='已送达' if delivered else '未送达', meta={'token': token})
     return {'ok': True}
 
@@ -307,7 +307,10 @@ def send_now(payload, send):
         enqueue(token, payload, delay=0)
         with db.conn() as c:
             c.execute("UPDATE outbox SET status='sending' WHERE token=? AND status='queued'", (token,))
-        return _deliver(token, payload, send, raise_error=True)
+        result = _deliver(token, payload, send, raise_error=True)
+    from . import sent_archive
+    sent_archive.schedule()
+    return result
 
 
 def process(send):
@@ -323,6 +326,8 @@ def process(send):
             if not owns_process_lock:
                 return
             _process_locked(send)
+        from . import sent_archive
+        sent_archive.schedule()
     finally:
         with _lock:
             _active.remove(key)
@@ -358,8 +363,19 @@ def _deliver(token, payload, send, *, raise_error=False):
     finally:
         current_send_token.reset(context_token)
     with db.conn() as c:
+        c.execute('BEGIN IMMEDIATE')
         stored = json.loads(c.execute('SELECT result FROM outbox WHERE token=?', (token,)).fetchone()[0] or '{}')
         result = {**stored, **(result or {})}
+        if '_pending_receipt' in result:
+            # A transient local failure after acceptance must not expose a
+            # stale draft. Retry only the local transaction, under the claim.
+            from .db.drafts import record_acceptance
+            raw = result.pop('_pending_receipt')
+            record_acceptance(c, stored['sent_record_id'], token, payload, result, raw)
+        if status == 'sent':
+            c.execute("UPDATE sent_archive_jobs SET due_at=0 WHERE token=?", (token,))
+            if result.get('warning') and result.get('sent_record_id'):
+                c.execute("UPDATE sent_messages SET error=? WHERE id=?", (result['warning'], result['sent_record_id']))
         if status == 'unknown' and result.get('sent_record_id'):
             c.execute("UPDATE sent_messages SET status='unknown',error=? WHERE id=?", (error, result['sent_record_id']))
         c.execute('UPDATE outbox SET status=?,result=?,error=?,updated_at=? WHERE token=?',

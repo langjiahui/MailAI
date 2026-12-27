@@ -13,7 +13,7 @@ for (const active of [false, true]) {
   for (const silent of [false, true]) {
     const calls = [];
     const context = {
-      pendingUnifiedRead: null, selectedEmailId: 5, selectedEmailAccountId: 'a',
+      pendingUnifiedRead: null, directMailLookup: null, selectedEmailId: 5, selectedEmailAccountId: 'a',
       mailaiSourceVisit: {active: () => active},
       resetReadingPane: () => calls.push('clear'),
       syncSelectedEmailVisual: id => calls.push(id),
@@ -26,6 +26,19 @@ for (const active of [false, true]) {
     context.reconcileReadingPane([{id: 5, _account_id: 'a'}], silent);
     assert.deepEqual(calls, [5], 'Keep a visible selection in the correct account');
   }
+}
+for (const override of [{}, {owner:'b'}, {navigation:1}, {revision:1}, {id:6}]) {
+  const context = {
+    pendingUnifiedRead:null, selectedEmailId:5, selectedEmailAccountId:'',
+    mailboxNavigationRevision:2, readingLoadRevision:3, activeMailAccount:()=>({id:'a'}),
+    directMailLookup:{id:5,owner:'a',navigation:2,revision:3,...override},
+    resetReadingPane(){context.cleared=true;}, cleared:false,
+  };
+  vm.runInNewContext(reconcile, context);
+  context.reconcileReadingPane([], true);
+  assert.equal(context.cleared, !!Object.keys(override).length, 'Only the current off-list lookup survives a background refresh');
+  context.reconcileReadingPane([], false);
+  assert(context.cleared, 'A user-initiated change always clears an off-list lookup');
 }
 assert.match(source, /async function onNavClick\(e\)[\s\S]*e\.stopPropagation\(\);\s*resetReadingPane\(\);/,
   'Every left-navigation context switch must clear the reading pane immediately');

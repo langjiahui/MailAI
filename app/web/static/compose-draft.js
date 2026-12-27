@@ -9,7 +9,7 @@ function draftPayload() {
     bcc_addr: normalizeRecipientText(document.getElementById('compose-bcc').value),
     subject: document.getElementById('compose-subject').value.trim(),
     body_html: composeBodyHtml(),
-    attachments: composeAttachments,
+    attachments: [...composeAttachments],
     mode: composeContext.mode,
     reply_to_email_id: composeContext.reply_to_email_id,
     in_reply_to: composeContext.in_reply_to,
@@ -54,8 +54,26 @@ function draftFingerprint(payload) {
   const {id, ...content} = payload;
   // Attachment data is immutable after insertion; don't serialize up to 25 MB
   // of base64 on every keystroke just to detect an editor change.
-  content.attachments = (payload.attachments || []).map(item => [item.sha256 || '', item.filename, item.size, item.content_type, item.data_base64?.length]);
+  content.attachments = (payload.attachments || []).map(draftFileFingerprint);
   return JSON.stringify(content);
+}
+
+const draftFileIds = new WeakMap();
+let draftFileSequence = 0;
+function draftFileFingerprint(item) {
+  // Even legacy attachments without digests are immutable in the editor.
+  // Replacing one with a same-name, same-size file must invalidate preflight.
+  if (!Object.isFrozen(item)) return [item.filename, item.size, item.content_type, item.sha256, item.data_base64];
+  if (!draftFileIds.has(item)) draftFileIds.set(item, ++draftFileSequence);
+  return draftFileIds.get(item);
+}
+
+function rememberDraftFiles(session, files, refs) {
+  session.fileRefs = new WeakMap();
+  if (!session.id || !session.revision || !Array.isArray(refs) || refs.length !== files.length) return;
+  files.forEach((file, index) => {
+    if (refs[index] && Object.isFrozen(file)) session.fileRefs.set(file, refs[index]);
+  });
 }
 
 function draftEditingFingerprint() {
@@ -116,7 +134,9 @@ async function saveCurrentDraft({force = false} = {}) {
     setDraftStatus(session, session.id ? 'saved' : 'idle');
     return;
   }
-  const payload = JSON.parse(JSON.stringify(currentPayload));
+  const {attachments = [], ...fields} = currentPayload;
+  const payload = JSON.parse(JSON.stringify(fields));
+  payload.attachments = attachments.map(item => Object.isFrozen(item) ? item : Object.freeze({...item}));
   session.queued = (session.queued || 0) + 1;
   session.latestQueuedFingerprint = fingerprint;
   session.pending = session.pending.catch(() => {}).then(async () => {
@@ -128,15 +148,23 @@ async function saveCurrentDraft({force = false} = {}) {
     session.saving = true;
     try {
       const isNew = !session.id;
-      const result = await api('/api/drafts', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      // Resolve after the previous save, so an edit queued during the first
+      // upload can already reuse its files. A new account has a fresh session.
+      const files = payload.attachments.map(item => {
+        const ref = session.fileRefs?.get(item);
+        return ref ? {draft_file_ref:ref} : item;
+      });
+      const result = await api('/api/drafts', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...payload, attachments:files})});
       session.id = result.id;
       session.revision = result.revision || session.revision;
+      rememberDraftFiles(session, payload.attachments, result.attachment_refs);
       session.savedFingerprint = fingerprint;
       if (session !== draftSession || session.canceled) return;
       currentDraftId = result.id;
       ++draftListRevision;
       if (activeMailAccount()?.id === accountId) {
-        const row = {...payload, id:result.id, revision:session.revision, updated_at:new Date().toISOString()};
+        const metadata = payload.attachments.map(({data_base64, ...item}) => item);
+        const row = {...payload, attachments:metadata, id:result.id, revision:session.revision, updated_at:new Date().toISOString()};
         const index = savedDrafts.findIndex(item => item.id === result.id);
         if (index === -1) savedDrafts = [row, ...savedDrafts];
         else savedDrafts = savedDrafts.map(item => item.id === result.id ? {...item, ...row} : item);

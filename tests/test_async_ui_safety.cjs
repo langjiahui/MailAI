@@ -71,6 +71,7 @@ async function contactSuggestionRace() {
 }
 
 function loadReadingContext(context) {
+  context.directMailLookup = null;
   context.refreshMailboxAccountSummaries = async () => {};
   const listView = fs.readFileSync(require('node:path').join(__dirname,'../app/web/static/mail-list-view.js'),'utf8');
   vm.runInContext(listView.slice(0,listView.indexOf('function syncBulkSelectionVisuals(')),context);
@@ -155,7 +156,62 @@ async function rapidReadingMarksEveryClick() {
   await Promise.all(selections);
 }
 
+async function queuedSendCase(accepted) {
+  const editor={...node(),contains:()=>false};
+  let release,ack=0,errors=0,closed=0;
+  const ctx=vm.createContext(i18nContext({
+    mailaiReplyGuard:{blocked:()=>false},document:{getElementById:()=>editor},
+    draftSession:{id:42,accountId:'fixture',pending:Promise.resolve(),revision:1},
+    composePreflightFingerprint:()=>1,saveCurrentDraft:()=>Promise.resolve(),
+    clearDraftSaveTimers(){},setLoading(){},crypto:{randomUUID:()=>'test'},
+    clearComposePreflight(){},hideCompose(){closed++;},activeMailAccount:()=>({id:'fixture'}),
+    showQueuedMail:()=>ack++,toast:()=>errors++,mailaiSystemMessage:m=>m,
+    refreshSentMailboxView:()=>new Promise(()=>{}),
+    api:async path=>{
+      assert.equal(path,'/api/mail/outbox');
+      await new Promise(resolve=>{release=resolve;});
+      if(!accepted)throw Error('Not queued');
+      return {status:'queued',token:'test'};
+    }
+  }));
+  vm.runInContext(source.slice(source.indexOf('async function submitComposeMail('),
+    source.indexOf("document.getElementById('btn-send-mail').addEventListener(")),ctx);
+  const result=ctx.submitComposeMail({subject:'test'});
+  await tick();
+  assert.equal(editor.inert,true);
+  assert.equal(await ctx.submitComposeMail({subject:'duplicate'}),false);
+  release();
+  await tick();
+  assert.equal(ack,Number(accepted),'Undo must be available independently of list refresh');
+  assert.equal(errors,Number(!accepted));
+  assert.equal(closed,Number(accepted));
+  assert.equal(editor.inert,false);
+  assert.equal(await result,accepted);
+}
+
+async function specialSelectionCase(kind) {
+  const rows=[{id:1},{id:2}];
+  const pending=[],applied=[];
+  const ctx=vm.createContext(i18nContext({
+    AbortController,specialMailbox:kind,currentFilter:{},sentMessages:rows,savedDrafts:rows,
+    readingLoadRevision:0,readingTransition:null,readingLoadController:null,mailboxNavigationRevision:1,
+    activeMailAccount:()=>({id:'fixture'}),api:()=>new Promise(resolve=>pending.push(resolve)),
+    syncSelectedEmailVisual:id=>applied.push(id)
+  }));
+  const source = fs.readFileSync(require('node:path').join(__dirname,'../app/web/static/special-mail-reading.js'),'utf8');
+  const start=source.indexOf('async function selectSpecialMessage(');
+  vm.runInContext(source.slice(start,source.indexOf('  const readingPane =',start))+'}',ctx);
+  const first=ctx.selectSpecialMessage(1),second=ctx.selectSpecialMessage(2);
+  pending[1](rows[1]);await second;
+  pending[0](rows[0]);await first;
+  assert.deepEqual(applied,[2],'The last click owns the reading pane');
+}
+
 (async()=>{
+  await queuedSendCase(true);
+  await queuedSendCase(false);
+  await specialSelectionCase('drafts');
+  await specialSelectionCase('sent');
   await preflightCase();
   await preflightCase(draft=>{draft.to_addr='updated@example.test';});
   await preflightCase(draft=>{draft.subject='edited';});

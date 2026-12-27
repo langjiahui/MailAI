@@ -8,7 +8,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from . import config, db, parser, profiles, threads
+from . import config, db, mail_enrichment, parser, profiles, threads
 from .imap_client import MailClient, RawMessageBatch, OversizedMessageError, mailbox_role
 from .account_guard import account_work
 from .llm import analyze as llm_analyze
@@ -329,7 +329,9 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
     from . import trash_purge
     if trash_purge.suppressed(config.INBOX_FOLDER, uid, raw):
         return {'status': 'purged', 'verdict': 'clean', 'id': 0}
-    arrival_kind = arrival_kind or ('new' if _account_fetch_states.get(config.DB_PATH, {}).get('operation') == 'poll' else 'history')
+    state = _account_fetch_states.get(config.DB_PATH, {})
+    polling = state.get('operation') == 'poll' and state.get('running')
+    arrival_kind = arrival_kind or ('new' if polling else 'history')
     if arrival_kind == 'new' and 'assistant_attention_state' not in db.get_runtime_settings():
         from . import mail_assistant
         mail_assistant.alerts()
@@ -411,11 +413,11 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
     recommended_status = status
     actual_status, action_taken, action_reason = _resolve_action(recommended_status)
 
-    # 8) 工作分析（仅建议留在收件箱的邮件；省钱模式跳过营销特征明显的）
-    analysis = None
-    if recommended_status == "inbox" and allow_history_ai and llm_client.available():
-        if config.LLM_ANALYZE_ALL or scan["spam_score"] < 15:
-            analysis = llm_analyze.work_analysis(email)
+    # Preserve the import budget and code exclusions at ingestion. Only
+    # optional work analysis moves off the delivery path, never safety checks.
+    analyze = (recommended_status == "inbox" and allow_history_ai and llm_client.available()
+               and not email.get("body_decode_warning")
+               and (config.LLM_ANALYZE_ALL or scan["spam_score"] < 15))
 
     # 9) 提取最终落地域/IP（取第一个 URL 链结果）
     final_domain = url_chain_results[0].get("final_domain") if url_chain_results else None
@@ -448,9 +450,6 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
         "verdict": verdict,
         "findings": scan["findings"] + scan["spam_findings"],
         "spam_score": scan["spam_score"],
-        "category": analysis["category"] if analysis else None,
-        "priority": analysis["priority"] if analysis else None,
-        "summary": analysis["summary"] if analysis else None,
         "llm_phishing": llm_phishing,
         "llm_reasons": llm_reasons + ([f"视觉复核：{visual_review.get('summary', '')}"] if visual_review else []),
         "status": actual_status,
@@ -492,18 +491,13 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
             chain_result.get("status", ""),
         )
 
-    # 12) 更新 thread 摘要
+    # Make local context available to the next message's safety review.
+    summarize = False
     try:
-        # Historical thread context remains available through local summaries;
-        # model-generated thread summaries are reserved for newly arriving mail.
-        threads.update_thread(email_id, {**email, "id": email_id},
-                              allow_ai=history_rank is None and not is_code)
+        has_context = threads.update_thread(email_id, {**email, "id": email_id}, allow_ai=False)
+        summarize = bool(has_context and history_rank is None and not is_code and llm_client.available())
     except Exception:
         log.exception("更新 thread 失败 email_id=%s", email_id)
-
-    # 13) 待办
-    if analysis and analysis["todos"]:
-        db.refresh_generated_todos(email_id, analysis["todos"])
 
     # 14) 服务器端移动（隔离/垃圾）；失败时回写为收件箱，避免状态与邮箱不一致
     old_status = "inbox"
@@ -540,7 +534,7 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
             meta={"score": scan["score"], "verdict": verdict, "recommended_status": recommended_status},
         )
 
-    db.finish_email_processing(email_id)
+    db.finish_email_processing(email_id, analyze=analyze, summarize=summarize)
     if arrival_kind == 'new' and not is_code and recommended_status == 'inbox' and verdict == 'clean':
         from .assistant_plans import route_new
         route_new(mail, email_id)
@@ -550,6 +544,9 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
             notify_new_message(email_id)
         except Exception:
             log.exception('新邮件通知失败 email_id=%s', email_id)
+
+    if (analyze or summarize) and not polling:
+        mail_enrichment.schedule()
 
     log.info("处理 uid=%s [%s|%s|score=%s] %s",
              uid, actual_status, verdict, scan["score"], email["subject"][:50])
@@ -638,6 +635,9 @@ def poll_once() -> dict:
         raise
     finally:
         _poll_lock.release()
+        # A single wake-up after the batch leaves arriving bodies their full
+        # IO budget. Also recover work after restart or a partial poll.
+        mail_enrichment.schedule(recover=True)
 
 
 class _InboxPriority:

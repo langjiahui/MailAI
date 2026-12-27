@@ -47,10 +47,16 @@ def due_seen_sync_jobs(limit: int = 200) -> list[dict]:
 
 
 def finish_seen_sync(email_id: int, generation: int):
-    """A newer local toggle must survive completion of an older network write."""
+    finish_seen_sync_batch([(email_id, generation)])
+
+
+def finish_seen_sync_batch(confirmed: list[tuple[int, int]]):
+    """Acknowledge a single server batch without erasing newer local toggles."""
+    if not confirmed:
+        return
     with conn() as c:
-        c.execute("DELETE FROM seen_sync_jobs WHERE email_id=? AND generation=?",
-                  (int(email_id), int(generation)))
+        c.executemany("DELETE FROM seen_sync_jobs WHERE email_id=? AND generation=?",
+                      [(int(key), int(generation)) for key, generation in confirmed])
 
 
 def retry_seen_sync(email_ids: list[tuple[int, int]], error: str):

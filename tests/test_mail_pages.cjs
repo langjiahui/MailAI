@@ -194,5 +194,24 @@ vm.runInContext(source.slice(start, end), context);
   const stale=await context.loadMailPages('/api/emails/search?q=abandoned', () => current, Infinity, controller.signal, () => { current=false; });
   assert.equal(stale, null);
   assert.deepEqual(requests, [[0,240]], 'An abandoned preview must not start background pages');
+  const store = fs.readFileSync(path.join(__dirname, '../app/web/static/mailbox-store.js'), 'utf8');
+  const frameCode = store.slice(store.indexOf('function nextListFrame('), store.indexOf('async function refreshWindow('));
+  for (const minimized of [false, true]) {
+    const pending = new Map();
+    const sandbox = {
+      requestAnimationFrame(fn) { pending.set('frame',fn); return 'frame'; },
+      setTimeout(fn) { pending.set('timer',fn); return 'timer'; },
+      cancelAnimationFrame(id) { pending.delete(id); },
+      clearTimeout(id) { pending.delete(id); },
+    };
+    vm.runInNewContext(frameCode, sandbox);
+    const ready = sandbox.nextListFrame();
+    const first = minimized ? 'timer' : 'frame';
+    const finish = pending.get(first);
+    pending.delete(first);
+    finish();
+    assert.equal(pending.size, 0, 'Refresh must cancel the unused callback even if frame delivery stops');
+    await ready;
+  }
   console.log('2505-row pagination, stale-load suppression and cancellation passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

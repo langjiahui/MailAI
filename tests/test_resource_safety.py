@@ -70,6 +70,33 @@ def main():
         assert sum(call.args[0]=='broken' for call in snapshots.call_args_list)==5
         assert 'removed' not in initialized and 'removed' not in retries
 
+    # A slow IMAP write in a running maintenance pass must not hold up
+    # SMTP in another account, even when the send arrives after the write.
+    from app import seen_sync
+    slow, release, delivered = threading.Event(), threading.Event(), threading.Event()
+    def sync_seen():
+        if config.ACCOUNT_ID == 'first':
+            slow.set()
+            release.wait(5)
+    def deliver(send):
+        if config.ACCOUNT_ID == 'second' and slow.is_set():
+            delivered.set()
+    workers = mailbox_jobs._OutboxWorkers()
+    registry = {'accounts':{'first':{}, 'second':{}}}
+    with patch.object(mailbox_jobs.system_settings,'_load_registry',return_value=registry), \
+         patch.object(mailbox_jobs,'snapshot',side_effect=snapshot), patch.object(db,'init_db'), \
+         patch.object(outbox,'process',side_effect=deliver), patch.object(seen_sync,'process_due',side_effect=sync_seen), \
+         patch('app.trash_purge.schedule'), patch('app.trash_queue.process_due'):
+        try:
+            state, failures = {}, {}
+            mailbox_jobs._check_outboxes(state, failures, 0, None, workers)
+            assert slow.wait(2)
+            mailbox_jobs._check_outboxes(state, failures, 1, None, workers)
+            assert delivered.wait(2) and not failures
+        finally:
+            release.set()
+            workers.close()
+
     ready=threading.Event()
     with patch.object(mailbox_jobs,'_check_outboxes',side_effect=lambda *args:ready.set()):
         starters=[threading.Thread(target=mailbox_jobs.start_outbox) for _ in range(20)]

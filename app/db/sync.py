@@ -120,6 +120,8 @@ def observe_uid_validity(folder: str, value: int, *, reset: bool = False) -> boo
     with conn() as c:
         row = c.execute("SELECT uid_validity FROM sync_state WHERE folder=?", (folder,)).fetchone()
         old = int(row["uid_validity"] or 0) if row else 0
+        if old == value:
+            return False  # Repeated SELECTs must not wake every local writer.
         if old and old != value:
             if not reset:
                 raise RuntimeError("服务器邮件编号已变化，请先重新同步文件夹")

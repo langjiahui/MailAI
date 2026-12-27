@@ -24198,10 +24198,6 @@ dialog.pet-journal[data-pet-space] {--dialog-room:min(760px,calc(100dvh / var(--
   --letterhead-sky-color:var(--letterhead-sun);
 }
 html[data-theme="dark"] { --letterhead-sun:#e7b363; --letterhead-moon:#dbe4eb; }
-html[data-letterhead-sky="moon"] {
-  --letterhead-sky-color:var(--letterhead-moon);
-  --letterhead-sky-opacity:1;
-}
 /* On the reading welcome screen the letter sits in front of the landscape. */
 html[data-frame="stamp_edge"] #reading-empty .reading-start-art { justify-self:start; width:52%; margin-inline-start:44%; }
 html[data-frame="stamp_edge"] #reading-empty :is(.reading-art-ground,.reading-art-stamp-letter) { display:none; }
@@ -24277,7 +24273,9 @@ html[data-frame="stamp_edge"] #reading-empty .reading-start-illustration::after 
 .letterhead-art {
   --letterhead-sky-mask:radial-gradient(circle at var(--letterhead-sun-x,50%) var(--letterhead-sun-y,5px),#000 3.4px,transparent 4px);
 }
-html[data-letterhead-sky="moon"] .letterhead-art {
+[data-letterhead-sky="moon"] .letterhead-art {
+  --letterhead-sky-color:var(--letterhead-moon);
+  --letterhead-sky-opacity:1;
   --letterhead-sky-mask:var(--letterhead-moon-mask); --letterhead-sky-size:10px 10px; --letterhead-sky-position:66% 0;
 }
 html[data-frame="stamp_edge"] #reading-content .letterhead-score :is([data-mail-security-icon],.security-caption) { display:none; }

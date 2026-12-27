@@ -1244,6 +1244,10 @@ def _freeze_restored_side_effects(snapshot_path: str):
             )
         if 'seen_sync_jobs' in tables:
             connection.execute("DELETE FROM seen_sync_jobs")
+        if 'sent_archive_jobs' in tables:
+            connection.execute("DELETE FROM sent_archive_jobs")
+        if 'mail_enrichment_jobs' in tables:
+            connection.execute("DELETE FROM mail_enrichment_jobs")
         if 'companion_award_outbox' in tables:
             connection.execute('DELETE FROM companion_award_outbox')
         if 'emails' in tables:
@@ -1253,6 +1257,8 @@ def _freeze_restored_side_effects(snapshot_path: str):
                 ('pending_action', "''"), ('pending_target', "''"),
                 ('pending_target_uid', 'NULL'), ('pending_due_at', 'NULL'),
                 ('pending_attempts', '0'), ('pending_error', "''"),
+                ('notification_sent', '1'), ('notification_claim', "''"),
+                ('notification_retry_at', '0'),
             ):
                 if name in columns:
                     assignments.append(f'{name}={value}')
@@ -1307,9 +1313,13 @@ def _stage_range_restore(snapshot_path, staged_raw, temp_dir, start_date, end_da
                 if 'sender_profile_id' in values:
                     values['sender_profile_id'] = existing['sender_profile_id'] if existing else None
                 values['remote_missing'] = 0
+                # Restored mail is historical. Neither an alert lease nor a
+                # model job for the previous version should follow it.
+                values.update(notification_sent=1, notification_claim='', notification_retry_at=0)
                 if existing:
                     target.execute('UPDATE emails SET ' + ','.join('"'+key+'"=?' for key in values) + ' WHERE id=?', [*values.values(), existing['id']])
                     target.execute('DELETE FROM seen_sync_jobs WHERE email_id=?', (existing['id'],))
+                    target.execute('DELETE FROM mail_enrichment_jobs WHERE email_id=?', (existing['id'],))
                 else:
                     target.execute('INSERT INTO emails (' + ','.join('"'+key+'"' for key in values) + ') VALUES (' + ','.join('?' for _ in values) + ')', list(values.values()))
                 restored += 1

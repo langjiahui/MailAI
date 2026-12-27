@@ -35,6 +35,12 @@
   const rowKey = row => `${row._account_id || ''}:${row.id}`;
   const rowsOf = entry => [...entry.pages].sort((a,b)=>a[0]-b[0]).flatMap(([,page])=>page.items);
   const live = (key,nav) => supports() && keyOf(query())===key && mailboxNavigationRevision===nav;
+  // Optimistic read/star changes can mutate display rows. Keep the server's
+  // original page separate so a delta never inherits a local optimistic edit.
+  const snapshots=new WeakMap();
+  function rememberPage(page,token){
+    if(token)snapshots.set(page,{token,json:JSON.stringify(page.items)});
+  }
   function derive(q,key){
     if(q.assistant_query || q.special || q.conversations || !['','all'].includes(q.workflow))return null;
     const source=[...entries.values()].reverse().find(entry=>{
@@ -152,9 +158,10 @@
   }
   async function fetchPage(entry,index,cursor,nav){
     const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
-    const result=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor || ''),
+    const result=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor || '')+'&window_pages=1',
       {accountId:account});
     if(!live(entry.key,nav))return;
+    rememberPage(result,result.snapshots?.[0]);
     window.mailaiPreserveLocalReadState?.(result.items,account,readSeq);
     // Reuse unchanged objects so local read/star state and selection stay stable.
     const known=new Map(rowsOf(entry).map(row=>[rowKey(row),row]));
@@ -206,8 +213,9 @@
         entry.controller=controller;activeRequest=entry;
         entry.pending=(async()=>{
           const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
-          const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q)),{accountId:account,signal:controller.signal});
+          const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q))+'&window_pages=1',{accountId:account,signal:controller.signal});
           if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
+          rememberPage(response,response.snapshots?.[0]);
           window.mailaiPreserveLocalReadState?.(response.items,account,readSeq);
           entry.anchor=0;
           entry.pages=new Map([[0,response]]);entry.cursors=new Map([[0,''],[1,response.next]]);
@@ -271,33 +279,51 @@
     const delta=retained.getBoundingClientRect().top-list.getBoundingClientRect().top-top;
     if(delta)list.scrollTop+=delta/(parseFloat(getComputedStyle(document.body).zoom)||1);
   }
+  function nextListFrame(){
+    // Leave a frame boundary between decoding a large window and laying out
+    // its rows. A minimized webview may stop delivering frames mid-refresh.
+    return new Promise(resolve=>{
+      const frame=requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
+      const timer=setTimeout(()=>{cancelAnimationFrame(frame);resolve();},50);
+    });
+  }
   async function refreshWindow(entry,key,nav,fromPaging=false){
     if(entry.paging && !fromPaging){entry.refreshAfterPage=nav;return;}
     if(entry.refreshing)return entry.refreshing;
     entry.refreshing=(async()=>{
       const indices=[...entry.pages.keys()].sort((a,b)=>a-b);
       const first=indices[0];
-      async function readWindow(){
-        const pages=new Map(),cursors=new Map(entry.cursors);
-        let cursor=entry.cursors.get(first) || '',data;
-        const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
-        for(let offset=0;offset<indices.length;offset++){
-          data=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor)+'&refresh='+(offset===0)+(!cursor && entry.anchor?'&around_id='+entry.anchor:''),{accountId:account});
-          window.mailaiPreserveLocalReadState?.(data.items,account,readSeq);
-          pages.set(first+offset,data);cursors.set(first+offset,cursor);cursors.set(first+offset+1,data.next);
-          cursor=data.next;if(!cursor)break;
-        }
-        return {pages,cursors,data};
-      }
-      const {pages,cursors,data}=await readWindow().catch(error=>{
-        // A mailbox write between pages invalidates the cursor and the partial window.
-        if(error.status===409 && live(key,nav))return readWindow();
+      const pages=new Map(),cursors=new Map(entry.cursors);
+      const cursor=entry.cursors.get(first) || '',readSeq=window.mailaiReadMutationSeq?.() || 0;
+      const account=requestAccount(entry),priorPages=entry.pages,base=indices.map(i=>snapshots.get(priorPages.get(i)));
+      const url='/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+
+        '&cursor='+encodeURIComponent(cursor)+'&refresh=true&window_pages='+indices.length+
+        (!cursor && entry.anchor?'&around_id='+entry.anchor:'');
+      const response=await api(url+'&bases='+base.map(b=>b?.token || '').join(','),{accountId:account}).catch(error=>{
+        // A temporary mailbox lease conflict can still race a window read.
+        // Retry once without references. Never publish a partial window.
+        if(error.status===409 && live(key,nav) && current===entry)return api(url,{accountId:account});
         throw error;
       });
-      if(!live(key,nav))return;
+      if(!live(key,nav) || current!==entry)return;
+      const {items,boundaries,snapshots:tokens,...metadata}=response;
+      const originals=base.map(b=>b && JSON.parse(b.json));
+      const rows=items.map(row=>Number.isInteger(row)?originals[Math.floor(row/200)][row%200]:row);
+      let data;
+      const cursorsAfter=boundaries || [response.next];
+      for(const [offset,boundary] of cursorsAfter.entries()){
+        const next=offset===cursorsAfter.length-1?response.next:boundary;
+        const index=first+offset;
+        data={...metadata,next,items:rows.slice(offset*200,(offset+1)*200)};
+        rememberPage(data,tokens?.[offset]);
+        pages.set(index,data);cursors.set(index+1,next);
+      }
+      if(pages.size>1 && !document.hidden && typeof requestAnimationFrame==='function')await nextListFrame();
+      if(!live(key,nav) || current!==entry || entry.pages!==priorPages)return;
+      for(const page of pages.values())window.mailaiPreserveLocalReadState?.(page.items,account,readSeq);
       const list=document.getElementById('email-list');
       const anchor=list.scrollTop>0 || first>0 || entry.anchor ? captureListAnchor(list) : null;
-      entry.pages=pages;entry.cursors=cursors;entry.data=data;entry.invalid=false;entry.checked=Date.now();
+      entry.pages=pages;entry.cursors=cursors;entry.data=data;entry.invalid=false;entry.checked=Date.now();entry.error=false;
       paint(entry);
       restoreListAnchor(list,anchor);
     })().catch(error=>{if(live(key,nav)){report('page',error);toast(mailaiText('刷新失败，已保留当前邮件，请重试'),'warn');}}).finally(()=>{entry.refreshing=null;});

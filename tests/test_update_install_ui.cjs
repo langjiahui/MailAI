@@ -19,7 +19,7 @@ const idle = {status:'idle',phase:'idle',running:false};
 const ready = {status:'completed',phase:'ready',running:false,version:'3.1.0',release,total:100,downloaded:100,percent:100};
 const running = {...ready,status:'running',phase:'downloading',action:'download',running:true,downloaded:23,percent:23};
 const ctx = {
-  document:{getElementById:element,hidden:false}, appUpdateInstalling:false,
+  document:{getElementById:element,querySelectorAll:selector=>selector==='.app-update-indicator'?[element('app-update-indicator')]:[],hidden:false}, appUpdateInstalling:false,
   appUpdateTask:idle,appUpdateMonitor:null,appUpdateStatusRevision:0,appUpdateLastCheck:null,
   availableAppUpdate:release, appUpdateCheckRevision:0,
   localStorage:{getItem:()=>null,setItem(){}},
@@ -54,8 +54,17 @@ const click = {preventDefault(){}};
   // Restore the real monitor and verify it is shared across opening/submit callers.
   vm.runInContext(source.slice(source.indexOf('function monitorAppUpdateInstall('),source.indexOf('async function checkForAppUpdate(')),ctx);
   ctx.api = async url=>{assert.equal(url,'/api/system/update/install/status');return ready;};
+  let progressReads=0;
+  ctx.api = async (url,options)=>{
+    assert.equal(url,'/api/system/update/install/status');
+    assert.equal(options.quietConnection,true);
+    assert.equal(options.method,undefined);
+    if (++progressReads < 3) throw Error('Connection reset');
+    return ready;
+  };
   const first=ctx.monitorAppUpdateInstall();assert.equal(ctx.monitorAppUpdateInstall(),first);
   await first;
+  assert.equal(progressReads,3,'Recover a transient status failure without another download or install');
   assert.equal(element('btn-install-update').textContent,'立即安装');
   assert.equal(element('btn-install-update').disabled,false);
   // First action downloads only. Ready never automatically invokes any install endpoint.
@@ -90,6 +99,7 @@ const click = {preventDefault(){}};
   assert.equal(ctx.appUpdateTask.running,true);
   assert.equal(element('btn-install-update').disabled,true);
   // Offline discovery must still recover a locally prepared package after restarting the UI.
+  element('update-dialog').close();
   ctx.appUpdateLastCheck=null;ctx.availableAppUpdate=null;ctx.appUpdateTask=idle;
   ctx.api=async url=>{if(url==='/api/system/update/install/status')return ready;throw Error('Discovery offline');};
   await ctx.checkForAppUpdate(false);
@@ -113,6 +123,50 @@ const click = {preventDefault(){}};
   const macReady = {...ready, release:macRelease};
   ctx.appUpdateLastCheck=null;ctx.availableAppUpdate=null;ctx.appUpdateTask=idle;
   ctx.renderAppVersion=()=>{};
+  // A periodic callback cannot supersede a manual check or start a second read.
+  let finishCheck;
+  const requests=[];
+  ctx.api=async url=>{
+    requests.push(url);
+    if(url==='/api/system/update?force=true')return new Promise(resolve=>{finishCheck=resolve;});
+    return idle;
+  };
+  const activeCheck=ctx.checkForAppUpdate(true);
+  await ctx.checkForAppUpdate(false);
+  assert.deepEqual(requests,['/api/system/update?force=true']);
+  finishCheck({available:false,supported:true});
+  await activeCheck;
+  assert.equal(messages.at(-1).kind,'success');
+  assert.equal(element('btn-check-update').disabled,false);
+  const initialMessages=messages.length;
+  // A failed progress lookup cannot be treated as permission to begin a download.
+  ctx.api=async url=>{
+    if(url==='/api/system/update/install/status')throw Error('Status unavailable');
+    if(url!=='/api/system/update')requests.push(url);
+    return macRelease;
+  };
+  await ctx.checkForAppUpdate(false);
+  assert(!requests.includes('/api/system/update/download'));
+  let reads=0;
+  ctx.api=async (url,options)=>{
+    assert.equal(options.quietConnection,true);
+    if(url==='/api/system/update/install/status')return idle;
+    if(url==='/api/system/update/download')throw Error('Automatic download offline');
+    reads++;
+    return macRelease;
+  };
+  element('update-dialog').showModal();
+  await ctx.checkForAppUpdate(false);
+  assert.equal(reads,0,'An open confirmation keeps its original version');
+  element('update-dialog').close();
+  await ctx.checkForAppUpdate(false);
+  await new Promise(setImmediate);
+  assert.equal(reads,1);
+  assert.equal(ctx.appUpdateTask.phase,'failed');
+  assert.equal(element('update-progress-detail').textContent,'Automatic download offline');
+  assert.equal(messages.length,initialMessages,'An automatic download error stays in the update controls');
+  assert(!element('update-dialog').open);
+  ctx.appUpdateTask=idle;
   ctx.api=async(url,options)=>{
     if(options?.method==='POST'){posts.push(url);return macReady;}
     return url==='/api/system/update/install/status' ? ctx.appUpdateTask : macRelease;
@@ -125,6 +179,8 @@ const click = {preventDefault(){}};
   assert.equal(element('btn-install-update').textContent,'重启并更新');
   assert.equal(element('btn-continue-update').textContent,'重启并更新');
   assert.equal(element('btn-install-update').disabled,false);
+  await ctx.installAppUpdate(null,{background:true});
+  assert.deepEqual(posts.slice(previousPosts),['/api/system/update/download'],'Automatic work cannot install a prepared package');
   ctx.api=async(url,options)=>{
     assert.equal(options?.method,'POST');posts.push(url);
     return {...macReady,phase:'restarting'};

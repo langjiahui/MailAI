@@ -90,10 +90,14 @@ def already_processed(folder: str, uid: int) -> bool:
         ).fetchone() is not None
 
 
-def finish_email_processing(email_id: int):
+def finish_email_processing(email_id: int, *, analyze=False, summarize=False):
     with conn() as c:
         c.execute("UPDATE emails SET processing_complete=1 WHERE id=?", (email_id,))
         row = c.execute("SELECT message_id,arrival_kind,status FROM emails WHERE id=?", (email_id,)).fetchone()
+        if row and (analyze or summarize):
+            # A crash cannot make the arrival durable without its analysis.
+            c.execute("INSERT OR IGNORE INTO mail_enrichment_jobs(email_id,analyze,summarize,fresh) "
+                      "VALUES(?,?,?,?)", (email_id, int(analyze), int(summarize), int(row['arrival_kind'] == 'new')))
         if row and row['arrival_kind'] == 'new' and row['status'] == 'inbox':
             from ..companion_growth import safe_record
             safe_record('received', key=row['message_id'] or f'email:{email_id}', connection=c)
@@ -108,10 +112,22 @@ def claim_mail_notification(email_id: int, *, now=None) -> str | None:
         claimed = c.execute(
             "UPDATE emails SET notification_claim=?,notification_retry_at=? "
             "WHERE id=? AND notification_sent=0 AND notification_retry_at<=? "
+            "AND notification_claim<>'priority' "
             "AND processing_complete=1 AND arrival_kind='new' AND remote_missing=0",
             (token, now + 60, email_id, now),
         ).rowcount
         return token if claimed else None
+
+
+def await_mail_priority(email_id: int, token: str) -> bool:
+    """Transfer an important-only alert to a still-pending analysis, atomically."""
+    with conn(notify=False) as c:
+        return bool(c.execute(
+            "UPDATE emails SET notification_claim='priority',notification_retry_at=0 "
+            "WHERE id=? AND notification_claim=? AND priority IS NULL AND EXISTS "
+            "(SELECT 1 FROM mail_enrichment_jobs WHERE email_id=? AND analyze=1)",
+            (email_id, token, email_id),
+        ).rowcount)
 
 
 def finish_mail_notification(email_id: int, token: str, accepted: bool, *, now=None):

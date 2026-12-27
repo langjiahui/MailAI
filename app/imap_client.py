@@ -26,14 +26,33 @@ class MailTransportError(RuntimeError):
 
 class RawMessageBatch:
     """Sized UID plan, with at most one body download in flight."""
-    def __init__(self, client, folder, uids, *, tolerate_missing=False, fetcher=None):
-        self.client, self.folder, self.uids = client, folder, list(uids)
+    def __init__(self, client, folder, uids, *, tolerate_missing=False, fetcher=None,
+                 retries=(), resolve_retries=None):
+        self.client, self.folder, self._uids = client, folder, list(uids)
+        self._retries = retries
+        self._resolve_retries = resolve_retries
         self.tolerate_missing = tolerate_missing
         self.fetcher = fetcher
         self.on_start = None
 
     def __len__(self):
-        return len(self.uids)
+        # Progress is an upper bound until the server confirms older UIDs.
+        return len(self._uids) + len(self._retries)
+
+    @property
+    def uids(self):
+        if self._retries:
+            self._uids = self._uids + self._resolve_retries(self._retries)
+            self._retries = ()
+        return self._uids
+
+    def _ordered_uids(self):
+        fresh = self._uids
+        yield from fresh
+        # Loading an exact plan or finishing the fresh prefix checks retries
+        # once. Neither len(batch) nor fetching the first body waits for it.
+        if self._retries or self._uids is not fresh:
+            yield from self.uids[len(fresh):]
 
     def newest_first(self):
         batch = RawMessageBatch(self.client, self.folder, sorted(self.uids, reverse=True),
@@ -42,9 +61,9 @@ class RawMessageBatch:
         return batch
 
     def __iter__(self):
-        for idx, uid in enumerate(self.uids, 1):
+        for idx, uid in enumerate(self._ordered_uids(), 1):
             if self.on_start:
-                self.on_start(uid, idx, len(self.uids))
+                self.on_start(uid, idx, len(self))
             if self.fetcher is not None:
                 try:
                     yield uid, self.fetcher(uid, self.folder)
@@ -659,19 +678,27 @@ class MailClient:
             uids = self.client.search(["ALL"])
             if limit:
                 uids = uids[-limit:]
-        due = db.due_mail_fetch_retries(config.INBOX_FOLDER)
-        present_due = []
-        for uid in due:
-            if uid in self.client.search(['UID', str(uid)]):
-                present_due.append(uid)
-            else:
-                db.clear_mail_fetch_retry(config.INBOX_FOLDER, uid)
+        folder = config.INBOX_FOLDER
         fresh = set(uids)
-        uids = sorted(fresh) + sorted(set(present_due) - fresh)
-        if not uids:
+        due = sorted(set(db.due_mail_fetch_retries(folder)) - fresh)
+        if not fresh and not due:
             return []
-        return RawMessageBatch(self.client, config.INBOX_FOLDER, uids,
-                               tolerate_missing=True, fetcher=self.fetch_uid_bounded)
+
+        def resolve_retries(planned):
+            # Handling new messages may move mail, select a different folder
+            # or reconnect. Reject a changed UIDVALIDITY before touching jobs.
+            self.select_folder(folder, readonly=True)
+            present = {int(uid) for uid in self.client.search(['UID', ','.join(map(str, planned))])}
+            if not present.issubset(planned):
+                raise MailTransportError('服务器邮件编号已变化，请先重新同步文件夹')
+            for uid in planned:
+                if uid not in present:
+                    db.clear_mail_fetch_retry(folder, uid)
+            return sorted(present)
+
+        return RawMessageBatch(self.client, folder, sorted(fresh),
+                               tolerate_missing=True, fetcher=self.fetch_uid_bounded,
+                               retries=due, resolve_retries=resolve_retries)
 
     def fetch_older(self, before_uid: int, limit: int = 20):
         """拉取早于 before_uid 的邮件，按 UID 降序取 limit 封。"""

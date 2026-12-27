@@ -140,7 +140,10 @@ def api_drafts():
 
 @router.get("/api/drafts/{draft_id}")
 def api_draft(draft_id: int):
-    row = db.get_draft(draft_id, include_writing_sample=True)
+    try:
+        row = db.get_draft(draft_id, include_writing_sample=True, include_file_refs=True)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
     if not row:
         raise HTTPException(404, "草稿不存在")
     return row
@@ -149,8 +152,6 @@ def api_draft(draft_id: int):
 @router.post("/api/drafts")
 def api_save_draft(payload: DraftRequest):
     from ...outbox import draft_pending
-    if payload.id and not db.get_draft(payload.id):
-        raise HTTPException(409, "草稿已发送或删除，请关闭编辑窗口后重新打开")
     if draft_pending(payload.id):
         raise HTTPException(409, '这份草稿已有发送任务，请先在任务与发件箱中撤销或确认发送结果')
     if payload.source_draft_email_id:
@@ -158,11 +159,12 @@ def api_save_draft(payload: DraftRequest):
         if not source or source.get("status") != "draft" or source.get("remote_missing"):
             raise HTTPException(409, "来源服务器草稿已变化，请重新打开草稿")
     try:
-        draft_id, revision = db.save_draft(payload.model_dump(), payload.id, expected_revision=payload.expected_revision,
-                                           strict=True, return_revision=True)
+        # The strict save checks existence and revision inside the write transaction.
+        draft_id, revision, refs = db.save_draft(payload.model_dump(), payload.id, expected_revision=payload.expected_revision,
+                                                 strict=True, return_file_refs=True)
     except ValueError as exc:
         raise HTTPException(409, str(exc))
-    return {"ok": True, "id": draft_id, "revision": revision}
+    return {"ok": True, "id": draft_id, "revision": revision, "attachment_refs": refs}
 
 
 @router.delete("/api/drafts/{draft_id}")
@@ -663,31 +665,33 @@ def _send_mail(payload: SendMailRequest):
     data['_delivery_message_id'] = make_msgid(domain=config.IMAP_USER.rsplit('@',1)[-1])
     data['message_id'] = data['_delivery_message_id']
     record_id = db.create_sent_message(data)
+    from ...outbox import current_send_token
+    recorded = False
+    raw_copy = None
+    delivery_plan = {key: data[key] for key in ('id', 'followup_days', 'followup_at')}
+
+    def accepted(receipt, raw):
+        nonlocal recorded, raw_copy
+        raw_copy = raw
+        db.finish_sent_message(record_id, ok=True,
+                               delivery=(current_send_token.get(), delivery_plan, receipt, raw))
+        recorded, raw_copy = True, None
+
+    data['_on_smtp_accepted'] = accepted
     result = None
     try:
         result = smtp_client.send(data)
-        db.finish_sent_message(record_id, ok=True, error=result.get("warning", ""),
-                               smtp_response="partially accepted" if result.get("refused_recipients") else "accepted",
-                               sent_folder=result["sent_folder"], message_id=result.get("message_id", ""))
-        try:
-            from ...sent_followups import register
-            register(record_id,payload.followup_days,payload.followup_at)
-        except Exception:
-            log.exception('邮件已发送，但跟进安排暂未保存')
-            result['warning'] = (result.get('warning','')+'；跟进安排未保存，请在待办中手动安排提醒').strip('；')
-        if payload.id:
-            db.complete_sent_draft(payload.id)
+        if not recorded:
+            accepted(result, raw_copy)
         db.add_audit_log(None, "send_mail", actor="user", reason=f"发送邮件：{payload.subject}",
                          meta={"message_id": result["message_id"], "recipients": result["recipients"],
                                "preflight_issues": [item["code"] for item in local_review]})
-        if result.get('warning'):
-            with db.conn() as c:
-                c.execute('UPDATE sent_messages SET error=? WHERE id=?', (result['warning'], record_id))
         return {"ok": True, **result}
     except Exception as exc:
         if result is not None:
             log.exception("SMTP 已接收邮件，但本地发送记录更新失败")
-            return {"ok": True, **result, "warning": (result.get("warning", "") +
+            pending = {} if recorded else {'_pending_receipt': raw_copy}
+            return {"ok": True, **result, **pending, "warning": (result.get("warning", "") +
                     " 邮件已被服务器接受，但本地记录更新失败，请勿重复发送。")}
         db.finish_sent_message(record_id, ok=False, error=str(exc)[:500])
         log.exception("发送邮件失败")

@@ -22777,6 +22777,7 @@ let currentFilter = {
 };
 let selectedEmailId = null;
 let pendingUnifiedRead = null;
+let directMailLookup = null;
 let selectedEmailDetail = null;
 let _fetchPollTimer = null;
 let _fetchPollController = null;
@@ -24076,6 +24077,7 @@ function syncSelectedEmailVisual(id, {emphasize = false, scroll = false, account
 function resetReadingPane() {
   window.mailaiSourceVisit?.finish();
   pendingUnifiedRead = null;
+  directMailLookup = null;
   window.mailaiMailboxStore?.remember();
   window.mailaiAssistantSearch?.clearReader();
   readingTransition?.cancel();
@@ -24110,10 +24112,17 @@ function reconcileReadingPane(emails, silent = false) {
   }
   if (selectedEmailId === null) return;
   const stillVisible = emails.some(item => String(item.id) === String(selectedEmailId) && (!selectedEmailAccountId || item._account_id === selectedEmailAccountId));
-  if (stillVisible) syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
-  // A citation may be outside the filtered list, including an empty search.
-  // Background updates must not close it or abort its in-flight detail request.
-  else if (!silent || !globalThis.mailaiSourceVisit?.active?.()) resetReadingPane();
+  if (stillVisible) {
+    directMailLookup = null;
+    syncSelectedEmailVisual(selectedEmailId, {accountId:selectedEmailAccountId});
+    return;
+  }
+  // A notification or citation can open a message outside the loaded window.
+  // A background repaint must not close the reader or abort its detail fetch.
+  if (silent && (globalThis.mailaiSourceVisit?.active?.() ||
+    (directMailLookup?.id === selectedEmailId && directMailLookup.revision === readingLoadRevision &&
+      directMailLookup.navigation === mailboxNavigationRevision && directMailLookup.owner === activeMailAccount()?.id))) return;
+  resetReadingPane();
 }
 
 async function revealEmailFromSource(emailId) {
@@ -24143,7 +24152,7 @@ async function revealEmailFromSource(emailId) {
     else applyFilters();
   }
   if (window.mailaiMailboxStore?.supports()) await window.mailaiMailboxStore.reveal(Number(emailId));
-  await selectEmail(Number(emailId), {emphasize:true, scroll:true});
+  await selectEmail(Number(emailId), {emphasize:true, scroll:true, directLookup:true});
   target = document.querySelector(`.email-item[data-id="${emailId}"]`);
   toast(target ? mailaiText('已定位到来源邮件') : mailaiText('来源邮件已打开'), 'success');
 }
@@ -24282,7 +24291,8 @@ async function openCompose(seed = {}) {
   document.querySelector('.compose-extra-recipients').open = Boolean(seed.cc_addr || seed.bcc_addr);
   document.getElementById('compose-subject').value = seed.subject || '';
   hydrateComposeBody(seed);
-  composeAttachments = Array.isArray(seed.attachments) ? seed.attachments : [];
+  composeAttachments = (Array.isArray(seed.attachments) ? seed.attachments : []).map(item => Object.freeze({...item}));
+  rememberDraftFiles(draftSession, composeAttachments, seed.attachment_refs);
   clearComposePreflight();
   renderComposeAttachments({refreshContext:false}); // resetComposeAiPanel refreshes once with the new session.
   draftSession.initialEdit = draftEditingFingerprint();
@@ -24597,13 +24607,17 @@ async function addComposeAttachments(files) {
   try {
     const batch = [];
     for (const file of direct) {
-      const data = await readFileAsBase64(file);
+      // Hash and encode one immutable snapshot. Avoid a synchronous decode and
+      // a JS callback for each of the potentially millions of bytes.
+      const bytes = await file.arrayBuffer();
       if (!current()) return;
-      const bytes = Uint8Array.from(atob(data), char => char.charCodeAt(0));
-      if (bytes.length !== file.size) throw new Error(mailaiText('附件读取不完整'));
-      const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+      if (bytes.byteLength !== file.size) throw new Error(mailaiText('附件读取不完整'));
+      const [data, digest] = await Promise.all([
+        readFileAsBase64(new Blob([bytes])), crypto.subtle.digest('SHA-256', bytes)
+      ]);
+      const sha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
       if (!current()) return;
-      batch.push({sha256, filename:file.name, content_type:file.type || 'application/octet-stream', size:file.size, data_base64:data});
+      batch.push(Object.freeze({sha256, filename:file.name, content_type:file.type || 'application/octet-stream', size:file.size, data_base64:data}));
     }
     if (!current()) return;
     composeAttachments.push(...batch);
@@ -25285,7 +25299,7 @@ function composePreflightFingerprint(payload = draftPayload()) {
     to_addr:payload.to_addr, cc_addr:payload.cc_addr, bcc_addr:payload.bcc_addr,
     subject:payload.subject, body_html:payload.body_html, mode:payload.mode,
     reply_to_email_id:payload.reply_to_email_id,
-    attachments:(payload.attachments || []).map(item => [item.filename || item.name || '', item.size || 0, item.data_base64 || '']),
+    attachments:(payload.attachments || []).map(item => draftFileFingerprint(item)),
   });
 }
 
@@ -25587,6 +25601,8 @@ async function api(path, opts = {}) {
   const accountId = opts.accountId || (composePath && document.body.classList.contains('compose-open') ? composeAccountId : '') || activeMailAccount()?.id;
   opts = {...opts, headers:{...(opts.headers || {}), ...(accountId ? {'X-MailAI-Account':accountId} : {})}};
   const undoCollector = opts.undoCollector;
+  const quietConnection = opts.quietConnection;
+  delete opts.quietConnection;
   delete opts.undoCollector;
   delete opts.accountId;
   // Read-only polling must finish even when the local service is unresponsive.
@@ -25608,8 +25624,15 @@ async function api(path, opts = {}) {
   // WebKit reports even a caught fetch from that window as a page error.
   if (isGet && window.mailaiTrackGetRequest?.(controller, true) === false)
     throw new DOMException('Page is unloading', 'AbortError');
-  const res = await fetch(API + path, opts);
-  window.mailaiConnectionRestored?.();
+  // Large string uploads can block the WebView while fetch copies the body.
+  // Keep the original opts for post-processing (including undo descriptions).
+  const largeComposePost = opts.method === 'POST' && typeof opts.body === 'string' &&
+    opts.body.length > 1024 * 1024 && opts.headers['Content-Type'] === 'application/json' &&
+    (path === '/api/drafts' || path === '/api/mail/outbox' || path === '/api/mail/send') &&
+    typeof Blob === 'function';
+  const res = await fetch(API + path, largeComposePost
+    ? {...opts, body:new Blob([opts.body], {type:'application/json'})} : opts);
+  if (!quietConnection) window.mailaiConnectionRestored?.();
   if (!res.ok) {
     const text = await res.text();
     let message = text;
@@ -25637,7 +25660,7 @@ async function api(path, opts = {}) {
   }
   return data;
   } catch (err) {
-    if (!parentSignal?.aborted && (err instanceof TypeError || controller.signal.aborted)) window.mailaiConnectionFailed?.();
+    if (!quietConnection && !parentSignal?.aborted && (err instanceof TypeError || controller.signal.aborted)) window.mailaiConnectionFailed?.();
     // 内部超时中断翻译成可读文案；外部调用方主动 abort 则原样抛出
     if (controller.signal.aborted && !parentSignal?.aborted && (err?.name === 'AbortError' || /aborted/i.test(err?.message || ''))) {
       const failure = new Error(mailaiT('common.timeout') || '请求超时，请稍后重试');
@@ -26602,298 +26625,6 @@ function renderReadingMoreActions(actions) {
   </details>`;
 }
 
-async function cancelSentOutboxItem(token, button = null) {
-  if (!token) return;
-  if (button) {
-    if (button.disabled) return;
-    button.disabled = true;
-  }
-  const accountId = activeMailAccount()?.id;
-  try {
-    await api(`/api/mail/outbox/${encodeURIComponent(token)}/cancel`, {method:'POST', accountId});
-    window.mailaiTaskActivity?.refresh();
-    if (typeof refreshSentMailboxView === 'function') {
-      await refreshSentMailboxView(accountId, {token, nextStatus:'canceled'});
-    } else {
-      [sentMessages, savedDrafts] = await Promise.all([api('/api/mail/sent', {accountId}), api('/api/drafts', {accountId})]);
-      updateSidebar();
-      if (specialMailbox === 'sent' || specialMailbox === 'drafts') renderSpecialMailbox({silent:true});
-    }
-    toast(mailaiText('已撤销发送，内容保留在草稿箱'), 'success');
-  } catch (error) {
-    if (typeof refreshSentMailboxView === 'function') void refreshSentMailboxView(accountId, {token});
-    toast(mailaiSystemMessage(error.message), 'error');
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-
-async function selectSpecialMessage(id, suppliedRow = null) {  const kind = specialMailbox;
-  let row = suppliedRow || (currentFilter.search && searchResults?.find(x => String(x.id) === String(id))) || (kind === 'drafts' ? savedDrafts.find(x => String(x.id) === String(id)) : sentMessages.find(x => String(x.id) === String(id)));
-  if (!row) return;
-  if ((!row._remote || row._search_summary) && !suppliedRow) {
-    const requestAccount = activeMailAccount()?.id, navigation = mailboxNavigationRevision;
-    try {
-      const detailPath = row._outbox
-        ? `/api/mail/outbox/${encodeURIComponent(row.outbox_token)}`
-        : row._remote ? `/api/emails/${row.remote_email_id}`
-        : kind === 'drafts' ? `/api/drafts/${id}` : `/api/mail/sent/${id}`;
-      const full = await api(detailPath, {accountId:requestAccount});
-      if (kind !== specialMailbox || requestAccount !== activeMailAccount()?.id || navigation !== mailboxNavigationRevision) return;
-      if (row._outbox && full.status === 'sent' && full.sent_record_id) {
-        if (typeof refreshSentMailboxView === 'function') await refreshSentMailboxView(requestAccount);
-        return selectSpecialMessage(full.sent_record_id);
-      }
-      if (row._outbox && full.status === 'canceled') {
-        if (typeof refreshSentMailboxView === 'function') await refreshSentMailboxView(requestAccount, {token:row.outbox_token, nextStatus:'canceled'});
-        toast(mailaiText('已撤销发送，内容保留在草稿箱'), 'success');
-        return;
-      }
-      row = {...row,...full,id,remote_email_id:row.remote_email_id,_remote:row._remote,_outbox:row._outbox,outbox_token:row.outbox_token};
-    } catch (error) {
-      toast(mailaiText('加载邮件详情失败：') + mailaiSystemMessage(error.message), 'error');
-      return;
-    }
-  }
-  readingLoadRevision += 1;
-  readingTransition?.cancel();
-  readingLoadController?.abort();
-  readingLoadController = null;
-  selectedEmailId = id;
-  selectedEmailAccountId = '';
-  selectedEmailDetail = null;
-  syncSelectedEmailVisual(id);
-  const readingPane = document.querySelector('.reading-pane');
-  showReadingPane(readingPane);
-  readingPane.scrollTop = 0;
-  document.getElementById('reading-empty').classList.add('hidden');
-  const pane = document.getElementById('reading-content');
-  pane.classList.remove('hidden');
-  const displayRecipientField = value => {
-    const addresses = recipientEmails(value);
-    if (!addresses.length) return value || '';
-    return addresses.map(address => {
-      const name = row.recipient_names?.[address.toLowerCase()];
-      return name ? `${name} <${address}>` : address;
-    }).join(', ');
-  };
-  const recipientMeta = [
-    [kind === 'drafts' ? 'compose.to' : 'ui.f482cb6fc793', row.to_addr],
-    ['compose.cc', row.cc_addr],
-    ['compose.bcc', row.bcc_addr],
-  ].filter(([, address], index) => index === 0 || address).map(([key, address]) => {
-    const label = mailaiT(key) || MAILAI_I18N_CHINESE[key] || MAILAI_UI_COPY[key][0];
-    const value = displayRecipientField(address);
-    const recipient = value ? esc(value) : `<span data-i18n="ui.1c64182187de">${esc(mailaiText('尚未填写'))}</span>`;
-    return `<div class="special-mail-meta-row"><dt data-i18n="${key}">${esc(label)}</dt><dd>${recipient}</dd></div>`;
-  }).join('');
-  const failed = kind === 'sent' && row.status === 'failed';
-  const isOutboxQueued = Boolean(kind === 'sent' && row._outbox && row.status === 'queued');
-  const canOutput = kind === 'sent' && !row._outbox;
-  const canEditSent = canOutput && (row._remote || ['sent', 'accepted'].includes(row.status));
-  const canDeleteSent = canEditSent || (canOutput && failed);
-  const originLabel = () => row._remote ? (kind === 'drafts' ? mailaiText('服务器草稿') : mailaiText('服务器已发送邮件'))
-    : (kind === 'drafts' ? mailaiText('本地草稿')
-      : isOutboxQueued ? (row.scheduled ? `${mailaiText('定时发送')}${row.due_at ? ' · ' + fmtDate(row.due_at) : ''}` : mailaiText('等待发送'))
-      : failed ? mailaiText('发送失败')
-      : row.status === 'unknown' ? mailaiText('发送结果待确认，请在任务与发件箱中核对')
-      : row.status === 'sending' ? mailaiText('正在发送')
-      : mailaiText('已发送邮件'));
-  const specialAttachments = (row.attachments || []).length ? `<div class="special-mail-attachments">
-    <b><span data-i18n="ui.c7225dbf105e">附件</span><span class="special-mail-attachment-count">${row.attachments.length}</span></b><div class="special-mail-attachment-list">${row.attachments.map((item, index) => {
-      const name = item.filename || item.name || mailaiText('未命名附件');
-      if (row._outbox) {
-        return `<span class="attachment-row"><span class="special-mail-attachment-item">${attachmentFileIcon({...item, name})}<span class="special-mail-file-copy"><span class="special-mail-attachment-name">${esc(name)}</span><small>${formatFileSize(item.size || 0)}</small></span></span></span>`;
-      }
-      const url = mailboxResourceUrl(row._remote ? `/api/emails/${row.remote_email_id}/attachments/${index}` : kind === 'sent' ? `/api/mail/sent/${row.id}/attachments/${index}` : `/api/drafts/${row.id}/attachments/${index}`);
-      return `<span class="attachment-row"><a class="special-mail-attachment-item" href="${url}" download="${esc(name)}" title="${esc(mailaiText('用默认应用打开'))}">${attachmentFileIcon({...item, name})}<span class="special-mail-file-copy"><span class="special-mail-attachment-name">${esc(name)}</span><small>${formatFileSize(item.size || 0)}</small></span></a>${attachmentPreviewAction(url, name)}${attachmentDownloadAction(url, name)}</span>`;
-    }).join('')}</div>
-    </div>` : '';
-  const specialActionButtons = kind === 'drafts'
-    ? "<button class=\"action-btn action-primary compact\" id=\"btn-edit-special\"><svg viewBox=\"0 0 20 20\"><path d=\"m4 14.5-.5 2 2-.5L15 6.5 13.5 5 4 14.5ZM12 6.5l1.5 1.5\"/></svg><span data-i18n=\"ui.fd4b9e3b6c68\">继续编辑</span></button><button class=\"action-btn compact\" id=\"btn-delete-special\"><svg viewBox=\"0 0 20 20\"><path d=\"M4 6h12M8 6V4h4v2m-6 0 1 10h6l1-10M9 9v4m2-4v4\"/></svg><span data-i18n=\"ui.855f17276246\">舍弃草稿</span></button>"
-    : isOutboxQueued
-      ? `<button type="button" class="action-btn action-primary compact" id="btn-cancel-outbox-special"><span data-i18n="ui.dd8e7a3dcc88">${esc(mailaiText('撤销发送'))}</span></button>${row.draft_id ? `<button type="button" class="action-btn compact" id="btn-edit-outbox-special"><span data-i18n="ui.51726c4a26ab">${esc(mailaiText('编辑邮件'))}</span></button>` : ''}`
-      : failed ? "<button class=\"action-btn action-primary compact\" id=\"btn-edit-special\"><svg viewBox=\"0 0 20 20\"><path d=\"m4 14.5-.5 2 2-.5L15 6.5 13.5 5 4 14.5Z\"/></svg><span data-i18n=\"ui.1532ca4d4634\">重新编辑</span></button>"
-      : canEditSent ? `<button type="button" class="action-btn action-primary compact" id="btn-edit-special"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 14.5-.5 2 2-.5L15 6.5 13.5 5 4 14.5ZM12 6.5l1.5 1.5"/></svg><span data-i18n="ui.6b10f1cab097">再次编辑</span></button>`
-      : '';
-  const moreActions = canOutput ? renderReadingMoreActions(`<div class="reading-secondary-actions">${renderMailOutputButtons({
-    id:row._remote ? row.remote_email_id : row.id,
-    source:row._remote ? 'email' : 'sent', accountId:activeMailAccount()?.id,
-  })}</div>${canDeleteSent ? `<div class="reading-secondary-actions"><button type="button" class="special-delete" aria-label="删除邮件" title="删除邮件" data-i18n-aria="ui.2f9d72d5133f" data-i18n-title="ui.2f9d72d5133f">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l1 15h10l1-15M10 10v7M14 10v7"/><path class="hover-icon-part" d="M4 6h16M9 6V3h6v3"/></svg>
-    <span data-i18n="ui.2f9d72d5133f">删除邮件</span></button></div>` : ''}`) : '';
-  const actionBar = `<div class="special-mail-actions">${specialActionButtons}${moreActions}${canOutput ? '<div class="special-mail-direct-actions"></div>' : ''}</div>`;
-  const date = row.sent_at || row.updated_at || row.created_at;
-  const subject = `<h1>${esc(String(row.subject ?? '').trim() || mailaiText('（无主题）'))}</h1>`;
-  const meta = `<dl class="special-mail-meta">${recipientMeta}<div class="special-mail-meta-row"><dt data-i18n="read.timeShort">时间</dt><dd class="special-mail-date">${esc(fmtDate(date))}</dd></div></dl>`;
-  pane.innerHTML = `<div class="special-mail-detail" data-mailbox="${kind}" data-receipt-id="${esc(String(id))}" data-assistant-email-id="${Number(row.assistant_email_id) || ''}">
-    <header class="special-mail-header">
-      <div class="special-mail-toolbar">
-        <span class="eyebrow">${esc(originLabel())}</span>
-        ${kind === 'drafts' ? actionBar : ''}
-      </div>
-      <div class="special-mail-summary">${subject}<div class="special-mail-letterhead" aria-hidden="true"><i class="letterhead-art"></i></div>${meta}</div>
-      ${kind === 'sent' ? actionBar : ''}
-    </header>
-    ${failed ? `<div class="special-mail-error"><b><span data-i18n="ui.48ef62f16b21">失败原因：</span></b>${esc(mailaiSystemMessage(row.error) || mailaiText('未知错误'))}</div>` : ''}
-    ${!failed && row.error ? `<div class="special-mail-error" role="status"><b data-i18n="send.warning">${esc(mailaiText('发送提示'))}：</b>${esc(mailaiSystemMessage(row.error))}</div>` : ''}
-    ${specialAttachments}
-    <article class="special-mail-body" id="special-mail-body"></article>
-  </div>`;
-  mailaiBindUI(pane.querySelector('.special-mail-toolbar .eyebrow'), 'textContent', originLabel);
-  mailaiBindUI(pane.querySelector('.special-mail-date'), 'textContent', () => fmtDate(date));
-  const bodyHost = document.getElementById('special-mail-body');
-  if (row.body_html) {
-    const frame = document.createElement('iframe');
-    frame.className = 'rich-email-frame';
-    frame.setAttribute('sandbox', 'allow-same-origin allow-top-navigation-to-custom-protocols');
-    mailaiBindUI(frame, "@title", () => (originLabel() + mailaiText('正文')));
-    frame.setAttribute('scrolling', 'no');
-    autoSizeRichEmailFrame(frame);
-    frame.srcdoc = richEmailDocument(row.body_html, true);
-    bodyHost.replaceChildren(frame);
-  } else {
-    mailaiBindUI(bodyHost, "textContent", () => (row.body_text || mailaiText('暂无正文')));
-  }
-  const more = pane.querySelector('.reading-more-actions');
-  if (more) more.ontoggle = () => { if (more.open) requestAnimationFrame(() => positionReadingMorePanel(more)); };
-  document.getElementById('btn-cancel-outbox-special')?.addEventListener('click', event => {
-    void cancelSentOutboxItem(row.outbox_token, event.currentTarget);
-  });
-  document.getElementById('btn-edit-outbox-special')?.addEventListener('click', async event => {
-    const btn = event.currentTarget;
-    if (btn.disabled) return;
-    btn.disabled = true;
-    const accountId = activeMailAccount()?.id;
-    try {
-      const res = await api(`/api/mail/outbox/${encodeURIComponent(row.outbox_token)}/edit`, {method:'POST', accountId});
-      window.mailaiTaskActivity?.refresh();
-      if (typeof refreshSentMailboxView === 'function') await refreshSentMailboxView(accountId, {token:row.outbox_token, nextStatus:'canceled'});
-      const draft = await api('/api/drafts/' + res.draft_id, {accountId});
-      openCompose({...draft, account_id:accountId, id:draft.id});
-      toast(mailaiText('已撤销发送，内容保留在草稿箱'), 'success');
-    } catch (error) {
-      if (typeof refreshSentMailboxView === 'function') void refreshSentMailboxView(accountId, {token:row.outbox_token});
-      toast(mailaiSystemMessage(error.message), 'error');
-    } finally {
-      btn.disabled = false;
-    }
-  });
-  document.getElementById('btn-edit-special')?.addEventListener('click', async () => {
-    if (kind === 'sent') {
-      const accountId = activeMailAccount()?.id, revision = readingLoadRevision;
-      const editButton = document.getElementById('btn-edit-special');
-      if (editButton.disabled) return;
-      editButton.disabled = true;
-      try {
-        const attachments = [];
-        for (const [index, item] of (row.attachments || []).entries()) {
-          if (!row._remote) {
-            if (typeof item.data_base64 !== 'string') throw new Error(mailaiText('附件内容缺失，请下载核对后重新添加'));
-            attachments.push({...item});
-          } else {
-            const response = await fetch(mailboxResourceUrl(`/api/emails/${row.remote_email_id}/attachments/${index}`, accountId));
-            if (!response.ok) throw new Error(mailaiText('原附件读取失败，请重试'));
-            const file = await response.blob();
-            attachments.push({filename:item.name || item.filename, size:file.size, content_type:file.type, data_base64:await readFileAsBase64(file)});
-          }
-        }
-        if (accountId !== activeMailAccount()?.id || revision !== readingLoadRevision) return;
-        openCompose({...row, account_id:accountId, id:null, source_draft_email_id:null, attachments, mode:'compose'});
-        toast(mailaiText('已打开新邮件，请修改并核对收件人后发送'), 'success');
-      } catch (error) { toast(mailaiSystemMessage(error.message), 'error'); }
-      finally { editButton.disabled = false; }
-      return;
-    }
-    if (row._remote && (row.attachments || []).length) toast(mailaiText('服务器草稿的原附件不会自动带入，请重新添加后再发送'), 'warn');
-    openCompose({...row, attachments:row._remote ? [] : row.attachments,
-      source_draft_email_id:kind === 'drafts' && row._remote ? row.remote_email_id : row.source_draft_email_id,
-      id:kind === 'drafts' && !row._remote ? row.id : null});
-  });
-  document.getElementById('btn-delete-special')?.addEventListener('click', async () => {
-    if (!(await mailaiAsk({get title() { return mailaiText('舍弃草稿'); }, message:row._remote ? mailaiText('这封服务器草稿将移入垃圾箱。') : mailaiText('这封本地草稿将删除，无法撤销。'), get confirmText() { return mailaiText('舍弃草稿'); }, danger:true}))) return;
-    try {
-      await api('/api/drafts/' + row.id, {method:'DELETE'});
-      savedDrafts = await api('/api/drafts');
-      resetReadingPane();
-      renderSpecialMailbox(); updateSidebar();
-      toast(row._remote ? mailaiText('服务器草稿已移入垃圾箱') : mailaiText('草稿已舍弃'), 'success');
-    } catch (err) { toast(mailaiText('舍弃草稿失败：') + mailaiSystemMessage(err.message), 'error'); }
-  });
-  if (canEditSent && !row._remote && row.message_id) {
-    const accountId = activeMailAccount()?.id;
-    const nudgeBtn = document.createElement('button');
-    nudgeBtn.type = 'button'; nudgeBtn.className = 'action-btn compact'; nudgeBtn.id = 'btn-sent-ai-followup';
-    nudgeBtn.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8l-4 2.5V15a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M7 8h6m-6 3h4"/></svg><span></span>`;
-    mailaiBindUI(nudgeBtn.querySelector('span'), 'textContent', () => mailaiText('AI 催办'));
-    nudgeBtn.onclick = async () => {
-      if (nudgeBtn.disabled) return;
-      nudgeBtn.disabled = true;
-      try { await window.mailaiDraftFollowup?.(row.id, accountId); }
-      catch (err) { toast(mailaiSystemMessage(err.message), 'error'); }
-      finally { nudgeBtn.disabled = false; }
-    };
-    const scheduleBtn = document.createElement('button');
-    scheduleBtn.type = 'button'; scheduleBtn.className = 'action-btn compact'; scheduleBtn.id = 'btn-sent-schedule-followup';
-    scheduleBtn.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path class="hover-icon-part" d="M10 6v4l2.5 1.5"/></svg><span></span>`;
-    const scheduleLabel = scheduleBtn.querySelector('span');
-    mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('安排跟进'));
-    const receipt = document.createElement('div');
-    receipt.className = 'sent-followup-receipt';
-    receipt.hidden = true;
-    receipt.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="m7 10 2 2 4-4"/></svg><span role="status"></span><button type="button" data-i18n="followup.manageInTodo">${esc(mailaiText('在待办中心管理'))}</button>`;
-    const shortcut = receipt.querySelector('button');
-    shortcut.onclick = () => openTodoCenter({view:'followups'});
-    let scheduleError;
-    scheduleBtn.onclick = async () => {
-      if (scheduleBtn.disabled) return;
-      scheduleError?.parentElement?.classList.add('hidden');
-      scheduleBtn.disabled = true;
-      scheduleBtn.setAttribute('aria-busy', 'true');
-      mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('正在安排跟进…'));
-      try {
-        const {at} = await api('/api/productivity/followups/' + row.id, {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({days:3})});
-        window.mailaiTasksChanged?.(accountId);
-        if (receipt.isConnected && accountId === activeMailAccount()?.id) {
-          receipt.hidden = false;
-          mailaiBindUI(receipt.querySelector('[role="status"]'), 'textContent', () => mailaiTemplate`已加入待办 · ${fmtDate(at)} 提醒`);
-          window.mailaiDeliverFollowup?.(scheduleBtn, shortcut).catch(error => console.debug('Follow-up delivery animation:', error));
-        } else toast(mailaiText('已加入发信跟进（待办中心可查看）'), 'success');
-      } catch (err) {
-        toast(mailaiSystemMessage(err.message), 'error');
-        scheduleError = document.querySelector('#toast .toast-message');
-      }
-      finally {
-        scheduleBtn.disabled = false;
-        scheduleBtn.removeAttribute('aria-busy');
-        mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('安排跟进'));
-      }
-    };
-    more.before(nudgeBtn, scheduleBtn);
-    more.closest('.special-mail-actions').after(receipt);
-  }
-  const button = more?.querySelector('.special-delete');
-  if (button) {
-    const accountId = activeMailAccount()?.id;
-    button.onclick = async () => {
-      if (button.disabled || bulkOperationActive) return;
-      if (more.contains(button)) {
-        more.open = false;
-        more.querySelector('summary').focus({preventScroll:true});
-      }
-      button.disabled = true;
-      try {
-        const result = await api('/api/mail/sent/' + row.id, {accountId, method:'DELETE'});
-        if (result.failed?.length) throw new Error(result.failed[0].error || mailaiText('删除失败'));
-        if (removeTrashedSentRows([row.id], accountId)) void loadData({silent:true, requireFresh:true});
-        toast(result.local_removed ? localSentRemovalMessage(result.local_removed) :
-          mailaiText('已发送邮件已移入已删除，稍后同步服务器'), 'success');
-      } catch (error) { toast(mailaiSystemMessage(error.message), 'error'); }
-      finally { button.disabled = false; }
-    };
-  }
-}
-
 function clearMailSelection() {
   if (bulkOperationActive) return;
   mailSelectionExplicit = false;
@@ -27492,6 +27223,8 @@ async function selectEmail(id, options = {}) {
   const matchesClick = item => Number(item.id) === Number(id) &&
     (!item._account_id || item._account_id === requestAccountId);
   const clickedRow = (currentFilter.search && searchResults?.find(matchesClick)) || allEmails.find(matchesClick);
+  directMailLookup = options.directLookup && !clickedRow && requestAccountId
+    ? {id, owner:requestAccountId, revision:requestRevision, navigation:mailboxNavigationRevision} : null;
   updateUnreadReadingSelection(clickedRow, requestAccountId, animateArrival);
   if (clickedRow && !clickedRow.is_read) queueEmailReadSync(id, requestAccountId);
   const readingPane = document.querySelector('.reading-pane');
@@ -27744,8 +27477,32 @@ function hideRulesView(showLayout = true) {
 }
 
 // ===== 后台收信后的列表自动刷新 =====
-async function refreshMailboxIfChanged(force = false) {
+// Show the first arrival immediately. During a burst use one trailing
+// refresh, with a ceiling so continuous delivery cannot starve the UI.
+let lastArrivalAt = 0, arrivalBatch = null;
+function collectArrivals(now) {
+  if (!arrivalBatch) {
+    let resolve;
+    const done = new Promise(r => { resolve = r; });
+    arrivalBatch = {until:now + 750, done, resolve};
+  }
+  const batch = arrivalBatch;
+  clearTimeout(batch.timer);
+  batch.timer = setTimeout(() => {
+    arrivalBatch = null;
+    batch.resolve(refreshMailboxIfChanged(true, true));
+  }, Math.max(0, Math.min(220, batch.until - now)));
+  return batch.done;
+}
+
+async function refreshMailboxIfChanged(force = false, flush = false) {
   if (!document.getElementById('app')) return;
+  if (force && !flush) {
+    const now = performance.now(), gap = now - lastArrivalAt;
+    const collect = arrivalBatch || lastArrivalAt && gap < 220;
+    lastArrivalAt = now;
+    if (collect) return collectArrivals(now);
+  }
   if (mailboxRefreshInFlight) {
     if (force) refreshMailboxIfChanged.pendingForce = true;
     return;
@@ -28549,14 +28306,19 @@ function renderAppUpdateControls() {
 }
 
 function renderCompanionUpdate() {
+  const pending = !!availableAppUpdate?.available;
+  const deferred = pending && appUpdateWasDeferred(availableAppUpdate.latest_version);
+  document.querySelectorAll('.app-update-indicator').forEach(node => {
+    node.classList.toggle('hidden', !pending || deferred);
+    if (pending && !deferred) node.parentElement?.setAttribute('aria-describedby', 'app-update-status');
+    else node.parentElement?.removeAttribute('aria-describedby');
+  });
   const chip = document.getElementById('companion-update');
   if (!chip) return;
   const {phase, running} = appUpdateTask;
   const [restarts, diskImage] = ['mac-app', 'mac-dmg'].map(method => availableAppUpdate?.install_method === method);
   const ready = phase === 'ready', failed = phase === 'failed';
-  const pending = !!availableAppUpdate?.available;
   const shown = pending && phase !== 'idle' && !document.getElementById('update-dialog')?.open;
-  const wasHidden = chip.hidden, previousPhase = chip.dataset.phase;
   chip.hidden = !shown;
   chip.dataset.phase = running ? 'downloading' : phase;
   // The mascot keeps its normal assistant action; only this small badge opens updates.
@@ -28570,10 +28332,6 @@ function renderCompanionUpdate() {
     : phase === 'restarting' ? 'restarting' : ['installer_opened','launched'].includes(phase) ? (diskImage ? 'dmgOpened' : 'openedHint') : 'downloadHint'));
   const meter = document.getElementById('companion-update-fill');
   if (meter) meter.style.width = `${ready ? 100 : Math.min(100, Math.max(0, Number(appUpdateTask.percent) || 0))}%`;
-  document.getElementById('app-update-indicator')?.classList.toggle('hidden', !pending || phase === 'idle');
-  if (shown && !document.hidden && (wasHidden || previousPhase !== chip.dataset.phase)) {
-    window.mailaiCompanionMotion?.react(ready ? 'happy' : 'greet', document.getElementById('assistant-orb'));
-  }
 }
 
 function applyAppUpdateTask(state) {
@@ -28597,7 +28355,7 @@ function applyAppUpdateTask(state) {
 
 async function refreshAppUpdateTask() {
   const revision = ++appUpdateStatusRevision;
-  const state = await api('/api/system/update/install/status');
+  const state = await api('/api/system/update/install/status', {quietConnection:true});
   if (revision === appUpdateStatusRevision) applyAppUpdateTask(state);
   return appUpdateTask;
 }
@@ -28674,18 +28432,27 @@ function renderUpdateProgress(state) {
   });
 }
 
-function waitForUpdateProgress() {
+function waitForUpdateProgress(failures = 0) {
   const visible = document.getElementById('update-dialog')?.open;
-  return new Promise(resolve => setTimeout(resolve, document.hidden ? 10000 : visible ? 400 : 2500));
+  return new Promise(resolve => setTimeout(resolve, Math.max(document.hidden ? 10000 : visible ? 400 : 2500,
+    failures ? Math.min(60000, 1000 * 2 ** (failures - 1)) : 0)));
 }
 
 function monitorAppUpdateInstall() {
   if (appUpdateMonitor) return appUpdateMonitor;
   appUpdateMonitor = (async () => {
+    let failures = 0;
     while (appUpdateTask.running) {
-      await waitForUpdateProgress();
-      const state = await refreshAppUpdateTask();
-      if (!state.running) return state;
+      await waitForUpdateProgress(failures);
+      if (!appUpdateTask.running) break;
+      try {
+        const state = await refreshAppUpdateTask();
+        if (!state.running) return state;
+        failures = 0;
+      } catch (_) {
+        // The local task may still be running. Only retry the status GET.
+        failures = Math.min(7, failures + 1);
+      }
     }
     return appUpdateTask;
   })().finally(() => { appUpdateMonitor = null; });
@@ -28693,8 +28460,12 @@ function monitorAppUpdateInstall() {
 }
 
 async function checkForAppUpdate(manual = false) {
-  const revision = ++appUpdateCheckRevision;
   const button = document.getElementById('btn-check-update');
+  const busy = () => button?.disabled || document.getElementById('update-dialog')?.open ||
+    appUpdateInstalling || appUpdateTask.running || appUpdateTask.phase === 'restarting';
+  if (!manual && busy()) return;
+  const revision = ++appUpdateCheckRevision;
+  if (manual) window.mailaiEnergy?.reschedule('app-update', APP_UPDATE_INTERVAL);
   if (manual && button) setLoading(button, true, mailaiText('检查中…'));
   const status = document.getElementById('app-update-status');
   if (manual && status) {
@@ -28702,20 +28473,20 @@ async function checkForAppUpdate(manual = false) {
     mailaiBindUI(status, 'textContent', () => mailaiText(MAILAI_UI_COPY['update.checking'][0]));
   }
   try {
-    const result = await api(`/api/system/update${manual ? '?force=true' : ''}`, {timeoutMs:35000});
-    if (revision !== appUpdateCheckRevision) return result;
+    const result = await api(`/api/system/update${manual ? '?force=true' : ''}`, {timeoutMs:35000, quietConnection:!manual});
+    if (revision !== appUpdateCheckRevision || (!manual && busy())) return result;
     appUpdateLastCheck = result;
     availableAppUpdate = result.available ? result : null;
     renderAppVersion(result);
-    try { await refreshAppUpdateTask(); } catch (_) {}
+    const task = await refreshAppUpdateTask().catch(() => null);
     if (revision !== appUpdateCheckRevision) return result;
+    if (!task) renderAppUpdateControls();
     if (appUpdateTask.running) void monitorAppUpdateInstall().catch(() => {});
-    const newlyAvailable = result.available && appUpdateTask.phase === 'idle' && !appUpdateWasDeferred(result.latest_version);
-    if (newlyAvailable && !manual && result.install_method === 'mac-app') {
-      void installAppUpdate();
-    } else if (result.available && (manual || newlyAvailable)) showAppUpdate(result);
-    else if (result.available) renderAppUpdateControls();
-    else if (manual) toast(appUpdateMessage(result.message) || (result.supported ? mailaiText('当前已是最新版本') : mailaiText('当前设备暂无对应安装包')), result.development ? 'info' : 'success');
+    if (manual && result.available) showAppUpdate(result);
+    else if (result.available) {
+      if (task?.phase === 'idle' && result.install_method === 'mac-app' && !busy() && !appUpdateWasDeferred(result.latest_version))
+        void installAppUpdate(null, {background:true});
+    } else if (manual) toast(appUpdateMessage(result.message) || (result.supported ? mailaiText('当前已是最新版本') : mailaiText('当前设备暂无对应安装包')), result.development ? 'info' : 'success');
     return result;
   } catch (error) {
     if (revision !== appUpdateCheckRevision) return;
@@ -28731,13 +28502,15 @@ async function checkForAppUpdate(manual = false) {
       mailaiBindUI(status, 'textContent', () => mailaiText(MAILAI_UI_COPY['update.checkFailed'][0]));
     }
     if (manual) toast(appUpdateMessage(error.message), 'warn');
+    return null;
   } finally {
     if (manual && button) setLoading(button, false);
   }
 }
 
-async function installAppUpdate(event) {
+async function installAppUpdate(event, {background = false} = {}) {
   event?.preventDefault();
+  if (background && (appUpdateTask.phase !== 'idle' || availableAppUpdate?.install_method !== 'mac-app')) return;
   if (appUpdateInstalling || appUpdateTask.running || appUpdateTask.phase === 'restarting' || !availableAppUpdate?.installable) return;
   const prepared = ['ready','installer_opened','launched'].includes(appUpdateTask.phase);
   const version = availableAppUpdate.latest_version;
@@ -28746,12 +28519,12 @@ async function installAppUpdate(event) {
   appUpdateTask = {status:'running', phase:'queued', running:true, action:prepared ? 'install' : 'download', percent:0};
   renderAppUpdateControls();
   try {
-    const started = await api(prepared ? `/api/system/update/install/ready?version=${encodeURIComponent(version)}` : '/api/system/update/download', {method:'POST'});
+    const started = await api(prepared ? `/api/system/update/install/ready?version=${encodeURIComponent(version)}` : '/api/system/update/download', {method:'POST',quietConnection:background});
     accepted = true;
     applyAppUpdateTask(started);
     const result = await monitorAppUpdateInstall();
     if (result.status === 'failed') throw new Error(result.error || mailaiText('更新未完成'));
-    if (result.status === 'completed' && !['ready','restarting'].includes(result.phase)) {
+    if (!background && result.status === 'completed' && !['ready','restarting'].includes(result.phase)) {
       if (result.phase !== 'installer_opened') document.getElementById('update-dialog').close();
       toast(appUpdateMessage(result.message) || mailaiText('更新已完成'), result.phase === 'installer_opened' ? 'info' : 'success');
     }
@@ -28765,7 +28538,7 @@ async function installAppUpdate(event) {
         applyAppUpdateTask({status:'failed', phase:'failed', running:false, action:prepared ? 'install' : 'download', error:error.message});
       } else if (recovered.running) void monitorAppUpdateInstall().catch(() => {});
     }
-    toast(appUpdateMessage(error.message), 'error');
+    if (!background) toast(appUpdateMessage(error.message), 'error');
   } finally {
     appUpdateInstalling = false;
     renderAppUpdateControls();
@@ -28777,7 +28550,7 @@ async function showInterruptedAppUpdateOutcome() {
   // the app. Also consume completion markers from older update versions.
   for (let attempt = 0; attempt < 90; attempt++) {
     let outcome;
-    try { outcome = await api('/api/system/update/install/outcome'); }
+    try { outcome = await api('/api/system/update/install/outcome', {quietConnection:true}); }
     catch (_) { return; }
     if (outcome.status === 'success') {
       toast(appUpdateMessage(outcome.message) || mailaiText('MailAI 已更新'), 'success');
@@ -32618,6 +32391,8 @@ document.getElementById('compose-image-input').addEventListener('change', event 
 });
 async function pasteDesktopAttachments(showEmpty = true) {
   const session = draftSession, accountId = composeAccountId;
+  if (session.busy || session.canceled || session.closing || session.switching) return;
+  session.attachmentReads = (session.attachmentReads || 0) + 1;
   try {
     if (!window.pywebview?.api?.clipboard_attachments) {
       if (showEmpty) toast(mailaiText('请在写信窗口按 Ctrl+V / ⌘V 粘贴文件，或直接拖入'), 'info');
@@ -32626,9 +32401,19 @@ async function pasteDesktopAttachments(showEmpty = true) {
     const items = await window.pywebview.api.clipboard_attachments();
     if (session !== draftSession || session.canceled || accountId !== composeAccountId) return;
     if (!items.length) { if (showEmpty) toast(mailaiText('请先在文件管理器中复制文件，再粘贴附件'), 'info'); return; }
-    const files = items.map(item => new File([Uint8Array.from(atob(item.data_base64), c => c.charCodeAt(0))], item.filename, {type:item.content_type}));
+    const files = [];
+    for (const item of items) {
+      // Older desktop WebViews can decode a local data URL asynchronously.
+      const content = Uint8Array.fromBase64 ? Uint8Array.fromBase64(item.data_base64)
+        : await (await fetch('data:application/octet-stream;base64,' + item.data_base64)).blob();
+      if (session !== draftSession || session.canceled || accountId !== composeAccountId) return;
+      const file = new File([content], item.filename, {type:item.content_type});
+      if (file.size !== item.size) throw new Error(mailaiText('附件读取不完整'));
+      files.push(file);
+    }
     await addComposeAttachments(files);
   } catch (error) { toast(mailaiText('粘贴附件失败：') + mailaiSystemMessage(error.message), 'error'); }
+  finally { session.attachmentReads -= 1; }
 }
 const composeDropHost = document.querySelector('#compose-modal .compose-card');
 composeDropHost.addEventListener('dragover', event => {
@@ -32725,6 +32510,8 @@ async function submitComposeMail(payload, preflightConfirmed = false) {
   const session = draftSession;
   const accountId = session.accountId || composeAccountId;
   const fingerprint = composePreflightFingerprint(payload);
+  const editor = document.getElementById('compose-modal');
+  const focus = document.activeElement;
   const saved = saveCurrentDraft({force:true});
   session.busy = true;
   clearDraftSaveTimers();
@@ -32739,24 +32526,27 @@ async function submitComposeMail(payload, preflightConfirmed = false) {
     session.sendToken ||= crypto.randomUUID();
     payload.expected_revision = session.revision || null;
     const {writing_sample: _writingSample, ...envelope} = payload;
+    // The checked envelope is immutable once the request leaves the editor.
+    editor.inert = true;
+    editor.setAttribute('aria-busy', 'true');
     const result = await api('/api/mail/outbox', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...envelope, request_token:session.sendToken})});
+    sent = true;
     session.canceled = true;
     if (session === draftSession) { currentDraftId = null; clearComposePreflight(); hideCompose(); }
-    const [sentList, draftList] = await Promise.all([api('/api/mail/sent', {accountId}), api('/api/drafts', {accountId})]);
-    if (accountId === activeMailAccount()?.id) {
-      sentMessages = sentList;
-      globalThis.mailaiCases?.updateBadge(accountId);
-      savedDrafts = draftList;
-      updateSidebar();
-      if (specialMailbox === 'sent' || specialMailbox === 'drafts') {
-        if (window.mailaiMailboxStore?.supports()) await loadData({silent:true, requireFresh:true});
-        else renderSpecialMailbox({silent:true});
-      }
+    showQueuedMail(result, accountId);
+    if (accountId === activeMailAccount()?.id) globalThis.mailaiCases?.updateBadge(accountId);
+    void refreshSentMailboxView(accountId);
+  } catch (e) {
+    if (!sent) toast(mailaiSystemMessage(e.message), 'error');
+  } finally {
+    session.busy = false;
+    editor.inert = false;
+    editor.removeAttribute('aria-busy');
+    if (session === draftSession) {
+      setLoading(btn, false);
+      if (!sent && editor.contains(focus)) focus.focus({preventScroll:true});
     }
-    if (typeof showQueuedMail === 'function') showQueuedMail(result, accountId);
-    sent = true;
-  } catch (e) { toast(mailaiSystemMessage(e.message), 'error'); }
-  finally { session.busy = false; if (session === draftSession) setLoading(btn, false); }
+  }
   return sent;
 }
 
@@ -33264,17 +33054,7 @@ initialLoad.then(() => {
   clearTimeout(startupTimeout);
   hideAppPreloader();
 });
-setTimeout(() => {
-  // Check on every application start so Settings can show the installed
-  // version's release notes immediately after an upgrade.
-  checkForAppUpdate(false);
-}, 1800);
 setTimeout(showInterruptedAppUpdateOutcome, 1200);
-// Users who keep the app running for weeks would otherwise never hear about
-// new releases: re-check once a day. The backend's 30-minute cache keeps
-// this from ever hitting GitHub more than once per check, and a silent
-// (non-manual) check only surfaces a dialog when an update is available.
-setInterval(() => checkForAppUpdate(false), 24 * 60 * 60 * 1000);
 (async () => {
   try {
     const st = await api('/api/fetch_status');
@@ -33348,6 +33128,33 @@ document.addEventListener('keydown', event => {
 }, true);
 
 ;
+/* ---- energy-updates.js ---- */
+/* Share the foreground timer with mail refresh. Focus, wake and reconnect
+ * only deliver overdue work, never one request per event or missed hour. */
+const APP_UPDATE_INTERVAL = 60 * 60 * 1000;
+(() => {
+  const energy = window.mailaiEnergy;
+  const online = () => navigator.onLine !== false;
+  let retrying = false;
+  energy.register('app-update', async () => {
+    const result = await checkForAppUpdate(false);
+    // Only a failed lookup returns null. A busy or superseded check is skipped.
+    retrying = result === null && !retrying;
+    if (retrying) energy.reschedule('app-update', 15 * 60 * 1000);
+  }, APP_UPDATE_INTERVAL, () => online() && !appUpdateLastCheck?.development);
+  energy.reschedule('app-update', 1800);
+  window.addEventListener('online', energy.refresh);
+  window.addEventListener('pageshow', energy.refresh);
+
+  // A locally verified package can be ready even when we launch offline.
+  if (!online()) {
+    void refreshAppUpdateTask().then(state => {
+      if (state.running) return monitorAppUpdateInstall();
+    }).catch(() => {});
+  }
+})();
+
+;
 /* ---- compose-draft.js ---- */
 /* Preserve the task binding in the same snapshot as the editable draft. */
 function draftPayload() {
@@ -33360,7 +33167,7 @@ function draftPayload() {
     bcc_addr: normalizeRecipientText(document.getElementById('compose-bcc').value),
     subject: document.getElementById('compose-subject').value.trim(),
     body_html: composeBodyHtml(),
-    attachments: composeAttachments,
+    attachments: [...composeAttachments],
     mode: composeContext.mode,
     reply_to_email_id: composeContext.reply_to_email_id,
     in_reply_to: composeContext.in_reply_to,
@@ -33405,8 +33212,26 @@ function draftFingerprint(payload) {
   const {id, ...content} = payload;
   // Attachment data is immutable after insertion; don't serialize up to 25 MB
   // of base64 on every keystroke just to detect an editor change.
-  content.attachments = (payload.attachments || []).map(item => [item.sha256 || '', item.filename, item.size, item.content_type, item.data_base64?.length]);
+  content.attachments = (payload.attachments || []).map(draftFileFingerprint);
   return JSON.stringify(content);
+}
+
+const draftFileIds = new WeakMap();
+let draftFileSequence = 0;
+function draftFileFingerprint(item) {
+  // Even legacy attachments without digests are immutable in the editor.
+  // Replacing one with a same-name, same-size file must invalidate preflight.
+  if (!Object.isFrozen(item)) return [item.filename, item.size, item.content_type, item.sha256, item.data_base64];
+  if (!draftFileIds.has(item)) draftFileIds.set(item, ++draftFileSequence);
+  return draftFileIds.get(item);
+}
+
+function rememberDraftFiles(session, files, refs) {
+  session.fileRefs = new WeakMap();
+  if (!session.id || !session.revision || !Array.isArray(refs) || refs.length !== files.length) return;
+  files.forEach((file, index) => {
+    if (refs[index] && Object.isFrozen(file)) session.fileRefs.set(file, refs[index]);
+  });
 }
 
 function draftEditingFingerprint() {
@@ -33467,7 +33292,9 @@ async function saveCurrentDraft({force = false} = {}) {
     setDraftStatus(session, session.id ? 'saved' : 'idle');
     return;
   }
-  const payload = JSON.parse(JSON.stringify(currentPayload));
+  const {attachments = [], ...fields} = currentPayload;
+  const payload = JSON.parse(JSON.stringify(fields));
+  payload.attachments = attachments.map(item => Object.isFrozen(item) ? item : Object.freeze({...item}));
   session.queued = (session.queued || 0) + 1;
   session.latestQueuedFingerprint = fingerprint;
   session.pending = session.pending.catch(() => {}).then(async () => {
@@ -33479,15 +33306,23 @@ async function saveCurrentDraft({force = false} = {}) {
     session.saving = true;
     try {
       const isNew = !session.id;
-      const result = await api('/api/drafts', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      // Resolve after the previous save, so an edit queued during the first
+      // upload can already reuse its files. A new account has a fresh session.
+      const files = payload.attachments.map(item => {
+        const ref = session.fileRefs?.get(item);
+        return ref ? {draft_file_ref:ref} : item;
+      });
+      const result = await api('/api/drafts', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...payload, attachments:files})});
       session.id = result.id;
       session.revision = result.revision || session.revision;
+      rememberDraftFiles(session, payload.attachments, result.attachment_refs);
       session.savedFingerprint = fingerprint;
       if (session !== draftSession || session.canceled) return;
       currentDraftId = result.id;
       ++draftListRevision;
       if (activeMailAccount()?.id === accountId) {
-        const row = {...payload, id:result.id, revision:session.revision, updated_at:new Date().toISOString()};
+        const metadata = payload.attachments.map(({data_base64, ...item}) => item);
+        const row = {...payload, attachments:metadata, id:result.id, revision:session.revision, updated_at:new Date().toISOString()};
         const index = savedDrafts.findIndex(item => item.id === result.id);
         if (index === -1) savedDrafts = [row, ...savedDrafts];
         else savedDrafts = savedDrafts.map(item => item.id === result.id ? {...item, ...row} : item);
@@ -36070,6 +35905,12 @@ function saveContactExport(accountId,kind,active,notify) {
   const rowKey = row => `${row._account_id || ''}:${row.id}`;
   const rowsOf = entry => [...entry.pages].sort((a,b)=>a[0]-b[0]).flatMap(([,page])=>page.items);
   const live = (key,nav) => supports() && keyOf(query())===key && mailboxNavigationRevision===nav;
+  // Optimistic read/star changes can mutate display rows. Keep the server's
+  // original page separate so a delta never inherits a local optimistic edit.
+  const snapshots=new WeakMap();
+  function rememberPage(page,token){
+    if(token)snapshots.set(page,{token,json:JSON.stringify(page.items)});
+  }
   function derive(q,key){
     if(q.assistant_query || q.special || q.conversations || !['','all'].includes(q.workflow))return null;
     const source=[...entries.values()].reverse().find(entry=>{
@@ -36187,9 +36028,10 @@ function saveContactExport(accountId,kind,active,notify) {
   }
   async function fetchPage(entry,index,cursor,nav){
     const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
-    const result=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor || ''),
+    const result=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor || '')+'&window_pages=1',
       {accountId:account});
     if(!live(entry.key,nav))return;
+    rememberPage(result,result.snapshots?.[0]);
     window.mailaiPreserveLocalReadState?.(result.items,account,readSeq);
     // Reuse unchanged objects so local read/star state and selection stay stable.
     const known=new Map(rowsOf(entry).map(row=>[rowKey(row),row]));
@@ -36241,8 +36083,9 @@ function saveContactExport(accountId,kind,active,notify) {
         entry.controller=controller;activeRequest=entry;
         entry.pending=(async()=>{
           const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
-          const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q)),{accountId:account,signal:controller.signal});
+          const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q))+'&window_pages=1',{accountId:account,signal:controller.signal});
           if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
+          rememberPage(response,response.snapshots?.[0]);
           window.mailaiPreserveLocalReadState?.(response.items,account,readSeq);
           entry.anchor=0;
           entry.pages=new Map([[0,response]]);entry.cursors=new Map([[0,''],[1,response.next]]);
@@ -36306,33 +36149,51 @@ function saveContactExport(accountId,kind,active,notify) {
     const delta=retained.getBoundingClientRect().top-list.getBoundingClientRect().top-top;
     if(delta)list.scrollTop+=delta/(parseFloat(getComputedStyle(document.body).zoom)||1);
   }
+  function nextListFrame(){
+    // Leave a frame boundary between decoding a large window and laying out
+    // its rows. A minimized webview may stop delivering frames mid-refresh.
+    return new Promise(resolve=>{
+      const frame=requestAnimationFrame(()=>{clearTimeout(timer);resolve();});
+      const timer=setTimeout(()=>{cancelAnimationFrame(frame);resolve();},50);
+    });
+  }
   async function refreshWindow(entry,key,nav,fromPaging=false){
     if(entry.paging && !fromPaging){entry.refreshAfterPage=nav;return;}
     if(entry.refreshing)return entry.refreshing;
     entry.refreshing=(async()=>{
       const indices=[...entry.pages.keys()].sort((a,b)=>a-b);
       const first=indices[0];
-      async function readWindow(){
-        const pages=new Map(),cursors=new Map(entry.cursors);
-        let cursor=entry.cursors.get(first) || '',data;
-        const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
-        for(let offset=0;offset<indices.length;offset++){
-          data=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor)+'&refresh='+(offset===0)+(!cursor && entry.anchor?'&around_id='+entry.anchor:''),{accountId:account});
-          window.mailaiPreserveLocalReadState?.(data.items,account,readSeq);
-          pages.set(first+offset,data);cursors.set(first+offset,cursor);cursors.set(first+offset+1,data.next);
-          cursor=data.next;if(!cursor)break;
-        }
-        return {pages,cursors,data};
-      }
-      const {pages,cursors,data}=await readWindow().catch(error=>{
-        // A mailbox write between pages invalidates the cursor and the partial window.
-        if(error.status===409 && live(key,nav))return readWindow();
+      const pages=new Map(),cursors=new Map(entry.cursors);
+      const cursor=entry.cursors.get(first) || '',readSeq=window.mailaiReadMutationSeq?.() || 0;
+      const account=requestAccount(entry),priorPages=entry.pages,base=indices.map(i=>snapshots.get(priorPages.get(i)));
+      const url='/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+
+        '&cursor='+encodeURIComponent(cursor)+'&refresh=true&window_pages='+indices.length+
+        (!cursor && entry.anchor?'&around_id='+entry.anchor:'');
+      const response=await api(url+'&bases='+base.map(b=>b?.token || '').join(','),{accountId:account}).catch(error=>{
+        // A temporary mailbox lease conflict can still race a window read.
+        // Retry once without references. Never publish a partial window.
+        if(error.status===409 && live(key,nav) && current===entry)return api(url,{accountId:account});
         throw error;
       });
-      if(!live(key,nav))return;
+      if(!live(key,nav) || current!==entry)return;
+      const {items,boundaries,snapshots:tokens,...metadata}=response;
+      const originals=base.map(b=>b && JSON.parse(b.json));
+      const rows=items.map(row=>Number.isInteger(row)?originals[Math.floor(row/200)][row%200]:row);
+      let data;
+      const cursorsAfter=boundaries || [response.next];
+      for(const [offset,boundary] of cursorsAfter.entries()){
+        const next=offset===cursorsAfter.length-1?response.next:boundary;
+        const index=first+offset;
+        data={...metadata,next,items:rows.slice(offset*200,(offset+1)*200)};
+        rememberPage(data,tokens?.[offset]);
+        pages.set(index,data);cursors.set(index+1,next);
+      }
+      if(pages.size>1 && !document.hidden && typeof requestAnimationFrame==='function')await nextListFrame();
+      if(!live(key,nav) || current!==entry || entry.pages!==priorPages)return;
+      for(const page of pages.values())window.mailaiPreserveLocalReadState?.(page.items,account,readSeq);
       const list=document.getElementById('email-list');
       const anchor=list.scrollTop>0 || first>0 || entry.anchor ? captureListAnchor(list) : null;
-      entry.pages=pages;entry.cursors=cursors;entry.data=data;entry.invalid=false;entry.checked=Date.now();
+      entry.pages=pages;entry.cursors=cursors;entry.data=data;entry.invalid=false;entry.checked=Date.now();entry.error=false;
       paint(entry);
       restoreListAnchor(list,anchor);
     })().catch(error=>{if(live(key,nav)){report('page',error);toast(mailaiText('刷新失败，已保留当前邮件，请重试'),'warn');}}).finally(()=>{entry.refreshing=null;});
@@ -36470,6 +36331,311 @@ async function refreshMailboxAccountSummaries() {
   if (JSON.stringify(accounts) !== JSON.stringify(config.accounts)) {
     config.accounts = accounts;
     renderSidebarAccounts();
+  }
+}
+
+;
+/* ---- special-mail-reading.js ---- */
+// Reading and actions for the local and server drafts, outbox and sent folders.
+async function cancelSentOutboxItem(token, button = null) {
+  if (!token) return;
+  if (button) {
+    if (button.disabled) return;
+    button.disabled = true;
+  }
+  const accountId = activeMailAccount()?.id;
+  try {
+    await api(`/api/mail/outbox/${encodeURIComponent(token)}/cancel`, {method:'POST', accountId});
+    window.mailaiTaskActivity?.refresh();
+    if (typeof refreshSentMailboxView === 'function') {
+      await refreshSentMailboxView(accountId, {token, nextStatus:'canceled'});
+    } else {
+      [sentMessages, savedDrafts] = await Promise.all([api('/api/mail/sent', {accountId}), api('/api/drafts', {accountId})]);
+      updateSidebar();
+      if (specialMailbox === 'sent' || specialMailbox === 'drafts') renderSpecialMailbox({silent:true});
+    }
+    toast(mailaiText('已撤销发送，内容保留在草稿箱'), 'success');
+  } catch (error) {
+    if (typeof refreshSentMailboxView === 'function') void refreshSentMailboxView(accountId, {token});
+    toast(mailaiSystemMessage(error.message), 'error');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function selectSpecialMessage(id, suppliedRow = null) {
+  const kind = specialMailbox;
+  let row = suppliedRow || (currentFilter.search && searchResults?.find(x => String(x.id) === String(id))) || (kind === 'drafts' ? savedDrafts.find(x => String(x.id) === String(id)) : sentMessages.find(x => String(x.id) === String(id)));
+  if (!row) return;
+  const revision = ++readingLoadRevision;
+  readingLoadController?.abort();
+  readingLoadController = null;
+  if ((!row._remote || row._search_summary) && !suppliedRow) {
+    const requestAccount = activeMailAccount()?.id, navigation = mailboxNavigationRevision;
+    const controller = new AbortController();
+    readingLoadController = controller;
+    const current = () => revision === readingLoadRevision && kind === specialMailbox &&
+      requestAccount === activeMailAccount()?.id && navigation === mailboxNavigationRevision;
+    try {
+      const detailPath = row._outbox
+        ? `/api/mail/outbox/${encodeURIComponent(row.outbox_token)}`
+        : row._remote ? `/api/emails/${row.remote_email_id}`
+        : kind === 'drafts' ? `/api/drafts/${id}` : `/api/mail/sent/${id}`;
+      const full = await api(detailPath, {accountId:requestAccount, signal:controller.signal});
+      if (!current()) return;
+      if (row._outbox && full.status === 'sent' && full.sent_record_id) {
+        if (typeof refreshSentMailboxView === 'function') await refreshSentMailboxView(requestAccount);
+        if (current()) return selectSpecialMessage(full.sent_record_id);
+        return;
+      }
+      if (row._outbox && full.status === 'canceled') {
+        if (typeof refreshSentMailboxView === 'function') await refreshSentMailboxView(requestAccount, {token:row.outbox_token, nextStatus:'canceled'});
+        if (!current()) return;
+        toast(mailaiText('已撤销发送，内容保留在草稿箱'), 'success');
+        return;
+      }
+      row = {...row,...full,id,remote_email_id:row.remote_email_id,_remote:row._remote,_outbox:row._outbox,outbox_token:row.outbox_token};
+    } catch (error) {
+      if (!current() || controller.signal.aborted) return;
+      toast(mailaiText('加载邮件详情失败：') + mailaiSystemMessage(error.message), 'error');
+      return;
+    } finally {
+      if (readingLoadController === controller) readingLoadController = null;
+    }
+  }
+  readingTransition?.cancel();
+  selectedEmailId = id;
+  selectedEmailAccountId = '';
+  selectedEmailDetail = null;
+  syncSelectedEmailVisual(id);
+  const readingPane = document.querySelector('.reading-pane');
+  showReadingPane(readingPane);
+  readingPane.scrollTop = 0;
+  document.getElementById('reading-empty').classList.add('hidden');
+  const pane = document.getElementById('reading-content');
+  pane.classList.remove('hidden');
+  const displayRecipientField = value => {
+    const addresses = recipientEmails(value);
+    if (!addresses.length) return value || '';
+    return addresses.map(address => {
+      const name = row.recipient_names?.[address.toLowerCase()];
+      return name ? `${name} <${address}>` : address;
+    }).join(', ');
+  };
+  const recipientMeta = [
+    [kind === 'drafts' ? 'compose.to' : 'ui.f482cb6fc793', row.to_addr],
+    ['compose.cc', row.cc_addr],
+    ['compose.bcc', row.bcc_addr],
+  ].filter(([, address], index) => index === 0 || address).map(([key, address]) => {
+    const label = mailaiT(key) || MAILAI_I18N_CHINESE[key] || MAILAI_UI_COPY[key][0];
+    const value = displayRecipientField(address);
+    const recipient = value ? esc(value) : `<span data-i18n="ui.1c64182187de">${esc(mailaiText('尚未填写'))}</span>`;
+    return `<div class="special-mail-meta-row"><dt data-i18n="${key}">${esc(label)}</dt><dd>${recipient}</dd></div>`;
+  }).join('');
+  const failed = kind === 'sent' && row.status === 'failed';
+  const isOutboxQueued = Boolean(kind === 'sent' && row._outbox && row.status === 'queued');
+  const canOutput = kind === 'sent' && !row._outbox;
+  const canEditSent = canOutput && (row._remote || ['sent', 'accepted'].includes(row.status));
+  const canDeleteSent = canEditSent || (canOutput && failed);
+  const originLabel = () => row._remote ? (kind === 'drafts' ? mailaiText('服务器草稿') : mailaiText('服务器已发送邮件'))
+    : (kind === 'drafts' ? mailaiText('本地草稿')
+      : isOutboxQueued ? (row.scheduled ? `${mailaiText('定时发送')}${row.due_at ? ' · ' + fmtDate(row.due_at) : ''}` : mailaiText('等待发送'))
+      : failed ? mailaiText('发送失败')
+      : row.status === 'unknown' ? mailaiText('发送结果待确认，请在任务与发件箱中核对')
+      : row.status === 'sending' ? mailaiText('正在发送')
+      : mailaiText('已发送邮件'));
+  const specialAttachments = (row.attachments || []).length ? `<div class="special-mail-attachments">
+    <b><span data-i18n="ui.c7225dbf105e">附件</span><span class="special-mail-attachment-count">${row.attachments.length}</span></b><div class="special-mail-attachment-list">${row.attachments.map((item, index) => {
+      const name = item.filename || item.name || mailaiText('未命名附件');
+      if (row._outbox) {
+        return `<span class="attachment-row"><span class="special-mail-attachment-item">${attachmentFileIcon({...item, name})}<span class="special-mail-file-copy"><span class="special-mail-attachment-name">${esc(name)}</span><small>${formatFileSize(item.size || 0)}</small></span></span></span>`;
+      }
+      const url = mailboxResourceUrl(row._remote ? `/api/emails/${row.remote_email_id}/attachments/${index}` : kind === 'sent' ? `/api/mail/sent/${row.id}/attachments/${index}` : `/api/drafts/${row.id}/attachments/${index}`);
+      return `<span class="attachment-row"><a class="special-mail-attachment-item" href="${url}" download="${esc(name)}" title="${esc(mailaiText('用默认应用打开'))}">${attachmentFileIcon({...item, name})}<span class="special-mail-file-copy"><span class="special-mail-attachment-name">${esc(name)}</span><small>${formatFileSize(item.size || 0)}</small></span></a>${attachmentPreviewAction(url, name)}${attachmentDownloadAction(url, name)}</span>`;
+    }).join('')}</div>
+    </div>` : '';
+  const specialActionButtons = kind === 'drafts'
+    ? "<button class=\"action-btn action-primary compact\" id=\"btn-edit-special\"><svg viewBox=\"0 0 20 20\"><path d=\"m4 14.5-.5 2 2-.5L15 6.5 13.5 5 4 14.5ZM12 6.5l1.5 1.5\"/></svg><span data-i18n=\"ui.fd4b9e3b6c68\">继续编辑</span></button><button class=\"action-btn compact\" id=\"btn-delete-special\"><svg viewBox=\"0 0 20 20\"><path d=\"M4 6h12M8 6V4h4v2m-6 0 1 10h6l1-10M9 9v4m2-4v4\"/></svg><span data-i18n=\"ui.855f17276246\">舍弃草稿</span></button>"
+    : isOutboxQueued
+      ? `<button type="button" class="action-btn action-primary compact" id="btn-cancel-outbox-special"><span data-i18n="ui.dd8e7a3dcc88">${esc(mailaiText('撤销发送'))}</span></button>${row.draft_id ? `<button type="button" class="action-btn compact" id="btn-edit-outbox-special"><span data-i18n="ui.51726c4a26ab">${esc(mailaiText('编辑邮件'))}</span></button>` : ''}`
+      : failed ? "<button class=\"action-btn action-primary compact\" id=\"btn-edit-special\"><svg viewBox=\"0 0 20 20\"><path d=\"m4 14.5-.5 2 2-.5L15 6.5 13.5 5 4 14.5Z\"/></svg><span data-i18n=\"ui.1532ca4d4634\">重新编辑</span></button>"
+      : canEditSent ? `<button type="button" class="action-btn action-primary compact" id="btn-edit-special"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 14.5-.5 2 2-.5L15 6.5 13.5 5 4 14.5ZM12 6.5l1.5 1.5"/></svg><span data-i18n="ui.6b10f1cab097">再次编辑</span></button>`
+      : '';
+  const moreActions = canOutput ? renderReadingMoreActions(`<div class="reading-secondary-actions">${renderMailOutputButtons({
+    id:row._remote ? row.remote_email_id : row.id,
+    source:row._remote ? 'email' : 'sent', accountId:activeMailAccount()?.id,
+  })}</div>${canDeleteSent ? `<div class="reading-secondary-actions"><button type="button" class="special-delete" aria-label="删除邮件" title="删除邮件" data-i18n-aria="ui.2f9d72d5133f" data-i18n-title="ui.2f9d72d5133f">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l1 15h10l1-15M10 10v7M14 10v7"/><path class="hover-icon-part" d="M4 6h16M9 6V3h6v3"/></svg>
+    <span data-i18n="ui.2f9d72d5133f">删除邮件</span></button></div>` : ''}`) : '';
+  const actionBar = `<div class="special-mail-actions">${specialActionButtons}${moreActions}${canOutput ? '<div class="special-mail-direct-actions"></div>' : ''}</div>`;
+  const date = row.sent_at || row.updated_at || row.created_at;
+  const subject = `<h1>${esc(String(row.subject ?? '').trim() || mailaiText('（无主题）'))}</h1>`;
+  const meta = `<dl class="special-mail-meta">${recipientMeta}<div class="special-mail-meta-row"><dt data-i18n="read.timeShort">时间</dt><dd class="special-mail-date">${esc(fmtDate(date))}</dd></div></dl>`;
+  pane.innerHTML = `<div class="special-mail-detail" data-mailbox="${kind}" data-receipt-id="${esc(String(id))}" data-assistant-email-id="${Number(row.assistant_email_id) || ''}">
+    <header class="special-mail-header">
+      <div class="special-mail-toolbar">
+        <span class="eyebrow">${esc(originLabel())}</span>
+        ${kind === 'drafts' ? actionBar : ''}
+      </div>
+      <div class="special-mail-summary">${subject}<div class="special-mail-letterhead" aria-hidden="true"><i class="letterhead-art"></i></div>${meta}</div>
+      ${kind === 'sent' ? actionBar : ''}
+    </header>
+    ${failed ? `<div class="special-mail-error"><b><span data-i18n="ui.48ef62f16b21">失败原因：</span></b>${esc(mailaiSystemMessage(row.error) || mailaiText('未知错误'))}</div>` : ''}
+    ${!failed && row.error ? `<div class="special-mail-error" role="status"><b data-i18n="send.warning">${esc(mailaiText('发送提示'))}：</b>${esc(mailaiSystemMessage(row.error))}</div>` : ''}
+    ${specialAttachments}
+    <article class="special-mail-body" id="special-mail-body"></article>
+  </div>`;
+  mailaiBindUI(pane.querySelector('.special-mail-toolbar .eyebrow'), 'textContent', originLabel);
+  mailaiBindUI(pane.querySelector('.special-mail-date'), 'textContent', () => fmtDate(date));
+  const bodyHost = document.getElementById('special-mail-body');
+  if (row.body_html) {
+    const frame = document.createElement('iframe');
+    frame.className = 'rich-email-frame';
+    frame.setAttribute('sandbox', 'allow-same-origin allow-top-navigation-to-custom-protocols');
+    mailaiBindUI(frame, "@title", () => (originLabel() + mailaiText('正文')));
+    frame.setAttribute('scrolling', 'no');
+    autoSizeRichEmailFrame(frame);
+    frame.srcdoc = richEmailDocument(row.body_html, true);
+    bodyHost.replaceChildren(frame);
+  } else {
+    mailaiBindUI(bodyHost, "textContent", () => (row.body_text || mailaiText('暂无正文')));
+  }
+  const more = pane.querySelector('.reading-more-actions');
+  if (more) more.ontoggle = () => { if (more.open) requestAnimationFrame(() => positionReadingMorePanel(more)); };
+  document.getElementById('btn-cancel-outbox-special')?.addEventListener('click', event => {
+    void cancelSentOutboxItem(row.outbox_token, event.currentTarget);
+  });
+  document.getElementById('btn-edit-outbox-special')?.addEventListener('click', async event => {
+    const btn = event.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const accountId = activeMailAccount()?.id;
+    try {
+      const res = await api(`/api/mail/outbox/${encodeURIComponent(row.outbox_token)}/edit`, {method:'POST', accountId});
+      window.mailaiTaskActivity?.refresh();
+      if (typeof refreshSentMailboxView === 'function') await refreshSentMailboxView(accountId, {token:row.outbox_token, nextStatus:'canceled'});
+      const draft = await api('/api/drafts/' + res.draft_id, {accountId});
+      openCompose({...draft, account_id:accountId, id:draft.id});
+      toast(mailaiText('已撤销发送，内容保留在草稿箱'), 'success');
+    } catch (error) {
+      if (typeof refreshSentMailboxView === 'function') void refreshSentMailboxView(accountId, {token:row.outbox_token});
+      toast(mailaiSystemMessage(error.message), 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  document.getElementById('btn-edit-special')?.addEventListener('click', async () => {
+    if (kind === 'sent') {
+      const accountId = activeMailAccount()?.id, revision = readingLoadRevision;
+      const editButton = document.getElementById('btn-edit-special');
+      if (editButton.disabled) return;
+      editButton.disabled = true;
+      try {
+        const attachments = [];
+        for (const [index, item] of (row.attachments || []).entries()) {
+          if (!row._remote) {
+            if (typeof item.data_base64 !== 'string') throw new Error(mailaiText('附件内容缺失，请下载核对后重新添加'));
+            attachments.push({...item});
+          } else {
+            const response = await fetch(mailboxResourceUrl(`/api/emails/${row.remote_email_id}/attachments/${index}`, accountId));
+            if (!response.ok) throw new Error(mailaiText('原附件读取失败，请重试'));
+            const file = await response.blob();
+            attachments.push({filename:item.name || item.filename, size:file.size, content_type:file.type, data_base64:await readFileAsBase64(file)});
+          }
+        }
+        if (accountId !== activeMailAccount()?.id || revision !== readingLoadRevision) return;
+        openCompose({...row, account_id:accountId, id:null, source_draft_email_id:null, attachments, mode:'compose'});
+        toast(mailaiText('已打开新邮件，请修改并核对收件人后发送'), 'success');
+      } catch (error) { toast(mailaiSystemMessage(error.message), 'error'); }
+      finally { editButton.disabled = false; }
+      return;
+    }
+    if (row._remote && (row.attachments || []).length) toast(mailaiText('服务器草稿的原附件不会自动带入，请重新添加后再发送'), 'warn');
+    openCompose({...row, attachments:row._remote ? [] : row.attachments,
+      source_draft_email_id:kind === 'drafts' && row._remote ? row.remote_email_id : row.source_draft_email_id,
+      id:kind === 'drafts' && !row._remote ? row.id : null});
+  });
+  document.getElementById('btn-delete-special')?.addEventListener('click', async () => {
+    if (!(await mailaiAsk({get title() { return mailaiText('舍弃草稿'); }, message:row._remote ? mailaiText('这封服务器草稿将移入垃圾箱。') : mailaiText('这封本地草稿将删除，无法撤销。'), get confirmText() { return mailaiText('舍弃草稿'); }, danger:true}))) return;
+    try {
+      await api('/api/drafts/' + row.id, {method:'DELETE'});
+      savedDrafts = await api('/api/drafts');
+      resetReadingPane();
+      renderSpecialMailbox(); updateSidebar();
+      toast(row._remote ? mailaiText('服务器草稿已移入垃圾箱') : mailaiText('草稿已舍弃'), 'success');
+    } catch (err) { toast(mailaiText('舍弃草稿失败：') + mailaiSystemMessage(err.message), 'error'); }
+  });
+  if (canEditSent && !row._remote && row.message_id) {
+    const accountId = activeMailAccount()?.id;
+    const nudgeBtn = document.createElement('button');
+    nudgeBtn.type = 'button'; nudgeBtn.className = 'action-btn compact'; nudgeBtn.id = 'btn-sent-ai-followup';
+    nudgeBtn.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8l-4 2.5V15a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M7 8h6m-6 3h4"/></svg><span></span>`;
+    mailaiBindUI(nudgeBtn.querySelector('span'), 'textContent', () => mailaiText('AI 催办'));
+    nudgeBtn.onclick = async () => {
+      if (nudgeBtn.disabled) return;
+      nudgeBtn.disabled = true;
+      try { await window.mailaiDraftFollowup?.(row.id, accountId); }
+      catch (err) { toast(mailaiSystemMessage(err.message), 'error'); }
+      finally { nudgeBtn.disabled = false; }
+    };
+    const scheduleBtn = document.createElement('button');
+    scheduleBtn.type = 'button'; scheduleBtn.className = 'action-btn compact'; scheduleBtn.id = 'btn-sent-schedule-followup';
+    scheduleBtn.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path class="hover-icon-part" d="M10 6v4l2.5 1.5"/></svg><span></span>`;
+    const scheduleLabel = scheduleBtn.querySelector('span');
+    mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('安排跟进'));
+    const receipt = document.createElement('div');
+    receipt.className = 'sent-followup-receipt';
+    receipt.hidden = true;
+    receipt.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="m7 10 2 2 4-4"/></svg><span role="status"></span><button type="button" data-i18n="followup.manageInTodo">${esc(mailaiText('在待办中心管理'))}</button>`;
+    const shortcut = receipt.querySelector('button');
+    shortcut.onclick = () => openTodoCenter({view:'followups'});
+    let scheduleError;
+    scheduleBtn.onclick = async () => {
+      if (scheduleBtn.disabled) return;
+      scheduleError?.parentElement?.classList.add('hidden');
+      scheduleBtn.disabled = true;
+      scheduleBtn.setAttribute('aria-busy', 'true');
+      mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('正在安排跟进…'));
+      try {
+        const {at} = await api('/api/productivity/followups/' + row.id, {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({days:3})});
+        window.mailaiTasksChanged?.(accountId);
+        if (receipt.isConnected && accountId === activeMailAccount()?.id) {
+          receipt.hidden = false;
+          mailaiBindUI(receipt.querySelector('[role="status"]'), 'textContent', () => mailaiTemplate`已加入待办 · ${fmtDate(at)} 提醒`);
+          window.mailaiDeliverFollowup?.(scheduleBtn, shortcut).catch(error => console.debug('Follow-up delivery animation:', error));
+        } else toast(mailaiText('已加入发信跟进（待办中心可查看）'), 'success');
+      } catch (err) {
+        toast(mailaiSystemMessage(err.message), 'error');
+        scheduleError = document.querySelector('#toast .toast-message');
+      }
+      finally {
+        scheduleBtn.disabled = false;
+        scheduleBtn.removeAttribute('aria-busy');
+        mailaiBindUI(scheduleLabel, 'textContent', () => mailaiText('安排跟进'));
+      }
+    };
+    more.before(nudgeBtn, scheduleBtn);
+    more.closest('.special-mail-actions').after(receipt);
+  }
+  const button = more?.querySelector('.special-delete');
+  if (button) {
+    const accountId = activeMailAccount()?.id;
+    button.onclick = async () => {
+      if (button.disabled || bulkOperationActive) return;
+      if (more.contains(button)) {
+        more.open = false;
+        more.querySelector('summary').focus({preventScroll:true});
+      }
+      button.disabled = true;
+      try {
+        const result = await api('/api/mail/sent/' + row.id, {accountId, method:'DELETE'});
+        if (result.failed?.length) throw new Error(result.failed[0].error || mailaiText('删除失败'));
+        if (removeTrashedSentRows([row.id], accountId)) void loadData({silent:true, requireFresh:true});
+        toast(result.local_removed ? localSentRemovalMessage(result.local_removed) :
+          mailaiText('已发送邮件已移入已删除，稍后同步服务器'), 'success');
+      } catch (error) { toast(mailaiSystemMessage(error.message), 'error'); }
+      finally { button.disabled = false; }
+    };
   }
 }
 
@@ -37131,6 +37297,7 @@ function scheduleTaskNotice(host) {
   host._dismissTimer=setTimeout(()=>hideTaskNotice(host),host._remaining);
 }
 function hideTaskNotice(host) {
+  clearTimeout(host._deadlineTimer);
   clearTimeout(host._dismissTimer);
   clearTimeout(host._hideTimer);
   host._noticeToken=null;
@@ -37143,6 +37310,7 @@ function hideTaskNotice(host) {
 
 function taskNotice(message, actionText = '', action = null, dismissAfter = 0) {
   const host = document.getElementById('workspace-notice');
+  clearTimeout(host._deadlineTimer);
   const hadFocus=host.contains(document.activeElement);
   clearTimeout(host._dismissTimer);
   clearTimeout(host._hideTimer);
@@ -37301,20 +37469,23 @@ function removeTrashedSentRows(ids, accountId) {
   return true;
 }
 
+let sentRefreshRevision = 0;
 async function refreshSentMailboxView(accountId, {token = '', nextStatus = '', sentRecordId = null} = {}) {
   try {
     window.mailaiMailboxStore?.invalidate(accountId);
     if (accountId && accountId !== activeMailAccount()?.id) return;
+    const revision = ++sentRefreshRevision, draftRevision = ++draftListRevision;
     if ((specialMailbox === 'sent' || specialMailbox === 'drafts') && window.mailaiMailboxStore?.supports()) {
       await loadData({silent:true, requireFresh:true});
     } else {
       const [sentList, draftList] = await Promise.all([api('/api/mail/sent', {accountId}), api('/api/drafts', {accountId})]);
-      if (accountId && accountId !== activeMailAccount()?.id) return;
+      if (revision !== sentRefreshRevision || accountId && accountId !== activeMailAccount()?.id) return;
       sentMessages = sentList;
-      savedDrafts = draftList;
+      if (draftRevision === draftListRevision) savedDrafts = draftList;
       updateSidebar();
       if (specialMailbox === 'sent' || specialMailbox === 'drafts') renderSpecialMailbox({silent:true});
     }
+    if (revision !== sentRefreshRevision || accountId && accountId !== activeMailAccount()?.id) return;
     if (token && specialMailbox === 'sent' && String(selectedEmailId) === 'outbox:' + token) {
       if (nextStatus === 'sent' && sentRecordId) void selectSpecialMessage(sentRecordId);
       else if (nextStatus === 'sending') void selectSpecialMessage('outbox:' + token);
@@ -37324,11 +37495,13 @@ async function refreshSentMailboxView(accountId, {token = '', nextStatus = '', s
 }
 
 async function refreshAfterQueuedSend(token, accountId) {
-  let lastStatus = 'queued';
+  let lastStatus = 'queued', failures = 0;
   for (let attempt = 0; attempt < 120; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, attempt < 30 ? 1000 : 2500));
+    const delay = failures ? 1000 * 2 ** failures : attempt < 30 ? 1000 : 2500;
+    await new Promise(resolve => setTimeout(resolve, delay));
     try {
-      const rows = await api('/api/mail/outbox', {accountId});
+      const rows = await api('/api/mail/outbox', {accountId, quietConnection:true});
+      failures = 0;
       const row = rows.find(item => item.token === token);
       if (!row) continue;
       if (row.status !== lastStatus) {
@@ -37341,7 +37514,10 @@ async function refreshAfterQueuedSend(token, accountId) {
       window.mailaiTaskActivity?.refresh();
       if (accountId === activeMailAccount()?.id) void loadData({silent:true});
       return;
-    } catch (_) { return; }
+    } catch (_) {
+      // A transient read failure must not strand a queued mail on screen.
+      if (++failures >= 4 || accountId !== activeMailAccount()?.id) return;
+    }
   }
 }
 
@@ -37352,15 +37528,26 @@ function showQueuedMail(result, accountId) {
     taskNotice(label[result.status] || mailaiText('请查看发件箱状态'), mailaiText('查看发件箱'), openTaskCenter); return;
   }
   if (!result.scheduled) refreshAfterQueuedSend(result.token, accountId);
+  const deadline = Date.parse(result.due_at) || Date.now() + (result.delay ?? 10) * 1000;
+  const remaining = deadline - Date.now();
+  const showStatus = () => taskNotice(mailaiText('请查看发件箱状态'), mailaiText('查看发件箱'), openTaskCenter, 3500);
+  if (remaining <= 0) return showStatus();
   taskNotice(result.scheduled ? mailaiTemplate`邮件已安排 ${new Date(result.due_at).toLocaleString(currentI18nLanguage())} 发送；可在发件箱中编辑或调整时间` : mailaiText('邮件已加入发件箱，发送前可撤销'), mailaiText('撤销发送'), async () => {
     try {
+      if (Date.now() >= deadline) return showStatus();
       await api(`/api/mail/outbox/${result.token}/cancel`, {method:'POST', accountId});
       window.mailaiTaskActivity?.refresh();
       await refreshSentMailboxView(accountId, {token: result.token, nextStatus: 'canceled'});
       taskNotice(mailaiText('已撤销发送，内容保留在草稿箱'), '', null, 3500);
     }
     catch (error) { taskNotice(mailaiSystemMessage(error.message), mailaiText('查看发件箱'), openTaskCenter); }
-  }, 6500);
+  }, Math.min(6500, remaining));
+  // Hover and keyboard focus pause dismissal, never the server deadline.
+  const host = document.getElementById('workspace-notice');
+  const ticket = host._noticeToken;
+  if (remaining <= 2147483647) host._deadlineTimer = setTimeout(() => {
+    if (host._noticeToken === ticket && !host._noticeBusy) showStatus();
+  }, remaining);
 }
 
 async function openTaskCenter() {
@@ -54658,6 +54845,7 @@ window.mailaiDrafts=(()=>{
     dialog.setAttribute('aria-labelledby', 'pet-journal-title');
     dialog.innerHTML = `<header class="pet-journal-head"><div><h2 id="pet-journal-title"></h2><span class="pet-space-subtitle"></span></div><div class="pet-header-wallet pet-shop-wallet"></div><button type="button" class="modern-close" data-pet-close data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="pet-journal-body"></div><footer class="pet-journal-footer"><span data-pet-message role="status" aria-live="polite"></span><button type="button" class="pet-outfit-undo" data-pet-undo-outfit hidden></button><button type="button" data-pet-appearance-back hidden></button></footer>`;
     document.body.append(dialog);
+    updateLetterheadSky(true);
     // Defer replacing the shelf until the resize notification has settled.
     // Keep the selected item in view when a change of zoom alters the page size.
     let shelfFrame=0;
@@ -56402,22 +56590,27 @@ window.mailaiDrafts=(()=>{
   }
 
   let lastSkyMinute;
-  function updateLetterheadSky() {
+  function updateLetterheadSky(force = false) {
     const local = new Date();
     const instantMinute = Math.floor(local.getTime() / 60000);
-    if (instantMinute === lastSkyMinute) return;
+    if (instantMinute === lastSkyMinute && !force) return;
     lastSkyMinute = instantMinute;
     const minute = local.getHours() * 60 + local.getMinutes();
     const night = minute < 360 || minute >= 1080;
     const progress = Math.max(0, Math.min(1, (minute - 360) / 720));
     const height = Math.sin(progress * Math.PI);
     const daylight = Math.min(1, progress * 24, (1 - progress) * 24);
-    const root = document.documentElement;
-    root.dataset.letterheadSky = night ? 'moon' : 'sun';
-    root.style.setProperty('--letterhead-sun-x', `${(13 + progress * 80).toFixed(2)}%`);
-    root.style.setProperty('--letterhead-sun-y', `${(14 - height * 9.5).toFixed(2)}px`);
-    root.style.setProperty('--letterhead-sun-opacity', daylight.toFixed(3));
-    if (night) root.style.setProperty('--letterhead-moon-mask', letterheadMoonMask(local.getTime()));
+    // Root-level inherited variables force WebKit to restyle every mail row
+    // on a minute change. Only the reader and the decor preview use this sky.
+    const moon = night && letterheadMoonMask(local.getTime());
+    for (const host of [document.getElementById('reading-pane'), dialog]) {
+      if (!host) continue;
+      host.dataset.letterheadSky = night ? 'moon' : 'sun';
+      host.style.setProperty('--letterhead-sun-x', `${(13 + progress * 80).toFixed(2)}%`);
+      host.style.setProperty('--letterhead-sun-y', `${(14 - height * 9.5).toFixed(2)}px`);
+      host.style.setProperty('--letterhead-sun-opacity', daylight.toFixed(3));
+      if (night) host.style.setProperty('--letterhead-moon-mask', moon);
+    }
   }
 
   async function tick() {

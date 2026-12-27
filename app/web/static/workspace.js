@@ -122,6 +122,7 @@ function scheduleTaskNotice(host) {
   host._dismissTimer=setTimeout(()=>hideTaskNotice(host),host._remaining);
 }
 function hideTaskNotice(host) {
+  clearTimeout(host._deadlineTimer);
   clearTimeout(host._dismissTimer);
   clearTimeout(host._hideTimer);
   host._noticeToken=null;
@@ -134,6 +135,7 @@ function hideTaskNotice(host) {
 
 function taskNotice(message, actionText = '', action = null, dismissAfter = 0) {
   const host = document.getElementById('workspace-notice');
+  clearTimeout(host._deadlineTimer);
   const hadFocus=host.contains(document.activeElement);
   clearTimeout(host._dismissTimer);
   clearTimeout(host._hideTimer);
@@ -292,20 +294,23 @@ function removeTrashedSentRows(ids, accountId) {
   return true;
 }
 
+let sentRefreshRevision = 0;
 async function refreshSentMailboxView(accountId, {token = '', nextStatus = '', sentRecordId = null} = {}) {
   try {
     window.mailaiMailboxStore?.invalidate(accountId);
     if (accountId && accountId !== activeMailAccount()?.id) return;
+    const revision = ++sentRefreshRevision, draftRevision = ++draftListRevision;
     if ((specialMailbox === 'sent' || specialMailbox === 'drafts') && window.mailaiMailboxStore?.supports()) {
       await loadData({silent:true, requireFresh:true});
     } else {
       const [sentList, draftList] = await Promise.all([api('/api/mail/sent', {accountId}), api('/api/drafts', {accountId})]);
-      if (accountId && accountId !== activeMailAccount()?.id) return;
+      if (revision !== sentRefreshRevision || accountId && accountId !== activeMailAccount()?.id) return;
       sentMessages = sentList;
-      savedDrafts = draftList;
+      if (draftRevision === draftListRevision) savedDrafts = draftList;
       updateSidebar();
       if (specialMailbox === 'sent' || specialMailbox === 'drafts') renderSpecialMailbox({silent:true});
     }
+    if (revision !== sentRefreshRevision || accountId && accountId !== activeMailAccount()?.id) return;
     if (token && specialMailbox === 'sent' && String(selectedEmailId) === 'outbox:' + token) {
       if (nextStatus === 'sent' && sentRecordId) void selectSpecialMessage(sentRecordId);
       else if (nextStatus === 'sending') void selectSpecialMessage('outbox:' + token);
@@ -315,11 +320,13 @@ async function refreshSentMailboxView(accountId, {token = '', nextStatus = '', s
 }
 
 async function refreshAfterQueuedSend(token, accountId) {
-  let lastStatus = 'queued';
+  let lastStatus = 'queued', failures = 0;
   for (let attempt = 0; attempt < 120; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, attempt < 30 ? 1000 : 2500));
+    const delay = failures ? 1000 * 2 ** failures : attempt < 30 ? 1000 : 2500;
+    await new Promise(resolve => setTimeout(resolve, delay));
     try {
-      const rows = await api('/api/mail/outbox', {accountId});
+      const rows = await api('/api/mail/outbox', {accountId, quietConnection:true});
+      failures = 0;
       const row = rows.find(item => item.token === token);
       if (!row) continue;
       if (row.status !== lastStatus) {
@@ -332,7 +339,10 @@ async function refreshAfterQueuedSend(token, accountId) {
       window.mailaiTaskActivity?.refresh();
       if (accountId === activeMailAccount()?.id) void loadData({silent:true});
       return;
-    } catch (_) { return; }
+    } catch (_) {
+      // A transient read failure must not strand a queued mail on screen.
+      if (++failures >= 4 || accountId !== activeMailAccount()?.id) return;
+    }
   }
 }
 
@@ -343,15 +353,26 @@ function showQueuedMail(result, accountId) {
     taskNotice(label[result.status] || mailaiText('请查看发件箱状态'), mailaiText('查看发件箱'), openTaskCenter); return;
   }
   if (!result.scheduled) refreshAfterQueuedSend(result.token, accountId);
+  const deadline = Date.parse(result.due_at) || Date.now() + (result.delay ?? 10) * 1000;
+  const remaining = deadline - Date.now();
+  const showStatus = () => taskNotice(mailaiText('请查看发件箱状态'), mailaiText('查看发件箱'), openTaskCenter, 3500);
+  if (remaining <= 0) return showStatus();
   taskNotice(result.scheduled ? mailaiTemplate`邮件已安排 ${new Date(result.due_at).toLocaleString(currentI18nLanguage())} 发送；可在发件箱中编辑或调整时间` : mailaiText('邮件已加入发件箱，发送前可撤销'), mailaiText('撤销发送'), async () => {
     try {
+      if (Date.now() >= deadline) return showStatus();
       await api(`/api/mail/outbox/${result.token}/cancel`, {method:'POST', accountId});
       window.mailaiTaskActivity?.refresh();
       await refreshSentMailboxView(accountId, {token: result.token, nextStatus: 'canceled'});
       taskNotice(mailaiText('已撤销发送，内容保留在草稿箱'), '', null, 3500);
     }
     catch (error) { taskNotice(mailaiSystemMessage(error.message), mailaiText('查看发件箱'), openTaskCenter); }
-  }, 6500);
+  }, Math.min(6500, remaining));
+  // Hover and keyboard focus pause dismissal, never the server deadline.
+  const host = document.getElementById('workspace-notice');
+  const ticket = host._noticeToken;
+  if (remaining <= 2147483647) host._deadlineTimer = setTimeout(() => {
+    if (host._noticeToken === ticket && !host._noticeBusy) showStatus();
+  }, remaining);
 }
 
 async function openTaskCenter() {

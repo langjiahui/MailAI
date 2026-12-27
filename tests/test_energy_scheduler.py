@@ -43,7 +43,71 @@ def test_workflow_deadlines_only_include_deliverable_mail():
             assert 44<=energy.next_delay({'a':account},'reminders',now=now.timestamp())<=46
 
 
+def test_busy_lanes_sleep_and_wake_independently():
+    from app import config
+    with tempfile.TemporaryDirectory() as folder:
+        values = {k: dict(ACCOUNT_ID=k, DB_PATH=str(Path(folder) / (k + '.db')),
+                          IMAP_USER=k + '@example.test') for k in ('slow', 'idle')}
+        accounts = {k: dict(db_path=v['DB_PATH'], user=v['IMAP_USER']) for k, v in values.items()}
+        initialized = {k: v['DB_PATH'] for k, v in values.items()}
+        for v in values.values():
+            with use(v):
+                db.init_db()
+        with use(values['slow']):
+            mail_id = db.upsert_email(dict(uid=1, status='inbox'))
+            db.queue_seen_sync([mail_id], True)
+
+        wake, release = threading.Event(), threading.Event()
+        entered, accepted = threading.Event(), threading.Event()
+        workers = mailbox_jobs._OutboxWorkers(wake)
+        syncs, sends, failures = [], [], {}
+
+        def maintenance(key):
+            syncs.append(key)
+            entered.set()
+            assert release.wait(10)
+            with use(values[key]):
+                with db.conn() as c:
+                    c.execute('DELETE FROM seen_sync_jobs')
+
+        def send(payload):
+            sends.append(config.ACCOUNT_ID)
+            accepted.set()
+            return {'ok': True}
+
+        def dispatch():
+            return mailbox_jobs._check_outboxes(initialized, failures, time.monotonic(), send, workers)
+
+        with patch.object(mailbox_jobs.system_settings, '_load_registry', return_value={'accounts': accounts}), \
+                patch.object(mailbox_jobs, 'snapshot', side_effect=values.__getitem__) as snapshots, \
+                patch.object(mailbox_jobs, '_sync_account', side_effect=maintenance):
+            try:
+                dispatch()
+                assert entered.wait(5)
+                for _ in range(3):
+                    assert dispatch() == 60, 'An in-flight read flag cannot cause a one-second wake loop'
+                assert syncs == ['slow'] and not snapshots.called
+                # The same account must still be able to send while IMAP is blocked.
+                with use(values['slow']):
+                    outbox.enqueue('later-arrival', dict(subject='test'), delay=0)
+                dispatch()
+                assert accepted.wait(5) and wake.wait(5), 'SMTP completion must wake the scheduler'
+                wake.clear()
+                assert dispatch() == 60
+                assert sends == ['slow'] and snapshots.call_count == 1
+                release.set()
+                assert wake.wait(5), 'Maintenance completion must wake the scheduler'
+                wake.clear()
+                assert dispatch() == 60 and not wake.is_set()
+                assert snapshots.call_count == 1 and not failures
+                assert not workers.sending and not workers.syncing
+            finally:
+                release.set()
+                workers.close()
+
+
 def main():
+    test_busy_lanes_sleep_and_wake_independently()
     test_workflow_deadlines_only_include_deliverable_mail()
     with tempfile.TemporaryDirectory() as folder:
         path=Path(folder)/'mail.db'; account={'db_path':str(path),'user':'fixture@example.test'}

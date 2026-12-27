@@ -11,6 +11,9 @@ from .. import config
 _init_locks = {}
 _init_locks_guard = threading.Lock()
 
+LEGACY_ACCEPTED = """status='sent' AND instr(result,'邮件已被服务器接受，但本地记录更新失败')>0
+    AND json_extract(result,'$.ok')=1 AND json_extract(result,'$.sent_record_id') IS NOT NULL"""
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mailbox_sequence (id INTEGER PRIMARY KEY, value INTEGER DEFAULT 0);
 INSERT OR IGNORE INTO mailbox_sequence VALUES(1,0);
@@ -20,6 +23,11 @@ CREATE TABLE IF NOT EXISTS outbox (
     result TEXT DEFAULT '{}', error TEXT DEFAULT '', warning_acknowledged INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_outbox_status_due ON outbox(status,due_at);
+CREATE TABLE IF NOT EXISTS sent_archive_jobs (
+    token TEXT PRIMARY KEY, record_id INTEGER NOT NULL, raw BLOB NOT NULL,
+    due_at REAL NOT NULL, attempts INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_sent_archive_due ON sent_archive_jobs(due_at);
 CREATE TABLE IF NOT EXISTS assistant_desk (
     token TEXT PRIMARY KEY, created INTEGER NOT NULL, data TEXT NOT NULL, result TEXT
 );
@@ -127,6 +135,16 @@ CREATE TABLE IF NOT EXISTS emails (
     created_at TEXT,
     UNIQUE(folder, uid)
 );
+CREATE TABLE IF NOT EXISTS mail_enrichment_jobs (
+    email_id INTEGER PRIMARY KEY REFERENCES emails(id) ON DELETE CASCADE,
+    analyze INTEGER NOT NULL,
+    summarize INTEGER NOT NULL,
+    fresh INTEGER NOT NULL,
+    due_at REAL NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    claim TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_mail_enrichment_due ON mail_enrichment_jobs(fresh DESC,due_at,email_id);
 CREATE TABLE IF NOT EXISTS seen_sync_jobs (
     email_id INTEGER PRIMARY KEY REFERENCES emails(id) ON DELETE CASCADE,
     desired_value INTEGER NOT NULL,
@@ -346,6 +364,14 @@ CREATE TABLE IF NOT EXISTS drafts (
     created_at TEXT,
     updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS draft_attachment_files (
+    draft_id INTEGER NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+    file_ref TEXT NOT NULL,
+    data_base64 TEXT NOT NULL,
+    PRIMARY KEY (draft_id, file_ref)
+);
+CREATE TRIGGER IF NOT EXISTS draft_attachment_cleanup AFTER DELETE ON drafts
+BEGIN DELETE FROM draft_attachment_files WHERE draft_id=OLD.id; END;
 CREATE TABLE IF NOT EXISTS sent_messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     message_id TEXT,
@@ -469,6 +495,8 @@ BEGIN
 END;
 CREATE TRIGGER IF NOT EXISTS emails_seen_sync_cleanup AFTER DELETE ON emails
 BEGIN DELETE FROM seen_sync_jobs WHERE email_id=OLD.id; END;
+CREATE TRIGGER IF NOT EXISTS emails_enrichment_cleanup AFTER DELETE ON emails
+BEGIN DELETE FROM mail_enrichment_jobs WHERE email_id=OLD.id; END;
 """
 
 
@@ -562,6 +590,19 @@ def _run_migrations(c):
         c.execute('ALTER TABLE outbox ADD COLUMN warning_acknowledged INTEGER NOT NULL DEFAULT 0')
     c.execute("CREATE INDEX IF NOT EXISTS idx_outbox_pending_warning ON outbox(created_at DESC) "
               "WHERE status='sent' AND warning_acknowledged=0 AND COALESCE(json_extract(result,'$.warning'),'')<>''")
+    # Older builds could persist acceptance while the linked receipt and draft
+    # were left behind. Repair the receipt, but keep potentially edited text.
+    c.execute(f"""CREATE INDEX IF NOT EXISTS idx_outbox_receipt_recovery
+        ON outbox(json_extract(payload,'$.id')) WHERE {LEGACY_ACCEPTED}""")
+    for row in c.execute(f"SELECT result,updated_at FROM outbox WHERE {LEGACY_ACCEPTED}"):
+        receipt = json.loads(row['result'])
+        c.execute("""UPDATE sent_messages SET status='sent',sent_at=COALESCE(sent_at,?,created_at),
+                  error=?,smtp_response=?,sent_folder=?
+                  WHERE id=? AND status='sending' AND message_id=?""",
+                  (row['updated_at'], receipt.get('warning', ''),
+                   'partially accepted' if receipt.get('refused_recipients') else 'accepted',
+                   receipt.get('sent_folder', ''), receipt.get('sent_record_id'),
+                   receipt.get('message_id')))
     # Preserve legacy reminders as task reminders, once, in this transaction.
     legacy = c.execute("SELECT value FROM runtime_settings WHERE key='mail_reminders'").fetchone()
     if legacy:
@@ -681,6 +722,8 @@ def _run_migrations(c):
             c.execute(f'CREATE INDEX IF NOT EXISTS idx_{table}_progress_{column} ON {table}(lower({column}))')
     c.execute("""CREATE INDEX IF NOT EXISTS idx_emails_sent_trash_message ON emails(lower(trim(message_id)))
         WHERE status IN ('sent','trash') OR pending_action LIKE 'trash%'""")
+    c.execute("""CREATE INDEX IF NOT EXISTS idx_emails_pending_trash_due ON emails(pending_due_at)
+        WHERE pending_action IN ('trash','trash_copying','trash_copied','trash_locating')""")
     from ..writing_memory import initialize as initialize_writing_memory
     initialize_writing_memory(c)
     c.execute('CREATE INDEX IF NOT EXISTS idx_emails_progress_thread ON emails(lower(thread_id))')
