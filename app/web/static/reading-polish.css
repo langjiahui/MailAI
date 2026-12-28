@@ -988,36 +988,57 @@ html[data-theme] body #reading-content .reading-attachments .attachment-row:acti
   transform:scale(.99);
 }
 
-/* Keep both hit areas in the layout so revealing them never rewraps a filename. */
+/* Float actions over the trailing edge. Only the mask moves, never the text. */
 #reading-content .attachment-row > .attachment:hover { transform:none; }
 @media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) and (forced-colors:none) {
   #reading-content .attachment-row:has(> .attachment-save-action) {
     position:relative;
+    --file-action-width:34px;
+    --file-actions:calc(2 * var(--file-action-width));
+    --file-fade:calc(var(--file-actions) + 18px);
   }
-  #reading-content .attachment-row:has(> .attachment-save-action)::after {
-    content:"";
+  #reading-content .attachment-row:has(> .attachment-save-action) > a:is(.attachment,.special-mail-attachment-item):hover {
+    background:transparent!important;
+  }
+  #reading-content .attachment-row:has(> .attachment-save-action) :is(.att-copy,.special-mail-file-copy) {
+    flex:1;
+    mask-image:linear-gradient(to left,transparent var(--file-actions),#000 var(--file-fade));
+    mask-size:calc(100% + var(--file-fade)) 100%;
+    mask-repeat:no-repeat;
+    mask-position:0% 0;
+  }
+  #reading-content .attachment-row:is(:hover,:focus-within) :is(.att-copy,.special-mail-file-copy) {
+    mask-position:100% 0;
+  }
+  #reading-content .attachment-row > :is(.attachment-preview-action,.attachment-save-action) {
     position:absolute;
-    inset-inline-end:22px;
-    top:50%;
-    margin-top:-1.5px;
-    width:3px;
-    height:3px;
-    border-radius:50%;
-    color:var(--desk-muted);
-    background:currentColor;
-    box-shadow:-6px 0 currentColor,6px 0 currentColor;
-    pointer-events:none;
-    opacity:.75;
+    inset-inline-end:6px;
+    width:var(--file-action-width);
   }
-  #reading-content .attachment-row:is(:hover,:focus-within)::after { opacity:0; }
+  #reading-content .attachment-row > .attachment-preview-action {
+    inset-inline-end:calc(6px + var(--file-action-width));
+  }
   #reading-content .attachment-row:not(:hover,:focus-within) > :is(.attachment-preview-action,.attachment-save-action) {
     opacity:0;
     pointer-events:none;
   }
   @media (prefers-reduced-motion:no-preference) {
-    #reading-content .attachment-row::after { transition:opacity 90ms ease; }
+    /* Let the outgoing content clear before revealing the incoming content. */
+    #reading-content .attachment-row:is(:hover,:focus-within) {
+      --file-actions-delay:45ms;
+      --file-restore-delay:0ms;
+    }
+    #reading-content .attachment-row :is(.att-copy,.special-mail-file-copy) {
+      transition:mask-position 155ms cubic-bezier(.22,.7,.28,1) var(--file-restore-delay,55ms);
+    }
     #reading-content .attachment-row > :is(.attachment-preview-action,.attachment-save-action) {
-      transition:opacity 140ms ease,background-color 140ms ease,color 140ms ease;
+      transition:opacity 130ms ease var(--file-actions-delay,0ms),background-color 140ms ease,color 140ms ease;
+    }
+    #reading-content .attachment-row > :is(.attachment-preview-action,.attachment-save-action) svg {
+      transition:transform 180ms cubic-bezier(.22,.7,.28,1);
+    }
+    #reading-content .attachment-row:not(:hover,:focus-within) > :is(.attachment-preview-action,.attachment-save-action) svg {
+      transform:translateX(4px);
     }
   }
 }

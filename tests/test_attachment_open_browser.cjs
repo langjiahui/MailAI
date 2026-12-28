@@ -39,6 +39,14 @@ const assert = require('node:assert/strict');
     await page.mouse.move(1,1);
     await row.waitFor();
     await expectActions(false);
+    const filename = row.locator('.att-name');
+    const originalName = await filename.textContent();
+    await filename.evaluate(n => { n.textContent = '采购合同交付时间及项目排期确认表（第二次修订）.csv'; });
+    assert.equal(await row.evaluate(card => getComputedStyle(card,'::after').content),'none');
+    const downloadBox = await actions.last().boundingBox();
+    const textBox = await filename.boundingBox();
+    assert(textBox.x+textBox.width > downloadBox.x+downloadBox.width/2,
+      'The filename should use the space occupied by the hidden controls');
     // The reader can still be sliding into place. Compare layout inside the card.
     const nameLayout = () => row.evaluate(card => {
       const box = card.getBoundingClientRect();
@@ -51,6 +59,8 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await nameLayout(),resting);
     await page.mouse.move(1,1);
     await expectActions(false);
+    assert.deepEqual(await nameLayout(),resting);
+    await filename.evaluate((n,name) => { n.textContent = name; },originalName);
     await row.locator('.attachment').focus();
     await expectActions(true);
     await actions.first().focus();
