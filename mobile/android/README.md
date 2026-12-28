@@ -1,8 +1,8 @@
 # MailAI Android
 
-当前 Android 正式版本 **1.6.0**（versionCode **2100114**），支持 Android 10 及以上。今日简报集中显示提醒、待核对邮件和收材料进度。小邮可基于选定邮件与附件摘录拟稿。本版还改进多邮箱同步、已发送副本补存及中英文大字号显示。
+当前 Android 正式版本 **1.7.0**（versionCode **2100115**），支持 Android 10 及以上。小邮化身口袋邮差，使用邮箱累计满 7、30、90 天会依次获得围巾、邮差帽和金羽。无需签到，中断不清零。可在「关于」查看品牌标志和成长历程。
 
-[下载 APK](https://github.com/langjiahui/MailAI/releases/download/android-v1.6.0/MailAI-Android-1.6.0.apk) · [国内 APK](https://atomgit.com/langjiahui2011/MailAI/releases/download/android-v1.6.0/MailAI-Android-1.6.0.apk) · [最新发布说明](RELEASE.md) · [GitHub 发布页](https://github.com/langjiahui/MailAI/releases/tag/android-v1.6.0) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
+[下载 APK](https://github.com/langjiahui/MailAI/releases/download/android-v1.7.0/MailAI-Android-1.7.0.apk) · [国内 APK](https://atomgit.com/langjiahui2011/MailAI/releases/download/android-v1.7.0/MailAI-Android-1.7.0.apk) · [最新发布说明](RELEASE.md) · [GitHub 发布页](https://github.com/langjiahui/MailAI/releases/tag/android-v1.7.0) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)
 
 MailAI 使用 Kotlin 与 Jetpack Compose 开发。手机通过 IMAP/SMTP 独立收发，电脑关机时也能工作，无需桌面服务或 Google Play 服务。
 

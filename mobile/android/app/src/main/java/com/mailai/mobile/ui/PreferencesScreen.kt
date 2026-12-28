@@ -212,6 +212,7 @@ internal fun PreferencesScreen(vm: MailViewModel) {
             }
             SectionCaption(context.getString(R.string.settings_about))
             MailCard {
+                PocketBrand()
                 MenuRow(context.getString(R.string.settings_version), context.getString(R.string.settings_version_detail), BuildConfig.VERSION_NAME, icon = MailGlyph.Info) {
                     showUpdates = !showUpdates
                 }
@@ -225,6 +226,8 @@ internal fun PreferencesScreen(vm: MailViewModel) {
                     showUpdates = !showUpdates
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            MailCard { PocketJourney() }
             Text(
                 context.getString(R.string.settings_footer),
                 Modifier.padding(vertical = 22.dp).align(Alignment.CenterHorizontally),

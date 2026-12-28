@@ -1,10 +1,10 @@
 # MailAI iOS
 
-当前测试版 **1.0.0 beta.2**，尚未发布 iOS 正式版。[发布说明与未签名 IPA](https://github.com/langjiahui/MailAI/releases/tag/ios-v1.0.0-beta.2) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)。最低 iOS 18，支持 iPhone 和 iPad 的 arm64 真机；iPhone 15 Pro 可用。
+当前测试版 **1.0.0 beta.3**，尚未发布 iOS 正式版。[发布说明与未签名 IPA](https://github.com/langjiahui/MailAI/releases/tag/ios-v1.0.0-beta.3) · [完整版本历史](https://github.com/langjiahui/MailAI/releases)。最低 iOS 18，支持 iPhone 和 iPad 的 arm64 真机；iPhone 15 Pro 可用。
 
 SwiftUI 原生客户端，手机直接通过 IMAP / SMTP 收发邮件，不需要电脑或 Web 服务在线。邮件协议使用固定修订的 SwiftMail 1.16.0。Android、Web/桌面和 iOS 各自独立维护版本。
 
-本次更新增加今日待办、跟进提醒和收材料进度。可以选取邮件或附件片段交给小邮核对，再确认是否使用建议。完善中英文界面、深色模式和辅助功能大字号。安装前请阅读[签名与安装说明](INSTALL.md)。
+小邮化身口袋邮差，使用邮箱累计满 7、30、90 天会依次获得围巾、邮差帽和金羽。无需签到，中断不清零。可在「关于」查看品牌标志和成长历程。安装前请阅读[签名与安装说明](INSTALL.md)。
 
 ## 界面与操作
 

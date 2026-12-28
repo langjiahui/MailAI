@@ -73,7 +73,10 @@ internal fun CareBoard(vm: MailViewModel, preview: (AccountMail) -> Unit) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 CareDetail(a.email + " · " + stringResource(R.string.care_viewed, careTime(day.now)))
-                CareTitle(heading)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PocketBird(48.dp, assistant = true)
+                    CareTitle(heading)
+                }
                 Text(count, color = MaterialTheme.colorScheme.primary)
                 CareDetail(pluralStringResource(R.plurals.care_scope, desk.rows.size, desk.rows.size))
                 FlowRow {

@@ -122,6 +122,7 @@ fun MailScreen(vm: MailViewModel, open: (Account, Attachment, Boolean) -> Unit) 
         }
     MaterialTheme(colorScheme = if (dark) Dark else Light) {
         MailSystemBars()
+        if (vm.ready && vm.accounts.isNotEmpty()) PocketVisits()
         NotificationPermissionEffect(vm)
         val view = LocalView.current
         val focus = LocalFocusManager.current

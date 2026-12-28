@@ -200,6 +200,8 @@ internal fun RichComposeBody(
                     enabled = editable && draft.body.isNotBlank(),
                     modifier = Modifier.testTag("xiaoyou-polish"),
                 ) {
+                    PocketBird(26.dp)
+                    Spacer(Modifier.width(4.dp))
                     Text(appText(R.string.mail_polish))
                 }
                 if (undoAssistant != null)

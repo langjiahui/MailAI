@@ -145,7 +145,11 @@ private struct MailActionPanel: View {
                             ForEach(group) { item in
                                 Button { choose(item.action) } label: {
                                     HStack(spacing: 14) {
-                                        Image(systemName: item.symbol).font(.system(size: 19, weight: .regular)).frame(width: 24).foregroundStyle(MailTheme.secondary)
+                                        if item.symbol == "sparkles" {
+                                            PocketBird(size: 28).frame(width: 24)
+                                                .accessibilityRepresentation { Image(systemName: item.symbol) }
+                                        }
+                                        else { Image(systemName: item.symbol).font(.system(size: 19, weight: .regular)).frame(width: 24).foregroundStyle(MailTheme.secondary) }
                                         Text(item.title).font(.body).foregroundStyle(MailTheme.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                         Spacer(minLength: 12)
                                         if item.selected { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(MailTheme.blue) }

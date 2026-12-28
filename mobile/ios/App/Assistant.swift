@@ -204,7 +204,11 @@ struct AssistantPanel: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Label(composing ? String(localized: "润色当前正文") : (evidence.isEmpty ? String(localized: "仅当前邮件") : String(localized: "已选来源 · \(evidence.count) 封")), systemImage: "sparkles").font(.subheadline.weight(.medium)).foregroundStyle(MailTheme.blue)
+                    HStack(spacing: 8) {
+                        PocketBird(size: 40, assistant: true, working: working, happy: !result.isEmpty)
+                        Text(composing ? String(localized: "润色当前正文") : (evidence.isEmpty ? String(localized: "仅当前邮件") : String(localized: "已选来源 · \(evidence.count) 封")))
+                            .font(.subheadline.weight(.medium)).foregroundStyle(MailTheme.blue)
+                    }
                     if !evidence.isEmpty, let store {
                         if let account = store.accounts.first(where: { $0.id == owner }) {
                             Text(account.email).font(.footnote).foregroundStyle(.secondary)

@@ -38,6 +38,12 @@ import Logging
                 }
             }.tint(MailTheme.blue)
                 .preferredColorScheme(appearance == "system" ? nil : (appearance == "dark" ? .dark : .light))
+                .onChange(of: scenePhase == .active && store?.startupReady == true && store?.accounts.isEmpty == false, initial: true) { _, active in
+                    if active { PocketPost.shared.visit() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                    if scenePhase == .active, let store, store.startupReady, !store.accounts.isEmpty { PocketPost.shared.visit() }
+                }
                 .task { if scenePhase == .active { BackgroundMail.shared.activate() } }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in if store?.startupReady != true { retryStorage() } }
                 .onChange(of: store?.accounts) { _, _ in try? BackgroundMail.shared.synchronizeAccounts() }
@@ -73,7 +79,7 @@ struct WelcomeView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 20) {
-                        Image(systemName: "envelope.open.fill").font(.system(size: 56)).foregroundStyle(MailTheme.blue)
+                        PocketLogo()
                         Text("把邮箱，放进口袋").font(.title.bold())
                         Text("连接你的邮箱，开始轻松处理邮件。\n账号与邮件保存在你的设备上。")
                             .foregroundStyle(MailTheme.secondary).multilineTextAlignment(.center)
@@ -279,7 +285,7 @@ struct InboxView: View {
             if store.accounts.isEmpty {
                 VStack(spacing: 22) {
                     Spacer()
-                    Image(systemName: "envelope.open.fill").font(.system(size: 64)).foregroundStyle(MailTheme.blue)
+                    PocketLogo()
                     Text("邮件，随身而行").font(.largeTitle.bold())
                     Text("连接你的邮箱，开始轻松处理邮件。\n账号与邮件保存在你的设备上。")
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -298,7 +304,7 @@ struct InboxView: View {
                             }.foregroundStyle(MailTheme.secondary).buttonStyle(.plain)
                         } else { inboxControls }
                         Button { workRoute = .today } label: {
-                            Label("小邮", systemImage: "sparkles").font(.subheadline.weight(.medium))
+                            PocketEntry().font(.subheadline.weight(.medium))
                                 .frame(minWidth: 44, minHeight: 44)
                         }.accessibilityIdentifier("inbox-work").buttonStyle(.plain).foregroundStyle(MailTheme.blue)
                     }.disabled(selecting)

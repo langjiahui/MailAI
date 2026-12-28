@@ -152,7 +152,10 @@ struct WorkHub: View {
                         }
                         ShareLink(item: MailChecks.protectedText(brief)) { Label("分享简报", systemImage: "square.and.arrow.up") }
                     } label: {
-                        Label("今日简报", systemImage: "sun.horizon").font(.headline).foregroundStyle(.primary)
+                        HStack(spacing: 10) {
+                            PocketBird(size: 48, assistant: true)
+                            Text("今日简报").font(.headline)
+                        }.foregroundStyle(.primary)
                     }
                 } footer: {
                     Text("\(unified ? String(localized: "所有收件箱") : email) · 仅统计本机已同步的邮件。")

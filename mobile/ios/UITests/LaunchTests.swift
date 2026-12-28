@@ -144,6 +144,29 @@ final class LaunchTests: XCTestCase {
 }
 
 final class WorkspaceTests: XCTestCase {
+    func testPocketJourneyInBothLanguages() throws {
+        for english in [true, false] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-AppleLanguages", english ? "(en)" : "(zh-Hans)", "--ui-fixture"]
+            if english { app.launchArguments.append("--ui-dark") }
+            app.launch()
+            XCTAssertTrue(app.buttons["inbox-work"].waitForExistence(timeout: 10))
+            openSection(english ? "Settings" : "设置", in: app)
+            let about = app.buttons[english ? "About MailAI" : "关于 MailAI"]
+            if !about.isHittable { app.swipeUp() }
+            about.tap()
+            let journey = app.buttons["pocket-journey"].firstMatch
+            XCTAssertTrue(journey.waitForExistence(timeout: 5))
+            attach(english ? "pocket-en" : "pocket-zh")
+            journey.tap()
+            app.swipeUp()
+            let last = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", english ? "Golden Feather" : "金羽邮差")).firstMatch
+            XCTAssertTrue(last.waitForExistence(timeout: 5))
+            if english { try assertEnglishControls(app) }
+            attach(english ? "journey-en" : "journey-zh")
+        }
+    }
+
     func testEnglishSettingsNotificationAndAppearanceLabels() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "--ui-fixture", "--ui-dark"]
@@ -624,7 +647,14 @@ final class WorkspaceTests: XCTestCase {
         app.buttons["保留记录"].tap()
         XCTAssertFalse(app.buttons["send-mail"].exists && app.buttons["send-mail"].isEnabled)
         app.buttons["关闭"].tap(); app.buttons["保存并返回"].tap()
-        app.buttons.containing(.staticText, identifier: "合成副本待存档").firstMatch.tap(); app.swipeUp()
+        // The list returns to the accessibility tree while the previous sheet is
+        // still dismissing. Wait for a real hit target before opening the next record.
+        let pending = app.buttons.containing(.staticText, identifier: "合成副本待存档").firstMatch
+        XCTAssertTrue(app.buttons["关闭"].waitForNonExistence(timeout: 5))
+        assertEventuallyHittable(pending)
+        pending.tap()
+        XCTAssertTrue(app.buttons["关闭"].waitForExistence(timeout: 5))
+        app.swipeUp()
         XCTAssertTrue(app.buttons["重试保存副本"].waitForExistence(timeout: 5)); attach("redesign-pending-sent-copy")
         XCTAssertFalse(app.buttons["send-mail"].exists && app.buttons["send-mail"].isEnabled)
         app.buttons["重试保存副本"].tap()

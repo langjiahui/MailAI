@@ -1,0 +1,16 @@
+<resources>
+    <string name="pocket_arrival">初见</string>
+    <string name="pocket_scarf">小小信使</string>
+    <string name="pocket_cap">见习邮差</string>
+    <string name="pocket_feather">金羽邮差</string>
+    <string name="pocket_first">小邮陪伴你的第一天</string>
+    <plurals name="pocket_days">
+        <item quantity="other">小邮已陪伴你 %1$d 天</item>
+    </plurals>
+    <string name="pocket_day">第 %1$d 天</string>
+    <string name="pocket_unlocked">已获得</string>
+    <string name="pocket_tagline">把邮箱，放进口袋</string>
+    <string name="pocket_expanded">成长历程已展开</string>
+    <string name="pocket_collapsed">成长历程已收起</string>
+    <string name="pocket_hint">使用邮箱每天累计一次，中断也不会清零。成长记录仅保存在本机。</string>
+</resources>

@@ -8,6 +8,7 @@ import com.mailai.mobile.data.MailRepository
 import com.mailai.mobile.update.AppUpdates
 
 class MailApplication : Application() {
+    internal val pocket by lazy { PocketPost(this) }
     val repository by lazy { MailRepository(this) }
     val updates by lazy { AppUpdates(this) }
     private var channelLanguages: String? = null

@@ -31,10 +31,12 @@ class UnifiedExperienceTest {
     private val device
         get() = UiDevice.getInstance(instrumentation)
 
+    // This mailbox uses UIDVALIDITY 31. Notification fixtures persist a cursor for
+    // UIDVALIDITY 1, so sharing their account would correctly reject our seed mail.
     private val account =
         Account(
-            id = "23b057cd-65b1-437f-abf9-5d29fa101a01",
-            email = "fixture@example.test",
+            id = "6d728b59-bf0d-4346-9565-8b83a5b1afd3",
+            email = "unified-qa@example.test",
             imap = Server("127.0.0.1", 993),
             smtp = Server("127.0.0.1", 465),
         )
@@ -46,7 +48,7 @@ class UnifiedExperienceTest {
             91,
             "联调组 <team@example.test>",
             "team@example.test",
-            "陈予 <chen@example.test>, fixture@example.test",
+            "陈予 <chen@example.test>, unified-qa@example.test",
             "整体体验验收",
             System.currentTimeMillis(),
             false,

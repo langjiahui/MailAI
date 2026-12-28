@@ -20,8 +20,8 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 | macOS | Apple 芯片（M 系列） | [DMG 镜像][mac-arm-dmg] |
 | macOS | Intel 芯片 | [DMG 镜像][mac-intel-dmg] |
 | Linux | x64 | [AppImage][linux]，添加执行权限后运行 |
-| Android | Android 10 及以上 · 正式版 **1.6.0** | [下载 APK][android] · [国内 APK][android-cn] · [使用说明](mobile/android/README.md) |
-| iPhone / iPad | iOS 18 及以上 · [1.0.0 beta.2](https://github.com/langjiahui/MailAI/releases/tag/ios-v1.0.0-beta.2) | [测试安装](mobile/ios/INSTALL.md)需自行签名，详见 [iOS 说明](mobile/ios/README.md) |
+| Android | Android 10 及以上 · 正式版 **1.7.0** | [下载 APK][android] · [国内 APK][android-cn] · [使用说明](mobile/android/README.md) |
+| iPhone / iPad | iOS 18 及以上 · [1.0.0 beta.3](https://github.com/langjiahui/MailAI/releases/tag/ios-v1.0.0-beta.3) | [测试安装](mobile/ios/INSTALL.md)需自行签名，详见 [iOS 说明](mobile/ios/README.md) |
 
 **macOS 安装与升级**　打开对应芯片的 DMG，把 MailAI 拖入右侧的「应用程序」。从旧版升级请先完全退出 MailAI（⌘Q），拖入后选择「替换」，再从「应用程序」打开。签名身份变更后，系统可能要求重新授权钥匙串。
 
@@ -147,5 +147,5 @@ py -m venv .venv
 [mac-arm-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-arm64.dmg
 [mac-intel-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-x64.dmg
 [linux]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-Linux-x64.AppImage
-[android]: https://github.com/langjiahui/MailAI/releases/download/android-v1.6.0/MailAI-Android-1.6.0.apk
-[android-cn]: https://atomgit.com/langjiahui2011/MailAI/releases/download/android-v1.6.0/MailAI-Android-1.6.0.apk
+[android]: https://github.com/langjiahui/MailAI/releases/download/android-v1.7.0/MailAI-Android-1.7.0.apk
+[android-cn]: https://atomgit.com/langjiahui2011/MailAI/releases/download/android-v1.7.0/MailAI-Android-1.7.0.apk

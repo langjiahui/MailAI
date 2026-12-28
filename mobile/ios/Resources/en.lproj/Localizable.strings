@@ -839,3 +839,12 @@
 "关闭%@" = "Close %@";
 "—— 原邮件 ——" = "—— Original Message ——";
 "外观主题" = "Theme";
+"初见" = "First Meeting";
+"小小信使" = "Little Messenger";
+"见习邮差" = "Junior Postie";
+"金羽邮差" = "Golden Feather";
+"小邮陪伴你的第一天" = "Your first day with Xiaoyou";
+"小邮已陪伴你 %lld 天" = "%lld days with Xiaoyou";
+"第 %lld 天" = "Day %lld";
+"已获得" = "Unlocked";
+"使用邮箱每天累计一次，中断也不会清零。成长记录仅保存在本机。" = "Each day you use your mailbox counts once. Breaks never reset your progress. Your progress stays on this device.";
