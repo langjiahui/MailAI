@@ -698,6 +698,9 @@ def _run_migrations(c):
             c.execute(f"ALTER TABLE emails ADD COLUMN {col} {dtype}")
             if col == 'notification_sent':
                 c.execute('UPDATE emails SET notification_sent=1')
+    # Skip local MBOX/EML batches entirely when finding recent server mail.
+    c.execute('CREATE INDEX IF NOT EXISTS idx_server_inbox_window ON emails(remote_missing,id DESC,arrival_kind) '
+              'WHERE is_local_archive=0')
     c.execute('CREATE INDEX IF NOT EXISTS idx_email_notification_retry ON emails(notification_retry_at,id) '
               'WHERE notification_sent=0 AND notification_retry_at>0')
     if 'branch_root' not in _columns_of(c, 'assistant_conversations'):

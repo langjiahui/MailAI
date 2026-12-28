@@ -80,7 +80,9 @@ def sources(c, ids):
 
 
 def recent(c):
-    rows = c.execute(f"SELECT {FIELDS} FROM emails WHERE {CLEAN} ORDER BY id DESC LIMIT 500")
+    # The date index matches remote_missing but forces a full sort by id.
+    # Walk the integer primary key backwards, stopping at the 500th clean row.
+    rows = c.execute(f"SELECT {FIELDS} FROM emails NOT INDEXED WHERE {CLEAN} ORDER BY id DESC LIMIT 500")
     items = [mail(r) for r in rows]
     sent = [mail(r) for r in c.execute(f"SELECT {SENT} FROM sent_messages WHERE {DELIVERED} ORDER BY id DESC LIMIT 80")]
     # Prefer the local record for commitments even after its server copy has synced.

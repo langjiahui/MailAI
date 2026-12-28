@@ -27,18 +27,168 @@ enum MailTheme {
 /// Preserve the native Button/Menu gesture while making press feedback visible.
 struct MailPressButtonStyle: ButtonStyle {
     var cornerRadius: CGFloat = 14
-    var pressedScale: CGFloat = 0.92
+    var pressedScale: CGFloat = 0.96
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .contentShape(Rectangle())
+            .foregroundStyle(configuration.role == .destructive ? Color.red : MailTheme.blue)
             .background(MailTheme.blue.opacity(configuration.isPressed ? 0.12 : 0), in: RoundedRectangle(cornerRadius: cornerRadius))
             .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1)
             .opacity(enabled ? 1 : 0.4)
-            .animation(.easeOut(duration: reduceMotion ? 0 : 0.14), value: configuration.isPressed)
-            .sensoryFeedback(.selection, trigger: configuration.isPressed) { _, pressed in pressed && enabled }
+            .animation(reduceMotion ? nil : (configuration.isPressed ? .easeOut(duration: 0.09) : .smooth(duration: 0.2)), value: configuration.isPressed)
     }
 }
+
+/// Only discrete changes in the local controls animate, never the list or text updates.
+struct MailGlassGroup<Phase: Equatable, Content: View>: View {
+    let phase: Phase
+    var spacing: CGFloat = 12
+    @ViewBuilder let content: (Namespace.ID) -> Content
+    @Namespace private var namespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        if #available(iOS 26, *), !opaque, contrast != .increased {
+            GlassEffectContainer(spacing: spacing) { content(namespace) }
+                .animation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.12), value: phase)
+        } else {
+            content(namespace).animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: phase)
+        }
+    }
+}
+
+/// A stable trailing host keeps the right control anchored as its neighbor arrives.
+/// Use only in a toolbar item with the system's shared background hidden.
+@available(iOS 26, *)
+struct MailNavigationCluster<Content: View>: View {
+    enum Phase { case single, pair, done, stopping }
+    let phase: Phase
+    @ViewBuilder let content: (Namespace.ID) -> Content
+
+    var body: some View {
+        MailGlassGroup(phase: phase, spacing: 32) { glass in
+            HStack(spacing: 0) { content(glass) }
+                .font(.system(size: 18, weight: .medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .buttonStyle(.plain).foregroundStyle(MailTheme.blue)
+                .frame(width: 88, height: 44, alignment: .trailing)
+                .accessibilityElement(children: .contain)
+        }
+    }
+}
+
+/// The same role keeps its identity as its size or neighbors change.
+/// Native button styles already draw glass, so they only need the matching ID.
+private struct MailGlassIdentity: ViewModifier {
+    let role: String
+    let namespace: Namespace.ID
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), !opaque, contrast != .increased {
+            content.glassEffectID(role, in: namespace)
+                .glassEffectTransition(reduceMotion ? .identity : .matchedGeometry)
+        } else {
+            content
+        }
+    }
+}
+
+/// One surface per floating group. Toolbars and menus already supply their own glass.
+private struct MailSurface<S: Shape>: ViewModifier {
+    let shape: S
+    let interactive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        if opaque || contrast == .increased {
+            content.background(MailTheme.surface, in: shape)
+                .overlay { shape.stroke(.primary.opacity(0.4), lineWidth: 1).allowsHitTesting(false) }
+        } else if #available(iOS 26, *) {
+            content.glassEffect(.regular.interactive(interactive), in: shape)
+        } else {
+            content.background(.regularMaterial, in: shape)
+                .overlay { shape.stroke(.primary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false) }
+                .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
+        }
+    }
+}
+
+private struct MailChange<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    func body(content: Content) -> some View {
+        content.animation(reduce ? nil : .smooth(duration: 0.22), value: value)
+    }
+}
+
+extension View {
+    func mailChange<Value: Equatable>(_ value: Value) -> some View {
+        modifier(MailChange(value: value))
+    }
+
+    func mailSurface<S: Shape>(_ shape: S, interactive: Bool = false) -> some View {
+        modifier(MailSurface(shape: shape, interactive: interactive))
+    }
+
+    func mailGlassID(_ role: String, in namespace: Namespace.ID) -> some View {
+        modifier(MailGlassIdentity(role: role, namespace: namespace))
+    }
+
+    func mailPiece(_ role: String, in namespace: Namespace.ID, interactive: Bool = true) -> some View {
+        mailSurface(RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: interactive)
+            .mailGlassID(role, in: namespace)
+    }
+
+    func mailFloatingBar(_ role: String, in namespace: Namespace.ID) -> some View {
+        buttonStyle(MailPressButtonStyle(cornerRadius: 22))
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .mailPiece(role, in: namespace)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+    }
+
+    @ViewBuilder func mailPrimary() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glassProminent).buttonSizing(.flexible).controlSize(.large)
+                .tint(MailTheme.blue).fontWeight(.semibold)
+        } else {
+            buttonStyle(MailPrimaryButton())
+        }
+    }
+
+    @ViewBuilder func mailSecondary() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass).controlSize(.large)
+        } else {
+            buttonStyle(.bordered).controlSize(.large)
+        }
+    }
+
+    @ViewBuilder func mailCloseButton() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+        } else {
+            buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large)
+        }
+    }
+}
+
+struct MailSelectionIcon: View {
+    let selected: Bool
+    var body: some View {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .font(.title3).foregroundStyle(selected ? MailTheme.blue : MailTheme.secondary)
+            .contentTransition(.symbolEffect(.replace)).mailChange(selected)
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+}
+
 struct InboxSenderAvatar: View {
     let name: String
     let address: String
@@ -60,12 +210,28 @@ struct MailSearchField: View {
     var prompt: String
     var submitted: () -> Void = {}
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(MailTheme.secondary)
-            TextField(prompt, text: $text).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-                .onSubmit(submitted).accessibilityIdentifier("mail-search-input")
-            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(MailTheme.secondary).frame(width: 44, height: 44) }.accessibilityLabel(String(localized: "清空搜索")) }
-        }.padding(.leading, 12).padding(.trailing, text.isEmpty ? 12 : 0).frame(minHeight: 44).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 12))
+        MailGlassGroup(phase: text.isEmpty, spacing: 8) { glass in
+            HStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(MailTheme.secondary)
+                    TextField(prompt, text: $text).textInputAutocapitalization(.never)
+                        .autocorrectionDisabled().submitLabel(.search)
+                        .onSubmit(submitted).accessibilityIdentifier("mail-search-input")
+                }
+                .padding(.horizontal, 14).frame(minHeight: 44)
+                .mailPiece("query", in: glass, interactive: false)
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark").font(.body.weight(.medium))
+                            .frame(width: 44, height: 44).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(MailTheme.secondary)
+                    .accessibilityLabel(String(localized: "清空搜索"))
+                    .accessibilityIdentifier("mail-search-clear")
+                    .mailPiece("clear", in: glass)
+                }
+            }
+        }
     }
 }
 struct SenderAvatar: View {
@@ -97,10 +263,12 @@ struct SettingsIcon: View {
             .accessibilityHidden(true)
     }
 }
-struct MailPrimaryButton: ButtonStyle {
+private struct MailPrimaryButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(.white).background(Color(red: 0, green: 94/255, blue: 170/255).opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(.white).background(Color(red: 0, green: 94/255, blue: 170/255).opacity(configuration.isPressed ? 0.8 : 1), in: Capsule())
+            .opacity(enabled ? 1 : 0.45)
     }
 }
 struct AttachmentPreview: Identifiable { let id = UUID(); let url: URL }
@@ -124,8 +292,8 @@ struct MailPanelHeader: View {
         HStack(spacing: 12) {
             Text(title).font(.headline).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(MailTheme.ink).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
-            Button(action: close) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(MailTheme.secondary).frame(width: 44, height: 44).background(MailTheme.canvas, in: Circle()) }
-                .buttonStyle(MailPressButtonStyle(cornerRadius: 22, pressedScale: 0.96)).accessibilityLabel(String(localized: "关闭\(title)")).accessibilityIdentifier("close-mail-panel")
+            Button(action: close) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.primary) }
+                .mailCloseButton().accessibilityLabel(String(localized: "关闭\(title)")).accessibilityIdentifier("close-mail-panel")
         }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 8)
     }
 }
@@ -161,9 +329,9 @@ private struct MailActionPanel: View {
                     }
                 }.padding(.horizontal, 20).padding(.bottom, 20)
             }
-        }.background(MailTheme.surface)
+        }
             .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(height), .large])
-            .presentationDragIndicator(.visible).presentationCornerRadius(24).presentationBackground(MailTheme.surface).presentationBackgroundInteraction(.disabled)
+            .presentationDragIndicator(.visible).presentationBackgroundInteraction(.disabled)
             .accessibilityElement(children: .contain).accessibilityIdentifier("mail-action-panel")
     }
 }

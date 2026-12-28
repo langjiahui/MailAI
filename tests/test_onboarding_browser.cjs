@@ -42,6 +42,7 @@ const assert=require('node:assert/strict');
    await page.evaluate(t=>applyTheme(t),theme);
    await page.screenshot({path:`/tmp/mailai-onboarding-${theme}.png`});
  }
+ assert.ok(await page.locator('#onboarding-restore').isVisible(),'Backup restore is available before a provider is chosen');
  await page.locator('#onboarding-later').click();
  assert.equal(await page.locator('.start-card h3').textContent(),'尚未连接邮箱');
  logged=true;
@@ -183,6 +184,8 @@ const assert=require('node:assert/strict');
  await page.evaluate(()=>hideSystemView());
  available=true;verified=false;await page.evaluate(async()=>{await loadSystemConfig();openAssistant()});
  await page.locator('#start-assistant').waitFor({state:'visible'});
+ assert.ok(await page.locator('#start-assistant input[type=search]').isEditable(),'Local search remains available without a verified model');
+ assert.ok(await page.locator('#assistant-messages').isVisible());
  assert.equal(await page.locator('#assistant-form').isVisible(),false);
  // Upgrade keeps the old skip/completion flags; replay did not erase real use.
  available=true;verified=true;

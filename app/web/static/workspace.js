@@ -976,7 +976,9 @@ function addReadingActions() {
         } finally { button.disabled = false; }
       } else if (action === 'summary') { openAssistantForEmail(row); askAssistant(mailaiText('总结这封邮件的重点和需要我处理的事项'), [row.id]); }
       else if (action === 'image') { openAssistantForEmail(row); askAssistant(mailaiText('请读取这封邮件内嵌图片中可辨识的文字、表格和关键信息；看不清的内容请明确说明。'), [row.id]); }
-      else if (action === 'ask') { openAssistantForEmail(row); }
+      else if (action === 'ask') {
+        if (!window.mailaiInbox?.inline(row, accountId, actionButton)) openAssistantForEmail(row);
+      }
       else if (action === 'todo') { await window.openTaskPlanner({emailId:row.id,title:row.subject}); }
       else if (action === 'remind') {
         await window.openTaskPlanner({emailId:row.id,title:row.subject,remind:true});
@@ -1437,6 +1439,13 @@ function initializeWorkspace() {
     document.body.dataset.mailListView = mailView.value;
     window.dispatchEvent(new Event('mailai:list-view-changed'));
     syncPreferenceChoices();
+    applyFilters({silent:true});
+  };
+  const linkThreads = document.getElementById('inbox-link-threads');
+  linkThreads.checked = localStorage.getItem('mailai-link-threads') === 'true';
+  linkThreads.onchange = () => {
+    try { localStorage.setItem('mailai-link-threads', String(linkThreads.checked)); }
+    catch { linkThreads.checked = !linkThreads.checked; return; }
     applyFilters({silent:true});
   };
   const mailAvatars = document.getElementById('show-mail-list-avatars');

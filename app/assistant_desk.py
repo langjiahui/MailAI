@@ -1,5 +1,5 @@
 """Read-only work overview with explicit, account-bound handover and style decisions."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from email.utils import getaddresses
 import html
 import io
@@ -49,12 +49,57 @@ def preference(fields):
     return row[0] if row else ''
 
 
+_WITHDRAWN = re.compile(
+    r'取消|作废|撤销|不必|无需|不用|不再|另行通知|已(?:确认|回复|完成|提交)|上(?:一)?周[一二三四五六日天]|'
+    r"\b(?:cancel(?:led|ed|lation)?|withdrawn|disregard|no longer|do not|don't|no (?:response|reply|action) (?:is )?needed)\b", re.I)
+_CHANGE = re.compile(r'更正|变更|改为|改到|改至|延期|推迟|调整为|以此为准|\b(?:correction|rescheduled|instead|postponed|updated deadline)\b',re.I)
+_REQUEST = re.compile(r'请.{0,20}(?:回复|确认|反馈|提供|提交)|能否|是否|[？?]|\bplease (?:reply|confirm|submit|review|send)\b',re.I)
+
+
+def _reply_quote(row):
+    body = row['body']
+    if _WITHDRAWN.search(row['subject']) or _WITHDRAWN.search(body):
+        return ''
+    # An ambiguous correction must not revive the original request.
+    changes = list(_CHANGE.finditer(body))
+    if changes:
+        body = body[changes[-1].start():]
+    return body[:140] if _REQUEST.search(body) else ''
+
+
 def overview():
     today=datetime.now().date().isoformat()
     with db.conn() as c:
         pool=cases.recent(c)
+        # Contact history remains available. Never promote an imported archive
+        # or a years-old initial sync to a fresh reply reminder.
+        cutoff=(datetime.now()-timedelta(days=7)).date().isoformat()
+        ids=[r['id'] for r in pool if r['id']>0]
+        archived=c.execute("""SELECT id,is_local_archive FROM emails WHERE id IN (SELECT value FROM json_each(?))
+            AND (is_local_archive=1 OR (arrival_kind='history' AND
+            (date IS NULL OR date(date) IS NULL OR date(date)<?)))""",(json.dumps(ids),cutoff)).fetchall()
+        quiet={r[0] for r in archived}
+        # Imported IDs can displace all live conversations even when another
+        # new message has arrived since. Keep contact history and fill the gap.
+        if len(ids)>=500 and any(row[1] for row in archived):
+            present=set(ids)
+            rows=c.execute(f"""SELECT {cases.FIELDS},arrival_kind FROM emails
+                WHERE is_local_archive=0 AND {cases.CLEAN} ORDER BY id DESC LIMIT 500""")
+            for row in rows:
+                if row['id'] in present:
+                    continue
+                if row['arrival_kind']=='history' and (row['date'] or '')[:10]<cutoff:
+                    continue
+                record=dict(row)
+                del record['arrival_kind']  # Keep the same evidence stamp as cases.sources().
+                pool.append(cases.mail(record))
+            pool.sort(key=lambda r:(r['date'],r['id']),reverse=True)
         tasks=[dict(r) for r in c.execute("""SELECT id,title,deadline,remind_at,email_id FROM todos WHERE status='open'
             AND (nullif(substr(deadline,1,10),'')<=? OR substr(remind_at,1,10)=?) ORDER BY deadline""",(today,today))]
+        if tasks and tasks[0]['email_id']:
+            source=next((r for r in pool if r['id']==tasks[0]['email_id'] and r['id'] not in quiet), None)
+            if source:
+                tasks[0]['quote']=source['body'][:140]
         meetings=[dict(r) for r in c.execute("SELECT title,start_at,location FROM calendar_events WHERE substr(start_at,1,10)<=? AND substr(end_at,1,10)>=? ORDER BY start_at",(today,today))]
         styles=dict(c.execute('SELECT address,style FROM collaboration_styles')) if work_memory.enabled() else {}
         items=[cases.view(c,dict(json.loads(r['data']),id=r['id'],revision=r['revision']),pool)
@@ -69,8 +114,15 @@ def overview():
         person(addr)
     latest=set()
     replies=[]
+    revised=set()
     for r in pool:
         sent=r['status']=='sent'
+        thread=r['thread_id']
+        stale=bool(thread and thread in revised)
+        if thread and r['id'] not in quiet and any(rx.search(r['subject']) or rx.search(r['body'])
+                                                   for rx in (_CHANGE,_WITHDRAWN)):
+            revised.add(thread)
+        quote='' if sent or stale or r['id'] in quiet else _reply_quote(r)
         contacts=cases.addresses(r['to_addr'],r['cc_addr']) if sent else cases.addresses(r['from_addr'])
         for addr in contacts[:60]:
             p=person(addr)
@@ -82,12 +134,12 @@ def overview():
             if sent and re.match('您好|尊敬|敬请',r['body']):
                 p['formal']+=1
             key=(addr,r['thread_id'] or cases.topic(r['subject']))
-            if key in latest:
+            if r['id'] in quiet or key in latest:
                 continue
             latest.add(key)
-            if not sent and re.search('请.{0,20}(回复|确认|反馈|提供|提交)|能否|是否|[？?]',r['body']):
+            if quote:
                 p['reply']+=1
-                replies.append(dict(id=r['id'],subject=r['subject'],addr=addr,quote=r['body'][:100]))
+                replies.append(dict(id=r['id'],subject=r['subject'],addr=addr,quote=quote))
     for item in items:
         for addr in item['people']:
             p=person(addr)

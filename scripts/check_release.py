@@ -284,6 +284,7 @@ def main():
                  [node, str(ROOT / 'tests/test_select_ui.cjs')],
                  [node, str(ROOT / 'tests/test_onboarding_state.cjs')],
                  [node, str(ROOT / 'tests/test_mail_range_selection.cjs')],
+                 [node, str(ROOT / 'tests/test_inbox_insights.cjs')],
                  [node, str(ROOT / 'tests/test_risk_labels.cjs')],
                  [node, str(ROOT / 'tests/test_remote_images.cjs')],
                  [node, str(ROOT / 'tests/test_dark_theme_palette.cjs')],

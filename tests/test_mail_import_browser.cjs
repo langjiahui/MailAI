@@ -9,6 +9,17 @@ const {selectDirectory} = require('./helpers/directory-input.cjs');
 const stamp = `${Date.now()}-${Math.random()}`;
 const raw = id => Buffer.from(`From: old@example.test\r\nTo: personal@example.test\r\nSubject: 历史导入-${stamp}-${id}\r\nMessage-ID: <${stamp}-${id}@example.test>\r\nDate: Fri, 01 Jan 1993 09:30:00 +0800\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n这是需要保留的旧邮件。\r\n`);
 const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
+// WebKit doesn't expose an XHR File body to Playwright's route.fetch().
+// Replay the selected fixture bytes in that case, and verify that the server
+// accepted the upload before simulating a delayed or lost receipt.
+async function fetchUpload(route, bytes) {
+  const captured = route.request().postDataBuffer();
+  const missing = browserType.name() === 'webkit' && !captured?.length;
+  if (!missing) assert.deepEqual(captured, bytes);
+  const response = await route.fetch(missing ? {postData: bytes} : {});
+  assert.ok(response.ok(), `Fixture upload failed with HTTP ${response.status()}`);
+  return response;
+}
 (async () => {
   const browser = await browserType.launch({headless:true});
   const root = fs.mkdtempSync(path.join(os.tmpdir(),'mailai-import-browser-'));
@@ -21,6 +32,19 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     const accounts = await page.evaluate(()=>_systemConfig.accounts.map(a=>({id:a.id,user:a.user})));
     const active = await page.evaluate(()=>activeMailAccount().id);
     const target = accounts.find(a=>a.id!==active);
+    // Reload a known batch without enumerating import history, or polling another mailbox.
+    const progressPath='/api/mail/client-imports/'+'a'.repeat(32)+'?progress_only=true';
+    let polls=0;
+    await page.route(url=>url.pathname+url.search===progressPath,route=>{
+      polls++;
+      return route.fulfill({json:{token:'a'.repeat(32),state:'completed',imported:10000,failed:0}});
+    });
+    await page.evaluate(owner=>localStorage.setItem('mailai.import.active.'+owner,'a'.repeat(32)),active);
+    await page.reload();
+    await page.locator('#app-preloader').waitFor({state:'detached'});
+    await page.waitForFunction(owner=>!localStorage.getItem('mailai.import.active.'+owner),active);
+    assert.equal(polls,1,'A completed import needs just one lightweight request after reload');
+    await page.locator('#background-import').waitFor({state:'hidden'});
     await page.evaluate(()=>showSystemView('maintenance'));
     await page.locator('#btn-import-client-mail').click();
     const dialog=page.locator('#mail-import-dialog'), action=dialog.locator('[data-import-action]');
@@ -176,7 +200,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     const resumedIndices=[];
     await page.route('**/api/mail/client-imports/*/files?*',async route=>{
       resumedIndices.push(new URL(route.request().url()).searchParams.get('index'));
-      if (lostResponse) { lostResponse=false; await route.fetch(); await route.abort('failed'); }
+      if (lostResponse) { lostResponse=false; await fetchUpload(route,raw('partial-two')); await route.abort('failed'); }
       else await route.continue();
     });
     await action.click();
@@ -299,9 +323,14 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
     await page.waitForFunction(()=>!document.querySelector('[data-import-action]').textContent.includes('请稍候'));
     const backgroundToken=await page.evaluate(async label=>(await api('/api/mail/client-imports')).find(row=>row.label===label).token,resumeLabel);
     await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'});
+    // The exit animation must hand off to an account-bound background indicator.
+    const progress=page.locator('#background-import');
+    await progress.waitFor({state:'visible'});
+    assert.match(await progress.innerText(),/正在整理旧邮件|正在导入/);
     const backgroundStart=Date.now();
     const backgroundResult=await waitForImport(page,backgroundToken,60000);
     assert.equal(backgroundResult.imported,2500,'The closed dialog must finish all saved originals');
+    await progress.waitFor({state:'hidden'});
     console.log(`MBOX resume: ${backgroundResult.imported} messages, ${Date.now()-backgroundStart} ms after closing the dialog`);
     await page.evaluate(()=>window.mailaiMailImport.open());
     await dialog.locator('[data-import-history] summary').click();
@@ -462,12 +491,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
       await page.route('**/api/mail/client-imports/*/files?*',async route=>{
         attempts++;
         if(attempts===1) {
-          if(committed) await route.fetch();
+          if(committed) await fetchUpload(route,raw(filename));
           await sleep(600);
           await route.abort('failed').catch(()=>{});
         } else {
           // A slow but successful second response must not trigger a third PUT.
-          const response=await route.fetch();
+          const response=await fetchUpload(route,raw(filename));
           await sleep(200);
           await route.fulfill({response});
         }
@@ -525,7 +554,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
       if(new URL(route.request().url()).searchParams.get('index')!=='439') return route.continue();
       bulkAttempts++;
       if(bulkAttempts===1) {
-        await route.fetch(); recovering=true;
+        await fetchUpload(route,bulkRaw); recovering=true;
         await sleep(600); await route.abort('failed').catch(()=>{});
       } else if(bulkAttempts===2) {
         await route.fulfill({status:409,headers:{'Retry-After':'1'},json:{detail:'previous writer still releasing'}});

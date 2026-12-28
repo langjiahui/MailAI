@@ -98,7 +98,7 @@ function groupMailListRows(emails, retainedRead) {
   if (retainedRead && !grouped.some(row => row.id === retainedRead.id && row._account_id === retainedRead._account_id)) {
     grouped.splice(emails.indexOf(retainedRead), 0, retainedRead);
   }
-  return grouped;
+  return window.mailaiInbox?.group(grouped, retainedRead) || grouped;
 }
 
 // Share DOM nodes only within the same mailbox, presentation and date.
@@ -152,7 +152,7 @@ function mailListSnapshot(emails, visible) {
       e.counterpart_addr, e.counterpart_count, e.from_name, e.from_addr, e.to_addr, e.cc_addr, e.bcc_addr, e.date,
       e.subject, e.summary, e.snippet, e.category, e.priority, e.tags || [],
       e.handle_state, e.snoozed_until, e.followup_at, e.focus_override, e._conversationCount,
-      e.outbox_token, e.due_at, e.scheduled,
+      e.outbox_token, e.due_at, e.scheduled, e._linked?.key, e._linked?.expanded, e._linked?.anchorDate, globalThis.mailaiInbox?.superseded(e), e.is_local_archive, e.arrival_kind,
       (e.attachments || []).length,
       e.created_at, e.search_match, e.recipient_names,
     ]));
@@ -447,6 +447,10 @@ function mailTableHeader() {
 
 function renderSearchPreview(email) {
   const match = currentFilter.search && email.search_match;
+  if (!match && !currentFilter.search && typeof window !== 'undefined') {
+    const insight = window.mailaiInbox?.preview(email);
+    if (insight) return insight;
+  }
   if (!match) return esc((String(email.summary ?? '').trim() || String(email.snippet ?? '').trim()).slice(0, 120));
   const labels = {get subject() { return mailaiText('主题匹配'); },get from_addr() { return mailaiText('发件人匹配'); },get from_name() { return mailaiText('发件人匹配'); },get summary() { return mailaiText('摘要匹配'); },get snippet() { return mailaiText('内容匹配'); },get body_text() { return mailaiText('正文匹配'); },get category() { return mailaiText('分类匹配'); },get semantic() { return mailaiText('相关邮件'); }};
   const text = String(match.text || '');
@@ -529,6 +533,7 @@ function renderEmailItem(e, idx = 0) {
         ${e._kind === 'sent' && e._outbox && e.status === 'queued' && e.outbox_token ? `<button type="button" class="tag sent-inline-undo" data-cancel-outbox="${esc(e.outbox_token)}"><span data-i18n="ui.dd8e7a3dcc88">${esc(mailaiText('撤销发送'))}</span></button>` : ''}
         ${e._kind === 'sent' && e._outbox && e.status === 'queued' && e.scheduled && e.due_at ? `<span class="tag">${esc(fmtDate(e.due_at))}</span>` : ''}
         ${e.is_local_archive && e.folder?.startsWith('LOCAL_IMPORT/') ? `<span class="tag mail-import-origin" title="本地归档 / ${esc(e.folder.slice('LOCAL_IMPORT/'.length))}" data-i18n-title="ui.5b919f20e24b"><span data-i18n="ui.d8b9213d566b">归档 / ${esc(e.folder.slice('LOCAL_IMPORT/'.length))}</span></span>` : ''}
+        ${e._linked ? window.mailaiInbox.disclosure(e) : ''}
         ${typeof window !== 'undefined' ? window.mailaiProductivityTags?.(e) || '' : ''}
         ${typeof window !== 'undefined' ? window.mailaiMailTagChips?.(e, 3) || '' : ''}
         ${e.status === 'quarantine' ? "<span class=\"tag tag-danger\"><span data-i18n=\"ui.0603e9908fa2\">已隔离</span></span>" : ''}
@@ -536,6 +541,7 @@ function renderEmailItem(e, idx = 0) {
         ${e.status === 'inbox' && needsRiskAttention(e) && e.recommended_status === 'quarantine' ? "<span class=\"tag tag-danger\"><span data-i18n=\"ui.87c999a1a97b\">待确认隔离</span></span>" : ''}
         ${e.status === 'inbox' && needsRiskAttention(e) && e.recommended_status === 'spam' ? "<span class=\"tag tag-warn\"><span data-i18n=\"ui.720aa801f6a9\">待确认垃圾</span></span>" : ''}
       </div>
+      ${e._linked?.expanded ? window.mailaiInbox.senders(e._linked) : ''}
     </div>
   `;
 }

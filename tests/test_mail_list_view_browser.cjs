@@ -435,6 +435,7 @@ const {auditMailCardEdges}=require('./helpers/mail-card-edges.cjs');
     } finally {releaseActivation();}
     await page.waitForFunction(owner=>!pendingUnifiedRead && activeMailAccount().id===owner &&
       selectedEmailDetail?.id===3 && selectedEmailAccountId===owner,owners[0]);
+    await require('./helpers/inbox-insights.cjs')(page);
     assert.deepEqual(errors,[]);
     console.log('PASS mail views: sender identity, safe avatars, concise dates, compact attachments, 72 card layouts with theme contrast, settings, shared selection/reading, sorting, keyboard, reload and 120 table layouts, and hover in all six palettes');
   } finally {await browser.close();}

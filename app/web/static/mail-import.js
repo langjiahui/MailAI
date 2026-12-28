@@ -15,7 +15,7 @@
       <section class="mail-import-progress" data-import-progress hidden><p data-import-status role="status" aria-live="polite"></p><progress aria-label="导入进度" data-i18n-aria="ui.5b676bd12914"></progress><small data-import-progress-note></small><small data-import-current hidden></small><div class="mail-import-live" data-import-live hidden></div></section>
       <section data-import-result hidden><div class="mail-import-counts"><div><small><span data-i18n="ui.36689263737d">识别邮件</span></small><b data-count="found">0</b></div><div><small><span data-i18n="ui.b2d9abb23920">待新增</span></small><b data-count="new">0</b></div><div><small><span data-i18n="ui.b83bf31b01f2">重复跳过</span></small><b data-count="duplicates">0</b></div><div><small><span data-i18n="ui.751d82db8361">无法导入</span></small><b data-count="failed">0</b><button type="button" data-import-show-issues hidden><span data-i18n="importFix.viewIssues">查看原因与重试</span></button></div></div><p class="mail-import-result-message" data-import-summary></p><details class="mail-import-folders" data-import-folders hidden><summary><span data-i18n="mailImport.folderSummary">文件夹与导入位置</span></summary><p><span data-i18n="mailImport.folderNote">保留源文件夹名称，以下显示整理后的导入位置。</span></p><ul></ul><small></small></details><div data-import-samples></div></section><details data-import-errors hidden><summary><span data-i18n="ui.90d83999bd64">查看需要检查的文件</span></summary><p data-import-issues-note></p><div></div><button type="button" data-import-more-issues hidden><span data-i18n="importFix.moreIssues">查看更多问题</span></button><button type="button" data-import-report><span data-i18n="ui.c9630d09a5f2">下载完整问题清单</span></button></details>
       <input type="file" data-import-reselect accept=".eml,.mbox" multiple hidden><p data-import-error role="alert"></p><p data-import-failed-file hidden></p><p data-import-retry-help hidden></p><p data-import-skipped hidden></p><section class="mail-import-history" data-import-history></section>
-    </div><footer><button type="button" data-import-organize hidden><span data-i18n="importFix.organize">按源文件夹归位</span></button><button type="button" data-import-reset hidden><span data-i18n="ui.9b904c0e2faf">重新选择</span></button><button type="button" data-import-skip hidden><span data-i18n="mailImport.skipFile">跳过此文件，继续添加</span></button><button type="button" data-import-retry-files hidden><span data-i18n="mailImport.retryFiles">仅重试问题文件</span></button><button type="button" data-import-pause hidden><span data-i18n="ui.8d12fc0d4eb2">暂停</span></button><span></span><button type="button" data-import-close><span data-i18n="ui.3fd47edce45b">关闭</span></button><button type="button" class="primary-action" data-import-action disabled><span data-i18n="mailImport.start">开始导入</span></button></footer>`;
+    </div><footer><button type="button" data-import-organize hidden><span data-i18n="importFix.organize">按源文件夹归位</span></button><button type="button" data-import-reset hidden><span data-i18n="ui.9b904c0e2faf">重新选择</span></button><button type="button" data-import-skip hidden><span data-i18n="mailImport.skipFile">跳过此文件，继续添加</span></button><button type="button" data-import-retry-files hidden><span data-i18n="mailImport.retryFiles">仅重试问题文件</span></button><button type="button" data-import-pause hidden><span data-i18n="ui.8d12fc0d4eb2">暂停</span></button><span></span><button type="button" data-import-close><span data-i18n="dlg.close">关闭</span></button><button type="button" class="primary-action" data-import-action disabled><span data-i18n="mailImport.start">开始导入</span></button></footer>`;
   document.body.append(dialog);
   const $ = selector => dialog.querySelector(selector);
   let files = [], job = null, accountId = '', uploading = false, controller = null, inFlight = false;
@@ -156,6 +156,7 @@
   }
   function paint() {
     const working = busy(), state = job?.state;
+    if (job && !uploading) persistProgress(accountId,job);
     const reviewed = ['ready','importing','completed'].includes(state) || (['paused','failed'].includes(state) && job.phase === 'import');
     const step = !job ? 'select' : state === 'completed' || state === 'ready' && !job.new ? 'done' : 'apply';
     dialog.querySelectorAll('[data-step]').forEach(n => { n.classList.toggle('active', n.dataset.step === step); if (n.dataset.step === step) n.setAttribute('aria-current','step'); else n.removeAttribute('aria-current'); });
@@ -171,7 +172,8 @@
     dialog.querySelectorAll('[data-import-job]').forEach(n => n.disabled = busy());
     $('[data-import-select]').hidden = Boolean(job) && (!canResumeUpload() || working);
     $('[data-import-progress]').hidden = !job;
-    mailaiBindUI($('[data-import-status]'), "textContent", () => (uploading ? mailaiTemplate`正在添加文件：${job?.processed || 0} / ${files.length}` : state === 'paused' ? mailaiTemplate`${job.phase === 'import' ? mailaiText('导入') : mailaiText('扫描')}已暂停。点击「继续」恢复。` : mailaiSystemMessage(job?.error) || (job?.state === 'collecting' && job.expected_files && job.files !== job.expected_files ? mailaiTemplate`已保留 ${job.files - (job.skipped_files || 0)} / ${job.expected_files} 个文件。${files.length ? mailaiText('点击「继续添加」接着传输。') : mailaiText('请选择原批次文件继续，已添加的文件会校验复用。')}` : mailaiSystemMessage(job?.message)) || mailaiText('文件已添加，点击继续扫描')));
+    mailaiBindUI($('[data-import-status]'), "textContent", () => (uploading ? mailaiTemplate`正在添加文件：${job?.processed || 0} / ${files.length}` : state === 'paused' ? mailaiTemplate`${job.phase === 'import' ? mailaiText('导入') : mailaiText('扫描')}已暂停。点击「继续」恢复。` : mailaiSystemMessage(job?.error) || (job?.state === 'collecting' && job.expected_files && job.files !== job.expected_files ? mailaiTemplate`已保留 ${job.files - (job.skipped_files || 0)} / ${job.expected_files} 个文件。${files.length ? mailaiText('点击「继续添加」接着传输。') : mailaiText('请选择原批次文件继续，已添加的文件会校验复用。')}` : mailaiSystemMessage(job?.message)) || (state==='scanning' ? window.mailaiInbox.text('scan',job.found || 0) :
+        state==='importing' ? window.mailaiInbox.text('saving',job.imported || 0) : mailaiText('文件已添加，点击继续扫描'))));
     setPending(working);
     const progress = $('progress');
     const total = job?.phase === 'upload' ? job.expected_files : job?.total || 0;
@@ -240,6 +242,7 @@
     $('[data-import-skipped]').hidden = !job?.skipped_files;
     mailaiBindUI($('[data-import-skipped]'), 'textContent', () => job?.skipped_files ? mailaiTemplate`已单独跳过 ${job.skipped_files} 个文件，扫描后的问题清单会保留记录，方便之后补导。` : '');
     const action = $('[data-import-action]');
+    action.hidden = state === 'scanning' || state === 'importing';
     mailaiBindUI(action, "textContent", () => (inFlight && !uploading ? mailaiText('请稍候…') : state === 'completed' ? (job.imported || job.duplicates ? mailaiText('查看导入邮件') : mailaiText('重新选择')) : ['paused','failed'].includes(state) ? mailaiText('继续') : state === 'ready' ? mailaiTemplate`导入缺少的 ${job.new} 封邮件` : canResumeUpload() && job.files < job.expected_files ? mailaiText('继续添加') : mailaiText('开始导入')));
     action.disabled = working || (state === 'collecting' && job.files !== job.expected_files && files.length !== job.expected_files) || (!job ? !files.length || !accountId || Boolean(labelError()) : state === 'ready' ? !job.new : !['completed','paused','failed','collecting'].includes(state));
     paintUpload();
@@ -298,12 +301,16 @@
     $('#mail-import-files').value = ''; $('#mail-import-folder').value = '';
     $('[data-import-selected]').replaceChildren(); $('[data-import-history]').replaceChildren();
     mailaiBindUI($('[data-import-error]'), "textContent", () => (accountId ? '' : mailaiText('请先在「设置 → 邮箱账号」添加邮箱，再导入旧邮件。')));
-    paint(); dialog.showModal(); $('#mail-import-account').focus(); listHistory();
+    paint(); dialog.showModal(); syncProgress(); $('#mail-import-account').focus(); listHistory();
   }
   async function close() {
     if (inFlight && !uploading) { mailaiBindUI($('[data-import-error]'), "textContent", () => (mailaiText('正在提交操作，请稍候再关闭窗口。'))); return; }
     if (uploading) { mailaiBindUI($('[data-import-error]'), "textContent", () => (mailaiText('正在添加文件。请先点击「停止添加」，再关闭窗口。'))); return; }
-    clearTimeout(timer); generation++; setPending(false); mailaiDismissDialog(dialog);
+    clearTimeout(timer); generation++; setPending(false);
+    // A native dialog stays open throughout its exit animation. Start the
+    // background watcher only after the foreground poller has relinquished it.
+    if (!await mailaiDismissDialog(dialog)) return;
+    trackImport();
     void refreshImported();
     returnFocus?.focus({preventScroll:true});
   }
@@ -316,8 +323,11 @@
   for (const selector of ['#mail-import-files','#mail-import-folder']) $(selector).onchange=event=>{if (busy() || (job && !canResumeUpload())) return; files=Array.from(event.target.files || []); uploadCursor = 0; failedUpload = null; selected();};
   $('[data-import-history]').onclick = async event => {
     const n = event.target.closest('[data-import-job]'); if (!n || busy()) return;
+    await restoreJob(n.dataset.importJob);
+  };
+  async function restoreJob(token) {
     const version = ++generation; inFlight = true; paint();
-    try { const result = await request('/' + n.dataset.importJob); if (version !== generation) return;
+    try { const result = await request('/' + token); if (version !== generation) return;
       retryTargets = []; job = result; files = sessionFiles.get(accountId + ':' + job.token) || []; uploadCursor = 0; failedUpload = null; renderedSamples = renderedIssues = renderedFolders = ''; $('#mail-import-label').value = job.label;
     } catch (error) { $('[data-import-error]').textContent = mailaiSystemMessage(error.message); }
     finally { inFlight = false; paint(); poll(); }
@@ -326,6 +336,7 @@
     if (busy()) return;
     inFlight = true; paint();
     try { if (job && job.state !== 'completed') await request('/' + job.token, {method:'DELETE'});
+      if (job) forgetProgress(accountId,job.token);
       job = null; files = []; retryTargets = []; uploadCursor = 0; failedUpload = null; generation++; clearTimeout(timer); setPending(false);
       $('#mail-import-files').value = ''; $('#mail-import-folder').value = '';
       $('[data-import-errors]').open = false; $('[data-import-folders]').open = false;
@@ -506,6 +517,8 @@
         }
         uploading = false; controller = null; transfer = null;
       }
+      // Remember before awaiting the server: a reload can race its response.
+      persistProgress(accountId,{token:job.token,state:'scanning'});
       job = await post('/' + job.token + (job.state === 'ready' || job.phase === 'import' ? '/apply' : '/scan'));
       if (version === generation) { paint(); poll(); }
     } catch (error) {
@@ -524,5 +537,117 @@
     renderedSamples = renderedIssues = renderedFolders = '';
     if (dialog.open) paint();
   });
-  window.mailaiMailImport = {open};
+  // Persist one opaque token per account, never file names, subjects or mail.
+  // Look it up at most once per view. The server remains the source of truth.
+  const known = new Map();
+  const progressKey=owner=>'mailai.import.active.'+owner;
+  function tokenFor(owner) {
+    if (!known.has(owner)) {
+      let token='';
+      try { token=localStorage.getItem(progressKey(owner))||''; } catch {}
+      known.set(owner,/^[0-9a-f]{32}$/.test(token)?token:'');
+    }
+    return known.get(owner);
+  }
+  function forgetProgress(owner,token) {
+    if (batches.get(owner)?.token===token) batches.delete(owner);
+    if (tokenFor(owner)!==token) return;
+    known.set(owner,'');
+    try {
+      if (localStorage.getItem(progressKey(owner))===token) localStorage.removeItem(progressKey(owner));
+    } catch {}
+  }
+  function persistProgress(owner,task) {
+    if (!owner || !task?.token) return;
+    if (!['scanning','importing'].includes(task.state)) {
+      if (!['collecting','uploading'].includes(task.state)) forgetProgress(owner,task.token);
+      return;
+    }
+    if (tokenFor(owner)===task.token) return;
+    known.set(owner,task.token);
+    try { localStorage.setItem(progressKey(owner),task.token); } catch {}
+  }
+  // Watch only a known running batch after its dialog closes. No timer or
+  // history requests during ordinary use. Never report a different account.
+  const background = document.getElementById('background-import');
+  const batches = new Map();
+  let progressTimer, pending = false;
+  function currentBatch() {
+    if (dialog.open || specialMailbox || currentFilter.search) return;
+    const owner=activeMailAccount()?.id;
+    if (!owner) return;
+    const token=tokenFor(owner);
+    if (token && !batches.has(owner)) batches.set(owner,{token,state:'restoring'});
+    return batches.get(owner);
+  }
+  function syncProgress() {
+    const batch = currentBatch();
+    if (background.hidden !== !batch) background.hidden = !batch;
+    if (!batch) {
+      if (progressTimer) { clearTimeout(progressTimer); progressTimer=null; }
+      return;
+    }
+    const t = window.mailaiInbox.text;
+    const label = batch.retries ? t('again') : batch.state==='restoring' ? t('restoring') : batch.state==='scanning' ? t('scan',batch.found || 0) :
+      batch.state==='importing' ? t('saving',batch.imported || 0) : batch.state==='paused' ? t('attention') :
+      batch.state==='ready' ? t('review') : t('trouble');
+    if (background.textContent!==label) background.textContent=label;
+    background.title=t('watch');
+    if (!pending && !progressTimer && !document.hidden && ['restoring','importing','scanning'].includes(batch.state))
+      progressTimer=setTimeout(progress, batch.retries?10000:batch.state==='restoring'?150:3000);
+  }
+  async function progress() {
+    progressTimer=null;
+    const batch=currentBatch();
+    if (!batch || document.hidden) return;
+    const owner=activeMailAccount().id;
+    pending=true;
+    try {
+      const result=await request('/'+batch.token+'?progress_only=true',{accountId:owner,timeoutMs:10000});
+      if (batches.get(owner)!==batch || result.token!==batch.token) return;
+      if (result.state==='completed') {
+        forgetProgress(owner,batch.token);
+        if (result.failed) batches.set(owner,result);
+        else batches.delete(owner);
+        window.mailaiMailboxStore?.invalidate(owner);
+        if (activeMailAccount()?.id===owner) {
+          await loadSystemConfig();
+          if (activeMailAccount()?.id===owner) await loadData({silent:true});
+        }
+      } else batches.set(owner,result);
+    } catch (error) {
+      if (batches.get(owner)!==batch) return;
+      if (error.status===409 || error.status===404) { forgetProgress(owner,batch.token); return; }
+      if (batches.get(owner)===batch && (batch.retries=(batch.retries||0)+1)>2) {
+        batch.state='unknown';batch.retries=0;
+      }
+    } finally {pending=false;syncProgress();}
+  }
+  function trackImport() {
+    if (job && ['scanning','importing'].includes(job.state)) batches.set(accountId,{...job});
+    else if (job && batches.get(accountId)?.token===job.token) batches.delete(accountId);
+    syncProgress();
+  }
+  background.onclick=async()=>{
+    const batch=currentBatch();
+    if (!batch) return;
+    const owner=activeMailAccount().id;
+    await open(owner);
+    if (!dialog.open || owner!==accountId) return;
+    await restoreJob(batch.token);
+  };
+  window.addEventListener('storage',event=>{
+    const owner=activeMailAccount()?.id;
+    if (!event.key?.startsWith('mailai.import.active.')) return;
+    const changed=event.key.slice('mailai.import.active.'.length);
+    known.delete(changed);
+    batches.delete(changed);
+    if (changed===owner) syncProgress();
+  });
+  document.addEventListener('visibilitychange', syncProgress);
+  document.addEventListener('mailai:language-changed', syncProgress);
+  document.getElementById('email-list').addEventListener('click',e=>{
+    if (e.target.closest('[data-inbox-import]')) open();
+  });
+  window.mailaiMailImport = {open,syncProgress};
 })();

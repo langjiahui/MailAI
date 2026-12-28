@@ -374,11 +374,14 @@
       if(refreshNav!=null && live(key,refreshNav))void refresh(entry,key,refreshNav).catch(()=>{});
     }
   }
-  function filterChanged(){
+  function filterChanged({languageChanged=false}={}){
     if(painting || !supports())return false;
     const q=query(),key=keyOf(q);
     if(current && current.key===key && !current.invalid){paint(current);return true;}
-    if(current && current.data && q.unread && !q.search &&
+    // A read may invalidate the visible page just before a language switch.
+    // Relabel that same view immediately and still fetch the fresh page below.
+    if(languageChanged && current?.data && current.key===key)paint(current);
+    else if(current && current.data && q.unread && !q.search &&
        (current.key===key || (current.query.unified && q.unified && JSON.stringify(current.query)===JSON.stringify(q)))){
       paint(current,{silent:true});
     }

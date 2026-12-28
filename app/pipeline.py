@@ -709,7 +709,7 @@ def fetch_all(batch: int = 50, continue_with_folders: bool = False) -> dict:
             _set_fetch_state(True, operation="fetch_all", total=total,
                              message=f"发现 {total} 封未处理邮件，正在分批处理...")
             processed = 0
-            history_offset = db.count_history_imported()
+            history_offset = db.count_history_imported(max(config.HISTORY_AI_LIMIT, config.HISTORY_DEEP_SCAN_LIMIT))
             for i in range(0, total, batch):
                 if _is_canceled():
                     _set_fetch_state(False, operation="fetch_all", total=total,
@@ -1232,7 +1232,7 @@ def fetch_more(limit: int = 20) -> dict:
                              message=f"发现 {total} 封更早邮件，正在处理...")
             ordered = messages.newest_first() if hasattr(messages, 'newest_first') else sorted(messages, key=lambda x: x[0], reverse=True)
             idx = 0
-            history_offset = db.count_history_imported()
+            history_offset = db.count_history_imported(max(config.HISTORY_AI_LIMIT, config.HISTORY_DEEP_SCAN_LIMIT))
             for idx, (uid, raw) in enumerate(ordered, 1):
                 if _is_canceled():
                     _set_fetch_state(False, operation="fetch_more", total=total,

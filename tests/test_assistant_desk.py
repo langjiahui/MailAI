@@ -51,7 +51,35 @@ def main():
         assert not db.get_draft(result['draft'])['to_addr']
         reject(desk.confirm,h['token'],args)
         assert not db.list_sent_messages()
-        print('PASS desk and handover')
+        db.add_todos(eid, [{'title':'核对排期','deadline':datetime.now().date().isoformat()}])
+        with db.conn() as c:
+            c.execute("UPDATE emails SET arrival_kind='history', date='2000-01-01' WHERE id=?", (eid,))
+        day=desk.overview()
+        assert not day['replies'] and day['tasks'] and not day['tasks'][0].get('quote')
+        with db.conn() as c:
+            c.execute("UPDATE emails SET date=?,is_local_archive=1 WHERE id=?", (datetime.now().isoformat(),eid))
+        assert not desk.overview()['replies']
+        with db.conn() as c:
+            c.execute("UPDATE emails SET is_local_archive=0 WHERE id=?", (eid,))
+        assert desk.overview()['tasks'][0]['quote']=='请确认交期'
+        with db.conn() as c:
+            c.execute("UPDATE emails SET thread_id='release-window',body_text=? WHERE id=?",
+                      ('请周五前回复。更新：本次提交已取消。',eid))
+        assert not desk.overview()['replies']
+        with db.conn() as c:
+            c.execute("UPDATE emails SET body_text='请周五前回复。',date='2024-10-01',arrival_kind='new' WHERE id=?", (eid,))
+        db.upsert_email(dict(uid=9,from_addr='other@test.com',subject='更正',verdict='clean',status='inbox',
+            thread_id='release-window',body_text='原计划已取消。',date=datetime.now().isoformat()))
+        assert not desk.overview()['replies'], 'A newer message in the same thread cancels a request across senders'
+        with db.conn() as c:
+            c.execute("UPDATE emails SET thread_id='independent' WHERE uid=9")
+            c.executemany("""INSERT INTO emails(uid,folder,is_local_archive,arrival_kind,verdict,status,body_text)
+                          VALUES(?, 'LOCAL_IMPORT/INBOX', 1,'history','clean','inbox','请周五前回复。')""",
+                          [(i,) for i in range(500)])
+        db.upsert_email(dict(uid=12,from_addr='new@test.com',subject='新邮件',verdict='clean',status='inbox',
+            body_text='仅供参考',date=datetime.now().isoformat()))
+        assert [r['id'] for r in desk.overview()['replies']]==[eid], 'Imports must not displace an active request'
+        print('PASS desk, historical mail, reminder sources and handover')
 
 
 if __name__=='__main__':

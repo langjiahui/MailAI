@@ -36,6 +36,7 @@
     ['theme-mode-choice', THEME_MODE_KEY], ['font-size-choice', 'mailai-font-scale'],
     ['interface-language-choice', I18N_STORAGE_KEY], ['workspace-density-choice', 'mailai-density'],
     ['mail-list-view-choice', 'mailai-mail-list-view'], ['show-mail-list-avatars', 'mailai-mail-list-avatars'],
+    ['inbox-link-threads', 'mailai-link-threads'],
     ['show-server-folders', SERVER_FOLDER_VISIBILITY_KEY],
   ]);
   const panel = document.querySelector('[data-system-panel="preferences"]');

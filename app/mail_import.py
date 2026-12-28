@@ -116,7 +116,7 @@ def _public(job):
     return result
 
 
-def status(token):
+def status(token, progress_only=False):
     with _lock:
         job = _read(token)
         if job['state'] in ('scanning', 'importing', 'uploading') and str(_path(token)) not in _active:
@@ -124,6 +124,10 @@ def status(token):
             if job['phase'] == 'upload':
                 job.update(state='collecting', error='上次文件添加未完成，请重新选择文件。')
             _write(job)
+        if progress_only:
+            # The collapsed progress line does not need message previews, errors,
+            # folder lists or filenames. Keep polling independent of batch size.
+            return {k: job[k] for k in ('token','state','found','imported','failed') if k in job}
         return _public(job)
 
 

@@ -70,9 +70,9 @@ struct WorkSearch: View {
                             if checked { selection.removeAll { $0.id == row.id } }
                             else { selection.append(row) }
                         } label: {
-                            Image(systemName: checked ? "checkmark.circle.fill" : "circle").font(.title3).frame(width: 44, height: 44)
+                            MailSelectionIcon(selected: checked)
                         }.accessibilityLabel((checked ? String(localized: "移除来源 ") : String(localized: "选择来源 ")) + row.summary.subject)
-                            .buttonStyle(.borderless)
+                            .buttonStyle(MailPressButtonStyle(cornerRadius: 22))
                             .disabled(!checked && (selection.count >= 5 || (selection.first?.accountID ?? row.accountID) != row.accountID))
                         NavigationLink { UnifiedReaderView(store: store, item: row) } label: {
                             MailRow(summary: row.summary, account: unified ? store.accounts.first { $0.id == row.accountID }?.email : nil)
@@ -83,13 +83,16 @@ struct WorkSearch: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if !selection.isEmpty {
-                VStack(spacing: 6) {
-                    Text("同一邮箱最多 5 封，仅使用已缓存的文字。").font(.caption).foregroundStyle(.secondary)
-                    Button("核对来源 · \(selection.count)") { prepare() }.buttonStyle(MailPrimaryButton()).accessibilityIdentifier("work-evidence")
-                }.padding(.horizontal).padding(.vertical, 8).background(.regularMaterial)
+            MailGlassGroup(phase: selection.isEmpty) { glass in
+                if !selection.isEmpty {
+                    VStack(spacing: 6) {
+                        Text("同一邮箱最多 5 封，仅使用已缓存的文字。").font(.caption).foregroundStyle(.secondary)
+                        Button("核对来源 · \(selection.count)") { prepare() }.mailPrimary().mailGlassID("review", in: glass).accessibilityIdentifier("work-evidence")
+                    }.padding(.horizontal).padding(.vertical, 8).background(MailTheme.surface)
+                }
             }
         }
+        .sensoryFeedback(.selection, trigger: selection.count) { _, count in count > 0 }
         .sheet(item: $scoped) { evidence in
             AssistantPanel(text: evidence.text, store: store, owner: evidence.owner, evidence: evidence.rows)
         }
@@ -106,7 +109,7 @@ struct WorkSearch: View {
             HStack { Text(title); Image(systemName: "xmark").font(.caption2) }
                 .font(.subheadline).padding(.horizontal, 12).padding(.vertical, 7)
                 .background(MailTheme.blue.opacity(0.09), in: Capsule()).frame(minHeight: 44)
-        }.buttonStyle(.borderless).accessibilityLabel(String(localized: "移除条件 ") + title)
+        }.buttonStyle(MailPressButtonStyle(cornerRadius: 22)).accessibilityLabel(String(localized: "移除条件 ") + title)
     }
     private func reset() {
         task?.cancel(); task = nil; selection = []; online = []; cap = 0; page = 50; status = nil; filter()

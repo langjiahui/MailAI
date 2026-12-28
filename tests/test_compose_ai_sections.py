@@ -102,6 +102,28 @@ def test_checks_use_the_actual_allowed_reference_snapshot():
             streamed = asyncio.run(_events(compose.api_compose_assist_stream(payload)))[-1]
             for reply in (single,streamed):
                 assert next(item for item in reply['checks'] if item['text']=='2026年12月21日')['found_in_reference']
+            # Explicitly reviewed inline content must never be cut off after 5k or 12k.
+            original='原文。'*6000+'2026年12月21日'
+            reviewed=ComposeAssistRequest(operation='reply',inline_reply=True,original_text=original)
+            inline=compose.api_compose_assist(reviewed)
+            assert original in compose.llm_client.chat_completion.call_args.args[0][-1]['content']
+            assert inline['checks'][0]['found_in_reference']
+            reviewed.original_text='常规原文'
+            reviewed.user_instruction='请代为确认2026年12月21日'
+            assert not compose.api_compose_assist(reviewed)['checks'][0]['found_in_reference']
+            from app.mail_evidence import compose_checks
+            facts=compose_checks('周五 10:00 提交，600元，1月6日。','下周五 10:00，1,600元，11月6日。',inline=True)
+            assert {i['text']:i['found_in_reference'] for i in facts}=={
+                '周五':False,'10:00':True,'600元':False,'1月6日':False}
+            reviewed.original_text='x'*24001
+            calls=compose.llm_client.chat_completion.call_count
+            try:
+                compose.api_compose_assist(reviewed)
+            except HTTPException as error:
+                assert error.status_code == 400
+            else:
+                raise AssertionError('Overlong references must be reviewed before sending')
+            assert compose.llm_client.chat_completion.call_count == calls
             # Text excluded by the prompt's length bound cannot count as model evidence.
             cropped = compose.api_compose_assist(ComposeAssistRequest(operation='draft',
                 user_instruction='起草邮件',original_text='普通材料。'*1500+'2026年12月21日'))

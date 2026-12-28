@@ -87,7 +87,7 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section("显示模式") {
-                Picker("显示模式", selection: $appearance) { Text("跟随系统").tag("system"); Text("浅色").tag("light"); Text("深色").tag("dark") }.pickerStyle(.inline).labelsHidden()
+                Picker("显示模式", selection: $appearance) { Text("跟随系统").tag("system"); Text("浅色").tag("light"); Text("深色").tag("dark") }.pickerStyle(.inline).labelsHidden().sensoryFeedback(.selection, trigger: appearance)
             }.listRowBackground(MailTheme.surface)
             Section("外观主题") {
                 HStack { Circle().fill(MailTheme.blue).frame(width: 24, height: 24); Text("宝武蓝 · 蓝白"); Spacer(); Image(systemName: "checkmark").foregroundStyle(MailTheme.blue) }
@@ -99,7 +99,7 @@ struct AppearanceSettingsView: View {
                 }.padding(.vertical, 8)
             }.listRowBackground(MailTheme.surface)
             Section {
-                LabeledContent("字号", value: "\(Int(readerSize)) pt")
+                LabeledContent("字号", value: "\(Int(readerSize)) pt").monospacedDigit()
                 Slider(value: $readerSize, in: 14...26, step: 1).accessibilityLabel(String(localized: "正文字号"))
             } header: { Text("邮件正文字号") } footer: { Text("界面文字跟随系统动态字号；此项调整邮件正文。") }.listRowBackground(MailTheme.surface)
         }.scrollContentBackground(.hidden).background(MailTheme.canvas).navigationTitle(String(localized: "外观与阅读")).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
