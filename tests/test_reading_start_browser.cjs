@@ -121,6 +121,7 @@ const {chromium,webkit}=require('playwright');
    await p.setViewportSize({width:900,height:720});
    const withAttachment=p.locator('#email-list .email-item[data-id="1"]').first();
    await withAttachment.click();
+   await p.locator('.attachments .attachment-row').first().hover();
    await p.locator('.attachments .attachment-preview-action').first().click();
    await p.locator('.file-preview pre').waitFor();
    await p.keyboard.press('Escape');

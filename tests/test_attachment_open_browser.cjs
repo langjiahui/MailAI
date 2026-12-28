@@ -20,11 +20,43 @@ const assert = require('node:assert/strict');
         download_attachment: async (...args) => {window.nativeDownloads.push(args); return {ok:false,canceled:true};},
       }};
     });
-    await page.goto('http://127.0.0.1:18795');
+    await page.goto(process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18795');
     await page.locator('.email-item').first().waitFor();
     await page.locator('#app-preloader').waitFor({state:'hidden'});
     await page.evaluate(async () => {await selectEmail(1);});
     const originalAccount = await page.evaluate(() => activeMailAccount().id);
+    const row = page.locator('.attachments .attachment-row').first();
+    const actions = row.locator('.attachment-preview-action,.attachment-save-action');
+    async function expectActions(visible) {
+      await page.waitForFunction(({row, visible}) => {
+        const links = row.querySelectorAll('.attachment-preview-action,.attachment-save-action');
+        return links.length===2 && [...links].every(link => {
+          const style = getComputedStyle(link);
+          return Number(style.opacity)===Number(visible) && (style.pointerEvents!=='none')===visible;
+        });
+      }, {row:await row.elementHandle(), visible});
+    }
+    await page.mouse.move(1,1);
+    await row.waitFor();
+    await expectActions(false);
+    // The reader can still be sliding into place. Compare layout inside the card.
+    const nameLayout = () => row.evaluate(card => {
+      const box = card.getBoundingClientRect();
+      const name = card.querySelector('.att-name').getBoundingClientRect();
+      return [name.x-box.x,name.y-box.y,name.width,name.height].map(Math.round);
+    });
+    const resting = await nameLayout();
+    await row.hover();
+    await expectActions(true);
+    assert.deepEqual(await nameLayout(),resting);
+    await page.mouse.move(1,1);
+    await expectActions(false);
+    await row.locator('.attachment').focus();
+    await expectActions(true);
+    await actions.first().focus();
+    await expectActions(true);
+    await actions.last().focus();
+    await expectActions(true);
     await page.locator('.attachment').first().click();
     await page.waitForFunction(() => nativeOpens.length === 1);
     assert.deepEqual(await page.evaluate(() => nativeOpens[0]), [1,0,originalAccount,'email']);
@@ -43,6 +75,7 @@ const assert = require('node:assert/strict');
     await page.locator('.file-preview [data-preview-download]').click();
     assert.equal(await page.evaluate(() => nativeDownloads.length), 1);
     await page.keyboard.press('Escape');
+    await row.hover();
     await page.locator('.attachments .attachment-save-action').first().click();
     await page.waitForFunction(() => nativeDownloads.length === 2);
     await page.evaluate(() => window.holdNativeOpen = true);
@@ -93,6 +126,7 @@ const assert = require('node:assert/strict');
     const [download] = await Promise.all([page.waitForEvent('download'),page.locator('.attachment').first().click()]);
     assert.equal(download.suggestedFilename(), '交付安排.csv');
     assert.equal(await page.locator('.file-preview').isVisible(), false);
+    await row.hover();
     await page.locator('.attachments .attachment-preview-action').first().click();
     await page.locator('.file-preview pre').waitFor();
     assert.deepEqual(errors, []);
