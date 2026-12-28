@@ -33,7 +33,7 @@ struct SettingsView: View {
     }
     private func settingsRow(_ title: String, symbol: String, detail: String? = nil) -> some View {
         HStack(spacing: 12) {
-            SettingsIcon(symbol: symbol)
+            if symbol == "sparkles" { PocketBird(size: 32) } else { SettingsIcon(symbol: symbol) }
             VStack(alignment: .leading, spacing: 3) { Text(title); if let detail { Text(detail).font(.caption).foregroundStyle(MailTheme.secondary) } }
         }.padding(.vertical, 3)
     }
@@ -110,7 +110,7 @@ struct AboutView: View {
         List {
             Section {
                 VStack(spacing: 10) {
-                    Image(systemName: "envelope.open.fill").font(.system(size: 40)).foregroundStyle(MailTheme.blue).padding(16).background(MailTheme.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
+                    PocketLogo()
                     Text("MailAI").font(.title2.bold())
                     Text("把邮箱，放进口袋").foregroundStyle(MailTheme.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
@@ -121,6 +121,7 @@ struct AboutView: View {
                 NavigationLink("隐私与数据") { PrivacyView() }
                 NavigationLink("开源许可") { LicensesView() }
             }.listRowBackground(MailTheme.surface)
+            PocketJourney()
         }.scrollContentBackground(.hidden).background(MailTheme.canvas).navigationTitle(String(localized: "关于 MailAI")).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
     }
 

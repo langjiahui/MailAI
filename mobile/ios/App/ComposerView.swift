@@ -262,7 +262,7 @@ struct ComposerView: View {
                 Button("斜体", systemImage: "italic") { editor.format(.italic) }
                 Button("下划线", systemImage: "underline") { editor.format(.underline) }
             } label: { Text("Aa").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "文字格式")).frame(maxWidth: .infinity)
-            Button { polishRequest = DraftPolishRequest(draftID: store.draft.id, text: editingText, fullText: store.draft.text, quote: quotedText ?? "") } label: { Group { if dynamicTypeSize.isAccessibilitySize { Image(systemName: "sparkles") } else { Label("小邮", systemImage: "sparkles") } }.frame(minHeight: 44) }.accessibilityLabel(String(localized: "小邮润色")).disabled(store.draft.text.isEmpty).frame(maxWidth: .infinity)
+            Button { polishRequest = DraftPolishRequest(draftID: store.draft.id, text: editingText, fullText: store.draft.text, quote: quotedText ?? "") } label: { PocketEntry().frame(minHeight: 44) }.accessibilityLabel(String(localized: "小邮润色")).disabled(store.draft.text.isEmpty).frame(maxWidth: .infinity)
             Button { editor.dismissKeyboard() } label: { Image(systemName: "keyboard.chevron.compact.down").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "收起键盘")).frame(maxWidth: .infinity)
         }.font(.callout).dynamicTypeSize(...DynamicTypeSize.xxxLarge).padding(.horizontal, 8).background(MailTheme.surface).overlay(alignment: .top) { Divider() }.disabled(!editable)
     }

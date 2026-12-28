@@ -1,0 +1,17 @@
+<resources>
+    <string name="pocket_arrival">First Meeting</string>
+    <string name="pocket_scarf">Little Messenger</string>
+    <string name="pocket_cap">Junior Postie</string>
+    <string name="pocket_feather">Golden Feather</string>
+    <string name="pocket_first">Your first day with Xiaoyou</string>
+    <plurals name="pocket_days">
+        <item quantity="one">%1$d day with Xiaoyou</item>
+        <item quantity="other">%1$d days with Xiaoyou</item>
+    </plurals>
+    <string name="pocket_day">Day %1$d</string>
+    <string name="pocket_unlocked">Unlocked</string>
+    <string name="pocket_tagline">Your mailbox in your pocket</string>
+    <string name="pocket_expanded">Journey expanded</string>
+    <string name="pocket_collapsed">Journey collapsed</string>
+    <string name="pocket_hint">Each day you use your mailbox counts once. Breaks never reset your progress. Your progress stays on this device.</string>
+</resources>

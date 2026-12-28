@@ -77,6 +77,17 @@ class LocalizedExperienceTest {
                     .assertContentDescriptionEquals(if (english) "Xiaoyou" else "小邮")
                 scenario.onActivity { vm.go("settings") }
                 inspect("settings", hasTestTag("preferences-list"))
+                val journey = compose.onNodeWithTag("pocket-journey")
+                journey.performScrollTo().assertIsDisplayed()
+                inspect("about", hasTestTag("pocket-journey"))
+                journey.performClick()
+                // At day 90 the collapsed header and the last row share a stage name.
+                val finalStage = hasText(if (english) "Golden Feather" else "金羽邮差") and
+                    !hasTestTag("pocket-journey")
+                compose.onNode(finalStage).performScrollTo().assertIsDisplayed()
+                inspect("journey", finalStage)
+                journey.performScrollTo().performClick()
+                compose.onNode(finalStage).assertDoesNotExist()
                 scenario.onActivity { vm.openAssistantSettings() }
                 inspect("models", hasTestTag("xiaoyou-key"))
                 scenario.onActivity { vm.go("boxes") }

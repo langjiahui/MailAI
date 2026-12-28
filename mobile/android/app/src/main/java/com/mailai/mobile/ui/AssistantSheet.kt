@@ -1,11 +1,6 @@
 package com.mailai.mobile.ui
 
 import com.mailai.mobile.appText
-import android.animation.ValueAnimator
-import android.os.PowerManager
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -19,11 +14,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,31 +34,8 @@ internal fun XiaoyouButton(vm: MailViewModel) {
         enabled = !vm.busy,
         modifier = Modifier.size(48.dp).testTag("xiaoyou-open"),
     ) {
-        Image(painterResource(R.drawable.ic_xiaoyou), appText(R.string.mail_xiaoyou), Modifier.size(30.dp))
+        PocketBird(32.dp, description = appText(R.string.mail_xiaoyou))
     }
-}
-
-@Composable
-private fun XiaoyouFace(a: AssistantController) {
-    val context = LocalContext.current
-    val motion =
-        ValueAnimator.areAnimatorsEnabled() &&
-            !context.getSystemService(PowerManager::class.java).isPowerSaveMode
-    // A finite tilt on a real task transition, never a repeating breathing or thinking loop.
-    val angle by
-        animateFloatAsState(
-            if (motion && a.generating) -4f else 0f,
-            tween(if (motion) 160 else 0),
-            label = appText(R.string.mail_xiaoyou_status),
-        )
-    val art =
-        when {
-            a.failed -> R.drawable.ic_xiaoyou
-            a.generating -> R.drawable.ic_xiaoyou_thinking
-            a.complete -> R.drawable.ic_xiaoyou_happy
-            else -> R.drawable.ic_xiaoyou
-        }
-    Image(painterResource(art), null, Modifier.size(38.dp).graphicsLayer { rotationZ = angle })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,7 +74,7 @@ internal fun AssistantSheet(vm: MailViewModel) {
         closeLabel = appText(R.string.mail_close),
         closeEnabled = !a.loading && !a.applying && !closing,
         onClose = { leave { a.close() } },
-        leading = { XiaoyouFace(a) },
+        leading = { PocketBird(40.dp, assistant = true, working = a.generating, happy = a.complete && !a.failed) },
     ) {
         Column(Modifier.fillMaxWidth().testTag("xiaoyou-sheet")) {
             Column(
