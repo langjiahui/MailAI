@@ -113,7 +113,13 @@ html[data-theme] body #system-view>.system-panel[data-system-panel="account"]:ha
 #system-view .account-workspace.editor-open .saved-account { min-height:66px; padding:11px; border-radius:11px; }
 #system-view .account-workspace.editor-open .account-isolation-note { margin-top:18px; padding-top:16px; font-size:11px; line-height:1.7; }
 .mail-add-panel[data-login-busy="true"] { cursor:progress; }
-#onboarding-form.mail-login-await-provider > :not(#onboarding-later):not(#onboarding-manage-accounts) { display:none; }
+#onboarding-form.mail-login-await-provider > :not(.onboarding-alternatives):not(#onboarding-manage-accounts) { display:none; }
+#onboarding-form .onboarding-alternatives { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 12px; margin-top:9px; }
+html[data-theme] body #onboarding-form .onboarding-alternatives button {
+  padding:7px 12px; min-height:36px; font-weight:500; color:var(--desk-accent);
+  border:0; background:transparent; border-radius:9px; box-shadow:none; overflow-wrap:anywhere;
+}
+html[data-theme] body #onboarding-form .onboarding-alternatives button:is(:hover,:focus-visible) { background:var(--desk-hover); }
 #onboarding-form .onboarding-help { display:none; }
 #mail-login-onboarding { width:100%; margin-top:8px; }
 #mail-login-onboarding[hidden] { display:none; }

@@ -149,11 +149,13 @@ def pending_mail_notifications(*, now=None, limit=5):
             "AND remote_missing=0 ORDER BY notification_retry_at,id LIMIT ?", (now, limit))]
 
 
-def count_history_imported() -> int:
-    """Count durable history rows so paged imports share one global AI window."""
+def count_history_imported(limit: int | None = None) -> int:
+    """Local archive imports never consume the server AI or deep-scan window."""
     with conn() as c:
         row = c.execute(
-            "SELECT COUNT(*) AS n FROM emails WHERE arrival_kind='history'"
+            """SELECT COUNT(*) AS n FROM (
+                SELECT 1 FROM emails WHERE is_local_archive=0 AND arrival_kind='history' LIMIT ?
+            )""", (-1 if limit is None else max(0, limit),)
         ).fetchone()
         return int(row["n"] or 0)
 

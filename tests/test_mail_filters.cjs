@@ -38,8 +38,8 @@ for (const facet of ['phishing', 'suspicious', 'clean', 'unreviewed']) {
     `Late mailbox-folder refresh must not overwrite the ${facet} count for the selected scope`);
 }
 const filterBody = js.slice(js.indexOf('function applyFilters('), js.indexOf('\n}', js.indexOf('function applyFilters(')) + 2);
-assert.match(filterBody, /function applyFilters\(\{silent = false, page = null, paged = Boolean\(page\)\} = \{\}\)/,
-  'A server page owns the paged state and an absent page still defaults to local filtering');
+assert.match(filterBody, /function applyFilters\(\{silent = false, page = null, paged = Boolean\(page\), languageChanged = false\} = \{\}\)/,
+  'A server page owns the paged state, an absent page defaults to local filtering and relabeling is opt-in');
 assert.match(filterBody, /page \? \(page\.facets\.risk\[verdict\] \|\| 0\) : riskRows\.filter\(e => mailVerdictKey\(e\) === verdict\)\.length[\s\S]*if \(page\) renderCategoryNav\(\[\], page\.facets\.categories\);\s*else renderCategoryNav\(list\)/,
   'Risk and category badges must be owned by the current filtered mailbox scope');
 

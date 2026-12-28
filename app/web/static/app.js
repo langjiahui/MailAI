@@ -643,6 +643,7 @@ function renderAssistantWelcome() {
   const wrap = document.getElementById('assistant-messages');
   wrap.replaceChildren(document.getElementById('assistant-welcome-template').content.cloneNode(true));
   wrap.classList.add('is-welcome');
+  window.mailaiRenderGreeting?.();
   window.mailaiOrganizeHint?.();
   globalThis.mailaiDesk?.daily();
   window.mailaiWorkGuide?.refresh();
@@ -773,11 +774,12 @@ function openAssistant(event) {
     assistantOpenTimer = setTimeout(() => panel.classList.add('layout-stable'), 320);
   });
   window.mailOnboarding?.refreshAssistant();
+  window.mailaiRenderGreeting?.();
   window.mailaiRuns?.restore();
   if (!assistantHistoryLoaded) restoreLatestAssistantConversation();
   window.mailaiOrganizeHint?.();
   globalThis.mailaiDesk?.daily();
-  document.getElementById('assistant-input').focus({preventScroll:true});
+  (panel.querySelector('#start-assistant:not(.hidden) input') || document.getElementById('assistant-input')).focus({preventScroll:true});
 }
 async function markAssistantAlertsSeen() {
   const accountId = activeMailAccount()?.id;
@@ -1703,7 +1705,7 @@ function quoteOriginal(e, mode) {
   return `<div style="font-size:13px;line-height:1.65"><span data-i18n="ui.37e2d55dbc42">在 ${esc(fmtDate(e.date))}，${esc(e.from_addr || '')} 写道：</span></div><div style="margin-top:12px">${originalBody}</div>`;
 }
 
-async function composeFromEmail(mode) {
+async function composeFromEmail(mode, suggestedText = '') {
   if (pendingUnifiedRead) return toast(mailaiText('正在切换邮箱，请稍后再试'));
   const e = selectedEmailDetail;
   if (!e) return;
@@ -1719,9 +1721,11 @@ async function composeFromEmail(mode) {
     const optimisticCc = mode === 'reply_all' ? String(e.cc_addr || '').trim() : '';
     recipients = {to_addr: optimisticTo, cc_addr: optimisticCc};
   }
-  const opened = await openCompose({mode, resolveReply:mode === 'reply', ...recipients, subject: mode === 'forward' ? forwardSubject : replySubject,
+  const draft = {mode, resolveReply:mode === 'reply', ...recipients, subject: mode === 'forward' ? forwardSubject : replySubject,
     message_html: '', quote_html: quoteOriginal(e, mode), reply_to_email_id: e.id, in_reply_to: e.message_id || '',
-    references: [e.references_header, e.message_id].filter(Boolean).join(' '), original_text: e.body_text || '', account_id:e._account_id || activeMailAccount()?.id});
+    references: [e.references_header, e.message_id].filter(Boolean).join(' '), original_text: e.body_text || '', account_id:e._account_id || activeMailAccount()?.id};
+  if (mode === 'reply' && typeof suggestedText === 'string' && suggestedText) draft.message_html = esc(suggestedText).replace(/\n/g, '<br>');
+  const opened = await openCompose(draft);
   if (!opened) return;
   if (mode === 'forward' && Array.isArray(e.attachments) && e.attachments.length) {
     const forwardSession = draftSession;
@@ -1762,9 +1766,11 @@ async function composeFromEmail(mode) {
       if (forwardSession === draftSession && !forwardSession.canceled && !forwardSession.attachmentsClosed) renderComposeAttachments();
     }
   }
+  return opened;
 }
 
 function hideCompose() {
+  document.getElementById('inline-compose-checks')?.remove();
   draftSession.replyCheck?.controller?.abort();
   window.mailaiProductivityComposeClosed?.();
   composeDropHost.classList.remove('attachment-drag-over');
@@ -3546,13 +3552,14 @@ function hideDashboard() {
 }
 
 // ===== 筛选与排序 =====
-function applyFilters({silent = false, page = null, paged = Boolean(page)} = {}) {
+function applyFilters({silent = false, page = null, paged = Boolean(page), languageChanged = false} = {}) {
   syncSubjectSort();
   window.todoInsights?.syncBubble?.();
   updateFilterSummary();
   window.mailaiMailboxRail?.sync();
-  if (!paged && window.mailaiMailboxStore?.filterChanged()) return;
+  if (!paged && window.mailaiMailboxStore?.filterChanged({languageChanged})) return;
   renderMailSearchStatus();
+  window.mailaiMailImport?.syncProgress();
   document.getElementById('list-footer').classList.toggle('hidden', Boolean(specialMailbox || currentFilter.search));
   syncMailboxFilterVisibility();
   mailaiBindUI(document.getElementById('global-search'), "placeholder", () => (currentFilter.status === 'trash' ? (mailaiT('search.trash') || '搜索已删除邮件的主题、发件人、摘要…') : specialMailbox === 'sent' ? (mailaiT('search.sent') || '搜索当前已发送邮件…') : specialMailbox === 'drafts' ? (mailaiT('search.drafts') || '搜索当前草稿…') : currentServerFolder ? (mailaiT('search.folder') || '搜索当前文件夹或姓名拼音…') : (mailaiT('search.all') || '搜索主题、发件人、正文或姓名拼音…')));
@@ -3722,6 +3729,7 @@ function onMailRowClick(event) {
     event.preventDefault(); if (!renderedEmailIds.includes(id)) return;
     if (event.shiftKey) selectMailRange(id, event.metaKey || event.ctrlKey); else toggleMailSelection(id); return;
   }
+  if (globalThis.mailaiInbox?.handleRow(event, item)) return;
   if (selectedMailIds.size || mailSelectionExplicit) clearMailSelection();
   if (canSelectMailboxMail()) selectionAnchorId = renderedEmailIds.includes(id) ? id : null;
   specialMailbox ? selectSpecialMessage(id) : unifiedMailbox ? selectUnifiedEmail(id, item.dataset.accountId) : selectEmail(id);
@@ -3778,11 +3786,17 @@ function renderEmailList(emails, {silent = false, retainedRead = null, preserveS
     const hasFilters = currentFilter.unread || currentFilter.attachments || currentFilter.days !== 9999 ||
       currentFilter.verdict || currentFilter.category || currentFilter.priority || currentFilter.domain ||
       currentFilter.mailTags?.length || window.mailaiWorkflowFilterLabel?.();
+    const initialInbox = !hasFilters && !currentFilter.search && !specialMailbox && !currentServerFolder &&
+      _systemConfig?.accounts?.length && (!currentFilter.status || currentFilter.status==='inbox');
+    const syncing = initialInbox && (unifiedMailbox ? _systemConfig.accounts : [activeMailAccount()])
+      .some(account => account?.sync_status==='running');
     const emptyMarkup = `<div class="email-empty">
       <div class="empty-icon empty-mail-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="34" rx="10"/><path d="m14 22 18 14 18-14M17 46l10-9M47 46l-10-9"/><path class="empty-mail-spark" d="M49 9v6M46 12h6"/></svg></div>
-      <div class="empty-text"><strong>${currentFilter.search ? mailaiText('没有找到匹配的邮件') : mailaiText('这里暂时没有邮件')}</strong><small>${currentFilter.search ? mailaiTemplate`已在${esc(currentMailboxScopeLabel().replace(/^In /, ''))}搜索“${esc(currentFilter.search)}”` : mailaiText('可以调整筛选条件或切换文件夹')}</small></div>
+      <div class="empty-text"><strong>${syncing ? window.mailaiInbox.text('sync') : currentFilter.search ? mailaiText('没有找到匹配的邮件') : mailaiText('这里暂时没有邮件')}</strong><small>${initialInbox ? window.mailaiInbox.text(syncing?'loading':'empty') : currentFilter.search ? mailaiTemplate`已在${esc(currentMailboxScopeLabel().replace(/^In /, ''))}搜索“${esc(currentFilter.search)}”` : mailaiText('可以调整筛选条件或切换文件夹')}</small></div>
       ${currentFilter.search ? '<p class="search-empty-help" data-i18n="search.quickAdvice">试试姓名、邮箱或主题中的关键词；也可以扩大范围继续查找。</p>' : ''}
       <div class="search-empty-actions">
+        ${initialInbox && document.getElementById('background-import').hidden ?
+          '<button type="button" data-inbox-import data-i18n="inboxUx.bring">' + esc(window.mailaiInbox.text('bring')) + '</button>' : ''}
         ${currentFilter.search ? '<button type="button" data-search-recover="edit" data-i18n="searchLoop.editQuery">修改关键词</button>' : ''}
         ${specialMailbox || currentServerFolder || currentFilter.status || (currentFilter.search && unifiedMailbox)
           ? '<button type="button" data-search-recover="broaden" data-i18n="search.widen">扩大范围</button>'
@@ -3807,7 +3821,7 @@ function renderEmailList(emails, {silent = false, retainedRead = null, preserveS
   visibleEmails.forEach(e => {
     const group = currentFilter.sort==='subject-first'
       ? subjectMatch(e) ? {key:'subject',label:mailaiText('主题匹配')} : {key:'other',label:mailaiText('其他匹配')}
-      : mailDateGroup(e.date || e.created_at || '');
+      : mailDateGroup(e._linked?.anchorDate ?? (e.date || e.created_at || ''));
     if (!groups.has(group.key)) groups.set(group.key, {label:group.label, items:[]});
     groups.get(group.key).items.push(e);
   });
@@ -8917,7 +8931,7 @@ document.getElementById('btn-enable-notifications').addEventListener('click', as
 // 备份、迁移包与账号删除确认逻辑已模块化拆分至 backup-migration.js
 document.addEventListener('mailai:language-changed', () => {
   try { renderComposeAccountPicker(document.getElementById('compose-from').value); renderSignatureSelect(); } catch (_) {}
-  try { applyFilters(); updateFacetScopeLabels(); } catch (_) {}
+  try { applyFilters({languageChanged:true}); updateFacetScopeLabels(); } catch (_) {}
   try { renderSidebarAccounts(); } catch (_) {}
   try { refreshSecurityAnalysisLanguage(); } catch (_) {}
   try { if (_dashboardData) renderDashboard(_dashboardData); } catch (_) {}

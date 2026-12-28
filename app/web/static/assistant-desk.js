@@ -151,6 +151,16 @@ window.mailaiDesk=(()=>{
   }
   // A visit with no items must not consume the rest of the day.
   const dailyRequests=new WeakMap();
+  const pendingOverview=new Map();
+  function overviewFor(owner) {
+    // Rapidly reopening the welcome surface can replace its host node.
+    // Reuse the same in-flight account request, never the previous result.
+    if (!pendingOverview.has(owner)) {
+      const load=api(url,{accountId:owner}).finally(()=>pendingOverview.delete(owner));
+      pendingOverview.set(owner,load);
+    }
+    return pendingOverview.get(owner);
+  }
   const dismissed=new Set();
   const welcome=()=>document.body.classList.contains('assistant-visible') &&
     document.querySelector('#assistant-messages .assistant-welcome:not(.assistant-conversation-guide)');
@@ -168,7 +178,7 @@ window.mailaiDesk=(()=>{
     if(previous?.matches(':focus-within') || host.querySelector('.organize-hint:not(.desk-hint)'))return;
     dailyRequests.set(host,owner);
     try{
-      const data=await api(url,{accountId:owner});
+      const data=await overviewFor(owner);
       if(owner!==activeMailAccount()?.id||host!==welcome()||dailyMuted(key)||previous?.matches(':focus-within'))return;
       const {stats}=dayOverview(data);
       const parts=Object.entries(stats).filter(([,n])=>n).map(([k,n])=>`${t(k)} · ${n}`);
@@ -183,12 +193,19 @@ window.mailaiDesk=(()=>{
       const upcoming=next ? `<p>${esc(t('nextMeeting'))} ${esc(next)}</p>` : '';
       const follow=data.follows.find(f=>f.email_id&&f.deadline&&f.deadline.slice(0,10)<=data.today)
         || data.follows.find(f=>f.email_id);
-      const overdue=data.tasks.some(task=>task.deadline && (task.deadline.slice(0,10)<data.today ||
-        (task.deadline.slice(0,10)===data.today && minutes(task.deadline.slice(11,16))<current && task.deadline.length>=16)));
-      const shortcut=next && minutes(next)-current<=30?button('calendar'):overdue?button('todo'):
-        follow?.deadline && follow.deadline.slice(0,10)<=data.today?button('openFollow'):
-        stats.reply?button('openReply'):stats.due?button('todo'):next?button('calendar'):follow?button('openFollow'):'';
-      const signature=JSON.stringify([key,parts,upcoming,shortcut,follow?.email_id,data.replies[0]?.id]);
+      const target=next && minutes(next)-current<=30?'calendar':stats.due?'todo':
+        follow?.deadline && follow.deadline.slice(0,10)<=data.today?'openFollow':
+        stats.reply?'openReply':next?'calendar':follow?'openFollow':'';
+      const shortcut=target?button(target):'';
+      const focus=({calendar:t('nextMeeting')+' '+next, todo:data.tasks[0]?.title,
+        openReply:data.replies[0]?.subject, openFollow:follow?.goal})[target] || parts[0];
+      const source=target==='openReply'?data.replies[0]:target==='todo'?data.tasks[0]:null;
+      const raw=source?.quote?.trim();
+      const excerpt=window.mailaiInbox?.excerpt(raw);
+      const quote=excerpt?.raw || raw;
+      const evidence=quote?'<p dir="auto" data-user-content>'+esc(quote)+'</p>':'';
+      const origin=target==='todo' && quote && source.email_id ? button('openOrigin') : '';
+      const signature=JSON.stringify([key,parts,focus,quote,source?.email_id,upcoming,shortcut,follow?.email_id,data.replies[0]?.id]);
       if(previous?.dataset.summary===signature)return;
       hint.dataset.summary=signature;
       hint.open=Boolean(previous?.open);
@@ -197,9 +214,9 @@ window.mailaiDesk=(()=>{
         <svg class="desk-alert" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4.8 8.3a5.2 5.2 0 1 1 10.4 0c0 3.1 1.8 3.5 1.8 5 0 .8-.9 1.2-2 1.2H5c-1.1 0-2-.4-2-1.2 0-1.5 1.8-1.9 1.8-5Z M8.2 17a2.6 2.6 0 0 0 3.6 0"/>
         </svg>
-        <strong>${reminders}</strong>
+        <strong dir="auto" data-user-content>${esc(focus)}</strong>
         <svg class="desk-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6.25 4 3.5 4-3.5"/></svg>
-      </summary>${upcoming}<div class="assistant-action-buttons">${shortcut}${button('dashboard')}${button('later')}</div>`;
+      </summary>${evidence}<p class="desk-counts">${reminders}</p>${upcoming}<div class="assistant-action-buttons">${origin}${shortcut}${button('dashboard')}${button('later')}</div>`;
       hint.onclick=e=>{
         const k=e.target.closest('[data-desk]')?.dataset.desk;
         if(!k||activeMailAccount()?.id!==owner)return;
@@ -207,6 +224,7 @@ window.mailaiDesk=(()=>{
           dismissed.add(key);
           try{localStorage.setItem('mailai.desk.'+key,'1');}catch{}
         }
+        else if(k==='openOrigin')return goToAssistantEmail(source.email_id);
         else if(k==='calendar')return window.openCalendarTimeline();
         else if(k==='todo')return openTodoCenter();
         else if(k==='openFollow'||k==='openReply') {
@@ -220,11 +238,17 @@ window.mailaiDesk=(()=>{
       if(previous)previous.remove();
       if(window.mailaiReading&&!window.mailaiReading.hint('daily',hint))return;
       const actions=hint.querySelector('.assistant-action-buttons');
+      const more=document.createElement('details');
+      more.className='desk-extra';
+      more.open=Boolean(previous?.querySelector('.desk-extra')?.open);
+      const toggle=document.createElement('summary');
+      toggle.textContent=mailaiText('更多');
       const timing=document.createElement('div');
       timing.className='desk-reminder-options';
-      actions.querySelector('[data-desk=later]').classList.add('assistant-hint-quiet');
-      timing.append(...actions.querySelectorAll('.assistant-hint-quiet'));
-      actions.append(timing);
+      if (shortcut) timing.append(actions.querySelector('[data-desk=dashboard]'));
+      timing.append(actions.querySelector('[data-desk=later]'),...actions.querySelectorAll('.assistant-hint-quiet'));
+      more.append(toggle,timing);
+      actions.append(more);
       const portrait=host.querySelector('.assistant-welcome-portrait');
       if(portrait)portrait.after(hint);
       else host.prepend(hint);

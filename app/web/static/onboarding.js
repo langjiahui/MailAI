@@ -72,7 +72,7 @@
       ? mailaiText('邮箱已连接，邮件正在陆续同步，分析结果随后补充。你可以先开始阅读。')
       : interrupted
         ? mailaiTemplate`邮箱已连接，上次同步未完成。${account?.sync_error || account?.sync_message || mailaiText('可点击顶部“同步”重试。')}`
-        : mailaiText('邮箱已连接。你可以先直接阅读邮件，也可以跟着引导快速认识三栏阅读区与小邮 Agent 工作台。');
+        : window.mailaiInbox.text('welcome');
     show(mailaiText('邮箱已连接'), text, state.mailboxStep ? mailaiText('继续引导') : mailaiText('开始引导'), () => {
       hideSystemView(); mailboxRunning = true; state.deferred = false; mailboxStep();
     });
@@ -80,14 +80,13 @@
   function finishMailbox() {
     state.mailboxDone = true; state.mailboxStep = 0; mailboxRunning = false; save(); hideCard();
     if (ready()) inviteAi();
-    else show(mailaiText('邮箱引导已完成'), mailaiText('现在可以正常阅读邮件，或使用小邮免模型本机技能。配置并验证模型后，还能解锁多步查证、PDF/PPT/图表技能与持续任务。'), mailaiText('配置模型'), openModel, mailaiText('完成'));
   }
   function mailboxStep() {
     clearHighlight();
     const n = state.mailboxStep || 0;
     if (n === 0) {
       el('folder-nav')?.classList.add('start-highlight');
-      show(mailaiText('1 / 3 · 认识工作台'), mailaiText('左侧切文件夹、中间看列表，未选邮件时阅读区提供小邮快捷派单卡；也可点右下角小邮或按 ⌘K / Ctrl+K 打开五标签工作台。'), mailaiText('下一步'), () => { state.mailboxStep = 1; save(); mailboxStep(); });
+      show(mailaiText('1 / 3 · 认识工作台'), window.mailaiInbox.text('tour'), mailaiText('下一步'), () => { state.mailboxStep = 1; save(); mailboxStep(); });
     } else if (n === 1) {
       el('email-list')?.classList.add('start-highlight');
       const hasMail = !!el('email-list')?.querySelector('.email-item');
@@ -104,7 +103,7 @@
       });
     } else {
       el('reading-pane')?.classList.add('start-highlight');
-      show(mailaiText('3 / 3 · 看懂邮件内容'), ready() ? mailaiText('阅读区展示正文、AI 摘要与风险依据；点「问小邮」可连同附件多步追问、左右分屏核对原信，或一键转持续任务与填表回复。') : mailaiText('正文与四层安全检测无需模型即可使用；配置并验证模型后，可启用 AI 摘要、多步查证、技能脚本与成果对比。'), mailaiText('完成邮箱引导'), finishMailbox);
+      show(mailaiText('3 / 3 · 看懂邮件内容'), window.mailaiInbox.text(ready()?'discover':'begin'), mailaiText('完成邮箱引导'), finishMailbox);
     }
   }
   function inviteAi() {
@@ -128,11 +127,17 @@
     el('assistant-orb').focus({preventScroll:true});
   };
 
+  const historyLookups=new Map();
   async function hasAssistantHistory() {
-    try {
-      const conversations = await api('/api/assistant/conversations?limit=10');
-      return Array.isArray(conversations) && conversations.some(item => Number(item.message_count) >= 2);
-    } catch (_) { return false; }
+    const owner=activeMailAccount()?.id;
+    if (!owner) return false;
+    if (!historyLookups.has(owner)) {
+      const lookup=api('/api/assistant/conversations?limit=10',{accountId:owner})
+        .then(items=>Array.isArray(items) && items.some(item=>Number(item.message_count) >= 2))
+        .catch(()=>false).finally(()=>historyLookups.delete(owner));
+      historyLookups.set(owner,lookup);
+    }
+    return historyLookups.get(owner);
   }
 
   function closeModel() {
@@ -178,15 +183,42 @@
   function refreshAssistant() {
     const enabled = ready(); let note = el('start-assistant');
     if (!note) {
-      note = document.createElement('section'); note.id = 'start-assistant'; note.className = 'start-assistant';
-      note.innerHTML = "<h3><span data-i18n=\"ui.7bbf58d3389f\">再完成一步，启用小邮</span></h3><p><span data-i18n=\"ui.4675edf1c688\">配置并验证模型服务，启用多步查证、技能脚本（PPT / PDF / Excel / 图表）、持续任务与写信辅助；顶部「简报」与免模型本机技能仍可直接使用。</span></p><button class=\"action-btn action-primary\"><span data-i18n=\"ui.dbd3596e4a86\">配置模型</span></button>";
-      note.querySelector('button').onclick = openModel; el('assistant-messages').before(note);
+      note = document.createElement('form');
+      note.id='start-assistant';
+      note.innerHTML='<input type="search" maxlength="300" data-i18n-aria="inboxUx.search" data-i18n-placeholder="inboxUx.search" autocomplete="off">' +
+        '<button type="submit" data-i18n-aria="inboxUx.localtip" data-i18n-title="inboxUx.localtip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button>' +
+        '<button type="button" data-i18n="inboxUx.now"></button>';
+      const field=note.querySelector('input');
+      note.onsubmit=event=>{
+        event.preventDefault();
+        const query=field.value.trim();
+        if(!query)return field.focus();
+        if(query.startsWith('/') && window.mailaiSkills?.command(query))return;
+        if(window.mailaiWatches?.command(query))return;
+        closeAssistant();
+        const target=el('global-search');
+        target.value=query;
+        runGlobalSearch({immediate:true});
+        target.focus();
+      };
+      note.lastElementChild.onclick=()=>openTodoCenter();
+      el('assistant-form').before(note);
+      applyI18n(note);
+      // An explicit skill uses the existing editor and server-side skill checks.
+      new MutationObserver(refreshAssistant).observe(el('skill-selection'),{attributes:true,attributeFilter:['hidden']});
     }
-    note.classList.toggle('hidden', enabled); el('assistant-form').classList.toggle('hidden', !enabled);
-    el('assistant-messages').classList.toggle('hidden', !enabled);
-    mailaiBindUI(el('assistant-orb'), "title", () => (enabled ? mailaiText('打开小邮') : mailaiText('小邮 · 待验证模型')));
+    const owner=activeMailAccount()?.id || '';
+    if(note.dataset.owner!==owner){note.querySelector('input').value='';note.dataset.owner=owner;}
+    const local = !enabled && el('skill-selection').hidden;
+    note.classList.toggle('hidden', !local);
+    el('assistant-panel').classList.toggle('local-assistant', !enabled);
+    el('assistant-form').classList.toggle('hidden', local);
+    el('assistant-messages').classList.remove('hidden');
+    mailaiBindUI(el('assistant-orb'), "title", () => mailaiText('打开小邮'));
   }
+  let onboardingRevision=0;
   function disconnected(cfg) {
+    onboardingRevision++;
     readingTip.hidden = true;
     const returning = state.connected || cfg.accounts?.length;
     mailaiBindUI(el('onboarding-title'), "textContent", () => (returning ? mailaiText('重新连接邮箱') : mailaiText('欢迎使用 MailAI')));
@@ -196,14 +228,31 @@
     state.connected = true;
     if (!fresh && !state.mailboxDone) state.mailboxDone = true;
     save(); refreshAssistant();
+    const ticket=++onboardingRevision;
+    const owner=activeMailAccount()?.id;
+    assistantHistoryChecked=false;
+    if (!state.aiDone && ready()) {
+      // Mail and local import controls render before looking up returning users.
+      await new Promise(resolve=>window.requestIdleCallback
+        ? window.requestIdleCallback(()=>resolve(),{timeout:800}) : setTimeout(resolve,80));
+      if (ticket!==onboardingRevision || owner!==activeMailAccount()?.id) return;
+    }
     // Reinstalling can reset WebView storage while retaining the mailbox DB.
     // Conversation history is stronger evidence than a local tutorial flag.
-    if (!state.aiDone && ready() && await hasAssistantHistory()) {
+    const returning=!state.aiDone && ready() && await hasAssistantHistory();
+    if (ticket!==onboardingRevision || owner!==activeMailAccount()?.id) return;
+    if (returning) {
       state.aiDone = state.assistantUsed = true; aiRunning = false; save(); hideCard();
     }
     assistantHistoryChecked = true;
     inviteMailbox();
   }
+  el('onboarding-restore').onclick = () => {
+    el('onboarding-overlay').classList.add('hidden');
+    showSystemView('maintenance');
+    el('btn-import-portable').scrollIntoView({block:'center'});
+    el('btn-import-portable').focus();
+  };
   el('onboarding-later').onclick = () => {
     state.browsed = true; save(); el('onboarding-overlay').classList.add('hidden');
     show(mailaiText('尚未连接邮箱'), mailaiText('连接邮箱后即可同步邮件并启用四层安全检测；小邮 Agent 工作台与模型服务可稍后按需配置，你也可以先在设置中浏览功能。'), mailaiText('连接邮箱'), () => { el('onboarding-overlay').classList.remove('hidden'); hideCard(); });

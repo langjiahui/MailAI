@@ -22,6 +22,13 @@ def main():
             config.HISTORY_AI_LIMIT = 200
             db.init_db()
 
+            with db.conn() as c:
+                c.executemany("INSERT INTO emails(uid,folder,arrival_kind,is_local_archive) VALUES(?,?,?,?)",
+                              [(1,'LOCAL_IMPORT/inbox','history',1),(2,'INBOX','new',0),
+                               (3,'INBOX','history',0),(4,'INBOX','history',0)])
+            assert db.count_history_imported() == 2
+            assert db.count_history_imported(1) == 1
+            assert db.count_history_imported(0) == 0
             now = datetime.now().astimezone()
             recent = {"date": (now - timedelta(days=2)).isoformat()}
             old = {"date": (now - timedelta(days=90)).isoformat()}

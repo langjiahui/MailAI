@@ -1,0 +1,144 @@
+/* Reading cues use the existing preview line. Keep row height and column widths. */
+html[data-theme] body #email-list .email-item .inbox-excerpt {
+  display:inline-block; vertical-align:baseline; max-width:100%; height:auto; min-height:0; padding:0;
+  text-align:start; font:inherit; line-height:inherit; color:inherit; border:0;
+  background:none; box-shadow:none; white-space:nowrap; text-overflow:ellipsis;
+  border-radius:3px; overflow:hidden;
+}
+#email-list .inbox-line [hidden] { display:none!important; }
+#email-list .inbox-excerpt[aria-pressed=true] { vertical-align:bottom; }
+#email-list .inbox-senders { margin:6px 0 2px var(--mail-identity-inset,0); overflow-wrap:anywhere; }
+#email-list .inbox-senders summary { color:var(--desk-ink); font-size:13px; line-height:1.6; padding:6px 3px; cursor:pointer; }
+#email-list .inbox-senders summary::marker { color:var(--desk-muted); font-size:.72em; }
+html[data-theme] body #email-list .inbox-senders button {
+  display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:3px 8px; width:100%;
+  padding:7px 4px 7px 15px; background:none; border:0; border-radius:7px; box-shadow:none;
+  font:inherit; font-size:12px; color:var(--desk-accent); white-space:normal; overflow-wrap:anywhere; text-align:start;
+}
+#email-list .inbox-senders button time { color:var(--desk-muted); }
+html[data-theme] body #email-list .inbox-senders :is(button,summary):is(:hover,:focus-visible) { background:var(--desk-hover); }
+#reading-content .inbox-key { color:var(--desk-accent); font-weight:610; }
+#email-list .inbox-excerpt:focus-visible { outline:1px solid var(--desk-accent);outline-offset:-1px; }
+#email-list .inbox-key { color:var(--desk-accent);font-weight:580; }
+#email-list .inbox-excerpt:is(:hover,:focus-visible) .inbox-key { text-decoration:underline;text-underline-offset:2px; }
+html[data-theme] body #email-list .inbox-group,html[data-theme] body #background-import:not([hidden]) {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px; font:inherit;
+  font-size:12px; font-weight:550; line-height:1.5; color:var(--desk-accent);
+  padding:3px 5px; background:none; border:none; border-radius:6px; box-shadow:none;
+}
+#background-import[hidden] { display:none!important; }
+html[data-theme] body #background-import:not([hidden]) { flex:none; padding:7px 12px; margin-inline:12px; overflow-wrap:anywhere; }
+html[data-theme] body #email-list .email-item .inbox-group {margin-inline-start:max(0px,calc(var(--mail-identity-inset,0px) - 5px));}
+#email-list .inbox-group[aria-expanded="true"] svg { transform:rotate(180deg); }
+#email-list .inbox-group svg { transition:transform .22s ease; }
+
+#reading-content .inbox-answer {
+  display:flex; align-items:flex-start; gap:12px; min-width:0;
+  margin:22px 0 12px; padding:8px 0 16px; font-size:15px; line-height:1.8;
+  color:var(--desk-ink); overflow-wrap:anywhere;
+}
+#reading-content .inbox-answer .companion-art { flex:0 0 54px; width:54px; height:54px; min-width:0; margin-top:-5px; }
+.inbox-answer-body { min-width:0; flex:1; }
+#reading-content .inbox-answer p { margin:0; color:var(--desk-ink); font-weight:540; }
+#reading-content .inbox-answer small { display:block; color:var(--desk-muted); font-size:12px; }
+#reading-content .inbox-reference {
+  display:block; inline-size:100%; box-sizing:border-box; min-inline-size:0;
+  margin:12px 0 4px; resize:vertical; padding:10px; font:inherit; line-height:1.6;
+  max-block-size:42vh; border-radius:10px; background:var(--desk-hover);
+  border:1px solid transparent; color:var(--desk-ink);
+}
+#reading-content .inbox-reference:focus-visible { outline:1px solid var(--desk-accent); outline-offset:1px; }
+:is(#reading-content,#compose-modal) .inbox-checks {
+  min-width:0; margin-block:10px 0; color:var(--desk-muted); font-size:13px;
+  line-height:1.65; overflow-wrap:anywhere; white-space:normal;
+}
+#compose-modal #inline-compose-checks { flex:0 0 auto; max-height:20vh; overflow:auto; margin:6px 16px; }
+:is(#reading-content,#compose-modal) .inbox-checks summary {
+  color:var(--desk-accent); padding-block:5px; cursor:pointer;
+}
+:is(#reading-content,#compose-modal) .inbox-checks summary:is(:hover,:focus-visible) {
+  text-decoration:underline; text-underline-offset:3px;
+}
+:is(#reading-content,#compose-modal) .inbox-checks div { padding-block:3px; }
+#reading-content .inbox-draft:not(:empty) { white-space:pre-wrap; margin-top:16px; user-select:text; }
+#reading-content .inbox-choices { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:12px 0 5px -6px; }
+html[data-theme] body #reading-content .inbox-answer button,html[data-theme] body #start-assistant button {
+  display:inline-flex; align-items:center; justify-content:center; color:var(--desk-accent);
+  font:inherit; font-size:13px; font-weight:560; padding:6px; min-height:34px; border:0;
+  border-radius:8px; background:none; box-shadow:none; overflow-wrap:anywhere;
+}
+html[data-theme] body #reading-content .inbox-answer button[data-inline=close] { font-size:20px; padding:0; width:32px; color:var(--desk-muted); }
+html[data-theme] body #reading-content .inbox-answer button[data-inline=apply] { background:var(--desk-selected); padding:6px 14px; }
+html[data-theme] body :is(#reading-content .inbox-answer,#start-assistant) button:is(:hover,:focus-visible),
+html[data-theme] body #email-list .inbox-group:is(:hover,:focus-visible),
+html[data-theme] body #background-import:not([hidden]):is(:hover,:focus-visible) { background:var(--desk-hover); }
+#reading-content .inbox-source { color:inherit; background:linear-gradient(transparent 50%,color-mix(in srgb,var(--desk-accent) 24%,transparent) 50%); }
+#assistant-panel #start-assistant:not(.hidden) { display:flex; gap:6px; align-items:center; width:100%; min-width:0; padding:4px; }
+#assistant-panel.local-assistant:has(.assistant-welcome:not(.assistant-conversation-guide)) .assistant-privacy { display:none; }
+html[data-theme] body #assistant-panel #start-assistant input {
+  flex:1; min-width:0; width:0; margin:0; color:var(--desk-ink); border:0;
+  background:transparent; box-shadow:none; font-size:14px; height:40px; padding-inline:7px;
+}
+html[data-theme] body #assistant-panel #start-assistant input:focus-visible { outline:none; border-radius:8px; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--desk-accent) 36%,transparent); }
+#assistant-panel.local-assistant:has(#start-assistant:not(.hidden)) #assistant-scope-picker { display:none; }
+#assistant-panel.local-assistant:has(#start-assistant:not(.hidden)) #assistant-skill-trigger { margin-inline-start:auto; }
+#assistant-panel #start-assistant button { flex:none; min-width:32px; }
+#assistant-panel #start-assistant svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
+#assistant-panel.local-assistant .assistant-welcome:not(.assistant-conversation-guide) .assistant-examples { display:none; }
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .desk-alert,
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide)>p { display:none!important; }
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage {
+  position:relative; flex-direction:column; gap:8px; margin:0;
+}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait { position:relative; margin:0 auto; }
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait:after {
+  content:""; position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+  pointer-events:none; height:75%; width:min(340%,65cqw); border-radius:50%;
+  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--desk-accent) 10%,transparent),transparent 70%); z-index:-1;
+}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide)>h3 {
+  font-family:"Songti SC","STSong",Georgia,serif; font-size:clamp(21px,4cqw,28px);
+  font-weight:550; letter-spacing:.045em; margin:12px 0 6px; line-height:1.5;
+}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide):has(.desk-hint)>.assistant-welcome-stage { display:contents; }
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .desk-hint { order:2; }
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-examples { order:3; }
+html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > details.desk-hint {
+  max-width:min(100%,420px); background:none!important; padding:0; border:0!important;
+  box-shadow:none!important; border-radius:10px; margin:0 auto;
+}
+#assistant-panel .desk-hint>summary { justify-content:center; padding:5px 8px; gap:6px; }
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint>summary strong {
+  font-size:14px; font-weight:500; color:var(--desk-accent); overflow-wrap:anywhere; text-wrap:pretty;
+  flex:0 1 auto; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+#assistant-panel .desk-counts span { display:inline-block; margin:0 5px; }
+html[data-theme] body #assistant-panel .desk-hint[open] > .assistant-action-buttons {
+  display:flex; gap:5px 10px; justify-content:center; align-items:baseline; flex-wrap:wrap; margin-top:9px;
+}
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons button {
+  flex:0 1 auto; min-height:32px; padding:5px 8px; font-weight:530; background:none; border:0;
+  color:var(--desk-accent); box-shadow:none; border-radius:7px;
+}
+#assistant-panel .desk-extra { max-width:100%; }
+#assistant-panel .desk-extra[open] { flex:1 0 100%; }
+#assistant-panel .desk-extra summary { color:var(--desk-muted); font-size:12px; padding:6px; cursor:pointer; text-align:center; list-style:none; border-radius:7px; }
+#assistant-panel .desk-extra summary::-webkit-details-marker { display:none; }
+#assistant-panel .desk-extra .desk-reminder-options { justify-content:center; gap:4px; }
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons :is(button,summary):is(:hover,:focus-visible) {
+  background:var(--desk-hover); color:var(--desk-accent);
+}
+#assistant-panel .desk-hint:not([open]) .desk-chevron { transform:rotate(-90deg); }
+#assistant-panel .assistant-examples>summary { color:var(--desk-muted); font-weight:450; font-size:12px; }
+@media(pointer:coarse) {
+  html[data-theme] body #reading-content .inbox-answer button,html[data-theme] body #start-assistant button { min-height:42px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.companion-still) .inbox-answer { animation:mailai-answer-in .26s cubic-bezier(.2,.65,.28,1) both; }
+}
+@keyframes mailai-answer-in { from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none} }
+@media(prefers-reduced-motion:reduce){ #email-list .inbox-group svg { transition:none } }
+@media(max-width:540px) {
+  #reading-content .inbox-answer {gap:6px;font-size:14px}
+  #reading-content .inbox-answer .companion-art { flex-basis:36px; width:36px; height:36px; margin-top:-2px; }
+}

@@ -71,6 +71,14 @@ const han=/[\u3400-\u9fff]/;
       const labels=await page.locator('#email-list '+selector).allTextContents();
       assert(labels.length && labels.every(text=>!han.test(text)),selector+' in the cached inbox must switch to English');
     }
+    const titlesBeforeRefresh=await page.evaluate(()=>{
+      setI18nLanguage('zh-CN');
+      window.mailaiMailboxStore.invalidate();
+      setI18nLanguage('en');
+      return [...document.querySelectorAll('#email-list .group-title')].map(el=>el.textContent);
+    });
+    assert(titlesBeforeRefresh.length && titlesBeforeRefresh.every(title=>!han.test(title)),
+      'Invalidated rows must change language before the asynchronous refresh returns');
     assert.equal(await page.locator('.reading-subject').textContent(),subject);
     for(const width of [1100,2200,1100]) {
       await page.setViewportSize({width,height:1000});

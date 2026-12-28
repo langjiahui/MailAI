@@ -457,11 +457,19 @@ def _compose_assist_context(payload: ComposeAssistRequest, *, streaming: bool = 
                 references.append(('适用的写作习惯（只影响写法；本次要求和用户手动要求优先）', guidance))
     if memory_info is not None:
         memory_info.update(rules=rules, epoch=memory_epoch)
+    # Inline replies have an explicit reference editor. Never silently shorten
+    # the material a user has reviewed there. Other compose modes retain their budgets.
+    original = payload.original_text
+    if payload.inline_reply:
+        if payload.operation != 'reply' or not original.strip() or len(original) > 24000:
+            raise HTTPException(400, "请输入 1 至 24,000 个字符")
+    else:
+        original = original[:5000]
     values = (
         ("写作要求", payload.user_instruction[:1000]),
         ("邮件主题", payload.subject[:300]),
         ("收件人", recipient_display),
-        ("原邮件", payload.original_text[:5000]),
+        ("原邮件", original),
         ("已有正文", payload.body_text[:5000]),
     )
     for label, value in values:
@@ -526,7 +534,12 @@ def api_compose_assist(payload: ComposeAssistRequest):
     if not parts["body"]:
         raise HTTPException(502, "AI 没有返回可用正文")
     from ...mail_evidence import compose_checks
-    checks = compose_checks(parts['subject'] + '\n' + parts['body'], messages[-1]['content'])
+    if payload.inline_reply:
+        # Only the body is offered to the user. Instructions and generated
+        # subject lines must never qualify as evidence for dates or amounts.
+        checks = compose_checks(parts['body'], payload.original_text, inline=True)
+    else:
+        checks = compose_checks(parts['subject'] + '\n' + parts['body'], messages[-1]['content'])
     from ...companion_growth import safe_record
     from uuid import uuid4
     safe_record('tool', key=f'writing:{uuid4()}')

@@ -79,3 +79,4 @@ compose-layout.css
 assistant-simple.css
 task-origins.css
 mail-security.css
+inbox-insights.css

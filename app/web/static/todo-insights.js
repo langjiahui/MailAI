@@ -620,7 +620,7 @@
     for (const f of d.followups) add('followup', 'follow:' + f.id + ':' + f.at, f.title, { followup: true });
     const first =
       d.due[0]?.title || d.events[0]?.title || d.followups[0]?.title || (active()[0] && title(active()[0]));
-    if (first && now >= Date.parse(d.today + 'T' + p.time)) {
+    if (first && now >= Date.parse(d.today + 'T' + p.time) && !document.querySelector('#reading-content .inbox-answer')) {
       const counts = [
         mailaiText('待办') + ' ' + d.due.length,
         mailaiText('日程') + ' ' + d.events.length,
@@ -768,6 +768,7 @@
     if (!visible()) void load(account(), true);
   });
   window.todoInsights = {
+    readingInline() { if (shown?.kind === 'daily') hideBubble(); },
     syncBubble,
     load,
     render,

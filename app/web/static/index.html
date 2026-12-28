@@ -22,7 +22,7 @@
     })();
   </script>
   <link rel="icon" type="image/svg+xml" href="/static/assets/mailai-mark.svg?v=glass-green-baowu-1" />
-  <link rel="stylesheet" href="/static/bundle.css?v=d3338840f6ed" />
+  <link rel="stylesheet" href="/static/bundle.css?v=b88657a3e6f1" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -249,6 +249,10 @@
                 <select id="mail-list-view" class="hidden" aria-label="邮件列表显示方式" data-i18n-aria="mailView.title"><option value="cards" data-i18n="mailView.cards">摘要列表（现有）</option><option value="table" data-i18n="mailView.table">经典表格</option></select>
               </fieldset>
               <fieldset class="density-settings"><legend data-i18n="prefs.density">邮件列表密度</legend><p data-i18n="prefs.densityHint">选择更宽松的阅读空间，或在一屏查看更多邮件。</p><div class="density-options"><label><input type="radio" name="workspace-density-choice" value="comfortable"><span class="density-preview comfortable" aria-hidden="true"><i></i><i></i><i></i></span><b data-i18n="density.comfortable">舒适</b><small data-i18n="density.comfortableHint">显示摘要，阅读更轻松</small></label><label><input type="radio" name="workspace-density-choice" value="compact"><span class="density-preview compact" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b data-i18n="density.compact">紧凑</b><small data-i18n="density.compactHint">精简摘要，浏览更多邮件</small></label></div><select id="workspace-density" class="hidden" aria-label="列表密度" data-i18n-aria="ui.ed2b2d2f6842"><option value="comfortable" data-i18n="density.comfortable">舒适</option><option value="compact" data-i18n="density.compact">紧凑</option></select></fieldset>
+              <label class="preference-row" for="inbox-link-threads">
+                <span><b data-i18n="inboxUx.gather">按往来归拢</b><small id="inbox-link-note" data-i18n="inboxUx.gatherHelp">摘要列表只归拢已载入且有回复关系的邮件。</small></span>
+                <span class="switch"><input id="inbox-link-threads" type="checkbox" role="switch" aria-describedby="inbox-link-note"><i></i></span>
+              </label>
               <label class="preference-row" for="show-mail-list-avatars">
                 <span><b data-i18n="mailView.showAvatars">显示邮件列表头像</b><small id="mail-list-avatars-note" data-i18n="mailView.avatarsHint">在摘要列表中显示联系人头像，关闭后可留出更多文字空间。</small></span>
                 <span class="switch"><input id="show-mail-list-avatars" type="checkbox" role="switch" aria-describedby="mail-list-avatars-note" checked><i></i></span>
@@ -845,6 +849,7 @@
           <div class="mailbox-transition-heading"><span class="mailbox-transition-spinner" aria-hidden="true"></span><span><strong><span data-i18n="ui.c571e6539b59">正在载入邮件</span></strong><small id="mailbox-transition-account"></small></span></div>
           <div class="mailbox-transition-rows" aria-hidden="true"><div></div><div></div><div></div><div></div><div></div></div>
         </div>
+        <button type="button" id="background-import" hidden></button>
         <div class="list-footer" id="list-footer">
           <span class="fetch-hint" id="fetch-hint"></span>
           <div class="fetch-actions">
@@ -1605,7 +1610,6 @@
           <section class="assistant-welcome" aria-label="和小邮一起，把工作理清楚" data-i18n-aria="asst.welcomeEyebrow">
             <div class="assistant-welcome-stage">
               <div class="assistant-welcome-portrait companion-art" aria-hidden="true"></div>
-              <div class="assistant-welcome-greeting" data-welcome-greeting hidden></div>
             </div>
             <h3 data-i18n="asst.welcomeTitle">今天想从哪里开始？</h3>
             <p data-i18n="asst.delegateHint">查邮件、拟回复，或交代一件需要持续跟进的事。</p>
@@ -1651,7 +1655,7 @@
         <div class="onboarding-brand"><span data-brand-mark aria-hidden="true"></span><span>MailAI</span></div>
         <div class="onboarding-step" data-i18n="ob.step">开始使用 · 连接邮箱</div>
         <h2 id="onboarding-title" data-i18n="ob.title">欢迎使用 MailAI</h2>
-        <p data-i18n="learn.welcome">先连接邮箱阅读邮件，再按需连接 AI 启用小邮工作台（多步查证、技能脚本、持续任务与成果对比）。邮箱授权码与模型 API Key 分别配置；可随时跳过并从使用帮助继续。</p>
+        <p data-i18n="inboxUx.start">先连接邮箱，随时可以导入旧邮件。无需配置 AI。</p>
         <form id="onboarding-form">
           <label><span data-i18n="ob.emailLabel">邮箱账号</span><input id="onboarding-user" type="email" autocomplete="username" required placeholder="name@example.com"></label>
           <label><span data-i18n="ob.passwordLabel">客户端授权密码</span><input id="onboarding-password" type="password" autocomplete="current-password" required placeholder="请输入邮箱授权码" data-i18n-placeholder="ob.passwordPh"></label>
@@ -1666,7 +1670,10 @@
           </details>
           <div id="onboarding-error" class="onboarding-error hidden"></div>
           <button id="onboarding-submit" type="submit" class="onboarding-submit"><span data-i18n="ob.submit">连接邮箱</span><svg viewBox="0 0 20 20"><path d="M4 10h11M11 6l4 4-4 4"/></svg></button>
-          <button id="onboarding-later" type="button" class="onboarding-manage" data-i18n="ob.later">稍后连接，先看看</button>
+          <div class="onboarding-alternatives">
+            <button id="onboarding-later" type="button" class="onboarding-manage" data-i18n="ob.later">稍后连接，先看看</button>
+            <button id="onboarding-restore" type="button" class="onboarding-manage" data-i18n="inboxUx.move">从备份恢复</button>
+          </div>
           <button id="onboarding-manage-accounts" type="button" class="onboarding-manage hidden" data-i18n="ob.manage">管理已保存账号</button>
         </form>
         <small data-i18n="ob.footNote">账号数据仅保存在当前电脑；不同邮箱使用独立本地数据空间。</small>
@@ -1690,7 +1697,7 @@
       </form>
     </dialog>
   </div>
-  <script src="/static/bundle.js?v=b8a8c165eae4"></script>
+  <script src="/static/bundle.js?v=fbb991c187fe"></script>
   <script src="/static/settings-scroll.js?v=5"></script>
   <script type="module" src="/static/author-logo.js?v=10"></script>
 </body>

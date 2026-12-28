@@ -70,22 +70,41 @@ def compare(email_id):
     }
 
 
-def compose_checks(generated, reference):
+def compose_checks(generated, reference, *, inline=False):
     """Literal traceability only, not proof of agreement or factual correctness."""
     pattern = re.compile(
         r"20\d{2}(?:年\d{1,2}月\d{1,2}日?|[-/]\d{1,2}[-/]\d{1,2})|\d{1,2}月\d{1,2}日|[¥￥$]\s*\d[\d,.]*|\d[\d,.]*(?:万元|元|美元|USD|CNY)|[\[【][^\]】\n]{1,30}(?:待确认|待填写|姓名|日期|金额)[^\]】\n]{0,30}[\]】]"
     )
+    if inline:
+        # Follow-up mail often gives a relative date. Match whole amounts and
+        # dates: "600元" must not be verified by "1600元" or "1,600元".
+        pattern = re.compile(pattern.pattern +
+            r"|(?:下|本|这|上)?(?:周|星期)[一二三四五六日天]|今天|明天|后天|(?:[01]?\d|2[0-3])[:：][0-5]\d"
+            r"|\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow)\b", re.I)
+
+    def traceable(value):
+        if not inline:
+            return value in reference
+        if value[0].isdigit():
+            return bool(re.search(r'(?<!\d)(?<!\d[.,])' + re.escape(value) + r'(?!\d|[.,]\d)', reference))
+        if value[0] in '￥¥$':
+            return bool(re.search(re.escape(value) + r'(?!\d|[.,]\d)', reference))
+        if value.startswith(('周','星期')):
+            return bool(re.search(r'(?<![上下])' + re.escape(value), reference))
+        return value in reference
+
     values = list(dict.fromkeys(m.group(0) for m in pattern.finditer(generated)))[:12]
-    return [
-        {
+    checks = []
+    for value in values:
+        found = traceable(value)
+        checks.append({
             "text": value,
-            "found_in_reference": value in reference,
+            "found_in_reference": found,
             "note": "参考内容中出现，仍需核对所属事项与最终确认"
-            if value in reference
+            if found
             else "本次参考内容中未找到，请在发送前补充或确认",
-        }
-        for value in values
-    ]
+        })
+    return checks
 
 
 _semantic_slots = __import__("threading").BoundedSemaphore(2)

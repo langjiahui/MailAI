@@ -53,8 +53,8 @@ def api_mail_import_create(payload: ImportRequest):
 
 
 @router.get('/api/mail/client-imports/{token}')
-def api_mail_import_status(token: str):
-    return call(importer.status, token)
+def api_mail_import_status(token: str, progress_only: bool = False):
+    return call(importer.status, token, progress_only)
 
 
 @router.get('/api/mail/client-imports/{token}/report')
