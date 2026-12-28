@@ -45,21 +45,15 @@ struct ComposerView: View {
             }
             .navigationTitle(store.draft.state == .sent ? String(localized: "发送完成") : (store.draft.state == .uncertain ? String(localized: "发送结果待确认") : String(localized: "写邮件"))).navigationBarTitleDisplayMode(.inline)
                 .background(MailTheme.surface)
-                .safeAreaInset(edge: .bottom, spacing: 0) { if store.canCancelSubmission {
-                    HStack {
-                        Text("即将提交邮件…").font(.subheadline)
-                        Spacer()
-                        Button("撤销发送") { store.cancelSubmission() }.fontWeight(.semibold).frame(minHeight: 44).accessibilityIdentifier("cancel-submission")
-                    }.padding(.horizontal).background(.regularMaterial)
-                } else if store.sending && store.draft.followUp != nil && store.draft.state == .editing {
-                    ProgressView("正在核对最新回复…").padding()
-                } else if !showingResult { composerTools } }
+                .safeAreaInset(edge: .bottom, spacing: 0) { submissionBar }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("关闭") { confirmExit = true }.disabled(store.sending) }
                     ToolbarItem(placement: .confirmationAction) {
                         if !showingResult { Button("发送") { do { _ = try store.draft.validateForSending(); confirmed = store.draft; confirmedAccount = store.selected; confirmSend = true } catch { self.error = error.localizedDescription } }.disabled(!editable || (try? store.draft.validateForSending()) == nil).accessibilityIdentifier("send-mail") }
                     }
                 }
+                .sensoryFeedback(.success, trigger: store.draft.state == .sent) { _, sent in sent }
+                .sensoryFeedback(.warning, trigger: store.draft.state == .uncertain) { _, uncertain in uncertain }
                 .interactiveDismissDisabled(store.sending || store.draftSaveFailed || !store.draft.isEmpty)
                 .alert(String(localized: "发送这封邮件？"), isPresented: $confirmSend) {
                     Button("确认发送") { Task { do { guard store.draft == confirmed, confirmedAccount == store.selected else { throw MailFailure.changedMailbox }
@@ -139,7 +133,7 @@ struct ComposerView: View {
                             VStack(alignment: .leading, spacing: 8) { fieldLabel(String(localized: "主题")); subjectField }.padding(.vertical, 12)
                         } else { HStack(spacing: 12) { fieldLabel(String(localized: "主题")).frame(width: 56, alignment: .leading); subjectField }.frame(minHeight: 52) }
                         Divider()
-                    }.disabled(!editable)
+                    }.mailChange(copies).disabled(!editable)
                     if !store.draft.attachments.isEmpty {
                         VStack(spacing: 8) { ForEach(store.draft.attachments) { attachmentRow($0) } }.padding(.vertical, 12)
                     }
@@ -191,7 +185,7 @@ struct ComposerView: View {
                 }.font(.subheadline)
                 VStack(alignment: .leading, spacing: 16) { status }
                 if let error { MailNotice(text: error, critical: true) }
-                Button("返回邮件") { dismiss() }.frame(maxWidth: .infinity, minHeight: 48).buttonStyle(.bordered)
+                Button("返回邮件") { dismiss() }.frame(maxWidth: .infinity, minHeight: 48).mailSecondary()
             }.padding(24)
         }
     }
@@ -208,12 +202,12 @@ struct ComposerView: View {
         case .submitting: HStack { ProgressView(); Text("正在提交，请等待服务器确认…") }
         case .uncertain:
             Text("请先核对收件方或服务器已发送邮件。不会自动重发。服务器已发送无副本也不代表未送达。").font(.footnote)
-            Button("已确认未送达，继续编辑") { confirmRetry = true }.buttonStyle(.bordered).frame(maxWidth: .infinity, minHeight: 48)
+            Button("已确认未送达，继续编辑") { confirmRetry = true }.mailSecondary().frame(maxWidth: .infinity, minHeight: 48)
         case .sent:
             if store.archivingSentCopy { ProgressView("正在保存已发送副本…") }
             else if store.draft.sentCopyPending == true {
                 Text("已发送副本待保存；重试存档不会重新发送邮件。").font(.footnote)
-                Button("重试保存副本") { Task { do { try await store.retrySentCopy() } catch { self.error = error.localizedDescription } } }.buttonStyle(MailPrimaryButton()).disabled(store.sending)
+                Button("重试保存副本") { Task { do { try await store.retrySentCopy() } catch { self.error = error.localizedDescription } } }.mailPrimary().disabled(store.sending)
             }
             if let account = store.selectedID, let group = try? store.draft.recipientGroups(), !group.to.isEmpty {
                 Button("跟进回复", systemImage: "clock") {
@@ -250,6 +244,51 @@ struct ComposerView: View {
         guard let quote = quotedText else { return store.draft.text }
         return String(store.draft.text.dropLast(quote.count))
     }
+    private enum SubmissionBarPhase { case editing, checking, undo, result }
+    private var submissionPhase: SubmissionBarPhase {
+        if store.canCancelSubmission { return .undo }
+        if store.sending && store.draft.followUp != nil && store.draft.state == .editing { return .checking }
+        return showingResult ? .result : .editing
+    }
+
+    private var submissionBar: some View {
+        let phase = submissionPhase
+        return MailGlassGroup(phase: phase, spacing: 16) { glass in
+            if phase != .result {
+                HStack(spacing: phase == .undo ? 20 : 0) {
+                    switch phase {
+                    case .editing:
+                        composerTools
+                            .padding(.horizontal, 6).frame(minHeight: 48)
+                            .mailPiece("tools", in: glass)
+                        Button { editor.dismissKeyboard() } label: { Image(systemName: "keyboard.chevron.compact.down").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "收起键盘"))
+                            .frame(width: 48, height: 48)
+                            .mailPiece("action", in: glass)
+                    case .undo:
+                        Text("即将提交邮件…").font(.subheadline)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .mailPiece("tools", in: glass, interactive: false)
+                        Button { store.cancelSubmission() } label: {
+                            Text("撤销发送").fontWeight(.semibold)
+                                .padding(.horizontal, 14).frame(minHeight: 48)
+                        }
+                            .accessibilityIdentifier("cancel-submission")
+                            .mailPiece("action", in: glass)
+                    case .checking:
+                        ProgressView("正在核对最新回复…").frame(maxWidth: .infinity, minHeight: 48)
+                            .mailPiece("tools", in: glass, interactive: false)
+                    case .result:
+                        EmptyView()
+                    }
+                }
+                .disabled(phase == .editing && !editable)
+                .buttonStyle(MailPressButtonStyle(cornerRadius: 22))
+                .font(.callout).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .padding(.horizontal, 16).padding(.vertical, 6)
+            }
+        }
+    }
+
     private var composerTools: some View {
         HStack(spacing: 0) {
             Menu {
@@ -262,9 +301,8 @@ struct ComposerView: View {
                 Button("斜体", systemImage: "italic") { editor.format(.italic) }
                 Button("下划线", systemImage: "underline") { editor.format(.underline) }
             } label: { Text("Aa").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "文字格式")).frame(maxWidth: .infinity)
-            Button { polishRequest = DraftPolishRequest(draftID: store.draft.id, text: editingText, fullText: store.draft.text, quote: quotedText ?? "") } label: { PocketEntry().frame(minHeight: 44) }.accessibilityLabel(String(localized: "小邮润色")).disabled(store.draft.text.isEmpty).frame(maxWidth: .infinity)
-            Button { editor.dismissKeyboard() } label: { Image(systemName: "keyboard.chevron.compact.down").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "收起键盘")).frame(maxWidth: .infinity)
-        }.font(.callout).dynamicTypeSize(...DynamicTypeSize.xxxLarge).padding(.horizontal, 8).background(MailTheme.surface).overlay(alignment: .top) { Divider() }.disabled(!editable)
+            Button { polishRequest = DraftPolishRequest(draftID: store.draft.id, text: editingText, fullText: store.draft.text, quote: quotedText ?? "") } label: { PocketBird(size: 30).frame(width: 44, height: 44).accessibilityHidden(false) }.accessibilityLabel(String(localized: "小邮润色")).disabled(store.draft.text.isEmpty).frame(maxWidth: .infinity)
+        }
     }
     private func attachmentRow(_ item: MailAttachment) -> some View {
         HStack(spacing: 12) {
@@ -273,9 +311,9 @@ struct ComposerView: View {
                 guard owner == store.selectedID, id == store.draft.id else { throw MailFailure.changedMailbox }
                 previewURL = try MailFiles.previewURL(name: item.name, data: bytes, account: owner) } catch { self.error = error.localizedDescription } } } label: {
                 Label { VStack(alignment: .leading, spacing: 3) { Text(item.name).lineLimit(1); Text(ByteCountFormatter.string(fromByteCount: Int64(item.size), countStyle: .file)).font(.caption).foregroundStyle(MailTheme.secondary) } } icon: { Image(systemName: "doc.text").font(.title3) }
-            }.buttonStyle(.plain)
+            }.buttonStyle(MailPressButtonStyle(pressedScale: 0.99))
             Spacer()
-            if editable { Button { store.updateDraft { $0.attachments.removeAll { $0.id == item.id } } } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }.accessibilityLabel(String(localized: "移除附件 \(item.name)")) }
+            if editable { Button { store.updateDraft { $0.attachments.removeAll { $0.id == item.id } } } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }.buttonStyle(MailPressButtonStyle(cornerRadius: 22)).accessibilityLabel(String(localized: "移除附件 \(item.name)")) }
         }.padding(.leading, 12).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 10))
     }
     private func fieldLabel(_ title: String) -> some View { Text(title).font(.subheadline).foregroundStyle(MailTheme.secondary).fixedSize(horizontal: true, vertical: false) }
@@ -418,15 +456,15 @@ struct RecipientEntry: View {
                 HStack(spacing: 4) {
                     Text(recipientName(email)).lineLimit(1).truncationMode(.middle).accessibilityLabel(recipientName(email) == email ? email : recipientName(email) + String(localized: "，") + email)
                         .contextMenu { Button("复制邮箱地址", systemImage: "doc.on.doc") { UIPasteboard.general.string = email } }
-                    Button { chips.removeAll { $0 == email }; persist() } label: { Image(systemName: "xmark").font(.caption).frame(minWidth: 44, minHeight: 44) }.accessibilityLabel(String(localized: "移除收件人 \(email)"))
-                }.font(.subheadline).padding(.leading, 8).foregroundStyle(MailTheme.blue).background(MailTheme.blue.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                    Button { chips.removeAll { $0 == email }; persist() } label: { Image(systemName: "xmark").font(.caption).frame(minWidth: 44, minHeight: 44) }.buttonStyle(MailPressButtonStyle(cornerRadius: 22)).accessibilityLabel(String(localized: "移除收件人 \(email)"))
+                }.font(.subheadline).padding(.leading, 12).foregroundStyle(MailTheme.blue).background(MailTheme.blue.opacity(0.10), in: Capsule())
             }
             TextField(chips.isEmpty ? String(localized: "填写邮箱") : String(localized: "添加"), text: $input).font(.subheadline).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused).submitLabel(.done)
                 .frame(minWidth: 90, minHeight: 36).accessibilityIdentifier(identifier + "-input")
                 .onSubmit { commit() }
                 .onChange(of: input) { _, newValue in if newValue.last.map({ ",;，；".contains($0) }) == true { commit() } else { persist() } }
                 .onChange(of: focused) { _, active in if !active { commit() } }
-        }.accessibilityElement(children: .contain).accessibilityIdentifier(identifier).accessibilityValue(value)
+        }.mailChange(chips.count).accessibilityElement(children: .contain).accessibilityIdentifier(identifier).accessibilityValue(value)
             .onAppear { load() }.onChange(of: value) { _, newValue in if newValue != serialized { load() } }
     }
     private func recipientName(_ email: String) -> String {

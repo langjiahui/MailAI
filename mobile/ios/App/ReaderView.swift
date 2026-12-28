@@ -64,36 +64,34 @@ struct ReaderView: View {
         } action: { _, state in
             let delta = state.offset - lastScrollOffset
             if state.atTop || state.atBottom {
-                if !showBottomActions { setBottomActions(true) }
+                if !showBottomActions { showBottomActions = true }
                 lastScrollOffset = state.offset
             } else if delta > 12 && state.offset > 32 {
-                if showBottomActions { setBottomActions(false) }
+                if showBottomActions { showBottomActions = false }
                 lastScrollOffset = state.offset
             } else if delta < -8 {
-                if !showBottomActions { setBottomActions(true) }
+                if !showBottomActions { showBottomActions = true }
                 lastScrollOffset = state.offset
             }
         }
-        .simultaneousGesture(TapGesture().onEnded { if !showBottomActions { setBottomActions(true) } })
+        .simultaneousGesture(TapGesture().onEnded { if !showBottomActions { showBottomActions = true } })
         .navigationTitle(String(localized: "邮件")).navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { moveToRole("trash") } label: { Image(systemName: "trash") }.accessibilityLabel(String(localized: "移到废纸篓")).disabled(store.operating || store.selectedID != ownerID)
                 Button { moveToRole("archive") } label: { Image(systemName: "archivebox") }.accessibilityLabel(String(localized: "归档邮件")).disabled(store.operating || store.selectedID != ownerID)
-                Button { showReaderActions() } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel(String(localized: "更多邮件操作")).disabled(store.selectedID != ownerID)
+                Button { showReaderActions() } label: { Image(systemName: "ellipsis") }.accessibilityLabel(String(localized: "更多邮件操作")).disabled(store.selectedID != ownerID)
             }
         }
         .toolbar(.hidden, for: .tabBar)
         .overlay(alignment: .bottom) {
-            if showBottomActions {
-                readerBottomCapsule
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
-                    .transition(reduceMotion ? .opacity : .asymmetric(
-                        insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.86, anchor: .bottom)),
-                        removal: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.9, anchor: .bottom))
-                    ))
+            MailGlassGroup(phase: showBottomActions, spacing: 28) { glass in
+                if showBottomActions {
+                    readerBottomCapsule(in: glass)
+                        .padding(.horizontal, 16).padding(.bottom, 10)
+                        .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 12)))
+                }
             }
         }
         .task(id: retry) { load() }
@@ -152,19 +150,15 @@ struct ReaderView: View {
         }
         actionPanel = MailActionPanelData(title: String(localized: "邮件操作"), groups: reading.isEmpty ? [organize, help] : [reading, organize, help])
     }
-    private func setBottomActions(_ visible: Bool) {
-        if reduceMotion { showBottomActions = visible }
-        else { withAnimation(visible ? .spring(response: 0.38, dampingFraction: 0.74) : .spring(response: 0.28, dampingFraction: 0.88)) { showBottomActions = visible } }
-    }
-    @ViewBuilder private var readerBottomCapsule: some View {
-        let content = HStack(spacing: 2) {
+    private func readerBottomCapsule(in glass: Namespace.ID) -> some View {
+        HStack(spacing: 0) {
             Button { compose(.reply) } label: { replyActionLabel(String(localized: "回复"), symbol: "arrowshape.turn.up.left") }
                 .accessibilityLabel(String(localized: "回复"))
-                .sensoryFeedback(.selection, trigger: composing)
+                .mailPiece("reply", in: glass)
                 .disabled(bodyContent == nil || store.sending)
             Button { compose(.replyAll) } label: { replyActionLabel(String(localized: "回复全部"), symbol: "arrowshape.turn.up.left.2") }
                 .accessibilityLabel(String(localized: "回复全部"))
-                .sensoryFeedback(.selection, trigger: composing)
+                .mailPiece("all", in: glass)
                 .disabled(bodyContent == nil || store.sending)
             Button {
                 var actions = [MailPanelAction(title: String(localized: "转发正文"), symbol: "arrowshape.turn.up.right") { compose(.forward) }]
@@ -172,19 +166,10 @@ struct ReaderView: View {
                 actionPanel = MailActionPanelData(title: String(localized: "转发邮件"), groups: [actions])
             } label: { replyActionLabel(String(localized: "转发"), symbol: "arrowshape.turn.up.right") }
                 .accessibilityLabel(String(localized: "转发"))
-                .sensoryFeedback(.selection, trigger: actionPanel?.id)
+                .mailPiece("forward", in: glass)
                 .disabled(bodyContent == nil || store.sending || downloading)
         }
-        .buttonStyle(MailPressButtonStyle(cornerRadius: 20, pressedScale: 0.90))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            content.background(.ultraThinMaterial, in: Capsule())
-                .overlay { Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 0.5) }
-                .shadow(color: .black.opacity(0.10), radius: 14, y: 6)
-        }
+        .buttonStyle(MailPressButtonStyle(cornerRadius: 22))
     }
     @ViewBuilder private func replyActionLabel(_ title: String, symbol: String) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
@@ -215,7 +200,7 @@ struct ReaderView: View {
                         Text(summary.displaySender).font(.subheadline.weight(.semibold)).textSelection(.enabled)
                         if dynamicTypeSize.isAccessibilitySize, let date = summary.date { Text(date.formatted()).font(.caption2).foregroundStyle(MailTheme.secondary) }
                         HStack(spacing: 8) {
-                            Button { details.toggle() } label: { HStack(spacing: 4) { Text(String(localized: "发送至 ") + (bodyContent?.recipients ?? summary.recipients ?? []).map { $0.title }.joined(separator: String(localized: "、"))).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true); Image(systemName: "chevron.down").rotationEffect(.degrees(details ? 180 : 0)).font(.caption2) }.font(.caption).foregroundStyle(MailTheme.secondary).frame(minHeight: 44, alignment: .leading) }.buttonStyle(.plain).accessibilityLabel(String(localized: "邮件详细信息"))
+                            Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) { details.toggle() } } label: { HStack(spacing: 4) { Text(String(localized: "发送至 ") + (bodyContent?.recipients ?? summary.recipients ?? []).map { $0.title }.joined(separator: String(localized: "、"))).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true); Image(systemName: "chevron.down").rotationEffect(.degrees(details ? 180 : 0)).font(.caption2) }.font(.caption).foregroundStyle(MailTheme.secondary).frame(minHeight: 44, alignment: .leading) }.buttonStyle(MailPressButtonStyle(pressedScale: 0.99)).accessibilityLabel(String(localized: "邮件详细信息"))
                             Spacer(minLength: 0)
                             Button("往来邮件") { correspondence = true }
                                 .font(.caption).foregroundStyle(MailTheme.blue).fixedSize()
@@ -285,7 +270,7 @@ struct ReaderView: View {
                 }
                 Image(systemName: "chevron.down").font(.caption).padding(.top, 4)
             }.padding(.vertical, 12).frame(minHeight: 64).overlay(alignment: .bottom) { Divider() }
-        }.buttonStyle(.plain).accessibilityLabel(String(localized: "展开会话邮件：") + (item.displaySender))
+        }.buttonStyle(MailPressButtonStyle(pressedScale: 0.99)).accessibilityLabel(String(localized: "展开会话邮件：") + (item.displaySender))
     }
     private func moveToRole(_ role: String) {
         guard store.selectedID == ownerID else { return }

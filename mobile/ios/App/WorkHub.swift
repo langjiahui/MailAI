@@ -99,8 +99,10 @@ struct WorkHub: View {
                 }.pickerStyle(.segmented).padding(.horizontal).padding(.bottom, 10)
                 if let failure { MailNotice(text: failure, critical: true).padding() }
                 if let snapshot {
-                    if route == .today { agenda(snapshot) }
-                    else { WorkSearch(store: store, unified: unified, rows: snapshot.rows) }
+                    Group {
+                        if route == .today { agenda(snapshot) }
+                        else { WorkSearch(store: store, unified: unified, rows: snapshot.rows) }
+                    }.mailChange(route)
                 }
             }
             .navigationTitle(String(localized: "小邮")).navigationBarTitleDisplayMode(.inline)
@@ -277,7 +279,9 @@ private struct WorkDetail: View {
                 footer: { Text((verified.map { String(localized: "更新于 ") + $0.formatted() + String(localized: "。") } ?? "") + String(localized: "仅查本机收件箱，排除常见自动回复。未同步的邮件和其他文件夹请另行核实。")) }
             }
             Section {
-                if item.kind != .note { Button(item.finished ? String(localized: "恢复待办") : String(localized: "标记完成")) { finish() } }
+                if item.kind != .note { Button(item.finished ? String(localized: "恢复待办") : String(localized: "标记完成"), systemImage: item.finished ? "arrow.uturn.backward" : "checkmark.circle") { finish() }
+                        .sensoryFeedback(.success, trigger: item.finished) { _, done in done }
+                        .mailChange(item.finished) }
                 Button("编辑") { editing = true }
                 ShareLink(item: MailChecks.protectedText(item.title + "\n" + item.details))
                 Button("删除", role: .destructive) { confirmDelete = true }

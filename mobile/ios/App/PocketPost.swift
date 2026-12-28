@@ -92,7 +92,7 @@ struct PocketEntry: View {
     var body: some View {
         HStack(spacing: 4) {
             PocketBird(size: 30)
-            if !textSize.isAccessibilitySize { Text("小邮") }
+            if !textSize.isAccessibilitySize { Text("小邮").lineLimit(1).fixedSize() }
         }.accessibilityElement(children: .ignore).accessibilityLabel(Text("小邮"))
     }
 }
@@ -132,7 +132,8 @@ struct PocketJourney: View {
                     .font(.footnote).foregroundStyle(.secondary)
             } label: {
                 HStack(spacing: 10) {
-                    PocketBird(size: textSize.isAccessibilitySize ? 48 : 78)
+                    PocketBird(size: textSize.isAccessibilitySize ? 48 : 78, happy: expanded)
+                        .mailChange(expanded)
                     VStack(alignment: .leading, spacing: 5) {
                         if progress.days == 1 { Text("小邮陪伴你的第一天").font(.headline) }
                         else { Text("小邮已陪伴你 \(progress.days) 天").font(.headline) }

@@ -33,7 +33,7 @@ import Logging
                 }
                 else {
                     ContentUnavailableView { Label("存储暂不可用", systemImage: "externaldrive.badge.exclamationmark") } description: { Text(startupError ?? store?.error ?? String(localized: "请重试，现有数据会保留。")) } actions: {
-                        Button("重试") { retryStorage() }.buttonStyle(.borderedProminent)
+                        Button("重试") { retryStorage() }.mailPrimary()
                     }
                 }
             }.tint(MailTheme.blue)
@@ -86,7 +86,7 @@ struct WelcomeView: View {
                     }.padding(24).frame(maxWidth: .infinity).padding(.top, 64)
                 }.safeAreaInset(edge: .bottom) {
                     Button("添加邮箱", systemImage: "plus") { addingAccount = true }
-                        .buttonStyle(MailPrimaryButton()).accessibilityIdentifier("add-account").padding(24).background(MailTheme.surface)
+                        .mailPrimary().accessibilityIdentifier("add-account").padding(24).background(MailTheme.surface)
                 }
                     .background(MailTheme.surface).navigationTitle("MailAI").navigationBarTitleDisplayMode(.inline)
             }
@@ -165,7 +165,7 @@ struct InboxView: View {
         .overlay {
             if notificationOpening {
                 VStack(spacing: 14) { ProgressView("正在打开通知邮件…"); Button("取消打开") { notificationTask?.cancel() } }
-                    .padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .padding(24).mailSurface(RoundedRectangle(cornerRadius: 24))
             }
         }
         .sheet(item: $workRoute, onDismiss: { focusID = nil }) { route in
@@ -290,7 +290,7 @@ struct InboxView: View {
                     Text("连接你的邮箱，开始轻松处理邮件。\n账号与邮件保存在你的设备上。")
                         .foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button("添加邮箱", systemImage: "plus") { addingAccount = true }
-                        .buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("add-account")
+                        .mailPrimary().accessibilityIdentifier("add-account")
                     Spacer()
                 }.padding(24).frame(maxWidth: .infinity).background(MailTheme.canvas)
             } else {
@@ -300,13 +300,13 @@ struct InboxView: View {
                             Button { workRoute = .search } label: {
                                 Label("搜索所有收件箱", systemImage: "magnifyingglass").font(.subheadline)
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                    .padding(.horizontal, 12).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 12))
-                            }.foregroundStyle(MailTheme.secondary).buttonStyle(.plain)
+                                    .padding(.horizontal, 12).mailSurface(Capsule(), interactive: true)
+                            }.foregroundStyle(MailTheme.secondary).buttonStyle(MailPressButtonStyle(cornerRadius: 22, pressedScale: 0.99))
                         } else { inboxControls }
                         Button { workRoute = .today } label: {
                             PocketEntry().font(.subheadline.weight(.medium))
                                 .frame(minWidth: 44, minHeight: 44)
-                        }.accessibilityIdentifier("inbox-work").buttonStyle(.plain).foregroundStyle(MailTheme.blue)
+                        }.accessibilityIdentifier("inbox-work").buttonStyle(MailPressButtonStyle(cornerRadius: 22)).foregroundStyle(MailTheme.blue)
                     }.disabled(selecting)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                             if height > 0 { searchHeaderHeight = height }
@@ -364,8 +364,8 @@ struct InboxView: View {
                                     HStack(spacing: 8) {
                                         if selecting {
                                             Button { if selection.contains(message.id) { selection.remove(message.id) } else { selection.insert(message.id) } } label: {
-                                                Image(systemName: selection.contains(message.id) ? "checkmark.circle.fill" : "circle").font(.title3).frame(width: 44, height: 44)
-                                            }.buttonStyle(.plain).accessibilityLabel(String(localized: "选择邮件"))
+                                                MailSelectionIcon(selected: selection.contains(message.id))
+                                            }.buttonStyle(MailPressButtonStyle(cornerRadius: 22)).accessibilityAddTraits(selection.contains(message.id) ? .isSelected : []).accessibilityLabel(String(localized: "选择邮件"))
                                             MailRow(summary: message).contentShape(Rectangle()).onTapGesture { if selection.contains(message.id) { selection.remove(message.id) } else { selection.insert(message.id) } }
                                         } else {
                                             NavigationLink { ReaderView(store: store, summary: message) } label: { MailRow(summary: message) }
@@ -409,11 +409,15 @@ struct InboxView: View {
                         }.listRowBackground(Color.clear).listRowSeparator(.hidden).listSectionSeparator(.hidden)
                     }.listStyle(.plain).navigationLinkIndicatorVisibility(.hidden).scrollContentBackground(.hidden).background(MailTheme.surface)
                         // List can recycle the first row before its visibility callback fires.
-                        // Observe the list itself, updating only at the 10% visibility boundary.
-                        .onScrollGeometryChange(for: Bool.self) { geometry in
-                            geometry.contentOffset.y + geometry.contentInsets.top < searchHeaderInset + searchHeaderHeight * 0.9
+                        // A narrow dead band prevents a bouncing scroll from reversing the morph.
+                        .onScrollGeometryChange(for: Bool?.self) { geometry in
+                            let remaining = searchHeaderInset + searchHeaderHeight
+                                - geometry.contentOffset.y - geometry.contentInsets.top
+                            if remaining <= searchHeaderHeight * 0.1 { return false }
+                            if remaining >= searchHeaderHeight * 0.25 { return true }
+                            return nil
                         } action: { _, visible in
-                            searchHeaderVisible = visible
+                            if let visible { searchHeaderVisible = visible }
                         }
                         .refreshable {
                             if unified { await loadUnified(more: false) }
@@ -423,49 +427,61 @@ struct InboxView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(mailboxTitle)
+        .sensoryFeedback(.selection, trigger: selection.count) { _, _ in selecting }
         .toolbar(store.accounts.isEmpty ? .hidden : .visible, for: .navigationBar)
         .toolbar {
             if !store.accounts.isEmpty {
                 ToolbarItem(placement: .topBarLeading) { accountButton }
                 ToolbarItem(placement: .principal) { inboxTitleMenu }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if selecting {
-                        Button("完成") { selecting = false; selection = [] }
-                            .fontWeight(.semibold)
-                    } else {
-                        if !unified && !searchHeaderVisible { searchButton }
-                        composeButton
+                if #available(iOS 26, *) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        InboxActions(headerVisible: $searchHeaderVisible, unified: unified, selecting: selecting) {
+                            finishSelection
+                        } searchButton: {
+                            searchButton
+                        } composeButton: {
+                            composeButton
+                        }
+                    }.sharedBackgroundVisibility(.hidden)
+                } else if selecting {
+                    ToolbarItem(placement: .topBarTrailing) { finishSelection }
+                } else {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        if !unified && !searchHeaderVisible { searchButton.mailNavigationButton() }
+                        composeButton.mailNavigationButton()
                     }
                 }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !store.accounts.isEmpty {
-                VStack(spacing: 0) {
-                    if store.undoID != nil {
-                        HStack { Text(store.undoTitle).font(.subheadline); Spacer(); Button("撤销") { Task { do { try await store.undoLastAction() } catch { store.error = String(localized: "撤销未完成，请刷新核对。") } } }.frame(minWidth: 44, minHeight: 44) }
-                            .padding(.horizontal).padding(.vertical, 10).frame(minHeight: 64)
-                            .task(id: store.undoID) { do { try await Task.sleep(for: .seconds(8)); store.clearUndo() } catch {} }
+                MailGlassGroup(phase: [selecting, store.undoID != nil]) { glass in
+                    VStack(spacing: 0) {
+                        if store.undoID != nil {
+                            HStack { Text(store.undoTitle).font(.subheadline); Spacer(); Button("撤销") { Task { do { try await store.undoLastAction() } catch { store.error = String(localized: "撤销未完成，请刷新核对。") } } }.frame(minWidth: 44, minHeight: 44) }
+                                .padding(.horizontal, 10).mailFloatingBar("undo", in: glass)
+                                .task(id: store.undoID) { do { try await Task.sleep(for: .seconds(8)); store.clearUndo() } catch {} }
+                        }
+                        if selecting {
+                            HStack(spacing: 16) {
+                                Button(selection.count == filtered.count ? String(localized: "取消全选") : String(localized: "全选")) { selection = selection.count == filtered.count ? [] : Set(filtered.map(\.id)) }
+                                Spacer()
+                                Button("标记", systemImage: "checkmark.circle") {
+                                    let items = chosen
+                                    actionPanel = MailActionPanelData(title: String(localized: "标记邮件"), groups: [[
+                                        MailPanelAction(title: String(localized: "标为已读"), symbol: "envelope.open") { run(.read(true), items) },
+                                        MailPanelAction(title: String(localized: "标为未读"), symbol: "envelope.badge") { run(.read(false), items) },
+                                        MailPanelAction(title: String(localized: "添加星标"), symbol: "star") { run(.flagged(true), items) }
+                                    ]])
+                                }.disabled(selection.isEmpty)
+                                Button("移动", systemImage: "folder") { moveRequest = MailMoveRequest(items: chosen) }.disabled(selection.isEmpty)
+                                Button("删除", systemImage: "trash", role: .destructive) { deleting = MailMoveRequest(items: chosen) }
+                                    .disabled(selection.isEmpty || store.folders.first(where: { $0.name == store.folder })?.kind == .trash)
+                                    .accessibilityIdentifier("bulk-delete")
+                            }.font(.subheadline).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(minHeight: 44).padding(.horizontal, 10).mailFloatingBar("selection", in: glass)
+                        }
                     }
-                    if selecting {
-                        HStack(spacing: 16) {
-                            Button(selection.count == filtered.count ? String(localized: "取消全选") : String(localized: "全选")) { selection = selection.count == filtered.count ? [] : Set(filtered.map(\.id)) }
-                            Spacer()
-                            Button("标记", systemImage: "checkmark.circle") {
-                                let items = chosen
-                                actionPanel = MailActionPanelData(title: String(localized: "标记邮件"), groups: [[
-                                    MailPanelAction(title: String(localized: "标为已读"), symbol: "envelope.open") { run(.read(true), items) },
-                                    MailPanelAction(title: String(localized: "标为未读"), symbol: "envelope.badge") { run(.read(false), items) },
-                                    MailPanelAction(title: String(localized: "添加星标"), symbol: "star") { run(.flagged(true), items) }
-                                ]])
-                            }.disabled(selection.isEmpty)
-                            Button("移动", systemImage: "folder") { moveRequest = MailMoveRequest(items: chosen) }.disabled(selection.isEmpty)
-                            Button("删除", systemImage: "trash", role: .destructive) { deleting = MailMoveRequest(items: chosen) }
-                                .disabled(selection.isEmpty || store.folders.first(where: { $0.name == store.folder })?.kind == .trash)
-                                .accessibilityIdentifier("bulk-delete")
-                        }.font(.subheadline).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(minHeight: 52).padding(.horizontal, 16)
-                    }
-                }.background(.regularMaterial)
+                }
             }
         }
         .disabled(store.operating)
@@ -480,8 +496,8 @@ struct InboxView: View {
             .foregroundStyle(MailTheme.ink).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.horizontal, 10).frame(minHeight: 36).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: actionPanel?.id)
+        .buttonStyle(MailPressButtonStyle(cornerRadius: 18))
+        .mailChange(selecting)
         .accessibilityIdentifier("inbox-title")
         .accessibilityLabel(String(localized: "更多邮件操作"))
         .accessibilityValue(mailboxTitle + String(localized: "，") + (unified ? String(localized: "全部邮件") : filterTitle) + String(localized: "，\(unreadCount) 封未读"))
@@ -491,69 +507,71 @@ struct InboxView: View {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return String((trimmed.isEmpty ? String(localized: "邮") : trimmed).prefix(1)).uppercased()
     }
+    private var finishSelection: some View {
+        Button { selecting = false; selection = [] } label: {
+            Text("完成").font(.body.weight(.semibold)).lineLimit(1)
+                .minimumScaleFactor(0.7).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+    }
     private var accountButton: some View {
         Button { mailboxes = true } label: {
             Text(accountInitial)
-                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                .foregroundStyle(MailTheme.blue)
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .contentTransition(.opacity).mailChange(accountInitial)
+                .frame(width: 44, height: 44)
         }
-        .tint(MailTheme.blue)
-        .sensoryFeedback(.selection, trigger: mailboxes)
+        .mailNavigationButton()
         .accessibilityLabel(String(localized: "邮箱与文件夹"))
         .accessibilityValue(store.selected?.email ?? "")
         .accessibilityIdentifier("account-avatar")
     }
     private var searchButton: some View {
-        Button { searching = true } label: { Image(systemName: "magnifyingglass") }
-            .tint(MailTheme.blue)
-            .sensoryFeedback(.selection, trigger: searching)
+        Button { searching = true } label: { Image(systemName: "magnifyingglass").frame(width: 44, height: 44).contentShape(Rectangle()) }
             .accessibilityLabel(String(localized: "搜索邮件")).accessibilityIdentifier("inbox-search-toolbar")
     }
     private var composeButton: some View {
         Button { do { try store.newDraft(); composing = true } catch { store.error = error.localizedDescription } } label: {
-            Image(systemName: "square.and.pencil")
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            Image(systemName: "square.and.pencil").frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(MailTheme.blue)
-        .tint(MailTheme.blue)
-        .sensoryFeedback(.selection, trigger: composing)
         .accessibilityLabel(String(localized: "写邮件")).accessibilityIdentifier("compose-mail").disabled(store.sending)
     }
     private var inboxControls: some View {
-        HStack(spacing: 0) {
-            Button { searching = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .regular))
-                    Text("搜索邮件").font(.subheadline).lineLimit(1)
-                    Spacer(minLength: 0)
+        MailGlassGroup(phase: filter, spacing: 30) { glass in
+            HStack(spacing: 0) {
+                Button { searching = true } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .regular))
+                        Text("搜索邮件").font(.subheadline).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(MailTheme.secondary).padding(.leading, 12).frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }.buttonStyle(MailPressButtonStyle(cornerRadius: 22, pressedScale: 0.99)).accessibilityLabel(String(localized: "搜索邮件")).accessibilityIdentifier("inbox-search-header")
+                    .mailPiece("search", in: glass)
+                if filter != "all" {
+                    Button { filter = "all" } label: {
+                        HStack(spacing: 4) { Text(filterTitle); Image(systemName: "xmark").font(.system(size: 10, weight: .medium)) }
+                            .font(.caption).lineLimit(1).foregroundStyle(MailTheme.blue)
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }.buttonStyle(MailPressButtonStyle(cornerRadius: 22)).accessibilityLabel(String(localized: "清除筛选：") + filterTitle).accessibilityIdentifier("clear-inbox-filter")
+                        .mailPiece("filterValue", in: glass)
                 }
-                .foregroundStyle(MailTheme.secondary).padding(.leading, 12).frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }.buttonStyle(MailPressButtonStyle(cornerRadius: 12, pressedScale: 0.99)).accessibilityLabel(String(localized: "搜索邮件")).accessibilityIdentifier("inbox-search-header")
-            if filter != "all" {
-                Button { filter = "all" } label: {
-                    HStack(spacing: 4) { Text(filterTitle); Image(systemName: "xmark").font(.system(size: 10, weight: .medium)) }
-                        .font(.caption).lineLimit(1).foregroundStyle(MailTheme.blue)
-                        .padding(.horizontal, 9).padding(.vertical, 5)
-                        .background(MailTheme.blue.opacity(0.08), in: Capsule())
-                        .frame(minWidth: 44, minHeight: 44)
-                }.buttonStyle(.plain).accessibilityLabel(String(localized: "清除筛选：") + filterTitle).accessibilityIdentifier("clear-inbox-filter")
+                Button {
+                    actionPanel = MailActionPanelData(title: String(localized: "筛选邮件"), groups: [[
+                        MailPanelAction(title: String(localized: "全部邮件"), symbol: "tray", selected: filter == "all") { filter = "all" },
+                        MailPanelAction(title: String(localized: "未读"), symbol: "envelope.badge", selected: filter == "unread") { filter = "unread" },
+                        MailPanelAction(title: String(localized: "星标"), symbol: "star", selected: filter == "flagged") { filter = "flagged" },
+                        MailPanelAction(title: String(localized: "附件"), symbol: "paperclip", selected: filter == "attachments") { filter = "attachments" }
+                    ]])
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease").font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(filter == "all" ? MailTheme.secondary : MailTheme.blue).frame(width: 44, height: 44)
+                }.buttonStyle(MailPressButtonStyle(cornerRadius: 22)).accessibilityLabel(String(localized: "筛选邮件")).accessibilityValue(filterTitle).accessibilityIdentifier("inbox-filter")
+                    .mailPiece("filter", in: glass)
             }
-            Button {
-                actionPanel = MailActionPanelData(title: String(localized: "筛选邮件"), groups: [[
-                    MailPanelAction(title: String(localized: "全部邮件"), symbol: "tray", selected: filter == "all") { filter = "all" },
-                    MailPanelAction(title: String(localized: "未读"), symbol: "envelope.badge", selected: filter == "unread") { filter = "unread" },
-                    MailPanelAction(title: String(localized: "星标"), symbol: "star", selected: filter == "flagged") { filter = "flagged" },
-                    MailPanelAction(title: String(localized: "附件"), symbol: "paperclip", selected: filter == "attachments") { filter = "attachments" }
-                ]])
-            } label: {
-                Image(systemName: "line.3.horizontal.decrease").font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(filter == "all" ? MailTheme.secondary : MailTheme.blue).frame(width: 44, height: 44)
-            }.buttonStyle(MailPressButtonStyle(cornerRadius: 12)).accessibilityLabel(String(localized: "筛选邮件")).accessibilityValue(filterTitle).accessibilityIdentifier("inbox-filter")
-        }
-        .background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 12)).disabled(selecting)
+        }.disabled(selecting)
     }
     private func showInboxActions() {
         var organization: [MailPanelAction] = []
@@ -592,9 +610,10 @@ struct MailRow: View {
     private var displaySender: String { summary.displaySender }
     private var indicators: some View {
         HStack(spacing: 6) {
-            if summary.isFlagged == true { Image(systemName: "star.fill").foregroundStyle(.orange).accessibilityLabel(String(localized: "星标")) }
+            if summary.isFlagged == true { Image(systemName: "star.fill").foregroundStyle(.orange).transition(.opacity).accessibilityLabel(String(localized: "星标")) }
             if summary.hasAttachments == true { Image(systemName: "paperclip").accessibilityLabel(String(localized: "含附件")) }
         }.font(.caption2).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(MailTheme.secondary)
+            .mailChange(summary.isFlagged)
     }
     private func matched(_ value: String) -> Text {
         var text = AttributedString(value)
@@ -639,5 +658,39 @@ struct UnifiedReaderView: View {
         Group { if let failure { Text(failure) } else if ready { ReaderView(store: store, summary: item.summary) } else { ProgressView("打开邮件…") } }
             .toolbar(.visible, for: .navigationBar)
             .task { do { if store.selectedID != item.accountID { try store.selectAccount(item.accountID) }; ready = true } catch { failure = error.localizedDescription } }
+    }
+}
+
+private extension View {
+    func mailNavigationButton() -> some View {
+        // Native toolbar glass contributes four points on each side of a custom label.
+        buttonStyle(MailPressButtonStyle(cornerRadius: 22))
+            .padding(.horizontal, -4)
+    }
+}
+
+// Observe the scroll threshold in the navigation bar so a morph doesn't rebuild the inbox list.
+@available(iOS 26, *)
+private struct InboxActions<Done: View, Search: View, Compose: View>: View {
+    @Binding var headerVisible: Bool
+    let unified: Bool
+    let selecting: Bool
+    @ViewBuilder let finishSelection: Done
+    @ViewBuilder let searchButton: Search
+    @ViewBuilder let composeButton: Compose
+
+    var body: some View {
+        let showSearch = !unified && !headerVisible
+        MailNavigationCluster(phase: selecting ? .done : (showSearch ? .pair : .single)) { glass in
+            if selecting {
+                finishSelection.padding(.horizontal, 8)
+                    .mailPiece("primary", in: glass)
+            } else {
+                if showSearch {
+                    searchButton.mailPiece("search", in: glass)
+                }
+                composeButton.mailPiece("primary", in: glass)
+            }
+        }
     }
 }

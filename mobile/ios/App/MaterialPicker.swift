@@ -26,14 +26,14 @@ struct MaterialPicker: View {
                 Section {
                     TextField("从", text: $first).keyboardType(.numberPad)
                     TextField("至", text: $last).keyboardType(.numberPad)
-                    Button("在本机提取并预览") { preview() }
+                    Button("在本机提取并预览") { preview() }.disabled(task != nil)
                 } header: { Text(pdf ? String(localized: "PDF 页码 · 最多 5 页") : String(localized: "UTF-8 文本、CSV 或 TSV · 最多 100 行")) }
                 footer: { Text("按需下载到本机。仅提取可读文字，需核对顺序和完整性，不含扫描图片。") }
                 if task != nil { ProgressView() }
                 if let failure { Text(failure).foregroundStyle(.secondary) }
                 if let excerpt {
                     Text(excerpt).textSelection(.enabled)
-                    Button("仅加入以上文字") { select(excerpt); dismiss() }
+                    Button("仅加入以上文字") { select(excerpt); dismiss() }.mailPrimary().listRowBackground(Color.clear)
                 }
             }.navigationTitle(String(localized: "选择附件范围")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }

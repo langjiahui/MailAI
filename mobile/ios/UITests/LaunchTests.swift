@@ -329,10 +329,15 @@ final class WorkspaceTests: XCTestCase {
         openSavedDraft(in: app)
         app.buttons["send-mail"].tap(); app.buttons["确认发送"].tap()
         let cancel = app.buttons["cancel-submission"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 3)); cancel.tap()
+        XCTAssertTrue(cancel.waitForExistence(timeout: 3))
+        XCTAssertTrue(cancel.isHittable)
+        XCTAssertFalse(app.buttons["收起键盘"].exists)
+        cancel.tap()
         expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["send-mail"])
         waitForExpectations(timeout: 4)
         XCTAssertTrue((app.textViews["compose-body-editor"].value as? String)?.contains("用于设计验收") == true)
+        assertEventuallyHittable(app.buttons["收起键盘"])
+        XCTAssertFalse(cancel.exists)
     }
     private func openSection(_ title: String, in app: XCUIApplication) {
         let avatar = app.buttons["account-avatar"]
@@ -362,6 +367,10 @@ final class WorkspaceTests: XCTestCase {
             assertMinimumDimension(control.frame.height, 36, file: file, line: line)
             XCTAssertEqual(control.frame.midY, compose.frame.midY, accuracy: 1.5, file: file, line: line)
         }
+        if !toolbarSearch {
+            XCTAssertEqual(avatar.frame.width, compose.frame.width, accuracy: 1, file: file, line: line)
+            XCTAssertEqual(avatar.frame.height, compose.frame.height, accuracy: 1, file: file, line: line)
+        }
         XCTAssertEqual(title.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 2, file: file, line: line)
         XCTAssertLessThanOrEqual(avatar.frame.maxX, title.frame.minX, file: file, line: line)
         XCTAssertLessThanOrEqual(title.frame.maxX, (toolbarSearch ? search : compose).frame.minX, file: file, line: line)
@@ -375,17 +384,22 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertLessThanOrEqual(compose.frame.maxY, navigation.frame.maxY + 2)
         assertMinimumDimension(compose.frame.height, 36)
         assertBalancedInboxHeader(app)
+        let restingCompose = compose.frame
         attach("reading-space-inbox-light")
         app.swipeUp(); app.swipeUp()
         XCTAssertFalse(header.exists && header.isHittable, "Search/filter header must scroll with the mail list")
         assertEventuallyHittable(toolbarSearch); XCTAssertTrue(compose.isHittable)
         assertBalancedInboxHeader(app, toolbarSearch: true)
+        XCTAssertEqual(compose.frame.midX, restingCompose.midX, accuracy: 1)
+        XCTAssertLessThanOrEqual(toolbarSearch.frame.maxX, compose.frame.minX + 0.5)
         attach("reading-space-inbox-scrolled")
         toolbarSearch.tap()
         XCTAssertTrue(app.textFields["mail-search-input"].waitForExistence(timeout: 5))
         app.buttons["完成"].firstMatch.tap()
         for _ in 0..<6 { if header.exists && header.isHittable { break }; app.swipeDown() }
         XCTAssertTrue(header.isHittable)
+        XCTAssertTrue(toolbarSearch.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(compose.frame.midX, restingCompose.midX, accuracy: 1)
         app.buttons["inbox-filter"].tap(); app.buttons["未读"].firstMatch.tap()
         XCTAssertTrue(app.buttons["clear-inbox-filter"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["项目资料确认与下一步安排"].exists)
@@ -580,7 +594,17 @@ final class WorkspaceTests: XCTestCase {
         app.buttons["compose-mail"].tap()
         app.buttons["选择收件人"].tap()
         let contactSearch = app.textFields["mail-search-input"]
-        XCTAssertTrue(contactSearch.waitForExistence(timeout: 5)); contactSearch.tap(); contactSearch.typeText("team")
+        XCTAssertTrue(contactSearch.waitForExistence(timeout: 5))
+        contactSearch.tap()
+        contactSearch.typeText("test")
+        let clear = app.buttons["mail-search-clear"]
+        assertEventuallyHittable(clear)
+        assertMinimumDimension(clear.frame.width, 44)
+        XCTAssertLessThanOrEqual(contactSearch.frame.maxX, clear.frame.minX + 1)
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 3))
+        // Typing again without tapping the field verifies focus survives the merge.
+        contactSearch.typeText("team")
         XCTAssertTrue(app.buttons["取消"].firstMatch.isHittable)
         XCTAssertTrue(app.buttons["recipient-team@example.com"].waitForExistence(timeout: 5))
         app.buttons["recipient-team@example.com"].tap()
@@ -595,7 +619,15 @@ final class WorkspaceTests: XCTestCase {
         let recipient = app.descendants(matching: .any).matching(identifier: "compose-to").firstMatch
         XCTAssertTrue((recipient.value as? String)?.contains("team@example.com") == true)
         app.buttons["关闭"].tap(); app.buttons["保存并返回"].tap()
-        app.buttons["更多邮件操作"].tap(); app.buttons["草稿与发送记录"].tap()
+        // A sheet may expose the presenting view before its controls accept taps.
+        XCTAssertTrue(app.buttons["关闭"].waitForNonExistence(timeout: 5))
+        let inboxMenu = app.buttons["inbox-title"]
+        assertEventuallyHittable(inboxMenu)
+        inboxMenu.tap()
+        let drafts = app.buttons["草稿与发送记录"]
+        assertEventuallyHittable(drafts)
+        drafts.tap()
+        XCTAssertTrue(app.navigationBars["草稿与发送记录"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["team@example.com"].waitForExistence(timeout: 5))
         attach("redesign-draft-recipients")
     }
@@ -1252,7 +1284,9 @@ final class WorkspaceTests: XCTestCase {
         // Hold the actual request until cancellation is observed. A fixed
         // response delay races screenshot capture and taps on slower runners.
         modelFixtureControl("await-request")
-        XCTAssertTrue(app.buttons["取消"].firstMatch.waitForExistence(timeout: 3)); attach("redesign-ai-processing")
+        XCTAssertTrue(app.buttons["取消"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["取消"].firstMatch.isHittable)
+        attach("redesign-ai-processing")
         app.buttons["取消"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["已取消，结果未采用。"].waitForExistence(timeout: 5)); attach("redesign-ai-cancelled")
         modelFixtureControl("release")

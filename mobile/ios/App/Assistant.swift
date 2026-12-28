@@ -266,7 +266,6 @@ struct AssistantPanel: View {
                         MailNotice(text: String(localized: "请先配置并授权模型服务，再处理当前邮件。"), symbol: "lock.shield")
                         NavigationLink("配置小邮与模型服务") { AssistantSettingsView() }
                     }
-                    if working { HStack { ProgressView(); Text("正在处理…"); Spacer(); Button("取消") { task?.cancel(); working = false; status = String(localized: "已取消，结果未采用。") }.frame(minWidth: 44, minHeight: 44) } }
                     if let status { Text(status).font(.footnote).foregroundStyle(.secondary) }
                     if !result.isEmpty {
                         Text(purpose).font(.headline)
@@ -280,16 +279,16 @@ struct AssistantPanel: View {
                         }
                         HStack { Button("复制结果", systemImage: "doc.on.doc") { UIPasteboard.general.string = result; status = String(localized: "已复制") }.frame(minHeight: 44); Spacer(); ShareLink(item: result) { Label("分享", systemImage: "square.and.arrow.up").frame(minHeight: 44) } }
                         if let target, isReplyResult {
-                            Button("创建回复草稿") { useReply(target) }.buttonStyle(MailPrimaryButton()).disabled(working)
+                            Button("创建回复草稿") { useReply(target) }.mailPrimary().disabled(working)
                         }
                         if let adopt, composing || isReplyResult {
                             Button(composing ? String(localized: "采用到正文") : String(localized: "创建回复草稿")) {
                                 if adopt(result) { dismiss() } else { status = String(localized: "原邮件或草稿已改变，请关闭后重新生成。") }
-                            }.buttonStyle(MailPrimaryButton()).disabled(working || (composing && comparison))
+                            }.mailPrimary().disabled(working || (composing && comparison))
                         }
                     }
                     if !composing, valid, let owner {
-                        if configuration?.consent == true { askControls }
+                        if configuration?.consent == true { attachmentControls }
                         if let source = source ?? target?.summary {
                             Button("提醒我", systemImage: "bell") {
                                 editor = MailWorkItem(account: owner, title: source.subject, due: Date().addingTimeInterval(3600),
@@ -311,7 +310,13 @@ struct AssistantPanel: View {
                         }
                     }
                 }.padding(20).onAppear(perform: loadConfiguration)
-            }.background(MailTheme.surface).navigationTitle(String(localized: "小邮")).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if working || (!composing && valid && owner != nil && configuration?.consent == true) {
+                    assistantBar
+                }
+            }
+            .background(MailTheme.surface).navigationTitle(String(localized: "小邮")).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }.presentationDetents(composing || !evidence.isEmpty || dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $draftOpen) { if let store { ComposerView(store: store) } }
@@ -340,7 +345,12 @@ struct AssistantPanel: View {
             isReplyResult = false; draftOpen = true
         } catch { status = String(localized: "请先核对原信和收件地址，未采用建议。") }
     }
-    @ViewBuilder private var askControls: some View {
+    private func stopGeneration() {
+        task?.cancel()
+        working = false
+        status = String(localized: "已取消，结果未采用。")
+    }
+    @ViewBuilder private var attachmentControls: some View {
         if !attachments.isEmpty {
             if excerpt.isEmpty {
                 Menu("选取附件片段", systemImage: "paperclip") {
@@ -350,18 +360,48 @@ struct AssistantPanel: View {
                 Button("移除附件片段", systemImage: "xmark") { excerpt = ""; result = ""; context = "" }.frame(minHeight: 44).disabled(working)
             }
         }
-        HStack(alignment: .bottom) {
-            TextField(result.isEmpty ? String(localized: "问问这些邮件") : String(localized: "在当前范围追问"), text: $question, axis: .vertical)
-                .lineLimit(1...5).padding(12).background(MailTheme.canvas, in: RoundedRectangle(cornerRadius: 12))
-            Button("提问", systemImage: "arrow.up.circle.fill") {
-                let prompt = MailChecks.protectedText(String(question.prefix(1200)))
-                if !result.isEmpty { context = String(localized: "上次答复（仅供追问，不作为事实）：\n") + String(result.prefix(1500)) }
-                question = ""
-                generate(title: prompt, instruction: String(localized: "回答以下问题，区分已确认、待确认与未知，并用原句及来源编号标注事实。问题：") + prompt)
-            }.labelStyle(.iconOnly).font(.title).frame(width: 44, height: 44)
-                .disabled(working || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
         if !result.isEmpty { Text("追问将附上本次回答的前 1500 字。").font(.caption).foregroundStyle(.secondary) }
+    }
+
+    // Keep cancellation reachable even with the keyboard up or a medium sheet.
+    private var assistantBar: some View {
+        MailGlassGroup(phase: working, spacing: 14) { glass in
+            HStack(spacing: working ? 18 : 0) {
+                Group {
+                    if working {
+                        HStack {
+                            ProgressView()
+                            Text("正在处理…").font(.subheadline)
+                            Spacer(minLength: 4)
+                        }
+                    } else {
+                        TextField(result.isEmpty ? String(localized: "问问这些邮件") : String(localized: "在当前范围追问"), text: $question, axis: .vertical)
+                            .lineLimit(1...5).padding(.vertical, 11)
+                    }
+                }
+                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 48)
+                .mailPiece("prompt", in: glass, interactive: false)
+
+                Group {
+                    if working {
+                        Button("取消", systemImage: "stop.circle.fill", action: stopGeneration)
+                            .labelStyle(.iconOnly).font(.title).frame(width: 44, height: 44)
+                    } else {
+                        Button("提问", systemImage: "arrow.up.circle.fill") {
+                            let prompt = MailChecks.protectedText(String(question.prefix(1200)))
+                            if !result.isEmpty { context = String(localized: "上次答复（仅供追问，不作为事实）：\n") + String(result.prefix(1500)) }
+                            question = ""
+                            generate(title: prompt, instruction: String(localized: "回答以下问题，区分已确认、待确认与未知，并用原句及来源编号标注事实。问题：") + prompt)
+                        }.labelStyle(.iconOnly).font(.title).frame(width: 44, height: 44)
+                            .disabled(working || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+                .frame(width: 48, height: 48)
+                .mailPiece("submit", in: glass)
+            }
+            .buttonStyle(MailPressButtonStyle(cornerRadius: 22))
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
     }
     private func loadConfiguration() {
         do {
@@ -380,8 +420,8 @@ struct AssistantPanel: View {
         let displayTitle = NSLocalizedString(title, comment: "")
         return Button { generate(title: displayTitle, instruction: instruction, reply: title == "起草回复", tasks: title == "提取待办") } label: {
             Text(LocalizedStringKey(label ?? labels[title] ?? title)).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44)
-                .background(purpose == displayTitle ? MailTheme.blue.opacity(0.12) : MailTheme.canvas, in: RoundedRectangle(cornerRadius: 10))
-        }.buttonStyle(.plain).foregroundStyle(MailTheme.blue).accessibilityLabel(Text(LocalizedStringKey(title))).disabled(working)
+                .background(purpose == displayTitle ? MailTheme.blue.opacity(0.14) : MailTheme.canvas, in: RoundedRectangle(cornerRadius: 18))
+        }.buttonStyle(MailPressButtonStyle(cornerRadius: 18)).mailChange(purpose == displayTitle).foregroundStyle(MailTheme.blue).accessibilityLabel(Text(LocalizedStringKey(title))).disabled(working)
     }
     private func generate(title: String, instruction: String, reply: Bool = false, tasks: Bool = false) {
         guard let configuration, configuration.consent, valid else { return }

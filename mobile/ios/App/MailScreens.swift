@@ -47,7 +47,7 @@ struct MailboxesView: View {
                     }
                 }.padding(.horizontal, 20).padding(.bottom, 20)
             }.buttonStyle(MailPressButtonStyle(cornerRadius: 12, pressedScale: 0.99))
-        }.background(MailTheme.surface).presentationDetents([.large]).presentationDragIndicator(.visible).presentationCornerRadius(24).presentationBackground(MailTheme.surface)
+        }.presentationDetents([.large]).presentationDragIndicator(.visible)
             .onAppear { extraFolders = otherFolders.contains { $0.name == store.folder } }
     }
     private func group<Content: View>(_ title: String? = nil, @ViewBuilder content: () -> Content) -> some View {
@@ -194,7 +194,7 @@ struct MailSearchView: View {
                 }.listStyle(.plain).scrollContentBackground(.hidden)
             }.listRowBackground(MailTheme.surface).scrollContentBackground(.hidden).background(MailTheme.surface).navigationTitle(String(localized: "搜索")).navigationBarTitleDisplayMode(.inline)
                 .onChange(of: query) { _, _ in task?.cancel(); working = false; error = nil }
-                .overlay { if working { ProgressView("正在搜索…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) } }
+                .overlay { if working { ProgressView("正在搜索…").padding().mailSurface(RoundedRectangle(cornerRadius: 22)) } }
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
                 .onAppear { recent = UserDefaults.standard.stringArray(forKey: recentKey) ?? [] }
                 .onChange(of: store.selectedID) { _, _ in resetScope() }
@@ -360,6 +360,31 @@ struct CorrespondenceView: View {
         MailStore.correspondenceMessages(records.filter { !incomingOnly || $0.contactAddresses.first?.email.caseInsensitiveCompare(address) == .orderedSame }, address: address)
     }
     private var chosen: [MailSummary] { records.filter { selection.contains($0.correspondenceID) } }
+    @ViewBuilder private var correspondenceMode: some View {
+        if working {
+            Button { stop(); self.error = String(localized: "查询已停止，仅显示已查到的记录。") } label: {
+                Text("停止").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+                .accessibilityIdentifier("stop-correspondence")
+        } else if selecting {
+            Button { selecting = false; selection = [] } label: {
+                Text("完成").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }.disabled(moving)
+        }
+    }
+
+    private var correspondenceMenu: some View {
+        Button {
+            var selectionActions: [MailPanelAction] = []
+            if !selecting { selectionActions.append(MailPanelAction(title: String(localized: "选择邮件"), symbol: "checkmark.circle", enabled: !messages.isEmpty && !needsReconciliation) { selecting = true; selection = [] }) }
+            selectionActions.append(MailPanelAction(title: String(localized: "加载并选择全部往来"), symbol: "checkmark.circle.badge.plus") { search(all: true) })
+            actionPanel = MailActionPanelData(title: String(localized: "往来邮件操作"), groups: [selectionActions, [
+                MailPanelAction(title: String(localized: "仅对方发来的邮件"), symbol: "envelope", selected: incomingOnly) { incomingOnly.toggle() },
+                MailPanelAction(title: String(localized: "刷新"), symbol: "arrow.clockwise") { search() }
+            ]])
+        } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel(String(localized: "更多往来操作")).accessibilityIdentifier("correspondence-actions").disabled(working || moving)
+    }
+
     var body: some View {
         List {
             Section {
@@ -380,10 +405,10 @@ struct CorrespondenceView: View {
                     if selecting {
                         Button { toggle(message) } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: selection.contains(message.correspondenceID) ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(MailTheme.blue).frame(width: 32, height: 44)
+                                MailSelectionIcon(selected: selection.contains(message.correspondenceID))
                                 row(message)
                             }.contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityIdentifier("correspondence-select-\(message.folder)-\(message.uid)")
+                        }.buttonStyle(MailPressButtonStyle(pressedScale: 0.99)).accessibilityIdentifier("correspondence-select-\(message.folder)-\(message.uid)")
                             .accessibilityValue(selection.contains(message.correspondenceID) ? String(localized: "已选择") : String(localized: "未选择"))
                             .listRowBackground(selection.contains(message.correspondenceID) ? MailTheme.blue.opacity(0.06) : MailTheme.surface)
                     } else {
@@ -406,36 +431,44 @@ struct CorrespondenceView: View {
             .navigationTitle(selecting ? String(localized: "已选 \(selection.count) 封") : String(localized: "往来邮件")).navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
             .navigationBarBackButtonHidden(moving)
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if working { Button("停止") { stop(); self.error = String(localized: "查询已停止，仅显示已查到的记录。") }.accessibilityIdentifier("stop-correspondence") }
-                    else if selecting { Button("完成") { selecting = false; selection = [] }.disabled(moving) }
-                    Button {
-                        var selectionActions: [MailPanelAction] = []
-                        if !selecting { selectionActions.append(MailPanelAction(title: String(localized: "选择邮件"), symbol: "checkmark.circle", enabled: !messages.isEmpty && !needsReconciliation) { selecting = true; selection = [] }) }
-                        selectionActions.append(MailPanelAction(title: String(localized: "加载并选择全部往来"), symbol: "checkmark.circle.badge.plus") { search(all: true) })
-                        actionPanel = MailActionPanelData(title: String(localized: "往来邮件操作"), groups: [selectionActions, [
-                            MailPanelAction(title: String(localized: "仅对方发来的邮件"), symbol: "envelope", selected: incomingOnly) { incomingOnly.toggle() },
-                            MailPanelAction(title: String(localized: "刷新"), symbol: "arrow.clockwise") { search() }
-                        ]])
-                    } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel(String(localized: "更多往来操作")).accessibilityIdentifier("correspondence-actions").disabled(working || moving)
+                if #available(iOS 26, *) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        MailNavigationCluster(phase: working ? .stopping : (selecting ? .done : .single)) { glass in
+                            if working || selecting {
+                                correspondenceMode.font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.65)
+                                    .frame(width: 44, height: 44)
+                                    .mailPiece("mode", in: glass)
+                            }
+                            correspondenceMenu.mailPiece("more", in: glass)
+                        }
+                    }.sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        correspondenceMode
+                        correspondenceMenu
+                    }
                 }
             }
             .mailActionPanel($actionPanel)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    if moving { HStack { ProgressView(); Text("正在处理邮件…").font(.subheadline) }.frame(maxWidth: .infinity, minHeight: 52) }
-                    else if store.undoID != nil {
-                        HStack { Text(store.undoTitle).font(.subheadline); Spacer(); Button("撤销") { undo() }.frame(minHeight: 44) }.padding(.horizontal)
-                            .task(id: store.undoID) { do { try await Task.sleep(for: .seconds(8)); store.clearUndo() } catch {} }
+                MailGlassGroup(phase: [moving, selecting, store.undoID != nil]) { glass in
+                    if moving || store.undoID != nil || selecting {
+                        VStack(spacing: 0) {
+                            if moving { HStack { ProgressView(); Text("正在处理邮件…").font(.subheadline) }.frame(maxWidth: .infinity, minHeight: 52) }
+                            else if store.undoID != nil {
+                                HStack { Text(store.undoTitle).font(.subheadline); Spacer(); Button("撤销") { undo() }.frame(minHeight: 44) }.padding(.horizontal)
+                                    .task(id: store.undoID) { do { try await Task.sleep(for: .seconds(8)); store.clearUndo() } catch {} }
+                            }
+                            if selecting && !moving {
+                                HStack {
+                                    Button(selection.count == messages.count ? String(localized: "取消全选") : String(localized: "全选已加载")) { selection = selection.count == messages.count ? [] : Set(messages.map(\.correspondenceID)) }.frame(minHeight: 44).disabled(needsReconciliation)
+                                    Spacer()
+                                    Button("删除", systemImage: "trash", role: .destructive) { deleting = MailMoveRequest(items: chosen) }.frame(minHeight: 44).disabled(selection.isEmpty || needsReconciliation).accessibilityIdentifier("correspondence-delete")
+                                }.font(.subheadline).padding(.horizontal)
+                            }
+                        }.mailFloatingBar("correspondence", in: glass)
                     }
-                    if selecting && !moving {
-                        HStack {
-                            Button(selection.count == messages.count ? String(localized: "取消全选") : String(localized: "全选已加载")) { selection = selection.count == messages.count ? [] : Set(messages.map(\.correspondenceID)) }.frame(minHeight: 44).disabled(needsReconciliation)
-                            Spacer()
-                            Button("删除", systemImage: "trash", role: .destructive) { deleting = MailMoveRequest(items: chosen) }.frame(minHeight: 44).disabled(selection.isEmpty || needsReconciliation).accessibilityIdentifier("correspondence-delete")
-                        }.font(.subheadline).padding(.horizontal)
-                    }
-                }.background(.regularMaterial)
+                }
             }
             .alert(String(localized: "删除选中的往来邮件？"), isPresented: Binding(get: { deleting != nil && !choosingTrash }, set: { if !$0 && !choosingTrash { deleting = nil } }), presenting: deleting) { request in
                 Button("移到废纸篓", role: .destructive) {

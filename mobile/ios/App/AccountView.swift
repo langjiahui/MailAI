@@ -74,11 +74,15 @@ struct AccountView: View {
                 VStack(spacing: 12) {
                     Button(action: connect) {
                         HStack(spacing: 8) { if testing { ProgressView().tint(.white) }; Text(testing ? String(localized: "正在验证…") : (editingAccount == nil ? String(localized: "验证并添加") : String(localized: "验证并保存"))) }
-                    }.buttonStyle(MailPrimaryButton())
+                    }.mailPrimary()
                         .disabled(testing || setup.account.email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (password.isEmpty && editingAccount == nil))
                         .opacity(testing || setup.account.email.isEmpty || (password.isEmpty && editingAccount == nil) ? 0.5 : 1)
                         .accessibilityIdentifier("validate-account")
-                    if testing { Button("取消验证", role: .cancel) { cancelValidation() }.frame(minHeight: 44) }
+                    // Keep the native primary button outside a glass container. Its keyboard
+                    // dismissal can otherwise outlive the first-run form.
+                    if testing {
+                        Button("取消验证", role: .cancel) { cancelValidation() }.mailSecondary()
+                    }
                     Button { focused = nil; advanced = true } label: { HStack { Text("高级设置（可选）"); Spacer(); Image(systemName: "chevron.right") }.font(.subheadline).frame(minHeight: 44) }.disabled(testing)
                 }
                 if editingAccount != nil {
