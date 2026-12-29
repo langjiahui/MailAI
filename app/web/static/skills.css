@@ -128,8 +128,7 @@ html[data-reward-theme="theme_monochrome"] #skill-library .skill-tile{color:var(
 #skill-library [role=alert][hidden]{display:none!important}
 #skill-library .skill-alert-icon{
  flex:none;display:inline-grid;place-items:center;width:18px;height:18px;margin-top:1px;
- border-radius:50%;font-size:11px;font-weight:750;
- background:color-mix(in srgb,#d97706 18%,transparent);color:#b45309;
+ color:color-mix(in srgb,#d97706 68%,var(--desk-ink));
 }
 #skill-library .skill-alert-text{flex:1;min-width:0}
 #skill-library .skill-alert-close{
@@ -137,7 +136,6 @@ html[data-reward-theme="theme_monochrome"] #skill-library .skill-tile{color:var(
  background:transparent;color:var(--desk-muted);font-size:15px;line-height:1;cursor:pointer;
 }
 #skill-library .skill-alert-close:is(:hover,:focus-visible){background:color-mix(in srgb,var(--desk-ink) 8%,transparent);color:var(--desk-ink)}
-html[data-theme="dark"] #skill-library .skill-alert-icon{background:color-mix(in srgb,#fbbf24 18%,transparent);color:#fbbf24}
 #skill-library[aria-busy]{cursor:progress}
 #skill-library[aria-busy] .skill-body{pointer-events:none}
 @container(max-width:385px){#skill-library .skill-body{padding:15px 14px}#skill-library .skill-row{gap:6px}#skill-library button.skill-info{gap:9px}#skill-library .skill-info .skill-tile{width:33px;height:33px}}

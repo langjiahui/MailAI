@@ -333,7 +333,7 @@ def filter_contact_values(values, query='', favorites_only=False, group_name='',
 
 def save_contact(email: str, name: str = "", company: str = "", note: str = "",
                  favorite: bool = False, *, profile=None, group_name=None, expected_directory_revision=None,
-                 comm_profile=None) -> dict:
+                 comm_profile=None, tag_changes=None) -> dict:
     """新增或更新个人联系人；历史学习到的记录会被个人资料覆盖。"""
     normalized = (email or "").strip().lower()
     now = datetime.now().isoformat(timespec="seconds")
@@ -359,6 +359,9 @@ def save_contact(email: str, name: str = "", company: str = "", note: str = "",
             group=str(group_name).strip()[:80]
             if group: c.execute('INSERT OR IGNORE INTO contact_groups(name) VALUES(?)',(group,))
             c.execute('UPDATE contacts SET group_name=? WHERE email=?',(group,normalized))
+        if tag_changes:
+            from . import contact_tags
+            contact_tags.apply_changes(c, normalized, **tag_changes)
     return next(item for item in search_contacts(normalized, 10) if item["email"] == normalized)
 
 

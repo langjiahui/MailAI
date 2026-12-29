@@ -1,6 +1,6 @@
 /* Subscription noise cleanup & auto-triage rules center */
 #triage-rules-modal .triage-dialog {
-  width: min(940px, calc(100vw - 36px));
+  width: min(940px, calc((100dvw - 36px) / var(--fz,1)));
   max-width: 940px;
   height: min(86vh, 820px);
   display: flex;

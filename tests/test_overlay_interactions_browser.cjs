@@ -30,6 +30,17 @@ const{chromium,webkit}=require('playwright');
  const x=title.x+title.width/2,y=title.y+title.height/2;
  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x-50,y+10,{steps:5});await p.mouse.up();
  const after=await panel.boundingBox();assert(Math.abs(after.x-before.x+50)<=3,JSON.stringify({before,after}));assert(Math.abs(after.y-before.y-10)<=3,JSON.stringify({before,after}));
+ const layout=await p.evaluate(()=>localStorage.getItem('mailai-assistant-layout-v1'));
+ const firstFrame=await p.evaluate(()=>{
+  document.body.style.zoom='1.5';document.documentElement.style.setProperty('--fz','1.5');
+  const {left,top,right,bottom}=document.getElementById('assistant-panel').getBoundingClientRect();
+  return {left,top,right,bottom};
+ });
+ assert(firstFrame.left>=-1&&firstFrame.top>=-1&&firstFrame.right<=901&&firstFrame.bottom<=641,JSON.stringify(firstFrame));
+ await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ const zoomed=await panel.boundingBox();
+ assert(zoomed.x>=-1&&zoomed.y>=-1&&zoomed.x+zoomed.width<=901&&zoomed.y+zoomed.height<=641,JSON.stringify(zoomed));
+ assert.equal(await p.evaluate(()=>localStorage.getItem('mailai-assistant-layout-v1')),layout,'Resizing preserves the preferred position');
  await p.evaluate(()=>{closeAssistant();document.body.classList.remove('assistant-floating');updateAssistantPlacement()});
  // Real clicks remain available above the mobile reading layer, including its menu.
  await p.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1')});await p.setViewportSize({width:1512,height:1000});

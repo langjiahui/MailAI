@@ -14,6 +14,26 @@ const {chromium,webkit}=require('playwright');
       const handle=page.locator('[data-resizer="list"]');
       const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const sidebar=page.locator('#mailbox-sidebar');
+      // Zooming changes the width available to the three panes even when the
+      // native window stays put. Restoring 100% must restore preferred sizes.
+      const paneWidths=()=>page.locator('.layout').evaluate(layout=>({
+        columns:[...layout.querySelectorAll(':scope > .sidebar, :scope > .list-pane')].map(n=>n.clientWidth),
+        overflow:layout.scrollWidth-layout.clientWidth,
+        right:layout.querySelector('.reading-pane').getBoundingClientRect().right
+      }));
+      await page.setViewportSize({width:1025,height:660});
+      await settle();
+      const initialPaneWidths=(await paneWidths()).columns;
+      for(const scale of [1.12,1.25,1]){
+        await page.locator('#font-size').evaluate((n,z)=>{
+          n.value=String(z);
+          n.dispatchEvent(new Event('change',{bubbles:true}));
+        },scale);
+        await settle();
+        const panes=await paneWidths();
+        assert(panes.overflow<=1 && Math.abs(panes.right-1025)<=1,JSON.stringify({scale,panes}));
+        if(scale===1)assert.deepEqual(panes.columns,initialPaneWidths);
+      }
       await page.setViewportSize({width:900,height:875});
       await page.locator('#btn-mobile-nav').click();
       await page.waitForFunction(()=>document.getElementById('mailbox-sidebar').classList.contains('glass-selection-ready'));

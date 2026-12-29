@@ -92,7 +92,7 @@ window.mailaiReview=(()=>{
   }
 
   // Numbered citations identify a message. Only mark an unambiguous literal passage.
-  function locate(area,quote){
+  function locate(area,quote,literal=false){
     const doc=area.ownerDocument,walker=doc.createTreeWalker(area,NodeFilter.SHOW_TEXT);
     const spans=[],chunks=[];
     let length=0;
@@ -101,10 +101,14 @@ window.mailaiReview=(()=>{
       if(node.parentElement.closest('style,script,noscript,[hidden]'))continue;
       const part=node.data.replace(/\s/g,'');
       if(!part)continue;
+      if(literal && (!node.parentElement.getClientRects().length ||
+          doc.defaultView.getComputedStyle(node.parentElement).visibility!=='visible'))continue;
       spans.push({node,start:length});chunks.push(part);length+=part.length;
     }
-    const body=chunks.join(''),pieces=quote.slice(-500).split(/[。！？；，、\n“”《》：]/).reverse();
-    let best='',at=-1;
+    // A local cue is an exact quote, even if the sender split it across tags.
+    // Never substitute a shorter, similar passage in this mode.
+    const body=chunks.join(''),pieces=literal?[]:quote.slice(-500).split(/[。！？；，、\n“”《》：]/).reverse();
+    let best=literal?quote.replace(/\s/g,''):'',at=best?body.indexOf(best):-1;
     for(const piece of pieces){
       const value=piece.replace(/\s/g,'').slice(-120);
       for(let i=0;i+Math.max(6,best.length+1)<=value.length;i++){
@@ -284,7 +288,7 @@ window.mailaiReview=(()=>{
         mood('done');
         if(k==='dismiss'){root.textContent=t('dismiss');return;}
         if(k==='version'){card.current[docs[i].family]=r.version;paint();}
-        else root.querySelector('.q-view').innerHTML=`<article>✓ ${esc(t('done'))} ${r.event?b('calendar'):''}${r.draft?b('edit',r.draft):''}</article>`;
+        else root.querySelector('.q-view').innerHTML=`<article>${xiaoyouIcon('complete')} ${esc(t('done'))} ${r.event?b('calendar'):''}${r.draft?b('edit',r.draft):''}</article>`;
         if(r.event||r.draft)loadData({silent:true}).catch(()=>{});
       }catch(err){globalThis.turnAction?.(root,'failed',mailaiSystemMessage(err.message));mood('warn');note.textContent=mailaiSystemMessage(err.message);toast(note.textContent,'error');}
       finally{busy=false;root.removeAttribute('aria-busy');}
@@ -332,5 +336,6 @@ window.mailaiReview=(()=>{
       if(k==='attach')document.getElementById('btn-add-attachment').click();
     };
   }
-  return {entry,highlightSource,mount,compose,clear,preflight};
+  return {entry,highlightSource,mount,compose,clear,preflight,bodyOf,
+    literalRange:(area,quote)=>locate(area,quote,true)};
 })();

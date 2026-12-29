@@ -2,9 +2,6 @@
 (() => {
   const row=document.querySelector('.assistant-context-row'),stage=document.createElement('section');
   stage.id='assistant-mail-context';stage.hidden=true;row.append(stage);
-  const next=document.createElement('span');
-  next.className='assistant-next-label';
-  document.getElementById('assistant-scope-picker').before(next);
   const t=key=>mailaiT(`mailContext.${key}`)||MAILAI_UI_COPY[`mailContext.${key}`][0];
   let context=null,account='',conversation=null,ticket=0,fileMode=false,lastDifferent=false;
   const active=()=>context&&account===activeMailAccount()?.id;
@@ -52,8 +49,7 @@
   function render(){
     stage.hidden=!active();
     row.closest('.assistant-composer').classList.toggle('has-mail-context',!stage.hidden);
-    next.textContent=t('next');
-    window.mailaiRuns.setMailTools(!stage.hidden);
+    window.mailaiDrafts?.syncQuote();
     if(stage.hidden){lastDifferent=false;stage.replaceChildren();return;}
     const different=isDifferent();
     lastDifferent=different;

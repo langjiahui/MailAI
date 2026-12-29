@@ -110,9 +110,9 @@ window.mailaiOrganizeHint=async()=>{
     const hint=await api(organizeBase+'/suggestion',{accountId:owner});
     if(!hint.kind||!host.isConnected||activeMailAccount()?.id!==owner)return;
     organizeSeen.set(owner,Date.now()+86400000);
-    const box=document.createElement('details');
+    const box=document.createElement('section');
     box.className='organize-hint';
-    box.innerHTML=`<summary><strong>${esc(planText(hint.kind==='rule'?'ruleHint':'noticeHint'))}</strong></summary>
+    box.innerHTML=`<strong>${esc(planText(hint.kind==='rule'?'ruleHint':'noticeHint'))}</strong>
       <p>${esc(hint.sender)} · ${esc(planText('month'))} ${Number(hint.count)} ${esc(planText('messages'))}
       ${hint.target?' → '+esc(hint.target):''}</p>
       <div class="assistant-action-buttons">${orgButton('suggest')}${orgButton('later')}${orgButton('mute')}</div>`;

@@ -485,7 +485,7 @@ function mailTableHeader() {
   const keys = ['sender','recipient','subject','date'];
   const labels = {sender:mailaiText('发件人'),recipient:mailaiText('收件人'),subject:mailaiText('主题'),date:mailaiText('日期')};
   return `<div class="mail-table-header">${keys.map((key,index) => `<div class="mail-table-heading">
-    ${key === 'date' ? `<button type="button" data-table-date-sort title="${esc(mailaiText('切换日期排序'))}" aria-label="${esc(mailaiText('切换日期排序'))}"><span data-i18n="mailView.date">${esc(mailaiText('日期'))}</span><span aria-hidden="true">${['score-desc','subject-first'].includes(currentFilter.sort) ? '↕' : ascending ? '↑' : '↓'}</span></button>` : `<span data-i18n="mailView.${key}" title="${esc(labels[key])}">${esc(labels[key])}</span>`}
+    ${key === 'date' ? `<button type="button" data-table-date-sort title="${esc(mailaiText('切换日期排序'))}" aria-label="${esc(mailaiText('切换日期排序'))}"><span data-i18n="mailView.date">${esc(mailaiText('日期'))}</span><span aria-hidden="true">${desktopIcon(['score-desc','subject-first'].includes(currentFilter.sort) ? 'sort' : ascending ? 'arrowUp' : 'arrowDown')}</span></button>` : `<span data-i18n="mailView.${key}" title="${esc(labels[key])}">${esc(labels[key])}</span>`}
     ${index < 3 ? `<i class="mail-table-column-resizer" data-mail-column="${index}" tabindex="0" role="separator" aria-orientation="vertical" aria-label="${esc(mailaiText('调整列宽') + ' · ' + labels[key])}" title="${esc(mailaiText('拖动调整列宽，双击恢复默认；也可使用左右方向键'))}"></i>` : ''}
   </div>`).join('')}</div>`;
 }
@@ -562,9 +562,9 @@ function renderEmailItem(e, idx = 0) {
         </div>
         <div class="email-meta">
           ${important ? `<span class="mail-priority tag-priority-高">${esc(priority)}</span>` : ''}
-          <span class="mail-state-icons">${e.is_favorite ? `<span class="mail-state-bookmark" role="img" title="${esc(mailaiText('已收藏'))}" aria-label="${esc(mailaiText('已收藏'))}"><svg viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M3 1h10a1 1 0 0 1 1 1v15l-6-4-6 4V2a1 1 0 0 1 1-1Z"/></svg></span>` : ''}${e.is_starred ? `<span class="mail-state-star" role="img" title="${esc(mailaiText('已加星标'))}" aria-label="${esc(mailaiText('已加星标'))}">★</span>` : ''}</span>
+          <span class="mail-state-icons">${e.is_favorite ? `<span class="mail-state-bookmark" role="img" title="${esc(mailaiText('已收藏'))}" aria-label="${esc(mailaiText('已收藏'))}">${desktopIcon('bookmark')}</span>` : ''}${e.is_starred ? `<span class="mail-state-star" role="img" title="${esc(mailaiText('已加星标'))}" aria-label="${esc(mailaiText('已加星标'))}">${desktopIcon('star')}</span>` : ''}</span>
           ${e._kind === 'draft' ? "<span class=\"risk-badge normal\"><span data-i18n=\"ui.2a2fd29bd27a\">草稿</span></span>" : e._kind === 'sent' ? `<span class="risk-badge ${sentBadgeClass}">${sentBadgeLabel}</span>` : `<span class="risk-badge ${risk.class}">${risk.class === 'danger' ? '<i class="risk-alert-dot" aria-hidden="true">!</i>' : ''}${risk.text}${risk.class === 'muted' ? '' : ` ${e.score}`}</span>`}${e.pending_action ? `<span class="tag">${e.pending_action === 'trash_local' ? mailaiText('已在本地删除') : e.pending_error ? mailaiText('后台重试中') : e.pending_action === 'trash' ? mailaiText('待同步删除 · 可取消') : mailaiText('正在同步删除')}</span>` : ''}
-          ${hasAtt ? `<span class="mail-list-attachment tag-attachment" title="${esc(mailaiT('list.tagAttachment') || '附件')}" aria-label="${esc(mailaiT('list.tagAttachment') || '附件')}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4.5 4.5 0 0 1-6-6l7-7m-5 9 7-7"/></svg></span>` : ''}
+          ${hasAtt ? `<span class="mail-list-attachment tag-attachment" title="${esc(mailaiT('list.tagAttachment') || '附件')}" aria-label="${esc(mailaiT('list.tagAttachment') || '附件')}">${desktopIcon('attach')}</span>` : ''}
           <time class="email-date" ${date.iso?`datetime="${date.iso}"`:''} title="${esc(date.title)}">${esc(date.text)}</time>
         </div>
       </div>

@@ -3,6 +3,51 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const {chromium,webkit}=require('playwright');
 const {partition}=require('./helpers/ci-shard.cjs');
 const cases=partition(require('./helpers/home-dialog-cases.cjs'));
+// Check actual scroll ranges. A dialog can be inside the window while its
+// submit button or a group of settings is still below the fold.
+const desktopBodies = {
+ 'contact-editor': '.contact-editor-fields',
+ search: '.productivity-body',
+ templates: '.productivity-body',
+ planner: '#task-planner',
+ login: '.mail-login-body',
+ import: '#mail-import-dialog .mail-import-body',
+ feedback: '.feedback-modal-body',
+ cleanup: '#server-cleanup-dialog',
+ companion: '.pet-tab-content',
+};
+async function verifyDesktopFit(page, selector, sizes) {
+ const area = page.locator(selector);
+ await area.waitFor({state:'visible'});
+ for (const [width,height,scale] of sizes) {
+  await page.setViewportSize({width,height});
+  await page.evaluate(scale=>{
+   document.body.style.zoom=scale;
+   document.documentElement.style.setProperty('--fz',scale);
+   return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  },scale);
+  const metrics=await area.evaluate(el=>({
+   x:el.scrollWidth-el.clientWidth, y:el.scrollHeight-el.clientHeight,
+   width:el.clientWidth, height:el.clientHeight,
+  }));
+  assert(metrics.width>0 && metrics.height>0 && metrics.x<=2 && metrics.y<=2,
+   JSON.stringify({selector,width,height,scale,metrics}));
+ }
+}
+
+async function verifySecurityPages(page) {
+ await page.evaluate(()=>{setI18nLanguage('zh-CN');showRulesView()});
+ await page.locator('.rule-scenario-card').first().waitFor();
+ await verifyDesktopFit(page,'#rules-view',[[1440,900,1],[1280,720,1]]);
+ await page.locator('#btn-toggle-advanced-rules').click();
+ await page.locator('#advanced-rules-content').waitFor();
+ await page.locator('#btn-toggle-advanced-rules').click();
+ await page.evaluate(()=>{hideRulesView();showDashboard()});
+ await page.locator('#dashboard-outcome .dashboard-outcome-row').first().waitFor();
+ await verifyDesktopFit(page,'#dashboard-view',[[1280,720,1],[1440,900,1.25],[1920,1050,1]]);
+ await page.evaluate(()=>hideDashboard());
+ await page.setViewportSize({width:1512,height:1000});
+}
 // The mobile menu gets a larger default hit box on coarse pointers.
 async function verifyNarrowReadHeader(browser, url) {
  const page = await browser.newPage({viewport:{width:524,height:844},hasTouch:true,reducedMotion:'reduce'});
@@ -155,7 +200,10 @@ async function verifyDismissal(page) {
  await p.addInitScript(()=>localStorage.setItem('mailai.onboarding.v2',JSON.stringify({deferred:true,mailboxDone:true,aiDone:true})));
  await p.goto((process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18795/')+'?shell=macos');await p.locator('#app-preloader').waitFor({state:'detached'});await p.evaluate(()=>initialLoad);
  assert(await p.evaluate(()=>_systemConfig.accounts.every(a=>a.user.endsWith('@example.test'))));
- if (cases.some(([name]) => name === 'contacts')) await verifyDismissal(p);
+ if (cases.some(([name]) => name === 'contacts')) {
+  await verifySecurityPages(p);
+  await verifyDismissal(p);
+ }
  await p.evaluate(async()=>{for(const item of ['theme_monochrome','theme_baowu'])await api('/api/companion/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item,token:crypto.randomUUID()})});await mailaiPet.refresh()});
  const widths=[[390,844,1],[720,844,1.25],[900,640,1.25],[1512,1000,1],[2560,1080,1]];
  for(const[name,selector,open,close]of cases) for(const language of ['zh-CN','en']) {
@@ -169,6 +217,20 @@ async function verifyDismissal(page) {
   ]);
   const closeSize = selector === '#assistant-panel' ? 32 : 40;
   assert.deepEqual(closeState,[closeSize,closeSize,true,true],name+' uses the shared, labelled close button');
+  if (language==='zh-CN' && desktopBodies[name]) {
+   const checks=[[1280,720,1],[1440,900,1.25],[900,640,1.25]];
+   if(name==='companion') checks.push([900,640,1]);
+   if(name==='search'||name==='contact-editor') checks.push([1280,720,1.25]);
+   await verifyDesktopFit(p,desktopBodies[name],checks);
+  }
+  if(language==='zh-CN' && name==='compose') {
+   for(const part of ['.compose-card','.compose-card .compose-fields']) {
+    await verifyDesktopFit(p,part,[[1200,900,1.5]]);
+   }
+  }
+  if(language==='zh-CN' && name==='signature') {
+   await verifyDesktopFit(p,'#signature-manager .signature-list',[[740,820,1]]);
+  }
   const sizes=name==='compose-preview' ? [...widths,[740,360,1],[640,320,1.25]] : widths;
   for(const[width,height,scale]of sizes) {
    if(name==='compose-preview' && width===740) await p.evaluate(()=>{

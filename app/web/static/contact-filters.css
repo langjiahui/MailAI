@@ -23,8 +23,14 @@ html[data-theme] body #contact-center .contact-filter-popover :is(input[type=sea
 .contact-filter-popover :is(input[type=search],select):hover { border-color:color-mix(in srgb,var(--desk-accent) 35%,var(--desk-line)); }
 .contact-filter-popover :is(input[type=search],select):focus-visible { outline:none; border-color:var(--desk-accent); box-shadow:0 0 0 3px var(--desk-selected); }
 html[data-theme] body #contact-center .contact-filter-popover :is(input[type=search],select):focus-visible { border-color:var(--desk-accent)!important; }
-.contact-filter-popover select { appearance:none; padding-right:32px; cursor:pointer; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='none' stroke='%237b8a84' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; }
-.contact-filter-popover .contact-tag-search input { padding-left:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20' fill='none' stroke='%237b8a84' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='5.5'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:10px center; }
+.contact-filter-popover select { appearance:none; padding-inline-end:32px; cursor:pointer; }
+.contact-filter-popover .contact-tag-search input { padding-inline-start:34px; }
+#contact-center .contact-filter-popover :is(select,[data-tag-search]) { grid-area:2 / 1; background-image:none!important; }
+.contact-filter-popover label > .desktop-icon {
+  grid-area:2 / 1; align-self:center; color:var(--desk-muted); pointer-events:none; z-index:1;
+}
+.contact-filter-popover select + .desktop-icon { justify-self:end; margin-inline-end:12px; width:14px; height:14px; }
+.contact-filter-popover [data-tag-search] + .desktop-icon { margin-inline-start:10px; }
 .contact-filter-popover button { border:1px solid var(--desk-line); border-radius:7px; background:var(--desk-muted-surface); color:var(--desk-ink); padding:7px 10px; font:inherit; font-size:12px; cursor:pointer; }
 .contact-filter-popover footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:16px; border-top:1px solid var(--desk-line); padding-top:14px; }
 .contact-filter-popover footer { flex-wrap:wrap; }
@@ -34,9 +40,8 @@ html[data-theme] body #contact-center .contact-filter-popover :is(input[type=sea
 .contact-filter-popover footer [data-filter-done]:hover { background:var(--desk-accent); filter:brightness(.94); }
 html[data-theme] body #contact-center .contact-filter-popover footer [data-filter-done] { background:var(--desk-accent)!important; color:var(--desk-surface)!important; box-shadow:none!important; }
 .contact-tag-options { max-height:260px; overflow:auto; overscroll-behavior:contain; margin:14px -5px 0; padding:0 5px; }
-.contact-tag-section { display:flex; align-items:center; gap:10px; margin:14px 0 7px; color:var(--desk-muted); font-size:11px; }
+.contact-tag-section { margin:14px 0 7px; color:var(--desk-muted); font-size:11px; font-weight:600; }
 .contact-tag-section:first-child { margin-top:0; }
-.contact-tag-section::after { content:''; flex:1; height:1px; background:var(--desk-line); }
 .contact-filter-popover .contact-tag-option { display:flex; align-items:center; gap:10px; min-height:36px; margin:3px 0; padding:8px 10px; border-radius:8px; color:var(--desk-ink); cursor:pointer; transition:background .15s; }
 .contact-filter-popover .contact-tag-option:hover { background:var(--desk-hover); }
 .contact-tag-option:has(input:checked) { background:var(--desk-selected); }
@@ -49,6 +54,8 @@ html[data-theme] body #contact-center .contact-filter-popover footer [data-filte
 .contact-filter-popover [data-department-field] { margin-top:12px; }
 .contact-filter-chips,.contact-tag-bulk { display:flex; align-items:center; flex-wrap:wrap; gap:7px; padding:0 24px 12px; flex:none; color:var(--desk-muted); font-size:12px; }
 .contact-filter-chips button { min-height:28px; padding:4px 8px; background:var(--desk-selected); color:var(--desk-accent); }
+.contact-filter-chips [data-clear-kind] svg { width:14px; height:14px; flex:none; }
+#contact-center .contact-empty > span > .desktop-icon { width:26px; height:26px; }
 .contact-filter-chips [data-clear-all] { border-color:transparent; background:transparent; color:var(--desk-muted); }
 .contact-tag-bulk { padding-top:10px; border-top:1px solid var(--desk-line); background:var(--desk-muted-surface); }
 .contact-tag-bulk>span { margin-right:auto; }

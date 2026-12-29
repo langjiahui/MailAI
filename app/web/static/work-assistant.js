@@ -54,10 +54,14 @@
     const scopeKey=state?state.key+(different?':pinned:'+currentI18nLanguage():''):'';
     if ((welcome.dataset.workScope || '') === scopeKey) return;
     const title = welcome.querySelector('h3'), hint = welcome.querySelector(':scope>p'), quick = welcome.querySelector('.assistant-quick');
-    welcome.querySelector('.assistant-examples').open = Boolean(state);
+    const portrait = welcome.querySelector('.assistant-welcome-portrait');
+    portrait.disabled = Boolean(state);
+    portrait.setAttribute('aria-hidden', String(Boolean(state)));
+    delete welcome.dataset.showGreeting;
     if (state) {
       welcome.dataset.workScope = scopeKey;
       welcome.classList.add('assistant-conversation-guide');
+      welcome.querySelector('.assistant-welcome-greeting')?.remove();
       welcome.querySelector('[data-context-hud]')?.replaceChildren();
       welcome.querySelectorAll('.organize-hint').forEach(node=>node.remove());
       const subject=different&&(window.assistantMail.subject(state.id)||state.row?.subject||mailaiText('（无主题）'));
@@ -77,9 +81,11 @@
       delete welcome.dataset.workScope;
       welcome.classList.remove('assistant-conversation-guide');
       const template = document.getElementById('assistant-welcome-template').content;
+      portrait.after(template.querySelector('.assistant-welcome-greeting').cloneNode(true));
       title.replaceWith(template.querySelector('h3').cloneNode(true));
       hint.replaceWith(template.querySelector('.assistant-welcome>p').cloneNode(true));
       quick.replaceChildren(...template.querySelector('.assistant-quick').cloneNode(true).childNodes);
+      window.mailaiRenderGreeting?.();
       window.mailaiRefreshHarnessHud?.();
       window.mailaiDesk?.daily();
     }

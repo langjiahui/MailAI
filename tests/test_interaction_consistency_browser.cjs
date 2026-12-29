@@ -7,7 +7,23 @@ const assert = require('node:assert/strict');
   const page = await browser.newPage({viewport:{width:1440,height:1000}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:18795');await page.locator('.email-item').first().waitFor();await page.locator('#app-preloader').waitFor({state:'hidden'});
- await page.evaluate(()=>setI18nLanguage('zh-CN'));
+  await page.evaluate(()=>setI18nLanguage('zh-CN'));
+  // Both request outcomes must restore the original refresh target and label.
+  const dashboard = '**/api/dashboard?*';
+  await Promise.all([
+    page.waitForResponse(dashboard),
+    page.evaluate(()=>document.getElementById('btn-dashboard').click()),
+  ]);
+  const refresh = page.locator('#btn-refresh-dashboard');
+  const refreshLabel = await refresh.innerText();
+  await page.route(dashboard, route=>route.fulfill({status:503,json:{detail:'模拟刷新失败'}}), {times:1});
+  for (const status of [503,200]) {
+    const [response] = await Promise.all([page.waitForResponse(dashboard),refresh.click()]);
+    assert.equal(response.status(),status);
+    await page.locator('#btn-refresh-dashboard:enabled:not(.loading,[aria-busy="true"])').waitFor();
+    assert.equal(await refresh.innerText(),refreshLabel);
+  }
+  await page.locator('#btn-close-dashboard').click();
   await page.evaluate(async()=>{const rows=await api('/api/todos?include_done=true');if(rows[0]?.status==='done')await api(`/api/todos/${rows[0].id}/reopen`,{method:'POST'})});
   await page.locator('#btn-todos').click();const title=page.locator('.todo-title-input').first();await title.waitFor();
   let fail=true, writes=[];

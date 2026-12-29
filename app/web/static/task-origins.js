@@ -24,7 +24,8 @@ window.mailaiTaskLinks=(()=>{
       const button=document.createElement('button');
       button.type='button';
       button.dataset.taskId=row.id;
-      button.innerHTML='<svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg><span></span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m8 6 4 4-4 4"/></svg>';
+      const stateIcon={complete:'complete',paused:'paused',canceled:'skipped'}[row.state] || (row.checking?'running':'pending');
+      button.innerHTML=desktopIcon(stateIcon)+'<span></span>'+desktopIcon('next');
       const text=[row.keyword||mailaiText('持续任务'),describe(row)].join(' · ');
       button.querySelector('span').textContent=text;
       button.setAttribute('aria-label',mailaiText('查看跟进进度')+' · '+text);

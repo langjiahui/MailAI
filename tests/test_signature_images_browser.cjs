@@ -22,6 +22,24 @@ const {chromium} = require('playwright');
     await page.evaluate(() => openCompose({to_addr:'customer@example.test',subject:'图片测试',body_html:'<p>测试</p>'}));
     await page.evaluate(() => openSignatureManager());
     await page.locator('#signature-manager').waitFor({state:'visible'});
+    // Check the empty form before image controls and user content add height.
+    for (const [width, height, scale] of [[1280,720,1], [1440,900,1.25], [1920,1050,1.25], [600,500,1.25], [1280,900,1]]) {
+      await page.setViewportSize({width, height});
+      const layout = await page.locator('.signature-manager-card').evaluate(async (card, zoom) => {
+        document.body.style.zoom = zoom;
+        document.documentElement.style.setProperty('--fz', zoom);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const save = card.querySelector('#btn-save-signature').getBoundingClientRect();
+        const regions = [card, card.querySelector('.signature-manager-body'), card.querySelector('main')];
+        return {
+          visible: save.left >= 0 && save.right <= innerWidth + 1 && save.top >= 0 && save.bottom <= innerHeight + 1,
+          overflowX: Math.max(...regions.map(el => el.scrollWidth - el.clientWidth)),
+          overflowY: Math.max(...regions.map(el => el.scrollHeight - el.clientHeight)),
+        };
+      }, scale);
+      assert(layout.visible && layout.overflowX <= 1 && (width === 600 || layout.overflowY <= 1),
+        `Signature editor at ${width}×${height}, zoom ${scale}: ${JSON.stringify(layout)}`);
+    }
     await page.locator('#btn-new-signature').click();
     await page.locator('#signature-name').fill('图片签名');
     await page.locator('#signature-editor').evaluate(editor => {

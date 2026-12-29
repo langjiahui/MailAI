@@ -22,9 +22,20 @@
     const nativeSize = Math.max(0, probe.offsetWidth - probe.clientWidth);
     const customSize = parseFloat(getComputedStyle(probe, '::-webkit-scrollbar').width) || 0;
     const size = CSS.supports('scrollbar-width', 'thin') ? nativeSize : Math.max(nativeSize, customSize);
-    panel.style.setProperty('--settings-scrollbar-size', `${size}px`);
+    const next = `${size}px`;
+    if (panel.style.getPropertyValue('--settings-scrollbar-size') !== next) {
+      panel.style.setProperty('--settings-scrollbar-size', next);
+    }
   };
-  const resize = new ResizeObserver(() => panels.forEach(measure));
+  let measureTimer = 0;
+  const scheduleMeasure = () => {
+    if (measureTimer) return;
+    measureTimer = setTimeout(() => {
+      measureTimer = 0;
+      panels.forEach(measure);
+    }, 0);
+  };
+  const resize = new ResizeObserver(scheduleMeasure);
   panels.forEach(panel => resize.observe(panel));
   resize.observe(probe);
   const atEdge = (panel, event) => {

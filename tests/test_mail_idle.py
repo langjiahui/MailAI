@@ -219,8 +219,13 @@ def test_real_eof_sleeps_and_shutdown_interrupts_backoff():
             time.sleep(.8)
             assert listener.thread.is_alive()
             assert listener.state == 'polling', 'EOF must leave the listening state'
-            assert client._imap._get_line.call_count == 3, 'A dead socket must not be polled continuously'
-            assert registry.call_count == 2, 'EOF cannot continuously reload account JSON'
+            # IMAPClient 3.x swallows EOF and relies on MAX_FAST_EMPTY_CHECKS
+            # (3 reads, 2 registry lookups); IMAPClient 5.x raises AbortError
+            # on the first EOF and disconnects immediately (1 read, 0 lookups).
+            assert (client._imap._get_line.call_count, registry.call_count) in ((1, 0), (3, 2)), (
+                'A dead socket must not be polled continuously: '
+                f'reads={client._imap._get_line.call_count}, registry={registry.call_count}'
+            )
             connect.assert_called_once()
             poll.assert_not_called()
             client._imap.shutdown.assert_called_once()

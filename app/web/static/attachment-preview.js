@@ -2,7 +2,7 @@
   const dialog = document.createElement('dialog');
   dialog.className = 'file-preview';
   dialog.setAttribute('aria-labelledby', 'file-preview-title');
-  dialog.innerHTML = `<header><div><small><span data-i18n="ui.018f5d61f823">附件预览</span></small><h2 id="file-preview-title"></h2></div><nav class="file-preview-nav" hidden><button type="button" data-preview-prev aria-label="上一个附件" data-i18n-aria="preview.prevAttachment">‹</button><span data-preview-counter aria-live="polite"></span><button type="button" data-preview-next aria-label="下一个附件" data-i18n-aria="preview.nextAttachment">›</button></nav><a class="btn-ghost" data-preview-open download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6m0-6-9 9M8 4H4v12h12v-4"/></svg><span data-i18n="attachment.openDefault">用默认应用打开</span></a><a class="btn-ghost" data-preview-download download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 15h12"/></svg><span><span data-i18n="ui.aa1d4263667a">下载原文件</span></span></a><button type="button" data-preview-close aria-label="关闭预览" data-i18n-aria="ui.1eb05d311508" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p class="file-preview-note" role="status"></p><main aria-busy="false"></main>`;
+  dialog.innerHTML = `<header><div><small><span data-i18n="ui.018f5d61f823">附件预览</span></small><h2 id="file-preview-title"></h2></div><nav class="file-preview-nav" hidden><button type="button" data-preview-prev aria-label="上一个附件" data-i18n-aria="preview.prevAttachment">${desktopIcon('previous')}</button><span data-preview-counter aria-live="polite"></span><button type="button" data-preview-next aria-label="下一个附件" data-i18n-aria="preview.nextAttachment">${desktopIcon('next')}</button></nav><a class="btn-ghost" data-preview-open download>${desktopIcon('external')}<span data-i18n="attachment.openDefault">用默认应用打开</span></a><a class="btn-ghost" data-preview-download download>${desktopIcon('download')}<span><span data-i18n="ui.aa1d4263667a">下载原文件</span></span></a><button type="button" data-preview-close aria-label="关闭预览" data-i18n-aria="ui.1eb05d311508" data-dialog-close>${desktopIcon('close')}</button></header><p class="file-preview-note" role="status"></p><main aria-busy="false"></main>`;
   document.body.append(dialog);
   const content = dialog.querySelector('main');
   const note = dialog.querySelector('.file-preview-note');
@@ -71,8 +71,8 @@
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   document.addEventListener('keydown', event => {
-    if (!dialog.open) return;
-    if (event.key === 'Escape' && dialog.contains(event.target)) {
+    if (!dialog.open || dialog.hasAttribute('data-edit-step')) return;
+    if (event.key === 'Escape' && (dialog.contains(event.target) || dialog.hasAttribute('data-edit-panel'))) {
       event.preventDefault(); event.stopImmediatePropagation(); close();
       return;
     }
@@ -229,7 +229,11 @@
     open.href = url.href; open.download = name;
     mailaiBindUI(note, "textContent", () => (mailaiText('正在加载预览…')));
     content.setAttribute('aria-busy', 'true');
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      const host = source.closest?.('dialog:modal, .compose-card, .attachment-center-card');
+      if (host) mailaiShowEditorPanel(dialog, host);
+      else dialog.showModal();
+    }
     controller = new AbortController();
     const requestController = controller;
     const timer = setTimeout(() => requestController.abort(), 25000);

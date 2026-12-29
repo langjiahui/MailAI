@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
     for(const ids of [[1,2],[2,3]]){
       const question='分析项目进展，还有哪些事项需要抓紧处理？';
       appendAssistantMessage('user',question);
-      const sources=ids.map(id=>({id,subject:'项目 '+id}));
+      const sources=ids.map(id=>({id,subject:'项目 '+id,from_name:'同事 '+id,from_addr:'team'+id+'@example.test'}));
       const content='待核实 [email_id:'+ids[0]+']';
       const bot=appendAssistantMessage('assistant',content,sources);
       updateHarnessToolStep(bot,{id:'a',tool:'search_emails',title:'检索相关邮件',status:'done'});
@@ -38,7 +38,9 @@ const assert=require('node:assert/strict');
   });
   const links=p.locator('.turn-sources');
   assert.equal(await links.count(),2);
-  assert.equal(await p.locator('.assistant-search-result,.assistant-followup-chip,details.assistant-sources').count(),0);
+  const folds=p.locator('details.assistant-sources');
+  assert.equal(await folds.count(),2);
+  assert.equal(await p.locator('.assistant-search-result,.assistant-followup-chip,details.assistant-sources[open],.turn-sources:visible').count(),0);
   assert.equal(await p.locator('.turn-source-scope').count(),2);
   let lookups=0;
   await p.route('**/api/mailbox/references?*',async route=>{
@@ -49,6 +51,11 @@ const assert=require('node:assert/strict');
     await route.continue();
   });
   for(const i of [1,0]){
+    const fold=folds.nth(i);
+    assert.equal(await fold.locator('summary [data-initial]').count(),2);
+    await fold.locator('summary').click();
+    assert.deepEqual(await fold.locator('.source-subject').allInnerTexts(),['项目 '+(i+1),'项目 '+(i+2)]);
+    assert.match(await fold.locator('small').first().innerText(),/@example.test/);
     await links.nth(i).click();
     assert.equal(await links.nth(i).getAttribute('aria-busy'),'true');
     await links.nth(i).evaluate(b=>b.click());
@@ -79,6 +86,24 @@ const assert=require('node:assert/strict');
   });
   assert.equal(await p.locator('.assistant-followup-chip').count(),0);
   assert.deepEqual(writes,[]);
+  // Reindexed and unavailable historical mail must resolve the same way in both places.
+  await p.route('**/api/mailbox/reference-status?*',route=>route.fulfill({json:{
+    91:{state:'available',id:1},92:{state:'missing',id:null},93:{state:'trash',id:3},
+  }}),{times:1});
+  const restored=await p.evaluate(async()=>{
+    resetAssistantConversation();
+    const text='来源 [email_id:91] [email_id:92] [email_id:93]';
+    const bot=appendAssistantMessage('assistant',text,[91,92,93].map(id=>({id,subject:'原始主题 '+id})));
+    await bot.querySelector('.turn-sources')._checked;
+    decorateAssistantBotTurn(bot,text);
+    const refs=selector=>[...bot.querySelectorAll(selector)].map(b=>[Number(b.dataset.emailId),b.disabled,b.dataset.sourceUnavailable||'']);
+    return {inline:refs('.assistant-source-link'),rows:refs('.assistant-source-list button'),ids:turnSourceIds(bot),
+      titles:[...bot.querySelectorAll('.source-subject')].map(n=>n.textContent)};
+  });
+  assert.deepEqual(restored.inline,[[1,false,''],[92,true,'missing'],[3,false,'trash']]);
+  assert.deepEqual(restored.rows,restored.inline);
+  assert.deepEqual(restored.ids,[1]);
+  assert.deepEqual(restored.titles,['原始主题 91','原始主题 92','原始主题 93']);
   await p.evaluate(()=>{
     resetAssistantConversation();
     appendAssistantMessage('user','今天还有哪些事项需要处理？');
@@ -217,7 +242,7 @@ const assert=require('node:assert/strict');
   const anchored=()=>p.waitForFunction(()=>{
     const a=document.querySelector('.run-context').getBoundingClientRect();
     const b=document.querySelector('.run-sheet').getBoundingClientRect();
-    return Math.abs(a.right-b.right)<3 && Math.abs(a.top-b.bottom-8)<3 && b.left>=0 && b.top>=0;
+    return Math.abs(Math.min(a.left,innerWidth-b.width-8)-b.left)<3 && Math.abs(a.top-b.bottom-8)<3 && b.left>=0 && b.right<=innerWidth && b.top>=0;
   });
   await anchored();
   const originalSize=p.viewportSize();

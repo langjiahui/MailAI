@@ -106,7 +106,6 @@
 .assistant-sources .source-collapse,.assistant-sources[open] .source-expand { display:none; }
 .assistant-sources[open] .source-collapse { display:inline; }
 .assistant-sources[open] .source-disclosure svg { transform:rotate(180deg); }
-.assistant-source-list { max-height:280px; overflow-y:auto; overscroll-behavior:contain; padding:0 6px 6px; scrollbar-width:thin; }
 .assistant-bubble .assistant-sources button { display:flex; align-items:flex-start; gap:9px; width:100%; margin:0; padding:9px 7px; border:0; border-radius:7px; background:transparent; color:#365d4a; white-space:normal; text-align:left; line-height:1.55; font:inherit; font-size:12px; cursor:pointer; box-shadow:none; }
 .assistant-sources button:hover,.assistant-sources summary:hover { background:#eaf2ed; border-radius:8px; }
 .assistant-sources .source-index { display:grid; place-items:center; width:20px; height:20px; flex:0 0 20px; margin-top:1px; border-radius:6px; color:#387759; background:#e2eee7; font-size:11px; font-variant-numeric:tabular-nums; }
@@ -225,11 +224,11 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 .sidebar-account-avatar { width:28px; height:28px; border-radius:9px; background:#e2eee7; font-size:10px; }
 .account-collapse { display:grid; place-items:center; width:18px; height:28px; padding:0; border:0; border-radius:5px; background:transparent; color:#7c8c83; flex-shrink:0; cursor:pointer; }
 .account-collapse:hover { background:#e2ebe5; color:#32785d; }
-.account-collapse svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.5; transform:rotate(90deg); transition:transform .15s; }
+.account-collapse svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.8; transform:rotate(90deg); transition:transform .15s; }
 .collapsed .account-collapse svg { transform:rotate(0); }
 .sidebar .sidebar-account-folders { display:flex; flex-direction:column; gap:2px; margin:3px 0 0 22px; padding:0; }
 .sidebar-account-folders button { display:flex; align-items:center; gap:9px; min-height:31px; padding:5px 10px; border-radius:7px; text-align:left; font-size:12px; color:#687b70; }
-.sidebar-account-folders button svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+.sidebar-account-folders button svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
 .sidebar-account-folders button.active { background:#dfeee6; color:#277657; font-weight:650; }
 .sidebar-account-folders button:hover { background:#e6eee9; }
 .sidebar-account-folders em { margin-left:auto; font-size:10px; font-style:normal; }
@@ -243,7 +242,7 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:2px soli
 .account-menu { position:relative; flex-shrink:0; }
 .account-menu summary,.assistant-menu summary { display:grid; place-items:center; width:26px; height:28px; border:0; border-radius:7px; color:#6c8175; cursor:pointer; list-style:none; font-size:18px; }
 .account-menu summary::-webkit-details-marker,.assistant-menu summary::-webkit-details-marker,.assistant-scope-picker summary::-webkit-details-marker { display:none; }
-.account-menu summary { opacity:.45; }
+.account-menu summary { opacity:.8; }
 .sidebar-account-heading:hover .account-menu summary,.account-menu:focus-within summary,.account-menu[open] summary { opacity:1; }
 .account-menu summary:hover,.assistant-menu summary:hover { background:#e2ebe6; }
 .account-menu>div,.assistant-menu-items { position:absolute; right:0; top:100%; z-index:25; width:155px; padding:5px; background:#fff; border:1px solid #dce6df; border-radius:10px; box-shadow:0 8px 25px #233c3420; }
@@ -627,7 +626,6 @@ body.assistant-docked #assistant-panel { top:var(--assistant-dock-top,116px)!imp
 .assistant-scope-options { bottom:calc(100% + 7px); border-color:#e0e9e3; box-shadow:0 14px 34px rgba(35,60,49,.15); }
 .assistant-panel .assistant-form { min-height:52px; align-items:flex-end; gap:8px; margin:3px 16px 8px; padding:5px 6px 5px 12px; border-color:#dce7e0; border-radius:13px; box-shadow:0 4px 14px rgba(35,60,49,.055); transition:min-height .16s ease,border-color .2s,box-shadow .2s; }
 .assistant-panel .assistant-form textarea { min-width:0; min-height:36px; max-height:128px; margin:0; padding:8px 2px; line-height:20px; overflow-y:hidden; scrollbar-gutter:stable; transition:height .12s ease; }
-.assistant-panel .assistant-form.assistant-form-expanded { min-height:68px; }
 .assistant-panel .assistant-form .assistant-send-button {
   width:36px; height:36px; min-width:36px; min-height:36px; flex:0 0 36px; aspect-ratio:1;
   align-self:flex-end; margin:0; padding:0; border:0; border-radius:11px; box-sizing:border-box;
@@ -797,6 +795,20 @@ html[data-theme="dark"] .library-dialog [role=alert] { color:#ffb1a5; }
 .cleanup-dialog { width:min(720px,calc(calc(100vw / var(--fz,1)) - 32px)); }
 .cleanup-dialog fieldset:disabled { display:block; opacity:.7; }
 .cleanup-dialog .cleanup-check { flex-direction:row; align-items:flex-start; }
+/* Pair related date and retention controls. Full restore still hides its disabled dates. */
+:is(#server-cleanup-dialog, #cleanup-auto-dialog, #backup-restore-dialog) {
+  padding-block: clamp(14px, 6dvh / var(--fz, 1) - 17px, 26px);
+}
+.cleanup-dialog > p { margin-block:clamp(8px, 5dvh / var(--fz, 1) - 18px, 13px); overflow-wrap:anywhere; }
+#cleanup-options, #restore-dates:not(:disabled) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));
+  gap:12px;
+  align-items:end;
+}
+:is(#cleanup-options, #cleanup-auto-options, #restore-dates) { min-width:0; padding:12px; }
+:is(#cleanup-options, #cleanup-auto-options, #restore-dates) > label { min-width:0; margin:0; }
+#cleanup-options .cleanup-check, #cleanup-preview { grid-column:1/-1; justify-self:start; }
 .cleanup-check input { flex:none; margin-top:3px; }
 .cleanup-warning { padding:12px; border:1px solid #bc853b; border-radius:8px; }
 .cleanup-mail-list { max-height:230px; overflow:auto; }

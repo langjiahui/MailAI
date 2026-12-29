@@ -7,11 +7,16 @@ const js = fs.readFileSync(path.join(__dirname, '../app/web/static/app.js'), 'ut
 const modelJs = fs.readFileSync(path.join(__dirname, '../app/web/static/model-service.js'), 'utf8');
 const docs = fs.readFileSync(path.join(__dirname, '../docs/开发者架构与运行机制.md'), 'utf8');
 
-assert.match(html, /data-system-tab="preferences"[^>]*>常用设置/);
-assert.match(html, /data-system-tab="account"[^>]*>邮箱账号/);
-assert.match(html, /data-system-tab="ai"[^>]*>AI 服务/);
-assert.match(html, /data-system-tab="maintenance"[^>]*>数据与维护/);
-assert.match(html, /data-system-tab="guide"[^>]*>使用帮助/);
+for (const [tab, icon, label] of [
+  ['preferences','sliders','常用设置'], ['account','mail','邮箱账号'],
+  ['ai','spark','AI 服务'], ['xiaoyou','chat','小邮'], ['remote','phone','手机控制'],
+  ['maintenance','server','数据与维护'], ['guide','book','使用帮助'], ['about','info','关于与隐私'],
+]) {
+  const button = html.match(new RegExp(`data-system-tab="${tab}"[^>]*>(.*?)</button>`));
+  assert.ok(button, `Missing settings tab ${tab}`);
+  assert.match(button[1], new RegExp(`<svg [^>]*data-icon="${icon}"[^>]*aria-hidden="true"`));
+  assert.match(button[1], new RegExp(`<span data-i18n="[^"]+">${label}</span>`));
+}
 assert.doesNotMatch(html, /id="btn-help"|设置与帮助/,
   'Help should have one canonical entry inside Settings');
 assert.match(html, /id="btn-preferences"[^>]*class="nav-action[^>]*>[\s\S]*?<span[^>]*>设置<\/span>/,

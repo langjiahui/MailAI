@@ -35,9 +35,7 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 .mail-login-body label { display:grid; gap:9px; font-size:13px; font-weight:600; }
 .mail-login-body input { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:var(--bg); color:var(--text); font:inherit; font-weight:400; }
 .mail-login-capability { margin:19px 0 14px; padding:12px 14px; border-radius:9px; background:var(--surface-soft); color:var(--muted); font-size:12px; line-height:1.6; }
-.mail-login-capability[data-ready="true"] { color:var(--success-deep); background:var(--success-soft); }
-.mail-login-capability[data-ready="true"] { background:transparent; padding:0; margin:18px 0 14px; }
-.mail-login-capability[data-ready="true"]::before { content:'✓'; margin-right:7px; }
+.mail-login-capability[data-ready="true"] { display:flex; align-items:center; gap:7px; color:var(--success-deep); background:transparent; padding:0; margin:18px 0 14px; }
 .mail-login-primary { width:100%; padding:13px 16px; min-height:46px; border:0; border-radius:10px; color:var(--surface); background:var(--primary-deep); font-weight:600!important; }
 .mail-login-primary[hidden], .mail-login-setup[hidden] { display:none; }
 .mail-login-setup { display:grid; gap:12px; }
@@ -65,7 +63,9 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 .mail-login-guide-actions { display:flex; align-items:flex-start; gap:12px; justify-content:space-between; }
 .mail-login-guide-actions details { min-width:0; flex:1; }
 .mail-login-guide-actions>a { flex:none; padding-top:1px; text-decoration:none; }
-.mail-login-guide-actions>a:hover { text-decoration:underline; }
+.mail-login-guide-actions>a:is(:hover,:focus-visible) { text-decoration:underline; }
+:is(.mail-login-credential-guide,.mail-login-dialog) a>.desktop-icon { width:14px; height:14px; margin-inline-start:4px; vertical-align:-.18em; }
+.mail-login-mark>.desktop-icon { width:21px; height:21px; }
 .mail-login-credential-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; }
 .mail-login-credential-heading b { font-size:14px; color:var(--text); }
 .mail-login-credential-heading button { padding:3px 0; border:0; background:transparent; color:var(--primary-deep); font:inherit; cursor:pointer; font-size:12px; }
@@ -80,8 +80,8 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 .mail-login-password-wrap input::-ms-reveal,
 .mail-login-password-wrap input::-ms-clear { display:none; }
 .mail-login-password-toggle { position:absolute; top:50%; right:5px; transform:translateY(-50%); display:grid; place-items:center; width:34px; height:34px; padding:0; border:0; border-radius:7px; color:var(--muted); background:transparent; cursor:pointer; }
-.mail-login-password-toggle:hover { background:var(--primary-soft); color:var(--primary-deep); }
-.mail-login-password-toggle svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; fill:none; }
+.mail-login-password-toggle:is(:hover,:focus-visible) { background:var(--primary-soft); color:var(--primary-deep); }
+.mail-login-password-toggle svg { width:18px; height:18px; }
 .mail-login-address-error { display:block; margin:7px 0 0; color:var(--danger-deep); font-size:11px; line-height:1.5; }
 .mail-login-address-error[hidden] { display:none; }
 .mail-login-password-toggle:focus-visible,.mail-login-credential-guide :is(button,a):focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
@@ -99,7 +99,7 @@ html[data-theme] body #system-view>.system-panel[data-system-panel="account"]:ha
 .account-detail #mail-add-panel[data-login-provider] input:not([type=checkbox]) { min-height:46px; margin-top:9px; padding:12px 14px; border-radius:10px; font-size:13px; }
 .account-detail #mail-add-panel[data-login-provider] .mail-login-credential-guide { margin:0; padding:16px 18px; gap:10px; border:1px solid var(--desk-line); border-radius:12px; background:var(--desk-muted-surface); }
 .account-detail #mail-add-panel[data-login-provider] .mail-login-credential-heading { gap:10px; }
-.account-detail #mail-add-panel[data-login-provider] .mail-login-credential-heading::before { content:'@'; display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:9px; color:var(--primary-deep); background:var(--primary-soft); font-size:19px; font-weight:600; }
+.account-detail #mail-add-panel[data-login-provider] .mail-login-credential-heading>.desktop-icon { box-sizing:border-box; width:32px; height:32px; padding:6px; border-radius:9px; color:var(--primary-deep); background:var(--primary-soft); }
 .account-detail #mail-add-panel[data-login-provider] .mail-login-credential-heading b { flex:1; font-size:13px; }
 .account-detail #mail-add-panel[data-login-provider] .mail-login-credential-guide p { margin-bottom:0; }
 .account-detail #mail-add-panel[data-login-provider]>.connection-actions { margin:0; padding-top:18px; border-color:var(--desk-line); }
@@ -144,4 +144,19 @@ html[data-theme="dark"] .account-detail #mail-add-panel[data-login-provider],htm
   .mail-login-address-form label span { width:100%; }
   .mail-login-guide-actions { flex-wrap:wrap; }
   .mail-login-guide-actions details { flex-basis:100%; }
+}
+
+/* Compress whitespace before the provider picker needs its own scrollbar. */
+#mail-login-dialog {
+ --login-pad:clamp(8px,calc(12dvh / var(--fz,1) - 60px),22px);
+ container:login / inline-size;
+}
+#mail-login-dialog .mail-login-head,
+#mail-login-dialog .mail-login-body { padding-block:var(--login-pad); }
+#mail-login-dialog .mail-login-head h2 { margin-block:calc(var(--login-pad) / 3); }
+#mail-login-dialog .mail-login-address-form { margin-bottom:var(--login-pad); padding-bottom:var(--login-pad); }
+#mail-login-dialog .mail-login-foot { padding-block:min(16px,var(--login-pad)); }
+@container login (min-width:560px) {
+ #mail-login-dialog .mail-login-providers { gap:10px; }
+ #mail-login-dialog .mail-login-providers button { min-height:calc(44px + 2 * var(--login-pad)); padding:9px 12px; }
 }

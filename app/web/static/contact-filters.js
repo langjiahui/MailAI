@@ -7,18 +7,8 @@
   const state = {account:'', tags:new Set(), mode:'any', company:'', selected:new Set(), bulk:false, facets:{tags:[],companies:[],total:0}, revision:0};
   const bar = document.createElement('div');
   bar.className = 'contact-filter-bar';
-  bar.innerHTML = `<details class="contact-filter-menu" data-tag-menu><summary><span data-i18n="ui.1d0fd5f9336d">标签</span> <span data-tag-count hidden></span><span aria-hidden="true">⌄</span></summary><section class="contact-filter-popover"><label class="contact-tag-search"><span data-i18n="ui.6158fd863c28">查找标签</span><input type="search" data-tag-search placeholder="输入标签名称" autocomplete="off" data-i18n-placeholder="ui.4919d0b20893"></label><div data-tag-options class="contact-tag-options"></div><label class="contact-tag-mode"><span data-i18n="ui.6e0634298099">多个标签</span><select data-tag-mode aria-label="多个标签的匹配方式" data-i18n-aria="ui.00cff074af26"><option value="any" data-i18n="ui.200fcebff6bd">包含任意标签</option><option value="all" data-i18n="ui.d811aabc3fd1">同时包含全部标签</option></select></label><footer><button type="button" data-tag-manage><span data-i18n="ui.e8b481c247b1">管理个人标签</span></button><button type="button" data-filter-done><span data-i18n="ui.c0b3fbff51cc">完成</span></button></footer></section></details><details class="contact-filter-menu" data-more-menu><summary><span data-i18n="ui.dbdccc3594d6">更多筛选</span><span aria-hidden="true">⌄</span></summary><section class="contact-filter-popover"><label data-company-field><span data-i18n="ui.e06ff957ed48">公司</span><select data-contact-company><option value="" data-i18n="ui.a6c7411df887">全部公司</option></select></label><div data-department-field></div><p class="contact-filter-hint"><span data-i18n="ui.1c066c0d4300">部门等资料用于筛选，个人标签可自由分类。</span></p><button type="button" data-filter-done><span data-i18n="ui.c0b3fbff51cc">完成</span></button></section></details><button type="button" data-bulk-toggle><span data-i18n="ui.3ffa953cc8f6">批量标记</span></button><span data-contact-results role="status" aria-live="polite"></span>`;
+  bar.innerHTML = `<details class="contact-filter-menu" data-tag-menu><summary>${desktopIcon('tag')}<span data-i18n="ui.1d0fd5f9336d">标签</span> <span data-tag-count hidden></span><span class="contact-filter-chevron" aria-hidden="true">${desktopIcon('down')}</span></summary><section class="contact-filter-popover"><label class="contact-tag-search"><span data-i18n="ui.6158fd863c28">查找标签</span><input type="search" data-tag-search placeholder="输入标签名称" autocomplete="off" data-i18n-placeholder="ui.4919d0b20893"></label><div data-tag-options class="contact-tag-options"></div><label class="contact-tag-mode"><span data-i18n="ui.6e0634298099">多个标签</span><select data-tag-mode aria-label="多个标签的匹配方式" data-i18n-aria="ui.00cff074af26"><option value="any" data-i18n="ui.200fcebff6bd">包含任意标签</option><option value="all" data-i18n="ui.d811aabc3fd1">同时包含全部标签</option></select></label><footer><button type="button" data-tag-manage><span data-i18n="ui.e8b481c247b1">管理个人标签</span></button><button type="button" data-filter-done><span data-i18n="ui.c0b3fbff51cc">完成</span></button></footer></section></details><details class="contact-filter-menu" data-more-menu><summary>${desktopIcon('filter')}<span data-i18n="ui.dbdccc3594d6">更多筛选</span><span class="contact-filter-chevron" aria-hidden="true">${desktopIcon('down')}</span></summary><section class="contact-filter-popover"><label data-company-field><span data-i18n="ui.e06ff957ed48">公司</span><select data-contact-company><option value="" data-i18n="ui.a6c7411df887">全部公司</option></select></label><div data-department-field></div><p class="contact-filter-hint"><span data-i18n="ui.1c066c0d4300">部门等资料用于筛选，个人标签可自由分类。</span></p><button type="button" data-filter-done><span data-i18n="ui.c0b3fbff51cc">完成</span></button></section></details><button type="button" data-bulk-toggle><span data-i18n="ui.3ffa953cc8f6">批量标记</span></button><span data-contact-results role="status" aria-live="polite"></span>`;
   legacy.after(bar);
-  const icon = paths => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-  for (const [selector, paths] of [
-    ['[data-tag-menu]', '<path d="M3 3h6l8 8-6 6-8-8V3Z"/><circle cx="6.5" cy="6.5" r=".8"/>'],
-    ['[data-more-menu]', '<path d="M3 5h14M3 10h14M3 15h14"/><path d="M7 3v4m6 1v4m-6 1v4"/>'],
-  ]) {
-    const summary = bar.querySelector(selector + '>summary');
-    summary.insertAdjacentHTML('afterbegin', icon(paths));
-    const chevron = summary.lastElementChild; chevron.className = 'contact-filter-chevron';
-    chevron.innerHTML = icon('<path d="m6 8 4 4 4-4"/>');
-  }
   const moreCount = document.createElement('span'); moreCount.dataset.moreCount = ''; moreCount.hidden = true;
   bar.querySelector('[data-more-menu] .contact-filter-chevron').before(moreCount);
   const moreDone = bar.querySelector('[data-more-menu] [data-filter-done]');
@@ -36,20 +26,21 @@
   chips.after(bulkBar);
   const dept = document.getElementById('directory-department-filter');
   bar.querySelector('[data-department-field]').append(dept.parentElement);
+  for (const field of bar.querySelectorAll('.contact-filter-popover select,[data-tag-search]')) {
+    field.insertAdjacentHTML('afterend',desktopIcon(field.matches('select') ? 'down' : 'search'));
+  }
   bar.append(document.getElementById('group-select-all'));
   // Keep legacy controls for compatibility; personal groups appear as tags.
   legacy.hidden = true;
   const groupLabel = document.getElementById('contact-group-name')?.parentElement;
   if (groupLabel) groupLabel.hidden = true;
   directory.hidden = true;
-  mailaiBindUI(document.getElementById('contact-center-search'), "placeholder", () => (mailaiText('搜索姓名、拼音、邮箱、公司或标签')));
-  document.getElementById('contact-center-search').removeAttribute('data-i18n-placeholder');
 
   const importEntry = center.querySelector('.productivity-panel-entry');
   const pending = document.getElementById('directory-pending-button');
   if (importEntry && pending) {
     importEntry.classList.add('contact-import-entry');
-    importEntry.innerHTML="<svg viewBox=\"0 0 20 20\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 3v9m-3-3 3 3 3-3M4 12v4h12v-4\"/></svg><span><span data-i18n=\"ui.30a8cd826353\">导入通讯录</span></span>";
+    importEntry.innerHTML=desktopIcon('download')+'<span><span data-i18n="ui.30a8cd826353">导入通讯录</span></span>';
     const update = () => {
       const count = pending.hidden ? '' : (pending.textContent.match(/\d+$/)?.[0] || '');
       if (count) importEntry.dataset.pendingCount=count; else delete importEntry.dataset.pendingCount;
@@ -82,6 +73,9 @@
     ++state.revision;
     state.account=contactAccountId();state.tags.clear();state.company='';state.mode='any';state.selected.clear();state.bulk=false;
     state.facets={tags:[],companies:[],total:0};dept.value='';
+    bar.querySelector('[data-tag-search]').value='';
+    mailaiBindUI(document.getElementById('contact-center-search'), 'placeholder', () =>
+      contactPickerTarget ? mailaiText('搜索姓名、邮箱或标签') : mailaiText('搜索姓名、拼音、邮箱、公司或标签'));
     for(const menu of center.querySelectorAll('.contact-filter-menu'))menu.open=false;
     if(dialog.open)dialog.close();
     renderControls();
@@ -116,7 +110,7 @@
     bar.querySelector('[data-more-menu]').hidden=!state.facets.companies.length&&dept.options.length<=1;
     const labels=[...[...state.tags].map(id=>({kind:'tag',value:id,label:(state.facets.tags.find(t=>t.id===id)?.name || id.split(':').slice(1).join(':'))+(id.startsWith('directory:')?mailaiText(' · 导入'):'')})),...(state.company?[{kind:'company',value:'',label:mailaiText('公司：')+state.company}]:[]),...(dept.value?[{kind:'department',value:'',label:mailaiText('部门：')+dept.value}]:[])];
     chips.hidden=!labels.length;
-    chips.innerHTML="<span><span data-i18n=\"ui.7ecf1cde6486\">已选</span></span>"+labels.map(l=>`<button type="button" data-clear-kind="${l.kind}" data-clear-value="${esc(l.value)}" aria-label="清除${esc(l.label)}" data-i18n-aria="ui.4b42ba52e07b">${esc(l.label)} <span aria-hidden="true">×</span></button>`).join('')+"<button type=\"button\" data-clear-all><span data-i18n=\"ui.657d9cbf45ec\">清除筛选</span></button>";
+    chips.innerHTML="<span><span data-i18n=\"ui.7ecf1cde6486\">已选</span></span>"+labels.map(l=>`<button type="button" data-clear-kind="${l.kind}" data-clear-value="${esc(l.value)}" aria-label="清除${esc(l.label)}" data-i18n-aria="ui.4b42ba52e07b">${esc(l.label)}${desktopIcon('close')}</button>`).join('')+"<button type=\"button\" data-clear-all><span data-i18n=\"ui.657d9cbf45ec\">清除筛选</span></button>";
     mailaiBindUI(bar.querySelector('[data-contact-results]'), "textContent", () => (mailaiTemplate`${state.facets.total} 位联系人`));
     bar.querySelector('[data-bulk-toggle]').hidden=Boolean(contactPickerTarget)||state.bulk;
     bulkBar.hidden=!state.bulk;
@@ -155,7 +149,7 @@
       }
     }
     if((state.tags.size||state.company||dept.value) && !contactCenterItems.length) {
-      center.querySelector('.contact-empty').innerHTML="<span>◎</span><b><span data-i18n=\"ui.d4f05580de89\">没有符合筛选条件的联系人</span></b><small><span data-i18n=\"ui.b0b399a3f383\">试试减少标签或其他筛选条件</span></small><button type=\"button\" data-reset-contact-filters><span data-i18n=\"ui.657d9cbf45ec\">清除筛选</span></button>";
+      center.querySelector('.contact-empty').innerHTML=`<span aria-hidden="true">${desktopIcon('search')}</span><b><span data-i18n="ui.d4f05580de89">没有符合筛选条件的联系人</span></b><small><span data-i18n="ui.b0b399a3f383">试试减少标签或其他筛选条件</span></small><button type="button" data-reset-contact-filters><span data-i18n="ui.657d9cbf45ec">清除筛选</span></button>`;
     }
     renderControls();
   };
@@ -193,27 +187,26 @@
   const dialog=document.createElement('dialog');dialog.className='contact-tags-dialog';dialog.id='contact-tags-dialog';
   dialog.setAttribute('aria-labelledby','contact-tags-title');document.body.append(dialog);
   let dialogRevision=0,returnFocus;
-  // Keep row actions compact: individual label editing belongs in the contact editor.
-  const editorTags=document.createElement('div');editorTags.className='contact-editor-tags';
-  editorTags.innerHTML="<div><span><span data-i18n=\"ui.1d0fd5f9336d\">标签</span></span><div class=\"contact-editor-tag-values\"></div></div><button type=\"button\"><span data-i18n=\"ui.b819b0dd5668\">设置标签</span></button>";
-  center.querySelector('.contact-editor-fields .contact-favorite-check').before(editorTags);
-  let editorEmail='',editorOriginal=null;
-  function renderEditorTags(item) {
-    editorEmail=item?.email||'';
-    editorTags.querySelector('button').disabled=!editorEmail;
-    editorTags.querySelector('.contact-editor-tag-values').innerHTML=item?.tags?.length ? item.tags.map(t=>`<em title="${t.source==='directory'?mailaiText('导入标签'):mailaiText('个人标签')}">${esc(t.name)}</em>`).join('') : `<small>${editorEmail?mailaiText('尚未设置标签'):mailaiText('保存联系人后可设置标签')}</small>`;
-  }
-  const baseEdit=window.mailaiDirectoryEdit;
-  window.mailaiDirectoryEdit=item=>{baseEdit?.(item);editorOriginal=item?structuredClone(item):null;renderEditorTags(item);};
-  editorTags.querySelector('button').onclick=()=>{if(editorEmail)openTagDialog([editorEmail]);};
+  dialog.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||event.isComposing||!dialog.hasAttribute('data-edit-panel'))return;
+    event.preventDefault();event.stopPropagation();
+    if(dialog.getAttribute('aria-busy')!=='true')mailaiDismissDialog(dialog);
+  });
+  // The editor owns its draft. Only a successful save changes the active filters.
+  window.mailaiContactTagOptions = () => state.facets.tags.filter(tag => tag.source === 'personal');
+  window.mailaiContactTagsSaved = changes => {
+    for (const [before, after] of changes.rename) {
+      if (state.tags.delete('personal:' + before)) state.tags.add('personal:' + after);
+    }
+  };
   dialog.addEventListener('close',()=>{++dialogRevision;returnFocus?.isConnected&&returnFocus.focus({preventScroll:true});});
   async function openTagDialog(emails=[]) {
     for(const menu of bar.querySelectorAll('details'))menu.open=false;
     const account=contactAccountId(),session=contactCenterSession,revision=++dialogRevision;
     const personal=state.facets.tags.filter(t=>t.source==='personal');
-    returnFocus=document.activeElement;
-    dialog.innerHTML=`<header><div><h2 id="contact-tags-title">${emails.length?mailaiText('标记标签'):mailaiText('管理个人标签')}</h2><p>${emails.length?mailaiTemplate`已选择 ${emails.length} 位联系人；添加标签会保留原有分类。`:mailaiText('标签可用于项目、客户、合作伙伴等分类。')}</p></div><button type="button" data-tags-close aria-label="关闭标签管理" data-i18n-aria="ui.ddb7eb41411d" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><form><section>${emails.length?`<label><span data-i18n="ui.5ccafb30bde0">选择个人标签</span><select data-member-tag ${personal.length?'':'disabled'}>${personal.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('')}</select></label><div class="contact-tag-member-actions"><button type="button" data-member-add class="primary-action" ${personal.length?'':'disabled'}><span data-i18n="ui.795cbff909c4">添加标签</span></button><button type="button" data-member-remove ${personal.length?'':'disabled'}><span data-i18n="ui.6fe8fc1819da">移除标签</span></button></div>`:`<div class="contact-tag-manager">${personal.map(t=>`<div><span>${esc(t.name)}</span><small><span data-i18n="ui.afb106888ff7">${t.count} 位</span></small><button type="button" data-tag-rename="${esc(t.name)}"><span data-i18n="ui.0d0cbac2eee5">重命名</span></button><button type="button" data-tag-delete="${esc(t.name)}"><span data-i18n="ui.2f9daa828907">删除</span></button></div>`).join('')||"<p><span data-i18n=\"ui.42fe077821b8\">暂无个人标签</span></p>"}</div>`}<p class="contact-filter-hint"><span data-i18n="ui.7780b19b9c68">导入标签由原始名单维护，在“导入 / 更新”中更新。</span></p><div class="contact-tag-create"><label><span data-tag-edit-label><span data-i18n="ui.0afd507dc2ea">新建个人标签</span></span><input data-new-tag maxlength="80" required placeholder="例如：项目A、客户" autocomplete="off" data-i18n-placeholder="ui.1baa448eaa68"></label><button type="submit"><span data-i18n="ui.cde2cd071d25">创建</span></button><button type="button" data-cancel-rename hidden><span data-i18n="ui.e3d4c9787ab0">取消重命名</span></button></div><p data-tags-message role="status" aria-live="polite"></p></section><footer><button type="button" data-tags-close><span data-i18n="ui.c0b3fbff51cc">完成</span></button></footer></form>`;
-    if(!dialog.open)dialog.showModal();
+    returnFocus=contactPickerTarget?bar.querySelector('[data-tag-menu] summary'):document.activeElement;
+    dialog.innerHTML=`<header><div><h2 id="contact-tags-title">${emails.length?mailaiText('标记标签'):mailaiText('管理个人标签')}</h2><p>${emails.length?mailaiTemplate`已选择 ${emails.length} 位联系人；添加标签会保留原有分类。`:mailaiText('标签可用于项目、客户、合作伙伴等分类。')}</p></div><button type="button" data-tags-close aria-label="关闭标签管理" data-i18n-aria="ui.ddb7eb41411d" data-dialog-close>${desktopIcon('close')}</button></header><form><section>${emails.length?`<label><span data-i18n="ui.5ccafb30bde0">选择个人标签</span><select data-member-tag ${personal.length?'':'disabled'}>${personal.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('')}</select></label><div class="contact-tag-member-actions"><button type="button" data-member-add class="primary-action" ${personal.length?'':'disabled'}><span data-i18n="ui.795cbff909c4">添加标签</span></button><button type="button" data-member-remove ${personal.length?'':'disabled'}><span data-i18n="ui.6fe8fc1819da">移除标签</span></button></div>`:`<div class="contact-tag-manager">${personal.map(t=>`<div><span>${esc(t.name)}</span><small><span data-i18n="ui.afb106888ff7">${t.count} 位</span></small><button type="button" data-tag-rename="${esc(t.name)}"><span data-i18n="ui.0d0cbac2eee5">重命名</span></button><button type="button" data-tag-delete="${esc(t.name)}"><span data-i18n="ui.2f9daa828907">删除</span></button></div>`).join('')||"<p><span data-i18n=\"ui.42fe077821b8\">暂无个人标签</span></p>"}</div>`}<p class="contact-filter-hint"><span data-i18n="ui.7780b19b9c68">导入标签由原始名单维护，在“导入 / 更新”中更新。</span></p><div class="contact-tag-create"><label><span data-tag-edit-label><span data-i18n="ui.0afd507dc2ea">新建个人标签</span></span><input data-new-tag maxlength="80" required placeholder="例如：项目A、客户" autocomplete="off" data-i18n-placeholder="ui.1baa448eaa68"></label><button type="submit"><span data-i18n="ui.cde2cd071d25">创建</span></button><button type="button" data-cancel-rename hidden><span data-i18n="ui.e3d4c9787ab0">取消重命名</span></button></div><p data-tags-message role="status" aria-live="polite"></p></section><footer><button type="button" data-tags-close><span data-i18n="ui.c0b3fbff51cc">完成</span></button></footer></form>`;
+    if(!dialog.open)mailaiShowEditorPanel(dialog, contactPickerTarget ? center.querySelector('.contact-center-card') : null);
     dialog.querySelector('[data-new-tag]').focus();
     const live=()=>dialog.open && revision===dialogRevision && session===contactCenterSession && account===contactAccountId();
     const message=dialog.querySelector('[data-tags-message]');
@@ -226,19 +219,6 @@
       try {
         await action();if(!live())return;
         await loadContactCenter();if(!live())return;
-        if(editorEmail && !document.getElementById('contact-editor').classList.contains('hidden')) {
-          const items=await api('/api/mail/contacts?q='+encodeURIComponent(editorEmail),{accountId:account});
-          if(!live())return;
-          const current=items.find(item=>item.email===editorEmail);
-          // Only advance the editor's revision when the tag operation changed a
-          // legacy group and all other saved fields still match the opened item.
-          if(current && editorOriginal && ['name','company','note','favorite'].every(key=>current[key]===editorOriginal[key]) && JSON.stringify(current.profile||{})===JSON.stringify(editorOriginal.profile||{})) {
-            document.getElementById('contact-group-name').value=current.group_name||'';
-            document.querySelector('.directory-editor-details').dataset.revision=current.directory_revision||'';
-            editorOriginal=structuredClone(current);
-          }
-          renderEditorTags(current);
-        }
         dialog.close();toast(success,'success');
       } catch(error) {if(live()){message.textContent=mailaiSystemMessage(error.message);message.classList.add('contact-tag-error');}}
       finally {controls.forEach(([n,disabled])=>n.disabled=disabled);dialog.removeAttribute('aria-busy');dialog.removeEventListener('cancel',prevent);}

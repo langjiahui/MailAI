@@ -11,7 +11,7 @@ window.mailaiFollow=(()=>{
     sunrise:'M2 19h20M5 15h14M7 15a5 5 0 0 1 10 0M12 3v3M3 7l2 2M21 7l-2 2',
     people:'M3 20a6 6 0 0 1 12 0M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8M17 6q6 3 0 6M18 15q4 1 4 5',
     packing:assistantActionArt.move,writing:assistantActionArt.draft_reply,reading:assistantActionArt.unread,
-    linking:'M4 5h5v5H4zM15 14h5v5h-5zM9 7h8v7', tracking:icons.waiting,
+    linking:'M9 15l6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2', tracking:icons.waiting,
     celebrate:assistantActionArt.star,rest:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12'
   });
   let timer,hold=0;
@@ -29,7 +29,7 @@ window.mailaiFollow=(()=>{
     if(!icons[state])return;
     hold=Date.now()+2200;
     face.dataset.followMood=state;
-    face.insertAdjacentHTML('beforeend',`<b class="follow-mood" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[state]}"/></svg></b>`);
+    face.insertAdjacentHTML('beforeend',`<b class="follow-mood" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[state]}"/></svg></b>`);
     if(!managed)timer=setTimeout(()=>{hold=0;mood('calm');},2800);
   }
   function celebrate(node,kind){

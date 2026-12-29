@@ -241,13 +241,23 @@ html[data-theme] body .list-footer .fetch-actions > button {
   font-size:10.5px;
   font-weight:600;
 }
-html[data-theme] body .list-footer .fetch-actions > button + button::before { content:none!important; }
-html[data-theme] body .list-footer .fetch-actions > button svg {
+html[data-theme] body .list-footer .fetch-actions > button + button:not(.loading)::before { content:none; }
+html[data-theme] body .list-footer .fetch-actions > button svg,
+html[data-theme] body .list-footer .fetch-actions > button.loading::before {
   display:block;
   width:13px;
   height:13px;
 }
-html[data-theme] body .list-footer .fetch-actions > button:is(:hover,:focus-visible) {
+/* Replace the action glyph with the shared loading ring, including after the hidden trash button. */
+html[data-theme] body .list-footer .fetch-actions > button.loading::before {
+  position:static;
+  box-sizing:border-box;
+  flex:none;
+  margin:0;
+  background:transparent!important;
+}
+html[data-theme] body .list-footer .fetch-actions > button.loading > svg { display:none; }
+html[data-theme] body .list-footer .fetch-actions > button:is(:hover,:focus-visible):enabled {
   color:var(--desk-accent)!important;
   background:var(--desk-selected)!important;
 }

@@ -101,6 +101,27 @@
     lastScrollTop=top;
     update();
   },{passive:true});
+  // Opening evidence is a reading action. Following the bottom of a long list
+  // would skip the first references and scroll the disclosure out of reach.
+  host.addEventListener('click',event=>{
+    const summary=event.target.closest('details.assistant-sources:not([open]) > summary');
+    if(!summary)return;
+    const fold=summary.parentElement,top=host.scrollTop;
+    pause();
+    requestAnimationFrame(async()=>{
+      await Promise.allSettled(fold.getAnimations().map(animation=>animation.finished));
+      if(!fold.isConnected || !fold.open || following || Math.abs(host.scrollTop-top)>1)return;
+      const list=fold.querySelector('.assistant-source-list');
+      const row=list?.children[2] || list?.lastElementChild;
+      if(!row)return;
+      // The jump button occupies part of the viewport once the list opens.
+      update();
+      const bounds=host.getBoundingClientRect();
+      const delta=Math.min(row.getBoundingClientRect().bottom-bounds.bottom+16,
+        summary.getBoundingClientRect().top-bounds.top-16);
+      if(delta>0)host.scrollBy({top:delta*host.clientHeight/bounds.height,behavior:smoothAllowed()?'smooth':'instant'});
+    });
+  });
   // Wheel/touch intent is available before the first scroll event or a new token.
   host.addEventListener('wheel',event=>{if(event.deltaY<0)pause();else if(event.deltaY>0)holdPosition=false;},{passive:true});
   host.addEventListener('touchstart',()=>{if(host.querySelector('.assistant-message.is-streaming'))pause();},{passive:true});

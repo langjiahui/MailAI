@@ -124,12 +124,14 @@
     askAssistant(prompt, emailIds, [], [], false, displayQuestion ? {displayQuestion} : {});
   }
   function render() {
+    const moreLabel = esc(mailaiText('更多操作'));
+    const moreSummary = `<summary aria-label="${moreLabel}" title="${moreLabel}">${xiaoyouIcon('more')}</summary>`;
     const cardActions = item => {
       const primaryLabel = item.risky ? mailaiText('解释风险') : focus === 'decision' ? mailaiText('梳理决策') : mailaiText('拆解下一步');
       const primary = `<button type="button" class="sec-act-primary" data-secretary-action="ask">${esc(primaryLabel)}</button>`;
       if (item.todo_id) {
         const doneBtn = `<button type="button" class="sec-act-ghost sec-act-done" data-secretary-action="done"><span data-i18n="ui.c0b3fbff51cc">完成</span></button>`;
-        const more = `<details class="sec-act-more"><summary aria-label="${esc(mailaiText('更多操作'))}">···</summary><div class="sec-act-menu">
+        const more = `<details class="sec-act-more">${moreSummary}<div class="sec-act-menu">
           <button type="button" data-secretary-action="draft">${esc(mailaiText('备好回复草稿'))}</button>
           <button type="button" data-secretary-action="progress"><span data-i18n="runs.viewProgress">查看会话进展</span></button>
           <button type="button" data-secretary-action="todo"><span data-i18n="runs.rescheduleTodo">调整待办时间</span></button>
@@ -137,13 +139,13 @@
         return `${primary}${doneBtn}${more}`;
       }
       if (item.risky) {
-        const more = `<details class="sec-act-more"><summary aria-label="${esc(mailaiText('更多操作'))}">···</summary><div class="sec-act-menu">
+        const more = `<details class="sec-act-more">${moreSummary}<div class="sec-act-menu">
           <button type="button" data-secretary-action="progress"><span data-i18n="runs.viewProgress">查看会话进展</span></button>
         </div></details>`;
         return `${primary}${more}`;
       }
       const draftBtn = `<button type="button" class="sec-act-ghost" data-secretary-action="draft">${esc(mailaiText('备好回复草稿'))}</button>`;
-      const more = `<details class="sec-act-more"><summary aria-label="${esc(mailaiText('更多操作'))}">···</summary><div class="sec-act-menu">
+      const more = `<details class="sec-act-more">${moreSummary}<div class="sec-act-menu">
         <button type="button" data-secretary-action="progress"><span data-i18n="runs.viewProgress">查看会话进展</span></button>
         <button type="button" data-secretary-action="todo"><span data-i18n="ui.46110fd51dc0">确认加入待办</span></button>
         <button type="button" data-secretary-action="reply"><span data-i18n="ui.cf945e21ddef">回复</span></button>
@@ -153,7 +155,7 @@
     };
     const taskIds = new Set((data.groups.find(g => g.key === 'tasks')?.items || []).map(i => i.email_id));
     const uniqueNext = (data.next_steps || []).filter(item => !taskIds.has(item.email_id));
-    const skillsHtml = `<section class="secretary-hub"><header class="secretary-hub-head"><b>${esc(mailaiText('快捷分析'))}</b><small>${esc(mailaiText('点击直接派发多步查证'))}</small></header><div class="secretary-skill-grid">${quickSkills.map(s => `<button type="button" class="secretary-skill-pill" data-secretary-skill="${esc(s.id)}">${esc(s.label())}</button>`).join('')}</div>${(data.opportunities || []).length ? `<div class="secretary-opportunities">${data.opportunities.map((opp, idx) => `<div class="secretary-opp-row"><span>${esc(opp.label)}</span><button type="button" data-secretary-opp="${idx}">${esc(opp.action)} →</button></div>`).join('')}</div>` : ''}</section>`;
+    const skillsHtml = `<section class="secretary-hub"><header class="secretary-hub-head"><b>${esc(mailaiText('快捷分析'))}</b><small>${esc(mailaiText('点击直接派发多步查证'))}</small></header><div class="secretary-skill-grid">${quickSkills.map(s => `<button type="button" class="secretary-skill-pill" data-secretary-skill="${esc(s.id)}">${esc(s.label())}</button>`).join('')}</div>${(data.opportunities || []).length ? `<div class="secretary-opportunities">${data.opportunities.map((opp, idx) => `<div class="secretary-opp-row"><span>${esc(opp.label)}</span><button type="button" data-secretary-opp="${idx}">${esc(opp.action)} ${xiaoyouIcon('forward')}</button></div>`).join('')}</div>` : ''}</section>`;
     const activeGroups = (data.groups || []).filter(g => g.items?.length);
     const emptyGroups = (data.groups || []).filter(g => !g.items?.length);
     const groupHint = group => group.key === 'tasks'
@@ -177,7 +179,7 @@
           <em class="sec-group-count">${group.count}</em>
           ${hint ? `<span class="sec-group-hint">${esc(hint)}</span>` : ''}
         </summary>
-        <div class="secretary-group-toolbar">${todoBtn}<button type="button" class="sec-group-ai" data-secretary-group="${group.key}"><span data-i18n="ui.f0281a6a1eab">${group.key === 'safety' ? mailaiText('解释') : mailaiText('整理')}这 ${group.items.length} 项</span> →</button></div>
+        <div class="secretary-group-toolbar">${todoBtn}<button type="button" class="sec-group-ai" data-secretary-group="${group.key}"><span data-i18n="ui.f0281a6a1eab">${group.key === 'safety' ? mailaiText('解释') : mailaiText('整理')}这 ${group.items.length} 项</span> ${xiaoyouIcon('forward')}</button></div>
         <div class="secretary-card-grid">${group.items.map((item, index) => {
           const isOverdue = /逾期/.test(String(item.reason || ''));
           const reasonCls = item.risky ? 'is-danger' : isOverdue ? 'is-warn' : 'is-normal';
@@ -195,7 +197,7 @@
       </details>`;
     };
     const emptyStrip = emptyGroups.length ? `<div class="secretary-empty-strip"><small>${esc(mailaiText('以下分组当前暂无待处理项'))}</small>${emptyGroups.map(g => `<span class="secretary-empty-pill">${esc(g.title)} <em>0</em></span>`).join('')}<button type="button" data-secretary-todos>${esc(mailaiText('查看全部待办'))}</button><button type="button" data-watch-open="tasks">${esc(mailaiText('全部任务'))}</button></div>` : '';
-    content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 近 7 天已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p></header>` + (uniqueNext.length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${uniqueNext.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + activeGroups.map(renderGroup).join('') + emptyStrip + (window.mailaiWatches?.summary(data.watches) || '') + skillsHtml + `<details class="secretary-footnote-details"><summary>ℹ ${esc(mailaiText('本地整理说明 · 点击分析才调用模型'))}</summary><p>${esc(data.note)}<br><span data-i18n="ui.0898f13916d2">简报仅在本地整理。点击分析或技能才调用模型；发送、审批和待办变更均需你操作。</span></p></details>`;
+    content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 近 7 天已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p></header>` + (uniqueNext.length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${uniqueNext.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + activeGroups.map(renderGroup).join('') + emptyStrip + (window.mailaiWatches?.summary(data.watches) || '') + skillsHtml + `<details class="secretary-footnote-details"><summary>${xiaoyouIcon('info')}${esc(mailaiText('本地整理说明 · 点击分析才调用模型'))}</summary><p>${esc(data.note)}<br><span data-i18n="ui.0898f13916d2">简报仅在本地整理。点击分析或技能才调用模型；发送、审批和待办变更均需你操作。</span></p></details>`;
     window.mailaiDesk?.mount(content,accountId);
   }
   function analyze(items, key) {
@@ -262,7 +264,10 @@
     }
     const boundAccount = accountId;
     button.disabled = true;
-    const label = button.textContent; mailaiBindUI(button, "textContent", () => (mailaiText('处理中…')));
+    const contents = [...button.childNodes];
+    const busy = document.createElement('span');
+    mailaiBindUI(busy, 'textContent', () => mailaiText('处理中…'));
+    button.replaceChildren(busy);
     try {
       if (action === 'todo') {
         await window.openTaskPlanner({emailId:item.email_id,todoId:item.todo_id,title:item.subject,kind:focus,accountId:boundAccount});
@@ -287,6 +292,6 @@
         if (action === 'reply' && boundAccount === activeMailAccount()?.id && Number(selectedEmailDetail?.id) === item.email_id) await composeFromEmail('reply');
       }
     } catch (error) { toast(mailaiText('操作未完成：') + mailaiSystemMessage(error.message), 'warn'); }
-    finally { button.disabled = false; button.textContent = label; }
+    finally { button.disabled = false; button.replaceChildren(...contents); }
   });
 })();

@@ -5,6 +5,7 @@
 i18n.js
 i18n-catalog.js
 i18n-runtime.js
+ui-icons.js
 attachment-preview.js
 interaction-core.js
 energy-ui.js
@@ -13,6 +14,7 @@ reply-guard.js
 app.js
 energy-updates.js
 compose-draft.js
+compose-contacts.js
 assistant-actions.js
 assistant-plans.js
 assistant-organize.js
@@ -85,6 +87,7 @@ diagnostics-progress.js
 contact-directory.js
 contact-filters.js
 contact-persona.js
+contact-editor.js
 periodic-briefing.js
 calendar-timeline.js
 triage-rules.js

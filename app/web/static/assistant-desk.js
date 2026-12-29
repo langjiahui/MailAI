@@ -97,7 +97,7 @@ window.mailaiDesk=(()=>{
       }
       if(card.kind==='style')data.profiles[index].style=payload.style;
       globalThis.turnAction?.(box,'applied',t('done'));
-      target().innerHTML=`<article>✓ ${esc(t('done'))} ${draft?button('edit',draft):''}</article>`;
+      target().innerHTML=`<article>${xiaoyouIcon('complete')} ${esc(t('done'))} ${draft?button('edit',draft):''}</article>`;
       if(draft)loadData({silent:true}).catch(()=>{});
       mood('celebrate');
     }
@@ -181,9 +181,10 @@ window.mailaiDesk=(()=>{
       const data=await overviewFor(owner);
       if(owner!==activeMailAccount()?.id||host!==welcome()||dailyMuted(key)||previous?.matches(':focus-within'))return;
       const {stats}=dayOverview(data);
-      const parts=Object.entries(stats).filter(([,n])=>n).map(([k,n])=>`${t(k)} · ${n}`);
+      const counts=Object.entries(stats).filter(([,n])=>n);
+      const parts=counts.map(([k,n])=>`${t(k)} · ${n}`);
       if(!parts.length){previous?.remove();return;}
-      const hint=document.createElement('details');
+      const hint=document.createElement('section');
       hint.className='organize-hint desk-hint';
       const now=new Date();
       const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
@@ -208,15 +209,10 @@ window.mailaiDesk=(()=>{
       const signature=JSON.stringify([key,parts,focus,quote,source?.email_id,upcoming,shortcut,follow?.email_id,data.replies[0]?.id]);
       if(previous?.dataset.summary===signature)return;
       hint.dataset.summary=signature;
-      hint.open=Boolean(previous?.open);
-      const reminders=parts.map(part=>`<span>${esc(part)}</span>`).join(' ');
-      hint.innerHTML=`<summary>
-        <svg class="desk-alert" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4.8 8.3a5.2 5.2 0 1 1 10.4 0c0 3.1 1.8 3.5 1.8 5 0 .8-.9 1.2-2 1.2H5c-1.1 0-2-.4-2-1.2 0-1.5 1.8-1.9 1.8-5Z M8.2 17a2.6 2.6 0 0 0 3.6 0"/>
-        </svg>
-        <strong dir="auto" data-user-content>${esc(focus)}</strong>
-        <svg class="desk-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6.25 4 3.5 4-3.5"/></svg>
-      </summary>${evidence}<p class="desk-counts">${reminders}</p>${upcoming}<div class="assistant-action-buttons">${origin}${shortcut}${button('dashboard')}${button('later')}</div>`;
+      const reminders=counts.map(([k,n])=>`<span><span data-i18n="desk.${k}">${esc(t(k))}</span> · ${n}</span>`).join(' ');
+      hint.innerHTML=`<strong dir="auto" data-user-content>${esc(focus)}</strong>
+        ${evidence}<p class="desk-counts">${reminders}</p>${upcoming}
+        <div class="assistant-action-buttons">${origin}${shortcut}${button('dashboard')}${button('later')}</div>`;
       hint.onclick=e=>{
         const k=e.target.closest('[data-desk]')?.dataset.desk;
         if(!k||activeMailAccount()?.id!==owner)return;
@@ -242,7 +238,9 @@ window.mailaiDesk=(()=>{
       more.className='desk-extra';
       more.open=Boolean(previous?.querySelector('.desk-extra')?.open);
       const toggle=document.createElement('summary');
+      toggle.dataset.i18n='runs.more';
       toggle.textContent=mailaiText('更多');
+      for (const action of actions.querySelectorAll('[data-desk]')) action.dataset.i18n='desk.'+action.dataset.desk;
       const timing=document.createElement('div');
       timing.className='desk-reminder-options';
       if (shortcut) timing.append(actions.querySelector('[data-desk=dashboard]'));
@@ -252,6 +250,7 @@ window.mailaiDesk=(()=>{
       const portrait=host.querySelector('.assistant-welcome-portrait');
       if(portrait)portrait.after(hint);
       else host.prepend(hint);
+      if (!previous && !host.hasAttribute('data-show-greeting')) window.mailaiMotion?.reveal(hint);
     }catch(_){ /* A failed refresh leaves the old summary available. */ }
     finally{if(dailyRequests.get(host)===owner)dailyRequests.delete(host);}
   }

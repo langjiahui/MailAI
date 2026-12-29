@@ -361,6 +361,19 @@ def skill_scope(payload):
     return payload.model_copy(update={'email_ids':_valid_ids(ids), 'history':[]})
 
 
+def conflicts_with_quote(question):
+    """An explicit request for other mail must not silently reuse the excerpt."""
+    from .agent.evidence import cross_mail
+    from .search_query import search_prefix, split_all_accounts, without_topic_prefix
+    query, all_accounts = split_all_accounts(without_topic_prefix(question))
+    prefix = search_prefix(query)
+    text = normalized(question)
+    return bool(all_accounts or cross_mail(question) or aggregation_kind(question)
+                or is_global_tasks(text) or requests_result_list(question)
+                or (prefix and re.search(r'搜|找|筛|检索|查询|search|find|filter', prefix[0], re.I))
+                or re.search(r'(?:所有|全部|其他|其它|历史|别的|跨)邮件|另一封|(?:all|other|previous)emails?', text))
+
+
 def resolve(payload):
     """Return a request with an explicit scope and optional UI routing metadata."""
     from .mail_assistant import _direct_answer
@@ -529,17 +542,21 @@ def resolve(payload):
                          'email_ids': payload.email_ids}
     if explicit or all_accounts or needs_person_clarification(query) or aggregation_kind(payload.question):
         return payload.model_copy(update={**update, 'search_mode':True, 'email_ids':None, 'history':[]}), {'intent':'search', 'email_ids':None}
-    # A named summary starts a new analysis, never a refinement of an old search.
-    if content:
+    # An excerpt is an explicit reference even when the user omits “这封邮件”.
+    # Only suppress implicit mailbox defaults; explicit searches still change
+    # scope and will be rejected before reading any material.
+    quoted = getattr(payload, 'mail_quote', None) is not None
+    if content and not quoted:
         return payload.model_copy(update={**update, 'email_ids': None, 'history':[]}), {'intent': 'mailbox', 'email_ids': None}
     # Keep the existing risk/priority logic instead of searching for those words
     # inside message bodies. A risk question is not a literal keyword query.
-    if re.search(r'重要邮件|紧急邮件|高优先级|优先级高|最高优先级|风险|钓鱼|可疑|危险', text):
+    if not quoted and re.search(r'重要邮件|紧急邮件|高优先级|优先级高|最高优先级|风险|钓鱼|可疑|危险', text):
         metadata = {'intent':'mailbox', 'email_ids':None}
         if re.search(r'哪些|哪几封|列出|列一下|找出|筛出|查找|搜索|查看|显示', text) and '邮件' in text:
             metadata['show_source_list'] = True
         return payload.model_copy(update={**update, 'email_ids': None, 'history':[]}), metadata
-    if search_prefix(query) and not re.match(r'^(?:有没有|看起来|看上去)', text):
+    if (search_prefix(query) and not re.match(r'^(?:有没有|看起来|看上去)', text)
+            and not (quoted and re.match(r'^(?:看看?|查看|列出|show|list)', text))):
         update = {'search_mode': True, 'email_ids': None}
         if fresh_topic or not re.match(r'^(?:再|只看|仅看)', text):
             update.update(search_run_id='', search_action='', search_value='', history=[])
@@ -556,4 +573,8 @@ def resolve(payload):
         return payload.model_copy(update={**update, 'search_mode': True, 'email_ids': None, 'history': []}), {'intent': 'search', 'email_ids': None}
     if fresh_topic:
         return payload.model_copy(update={**update, 'email_ids':None}), {'intent':'mailbox', 'email_ids':None}
+    if quoted:
+        ids = _valid_ids(payload.email_ids)
+        return payload.model_copy(update={**update, 'email_ids': ids,
+                'history': _scoped_history(payload.conversation_id, ids)}), {'intent': 'context', 'email_ids': ids}
     return payload, None

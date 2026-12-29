@@ -1,0 +1,171 @@
+#assistant-panel #assistant-messages.is-welcome:has(> .assistant-welcome:not(.assistant-conversation-guide)) {
+  container:welcome-space / size; padding-block:10px; scrollbar-width:thin;
+}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) {
+  margin:0 auto; padding:0; min-height:100%; flex:1 0 auto; gap:clamp(12px,3cqh,32px);
+}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide)>p { display:none; }
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage {
+  flex:1 0 auto; margin:0; display:grid; justify-items:center; align-content:center;
+  grid-template-columns:minmax(0,1fr); grid-template-areas:"speech" "bird" "title" "hud"; gap:6px;
+}
+#assistant-panel button.assistant-welcome-portrait {
+  display:block; border:0; background:transparent; box-shadow:none; padding:0; border-radius:50%;
+  cursor:pointer; color:inherit; appearance:none;
+}
+#assistant-panel button.assistant-welcome-portrait:disabled { cursor:default; opacity:1; }
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait {
+  grid-area:bird; width:min(78%,clamp(130px,25cqh,210px)); height:auto; aspect-ratio:1.24; margin:6px auto 0;
+}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) h3 {
+  grid-area:title; font-family:"Songti SC","STSong",Georgia,serif; font-size:clamp(21px,3.6cqh,28px);
+  font-weight:550; color:var(--desk-ink); letter-spacing:.045em; margin:0; line-height:1.4;
+}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-context-hud {
+  grid-area:hud; margin:0; gap:0; width:auto;
+}
+#assistant-panel .assistant-hud-pill:is(:hover,:focus-visible) { color:var(--desk-accent); background:var(--desk-hover); }
+#assistant-panel .assistant-hud-pill:focus-visible,
+#assistant-panel .assistant-welcome-portrait:focus-visible,
+#assistant-panel .assistant-welcome-stage :is([data-welcome-return],summary):focus-visible {
+  outline:2px solid var(--desk-accent); outline-offset:2px;
+}
+
+/* Keep the larger speech footprint so a second click lands on the same bird. */
+html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > :is(.assistant-welcome-greeting,.organize-hint) {
+  grid-area:speech; position:relative; align-self:end; min-width:0; max-width:min(100%,370px); width:fit-content;
+  box-sizing:border-box; margin:0; border-radius:19px; text-align:start; padding:13px 17px;
+  color:var(--desk-ink); background:var(--chat-paper)!important;
+  border:1px solid color-mix(in srgb,var(--desk-line) 72%,transparent)!important;
+  box-shadow:0 7px 24px -10px rgb(24 51 76 / 16%),0 2px 6px -3px rgb(24 51 76 / 7%)!important;
+  transform-origin:center bottom; overflow-wrap:anywhere; animation:none;
+}
+#assistant-panel .assistant-welcome-stage > :is(.assistant-welcome-greeting,.organize-hint)::after {
+  content:""; position:absolute; width:12px; height:12px; bottom:-7px; left:calc(50% - 6px);
+  background:inherit; border:inherit; border-top:0; border-left:0; transform:rotate(45deg);
+  border-bottom-right-radius:3px; pointer-events:none;
+}
+#assistant-panel .assistant-welcome:not([data-show-greeting]) .assistant-welcome-stage:has(.organize-hint) .assistant-welcome-greeting,
+#assistant-panel .assistant-welcome[data-show-greeting] .organize-hint { visibility:hidden; pointer-events:none; }
+#assistant-panel .assistant-welcome-greeting [data-welcome-return] {
+  display:block; margin-top:7px; color:var(--desk-accent); background:none; padding:3px 0;
+  border:none; font-size:12px; font-weight:550; cursor:pointer;
+}
+#assistant-panel .assistant-welcome-greeting [data-welcome-return]:is(:hover,:focus-visible) { text-decoration:underline; }
+#assistant-panel .assistant-welcome-stage:not(:has(.organize-hint)) [data-welcome-return] { display:none; }
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint strong {
+  color:var(--desk-ink); font-size:14px; line-height:1.48; font-weight:630;
+}
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint p {
+  margin:4px 0 0; font-size:12.5px; line-height:1.55;
+}
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .desk-counts {
+  display:flex; gap:2px 14px; flex-wrap:wrap; font-size:12px;
+}
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 8px; margin-top:9px;
+}
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons button,
+#assistant-panel .desk-extra > summary {
+  font-size:12px; line-height:1.4; font-weight:550; min-height:28px; padding:5px 10px;
+  white-space:normal; border-radius:18px; border:none!important; background:var(--desk-hover)!important;
+  box-shadow:none!important; color:var(--desk-accent)!important; cursor:pointer;
+}
+#assistant-panel .desk-extra { max-width:100%; }
+#assistant-panel .desk-extra > summary { display:inline-block; list-style:none; background:transparent!important; color:var(--desk-muted)!important; }
+#assistant-panel .desk-extra > summary::-webkit-details-marker { display:none; }
+#assistant-panel .desk-extra[open] { flex:1 0 100%; }
+#assistant-panel .desk-reminder-options { display:flex; flex-wrap:wrap; gap:5px; margin-block:4px; }
+html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons :is(button,summary):is(:hover,:focus-visible) {
+  background:var(--desk-selected)!important; color:var(--desk-ink)!important;
+}
+
+/* The questions sit on the composer edge, with room for their full labels. */
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-examples {
+  margin:0; flex:none;
+}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) #assistant-quick {
+  display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin:0; padding:0;
+}
+html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) #assistant-quick button {
+  max-width:100%; width:fit-content; min-height:37px; border-radius:22px; padding:7px 14px; gap:8px;
+  background:var(--chat-paper)!important;
+  border:1px solid color-mix(in srgb,var(--desk-line) 54%,transparent)!important;
+  box-shadow:0 2px 8px -4px rgb(23 48 68 / 12%)!important;
+  white-space:normal; overflow-wrap:anywhere; overflow:visible;
+}
+html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) #assistant-quick button:is(:hover,:focus-visible) {
+  border-color:color-mix(in srgb,var(--desk-accent) 55%,var(--chat-paper))!important;
+  box-shadow:0 4px 16px -7px color-mix(in srgb,var(--desk-accent) 34%,transparent)!important;
+}
+#assistant-panel #assistant-quick .assistant-quick-icon {
+  width:16px; height:16px; flex:0 0 16px; background:none; color:var(--prompt-ink,var(--desk-accent));
+}
+#assistant-panel #assistant-quick .assistant-quick-icon svg {
+  flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+#assistant-panel #assistant-quick .assistant-quick-head span { font-size:13px; font-weight:500; line-height:1.55; }
+html:not([data-reward-theme="theme_monochrome"]) .assistant-quick-mail { --prompt-ink:light-dark(#3872b4,#8fc7fa); }
+html:not([data-reward-theme="theme_monochrome"]) .assistant-quick-table { --prompt-ink:light-dark(#22826c,#7ddac4); }
+html:not([data-reward-theme="theme_monochrome"]) .assistant-quick-todo { --prompt-ink:light-dark(#b76a23,#f6be80); }
+html:not([data-reward-theme="theme_monochrome"]) .assistant-quick-clean { --prompt-ink:light-dark(#7b61ac,#c8b3ed); }
+
+/* Adjust to the space left by the actual composer, window and UI zoom. */
+@container welcome-space (height < 580px) or (width >= 540px) {
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) #assistant-quick {
+    flex-direction:row; flex-wrap:wrap; gap:6px;
+  }
+  html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) #assistant-quick button {
+    padding:6px 10px; min-height:33px; gap:6px;
+  }
+}
+@container welcome-space ((height < 440px) and (width >= 285px)) or (width >= 520px) {
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage {
+    grid-template-columns:min(27%,180px) minmax(0,auto); justify-content:center;
+    grid-template-areas:"bird speech" "title speech" "hud hud"; gap:5px 14px;
+  }
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait {
+    width:100%; margin:0; align-self:end;
+  }
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) h3 { align-self:start; }
+  html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > :is(.assistant-welcome-greeting,.organize-hint) {
+    align-self:center; justify-self:start; padding:10px 12px; transform-origin:left center;
+  }
+  #assistant-panel .assistant-welcome-stage > :is(.assistant-welcome-greeting,.organize-hint)::after {
+    bottom:calc(50% - 6px); left:-7px; transform:rotate(135deg);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance) #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) {
+    & .assistant-welcome-portrait { transition:scale var(--icon-settle) var(--icon-ease); }
+    & .assistant-welcome-portrait:is(:hover,:focus-visible) { scale:1.035; }
+    & .assistant-welcome-portrait:active { scale:.97; }
+  }
+}
+@container assistant-pane (width < 355px) {
+  #assistant-panel #assistant-messages.is-welcome:has(.assistant-welcome:not(.assistant-conversation-guide)) { padding-inline:12px; }
+}
+@container welcome-space (width < 285px) and (height < 560px) {
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) { gap:8px; }
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage { gap:3px; }
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait { width:105px; margin-top:6px; }
+  html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > :is(.assistant-welcome-greeting,.organize-hint) {
+    padding:9px 11px;
+  }
+  html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .desk-counts { column-gap:8px; }
+  html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons { gap:4px; margin-top:5px; }
+  html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons button,
+  #assistant-panel .desk-extra > summary { padding-inline:6px; }
+  #assistant-panel .assistant-welcome .assistant-hud-pill { padding-inline:2px; }
+  #assistant-panel .assistant-welcome .assistant-hud-pill + .assistant-hud-pill { margin-left:7px; }
+  #assistant-panel .assistant-welcome .assistant-hud-pill + .assistant-hud-pill::before { left:-5px; }
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) #assistant-quick { gap:4px; }
+  html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) #assistant-quick button { padding-block:4px; min-height:30px; }
+}
+@container welcome-space (width < 285px) and (height < 465px) {
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage {
+    grid-template-columns:minmax(0,33%) minmax(0,1fr); grid-template-areas:"speech speech" "bird title" "hud hud";
+  }
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait { width:100%; }
+}

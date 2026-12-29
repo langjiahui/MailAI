@@ -136,7 +136,7 @@
     if (!dialog.open) returnFocus = document.activeElement;
     dialog.classList.remove("productivity-search-results-ready", "advanced-search-collapsed");
     dialog.dataset.panel = "";
-    dialog.innerHTML = `<header><h2 id="productivity-title">${mailaiLabelHTML(title)}</h2><button type="button" data-close-productivity aria-label="关闭${esc(title)}" data-i18n-aria="ui.3f92dbe70cb4" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="productivity-body"><p class="productivity-hint" data-account-label></p>${body}<p data-message role="status" aria-live="polite"></p></div>`;
+    dialog.innerHTML = `<header><h2 id="productivity-title">${mailaiLabelHTML(title)}</h2><button type="button" data-close-productivity aria-label="关闭${esc(title)}" data-i18n-aria="ui.3f92dbe70cb4" data-dialog-close>${desktopIcon('close')}</button></header><div class="productivity-body"><p class="productivity-hint" data-account-label></p>${body}<p data-message role="status" aria-live="polite"></p></div>`;
     const accountRow = _systemConfig?.accounts?.find((a) => a.id === account);
     mailaiBindUI(dialog.querySelector("[data-account-label]"), "textContent", () => (mailaiTemplate`${accountRow?.user || mailaiText("当前邮箱")} · 数据保存在本机`));
     dialog.querySelector("[data-close-productivity]").onclick = () =>
@@ -318,7 +318,7 @@
     const task = document.getElementById("btn-task-center");
     task.className = "nav-action productivity-outbox-entry";
     task.removeAttribute("data-i18n");
-    task.innerHTML = "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 14v5h16v-5\"/><path class=\"task-activity-arrow\" d=\"M12 14V4m-4 4 4-4 4 4\"/></svg><i class=\"task-sync-indicator\" data-task-sync-indicator aria-hidden=\"true\" hidden></i><i data-task-count hidden></i>";
+    task.innerHTML = "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.5 14v3.5A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5V14\"/><path class=\"task-activity-arrow\" d=\"M12 14V4m-4 4 4-4 4 4\"/></svg><i class=\"task-sync-indicator\" data-task-sync-indicator aria-hidden=\"true\" hidden></i><i data-task-count hidden></i>";
     mailaiBindUI(task, "@aria-label", () => (mailaiText("任务与发件箱")));
     mailaiBindUI(task, "title", () => (mailaiText("任务与发件箱")));
     document.querySelector(".nav-system-cluster").prepend(task);
@@ -353,8 +353,8 @@
       const toggle = document.createElement("button");
       toggle.className = "productivity-nav-toggle";
       toggle.type = "button";
-      toggle.innerHTML = title.innerHTML + '<span aria-hidden="true">⌃</span>';
-      toggle.setAttribute("aria-expanded", "true");
+      toggle.innerHTML = title.innerHTML + desktopIcon('down');
+      toggle.setAttribute('aria-controls', nav);
       title.replaceChildren(toggle);
       toggle
         .querySelectorAll(".facet-scope-label")
@@ -362,14 +362,12 @@
       const initiallyOpen = prefs[nav] !== false;
       document.getElementById(nav).hidden = !initiallyOpen;
       toggle.setAttribute("aria-expanded", String(initiallyOpen));
-      toggle.lastElementChild.textContent = initiallyOpen ? "⌃" : "⌄";
       toggle.onclick = () => {
         const content = document.getElementById(nav);
         const expanded = toggle.getAttribute("aria-expanded") === "true";
         if (!savePreference(nav, !expanded)) return;
         content.hidden = expanded;
         toggle.setAttribute("aria-expanded", String(!expanded));
-        toggle.lastElementChild.textContent = expanded ? "⌄" : "⌃";
       };
     }
     // Reuse the existing filter controls; place them beside their list trigger.
@@ -439,7 +437,7 @@
     const rev = open(mailaiText('高级搜索'), `
       <div class="advanced-search-intro">
         <span data-i18n="search.intro">按姓名、邮箱、主题或正文查找邮件，填写的条件需要同时满足。</span>
-        <button type="button" data-search-jump aria-controls="productivity-search-results" hidden></button>
+        <button type="button" data-search-jump aria-controls="productivity-search-results" hidden><span></span>${desktopIcon('arrowDown')}</button>
       </div>
       <form id="productivity-search-form">
         <div class="advanced-search-unmapped" hidden>
@@ -623,7 +621,7 @@
         const shown = offset;
         mailaiBindUI(count,'textContent',()=>mailaiTemplate`已显示 ${shown} 封邮件`);
         jump.hidden = false;
-        mailaiBindUI(jump,'textContent',()=>mailaiText('搜索结果')+' · '+shown+' ↓');
+        mailaiBindUI(jump.querySelector('span'),'textContent',()=>mailaiText('搜索结果')+' · '+shown);
         if (!offset) showEmpty();
         if (result.has_more) {const more=document.createElement('button');more.type='button';more.dataset.moreSearch='';mailaiBindUI(more,'textContent',()=>mailaiText('继续显示'));more.onclick=()=>run(true);host.append(more);}
         window.mailaiMotion.reveal(host);
@@ -685,7 +683,8 @@
   function addSearchReturn(account, id, criteria, all, snapshot) {
     const back = document.createElement('button');
     back.type='button'; back.className='advanced-search-return';
-    mailaiBindUI(back,'textContent',()=>mailaiText('返回高级搜索结果'));
+    back.innerHTML=desktopIcon('back')+'<span></span>';
+    mailaiBindUI(back.querySelector('span'),'textContent',()=>mailaiText('返回高级搜索结果'));
     back.onclick=()=>{
       if (owner() === account && selectedEmailId === id) openSearch(criteria,all,{trigger:back,restore:snapshot});
     };
@@ -1051,22 +1050,12 @@
   }
   const attachmentRef = file => `${file.email_id}:${Number(file.index ?? file.attachment_index)}`;
   const searchableAttachment = file => /\.(pdf|docx|xlsx|xls|pptx|txt|csv|md)$/i.test(file.name || '') && Number(file.size || 0) <= 10 * 1024 * 1024;
-  const attachmentUiIcon = kind => {
-    const paths = {
-      search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
-      preview:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
-      mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
-      files:'<path d="M9 3h8l4 4v12H9zM17 3v5h4M5 7H3v14h13v-2"/>',
-      arrow:'<path d="m9 5 7 7-7 7"/>',
-    };
-    return `<svg class="attachment-ui-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[kind] || paths.search}</svg>`;
-  };
   function attachmentFileHeading(file, badge='') {
     const ext=(file.name || '').split('.').pop().slice(0,5).toUpperCase();
-    return `<div class="attachment-hit-heading"><span class="attachment-content-file-icon" aria-hidden="true">${attachmentUiIcon('files')}<small>${esc(ext)}</small></span><div class="attachment-hit-title"><strong>${esc(file.name)}</strong><span>${esc(file.subject || mailaiText('无主题'))}</span></div>${badge}</div>`;
+    return `<div class="attachment-hit-heading"><span class="attachment-content-file-icon" aria-hidden="true">${desktopIcon('file')}<small>${esc(ext)}</small></span><div class="attachment-hit-title"><strong>${esc(file.name)}</strong><span>${esc(file.subject || mailaiText('无主题'))}</span></div>${badge}</div>`;
   }
   function attachmentLinks(file, accountId) {
-    return `<div class="productivity-actions attachment-file-links"><a class="attachment-preview-link" data-preview-attachment href="${esc(mailboxResourceUrl(`/api/emails/${Number(file.email_id)}/attachments/${Number(file.index ?? file.attachment_index)}`,accountId))}" download="${esc(file.name)}">${attachmentUiIcon('preview')}<span><span data-i18n="ui.d1cd84df295b">预览原文件</span></span></a><button type="button" data-file-source-email="${Number(file.email_id)}">${attachmentUiIcon('mail')}<span><span data-i18n="ui.afa0010e45c4">查看来源邮件</span></span></button></div>`;
+    return `<div class="productivity-actions attachment-file-links"><a class="attachment-preview-link" data-preview-attachment href="${esc(mailboxResourceUrl(`/api/emails/${Number(file.email_id)}/attachments/${Number(file.index ?? file.attachment_index)}`,accountId))}" download="${esc(file.name)}">${desktopIcon('eye')}<span><span data-i18n="ui.d1cd84df295b">预览原文件</span></span></a><button type="button" data-file-source-email="${Number(file.email_id)}">${desktopIcon('mail')}<span><span data-i18n="ui.afa0010e45c4">查看来源邮件</span></span></button></div>`;
   }
   function bindAttachmentSources(host, accountId) {
     host.addEventListener('click', async event => {
@@ -1081,17 +1070,17 @@
     });
   }
   function attachmentActions(accountId, file) {
-    open(mailaiText('附件操作'), `<div class="attachment-selected-file">${attachmentFileHeading(file)}<p class="attachment-hit-meta">${esc(fmtDate(file.date))}${file.from_addr?' · '+esc(file.from_addr):''}</p>${attachmentLinks(file,accountId)}</div><div class="attachment-action-list"><button type="button" data-file-find><span class="attachment-action-symbol">${attachmentUiIcon('search')}</span><span><strong><span data-i18n="ui.08a51a188bc7">搜索文件内容</span></strong><small><span data-i18n="ui.941e61049cd3">输入关键词，定位这份附件里的文字</span></small></span>${attachmentUiIcon('arrow')}</button><button type="button" data-file-check><span class="attachment-action-symbol">${attachmentUiIcon('files')}</span><span><strong><span data-i18n="ui.ecdca7b5264f">核对同名附件</span></strong><small><span data-i18n="ui.6441ef459cbe">查看来源，按需比较两份文件的文字</span></small></span>${attachmentUiIcon('arrow')}</button></div>`,accountId);
+    open(mailaiText('附件操作'), `<div class="attachment-selected-file">${attachmentFileHeading(file)}<p class="attachment-hit-meta">${esc(fmtDate(file.date))}${file.from_addr?' · '+esc(file.from_addr):''}</p>${attachmentLinks(file,accountId)}</div><div class="attachment-action-list"><button type="button" data-file-find><span class="attachment-action-symbol">${desktopIcon('search')}</span><span><strong><span data-i18n="ui.08a51a188bc7">搜索文件内容</span></strong><small><span data-i18n="ui.941e61049cd3">输入关键词，定位这份附件里的文字</span></small></span>${desktopIcon('next')}</button><button type="button" data-file-check><span class="attachment-action-symbol">${desktopIcon('file')}</span><span><strong><span data-i18n="ui.ecdca7b5264f">核对同名附件</span></strong><small><span data-i18n="ui.6441ef459cbe">查看来源，按需比较两份文件的文字</span></small></span>${desktopIcon('next')}</button></div>`,accountId);
     dialog.dataset.panel='attachment-actions';
     bindAttachmentSources(dialog.querySelector('.productivity-body'),accountId);
     dialog.querySelector('[data-file-find]').onclick=()=>attachments(accountId,file);
     dialog.querySelector('[data-file-check]').onclick=()=>compareAttachmentCandidates(accountId,file);
   }
   async function attachments(accountId = owner(), seed = null) {
-    const rev = open(mailaiText('搜索附件内容'), `<div class="attachment-search-intro"><h3><span data-i18n="ui.c4a8db295bff">凭内容，找到那份附件</span></h3><p><span data-i18n="ui.8396ce912159">输入关键词，直接查看文件里的匹配片段。</span></p><span class="attachment-local-badge"><i aria-hidden="true"></i><span data-i18n="ui.223744415c96">本机搜索 · 不上传 AI</span></span></div><form data-file-search><div class="productivity-search-line attachment-query-bar"><span class="attachment-query-input">${attachmentUiIcon('search')}<input data-file-query maxlength="200" aria-label="文件内容关键词" placeholder="搜索合同编号、项目名称或一段文字" required data-i18n-placeholder="ui.fafe4c89f048" data-i18n-aria="ui.261b9d1ff7ce"></span><button type="submit" class="primary-action" disabled><span data-i18n="ui.cfda3c271079">搜索附件</span></button></div><div class="attachment-search-controls"><label><span data-i18n="ui.4e65d015121f">搜索范围</span><select data-file-scope><option value="all" data-i18n="ui.4f99ac956545">当前邮箱的附件</option><option value="one" data-i18n="ui.0254598078f5">指定一份附件</option></select></label><label data-file-picker hidden><span data-i18n="ui.8d29fb0c5772">选择附件</span><select data-file-choice aria-label="选择邮件附件" data-i18n-aria="ui.27bc8c96e6c0"><option data-i18n="ui.5a2c0bbe70ca" value="正在读取附件…">正在读取附件…</option></select></label></div></form><p class="productivity-hint attachment-scope-hint" data-file-source></p><div class="attachment-search-progress" data-file-progress hidden><div><strong data-file-status role="status" aria-live="polite"></strong><button type="button" data-file-stop><span data-i18n="ui.502494276bd9">停止搜索</span></button></div><progress data-file-meter aria-label="附件搜索进度" max="1" value="0" data-i18n-aria="ui.2c97d687e642"></progress><p class="productivity-hint" data-file-current></p></div><div class="attachment-result-heading" data-file-result-heading hidden><h3><span data-i18n="ui.fbbaa5b431b6">匹配附件</span></h3><span data-file-hitcount></span></div><div data-file-results aria-live="polite"></div><div data-file-unread></div><details class="productivity-help attachment-search-help"><summary><span data-i18n="ui.cca888cce2e8">支持的文件与搜索范围</span></summary><p><span data-i18n="ui.2b6d3320e661">支持 PDF、Word（DOCX）、Excel（XLS/XLSX）、PowerPoint（PPTX）、TXT、CSV、MD，每份附件最大 10 MB。图片和扫描件暂不支持文字识别。较长文件只搜索已提取的部分，结果会标注读取范围。成功提取的文字会缓存在本机，加快后续搜索；附件内容变化后会重新读取。</span></p></details>`,accountId);
+    const rev = open(mailaiText('搜索附件内容'), `<div class="attachment-search-intro"><h3><span data-i18n="ui.c4a8db295bff">凭内容，找到那份附件</span></h3><p><span data-i18n="ui.8396ce912159">输入关键词，直接查看文件里的匹配片段。</span></p><span class="attachment-local-badge"><i aria-hidden="true"></i><span data-i18n="ui.223744415c96">本机搜索 · 不上传 AI</span></span></div><form data-file-search><div class="productivity-search-line attachment-query-bar"><span class="attachment-query-input">${desktopIcon('search')}<input data-file-query maxlength="200" aria-label="文件内容关键词" placeholder="搜索合同编号、项目名称或一段文字" required data-i18n-placeholder="ui.fafe4c89f048" data-i18n-aria="ui.261b9d1ff7ce"></span><button type="submit" class="primary-action" disabled><span data-i18n="ui.cfda3c271079">搜索附件</span></button></div><div class="attachment-search-controls"><label><span data-i18n="ui.4e65d015121f">搜索范围</span><select data-file-scope><option value="all" data-i18n="ui.4f99ac956545">当前邮箱的附件</option><option value="one" data-i18n="ui.0254598078f5">指定一份附件</option></select></label><label data-file-picker hidden><span data-i18n="ui.8d29fb0c5772">选择附件</span><select data-file-choice aria-label="选择邮件附件" data-i18n-aria="ui.27bc8c96e6c0"><option data-i18n="ui.5a2c0bbe70ca" value="正在读取附件…">正在读取附件…</option></select></label></div></form><p class="productivity-hint attachment-scope-hint" data-file-source></p><div class="attachment-search-progress" data-file-progress hidden><div><strong><span data-file-indicator></span><span data-file-status role="status" aria-live="polite"></span></strong><button type="button" data-file-stop><span data-i18n="ui.502494276bd9">停止搜索</span></button></div><progress data-file-meter aria-label="附件搜索进度" max="1" value="0" data-i18n-aria="ui.2c97d687e642"></progress><p class="productivity-hint" data-file-current></p></div><div class="attachment-result-heading" data-file-result-heading hidden><h3><span data-i18n="ui.fbbaa5b431b6">匹配附件</span></h3><span data-file-hitcount></span></div><div data-file-results aria-live="polite"></div><div data-file-unread></div><details class="productivity-help attachment-search-help"><summary><span data-i18n="ui.cca888cce2e8">支持的文件与搜索范围</span></summary><p><span data-i18n="ui.2b6d3320e661">支持 PDF、Word（DOCX）、Excel（XLS/XLSX）、PowerPoint（PPTX）、TXT、CSV、MD，每份附件最大 10 MB。图片和扫描件暂不支持文字识别。较长文件只搜索已提取的部分，结果会标注读取范围。成功提取的文字会缓存在本机，加快后续搜索；附件内容变化后会重新读取。</span></p></details>`,accountId);
     dialog.dataset.panel='attachments';
     const currentDialog=dialog, choice=dialog.querySelector('[data-file-choice]'), scope=dialog.querySelector('[data-file-scope]'), queryInput=dialog.querySelector('[data-file-query]'), submit=dialog.querySelector('[type=submit]'), results=dialog.querySelector('[data-file-results]'), unread=dialog.querySelector('[data-file-unread]');
-    const searchEmpty=()=>`<div class="attachment-search-empty"><span>${attachmentUiIcon('search')}</span><strong><span data-i18n="ui.8a18aa905cba">不记得文件名？试试文件里的文字</span></strong><p><span data-i18n="ui.a600c40446ad">例如合同编号、项目名称、客户名称。搜索结果可直接预览，并定位到来源邮件。</span></p><div class="attachment-example-queries"><button type="button" data-file-example="合同编号"><span data-i18n="ui.38f08532f33d">合同编号</span></button><button type="button" data-file-example="交货日期"><span data-i18n="ui.baa39a8e6fc5">交货日期</span></button><button type="button" data-file-example="报销金额"><span data-i18n="ui.7770e45daf1a">报销金额</span></button></div></div>`;
+    const searchEmpty=()=>`<div class="attachment-search-empty"><span>${desktopIcon('search')}</span><strong><span data-i18n="ui.8a18aa905cba">不记得文件名？试试文件里的文字</span></strong><p><span data-i18n="ui.a600c40446ad">例如合同编号、项目名称、客户名称。搜索结果可直接预览，并定位到来源邮件。</span></p><div class="attachment-example-queries"><button type="button" data-file-example="合同编号"><span data-i18n="ui.38f08532f33d">合同编号</span></button><button type="button" data-file-example="交货日期"><span data-i18n="ui.baa39a8e6fc5">交货日期</span></button><button type="button" data-file-example="报销金额"><span data-i18n="ui.7770e45daf1a">报销金额</span></button></div></div>`;
     results.innerHTML=searchEmpty();
     results.addEventListener('click',event=>{
       const node=event.target.closest('[data-file-example]');
@@ -1124,7 +1113,12 @@
     const paintProgress=(finished=false)=>{
       const node=dialog.querySelector('[data-file-status]'), meter=dialog.querySelector('[data-file-meter]');
       meter.max=Math.max(1,run.queue.length); meter.value=run.next;
-      dialog.querySelector('[data-file-progress]').dataset.state=finished?(run.stop?'paused':'completed'):'running';
+      const progress=dialog.querySelector('[data-file-progress]');
+      const phase=finished?(run.stop?'paused':'completed'):'running';
+      if(progress.dataset.state!==phase){
+        progress.dataset.state=phase;
+        progress.querySelector('[data-file-indicator]').innerHTML=desktopIcon(phase==='completed'?'complete':phase);
+      }
       dialog.querySelector('[data-file-result-heading]').hidden=!run.matches;
       mailaiBindUI(dialog.querySelector('[data-file-hitcount]'), "textContent", () => (mailaiTemplate`${run.matches} 份文件`));
       mailaiBindUI(node, "textContent", () => (mailaiTemplate`${finished ? (run.stop ? mailaiText('已停止') : mailaiText('搜索结束')) : mailaiText('正在搜索')} · 已检查 ${run.next}/${run.queue.length}${run.more?' +':''} 个附件 · 命中 ${run.matches} 份`));
@@ -2351,7 +2345,7 @@
         const markup = addresses
           .map(
             (address, i) =>
-              `<button type="button" data-recipient-index="${i}" class="${getDomain(address) !== getDomain(_systemConfig?.accounts?.find((a) => a.id === composeAccountId)?.user || "") ? "external" : ""}" title="移除 ${esc(address)}" data-i18n-title="ui.761b55d45ed0">${esc(address)} ×</button>`,
+              `<button type="button" data-recipient-index="${i}" class="${getDomain(address) !== getDomain(_systemConfig?.accounts?.find((a) => a.id === composeAccountId)?.user || "") ? "external" : ""}" title="移除 ${esc(address)}" data-i18n-title="ui.761b55d45ed0" aria-label="移除 ${esc(address)}" data-i18n-aria="ui.761b55d45ed0">${esc(address)}${desktopIcon('close')}</button>`,
           )
           .join("");
         // change and blur often fire back-to-back. Keep a focused chip alive
@@ -2778,8 +2772,19 @@
     const normalize=value=>String(value).normalize('NFKC').toLocaleLowerCase();
     const showMail=showMailWorkspace;
     let choices=[],active=-1;
-    const searchIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.3 4.3"/></svg>';
-    const commandPaths={'todo-quick-add':'M12 5v14M5 12h14','triage-center':'M4 5h16l-6 7v6l-4 2v-8L4 5Z','calendar-timeline':'M4 5h16v14H4zM8 3v4M16 3v4M4 10h16M8 14h2m4 0h2','periodic-briefing':'M4 5h16v14H4zM8 3v4M16 3v4M4 10h16M8 14h4',advanced:'M4 7h16M4 17h16M8 4v6M16 14v6',templates:'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6',scheduled:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2','contact-import':'M4 8h15l-4-4M20 16H5l4 4',shortcuts:'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm4 4h.01M12 10h.01M16 10h.01M7 14h10',followups:'M22 2 11 13M22 2l-7 20-4-9-9-4Z','filter-reply':'M4 6h16M7 12h10M10 18h4','filter-focus':'m12 3 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z','filter-all':'M4 7h16M4 12h16M4 17h16','mail-reply':'m10 6-6 6 6 6M4 12h9c4 0 6.5 2 7 6','mail-reply-all':'m10 6-6 6 6 6m5-12-6 6 6 6','mail-forward':'m14 6 6 6-6 6m6-6h-9c-4 0-6.5 2-7 6','mail-done':'M4 12l5 5L20 6','mail-done-next':'M4 12l5 5L20 6M15 17l4 0','mail-workflow-reply':'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z','mail-workflow-dialog':'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2','mail-todo':'M3.5 7.5 5.5 9.5 9 6M12.5 8h8M3.5 16.5 5.5 18.5 9 15M12.5 17h8','mail-read':'M3.5 6.5h17v11h-17zM4 7l8 6 8-6','mail-favorite':'m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z','mail-star':'m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z','mail-ai-summary':'M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z','mail-ai-reply':'M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z','mail-ai-followup':'M22 2 11 13M22 2l-7 20-4-9-9-4Z','mail-undo-workflow':'M9 14 4 9l5-5M4 9h10a6 6 0 1 1 0 12h-1','mail-trash':'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15'};
+    const commandIcons={
+      'ask-xiaoyou-query':'spark',
+      'xiaoyou-chat':'chat','xiaoyou-briefing':'chart','xiaoyou-tasks':'task','xiaoyou-new-task':'plus',
+      'xiaoyou-skills':'spark','xiaoyou-outcomes':'briefcase','todo-quick-add':'plus',followups:'send',
+      'triage-center':'rules','calendar-timeline':'calendar',advanced:'sliders',templates:'file',
+      scheduled:'pending','contact-import':'contacts',shortcuts:'keyboard',
+      'filter-reply':'reply','filter-focus':'star','filter-all':'list',
+      'mail-reply':'reply','mail-reply-all':'replyAll','mail-forward':'forwardMail',
+      'mail-done':'check','mail-done-next':'complete','mail-workflow-reply':'chat',
+      'mail-workflow-dialog':'pending','mail-todo':'task','mail-read':'mail',
+      'mail-favorite':'bookmark','mail-star':'star','mail-ai-summary':'spark',
+      'mail-ai-reply':'compose','mail-ai-followup':'send','mail-undo-workflow':'undo','mail-trash':'trash'
+    };
     function highlight(value,words){
       const chars=[...String(value)],offsets=[],marked=new Set();let normalized='';
       chars.forEach((char,index)=>{const text=normalize(char);normalized+=text;for(let n=0;n<text.length;n++)offsets.push(index);});
@@ -2938,10 +2943,12 @@
       const groupTitle=name=>name==='accounts'?mailaiText('切换邮箱'):name==='search'?mailaiText('搜索邮件'):name==='current-mail'?mailaiText('当前邮件操作'):mailaiText('常用操作');
       host.innerHTML=choices.map((command,index)=>{
         const heading=command.group!==group?`<div class="command-group" role="presentation">${esc(groupTitle(command.group))}</div>`:'';group=command.group;
-        const icon=command.buttonId?document.getElementById(command.buttonId)?.querySelector('svg')?.outerHTML:commandPaths[command.id]?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${commandPaths[command.id]}"/></svg>`:searchIcon;
+        const icon=command.buttonId
+          ? document.getElementById(command.buttonId)?.querySelector('svg')?.outerHTML
+          : desktopIcon(commandIcons[command.id] || 'search');
         const badge=command.shortcut?`<kbd class="command-key">${esc(command.shortcut)}</kbd>`:'';
         const recentTag=command.id===recentId?`<span class="command-recent-tag">${esc(mailaiText('最近使用'))}</span>`:'';
-        return `${heading}<div class="command-option" id="command-option-${index}" role="option" aria-selected="false" aria-disabled="${Boolean(command.disabled)}" data-command-index="${index}" data-command-id="${esc(command.id)}"><span class="command-icon" aria-hidden="true">${command.group==='accounts'?esc(command.label.slice(0,1).toUpperCase()):icon||searchIcon}</span><span class="command-copy"><strong>${highlight(command.label,words)}</strong>${command.detail?`<small>${highlight(command.detail,words)}</small>`:''}</span>${recentTag}${badge}<span class="command-open" aria-hidden="true">↵</span></div>`;
+        return `${heading}<div class="command-option" id="command-option-${index}" role="option" aria-selected="false" aria-disabled="${Boolean(command.disabled)}" data-command-index="${index}" data-command-id="${esc(command.id)}"><span class="command-icon" aria-hidden="true">${command.group==='accounts'?esc(command.label.slice(0,1).toUpperCase()):icon||desktopIcon('search')}</span><span class="command-copy"><strong>${highlight(command.label,words)}</strong>${command.detail?`<small>${highlight(command.detail,words)}</small>`:''}</span>${recentTag}${badge}<span class="command-open" aria-hidden="true">↵</span></div>`;
       }).join('');
       glidePlate = null;
       glideReady = false;

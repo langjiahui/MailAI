@@ -1,6 +1,11 @@
 /* Show actual check transitions as they arrive, without inventing percentages. */
 (() => {
   const terminal = new Set(['pass','warning','fail']);
+  // Running rows and the overall indicator already have a CSS spinner.
+  function diagnosticIcon(status) {
+    if (status === 'running') return '';
+    return desktopIcon(({pass:'check', warning:'warning', interrupted:'paused', queued:'pending'})[status] || 'failed');
+  }
   const translate = (zh, en) => currentI18nLanguage() === 'en' ? en : zh;
   const names = [['db','本地数据库','Local database'],['isolation','账号隔离','Account isolation'],['disk','本机可用空间','Free disk space'],['backup','自动备份','Automatic backup'],['vault','系统凭据库','System credential vault'],['imap','邮箱收信','Mailbox receiving'],['smtp','SMTP 发信','SMTP sending'],['model','AI 模型','AI model'],['init','历史邮件初始化','Initial mail import']];
   let running = false, refreshLanguage = null;
@@ -79,7 +84,7 @@
       const cardStatus=document.getElementById('diagnostic-card-status');
       cardStatus.classList.remove('hidden'); cardStatus.dataset.state=phase;
       mailaiBindUI(cardStatus,'textContent',()=>phase==='running'?translate('检查中','Checking'):phase==='pass'?translate('全部通过','All passed'):phase==='interrupted'?translate('未完成','Incomplete'):translate('需要处理','Needs attention'));
-      overall.querySelector('.diagnostic-overall-icon').textContent=phase==='pass'?'✓':phase==='running'?'':'!';
+      overall.querySelector('.diagnostic-overall-icon').innerHTML=diagnosticIcon(phase);
       mailaiBindUI(title,'textContent',()=>interrupted?translate('检查未完成','Diagnostics incomplete'):!complete?translate('正在检查…','Checking…'):failed?translate(`${failed} 项检查失败`,`${failed} ${failed===1?'check':'checks'} failed`):warnings?translate(`${warnings} 项需要注意`,`${warnings} ${warnings===1?'check needs':'checks need'} attention`):(mailaiT('diag.pass') || '检查通过'));
       progress.max=rows.length; progress.value=done;
       progress.classList.toggle('hidden',complete || interrupted);
@@ -100,7 +105,7 @@
       if (!row) { row=document.createElement('div'); row.dataset.checkId=item.id; rowNodes.set(item.id,row); }
       const status=item.status || (item.ok?'pass':'fail');
       const labels={queued:translate('等待检查','Waiting'),running:translate('正在检查','Checking'),pass:translate('通过','Passed'),warning:translate('需要注意','Attention'),fail:translate('失败','Failed'),interrupted:translate('未完成','Not completed')};
-      const icon=status==='pass'?'✓':status==='running'?'':status==='queued'?'·':status==='warning'?'i':'!';
+      const icon=diagnosticIcon(status);
       const guidance=['warning','fail'].includes(status)?diagnosticAdvice(item):null;
       const helpOpen=row.querySelector('.diagnostic-help')?.open;
       row.className='diagnostic-item '+status;

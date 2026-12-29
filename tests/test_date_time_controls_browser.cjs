@@ -18,7 +18,7 @@ const fixture=`<!doctype html><html lang="zh-CN" data-theme="light"><head><meta 
 <button id="save-reminder">保存提醒</button><button class="contact-new-button">新建联系人</button>
 <button id="outside">外部操作</button><div id="dynamic"></div></div></dialog>
 <div class="topbar"><button id="btn-compose"><span>写邮件</span></button></div>
-<script src="/static/i18n.js"></script><script src="/static/i18n-catalog.js"></script><script src="/static/i18n-runtime.js"></script><script src="/static/reward-theme-bridge.js"></script><script src="/static/date-time-picker.js"></script>
+<script src="/static/i18n.js"></script><script src="/static/i18n-catalog.js"></script><script src="/static/i18n-runtime.js"></script><script src="/static/reward-theme-bridge.js"></script><script src="/static/ui-icons.js"></script><script src="/static/date-time-picker.js"></script>
 <script>document.querySelector('#fixture').showModal();window.events=[];document.querySelector('#send').addEventListener('change',e=>events.push(e.target.value));document.querySelector('form').addEventListener('submit',e=>e.preventDefault());</script>
 </body></html>`;
 async function contrast(locator) {

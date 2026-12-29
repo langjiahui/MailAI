@@ -1037,10 +1037,11 @@ def run_stream(
     include_files=True,
     skill_run=None,
     control=None,
+    mail_quote=None,
 ):
     """Execute the multi-step read-only Agent Harness and yield NDJSON stream events."""
     scope = (
-        None if not skill_run and len(email_ids or []) == 1 and evidence.cross_mail(question) else email_ids
+        None if not skill_run and not mail_quote and len(email_ids or []) == 1 and evidence.cross_mail(question) else email_ids
     )
     if re.search(r"(?:不要|不用|别|不|无需|排除)(?:再)?(?:看|读|读取|打开|分析|参考)?附件|"
                  r"(?:仅|只)(?:看|读|分析|根据)正文|without attachments", question, re.I):
@@ -1079,6 +1080,8 @@ def run_stream(
         hint_lines.append(f"用户当前上下文关联邮件 email_ids={list(email_ids)[:20]}")
         if len(email_ids) > 20:
             hint_lines.append(f"共选择 {len(set(email_ids))} 封，上面仅列前 20 个编号。请在选择范围内分页查证。")
+    if mail_quote:
+        hint_lines.append(mail_assistant.quote_context(mail_quote))
     messages.append({"role": "user", "content": "\n".join(hint_lines) + f"\n\n用户问题：{question}"})
 
     shown_files = {}

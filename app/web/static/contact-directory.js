@@ -17,12 +17,16 @@
   extra.className='directory-editor-details';
   extra.innerHTML="<summary><span data-i18n=\"ui.7523035d2123\">详细资料</span> <small><span data-i18n=\"ui.83fa0675d237\">部门、工号、电话等，仅在这里展开显示</span></small></summary><div class=\"directory-profile-fields\" data-profile-fields></div>";
   document.querySelector('.contact-editor-fields').append(extra);
+  const profileFields = extra.querySelector('[data-profile-fields]');
   window.mailaiDirectoryEdit = item => {
     extra.open=false;
-    extra.querySelector('[data-profile-fields]').innerHTML=(item?.directory_source ? `<p class="directory-editor-source"><span data-i18n="ui.ae6ab8b1429f">最近导入来源：${esc(item.directory_source)}</span></p>` : '')+inputFields(item?.profile)+customFields(item?.profile);
+    profileFields.innerHTML=(item?.directory_source ? `<p class="directory-editor-source"><span data-i18n="ui.ae6ab8b1429f">最近导入来源：${esc(item.directory_source)}</span></p>` : '')+inputFields(item?.profile)+customFields(item?.profile);
+    // Keep the short fields together in keyboard and visual order.
+    profileFields.querySelector('#directory-address').closest('label').before(
+      profileFields.querySelector('#directory-directory_tags').closest('label'));
     extra.dataset.revision=item?.directory_revision || '';
   };
-  window.mailaiDirectoryFields = () => readFields(extra);
+  window.mailaiDirectoryFields = () => readFields(profileFields);
   window.mailaiDirectoryEditRevision = () => extra.dataset.revision || null;
   window.mailaiDirectoryContactLabel = item => {
     const profile=item.profile || {};
@@ -62,7 +66,7 @@
     const rev=++revision;
     const owner=_systemConfig?.accounts?.find(row=>row.id===account)?.user || mailaiText('当前邮箱');
     modal.removeAttribute('aria-busy');
-    modal.innerHTML=`<header><div><h2 id="directory-dialog-title">${mailaiLabelHTML(title)}</h2><p>${esc(owner)}</p></div><button type="button" data-directory-close aria-label="关闭${esc(title)}" data-i18n-aria="ui.e79b0795daff" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="directory-dialog-body">${body}<p data-directory-message role="status" aria-live="polite"></p></div>`;
+    modal.innerHTML=`<header><div><h2 id="directory-dialog-title">${mailaiLabelHTML(title)}</h2><p>${esc(owner)}</p></div><button type="button" data-directory-close aria-label="关闭${esc(title)}" data-i18n-aria="ui.e79b0795daff" data-dialog-close>${desktopIcon('close')}</button></header><div class="directory-dialog-body">${body}<p data-directory-message role="status" aria-live="polite"></p></div>`;
     const footer=modal.querySelector('.directory-dialog-body>footer');if(footer)modal.append(footer);
     modal.querySelector('[data-directory-close]').onclick=()=>mailaiDismissDialog(modal);
     if (!modal.open) modal.showModal();
@@ -158,7 +162,7 @@
       render();
     }
     function finished(result) {
-      const rev=open(account,mailaiText('通讯录更新完成'), `<div class="directory-complete"><span aria-hidden="true">✓</span><h3><span data-i18n="ui.cafa270c9a9c">联系人资料已保存到当前邮箱</span></h3><p><span data-i18n="ui.51f75375b615">新增 ${result.new} 人 · 更新 ${result.update} 人 · 未变化 ${result.unchanged} 人</span></p><p><span data-i18n="ui.d99709577cee">未选择 ${result.skipped} 人 · 待核对 ${result.pending} 条 · 忽略无有效邮箱 ${result.ignored || 0} 条</span></p><small><span data-i18n="ui.8d98aaa6dcb8">导入没有发送邮件，也没有删除原有联系人。</span></small></div><footer>${result.pending?"<button type=\"button\" data-open-pending><span data-i18n=\"ui.f7a24217854a\">处理待补充资料</span></button>":''}<button type="button" data-import-finish class="primary-action"><span data-i18n="ui.70e9ccaa5a95">返回通讯录</span></button></footer>`);
+      const rev=open(account,mailaiText('通讯录更新完成'), `<div class="directory-complete">${desktopIcon('complete')}<h3><span data-i18n="ui.cafa270c9a9c">联系人资料已保存到当前邮箱</span></h3><p><span data-i18n="ui.51f75375b615">新增 ${result.new} 人 · 更新 ${result.update} 人 · 未变化 ${result.unchanged} 人</span></p><p><span data-i18n="ui.d99709577cee">未选择 ${result.skipped} 人 · 待核对 ${result.pending} 条 · 忽略无有效邮箱 ${result.ignored || 0} 条</span></p><small><span data-i18n="ui.8d98aaa6dcb8">导入没有发送邮件，也没有删除原有联系人。</span></small></div><footer>${result.pending?"<button type=\"button\" data-open-pending><span data-i18n=\"ui.f7a24217854a\">处理待补充资料</span></button>":''}<button type="button" data-import-finish class="primary-action"><span data-i18n="ui.70e9ccaa5a95">返回通讯录</span></button></footer>`);
       modal.querySelector('[data-import-finish]').onclick=()=>modal.close();modal.querySelector('[data-open-pending]')?.addEventListener('click',()=>openPending(account));
     }
     selectFile();

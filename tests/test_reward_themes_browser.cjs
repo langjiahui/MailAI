@@ -42,14 +42,41 @@ const {chromium,webkit} = require('playwright');
     const dialog=page.locator('#companion-growth-dialog');
     assert.equal(await dialog.locator('#pet-journal-title').innerText(),'主题与外观');
     assert.equal(await dialog.locator('.pet-tabs').isVisible(),false);
-    await dialog.locator('[data-pet-buy="theme_monochrome"]').waitFor({state:'visible'});
-    assert.match(await dialog.locator('[data-pet-buy="theme_monochrome"]').textContent(),/300/);
+    const buyMono=dialog.locator('[data-pet-buy="theme_monochrome"]');
+    await buyMono.waitFor({state:'visible'});
+    assert.match(await buyMono.textContent(),/300/);
     assert.match(await dialog.locator('[data-pet-buy="theme_baowu"]').textContent(),/480/);
     const before=await page.evaluate(()=>api('/api/companion/growth'));
-    await dialog.locator('[data-pet-buy="theme_monochrome"]').click();
+    await buyMono.press('Enter');
+    const sheet=dialog.locator('.pet-sheet');
+    await sheet.locator('[data-pet-submit="theme_monochrome"]').waitFor();
+    assert(await sheet.locator('[data-theme-preview="theme_monochrome"]').isVisible());
+    assert.deepEqual(await sheet.locator('dd').allTextContents(),['300 邮票',await page.evaluate(n=>n.toLocaleString(),before.stamps-300)+' 邮票']);
+    assert.equal(await page.locator('dialog:modal,[aria-modal="true"]:visible').count(),1,'Redemption stays in the theme window');
+    const placement=await sheet.evaluate(node=>{
+      const outer=node.closest('#companion-growth-dialog').getBoundingClientRect();
+      const box=node.getBoundingClientRect();
+      return {outer:outer.toJSON(),box:box.toJSON(),controls:['[data-pet-sheet-close]','[data-pet-submit]'].every(selector=>{
+        const button=node.querySelector(selector),r=button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      })};
+    });
+    const {outer,box}=placement;
+    assert(placement.controls && box.left>=outer.left-1 && box.right<=outer.right+1 &&
+      box.top>=outer.top+outer.height/2 && box.bottom<=outer.bottom+1 && box.height>0,JSON.stringify(placement));
+    const focused=selector=>sheet.locator(selector).evaluate(node=>node===document.activeElement);
+    assert(await focused('[data-pet-sheet-close]'),'Opening a confirmation must not default to spending stamps');
+    await page.keyboard.press('Tab');
+    assert(await focused('[data-pet-submit]'));
+    await page.keyboard.press('Shift+Tab');
+    assert(await focused('[data-pet-sheet-close]'));
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({state:'hidden'});
+    assert(await dialog.isVisible() && await buyMono.evaluate(b=>document.activeElement===b),'Escape returns to the original purchase button');
+    await buyMono.click();
     await dialog.locator('[data-pet-sheet-close]').click();
     assert.deepEqual(await page.evaluate(()=>api('/api/companion/growth')),before);
-    await dialog.locator('[data-pet-buy="theme_monochrome"]').click();
+    await buyMono.click();
     await dialog.locator('[data-pet-submit="theme_monochrome"]').click();
     await page.waitForFunction(()=>document.documentElement.dataset.rewardTheme === 'theme_monochrome');
     const mono=await page.evaluate(()=>api('/api/companion/growth'));
@@ -66,6 +93,8 @@ const {chromium,webkit} = require('playwright');
       await route.fulfill({status:503,contentType:'application/json',body:'{"detail":"fixture theme response lost"}'});
     });
     await dialog.locator('[data-pet-buy="theme_baowu"]').click();
+    assert(await sheet.locator('[data-theme-preview="theme_baowu"]').isVisible());
+    assert.match(await sheet.innerText(),/替换「黑白简约」/);
     await dialog.locator('[data-pet-submit="theme_baowu"]').click();
     await dialog.locator('[data-pet-reconcile]').waitFor({state:'visible'});
     const committed=await page.evaluate(()=>api('/api/companion/growth'));
@@ -479,6 +508,12 @@ const {chromium,webkit} = require('playwright');
     await dialog.locator('[data-pet-slot="pointer"][data-pet-equip=""]:enabled').waitFor();
     assert.equal(await page.locator('html').getAttribute('data-pointer'), 'ink_ripple');
     assert.equal(await dialog.locator('[data-pet-press-sample]').count(), 1);
+    for (const slot of ['frame', 'typeface', 'pointer']) {
+      await page.evaluate(async slot => {
+        await api('/api/companion/equip', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot,item:''})});
+      }, slot);
+    }
+    await page.evaluate(() => mailaiPet.refresh());
     await other.close();
     assert.deepEqual(errors,[]);
     console.log('Reward themes: purchases/retry, persistence, light/dark, both pet routes, palette priority, contrast, reset, mobile, i18n and client-wide sharing passed');

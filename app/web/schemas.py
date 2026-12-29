@@ -90,6 +90,13 @@ class ComposeAssistRequest(BaseModel):
     has_signature: bool = False
 
 
+class ContactTagChanges(BaseModel):
+    create: list[str] = Field(default_factory=list, max_length=300)
+    rename: list[tuple[str, str]] = Field(default_factory=list, max_length=300)
+    add: list[str] = Field(default_factory=list, max_length=300)
+    remove: list[str] = Field(default_factory=list, max_length=300)
+
+
 class ContactRequest(BaseModel):
     email: str
     name: str = ""
@@ -100,6 +107,7 @@ class ContactRequest(BaseModel):
     profile: dict | None = None
     directory_revision: str | None = None
     comm_profile: dict | None = None
+    tag_changes: ContactTagChanges | None = None
 
 
 class ContactPendingRequest(ContactRequest):
@@ -265,6 +273,11 @@ class AssistantMailContext(BaseModel):
     excluded: list[int] = Field(default_factory=list, max_length=200)
 
 
+class AssistantMailQuote(BaseModel):
+    email_id: int = Field(ge=1, le=2**63 - 1, strict=True)
+    text: str = Field(min_length=1, max_length=2000, pattern=r'\S')
+
+
 class AssistantSkillRef(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -289,6 +302,7 @@ class AssistantRequest(BaseModel):
     scope_label: str = ''
     include_mail_attachments: bool = True
     mail_context: AssistantMailContext | None = None
+    mail_quote: AssistantMailQuote | None = None
     alert_context: bool = False
     search_mode: bool = False
     search_run_id: str = Field(default='',max_length=64)

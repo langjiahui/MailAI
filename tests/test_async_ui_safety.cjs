@@ -9,12 +9,22 @@ async function preflightCase(change) {
   let resolve;
   const waiting = new Promise(done=>{resolve=done;});
   const nodes = new Map();
+  const card = node();
+  const getElementById = id => {
+    if (!nodes.has(id)) {
+      const element = {...node(), id, dispatchEvent(event) { this.lastEvent = event.type; }};
+      if (id === 'compose-modal') element.querySelector = selector => selector === '.compose-card' ? card : null;
+      nodes.set(id, element);
+    }
+    return nodes.get(id);
+  };
   const draft = {to_addr:'old@example.test',cc_addr:'',bcc_addr:'',subject:'original',body_html:'<p>original</p>',mode:'compose',attachments:[]};
-  const context = vm.createContext(i18nContext({JSON,Error,AbortController,setTimeout,clearTimeout,draftSession:{},composeAccountId:'a',composeAttachments:[],composeContext:{mode:'compose'},
+  const context = vm.createContext(i18nContext({JSON,Error,Event,AbortController,setTimeout,clearTimeout,draftSession:{},composeAccountId:'a',composeAttachments:[],composeContext:{mode:'compose'},
     draftPayload:()=>({...draft}),composeMessageText:()=> 'original',
-    document:{body:{classList:{contains:()=>true}},getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}},
+    document:{body:{classList:{contains:()=>true}},getElementById},
     api:async (url, options)=>{assert.equal(options.accountId,'a');await waiting;return {issues:[],recipients:{to_addr:'normalized@example.test',cc_addr:'',bcc_addr:''}};},
     esc:String,toggleComposeAiPanel(){}}));
+  vm.runInContext(source.slice(source.indexOf('function setComposeExtension('),source.indexOf('function openComposePreview(')),context);
   vm.runInContext(source.slice(source.indexOf('async function runMailPreflight('),source.indexOf('function clearComposePreflight(')),context);
   const pending = context.runMailPreflight({...draft});
   change?.(draft,context);
@@ -24,6 +34,10 @@ async function preflightCase(change) {
     assert.equal(nodes.size,0,'Stale result must not write fields or open a risk dialog');
   } else {
     await pending;assert.equal(nodes.get('compose-to').value,'normalized@example.test');
+    assert.equal(nodes.get('compose-to').lastEvent,'change','Normalized recipients must refresh the picker and address chips');
+    assert.equal(nodes.get('compose-cc').lastEvent,undefined,'Untouched fields should not emit changes');
+    assert.equal(card.inert,false,'An unblocked preflight keeps the draft editable');
+    assert.equal(nodes.get('compose-ai-panel').inert,false);
   }
 }
 

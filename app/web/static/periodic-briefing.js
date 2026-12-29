@@ -58,7 +58,7 @@
       .trim();
   }
 
-  const DIGEST_MAIL_SVG = '<svg width="11" height="11" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5h13v9h-13zM4 6l6 5 6-5"/></svg>';
+  const DIGEST_MAIL_SVG = desktopIcon('mail');
   const sourceMetaCache = new Map();
   let sourcePopover = null;
   let sourcePopoverAnchor = null;
@@ -277,7 +277,7 @@
       `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
     if (interactive) {
-      const overdueIcon = '<span class="digest-status-icon warn"><svg viewBox="0 0 20 20"><path d="M10 3 17 16H3L10 3ZM10 8v3M10 14h.01"/></svg></span>';
+      const overdueIcon = `<span class="digest-status-icon warn">${desktopIcon('warning')}</span>`;
       html = replaceDigestCitations(html)
         .replace(/\[\s*⚠️?\s*过期\s*\]/g, `${overdueIcon}${esc(mailaiText('过期'))}`)
         .replace(/⚠️?/g, overdueIcon);

@@ -120,9 +120,12 @@ class Checkpoint:
     def __init__(self, cid, mid, payload, *, manual=False):
         self.cid, self.mid = cid,mid
         self.saved_at=0
+        # Neither the initial checkpoint nor an amended one stores excerpts.
+        # Require manual review instead of resuming a different, unquoted task.
         self.data = dict(question=payload.question, steps=[], plan=[], email_ids=payload.email_ids,
                          run_id=payload.run_id, scope=payload.scope_label, mail=db.get_assistant_mail_context(cid),
-                         manual=bool(manual or payload.images or payload.attachments or payload.skill_ref or
+                         manual=bool(manual or getattr(payload, 'mail_quote', None) or
+                                     payload.images or payload.attachments or payload.skill_ref or
                                      payload.skill_only or payload.task_ref or payload.search_mode or
                                      payload.search_action or payload.report_message_id or payload.alert_context or
                                      payload.email_ids == [] or not payload.include_mail_attachments))

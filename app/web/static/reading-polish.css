@@ -924,16 +924,10 @@ html[data-theme="dark"] #reading-content .reading-header .message-recipients>.ma
   to { opacity:1; translate:0 0; }
 }
 html[data-theme] body .global-actions :is(#btn-compose,.nav-work-cluster .nav-action,.nav-system-cluster button) {
-  transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
-}
-html[data-theme] body .global-actions :is(#btn-compose,.nav-work-cluster .nav-action,.nav-system-cluster button):active:not(:disabled) {
-  transform:scale(.96);
+  transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease;
 }
 html[data-theme] body .sidebar :is(.nav-item,.account-folder) {
-  transition:background-color 160ms ease,color 160ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
-}
-html[data-theme] body .sidebar :is(.nav-item,.account-folder):active {
-  transform:scale(.982);
+  transition:background-color 160ms ease,color 160ms ease;
 }
 html[data-theme] body #email-list .email-item:active {
   transform:scale(.994);
@@ -971,22 +965,16 @@ html.windows-performance :is(.reading-more-panel,.mail-context-menu,.top-menu-po
 
 /* Harmonized reading action press feel, compact attachment polish, scroll-edge elevation, and evidence spotlight. */
 html[data-theme] body #reading-content .reading-header .reading-actions :is(button,summary) {
-  transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
-}
-html[data-theme] body #reading-content .reading-header .reading-actions :is(button,summary):active:not(:disabled) {
-  transform:scale(.975);
+  transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease;
 }
 html[data-theme] body #reading-content .reading-attachments .attachment-row {
-  transition:border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
+  transition:border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease;
 }
 html[data-theme] body #reading-content .reading-attachments .attachment-row:hover,
 html[data-theme] body #reading-content .reading-attachments .attachment-row:focus-within {
   border-color:color-mix(in srgb,var(--desk-accent) 40%,var(--desk-line));
   background:color-mix(in srgb,var(--desk-surface) 65%,var(--desk-muted-surface));
   box-shadow:0 2px 8px color-mix(in srgb,var(--desk-ink) 5%,transparent);
-}
-html[data-theme] body #reading-content .reading-attachments .attachment-row:active {
-  transform:scale(.99);
 }
 
 /* Float actions over the trailing edge. Only the mask moves, never the text. */

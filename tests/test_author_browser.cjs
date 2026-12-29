@@ -178,17 +178,35 @@ const root = path.resolve(__dirname, '../app/web/static');
       assert(overlaps,`${width}px: the relief crosses the top right edge, clear of the title and author name`);
       if (width===1920) await page.screenshot({path:path.resolve(__dirname,'../build/author-wide.png'),fullPage:true});
     }
-    await page.setViewportSize({width:1920,height:700});
+    const panel=page.locator('.author-page');
+    for (const [width,height,zoom] of [[1440,900,1.25],[1366,768,1],[1280,720,1],[1920,700,1]]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(scale=>{
+        document.body.style.zoom=scale;
+        document.documentElement.style.setProperty('--fz',scale);
+      },zoom);
+      assert(await panel.evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1),
+        `About and privacy should fit at ${width}×${height} with ${zoom*100}% UI scale`);
+    }
+    // Long release notes should still scroll inside the panel, leaving the header fixed.
+    await page.locator('#app-release-summary').evaluate(details=>{
+      details.classList.remove('hidden');
+      details.querySelector('#app-release-summary-notes').textContent='本次更新说明。\n'.repeat(32);
+      details.open=true;
+    });
     await page.waitForTimeout(200);
     const headerTop=await page.locator('.system-header').evaluate(el=>el.getBoundingClientRect().top);
-    const panel=page.locator('.author-page');
     await panel.evaluate(el=>{el.scrollTop=el.scrollHeight;});
     await page.waitForTimeout(100);
-    assert(await panel.evaluate(el=>el.scrollTop>0),'short wide windows must still scroll');
+    assert(await panel.evaluate(el=>el.scrollTop>0),'short wide windows must still scroll for long release notes');
     assert.equal(await page.locator('.system-header').evaluate(el=>el.getBoundingClientRect().top),headerTop,'settings header must remain fixed');
     assert.equal(await page.evaluate(()=>document.scrollingElement.scrollTop),0,'the panel must own scrolling');
     assert(await panel.evaluate(el=>el.classList.contains('scrollbar-visible')),'scrolling must reveal the native thumb');
     await panel.evaluate(el=>{el.scrollTop=0;});
+    await page.locator('#app-release-summary').evaluate(details=>{
+      details.open=false;
+      details.classList.add('hidden');
+    });
     await page.setViewportSize({width:1280,height:1000});
     await page.locator('[data-system-tab="maintenance"]').click();
     assert(await page.locator('[data-system-panel="maintenance"]').isVisible());

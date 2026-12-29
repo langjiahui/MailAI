@@ -10,7 +10,7 @@ window.mailaiSheet=(()=>{
     button.textContent=t(key);
     const dialog=document.createElement('dialog');
     dialog.className='tool-sheet';dialog.setAttribute('aria-label',t(key));
-    dialog.innerHTML=`<div class="tool-bar"><strong>${esc(t(key))}</strong><button type="button" autofocus>${esc(t('sheet.close'))} ×</button></div><div class="tool-body"></div>`;
+    dialog.innerHTML=`<div class="tool-bar"><strong>${esc(t(key))}</strong><button type="button" autofocus data-dialog-close aria-label="${esc(t('sheet.close'))}" title="${esc(t('sheet.close'))}">${xiaoyouIcon('close')}</button></div><div class="tool-body"></div>`;
     const body=dialog.lastElementChild;
     host.append(button,dialog);
     dialog.querySelector('button').onclick=()=>mailaiDismissDialog(dialog);

@@ -9,7 +9,7 @@ window.mailaiCases=(()=>{
     <small>${when(r.date)} · ${esc(t(r.reason))}</small><small>${esc(r.people.join(' · '))}</small>
     ${r.files.length?`<small>▤ ${esc(r.files.join(' · '))}</small>`:''}`;
   const proof=r=>r?`<blockquote>${source(r)}<p>${esc(r.excerpt)}</p></blockquote>`:'';
-  const member=m=>`<div class="case-person" data-state="${m.done?'done':m.state}"><i>${m.done?'✓':esc(m.addr[0].toUpperCase())}</i>
+  const member=m=>`<div class="case-person" data-state="${m.done?'done':m.state}"><i>${m.done?xiaoyouIcon('check'):esc(m.addr[0].toUpperCase())}</i>
     <div><b>${esc(m.addr)}</b><small>${esc(t(m.done?'done':m.state))}</small></div>
     ${m.evidence?btn('source',m.evidence.id,'mail'):''}</div>`;
   const drafts=ids=>ids.map(id=>btn('draft',id)).join('');
@@ -134,7 +134,7 @@ window.mailaiCases=(()=>{
       }
       box.innerHTML=`<header><strong>${esc(t('center'))}</strong>${btn('refresh')}</header>
         <nav>${Object.entries(counts).map(([k,v])=>`<button type="button" data-case="tab" data-key="${k}" aria-pressed="${!card&&section===k}">${esc(t(k))}${v?' '+v:''}</button>`).join('')}</nav>
-        ${receipt?`<div class="case-receipt" role="status">✓ ${esc(t(receipt.state==='dismiss'?'dismissed':receipt.state==='done'?'executed':receipt.state))} ${receipt.state==='done'?esc(t(receipt.kind))+' · ':''}${esc(receipt.title||'')}${drafts(receipt.drafts||[])}</div>`:''}
+        ${receipt?`<div class="case-receipt" role="status">${xiaoyouIcon('complete')} ${esc(t(receipt.state==='dismiss'?'dismissed':receipt.state==='done'?'executed':receipt.state))} ${receipt.state==='done'?esc(t(receipt.kind))+' · ':''}${esc(receipt.title||'')}${drafts(receipt.drafts||[])}</div>`:''}
         <div class="case-content">${content||`<p>${esc(t(section==='queue'?'none':'empty'))}</p>`}</div>
         <small>${esc(t('prompt'))}</small><small>${esc(t('scope'))}</small><div role="status" class="case-note"></div>`;
     }

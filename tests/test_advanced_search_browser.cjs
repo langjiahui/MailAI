@@ -43,8 +43,19 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
   // Saved searches retain their account scope and use one stable selection handler.
   await page.locator('#productivity-all-accounts').check();
   await page.locator('.advanced-search-saved summary').click();
-  await page.evaluate(()=>{window.mailaiAsk=async()=> 'Saved sender search';});
-  await page.locator('[data-productivity-action=save-search]').click();await page.getByText('搜索条件已保存',{exact:true}).waitFor();
+  const saveSearch=page.locator('[data-productivity-action=save-search]');
+  await saveSearch.click();
+  const namePanel=dialog.locator('[data-edit-panel]');
+  await namePanel.waitFor();
+  assert.equal(await page.locator('dialog:modal').count(),1);
+  await page.keyboard.press('Escape');
+  await namePanel.waitFor({state:'detached'});
+  assert(await dialog.isVisible());
+  assert.equal(await sender.inputValue(),'项目同事');
+  await saveSearch.click();
+  await namePanel.locator('input').fill('Saved sender search');
+  await namePanel.locator('[data-confirm]').click();
+  await page.getByText('搜索条件已保存',{exact:true}).waitFor();
   const savedValue=await page.locator('#productivity-saved-search option').last().getAttribute('value');
   await page.locator('#productivity-all-accounts').uncheck();
   const request=page.waitForRequest(r=>r.url().includes('/api/productivity/search')&&r.method()==='POST'&&!r.url().includes('/searches'));

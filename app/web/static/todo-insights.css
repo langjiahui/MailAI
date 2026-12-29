@@ -79,6 +79,12 @@
 .ia-warn {
   color: var(--todo-alert);
 }
+#todo-center .ia-warn svg {
+  width: 15px;
+  height: 15px;
+  margin-inline-end: 4px;
+  vertical-align: -3px;
+}
 .ia-bubble-head b {
   color: var(--desk-accent);
 }
@@ -126,8 +132,8 @@ html[data-theme] body #todo-center .ia-view button,
   cursor: pointer;
   list-style: none;
 }
-html[data-theme] body #todo-center .ia-view button:hover,
-#todo-center .ia-view summary:hover,
+html[data-theme] body #todo-center .ia-view button:is(:hover,:focus-visible),
+#todo-center .ia-view summary:is(:hover,:focus-visible),
 #todo-center .ia-extra[open] > summary {
   background: var(--desk-hover);
   color: var(--todo-emphasis);
@@ -197,7 +203,7 @@ html[data-theme] body #todo-center .ia-plan button,
 #todo-center .ia-plan strong svg {
   width: 21px;
   height: 21px;
-  stroke-width: 1.9;
+  stroke-width: 1.8;
 }
 .ia-plan time {
   font-variant-numeric: tabular-nums;
@@ -325,7 +331,7 @@ html[data-reward-theme='theme_monochrome'] #todo-center .ia-badge:not(.ia-linked
 #todo-center .ia-badge svg {
   width: 15px;
   height: 15px;
-  stroke-width: 1.9;
+  stroke-width: 1.8;
 }
 #todo-center :is([data-kind='contract'] .ia-badge, .ia-linked) {
   background: color-mix(in srgb, var(--desk-selected) 84%, var(--todo-paper));
@@ -575,7 +581,6 @@ html[data-theme] body #todo-center .ia-settings-note button {
   color: var(--todo-emphasis);
 }
 #todo-center .ia-settings-note button svg {
-  transform: rotate(-90deg);
   width: 15px;
   height: 15px;
 }
@@ -602,6 +607,12 @@ html[data-theme] body #todo-center .ia-settings-note button {
   }
   .ia-settings > .ia-preferences::before {
     display: none;
+  }
+  /* Leave the collapse action in view above the scrollable list on short desktops. */
+  @media (min-width:900px) and (max-height:720px) {
+    .ia-settings { row-gap: 8px; }
+    .ia-settings .ia-preference,
+    .ia-settings .ia-choices .ia-choice { min-height: 32px; }
   }
 }
 @container todo-center-card (max-width:610px) {
@@ -691,11 +702,16 @@ html[data-theme] body #todo-center .ia-settings-note button {
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
-#mail-action-bubble .ia-bubble-head button {
+html[data-theme] body #mail-action-bubble .ia-bubble-head button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
   background: none;
   border: none;
-  font-size: 17px;
-  padding: 1px 7px;
+  padding: 0;
+  cursor: pointer;
 }
 .mail-assistant:has(#mail-action-bubble:not([hidden])) :is(.companion-caption, .companion-life-bubble) {
   visibility: hidden;

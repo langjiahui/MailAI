@@ -10,20 +10,22 @@ window.mailaiRuns = (() => {
   const input = document.getElementById('assistant-input');
   const add = document.createElement('button');
   add.type='submit'; add.className='run-add';
-  input.after(add);
+  document.getElementById('assistant-send').before(add);
   const bar = document.createElement('div');
   bar.className='run-strip';
   panel.querySelector('.assistant-composer').before(bar);
   const context = document.createElement('button');
   context.type='button';context.className='run-context';context.setAttribute('aria-haspopup','dialog');
   context.append(mailaiMenuIcon('context'));
-  panel.querySelector('.assistant-context-row').append(context);
+  add.before(context);
   const toolsLabel = document.createElement('span');
   toolsLabel.className='mail-tools-label';
   context.append(toolsLabel);
-  function setMailTools(enabled){
-    if(enabled && context.parentElement!==input.form)document.getElementById('assistant-send').before(context);
-    if(!enabled && context.parentElement===input.form)document.getElementById('assistant-scope').after(context);
+  function setMailTools(){
+    // Local search replaces the composer when no model is configured.
+    if(input.form.classList.contains('hidden')){
+      if(context.parentElement===input.form)document.getElementById('assistant-scope').after(context);
+    }else if(context.parentElement!==input.form)add.before(context);
     const label=t('tools');
     context.title=label;
     context.setAttribute('aria-label',label);
@@ -37,7 +39,8 @@ window.mailaiRuns = (() => {
     .sort((a,b)=>Number(!!a.restored)-Number(!!b.restored));
   const recordKey = id => owner()+'/'+id;
   const live = j => j.state==='running';
-  const labelOf = j => t(live(j)&&j.held?'held':j.state==='executing'?'running':j.state);
+  const stateOf = j => live(j)&&j.held?'held':j.state;
+  const labelOf = j => t(j.state==='executing'?'running':stateOf(j));
   function summary(){
     const jobs=local(), active=jobs.filter(live);
     return {running:active.filter(j=>!j.held).length,held:active.filter(j=>j.held).length,
@@ -76,9 +79,9 @@ window.mailaiRuns = (() => {
     }
     panel.classList.toggle('run-held',!!job?.held);
     panel.classList.toggle('run-editable',!!job?.editable&&live(job));
-    setMailTools(context.parentElement===input.form);
+    setMailTools();
     bar.hidden=!parts.length;
-    bar.innerHTML=parts.length?`<button type="button" data-run="list" aria-haspopup="dialog"><i></i>${esc(parts.join(' · '))}  ›</button>`+
+    bar.innerHTML=parts.length?`<button type="button" data-run="list" aria-haspopup="dialog"><i></i><span>${esc(parts.join(' · '))}</span>${xiaoyouIcon('next')}</button>`+
       (job?.editable&&live(job)?button(job.held?'unhold':'pause',job.id):'')+
       (job&&!job.detached&&live(job)?button('background'):job&&live(job)?button('stop',job.id):unread.length?button('view',unread[0].id):''):'';
     bar.dataset.busy=String(active.length>0);
@@ -114,7 +117,7 @@ window.mailaiRuns = (() => {
     if(!dialog.isConnected)panel.append(dialog);
     mode=kind;
     dialog.setAttribute('aria-label',t(kind));
-    dialog.innerHTML=`<div class="tool-bar"><strong>${esc(t(kind))}</strong>${button('close')}</div><div class="tool-body"></div>`;
+    dialog.innerHTML=`<div class="tool-bar"><strong>${esc(t(kind))}</strong><button type="button" data-run="close" data-dialog-close aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${xiaoyouIcon('close')}</button></div><div class="tool-body"></div>`;
     if(kind==='list')drawList();else if(kind==='context')drawContext();
     if(!dialog.open){mailaiKeepDialogOpen(dialog);dialog.showModal();}
     if(kind==='context')anchorContext();
@@ -129,6 +132,18 @@ window.mailaiRuns = (() => {
   const needsReview = point => point.manual || point.missing || point.changed;
   const pointNote = point => t(point.changed?'sourceChanged':needsReview(point)?'reselect':'resumeNote');
   const stepTitle = item => currentI18nLanguage().startsWith('en')&&item.title_en||item.title;
+  const stateIcons = new Map([
+    ['done','check'],['running','running'],['executing','running'],['held','paused'],
+    ['error','failed'],['failed','failed'],['review','info'],['skipped','skipped'],
+    ['stopped','skipped'],['cancelled','skipped'],
+  ]);
+  function stepMark(status){
+    const icon=stateIcons.get(status)||'pending';
+    const text=icon==='pending'?mailaiText('等待中'):status==='error'?mailaiText('失败'):
+      status==='skipped'?mailaiText('已跳过'):t(status==='executing'?'running':status);
+    const label=esc(text);
+    return `<span class="run-step-mark" role="img" aria-label="${label}" title="${label}">${xiaoyouIcon(icon)}</span>`;
+  }
   const filesOf = refs => (refs||[]).map(({email_id,index,digest})=>({email_id,index,digest}));
   const mailOf = data => data?{email_id:data.email_id,pinned:!!data.pinned,excluded:[...(data.excluded||[])].sort((a,b)=>a-b)}:null;
   const hasDraft = () => input.value.trim() || window.assistantImages?.busy() ||
@@ -154,7 +169,7 @@ window.mailaiRuns = (() => {
         '<small>'+esc(p.scope)+' · '+esc(fmtDate(new Date(p.updated*1000).toISOString()))+'</small>'+
         (p.progress?'<small>'+esc(stageLabel({progress:p.progress}))+'</small>':'')+
         (p.partial?'<details><summary>'+esc(t('partialAnswer'))+'</summary><p>'+esc(p.partial)+'</p></details>':'')+
-        details.map(i=>'<p>'+esc((i.status==='done'?'✓ ':i.status==='error'?'! ':'○ ')+stepTitle(i)+(i.detail?' · '+i.detail:''))+'</p>').join('')+
+        details.map(i=>'<p>'+stepMark(i.status==='running'?'held':i.status)+esc(stepTitle(i)+(i.detail?' · '+i.detail:''))+'</p>').join('')+
         '<small>'+esc(pointNote(p))+'</small><nav>'+
         (needsReview(p)?'':button('prepare',String(p.mid)))+button('viewPoint',String(p.mid))+button('endPoint',String(p.mid))+'</nav></section>';
     }).join('');
@@ -163,7 +178,7 @@ window.mailaiRuns = (() => {
     const accountId=owner();
     const p=interrupted.find(r=>r.mid===Number(mid));if(!p||blocked(p.cid))return;
     if(key==='endPoint'){
-      if(!confirm(t('discardNote')))return;
+      if(!await mailaiAsk({title:t('discardNote'),danger:true}) || accountId!==owner() || !dialog.open || mode!=='list')return;
       await api('/api/assistant/checkpoints/'+p.cid+'/'+p.mid,{method:'DELETE',accountId});
       if(owner()===accountId)await checkpoints();
       return;
@@ -224,7 +239,7 @@ window.mailaiRuns = (() => {
       return true;
     }).filter((j,i)=>live(j)||j.state==='review'||j.unread||j.queue.length||i<8);
     dialog.querySelector('.tool-body').innerHTML=checkpointList()+jobs.map((j,i)=>`${!i||rank(jobs[i-1])!==rank(j)?'<h4>'+esc(t(['current','waiting','recent'][rank(j)]))+'</h4>':''}<section data-job="${j.id}">
-      <header><b>${esc(j.title)}</b><small data-work-state="${esc(live(j)&&j.held?'held':j.state)}">${esc(labelOf(j))}</small></header>
+      <header><b>${esc(j.title)}</b><small data-work-state="${esc(stateOf(j))}">${xiaoyouIcon(stateIcons.get(stateOf(j))||'pending')}${esc(labelOf(j))}</small></header>
       <small>${esc([j.scope,live(j)?stageLabel(j):j.error].filter(Boolean).join(' · '))}</small>
       ${planMarkup(j)}
       ${j.steps?.size?'<details class="step-results"><summary>'+esc(t('evidence'))+'</summary>'+[...j.steps.values()].map(step=>'<p>'+esc(step.title)+' · '+esc(step.detail||step.status)+'</p>').join('')+'</details>':''}
@@ -248,7 +263,7 @@ window.mailaiRuns = (() => {
     dialog.querySelector('.tool-body').innerHTML=`<section><b>${esc(!job&&ids.length===1&&detail===window.assistantMail?.subject(ids[0])?t('mail'):detail||t('context'))}</b>
       ${ids.length?'<small>'+esc(t(job?'taskScope':mail?'fromChat':'manualScope'))+' · '+ids.length+'</small>':''}
       ${locked?'<small>'+esc(t('fixed'))+'</small>':''}
-      ${ids.map(id=>`<div class="run-ref"><button type="button" data-email="${Number(id)}">${esc(window.assistantMail?.subject(id)||document.querySelector('#email-list [data-id="'+Number(id)+'"] .email-subject')?.textContent||t('mail')+' '+id)} ↗</button>${!locked?button('removeMail',String(id)):''}</div>`).join('')}
+      ${ids.map(id=>`<div class="run-ref"><button type="button" data-email="${Number(id)}"><span>${esc(window.assistantMail?.subject(id)||document.querySelector('#email-list [data-id="'+Number(id)+'"] .email-subject')?.textContent||t('mail')+' '+id)}</span>${xiaoyouIcon('forward')}</button>${!locked?button('removeMail',String(id)):''}</div>`).join('')}
       ${files.map(file=>`<label><input type="checkbox" data-file-index="${file.index}" ${mail?.excluded?.includes(file.index)?'':'checked'} ${locked?'disabled':''}>${esc(file.name)}</label>`).join('')}
       ${refs.map((file,i)=>`<div class="run-ref">${esc(file.name)} ${!locked?button('removeFile',String(i)):''}</div>`).join('')}
       ${other?'<small>'+esc(t('different'))+'</small>'+(!locked?button('switchMail'):''):''}
@@ -461,7 +476,7 @@ window.mailaiRuns = (() => {
     if(payload.question)history.push({role:'user',content:payload.question});
     if(job.done&&!job.paused)history.push({role:'assistant',content:job.answer});
     const follow={...payload,question,conversation_id:job.cid,history:history.slice(-6),images:[]};
-    for(const key of ['skill_ref','search_action','search_value','search_run_id'])delete follow[key];
+    for(const key of ['skill_ref','search_action','search_value','search_run_id','mail_quote'])delete follow[key];
     const controller=new AbortController();
     let timeout=false,deadline;
     const reset=()=>{clearTimeout(deadline);deadline=setTimeout(()=>{timeout=true;controller.abort();},360000);};
@@ -682,9 +697,7 @@ window.mailaiRuns = (() => {
     if(!live(j)||!j.plan?.length)return '';
     return '<ol class="run-steps">'+j.plan.map(item=>{
       const pending=item.status==='pending';
-      const mark=pending?'○':item.status==='done'?'✓':item.status==='running'?'◉':'!';
-      const title=currentI18nLanguage().startsWith('en')&&item.title_en||item.title;
-      return '<li data-step="'+esc(item.id)+'">'+mark+' '+esc(title)+
+      return '<li data-step="'+esc(item.id)+'">'+stepMark(item.status)+esc(stepTitle(item))+
         (pending&&j.held?(j.plan.find(i=>i.status==='pending')!==item?button('planUp',j.id):'')+button('omit',j.id):'')+'</li>';
     }).join('')+'</ol><small>'+esc(t(j.held?'holdNote':'adjustNote'))+'</small>';
   }
@@ -769,8 +782,11 @@ window.mailaiRuns = (() => {
     if(ids.length<2||index<0)return;
     const nav=document.createElement('nav');
     nav.className='branch-nav';
-    nav.innerHTML='<button type="button" aria-label="'+esc(t('prev'))+'">‹</button>'+esc(t('version'))+' '+(index+1)+' / '+ids.length+
-      '<button type="button" aria-label="'+esc(t('next'))+'">›</button>';
+    const pageButton=(key,icon)=>{
+      const label=esc(t(key));
+      return `<button type="button" aria-label="${label}" title="${label}">${xiaoyouIcon(icon)}</button>`;
+    };
+    nav.innerHTML=pageButton('prev','previous')+esc(t('version'))+' '+(index+1)+' / '+ids.length+pageButton('next','next');
     nav.firstElementChild.onclick=()=>loadAssistantConversation(ids[(index+ids.length-1)%ids.length]);
     nav.lastElementChild.onclick=()=>loadAssistantConversation(ids[(index+1)%ids.length]);
     messages.prepend(nav);

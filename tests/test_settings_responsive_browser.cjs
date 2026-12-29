@@ -19,6 +19,46 @@ const {chromium, webkit} = require('playwright');
       await mailaiPet.refresh();
     });
     for(const tab of tabs) await page.evaluate(tab=>showSystemView(tab),tab);
+    // Check content bounds, independently of the idle scrollbar's visibility.
+    await page.evaluate(()=>setI18nLanguage('zh-CN'));
+    const oneScreen=tabs.filter(tab=>tab!=='guide');
+    for (const [width,height,scale,panels] of [
+      [900,640,1,oneScreen],
+      [1280,720,1.25,oneScreen],
+      [1280,720,1,oneScreen],
+      [1366,768,1,oneScreen],
+      [1440,900,1.25,oneScreen],
+      [1920,1050,1,oneScreen],
+    ]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale);},scale);
+      for (const tab of panels) {
+        const overflow=await page.evaluate(tab=>{
+          selectSystemTab(tab);
+          const panel=document.querySelector(`[data-system-panel="${tab}"]`);
+          panel.scrollTop=0;
+          const bottom=panel.getBoundingClientRect().bottom;
+          // Closed details may still report rectangles for their inactive children.
+          const controls=[...panel.querySelectorAll('input,select,button,summary')].filter(el=>
+            el.getClientRects().length && !el.closest('details:not([open]) > :not(summary)'));
+          return Math.max(panel.scrollHeight-panel.clientHeight,...controls.map(el=>el.getBoundingClientRect().bottom-bottom));
+        },tab);
+        assert(overflow<=2,JSON.stringify({width,height,scale,tab,overflow}));
+      }
+    }
+    await page.setViewportSize({width:1280,height:720});
+    await page.evaluate(()=>selectSystemTab('preferences'));
+    const help=page.locator('.preferences-help input');
+    const example=page.locator('[data-i18n="semantic.cardDesc"]');
+    assert(await example.isHidden());
+    assert(await page.locator('[data-i18n="semantic.enableHint"]').isVisible(),'Download size and scope remain visible');
+    await help.press('Space');
+    assert(await example.isVisible());
+    assert(await page.locator('[data-i18n="semantic.note"]').isVisible());
+    assert(await page.locator('.preference-help-text').evaluateAll(nodes=>nodes.every(n=>n.getClientRects().length)));
+    await help.press('Space');
+    assert(await example.isHidden());
+    assert(await page.locator('[data-system-panel="preferences"]').evaluate(n=>n.scrollHeight<=n.clientHeight+2));
     const out = 'build/settings-preview'; fs.mkdirSync(out,{recursive:true});
     let cases = 0;
     for(const theme of ['', 'theme_monochrome', 'theme_baowu']) {

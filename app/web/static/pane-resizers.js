@@ -664,6 +664,24 @@ function initPaneResizers() {
     sizes = applyPaneSizes(preferredSizes);
   });
   window.addEventListener('blur', () => cancelDrag?.());
+  // Changing the interface scale or returning from settings can resize the
+  // workspace without a window resize. Only refit the displayed widths.
+  let fittedWidth = layout.clientWidth;
+  const refitWorkspace = () => {
+    const width = layout.clientWidth;
+    if (!width || width === fittedWidth || layout.classList.contains('pane-resize-preview')) return;
+    fittedWidth = width;
+    sizes = applyPaneSizes(preferredSizes, width);
+  };
+  let refitFrame = 0;
+  const scheduleRefitWorkspace = () => {
+    if (refitFrame) return;
+    refitFrame = requestAnimationFrame(() => {
+      refitFrame = 0;
+      refitWorkspace();
+    });
+  };
+  new ResizeObserver(scheduleRefitWorkspace).observe(layout);
   window.addEventListener('resize', () => {
     cancelDrag?.();
     sidebarSnap?.finish();
@@ -671,7 +689,7 @@ function initPaneResizers() {
       closeFacet();
       setAccountsOpen(false);
     } else positionOpenRailPopup();
-    sizes = applyPaneSizes(preferredSizes);
+    refitWorkspace();
   });
   function setAssistantCompact(active, viewport, restoreWidth, chat) {
     // Respect a manual expansion until the next automatic layout transition.

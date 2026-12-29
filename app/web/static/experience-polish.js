@@ -26,8 +26,8 @@
     if (visible('correspondence-drawer') || visible('feedback-modal') || visible('digest-email-drawer') || visible('digest-modal')) return;
     if (visible('contact-editor')) {
       event.preventDefault();
+      if (window.mailaiContactEditor?.collapse()) return;
       if (typeof closeContactEditor === 'function') closeContactEditor();
-      document.getElementById('btn-new-contact')?.focus({ preventScroll: true });
       return;
     }
     if (visible('contact-center')) {
@@ -68,7 +68,7 @@
   document.addEventListener('keydown', event => {
     if (event.isComposing || event.keyCode === 229 || !document.body.classList.contains('compose-open')) return;
     if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === 'Enter') {
-      if (document.querySelector('dialog[open], .compose-subdialog:not(.hidden), #contact-suggestions:not(.hidden)')) return;
+      if (document.querySelector('dialog[open], .compose-subdialog:not(.hidden), #contact-suggestions:not(.hidden), #contact-center:not(.hidden)')) return;
       if (document.body.classList.contains('productivity-compose-minimized')) return;
       if (mailaiReplyGuard.blocked()) { event.preventDefault(); return; }
       const sendBtn = document.getElementById('btn-send-mail');
@@ -940,7 +940,7 @@ function showPostUpdateWhatsNew(outcome) {
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'update-whats-new-close';
-  close.textContent = '×';
+  close.innerHTML = desktopIcon('close');
   close.onclick = () => card.remove();
   head.append(title, close);
   const sub = document.createElement('p');

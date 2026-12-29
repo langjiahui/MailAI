@@ -135,7 +135,7 @@ html[data-theme=dark] [data-import-error] { color:#efb1a5; }
 .sidebar-account-heading button.account-sync-state:hover { border-color:var(--desk-accent); }
 
 /* Keep the common path short; secondary choices stay available on demand. */
-.mail-import-dialog { width:min(680px,calc(100vw / var(--fz,1) - 32px)); }
+.mail-import-dialog { width:min(680px,calc(100vw / var(--fz,1) - 32px)); container: mail-import / inline-size; }
 .mail-import-account { display:grid; gap:7px; font-size:13px; }
 .mail-import-account select { width:100%; min-width:0; box-sizing:border-box; min-height:40px; padding:8px 10px; border:1px solid var(--desk-line); border-radius:8px; background:var(--desk-muted-surface); color:var(--desk-ink); font:inherit; }
 .mail-import-advanced { margin:10px 0 16px; font-size:12px; color:var(--desk-muted); }
@@ -149,3 +149,16 @@ html[data-theme=dark] [data-import-error] { color:#efb1a5; }
 .mail-import-dialog [data-import-error]:empty { display:none; }
 .mail-import-dialog .mail-import-counts b { font-variant-numeric:tabular-nums; }
 @media(max-width:600px) { .mail-import-advanced .mail-import-options { grid-template-columns:1fr; } }
+
+/* Keep the account, file picker and help in view before files are selected. */
+#mail-import-dialog { --import-space: clamp(8px, 5dvh / var(--fz, 1) - 18px, 16px); }
+#mail-import-dialog :is(header, .mail-import-body) { padding-block: var(--import-space); }
+#mail-import-dialog :is(.mail-import-steps, footer) { padding-block: min(14px, var(--import-space)); }
+#mail-import-dialog .mail-import-file-box { padding-block: clamp(12px, 7dvh / var(--fz, 1) - 24px, 24px); }
+@container mail-import (min-width: 500px) {
+  .mail-import-account { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+  .mail-import-advanced { margin-block: 8px 12px; }
+  [data-import-select] { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+  [data-import-select] > :not(details), [data-import-select] > details[open] { grid-column: 1 / -1; }
+  [data-import-select] > details { margin-top: 12px; }
+}

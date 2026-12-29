@@ -44,12 +44,40 @@ const assert=require('node:assert/strict');
   assert.equal(await page.locator('#compose-preview-files').isVisible(),false);
   assert.equal(await page.locator('#compose-preview-cc').isVisible(),false);
   await page.keyboard.press('Escape');
+  assert(await page.locator('#compose-preview-modal').evaluate(async el=>{
+    await new Promise(requestAnimationFrame);
+    return !el.getClientRects().length;
+  }),'A closing preview must not reappear over the restored draft');
   await page.locator('#compose-preview-modal').waitFor({state:'hidden'});
   assert.equal(await page.locator('#compose-ai-panel').isVisible(),true);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-compose-preview');
   await page.keyboard.press('Escape');
   await page.locator('#compose-ai-panel').waitFor({state:'hidden'});
   assert.equal(await page.locator('#compose-modal').isVisible(),true);
+  await page.route('**/api/mail/preflight', route => route.fulfill({json:{issues:
+    Array.from({length:12}, () => ({level:'danger',message:'测试提醒',reason:'仅验证布局和取消'}))}}), {times:1});
+  await page.evaluate(()=>runMailPreflight(draftPayload()));
+  for (const [width,height,zoom,split] of [[1920,900,1,true],[1366,768,1,true],[1024,640,1.25,false],[600,720,1.25,false]]) {
+    await page.setViewportSize({width,height});
+    const fit=await page.evaluate(async ({zoom,split})=>{
+      document.body.style.zoom=zoom;
+      document.documentElement.style.setProperty('--fz',zoom);
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const card=document.querySelector('#compose-modal .compose-card');
+      const dialog=document.querySelector('#compose-preflight .preflight-dialog');
+      const box=dialog.getBoundingClientRect();
+      const list=dialog.querySelector('.preflight-list');
+      const actions=dialog.querySelector('.preflight-decision').getBoundingClientRect();
+      return card.inert && (split ? card.getBoundingClientRect().right<=box.left+1 : getComputedStyle(card).visibility==='hidden')
+        && box.left>=0 && box.right<=innerWidth+1 && actions.bottom<=innerHeight+1 && actions.top>=box.top
+        && list.clientHeight>50 && list.scrollHeight>list.clientHeight && list.scrollWidth<=list.clientWidth+1;
+    },{zoom,split});
+    assert(fit,'Preflight at '+[width,height,zoom]);
+  }
+  await page.keyboard.press('Escape');
+  await page.locator('#compose-preflight').waitFor({state:'hidden'});
+  assert(await page.locator('.compose-card').evaluate(card=>!card.inert));
+  await page.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1');});
   await page.setViewportSize({width:1366,height:768});
   await page.evaluate(()=>{
     document.body.style.zoom='1.25';

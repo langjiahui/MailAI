@@ -69,6 +69,80 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     const roleDialog = page.locator('#role-presets-dialog');
     await roleDialog.waitFor({ state: 'visible' });
     await roleDialog.locator('[data-role-card="leader"] [data-preset-field="tone"]').waitFor({ state: 'visible' });
+    assert.equal(await roleDialog.locator('header button').getAttribute('aria-label'), '关闭');
+    await page.keyboard.press('Escape');
+    await roleDialog.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-role-presets');
+    await page.keyboard.press('Enter');
+    await roleDialog.locator('[data-role-card="leader"]').waitFor({ state: 'visible' });
+
+    // Cover the desktop and standalone composer down to their minimum window sizes.
+    for (const [width, height, columns, scale = 1] of [
+      [1920, 1050, 2], [1920, 720, 4], [1366, 768, 2], [1280, 720, 2],
+      [1280, 720, 2, 1.25], [900, 640, 2], [900, 640, 1, 1.25], [600, 500, 1],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const layout = await roleDialog.evaluate(async (dialog, zoom) => {
+        document.body.style.zoom = zoom;
+        document.documentElement.style.setProperty('--fz', zoom);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const body = dialog.querySelector('.persona-dialog-body');
+        const frame = dialog.getBoundingClientRect();
+        const bounds = body.getBoundingClientRect();
+        const footer = dialog.querySelector('footer').getBoundingClientRect();
+        const cards = [...dialog.querySelectorAll('[data-role-card]')]
+          .filter(card => getComputedStyle(card).visibility === 'visible')
+          .map(card => card.getBoundingClientRect()).filter(r => r.width && r.height);
+        return {
+          count: cards.length,
+          columns: new Set(cards.map(r => Math.round(r.left))).size,
+          icons: [...dialog.querySelectorAll('.role-preset-icon[aria-hidden="true"]')]
+            .filter(icon => icon.getBoundingClientRect().width > 0).length,
+          onScreen: frame.left >= -1 && frame.top >= -1 && frame.right <= innerWidth + 1 &&
+            frame.bottom <= innerHeight + 1 && cards.every(r => r.left >= bounds.left - 1 &&
+              r.right <= bounds.right + 1 && r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1),
+          footerVisible: footer.height > 0 && footer.top >= bounds.bottom - 1 && footer.bottom <= innerHeight + 1,
+          fits: [dialog, body].every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1),
+        };
+      }, scale);
+      assert.deepEqual(layout, {
+        count: columns === 1 ? 1 : 4, columns, icons: 4, onScreen: true, footerVisible: true, fits: true,
+      }, `Role presets at ${width}×${height}, zoom ${scale}: ${JSON.stringify(layout)}`);
+      if (shotDir && (width === 1366 || width === 600)) {
+        await page.screenshot({ path: path.join(shotDir, `persona-presets-${width}.png`) });
+      }
+    }
+
+    const signatureOverflow = await roleDialog.evaluate(dialog => {
+      const body = dialog.querySelector('.persona-dialog-body');
+      const option = new Option('项目签名'.repeat(20), 'long', false, true);
+      dialog.querySelector('[data-preset-field="signature_id"]').append(option);
+      const overflow = body.scrollWidth - body.clientWidth;
+      option.remove();
+      return overflow;
+    });
+    assert(signatureOverflow <= 1, 'A long signature must not widen the form');
+
+    const roleButton = key => roleDialog.locator(`button[data-preset-role="${key}"]`);
+    const partnerHint = roleDialog.locator('[data-role-card="partner"] [data-preset-field="style_hint"]');
+    await roleButton('partner').click();
+    await partnerHint.fill('请注明交付日期。');
+    await roleButton('leader').click();
+    assert.equal(await roleButton('leader').getAttribute('aria-pressed'), 'true');
+    assert.equal(await partnerHint.isVisible(), false);
+    await roleButton('partner').press('Enter');
+    assert.equal(await roleButton('partner').getAttribute('aria-pressed'), 'true');
+    assert.equal(await partnerHint.inputValue(), '请注明交付日期。');
+
+    // A manually expanded writing field can still scroll without losing Save.
+    await partnerHint.evaluate(field => { field.style.height = '320px'; });
+    await partnerHint.click();
+    assert(await roleDialog.locator('.persona-dialog-body').evaluate(el => el.scrollTop > 0 && el.scrollWidth <= el.clientWidth + 1));
+    assert(await roleDialog.locator('button[type="submit"]').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
+    await partnerHint.evaluate(field => { field.style.removeProperty('height'); });
+    await page.setViewportSize({ width: 1440, height: 960 });
+    assert.equal(await partnerHint.inputValue(), '请注明交付日期。');
+
     await roleDialog.locator('[data-role-card="leader"] [data-preset-field="signature_id"]').selectOption(leaderSigId);
     await roleDialog.locator('[data-role-card="leader"] [data-preset-field="tone"]').selectOption('正式');
     await roleDialog.locator('[data-role-card="leader"] [data-preset-field="style_hint"]').fill('汇报结论先行，风险点单独分段。');

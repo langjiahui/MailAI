@@ -41,11 +41,10 @@
     privacy: true,
     ...read(prefKey()),
   });
-  const icon = todoIcon;
   const button = (action, label, primary = false, glyph = '') =>
-    `<button type="button" data-insight="${action}" class="${primary ? 'ia-primary' : ''}">${glyph ? icon(glyph) : ''}${esc(label)}</button>`;
+    `<button type="button" data-insight="${action}" class="${primary ? 'ia-primary' : ''}">${glyph ? desktopIcon(glyph) : ''}${esc(label)}</button>`;
   const source = (id, label = mailaiText('原邮件')) =>
-    `<button type="button" data-todo-email="${Number(id)}">${icon('mail')}${esc(label)}</button>`;
+    `<button type="button" data-todo-email="${Number(id)}">${desktopIcon('mail')}${esc(label)}</button>`;
   const fmt = (value) =>
     String(value || '')
       .replace('T', ' ')
@@ -67,7 +66,7 @@
       `<input type="checkbox" name="${name}" ${isSwitch ? 'role="switch"' : ''} ${p[name] !== false ? 'checked' : ''}>`;
     const choice = (key, label = labels[key]()) => `<label class="ia-choice">${checkbox(key)}${esc(label)}</label>`;
     const group = (heading, glyph, keys) =>
-      `<section><h4>${icon(glyph)}${esc(heading)}</h4><div class="ia-choices">${keys.map((key) => choice(key)).join('')}</div></section>`;
+      `<section><h4>${desktopIcon(glyph)}${esc(heading)}</h4><div class="ia-choices">${keys.map((key) => choice(key)).join('')}</div></section>`;
     const time = (name, label) =>
       `<input type="time" name="${name}" required aria-label="${esc(label)}" value="${esc(p[name])}">`;
     const preference = (key, label, controls) =>
@@ -79,14 +78,14 @@
       ${group(mailaiText('邮件动态'), 'mail', ['reply', 'contract', 'project', 'review', 'meeting', 'parcel'])}
       ${group(mailaiText('日程与跟进'), 'calendar', ['soon', 'deadline', 'followup'])}
       <section class="ia-preferences">
-        <h4>${icon('history')}${esc(mailaiText('时间与隐私'))}</h4>
+        <h4>${desktopIcon('pending')}${esc(mailaiText('时间与隐私'))}</h4>
         ${preference('daily', labels.daily(), time('time', mailaiText('今日安排提醒时间')))}
         ${preference('code', labels.code(), choice('privacy', mailaiText('隐藏验证码数字')))}
         ${preference('quiet', mailaiText('免打扰'), `${time('start', mailaiText('免打扰开始时间'))} – ${time('end', mailaiText('免打扰结束时间'))}`)}
       </section>
       <div class="ia-settings-note">
         <small>${esc(mailaiText('按邮箱自动保存。小邮在窗口可见时提醒，免打扰对所有上述气泡生效。'))}</small>
-        ${button('collapse-settings', mailaiText('收起设置'), false, 'arrow')}
+        ${button('collapse-settings', mailaiText('收起设置'), false, 'up')}
       </div>
     </section>`;
   }
@@ -128,7 +127,7 @@
     if (!rows.length) return '';
     const preview = ([at, name, , conflict]) =>
       `${dateLabel(at, true)}<span class="ia-plan-title" data-user-content>${esc(name)}</span>${conflict ? `<b>${mailaiText('时间冲突')}</b>` : ''}`;
-    const heading = `<strong>${icon('calendar')}${labels.daily()} · ${rows.length}</strong>${preview(rows[0])}${icon('arrow')}`;
+    const heading = `<strong>${desktopIcon('calendar')}${labels.daily()} · ${rows.length}</strong>${preview(rows[0])}${desktopIcon('next')}`;
     if (rows.length === 1)
       return `<div class="ia-plan"><button type="button" data-insight="${rows[0][2]}">${heading}</button></div>`;
     return `<details class="ia-plan"><summary>${heading}</summary>${rows
@@ -151,8 +150,8 @@
         if (a.kind === 'contract') act.push(button('contract', mailaiText('条款与版本对比'), true));
         if (a.kind === 'review') act.push(button('chase', mailaiText('起草催办'), true));
         act.push(
-          button('draft', mailaiText('小邮拟回复'), !act.length, 'draft'),
-          button('reply', mailaiText('回复'), false, 'back'),
+          button('draft', mailaiText('小邮拟回复'), !act.length, 'spark'),
+          button('reply', mailaiText('回复'), false, 'reply'),
         );
       }
       if (a.kind === 'meeting')
@@ -189,9 +188,9 @@
     const limit = a.kind === 'parcel' ? 2 : 3;
     const more = mailaiText('更多');
     const copyLabel = mailaiText('复制单号');
-    const badge = a.todo_id ? icon('link') + mailaiText('已关联待办') : labels[a.kind]();
+    const badge = a.todo_id ? desktopIcon('link') + mailaiText('已关联待办') : labels[a.kind]();
     return `<article class="ia-card" data-ia-key="${esc(a.key)}" data-kind="${esc(a.kind)}">
-      <div class="ia-icon" ${a.todo_id ? `role="img" aria-label="${esc(labels[a.kind]())}" title="${esc(labels[a.kind]())}"` : 'aria-hidden="true"'}>${icon(glyph)}</div>
+      <div class="ia-icon" ${a.todo_id ? `role="img" aria-label="${esc(labels[a.kind]())}" title="${esc(labels[a.kind]())}"` : 'aria-hidden="true"'}>${todoIcon(glyph)}</div>
       <div class="ia-heading">
         <h3 data-user-content>${esc(title(a))}</h3>
         <span class="ia-badge${a.todo_id ? ' ia-linked' : ''}">${badge}</span>
@@ -200,11 +199,11 @@
       <div class="ia-body">
       ${detail.length ? `<small>${esc(detail.join(' · '))}</small>` : ''}
       ${a.start ? `<p data-user-content>${esc([fmt(a.start), fmt(a.end), a.location].filter(Boolean).join(' · '))}</p>` : ''}
-      ${a.conflicts?.length ? `<strong class="ia-warn">${mailaiText('时间冲突')} · ${esc(a.conflicts.join(' / '))}</strong>` : ''}
-      ${a.number ? `<div class="ia-tracking">${mailaiText('运单号')}<span data-user-content>${esc(a.number)}</span><button type="button" data-insight="copy" aria-label="${esc(copyLabel)}" title="${esc(copyLabel)}">${icon('copy')}</button></div>` : ''}
+      ${a.conflicts?.length ? `<strong class="ia-warn">${desktopIcon('warning')}${mailaiText('时间冲突')} · ${esc(a.conflicts.join(' / '))}</strong>` : ''}
+      ${a.number ? `<div class="ia-tracking">${mailaiText('运单号')}<span data-user-content>${esc(a.number)}</span><button type="button" data-insight="copy" aria-label="${esc(copyLabel)}" title="${esc(copyLabel)}">${desktopIcon('copy')}</button></div>` : ''}
       ${a.excerpt && !a.number ? `<p data-user-content>${esc(a.excerpt)}</p>` : ''}
       ${a.uid ? `<small>${mailaiText('选择后打开回执草稿，发送成功才记录回复。')}</small>` : ''}
-      <div class="ia-controls">${act.slice(0, limit).join('')}${act.length > limit ? `<details class="ia-extra"><summary title="${esc(more)}" aria-label="${esc(more)}">${icon('more')}</summary><div class="ia-controls">${act.slice(limit).join('')}</div></details>` : ''}</div>
+      <div class="ia-controls">${act.slice(0, limit).join('')}${act.length > limit ? `<details class="ia-extra"><summary title="${esc(more)}" aria-label="${esc(more)}">${desktopIcon('more')}</summary><div class="ia-controls">${act.slice(limit).join('')}</div></details>` : ''}</div>
       </div>
       <div class="ia-detail" aria-live="polite"></div>
     </article>`;
@@ -223,7 +222,7 @@
         <h3>${history ? mailaiText('稍后与已收起') : mailaiText('待确认建议')} ${d ? items.length : ''}</h3>
         <div class="ia-controls">
           ${button('history', history ? mailaiText('返回待处理') : mailaiText('稍后与已收起'), false, history ? 'back' : 'history')}
-          ${button('reload', mailaiText('刷新'), false, 'reload')}
+          ${button('reload', mailaiText('刷新'), false, 'refresh')}
         </div>
       </div>
       <div class="ia-cards">${items.map(card).join('')}</div>
@@ -394,7 +393,8 @@
       if (action === 'complete') {
         const task = todoCenterRows.find((t) => t.id === a.todo_id);
         if (!task || task.status === 'done' || !a.single_task) return await load(id);
-        if (!confirm(mailaiText('确认完成这项待办？') + ' ' + task.title)) return;
+        if (!await mailaiAsk({host:center.querySelector('.todo-center-card'),
+          title:mailaiText('确认完成这项待办？'), message:task.title})) return;
         if (id !== account()) return;
         await api('/api/todos/' + a.todo_id + '/done', { accountId: id, method: 'POST' });
         window.mailaiTasksChanged(id);
@@ -485,6 +485,7 @@
   // Its original expiry and snooze state remain authoritative.
   const todoButton=document.getElementById('btn-todos');
   const workspace=document.querySelector('.layout');
+  const reader=document.getElementById('reading-content');
   let quietUntil=0, idleTimer=0, pressedPointer=null;
   function syncBubble() {
     if(!shown||bubble.contains(document.activeElement))return;
@@ -493,7 +494,10 @@
     // A focus change between pointerdown and pointerup must never put a new
     // hit target under the pointer. Editing and setup stay quiet until closed.
     const remaining=quietUntil-Date.now();
-    const quiet=Boolean(editing || currentFilter.search || remaining>0 ||
+    // Use the existing toolbar reminder while the daily summary would cover
+    // most of an open message. Urgent notifications keep their normal priority.
+    const narrowReader=shown.kind==='daily' && reader.clientWidth>0 && reader.clientWidth<440;
+    const quiet=Boolean(narrowReader || editing || currentFilter.search || remaining>0 ||
       document.body.classList.contains('compose-open') || workspace?.classList.contains('hidden') ||
       (bubble.hidden && pressedPointer!==null));
     clearTimeout(idleTimer);
@@ -544,6 +548,7 @@
   document.addEventListener('pointercancel',endPress,true);
   window.addEventListener('blur',endPress);
   document.getElementById('email-list').addEventListener('scroll',readingResults,{passive:true});
+  new ResizeObserver(()=>{if(shown?.kind==='daily')syncBubble();}).observe(reader);
   document.addEventListener('focusin',syncBubble);
   document.addEventListener('focusout',()=>{if(shown)queueMicrotask(syncBubble);});
   // Remember the entry point only when the user actually enters the notification.
@@ -672,7 +677,7 @@
     const otp = item.kind === 'code',
       parcel = item.kind === 'parcel';
     const identity = activeMailAccount()?.user || '';
-    bubble.innerHTML = `<div class="ia-bubble-head"><b>${labels[item.kind]()}</b>${button('close', '×')}</div>
+    bubble.innerHTML = `<div class="ia-bubble-head"><b>${labels[item.kind]()}</b><button type="button" data-insight="close" data-i18n-aria="dlg.close" aria-label="${esc(mailaiText('关闭'))}">${desktopIcon('close')}</button></div>
       <small data-user-content>${esc(identity)}</small><div data-user-content>${esc(item.text)}</div>
       ${item.first ? `<p data-user-content>${mailaiText('优先查看')} · ${esc(item.first)}</p>` : ''}
       ${otp ? `<strong class="ia-number">${p.privacy ? '••••••' : esc(item.code)}</strong>` : ''}
@@ -680,7 +685,6 @@
       <div class="ia-controls">${otp || parcel ? button('copy', otp ? mailaiText('复制验证码') : mailaiText('复制单号'), true) : ''}
         ${otp ? (p.privacy ? button('show', mailaiText('显示')) : '') : button('open', item.first ? mailaiText('查看今日安排') : mailaiText('查看'), !parcel)}
         ${otp ? '' : button('delay', mailaiText('稍后提醒'))}</div>`;
-    bubble.querySelector('[data-insight=close]').setAttribute('aria-label', mailaiText('关闭'));
     bubble.hidden = !otp && pressedPointer!==null;
     syncBubble();
   }
