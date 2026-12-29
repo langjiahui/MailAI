@@ -72404,7 +72404,15 @@ function initPaneResizers() {
     fittedWidth = width;
     sizes = applyPaneSizes(preferredSizes, width);
   };
-  new ResizeObserver(refitWorkspace).observe(layout);
+  let refitFrame = 0;
+  const scheduleRefitWorkspace = () => {
+    if (refitFrame) return;
+    refitFrame = requestAnimationFrame(() => {
+      refitFrame = 0;
+      refitWorkspace();
+    });
+  };
+  new ResizeObserver(scheduleRefitWorkspace).observe(layout);
   window.addEventListener('resize', () => {
     cancelDrag?.();
     sidebarSnap?.finish();
