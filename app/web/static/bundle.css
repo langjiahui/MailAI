@@ -26159,7 +26159,7 @@ mailai-sheet[data-s="settings-polish.css"]{--s:0}
 html[data-theme] body #system-view {
   --settings-on-accent:var(--reward-on-accent,#fff);
   --settings-muted:color-mix(in srgb,var(--desk-muted) 87%,var(--desk-ink));
-  --settings-paper:color-mix(in srgb,var(--desk-surface) 40%,white);
+  --settings-paper:var(--reward-surface,color-mix(in srgb,var(--desk-surface) 40%,white));
   --settings-selected:color-mix(in srgb,var(--desk-selected) 75%,var(--settings-paper));
   --settings-gap:20px;
   --settings-pad:24px;
