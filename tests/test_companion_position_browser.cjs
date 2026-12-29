@@ -358,6 +358,35 @@ const key='mailai-companion-position-v1';
    await page.evaluate(()=>closeAssistant());await page.waitForTimeout(350);
    await page.evaluate(k=>localStorage.setItem(k,'{"version":1,"x":null,"y":-400}'),key);await page.reload();await page.locator('#app-preloader').waitFor({state:'detached'});await settled();
    b=await box();assert(b.x>=0&&b.y>=0&&b.x+b.width<=1280&&b.y+b.height<=900,'Invalid stored position uses the default');
+   // The returning bird leans outside the original square. Keep both natural
+   // wings inside the SVG even if the compositor clips to its viewport.
+   await page.setViewportSize({width:1512,height:886});
+   await orb.click();await page.locator('#assistant-close').click();await orb.waitFor();
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.waitForFunction(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+   for(const [width,height,zoom] of [[1512,886,1],[900,640,1.25],[1280,720,.92]]){
+    await page.setViewportSize({width,height});await settled();
+    const result=await orb.evaluate((button,zoom)=>{
+     document.body.style.zoom=zoom;
+     Object.assign(document.body.dataset,{petStyle:'nature',petStage:'6',petOutfits:''});
+     const svg=button.querySelector('.mail-companion');
+     const started=mailaiCompanionMotion.react('peek',svg);
+     const animations=svg.getAnimations({subtree:true});
+     animations.forEach(a=>a.pause());
+     const art=svg.parentElement.getBoundingClientRect(),paint=svg.getBoundingClientRect(),hit=button.getBoundingClientRect();
+     const frames=[0,800,1300].map(time=>{
+      animations.forEach(a=>{a.currentTime=time;});
+      const left=svg.querySelector('.companion-flight-left').getBoundingClientRect();
+      const right=svg.querySelector('.companion-flight-right').getBoundingClientRect();
+      return {overhang:art.left-left.left,inside:left.width>0&&right.width>0&&left.left>=paint.left&&right.right<=paint.right};
+     });
+     const middle=hit.top+hit.height/2;
+     return {started,frames,centered:Math.abs((paint.left+paint.right)-(art.left+art.right))<1 && Math.abs(paint.height-art.height)<1,
+      hit:button.contains(document.elementFromPoint(hit.left+hit.width/2,middle))&&!button.contains(document.elementFromPoint(hit.left-3,middle))};
+    },zoom);
+    assert(result.started&&result.frames[1].overhang>3&&result.frames.every(f=>f.inside),JSON.stringify({width,zoom,result}));
+    assert(result.centered&&result.hit,'The extra paint area must not move the bird, resize it or intercept nearby clicks');
+   }
    assert.deepEqual(errors,[]);
    console.log(`PASS ${engine.name()}: late reminder priority, following notices, free placement, native titlebar exclusion, top-strip arbitration, one release save, reload, click/keyboard, cancel, boundary, zoom, four attached dock poses, resize and save failure`);
    await browser.close();browser=null;

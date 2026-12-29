@@ -8,7 +8,7 @@ const html=`<!doctype html><html lang="zh-CN" data-theme="light"><head><meta cha
 <label><span data-i18n="ui.895cd52fbbb6">结束日期</span><input id="end" type="date" required></label>
 <label><span data-i18n="datetime.chooseDate">选择日期</span><input id="future" type="date" min="2040-04-20" max="2040-06-01"></label>
 <button type="submit">Submit</button></form></div></dialog>
-<script src="/static/i18n.js"></script><script src="/static/i18n-catalog.js"></script><script src="/static/i18n-runtime.js"></script><script src="/static/reward-theme-bridge.js"></script><script src="/static/date-time-picker.js"></script>
+<script src="/static/i18n.js"></script><script src="/static/i18n-catalog.js"></script><script src="/static/i18n-runtime.js"></script><script src="/static/reward-theme-bridge.js"></script><script src="/static/ui-icons.js"></script><script src="/static/date-time-picker.js"></script>
 <script>document.getElementById('fixture').showModal();document.getElementById('form').onsubmit=e=>e.preventDefault();</script></body></html>`;
 (async()=>{
  const report=[];

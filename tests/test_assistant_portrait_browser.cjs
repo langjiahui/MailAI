@@ -5,6 +5,40 @@ const {spawn}=require('node:child_process');
 const {once}=require('node:events');
 const {chromium,webkit}=require('playwright');
 const port=18865;
+async function verifyWelcomeInteraction(page) {
+ const portrait=page.locator('.assistant-welcome-portrait'),reminder=page.locator('.desk-hint');
+ const speech=page.locator('.assistant-welcome-greeting [role="status"]');
+ const actions=reminder.locator('.desk-extra > summary');
+ const requests=[];
+ const onRequest=req=>{if(req.url().includes('/api/assistant/ask'))requests.push(req.url());};
+ page.on('request',onRequest);
+ await reminder.locator('strong').waitFor();
+ assert(await reminder.locator('[data-desk="todo"]').isVisible(),'The reminder has a direct action');
+ await actions.press('Enter');
+ assert(await reminder.locator('[data-desk="later"]').isVisible());
+ await actions.press('Space');
+ assert(!await reminder.locator('[data-desk="later"]').isVisible());
+ const original=await portrait.boundingBox();
+ const greet=await speech.textContent();
+ await portrait.press('Enter');
+ assert(await speech.isVisible() && !await reminder.isVisible());
+ assert.notEqual(await speech.textContent(),greet);
+ const first=await speech.textContent();
+ await portrait.press('Space');
+ assert.notEqual(await speech.textContent(),first);
+ assert.deepEqual(await portrait.boundingBox(),original,'The companion stays in place while responding');
+ await page.locator('[data-welcome-return]').click();
+ assert(await reminder.isVisible() && await portrait.evaluate(n=>n===document.activeElement));
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await portrait.click();
+ assert(await speech.isVisible());
+ await page.locator('[data-welcome-return]').press('Enter');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ assert(await reminder.isVisible());
+ assert.deepEqual(requests,[],'Companion greetings stay local');
+ page.off('request',onRequest);
+ await page.mouse.move(0,0);
+}
 (async()=>{
  const fixture=spawn(process.env.MAILAI_FIXTURE_PYTHON||'python3',['tests/workspace_preview.py'],{env:{...process.env,MAILAI_FIXTURE_PORT:String(port)},stdio:['ignore','pipe','pipe']});
  let logs='',browser;fixture.stdout.on('data',d=>logs+=d);fixture.stderr.on('data',d=>logs+=d);
@@ -28,6 +62,7 @@ const port=18865;
    await hero.hover({position:{x:20,y:48}});
    assert.deepEqual(await depth(),[0,0,0],'Reduced motion keeps every layer still');
    await p.mouse.move(0,0);
+   await verifyWelcomeInteraction(p);
    for(const dock of ['left','right','top','bottom']){
     await p.evaluate(d=>document.getElementById('mail-assistant').dataset.petDock=d,dock);
     assert.equal(await hero.locator('.companion-facing').evaluate(n=>getComputedStyle(n).transform),'none');

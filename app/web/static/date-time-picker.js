@@ -33,10 +33,8 @@
     input.before(wrapper);wrapper.append(input);input.classList.add('datetime-source');
     const originalTabindex=input.getAttribute('tabindex');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
     const trigger=button('','datetime-trigger',()=>opened?close(true):open());
-    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    icon.setAttribute('viewBox','0 0 20 20');icon.setAttribute('aria-hidden','true');
-    icon.innerHTML=hasDate?'<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M6 2v4m8-4v4M3 8h14m-10 3h2m2 0h2m-6 3h2"/>':'<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>';
-    const display=document.createElement('span');trigger.append(display,icon);
+    const display=document.createElement('span');trigger.append(display);
+    trigger.insertAdjacentHTML('beforeend',desktopIcon(hasDate?'calendar':'pending'));
     const panel=document.createElement('div');panel.className='datetime-panel';panel.id=`datetime-panel-${++serial}`;
     // Outside clicks and Escape are handled here, including embedded WebKit.
     // Native auto-dismiss must not race the opening click in the host label.
@@ -47,13 +45,15 @@
     const title=document.createElement('strong');title.id=`${panel.id}-title`;
     panel.setAttribute('aria-labelledby',title.id);
     const head=document.createElement('div');head.className='datetime-heading';
-    const dismiss=button('×','datetime-dismiss',()=>close(true));head.append(title,dismiss);panel.append(head);
+    const dismiss=button('','datetime-dismiss',()=>close(true));
+    dismiss.innerHTML=desktopIcon('close');head.append(title,dismiss);panel.append(head);
     const shortcuts=document.createElement('div');shortcuts.className='datetime-shortcuts';panel.append(shortcuts);
     let calendar,month,year,hour,minute;
     if (hasDate) {
       const nav=document.createElement('div');nav.className='datetime-navigation';
-      const prev=button('‹','datetime-month-step',()=>moveMonth(-1));
-      const next=button('›','datetime-month-step',()=>moveMonth(1));
+      const prev=button('','datetime-month-step',()=>moveMonth(-1));
+      const next=button('','datetime-month-step',()=>moveMonth(1));
+      prev.innerHTML=desktopIcon('previous');next.innerHTML=desktopIcon('next');
       month=document.createElement('select');year=document.createElement('select');
       prev.dataset.direction='previous';next.dataset.direction='next';
       nav.append(prev,month,year,next);panel.append(nav);

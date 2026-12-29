@@ -67,6 +67,22 @@ const assert = require('node:assert/strict');
     assert.equal(await page.evaluate(() => document.activeElement.id),'mail-password','recognized email should lead directly to the password field');
     assert.equal(await dialog.isVisible(), false);
     assert.equal(await page.locator('#mail-host').inputValue(), 'imap.qq.com');
+    for (const [width,height,zoom] of [[900,640,1.25],[1280,900,1]]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(zoom=>{
+        document.body.style.zoom=zoom;
+        document.documentElement.style.setProperty('--fz',zoom);
+        return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      },zoom);
+      for (const selector of ['#mail-user','#mail-password','#btn-connect-mail']) {
+        assert(await page.locator(selector).evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return r.top>=0 && r.bottom<=innerHeight &&
+            el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }), JSON.stringify({width,height,zoom,selector}));
+      }
+      assert.equal(await page.locator('#mail-user').inputValue(),'fixture@qq.com');
+    }
     await page.locator('#mail-user').fill('wrong@gmail.com');
     assert.equal(await page.locator('#mail-user').evaluate(node => node.checkValidity()), false);
     assert.equal(await page.locator('#mail-login-address-error').isVisible(),true);

@@ -24,7 +24,7 @@
       const figure=document.createElement('figure'), img=document.createElement('img'), caption=document.createElement('figcaption'), remove=document.createElement('button');
       img.src=item.data_url;mailaiBindUI(img, "alt", () => (mailaiTemplate`图片 ${index+1} 预览`));preview(img);
       mailaiBindUI(caption, "textContent", () => (mailaiTemplate`图片 ${index+1}`));caption.title=item.name;
-      remove.type='button';remove.textContent='×';mailaiBindUI(remove, "@aria-label", () => (mailaiTemplate`移除图片 ${index+1}`));
+      remove.type='button';remove.innerHTML=xiaoyouIcon('close');mailaiBindUI(remove, "@aria-label", () => (mailaiTemplate`移除图片 ${index+1}`));
       remove.onclick=()=>{items.splice(index,1);render();};figure.append(img,caption,remove);previews.append(figure);
     });
   }

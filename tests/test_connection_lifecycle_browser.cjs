@@ -21,6 +21,7 @@ assert(api.startsWith('async function api('));
           return {ok:true, json:async () => ({imap_configured:true})};
         };
       });
+      await page.addScriptTag({content:fs.readFileSync('app/web/static/ui-icons.js','utf8')});
       await page.addScriptTag({content:fs.readFileSync('app/web/static/interaction-core.js','utf8')});
       await page.addScriptTag({content:"const API=''; const activeMailAccount=()=>null;\n"+api});
       const read = url => page.evaluate(async url => {

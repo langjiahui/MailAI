@@ -691,6 +691,10 @@ html[data-theme] #email-list .sent-inline-undo:focus-visible {
 .markdown-body pre code { background: transparent; padding: 0; color: inherit; }
 
 /* ===== 弹窗 ===== */
+/* Stack desktop dialogs above the companion and its reminders, below the source drawer. */
+@media (min-width:900px) {
+  body .modal { z-index:1090; }
+}
 .modal {
   position: fixed;
   inset: 0;
@@ -814,6 +818,23 @@ body.feedback-open .mail-assistant { opacity:0; visibility:hidden; pointer-event
 @media(max-width:560px){.feedback-header{padding:17px}.feedback-modal-body{padding:16px 17px}.feedback-reasons{grid-template-columns:repeat(2,minmax(0,1fr))}.feedback-actions{padding:13px 17px 17px}.feedback-heading-icon{display:none}}
 @media(max-width:400px){.feedback-reasons{grid-template-columns:minmax(0,1fr)}.feedback-actions .action-btn{min-width:0;flex:1}}
 @media(prefers-reduced-motion:reduce){.feedback-reasons button{transition:none}}
+
+/* Keep both the reason choices and free-form note visible in short windows. */
+#feedback-modal .feedback-dialog {
+  container: feedback-form / inline-size;
+  width: min(760px, 100vw / var(--fz, 1) - 28px);
+  --feedback-space: clamp(8px, 6dvh / var(--fz, 1) - 23px, 18px);
+}
+.feedback-dialog :is(.feedback-header, .feedback-actions, .feedback-modal-body) {
+  padding-block: var(--feedback-space);
+}
+.feedback-dialog .feedback-modal-body { gap: min(16px, var(--feedback-space)); }
+.feedback-dialog .feedback-impact { padding-block: min(12px, var(--feedback-space)); }
+.feedback-dialog .feedback-reason-fieldset legend { margin-bottom: clamp(6px, 5dvh / var(--fz, 1) - 20px, 10px); }
+@container feedback-form (min-width: 600px) {
+  .feedback-reasons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .feedback-reasons button { padding-block: 6px; }
+}
 .digest-empty {
   text-align: center;
   padding: 40px 20px;
@@ -1118,7 +1139,7 @@ body.feedback-open .mail-assistant { opacity:0; visibility:hidden; pointer-event
 .contact-frequency b { color:#436f5e; font-size:13px; }
 .contact-frequency small { margin-top:2px; color:#94a09b; font-size:8.5px; }
 .contact-correspondence-trigger { min-width:62px; padding:7px 6px; border:1px solid transparent; border-radius:10px; background:transparent; cursor:pointer; transition:.16s ease; }
-.contact-correspondence-trigger:hover { border-color:rgba(47,119,90,.18); background:#edf7f2; transform:translateY(-1px); }
+.contact-correspondence-trigger:hover { border-color:rgba(47,119,90,.18); background:#edf7f2; }
 .contact-correspondence-trigger:hover b,.contact-correspondence-trigger:hover small { color:#277557; }
 .contact-correspondence-trigger:focus-visible { outline:2px solid #3d876a; outline-offset:2px; background:#edf7f2; }
 .contact-star { width:34px; height:34px; padding:0; border:0; border-radius:10px; color:#b8c0bc; background:transparent; font-size:18px; cursor:pointer; }
@@ -1199,7 +1220,7 @@ body.feedback-open .mail-assistant { opacity:0; visibility:hidden; pointer-event
 .todo-plan-actions { display:flex; flex:0 0 116px; flex-direction:column; align-items:stretch; justify-content:center; gap:7px; min-width:0; }
 .todo-plan-actions .todo-status-action { width:100%; text-align:center; }
 .todo-status-action { min-height:34px; padding:6px 10px; border:1px solid rgba(47,112,87,.18); border-radius:9px; color:#2e7158; background:rgba(234,245,239,.86); font-size:11.5px; font-weight:650; cursor:pointer; white-space:nowrap; transition:background .18s ease, color .18s ease, border-color .18s ease, transform .18s var(--ease-spring, cubic-bezier(.34,1.45,.5,1)); }
-.todo-status-action:active { transform: scale(.96); }
+.todo-status-action:active:enabled { background:var(--desk-selected); }
 .todo-status-action:hover { color:white; border-color:#3b8066; background:#3b8066; }
 .todo-status-action span { margin-right:2px; }
 .todo-center-item.done .todo-status-action { color:#667871; border-color:rgba(69,99,87,.12); background:rgba(244,247,245,.82); }
@@ -2333,9 +2354,9 @@ body { font-size: 13px; background: var(--bg); }
 .digest-email-link svg,
 .digest-status-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .action-btn:hover,
-.icon-text-button:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(50,75,64,.12), inset 0 1px rgba(255,255,255,.82); }
+.icon-text-button:hover { box-shadow: 0 10px 24px rgba(50,75,64,.12), inset 0 1px rgba(255,255,255,.82); }
 .action-btn:active,
-.icon-text-button:active { transform: translateY(0) scale(.955); }
+.icon-text-button:active:enabled { background:var(--desk-selected); }
 .action-primary { color: #fff; border-color: rgba(44,119,88,.42); background: linear-gradient(145deg,#438c70,#2f7058); box-shadow: 0 9px 22px rgba(43,113,84,.2), inset 0 1px rgba(255,255,255,.2); }
 .action-primary:hover { background: linear-gradient(145deg,#4b9679,#34765e); }
 .action-secondary,
@@ -2351,7 +2372,7 @@ body { font-size: 13px; background: var(--bg); }
 .digest-history-select { min-height: 40px; padding: 0 34px 0 13px; border: 1px solid rgba(255,255,255,.78); border-radius: 12px; background-color: rgba(255,255,255,.58); box-shadow: inset 0 1px rgba(255,255,255,.78); }
 .icon-text-button { min-height: 40px; padding: 0 13px; border-radius: 12px; box-shadow: none; }
 .modern-close { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid rgba(255,255,255,.78); border-radius: 12px; color: #64746c; background: rgba(255,255,255,.52); transition: transform .18s ease, background .2s ease; }
-.modern-close:hover { transform: rotate(3deg); background: rgba(255,255,255,.8); }
+.modern-close:hover { background: rgba(255,255,255,.8); }
 #digest-title,
 .drawer-header h3 { display: flex; align-items: center; gap: 10px; }
 .digest-title-icon { display: inline-grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 11px; color: #37785f; background: rgba(53,133,99,.1); }
@@ -2372,7 +2393,7 @@ body { font-size: 13px; background: var(--bg); }
 
 /* Movable and resizable Copilot window. */
 @media(min-width:761px){
-  .assistant-panel{position:fixed;min-width:340px;min-height:430px;max-width:calc(calc(100vw / var(--fz,1)) - 16px);max-height:calc(calc(100vh / var(--fz,1)) - 16px)}
+  .assistant-panel{position:fixed;min-width:min(340px,100vw / var(--fz,1) - 16px);min-height:min(430px,100dvh / var(--fz,1) - 16px);max-width:calc(100vw / var(--fz,1) - 16px);max-height:calc(100dvh / var(--fz,1) - 16px)}
   .assistant-head{cursor:grab;user-select:none;touch-action:none}
   .assistant-panel.is-moving .assistant-head{cursor:grabbing}
   .assistant-panel.layout-stable,.assistant-panel.is-moving,.assistant-panel.is-resizing{animation:none;transition:none}
@@ -2662,8 +2683,8 @@ body { font-size: 13px; background: var(--bg); }
 
 /* Contemporary monochrome navigation icon system. */
 .nav-item .icon { width: 18px; height: 18px; display: inline-grid; place-items: center; flex: 0 0 18px; color: #819089; transition: color .18s ease, transform .18s ease; }
-.nav-item .icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
-.nav-item:hover .icon { color: #4f7968; transform: translateY(-1px); }
+.nav-item .icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-item:hover .icon { color: #4f7968; }
 .nav-item.active .icon { color: #2f8262; }
 .nav-item.active .icon svg { stroke-width: 1.65; }
 
@@ -3891,11 +3912,10 @@ body::after { width: 720px; height: 720px; right: -330px; top: -390px; box-shado
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M4.7 11.2 19 4.5c.6-.3 1.2.3 1 .9l-5 14c-.2.6-1 .7-1.3.1l-2.9-5-5.8-2.1c-.6-.2-.7-1-.3-1.2Zm6.1 3.3L15 9.4'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 .compose-card footer .compose-send-button:not(:disabled):hover{
-  transform:translateY(-2px);
   filter:saturate(1.08) brightness(1.03);
   box-shadow:0 14px 28px rgba(37,96,73,.27),inset 0 1px rgba(255,255,255,.34)!important;
 }
-.compose-card footer .compose-send-button:not(:disabled):active{transform:translateY(0) scale(.98);box-shadow:0 6px 14px rgba(37,96,73,.2),inset 0 1px rgba(255,255,255,.22)!important}
+.compose-card footer .compose-send-button:not(:disabled):active{box-shadow:0 6px 14px rgba(37,96,73,.2),inset 0 1px rgba(255,255,255,.22)!important}
 .compose-card footer .compose-send-button:disabled{
   border-color:rgba(95,115,106,.1)!important;
   background:rgba(119,139,130,.15)!important;
@@ -4027,7 +4047,9 @@ body::after { width: 720px; height: 720px; right: -330px; top: -390px; box-shado
 .layout { --sidebar-width: 226px; --list-width: 405px; gap: 0; }
 .layout > .sidebar { width: var(--sidebar-width); min-width: 0; flex: 0 0 var(--sidebar-width); }
 .layout > .list-pane { width: var(--list-width); min-width: 0; flex: 0 0 var(--list-width); }
-.layout > .reading-pane { min-width: 360px; }
+/* constrainPaneSizes reserves the reader's usual minimum. If the other
+   columns are already at their minima, let the reader take the space left. */
+.layout > .reading-pane { min-width: 0; }
 .pane-resizer {
   position: relative;
   z-index: 12;
@@ -4713,7 +4735,7 @@ body.pane-resizing iframe { pointer-events: none; }
 .dashboard-priority-actions button { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; min-width:0; }
 .dashboard-priority-actions svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .dashboard-priority-actions .primary-action { min-height:40px; padding:9px 13px!important; border-radius:12px!important; font-size:10.5px; font-weight:720; letter-spacing:.01em; }
-.dashboard-priority-actions .primary-action:not(:disabled):hover { transform:translateY(-1px); filter:brightness(1.04); box-shadow:0 12px 25px rgba(39,91,70,.26),inset 0 1px rgba(255,255,255,.28)!important; }
+.dashboard-priority-actions .primary-action:not(:disabled):hover { filter:brightness(1.04); box-shadow:0 12px 25px rgba(39,91,70,.26),inset 0 1px rgba(255,255,255,.28)!important; }
 .dashboard-priority-actions .primary-action:disabled { opacity:.42; box-shadow:none!important; cursor:not-allowed; }
 .dashboard-priority-actions .btn-ghost { min-height:31px; padding:5px 8px; border-color:transparent; border-radius:9px; color:#73847c; background:transparent; box-shadow:none; font-size:9.5px; }
 .dashboard-priority-actions .btn-ghost:hover { border-color:rgba(57,111,90,.09); background:rgba(255,255,255,.5); box-shadow:none; }
@@ -5351,8 +5373,10 @@ html.windows-performance .bulk-toolbar.busy ~ #email-list .email-item.bulk-selec
 .compose-modal > .compose-ai-panel { animation:composeSidecarEnter .28s cubic-bezier(.2,.8,.2,1); }
 @keyframes composeSidecarEnter { from { opacity:0; transform:translateX(32px); } to { opacity:1; transform:translateX(0); } }
 @media(min-width:1200px) and (max-width:1599px) {
-  .compose-modal > .compose-card { width:calc(calc(100vw / var(--fz,1)) - 460px); }
-  .compose-modal:has(> .compose-ai-panel:not(.hidden)) > .compose-card { translate:-210px 0; }
+  .compose-modal:has(> .compose-ai-panel:not(.hidden)) > .compose-card {
+    width:calc(100vw / var(--fz,1) - 460px);
+    translate:-210px 0;
+  }
 }
 @media(prefers-reduced-motion:reduce) {
   .compose-modal > .compose-card { transition:none; }
@@ -5370,19 +5394,12 @@ html.windows-performance .bulk-toolbar.busy ~ #email-list .email-item.bulk-selec
   --ease-spring: cubic-bezier(.34, 1.45, .5, 1);
 }
 
-/* 通用按压回弹：覆盖导航、页签、工具条等高频触点 */
-:is(.nav-item, .top-menu-item, .rule-tab, .compose-tool-labeled, .contact-frequency,
-    .saved-account, .dashboard-attention-item, .dashboard-campaign-item, .sender-row,
-    .guide-replay-action, .attachment-card, .todo-center-item .todo-source):active {
-  transform: scale(.965);
-}
-
-/* 侧栏导航项选中条已有，补按压态过渡需要的 transform 通道 */
+/* 工具栏和列表按压时保持布局，图标反馈由 motion.css 处理。 */
 .top-menu-item, .rule-tab, .compose-tool-labeled, .saved-account,
 .dashboard-attention-item, .dashboard-campaign-item, .sender-row,
 .attachment-card, .contact-frequency, .guide-replay-action {
-  transition-property: background, color, border-color, box-shadow, transform;
-  transition-duration: var(--motion-med);
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: var(--icon-settle);
   transition-timing-function: var(--ease-out-soft);
 }
 

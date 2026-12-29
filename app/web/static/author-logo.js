@@ -17,7 +17,7 @@ function installLogo(button) {
       link.rel = 'stylesheet';
       link.onload = resolve;
       link.onerror = reject;
-      link.href = new URL('./author-ljh.css?v=8', import.meta.url);
+      link.href = new URL('./author-ljh.css?v=9', import.meta.url);
       document.head.append(link);
     });
     return Promise.all([import('./author-logo-mark.js?v=8'), css]).then(([geometry]) =>

@@ -29,37 +29,49 @@ function extractAssistantFollowups(text) {
   }
   return offers.slice(0, 3);
 }
-// Shared by answer menus, briefings, results and the compact toolbar.
-function mailaiMenuIcon(action,original){
-  if(action==='remove')action='delete';
-  if(action==='curated-update')action='update';
-  const paths={
-    filtered:'M3 5h2m3 0h9M3 10h2m3 0h9M3 15h2m3 0h9',
-    account:'M2 9l3-5h10l3 5v7H2zM2 9h5l1 3h4l1-3h5',
+// A single set of paths for the scope picker, action menus and inline controls.
+const assistantMenuArt={
+    filtered:'M3 4h14M5.5 10h9M8 16h4',
+    account:'M2.5 9.5 5 4.7A1.5 1.5 0 0 1 6.3 4h7.4a1.5 1.5 0 0 1 1.3.7l2.5 4.8V14a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2zM2.5 9.5h4L8 12h4l1.5-2.5h4',
     skill:'M11 2 4 11h5l-1 7 8-10h-6z',
     manage:'M10 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16M10 9v5M10 6v.5',
-    restore:'M3 4v5h5M3 9a7 7 0 1 1 1 6',
-    update:'M10 14V3M6 7l4-4 4 4M3 13v4h14v-4',
-    'update-folder':'M2 5h6l2 2h8v10H2z',
+    restore:'M3 4v4.5h4.5M3.2 8.5a7 7 0 1 1 1.2 5.8M10 6.5V10l2.5 1.6',
+    update:'M10 12V2.5M6 6.5l4-4 4 4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3',
+    'update-folder':'M2 6a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z',
     remote:'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12.5 12.5 18 18',
     new:'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12.5 12.5 18 18M5 8h6M8 5v6',
     dismiss:'M5 5l10 10M15 5 5 15',
-    save:'M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4',
-    delete:'M3 5h14M7 5V3h6v2M5 5l1 12h8l1-12M8 8v6m4-6v6',
-    pin:'M7 3h6l-1 5 3 4H5l3-4zM10 12v6',
-    draft:'M3 13 14 2l4 4L7 17l-5 1zM12 4l4 4',
-    compose:'M2 4h16v12H2zM2 5l8 6 8-6',
+    ignore:'M3 3l14 14M7.5 4.6A8 8 0 0 1 10 4c4 0 7 4 8 6a14 14 0 0 1-2 2.8M12.5 15.5a8 8 0 0 1-2.5.5c-4 0-7-4-8-6a14 14 0 0 1 3-4M8 8a2.8 2.8 0 0 0 4 4',
+    save:'M10 2.5V12m-4-4 4 4 4-4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3',
+    delete:'M3 5h14M7 5V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V5M5 5l.8 10.6a2 2 0 0 0 2 1.9h4.4a2 2 0 0 0 2-1.9L15 5M8.5 8.5V14m3-5.5V14',
+    pin:'M11 2.5 17.5 9M12 3.5 8 7.6 5 8l7 7 .4-3 4.1-4M8.5 11.5l-6 6',
+    draft:'M13.6 3.1a2.3 2.3 0 0 1 3.3 3.3L6.7 16.6l-4.2.9.9-4.2zM11.8 4.9l3.3 3.3',
+    compose:'M2 6.5A2.5 2.5 0 0 1 4.5 4h11A2.5 2.5 0 0 1 18 6.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 2 13.5zM2.6 5.5l6.2 4.7a2 2 0 0 0 2.4 0l6.2-4.7',
     reply:'M8 4 2 10l6 6v-4c5 0 8 1 10 5 0-7-3-10-10-10z',
-    progress:'M3 3h14v11H8l-5 4zM6 7h8m-8 3h5',
-    todo:'M3 4h14v13H3zM6 2v4m8-4v4M6 11l3 3 5-5',
-    context:'M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4'
-  };
+    progress:'M3 16.5V6a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 17 6v6a2.5 2.5 0 0 1-2.5 2.5H7l-4 2.8zM6.5 7.5h7m-7 3h4',
+    todo:'M5 4h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6.5 2.5V6m7-3.5V6M7 11.5l2 2 4-4',
+    context:'M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4',
+    link:'M5 15 15 5M6 5h9v9',
+    done:'M4 10l4 4 8-8',
+    error:'M10 4v7m0 4v.25',
+    running:'M10 5v5l3.5 2',
+    ended:'M5 10h10',
+    arrow:'M3 10h14m-6-6 6 6-6 6'
+};
+function assistantInlineIcon(name){
+  if(!Object.hasOwn(assistantMenuArt,name))return '';
+  return `<svg class="assistant-inline-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="${assistantMenuArt[name]}"/></svg>`;
+}
+function mailaiMenuIcon(action,original){
+  if(action==='remove')action='delete';
+  if(action==='curated-update')action='update';
   const icon=original?.cloneNode(true)||document.createElementNS('http://www.w3.org/2000/svg','svg');
   icon.removeAttribute('id');icon.setAttribute('aria-hidden','true');
+  icon.dataset.menuIcon=original?'':Object.hasOwn(assistantMenuArt,action)?action:'arrow';
   if(!original){
     icon.setAttribute('viewBox','0 0 20 20');
     const path=document.createElementNS(icon.namespaceURI,'path');
-    path.setAttribute('d',paths[action]||'M3 10h14m-6-6 6 6-6 6');
+    path.setAttribute('d',assistantMenuArt[icon.dataset.menuIcon]);
     icon.append(path);
   }
   return icon;
@@ -206,7 +218,7 @@ function openTurnOptions(row,trigger) {
   const restart=row.querySelector('[data-search-loop-action="new"]');
   if(restart&&!restart.disabled)add(runCopy('startSearch'),()=>restart.click(),'new');
   for(const target of row.querySelectorAll('[data-turn-task],.branch-link,.digest-link')){
-    if(target.disabled)continue;
+    if(target.disabled || (target.matches('.branch-link') && !assistantConversationId))continue;
     if(target.matches('[data-turn-task]')&&row.querySelector('.assistant-action-card,[data-approval=pending],.tool-launch'))continue;
     add(target.matches('.branch-link')?runCopy('createBranch'):target.textContent.trim()||target.title,()=>target.click(),target.querySelector('svg'));
   }
@@ -240,7 +252,7 @@ function openTurnOptions(row,trigger) {
 function turnSourceIds(message) {
   // Regeneration can keep a previous answer and its evidence in the same message.
   const sources=message?.querySelector('.turn-sources:not(.turn-previous *)')?.dataset.listReferences;
-  const inline=Array.from(message?.querySelectorAll('[data-email-id]:not(.turn-previous *)')||[],n=>Number(n.dataset.emailId));
+  const inline=Array.from(message?.querySelectorAll('[data-email-id]:not(.turn-previous *,:disabled,[data-source-unavailable])')||[],n=>Number(n.dataset.emailId));
   return [...new Set([...(sources?JSON.parse(sources):[]),...inline].filter(n=>Number.isSafeInteger(n)&&n>0))];
 }
 
@@ -260,7 +272,10 @@ async function checkTurnSources(link,ids,accountId){
   link.dataset.listReferences=JSON.stringify(live);
   link.disabled=!live.length;
   if(!link.dataset.delivery)mailaiBindUI(link,'textContent',()=>referenceLabel(link));
-  for(const b of link.closest('.assistant-bubble').querySelectorAll('.assistant-source-link')){
+  const bubble=link.closest('.assistant-bubble');
+  if(!bubble || link.closest('.turn-previous'))return;
+  for(const b of bubble.querySelectorAll(':is(.assistant-source-link,.assistant-source-list [data-email-id]):not(.turn-previous *)')){
+    if(b.dataset.sourceAccount!==accountId)continue;
     const ref=states[b.dataset.emailId];
     if(!ref || ref.state==='available' && String(ref.id)===b.dataset.emailId)continue;
     if(ref.id)b.dataset.emailId=ref.id;
@@ -268,7 +283,12 @@ async function checkTurnSources(link,ids,accountId){
     if(ref.state!=='available'){
       b.title=mailaiText(MAILAI_UI_COPY['searchLoop.ref'+ref.state][0]).replace('{0}','1');
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+b.title);
-      b.textContent+=' '+b.title.replace(/^1 封|^1 /,'');
+      b.dataset.sourceUnavailable=ref.state;
+      const copy=b.querySelector('.source-copy');
+      if(copy){
+        const note=document.createElement('small');
+        note.textContent=b.title;copy.append(note);
+      }else b.textContent+=' '+b.title.replace(/^1 封|^1 /,'');
     }
   }
 }
@@ -278,16 +298,26 @@ function compactTurnSources(node, sources, account, scope='') {
   const bubble=node.querySelector('.assistant-bubble');
   const answer=bubble?.querySelector(':scope > .assistant-answer');
   if(!answer)return;
-  const fold=bubble.querySelector('details.assistant-sources:not(.turn-previous *)');
-  const ids=assistantSourceItems(sources || [...(fold?.querySelectorAll('[data-email-id]')||[])].map(n=>({id:n.dataset.emailId}))).map(s=>Number(s.id));
-  if(!ids.length)return;
-  const old=bubble.querySelector('.turn-sources:not(.turn-previous *)');
-  const link=old || document.createElement('button');
-  link.type='button';link.className='turn-sources';
-  link.dataset.sourceAccount=account || fold?.querySelector('[data-source-account]')?.dataset.sourceAccount || '';
-  if(!old)(fold||answer).after(link);
-  const key=JSON.stringify([link.dataset.sourceAccount,ids]);
+  let fold=bubble.querySelector('details.assistant-sources:not(.turn-previous *)');
+  const old=fold?.querySelector('[data-list-references]');
+  if(!sources && old?._key)return;
+  const listed=[...(fold?.querySelectorAll('[data-email-id]')||[])].map(n=>Number(n.dataset.emailId));
+  const ids=sources ? assistantSourceItems(sources).map(s=>Number(s.id)) : listed;
+  if(!ids.length){fold?.remove();return;}
+  const owner=account || old?.dataset.sourceAccount || '';
+  const key=JSON.stringify([owner,ids]);
+  const oldKey=old?._key || JSON.stringify([old?.dataset.sourceAccount,listed]);
+  // The live analysis stream can finish without a disclosure. History already has one.
+  if(!fold || (sources && oldKey!==key)){
+    fold?.remove();
+    answer.insertAdjacentHTML('afterend',assistantSourcesHtml(sources,owner));
+    fold=answer.nextElementSibling;
+  }
+  const link=fold.querySelector('[data-list-references]');
   if(link._key!==key){
+    link.classList.add('turn-sources');
+    link.removeAttribute('data-i18n');
+    link.dataset.sourceAccount=owner;
     link._key=key;
     link.dataset.listReferences=JSON.stringify(ids);
     link._history=[];
@@ -295,12 +325,26 @@ function compactTurnSources(node, sources, account, scope='') {
     mailaiBindUI(link,'textContent',()=>referenceLabel(link));
     link._checked=checkTurnSources(link,ids,link.dataset.sourceAccount).catch(()=>{link._key=null;});
   }
-  fold?.remove();
   const list=bubble.querySelector('.turn-flow .assistant-harness-list');
   if(scope && list && !list.querySelector('.turn-source-scope')){
     const note=document.createElement('li');
     note.className='turn-source-scope';note.textContent=scope;list.append(note);
   }
+}
+
+// A single localized label drives the icon, its tooltip and feedback.
+function labelTurnAction(button,key) {
+  button.dataset.i18nTitle=button.dataset.i18nAria=key;
+  button.querySelector('span').dataset.i18n=key;
+  applyI18n(button);
+}
+
+// A restored or standalone answer must not replay an unrelated last question.
+function turnQuestion(row) {
+  if(row._watchTurn?.question)return row._watchTurn.question;
+  let prev=row.previousElementSibling;
+  while(prev && !prev.classList.contains('user'))prev=prev.previousElementSibling;
+  return prev?.querySelector('.assistant-bubble')?.textContent?.trim() || '';
 }
 
 function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) {
@@ -352,22 +396,33 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     /查找|跟进|追踪|定期|每天|每周|监控|monitor|weekly|daily|search/i.test(question));
   const footer = document.createElement('div');
   footer.className = 'assistant-turn-footer';
-  footer.innerHTML = `
-    <button type="button" class="assistant-turn-btn" data-turn-copy data-i18n-title="harnessUx.copyFull" title="${esc(mailaiText('复制全文'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5"/></svg><span data-i18n="harnessUx.copyFull">${esc(mailaiText('复制全文'))}</span></button>
-    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save data-i18n-title="harnessUx.saveToOutcomesTitle" title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span data-i18n="${saveLabel}">${esc(mailaiT(saveLabel)||MAILAI_UI_COPY[saveLabel][0])}</span></button>` : ''}
-    ${trackable ? `<button type="button" class="assistant-turn-btn" data-turn-task title="${esc(mailaiText('将本次查证设为持续任务'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.5V10l2.4 1.6"/></svg><span>${esc(mailaiText('设为持续任务'))}</span></button>` : ''}
-    <button type="button" class="assistant-turn-btn" data-turn-retry data-i18n-title="harnessUx.regenerate" title="${esc(mailaiText('重新生成'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 5 13.5"/><path d="M4.5 3.8v3.7h3.7"/></svg><span data-i18n="harnessUx.regenerate">${esc(mailaiText('重新生成'))}</span></button>
-  `;
-  const more=document.createElement('button');
-  more.type='button';more.className='assistant-turn-btn turn-options';
-  more.title=runCopy('more');more.setAttribute('aria-label',more.title);
-  more.dataset.i18nTitle=more.dataset.i18nAria='runs.more';
+  const action=(name,label,art)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='assistant-turn-btn';
+    button.setAttribute('data-turn-'+name,'');
+    button.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true">'+art+'</svg><span aria-hidden="true"></span>';
+    labelTurnAction(button,label);
+    footer.append(button);
+    return button;
+  };
+  action('copy','harnessUx.copyFull','<rect x="7" y="7" width="10.5" height="10.5" rx="2.5"/><path d="M4.5 13A2.5 2.5 0 0 1 2.5 10.5V5A2.5 2.5 0 0 1 5 2.5h5.5A2.5 2.5 0 0 1 13 4.5"/><path class="turn-check" d="m3.5 10.5 4.2 4.2 8.8-9.4"/>');
+  if(canSave)action('save',saveLabel,'<path d="M6 2.5h8a2 2 0 0 1 2 2v13l-6-4-6 4v-13a2 2 0 0 1 2-2Z"/>');
+  if(trackable)action('task','harnessUx.turnTaskBtn','<circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.8 1.8"/>');
+  if(turnQuestion(node))action('retry','harnessUx.regenerate','<path d="M16.5 7a7 7 0 1 0 .3 5.3M16.5 2.8V7h-4.2"/>');
+  const more=action('more','runs.more','<g fill="currentColor" stroke="none"><circle cx="4" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="16" cy="10" r="1.4"/></g>');
+  more.classList.add('turn-options');
   more.setAttribute('aria-haspopup','dialog');more.setAttribute('aria-expanded','false');
-  more.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h.1M10 10h.1M16 10h.1" stroke-width="3"/></svg>';
   more.onclick=()=>openTurnOptions(node,more);
-  footer.append(more);
-  bubble.appendChild(footer);
+  // Keep the source disclosure next to the actions on plain answers. Drafts
+  // and structured results retain their own evidence next to the analysis.
+  const sources=bubble.lastElementChild;
+  if(sources?.matches('details.assistant-sources'))sources.before(footer);
+  else bubble.append(footer);
   window.mailaiReading?.decorate(node);
+  if(!assistantConversationId && !trackable && !bubble.querySelector('.assistant-followup-bar:not([hidden]),[data-search-loop-action="new"]:enabled')){
+    more.hidden=true;
+  }
 }
 (() => {
   const wrap = typeof document !== 'undefined' ? document.getElementById('assistant-messages') : null;
@@ -386,8 +441,8 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       const codeText = codeCopy.closest('.assistant-code-block')?.querySelector('code')?.textContent || '';
       try {
         await navigator.clipboard.writeText(codeText);
-        const prev = codeCopy.textContent;
-        codeCopy.textContent = mailaiText('已复制 ✓');
+        const prev = mailaiText('复制');
+        codeCopy.innerHTML = assistantInlineIcon('done') + esc(mailaiText('已复制'));
         setTimeout(() => { codeCopy.textContent = prev; }, 1600);
       } catch (_) { toast(mailaiText('复制失败'), 'error'); }
       return;
@@ -398,13 +453,12 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       const raw = msg?.dataset.rawAnswer || msg?.querySelector('.assistant-answer')?.innerText || '';
       try {
         await navigator.clipboard.writeText(raw.trim());
-        const span = turnCopy.querySelector('span');
         clearTimeout(turnCopy._copiedTimer);
         turnCopy.classList.add('is-done');
-        if (span) {span.dataset.i18n='harnessUx.copiedTick';applyI18n(span);}
+        labelTurnAction(turnCopy,'harnessUx.copiedTick');
         turnCopy._copiedTimer=setTimeout(() => {
           turnCopy.classList.remove('is-done');
-          if(span){span.dataset.i18n='harnessUx.copyFull';applyI18n(span);}
+          labelTurnAction(turnCopy,'harnessUx.copyFull');
         }, 1600);
       } catch (_) { toast(mailaiText('复制失败'), 'error'); }
       return;
@@ -435,12 +489,10 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
           turnSave.dataset.savedMid=msg.dataset.savedMid=saved.mid;
           turnSave.dataset.savedAccount=accountId;
           turnSave.disabled=false;
-          mailaiBindUI(turnSave,'title',()=>mailaiText('查看成果'));
         }
-        const span = turnSave.querySelector('span');
-        turnAction(turnSave,'applied',mailaiText('已存入成果 ✓'));
+        turnAction(turnSave,'applied',mailaiText('已存入成果'));
         turnSave.classList.add('is-done');
-        if (span) {span.dataset.i18n=saved.mid?'harnessUx.savedOutcomeView':'harnessUx.savedOutcomeTick';applyI18n(span);}
+        labelTurnAction(turnSave,saved.mid?'harnessUx.savedOutcomeView':'harnessUx.savedOutcomeTick');
         toast(mailaiText('已保存到成果中心'), 'success');
       } catch (err) {
         if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
@@ -453,19 +505,14 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const turnTask = event.target.closest('[data-turn-task]');
     if (turnTask) {
       const msg=turnTask.closest('.assistant-message.bot');
-      let prev = msg?.previousElementSibling;
-      while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
-      const question=msg._watchTurn?.question || prev?.querySelector('.assistant-bubble')?.textContent || '';
-      window.mailaiAgentHandoff.openTurn(msg,question.trim(),turnSourceIds(msg),window.mailaiAssistantSearch.forTurn(msg));
+      window.mailaiAgentHandoff.openTurn(msg,turnQuestion(msg).trim(),turnSourceIds(msg),window.mailaiAssistantSearch.forTurn(msg));
       return;
     }
     const turnRetry = event.target.closest('[data-turn-retry]');
     if (turnRetry) {
       if (assistantController) return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
       const response = turnRetry.closest('.assistant-message.bot');
-      let prev = response?.previousElementSibling;
-      while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
-      const q = prev?.querySelector('.assistant-bubble')?.textContent?.trim() || assistantLastQuestion;
+      const q = turnQuestion(response);
       if (q) askAssistant(q,null,[],[],false,{quote:response?._mailQuote});
     }
   });
@@ -489,7 +536,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const reason = target.dataset.sourceReason || '';
     const meta = [from, date].filter(Boolean).join(' · ');
     const el = ensurePop();
-    el.innerHTML = `<div class="cite-pop-subject">${esc(subject)}</div>${meta ? `<div class="cite-pop-meta">${esc(meta)}</div>` : ''}${reason ? `<div class="cite-pop-reason">${esc(reason)}</div>` : ''}<div class="cite-pop-hint">${esc(mailaiText('点击查看原邮件 ↗'))}</div>`;
+    el.innerHTML = `<div class="cite-pop-subject">${esc(subject)}</div>${meta ? `<div class="cite-pop-meta">${esc(meta)}</div>` : ''}${reason ? `<div class="cite-pop-reason">${esc(reason)}</div>` : ''}<div class="cite-pop-hint">${esc(mailaiText('点击查看原邮件'))}${assistantInlineIcon('link')}</div>`;
     el.classList.add('is-open');
     placeMailaiPopup(el,target,true);
   };
@@ -659,7 +706,9 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     askAssistant(card.dataset.readingDispatch, null, [], [], false, label ? {displayQuestion: label} : {});
   });
 
-  let hudAccount = '', hudSkills = null, hudTasks = null, hudFetching = false;
+  const hudAccountId = () => typeof activeMailAccount === 'function' ? (activeMailAccount()?.id || '') : '';
+  const pendingHudAccounts = new Set();
+  let hudAccount = '', hudSkills = null, hudTasks = null;
   const currentMailCount = () => {
     const raw = document.getElementById('nav-count-inbox')?.textContent || document.getElementById('nav-count-all')?.textContent || '';
     const n = Number.parseInt(raw.replace(/[^\d]/g, ''), 10);
@@ -681,10 +730,37 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     if (title.textContent !== greet) title.textContent = greet;
   };
   window.mailaiRenderGreeting = renderWelcomeGreeting;
+  // A greeting is local to this welcome screen. Keep the draft, reminder and
+  // mounted portrait alive while the user talks to the companion.
+  const greetings = ['asst.hiMail','asst.hiReply','asst.hiFiles','asst.hello'];
+  wrap.addEventListener('click', event => {
+    const trigger = event.target.closest('.assistant-welcome-portrait,[data-welcome-return]');
+    const welcome = trigger?.closest('.assistant-welcome:not(.assistant-conversation-guide)');
+    if (!welcome) return;
+    const portrait = welcome.querySelector('.assistant-welcome-portrait');
+    const reminder = welcome.querySelector('.organize-hint');
+    const bubble = welcome.querySelector('.assistant-welcome-greeting');
+    const message = bubble.querySelector('[role="status"]');
+    const returning = trigger !== portrait;
+    if (returning) portrait.focus({preventScroll:true});
+    welcome.toggleAttribute('data-show-greeting', !returning);
+    if (!returning) {
+      const options = welcome.closest('.local-assistant') ? ['asst.hiLocal','asst.hello'] : greetings;
+      const key = options[(options.indexOf(message.dataset.i18n) + 1) % options.length];
+      message.dataset.i18n = key;
+      message.textContent = mailaiT(key) || MAILAI_UI_COPY[key][0];
+      if (!portrait.querySelector('[data-motion-active="true"],[data-welcome-pending]')) {
+        window.mailaiCompanionMotion?.react('greet',portrait);
+      }
+    }
+    window.mailaiMotion?.play(returning && reminder ? reminder : bubble, 'welcome-speech',
+      [{opacity:.25,translate:'0 4px'},{opacity:1,translate:'0 0'}], 210);
+  });
   const renderHarnessHud = () => {
     const mailCount = currentMailCount();
-    const skillCount = typeof hudSkills === 'number' ? hudSkills : null;
-    const taskCount = typeof hudTasks === 'number' ? hudTasks : null;
+    const current = hudAccount === hudAccountId();
+    const skillCount = current ? hudSkills : null;
+    const taskCount = current ? hudTasks : null;
     renderWelcomeGreeting();
     const badge = document.getElementById('assistant-skill-count');
     if (badge) {
@@ -711,11 +787,12 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const hud = wrap.querySelector('.assistant-welcome:not(.assistant-conversation-guide) [data-context-hud]');
     if (hud) {
       const pills = [];
-      pills.push(`<span class="assistant-hud-pill is-static">${esc(mailCount > 0 ? mailaiText('当前邮箱 {0} 封').replace('{0}', mailCount) : mailaiText('当前邮箱'))}</span>`);
-      if (skillCount !== null) pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="skills">${esc(mailaiText('{0} 个技能').replace('{0}', skillCount))}</button>`);
-      if (taskCount !== null) pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="tasks">${esc(mailaiText('{0} 个持续任务').replace('{0}', taskCount))}</button>`);
+      if (mailCount > 0) pills.push(`<span class="assistant-hud-pill is-static">${esc(mailaiText('当前邮箱 {0} 封').replace('{0}', mailCount))}</span>`);
+      pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="skills">${esc(skillCount > 0 ? mailaiText('{0} 个技能').replace('{0}', skillCount) : mailaiText('技能'))}</button>`);
+      pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="tasks">${esc(taskCount > 0 ? mailaiText('{0} 个持续任务').replace('{0}', taskCount) : mailaiText('持续任务'))}</button>`);
       pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="memory">${esc(mailaiText('工作记忆'))}</button>`);
-      hud.innerHTML = pills.join('');
+      const html = pills.join('');
+      if (hud.innerHTML !== html) hud.innerHTML = html;
     }
   };
   wrap.addEventListener('click', event => {
@@ -724,20 +801,24 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const dest = pill.dataset.hudGo;
     if (dest === 'skills') window.showSecretarySkills?.();
     else if (dest === 'tasks') window.showSecretaryTasks?.();
-    else if (dest === 'memory') document.getElementById('assistant-work-context-pill')?.click() || window.openSystemView?.('xiaoyou');
+    else if (dest === 'memory') showSystemView('xiaoyou');
   });
   const refreshHarnessHud = async (force = false) => {
-    const acct = typeof activeMailAccount === 'function' ? (activeMailAccount()?.id || '') : '';
+    const acct = hudAccountId();
+    const changed = acct !== hudAccount;
+    if (changed) {
+      hudAccount = acct;
+      hudSkills = hudTasks = null;
+    }
     renderHarnessHud();
-    if (!acct || (acct === hudAccount && !force) || hudFetching) return;
-    hudAccount = acct;
-    hudFetching = true;
+    if (!acct || (!changed && !force) || pendingHudAccounts.has(acct)) return;
+    pendingHudAccounts.add(acct);
     try {
       const [skillsRes, tasksRes] = await Promise.allSettled([
         api('/api/assistant/skills', {accountId: acct}),
         api('/api/assistant/tasks', {accountId: acct}),
       ]);
-      if (acct !== (typeof activeMailAccount === 'function' ? (activeMailAccount()?.id || '') : '')) return;
+      if (acct !== hudAccount || acct !== hudAccountId()) return;
       if (skillsRes.status === 'fulfilled') {
         const list = skillsRes.value?.skills || skillsRes.value?.items || (Array.isArray(skillsRes.value) ? skillsRes.value : []);
         hudSkills = list.filter(s => s && s.enabled !== false).length;
@@ -748,7 +829,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       }
       renderHarnessHud();
     } catch (_) {}
-    finally { hudFetching = false; }
+    finally { pendingHudAccounts.delete(acct); }
   };
   window.mailaiRefreshHarnessHud = refreshHarnessHud;
   new MutationObserver(() => {
@@ -810,7 +891,7 @@ function turnPhase(bubble, state, title = '', detail = '', counts = null, action
     if (seconds >= .4) flow.querySelector('.assistant-harness-elapsed').textContent = seconds.toFixed(1) + 's';
     for (const el of flow.querySelectorAll('[data-status="running"]')) {
       el.dataset.status = 'ended';
-      el.querySelector('i').textContent = '–';
+      el.querySelector('i').innerHTML = assistantInlineIcon('ended');
       if (el.closest('.turn-tool-group')) groupHarnessStep(list,el,el.querySelector('b').textContent,currentI18nLanguage().startsWith('en'));
     }
   }
@@ -875,7 +956,7 @@ function updateHarnessPlan(node, items) {
   if (list) {
     list.innerHTML = items.map(it => {
       const status = it.status || 'pending';
-      const mark = status === 'done' ? '✓' : status === 'error' ? '!' : status === 'running' ? '·' : '';
+      const mark = assistantInlineIcon(status);
       const label = isEn && it.title_en ? it.title_en : (it.title || '');
       return `<li class="assistant-plan-item" data-status="${esc(status)}"><i class="assistant-plan-check" aria-hidden="true">${mark}</i><span>${esc(label)}</span></li>`;
     }).join('');
@@ -904,7 +985,7 @@ function groupHarnessStep(list, row, title, english) {
   const failed=count('error'), live=count('running'), ended=count('ended');
   group.dataset.phaseStatus = live?'running':failed?'error':ended?'ended':'done';
   const head = group.querySelector('summary');
-  head.querySelector('i').textContent = live?'·':failed?'!':ended?'–':'✓';
+  head.querySelector('i').innerHTML = assistantInlineIcon(group.dataset.phaseStatus);
   head.querySelector('b').textContent = title;
   head.querySelector('small').textContent = [
     failed===calls.length ? '' : mailaiTemplate`${calls.length} 次`,
@@ -943,7 +1024,7 @@ function updateHarnessToolStep(node, step) {
   row.dataset.status = status;
   const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
   const title = isEn && step.title_en ? step.title_en : (step.title || step.tool || '');
-  const mark = status === 'done' ? '✓' : status === 'error' ? '!' : '·';
+  const mark = assistantInlineIcon(status);
   const legacy = {Unavailable:mailaiText('未能核对，请重新检索相关记录。'),'Invalid arguments':mailaiText('参数有误，请重新指定范围。'),
     'Outside selected mail':mailaiText('超出所选邮件范围。'),'Excluded attachment':mailaiText('本次未选择该附件。'),
     'No text':mailaiText('未提取到文字，请尝试上传截图。'),'No matches':mailaiText('没有匹配结果。'),'Missing action':mailaiText('请指定操作。'),
@@ -952,7 +1033,7 @@ function updateHarnessToolStep(node, step) {
   const filename = step.filename ? '<span class="turn-filename">'+esc(step.filename)+'</span>' : '';
   const previewIndex = step.tool==='read_attachment' && Number.isInteger(step.attachment_index) && step.attachment_index>=0;
   const stepLink = step.email_id && (status === 'done' || step.filename)
-    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" ${previewIndex?'data-attachment-index="'+step.attachment_index+'"':''}>${esc(previewIndex?mailaiText('预览附件'):mailaiText('原信'))} ↗</button>`
+    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" ${previewIndex?'data-attachment-index="'+step.attachment_index+'"':''}>${esc(previewIndex?mailaiText('预览附件'):mailaiText('原信'))}${assistantInlineIcon('link')}</button>`
     : '';
   const stepLog = step.log
     ? `<details class="assistant-harness-log" ${status === 'running' ? 'open' : ''}><summary>${esc(mailaiText('运行日志'))}</summary><pre>${esc(step.log)}</pre></details>`
@@ -1319,17 +1400,17 @@ function startSearchInAssistant() {
     const labels={correspondent:t('correspondent'),sender:t('sender'),recipient:t('recipient'),subject:t('subject'),filename:t('filename'),after:t('after'),before:t('before'),state:t('state'),category:t('category'),mailbox:mailaiText('邮件范围')};
     const mailboxes={inbox:mailaiText('收件箱'),sent:mailaiText('已发送'),drafts:mailaiText('草稿'),trash:mailaiText('已删除'),spam:mailaiText('垃圾邮件'),quarantine:mailaiText('隔离区')};
     const states={unhandled:mailaiText('待处理'),reply:mailaiText('待回复'),waiting:mailaiText('等待反馈'),later:mailaiText('稍后处理'),done:mailaiText('已完成'),due:mailaiText('等待反馈已到期'),focus:mailaiText('重点邮件')};
-    const removeBtn=(field,text)=>`<button type="button" class="assistant-search-chip-remove" data-search-remove="${esc(field)}" data-search-remove-label="${esc(text)}" aria-label="${esc(t('removeCondition')+': '+text)}" title="${esc(t('removeCondition')+': '+text)}">×</button>`;
+    const removeBtn=(field,text)=>`<button type="button" class="assistant-search-chip-remove" data-search-remove="${esc(field)}" data-search-remove-label="${esc(text)}" aria-label="${esc(t('removeCondition')+': '+text)}" title="${esc(t('removeCondition')+': '+text)}">${assistantInlineIcon('dismiss')}</button>`;
     const chips=(run.conditions || []).filter(c=>c.field!=='mailbox'||c.value!=='all').map(c=>{
       const value=c.field==='state' ? states[c.value] || c.value : c.field==='mailbox'?mailboxes[c.value] || c.value:c.value;
       const text=c.field==='has_attachment'?t('withAttachments'):c.field==='unread'?t('unread'):`${labels[c.field] || c.field}: ${value}`;
-      if(editable&&c.field==='sender')return `<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_sender" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editSender'))}" title="${esc(t('editSender')+' · '+text)}"><span>${esc(text)}</span><span aria-hidden="true">✎</span></button>${removeBtn(c.field,text)}</span>`;
+      if(editable&&c.field==='sender')return `<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_sender" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editSender'))}" title="${esc(t('editSender')+' · '+text)}"><span>${esc(text)}</span>${assistantInlineIcon('draft')}</button>${removeBtn(c.field,text)}</span>`;
       if(editable)return `<span class="assistant-search-chip" title="${esc(text)}"><span>${esc(text)}</span>${removeBtn(c.field,text)}</span>`;
       return `<span title="${esc(text)}">${esc(text)}</span>`;
     });
     if(run.keywords?.length){
       const text=`${t('keywordsLabel')}: ${run.keywords.join(' · ')}`;
-      chips.push(editable?`<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_keywords" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editKeywords'))}" title="${esc(t('editKeywords')+' · '+text)}"><span>${esc(text)}</span><span aria-hidden="true">✎</span></button>${removeBtn('keywords',text)}</span>`:`<span title="${esc(text)}">${esc(text)}</span>`);
+      chips.push(editable?`<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_keywords" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editKeywords'))}" title="${esc(t('editKeywords')+' · '+text)}"><span>${esc(text)}</span>${assistantInlineIcon('draft')}</button>${removeBtn('keywords',text)}</span>`:`<span title="${esc(text)}">${esc(text)}</span>`);
     }
     return chips.join('');
   }
@@ -1408,11 +1489,9 @@ function startSearchInAssistant() {
       }
       return;
     }
-    node.querySelector('.assistant-sources')?.remove();
     node.querySelector('.assistant-search-result')?.remove();
-    if(run.clarification)return;
     // A harness projection is supporting evidence; explicit searches retain their refinement tools.
-    const analysis=node.querySelector('.assistant-harness-steps') && !run.handoff && !run.presentation &&
+    const analysis=!run.clarification && node.querySelector('.assistant-harness-steps') && !run.handoff && !run.presentation &&
       !run.found_id && run.status==='complete' && run.sources?.length &&
       (!/^(?:请|帮我|麻烦|能否|想要|我想|再|先){0,4}\s*(?:找|搜索|检索|查找|查一下|筛选|列出|显示|search|find|list)/i.test(run.question||'') ||
        /总结|分析|梳理|归纳|汇报|进展|跟进|汇总|对比|起草|summari[sz]e|analy[sz]e/i.test(run.question||''));
@@ -1420,7 +1499,8 @@ function startSearchInAssistant() {
       compactTurnSources(node,run.sources,run.account,[run.account_user,t('localScope')].filter(Boolean).join(' · '));
       return;
     }
-    node.querySelector('.turn-sources')?.remove();
+    node.querySelector('.assistant-sources:not(.turn-previous *)')?.remove();
+    if(run.clarification)return;
     if(run.handoff){
       if(run.account_summary){
         if(run.status==='complete')node.querySelector('.assistant-answer')?.remove();
@@ -1518,13 +1598,13 @@ function startSearchInAssistant() {
       const detailId=`search-source-${run.id}-${Number(source.id)}`;
       return `<div class="assistant-search-candidate" ${index>=3&&!expanded?'hidden':''}>
         <button type="button" class="assistant-search-source" data-search-source-details="${Number(source.id)}" aria-expanded="${details}" aria-controls="${esc(detailId)}" aria-label="${esc((details?t('hideDetails'):t('showDetails'))+': '+subject)}" title="${esc([subject,source.match_reason,source.from_name,source.from_addr].filter(Boolean).join('\n'))}" ${index>=3&&!expanded?'hidden':''}>
-          <span class="assistant-search-source-index">${index+1}</span><span><b>${esc(subject)}</b><small>${esc([source.from_name || source.from_addr,String(source.date || '').slice(0,10)].filter(Boolean).join(' · '))}</small>${source.match_reason?`<em class="assistant-search-match-tag">${esc(source.match_reason)}</em>`:''}</span><span class="assistant-search-source-chevron" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></span>
+          <span class="assistant-search-source-index">${index+1}</span><span><b>${esc(subject)}</b><small>${esc([source.from_name || source.from_addr,String(source.date || '').slice(0,10)].filter(Boolean).join(' · '))}</small>${source.match_reason?`<em class="assistant-search-match-tag">${esc(source.match_reason)}</em>`:''}</span><span class="assistant-search-source-chevron" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></span>
         </button>
         <div class="assistant-search-detail" id="${esc(detailId)}" ${details?'':'hidden'}>
           ${source.match_reason?`<p class="assistant-search-match-reason"><span>${esc(source.match_reason)}</span></p>`:''}
           <dl><dt>${esc(t('sender'))}</dt><dd>${esc(source.from_addr||source.from_name||'')}</dd>${source.date?`<dt>${esc(t('date'))}</dt><dd><time datetime="${esc(source.date)}">${esc(sourceTime(source.date))}</time></dd>`:''}</dl>
           ${source.preview?`<p class="assistant-search-excerpt"><strong>${esc(t('preview'))}</strong>${esc(source.preview)}</p>`:''}
-          <footer class="assistant-search-detail-actions"><button type="button" class="assistant-search-open-mail" data-search-loop-source="${Number(source.id)}" aria-label="${esc(t('openMail')+': '+subject)}" title="${esc(subject)}"><span data-search-open-label>${esc(t('openMail'))}</span><span class="assistant-search-source-open" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></span></button></footer>
+          <footer class="assistant-search-detail-actions"><button type="button" class="assistant-search-open-mail" data-search-loop-source="${Number(source.id)}" aria-label="${esc(t('openMail')+': '+subject)}" title="${esc(subject)}"><span data-search-open-label>${esc(t('openMail'))}</span><span class="assistant-search-source-open" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></span></button></footer>
         </div>
       </div>`;
     }).join('');
@@ -1919,7 +1999,7 @@ function bindHarnessApproval(card, artifact, accountId) {
       manage.type = 'button';
       manage.className = 'assistant-harness-secondary';
       manage.dataset.harnessManageRules = '1';
-      manage.textContent = mailaiText('管理分流规则 →');
+      manage.innerHTML = esc(mailaiText('管理分流规则')) + assistantInlineIcon('arrow');
       manage.onclick = () => window.openTriageCenter?.('rules');
       card.querySelector('footer')?.prepend(manage);
     }
@@ -2215,11 +2295,11 @@ document.getElementById('assistant-panel')?.addEventListener('click', async even
         body:JSON.stringify({title, headers:data.headers, rows:data.rows, ids}),
       });
       if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
-      turnAction(saveOutcomeBtn,'applied',mailaiText('已存入成果 ✓'));
+      turnAction(saveOutcomeBtn,'applied',mailaiText('已存入成果'));
       saveOutcomeBtn.dataset.saved = '1';
       if(saved.mid)saveOutcomeBtn.dataset.savedMid=saved.mid;
       saveOutcomeBtn.dataset.savedAccount=accountId;
-      saveOutcomeBtn.textContent = mailaiText('已存入成果 · 查看 →');
+      saveOutcomeBtn.innerHTML = esc(mailaiText('已存入成果 · 查看')) + assistantInlineIcon('arrow');
       toast(mailaiText('已保存到「成果」页，可随时检索、固定或对比'), 'success');
     } catch (err) {
       if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;

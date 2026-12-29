@@ -533,13 +533,15 @@ html[data-theme] body #compose-preview-modal>section>footer>button:is(:hover,:fo
       transition:background-color 150ms ease-out,color 150ms ease-out !important;
     }
     :root:not([data-ui-motion-paused]) button[data-dialog-close] > svg {
-      transition:transform 150ms ease-out !important;
+      transition:transform var(--icon-settle) var(--icon-ease) !important;
     }
-    :root:not([data-ui-motion-paused]) button[data-dialog-close]:hover:enabled > svg {
-      transform:rotate(12deg) scale(1.12) !important;
+    :root:not([data-ui-motion-paused]) button[data-dialog-close]:is(:hover,:focus-visible):enabled:not([aria-disabled="true"],[aria-busy="true"]) > svg {
+      transform:var(--icon-close) !important;
+      transition:transform var(--icon-enter) var(--icon-enter-ease) !important;
     }
-    :root:not([data-ui-motion-paused]) button[data-dialog-close]:active:enabled > svg {
-      transform:scale(.88) !important;
+    :root:not([data-ui-motion-paused]) button[data-dialog-close]:active:enabled:not([aria-disabled="true"],[aria-busy="true"],[data-paper-press]) > svg {
+      transform:var(--icon-pressed) !important;
+      transition:transform var(--icon-press) var(--icon-ease) !important;
     }
   }
 }

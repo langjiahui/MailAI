@@ -130,6 +130,22 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     });
     assert(desktopOverflow <= 1, `Unexpected horizontal overflow on desktop: ${desktopOverflow}`);
 
+    // At the smallest main window and largest UI scale, keep all views and the reminder state in sight.
+    await page.setViewportSize({ width: 900, height: 640 });
+    const scaleUI = scale => page.evaluate(value => {
+      document.body.style.zoom = value;
+      document.documentElement.style.setProperty('--fz', value);
+    }, scale);
+    await scaleUI(1.25);
+    assert(await page.locator('#todo-center .todo-view-tabs').evaluate(tabs => tabs.scrollWidth <= tabs.clientWidth + 1));
+    await page.click('#btn-task-notices');
+    await page.locator('#notice-records .notice-empty').waitFor();
+    assert(await page.locator('#notice-records').evaluate(records => records.scrollHeight <= records.clientHeight + 1));
+    await page.click('#task-notices [data-notice-close]');
+    await page.locator('#todo-list').waitFor();
+    await scaleUI(1);
+    await page.setViewportSize({ width: 1440, height: 960 });
+
     if (shotDir) {
       await page.screenshot({ path: `${shotDir}/todo-interactions-light.png` });
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });

@@ -205,3 +205,11 @@ html[data-theme] body #workspace-filters .switch i::after { background:var(--des
 html[data-theme="dark"] body #workspace-filters .switch i::after { background:var(--desk-ink)!important; }
 html[data-theme] body #workspace-filters .switch input:checked+i { background:var(--desk-accent)!important; box-shadow:none!important; }
 html[data-theme] body #workspace-filters .switch input:checked+i::after { background:var(--reward-on-accent,var(--desk-surface))!important; }
+
+/* In the wider single-pane list the six filters fit in paired rows. */
+#workspace-filters .filter-panel-content { container:mail-filters / inline-size; }
+@container mail-filters (min-width:650px) {
+ html[data-theme] body #workspace-filters .filter-form {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:20px;
+ }
+}

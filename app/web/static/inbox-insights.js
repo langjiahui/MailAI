@@ -371,7 +371,7 @@ window.mailaiInbox = (() => {
       '<div class="inbox-answer-body">' +
       '<p dir="auto" data-user-content></p><div class="inbox-draft" role="status" data-user-content></div><div class="inbox-choices"></div>' +
       '<small></small></div><button type="button" data-inline="close" data-i18n-aria="dlg.close" aria-label="' +
-      esc(mailaiT('dlg.close') || mailaiText('关闭')) + '">×</button>';
+      esc(mailaiT('dlg.close') || mailaiText('关闭')) + '">' + desktopIcon('close') + '</button>';
     const lead=block.querySelector('p'), result=block.querySelector('[role=status]'), actions=block.querySelector('.inbox-choices');
     const note=block.querySelector('small');
     let generated='', checks=[], editor;

@@ -10,7 +10,7 @@
   mailaiBindUI(quickBar, '@aria-label', () => mailaiText('快速新建待办'));
   quickBar.innerHTML = `
     <form id="todo-quick-form" class="todo-quick-form">
-      <svg class="todo-quick-plus" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>
+      <span class="todo-quick-plus">${desktopIcon('plus')}</span>
       <input id="todo-quick-title" type="text" maxlength="500" autocomplete="off"
         placeholder="快速记一条待办（无需关联邮件）…" data-i18n-placeholder="todo.quickPh"
         aria-label="快速新建待办标题" data-i18n-aria="todo.quickTitleAria">

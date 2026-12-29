@@ -42,18 +42,7 @@ html[data-theme] body #system-view>#system-tabs button.active {
 }
 html[data-theme] body #system-view>#system-tabs [data-system-tab="guide"] { margin-top:20px; }
 html[data-theme] body #system-view>#system-tabs button:focus-visible { outline:2px solid var(--desk-accent)!important; outline-offset:2px; }
-#system-tabs button::before {
-  content:""; width:20px; height:20px; flex:none; background:currentColor;
-  -webkit-mask:var(--settings-icon) center/contain no-repeat; mask:var(--settings-icon) center/contain no-repeat;
-}
-#system-tabs [data-system-tab="preferences"] { --settings-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M3 5h14M3 10h14M3 15h14'/%3E%3Cpath d='M7 3v4m6 1v4m-7 1v4' stroke-width='3'/%3E%3C/svg%3E"); }
-#system-tabs [data-system-tab="account"] { --settings-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='2.5' y='4' width='15' height='12' rx='2'/%3E%3Cpath d='m3 5 7 5 7-5'/%3E%3C/svg%3E"); }
-#system-tabs [data-system-tab="ai"] { --settings-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='m10 2 2.2 5.8L18 10l-5.8 2.2L10 18l-2.2-5.8L2 10l5.8-2.2L10 2Z'/%3E%3C/svg%3E"); }
-#system-tabs [data-system-tab="xiaoyou"]{--settings-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M3 3h14v11H8l-5 3V3Zm4 4h6M7 10h4'/%3E%3C/svg%3E")}
-#system-tabs [data-system-tab="remote"] { --settings-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Crect x='5' y='2' width='10' height='16' rx='2'/%3E%3Cpath d='M9 15h2M8 5h4'/%3E%3C/svg%3E"); }
-#system-tabs [data-system-tab="maintenance"] { --settings-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6'%3E%3Cellipse cx='10' cy='5' rx='7' ry='3'/%3E%3Cpath d='M3 5v5c0 4 14 4 14 0V5M3 10v5c0 4 14 4 14 0v-5'/%3E%3C/svg%3E"); }
-#system-tabs [data-system-tab="guide"] { --settings-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M10 4C7 2 4 2 2 3v13c3-1 5-1 8 1 3-2 5-2 8-1V3c-2-1-5-1-8 1Zm0 0v13'/%3E%3C/svg%3E"); }
-#system-tabs [data-system-tab="about"] { --settings-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='8'/%3E%3Cpath d='M10 9v5m0-8v.1'/%3E%3C/svg%3E"); }
+#system-tabs button > .desktop-icon { width:20px; height:20px; }
 html[data-theme] body #system-view>.system-panel {
   padding:0 calc(8px + var(--settings-scrollbar-size,0px)) 28px 0; container-name:settings-content; container-type:inline-size;
   scroll-padding-block:16px; scrollbar-gutter:stable;
@@ -219,7 +208,6 @@ html[data-theme] body #system-view .app-release-summary { background:var(--desk-
 html[data-theme] body #system-view .app-update-actions .action-primary { background:var(--desk-accent)!important; color:var(--reward-on-accent,#fff)!important; }
 html[data-theme] body #system-view .app-update-actions .action-secondary { background:var(--desk-muted-surface)!important; color:var(--desk-ink)!important; border:1px solid var(--desk-line)!important; }
 html[data-theme] body #system-view .app-update-actions .action-secondary:hover { background:var(--desk-hover)!important; }
-/* Keep the reading card across the page; balance sync/search against notifications. */
 @container settings-content (min-width:1380px) {
   #system-view .account-workspace { grid-template-columns:320px minmax(0,1fr); }
   #system-view [data-system-panel="remote"] .remote-settings-grid { grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); }
@@ -232,11 +220,13 @@ html[data-theme] body #system-view .app-update-actions .action-secondary:hover {
   #system-view .app-update-card { grid-template-columns:minmax(0,1fr); gap:22px; }
   #system-view .app-update-actions { max-width:none; }
 }
-@container settings-content (max-width:720px) {
+@container settings-content (max-width:559px) {
   #system-view .preference-grid { grid-template-columns:minmax(0,1fr); }
   #system-view .device-preferences { grid-column:auto; grid-template-columns:minmax(0,1fr); gap:18px; }
   #system-view .device-preference-group + .device-preference-group { padding-top:16px; border-top:1px solid var(--desk-line); }
   #system-view .device-preference-group + .device-preference-group::before { display:none; }
+}
+@container settings-content (max-width:720px) {
   #system-view .account-workspace { grid-template-columns:minmax(0,1fr); }
   #system-view .account-directory { position:static; }
   #system-view .saved-accounts { max-height:240px; overflow:auto; }
@@ -449,3 +439,208 @@ html[data-theme] body #system-view .about-overview .app-release-summary>:is(p,.a
   margin-top:12px; padding:18px; border-radius:10px; background:var(--desk-surface)!important;
 }
 html[data-theme] body #system-view .author-page>:is(.settings-page-intro,.about-overview,.about-data) { margin-left:auto; margin-right:auto; }
+
+/* Keep the display controls in view on notebooks. Use settings-content for the
+   actual width left after navigation and interface zoom. */
+@media (min-width:1101px) {
+  html[data-theme] body #system-view:not(.hidden) {
+    grid-template-columns:clamp(174px,12vw / var(--fz,1),208px) minmax(0,1800px);
+    column-gap:clamp(18px,1.35vw / var(--fz,1),28px);
+  }
+}
+@media (min-width:800px) and (max-height:940px) {
+  html[data-theme] body #system-view.system-view:not(.hidden) { row-gap:10px; padding-block:10px; }
+  html[data-theme] body #system-view.system-view>.system-header { padding-bottom:10px; }
+  #system-view .system-header>div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; }
+}
+@media (min-width:1101px) and (max-width:1350px) {
+  html[data-theme] body #system-view:not(.hidden) {
+    grid-template-columns:clamp(130px,calc(25vw / var(--fz,1) - 126px),174px) minmax(0,1fr);
+    column-gap:clamp(10px,calc(5vw / var(--fz,1) - 42px),18px);
+    padding-inline:clamp(10px,calc(10vw / var(--fz,1) - 93px),32px);
+  }
+  html[data-theme] body #system-view>#system-tabs button { padding-inline:10px; gap:8px; }
+}
+/* The settings grid gives these panels a definite height. Short-window rules
+   can therefore use the space left after navigation and UI zoom. */
+html[data-theme] body #system-view>.system-panel:is([data-system-panel="preferences"],[data-system-panel="ai"],
+    [data-system-panel="xiaoyou"],[data-system-panel="about"],[data-system-panel="remote"]) {
+  container-type:size; padding-bottom:6px;
+}
+html[data-theme] body #system-view>.system-panel[data-system-panel="account"] { padding-bottom:6px; }
+@container settings-content (min-width:760px) {
+  /* The About wordmark projects into the intro space. */
+  #system-view .system-panel:not(.author-page)>.settings-page-intro>div,
+  #system-view .system-panel .preference-card-head>div {
+    display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px;
+  }
+  #system-view .system-panel:not(.author-page)>.settings-page-intro p { margin:0; }
+  html[data-theme] body #system-view .system-panel:not(.author-page)>.settings-page-intro { margin-bottom:12px; }
+  html[data-theme] body #system-view .system-panel :is(.preference-card,.account-detail) { padding:16px; }
+  #system-view .system-panel .preference-card-head { padding-bottom:10px; margin-bottom:12px; }
+  #system-view .system-panel .preference-row { padding-block:9px; }
+  #system-view .system-panel .device-preferences { row-gap:12px; }
+  #system-view .system-panel .device-preferences>.preference-card-head { margin:0; }
+  #system-view .device-preference-group { gap:12px; }
+  #system-view .account-detail { min-height:0; }
+  #system-view .account-detail-top { padding-bottom:12px; }
+  #system-view .account-detail .account-selection-actions { padding-top:12px; }
+  #system-view .account-facts { margin-block:12px; }
+  #system-view .account-profile { padding:12px; }
+  #system-view .account-primary-actions { padding-block:12px; }
+  #system-view .account-danger-zone { margin-top:8px; padding-top:12px; }
+  #system-view .xiaoyou-settings-grid { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
+
+  /* Keep setup beside the examples. Long instructions still flow below them. */
+  #system-view [data-system-panel="remote"] .remote-settings-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding-bottom:0;
+  }
+  html[data-theme] body #system-view .remote-settings-grid :is(.connection-card,.remote-setup-guide) { padding:16px; }
+  #system-view .remote-settings-grid .connection-card-head { margin-bottom:10px; padding-bottom:10px; }
+  #system-view .remote-progress { padding:8px 0 12px; }
+  #system-view .remote-pairing { margin-bottom:10px; padding-bottom:10px; }
+  #system-view .remote-account-field>div,
+  #system-view .remote-command-examples { grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr)); }
+  #system-view .remote-next-step { margin-block:6px; }
+  #system-view .remote-enable-row { padding-block:8px; }
+  #system-view .remote-settings-grid .remote-inline-help { margin-top:10px; }
+  #system-view .remote-setup-guide>p { margin-bottom:12px; }
+  #system-view .remote-setup-guide .remote-copy-feedback:empty { display:none; }
+  #system-view .remote-command-examples button { padding:8px; }
+  #system-view .remote-command-examples button>span:first-child { min-width:0; overflow-wrap:anywhere; }
+}
+@container settings-content (min-width:760px) and (max-height:530px) {
+  html[data-theme] body #system-view .system-panel:is([data-system-panel="xiaoyou"],[data-system-panel="ai"])>.settings-page-intro { margin-bottom:5px; }
+  html[data-theme] body #system-view .xiaoyou-settings-grid .preference-card { padding:10px 12px; }
+  #system-view .xiaoyou-settings-grid { gap:12px; }
+  #system-view .xiaoyou-settings-grid .preference-card-head { margin-bottom:5px; padding-bottom:5px; }
+  #system-view .xiaoyou-settings-grid .preference-row { padding:4px 0; gap:10px; }
+  #system-view .xiaoyou-settings-grid .preference-row small { margin-top:2px; }
+  #system-view #xiaoyou-memory-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:10px; align-items:center; }
+  #system-view #xiaoyou-memory-controls > * { grid-column:1/-1; }
+  #system-view #xiaoyou-memory-controls [data-memory-account] { margin:3px 0; }
+  #system-view #xiaoyou-memory-controls .xiaoyou-memory-summary { grid-column:1; grid-row:4; padding:6px 0; border:0; }
+  #system-view #xiaoyou-memory-controls .xiaoyou-memory-summary p { margin:5px 0; }
+  #system-view #xiaoyou-memory-controls [data-memory-clear] { grid-column:2; grid-row:4; }
+  #system-view #xiaoyou-memory-controls [data-memory-control-status]:empty { margin:0; }
+  #system-view #xiaoyou-memory-controls + .preference-row { border-top:1px solid var(--desk-line); }
+}
+/* Measure the panel after navigation and UI zoom. The help checkbox reveals
+   the longer explanations in place, including on short windows. */
+#system-view .preferences-help { display:inline-flex; flex:none; align-items:center; gap:6px; min-height:30px; color:var(--settings-muted); font-size:12px; cursor:pointer; }
+#system-view .preferences-help input { margin:0; width:15px; height:15px; accent-color:var(--desk-accent); }
+html[data-theme] body #system-view .preferences-intro:has(.preferences-help input:not(:checked)) + .preference-grid .preference-help-text { display:none; }
+@container settings-content (min-width:560px) {
+  #system-view .preference-grid { gap:12px; }
+  #system-view .preference-grid .device-preferences { gap:10px 20px; }
+  #system-view .device-preference-group + .device-preference-group::before { inset-inline-start:-10px; }
+  #system-view .preference-col { gap:12px; }
+  #system-view .device-preferences :is(.theme-options,.density-options,.font-size-options,.language-options) { gap:6px; padding:0; }
+  html[data-theme] body #system-view .device-preference-group :is(.theme-options,.density-options,.font-size-options,.language-options) label { padding:7px 6px; }
+  #system-view .device-preferences :is(.theme-options,.density-options,.font-size-options,.language-options) input { top:7px; right:5px; }
+  html[data-theme] body #system-view .device-preferences :is(.theme-options,.density-options,.font-size-options) b { padding-right:0; }
+  html[data-theme] body #system-view .device-preferences .language-options b { margin:0; }
+  #system-view .device-preferences .preference-row:has(>button) { flex-wrap:wrap; }
+  #system-view .device-preferences .preference-row button { max-width:100%; padding:6px 10px; }
+  #system-view .device-preferences .theme-options { grid-template-columns:1fr 1fr 1.2fr; }
+  #system-view .preference-grid .device-preferences .density-preview { max-width:calc(100% - 18px); }
+}
+@container settings-content (min-width:800px) {
+  #system-view .preference-grid { grid-template-columns:minmax(0,2fr) minmax(0,1.07fr) minmax(0,1fr); }
+  #system-view .preference-grid .device-preferences { grid-column:auto; grid-template-rows:auto 1fr; }
+  html[data-theme] body #system-view .preference-grid .preference-card { padding:12px; }
+  html[data-theme] body #system-view .preference-grid .connection-icon { width:30px; height:30px; }
+  #system-view .preference-grid .preference-card-head { gap:8px; padding-bottom:8px; margin-bottom:8px; }
+  #system-view .preference-grid .device-preferences .preference-card-head { margin-bottom:0; }
+  #system-view .preference-grid .preference-row { gap:8px; padding:5px 0; }
+  #system-view .preference-grid #show-server-folders-note { margin:0 0 4px; padding-bottom:6px; }
+  #system-view .preference-grid .notification-account-context { gap:2px; margin-bottom:10px; padding:6px 8px; }
+  #system-view #notification-options legend { margin-bottom:2px; }
+  html[data-theme] body #system-view .preference-grid .notification-choice { padding:7px 8px; gap:8px; }
+  #system-view .preference-grid .preference-save-state { margin-top:8px; padding-top:6px; }
+  #system-view .device-preferences legend { margin-bottom:5px; }
+  #system-view .device-preferences .device-preference-group { gap:14px; }
+  #system-view .preference-grid .preference-row small { margin-top:2px; }
+  #system-view .preferences-intro:has(input:not(:checked)) + .preference-grid { align-items:stretch; }
+  #system-view .preference-grid .preference-col { align-content:stretch; }
+  #system-view .preference-grid .notification-preferences { display:flex; flex-direction:column; }
+  #system-view .notification-preferences #notification-options { flex:auto; }
+}
+@container settings-content (min-width:800px) and (min-height:670px) {
+  html[data-theme] body #system-view .preference-grid .preference-card { padding:16px; }
+  html[data-theme] body #system-view .preference-grid .notification-choice { padding:10px; }
+  #system-view .preference-grid .preference-row { padding-block:10px; }
+  #system-view .preference-grid .device-preferences { row-gap:16px; }
+  #system-view .device-preferences .device-preference-group { gap:18px; }
+}
+@container settings-content (max-height:550px) and (min-width:800px) {
+  html[data-theme] body #system-view .preferences-intro:has(input:not(:checked)) + .preference-grid :is(.preference-row small:not(#companion-theme-summary),.preference-context) { display:none; }
+  #system-view .device-preferences .device-preference-group { gap:8px; }
+  html[data-theme] body #system-view .preference-grid .preference-card { padding:9px; }
+  #system-view .preference-grid .preference-card-head { padding-bottom:5px; margin-bottom:6px; }
+  html[data-theme] body #system-view .preference-grid .notification-choice { padding:6px 8px; }
+  #system-view .preference-grid .device-preferences :is(.theme-preview,.density-preview) { height:26px; }
+  #system-view .device-preferences .preference-row:has(>button) { gap:3px; padding-bottom:0; }
+  html[data-theme] body #system-view .device-preferences :is(.theme-options,.density-options,.font-size-options) label { padding-block:4px; }
+  html[data-theme] body #system-view .system-panel .preferences-intro.settings-page-intro { margin-bottom:5px; }
+  #system-view .preference-grid .device-preferences { row-gap:6px; }
+  #system-view .preference-grid .device-preferences legend { margin-bottom:3px; }
+}
+@container settings-content (min-width:560px) and (max-width:1399px) {
+  #system-view:lang(en) .device-preferences .font-size-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html[data-theme] body #system-view:lang(en) .device-preferences .font-size-options label { padding:7px 4px; }
+  html[data-theme] body #system-view:lang(en) .device-preferences .font-size-options b { margin:0; padding-right:17px; }
+  #system-view:lang(en) .device-preferences .font-size-preview { display:none; }
+}
+@container settings-content (min-width:800px) and (max-width:980px) {
+  html[data-theme] body #system-view:lang(en) .preferences-intro:has(input:not(:checked)) + .preference-grid .preference-context { display:none; }
+}
+@container settings-content (min-width:921px) {
+  html[data-theme] body #system-view .author-page .about-overview { margin-bottom:16px; }
+  #system-view .about-data .author-section-heading {
+    display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; margin-bottom:8px; padding-inline:16px;
+  }
+  html[data-theme] body #system-view .about-data .author-trust-card { padding:16px; }
+  #system-view .about-data .author-trust-card p { margin-top:6px; }
+  html[data-theme] body #system-view .about-data .author-boundary { margin-top:12px; padding:12px 16px; }
+}
+
+/* The account form follows its panel width, including when the navigation moves above it. */
+@container settings-content (min-width:570px) {
+  #system-view #mail-add-panel[data-login-provider] {
+    grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:11px;
+  }
+  #system-view #mail-add-panel[data-login-provider] .mail-add-panel-head { margin:0; }
+  #system-view #mail-add-panel[data-login-provider] .mail-login-credential-guide { padding:8px 12px; gap:6px; }
+  #system-view #mail-add-panel[data-login-provider] input:not([type=checkbox]) { min-height:40px; margin-top:6px; padding-block:8px; }
+  #system-view #mail-add-panel[data-login-provider] .provider-hint { margin-top:-4px; }
+  #system-view #mail-add-panel[data-login-provider] .mail-advanced { padding-block:6px; }
+  #system-view #mail-add-panel[data-login-provider]>.connection-actions { padding-top:10px; justify-content:flex-start; }
+}
+/* When the account list stacks, focus the editor first. The saved accounts stay below it. */
+@container settings-content (max-width:720px) {
+  #system-view .account-workspace.editor-open .account-detail { grid-row:1; min-height:0; }
+}
+@container settings-content (min-width:570px) and (max-width:760px) {
+  html[data-theme] body #system-view .account-intro:has(+ .editor-open) { margin-bottom:8px; }
+  #system-view .account-intro:has(+ .editor-open)>div { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
+  #system-view .account-intro:has(+ .editor-open) p { margin:0; }
+  html[data-theme] body #system-view .account-workspace.editor-open .account-detail { padding:12px 14px; }
+  #system-view #mail-add-panel[data-login-provider] { row-gap:8px; }
+  #system-view #mail-add-panel[data-login-provider] .mail-add-panel-head>div { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
+  #system-view #mail-add-panel[data-login-provider] .mail-login-credential-guide { padding:6px 12px; gap:4px; }
+  #system-view #mail-add-panel[data-login-provider] .mail-advanced:not([open]) { grid-column:1; padding-block:8px; }
+  #system-view #mail-add-panel[data-login-provider] .mail-advanced:not([open]) ~ .connection-actions { grid-column:2; padding:0; border:0; justify-content:flex-start; }
+}
+/* Leave the lower-right corner clear for the default companion position. */
+@container settings-content (min-width:760px) and (max-width:1419px) {
+  #system-view .account-danger-zone { padding-inline-end:60px; }
+}
+@container settings-content (min-width:560px) and (max-width:799px) {
+  #system-view .device-preferences .preference-row:has(>.switch) { padding-inline-end:60px; }
+}
+@media (min-width:900px) and (max-width:1100px) {
+  html[data-theme] body #system-view>#system-tabs { gap:1px; }
+  html[data-theme] body #system-view>#system-tabs button { padding-inline:clamp(3px,calc(4vw / var(--fz,1) - 26px),12px); gap:4px; }
+  html[data-theme] body #system-view>#system-tabs [data-system-tab="guide"] { margin-inline-start:0; }
+}

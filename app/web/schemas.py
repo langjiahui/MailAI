@@ -90,6 +90,13 @@ class ComposeAssistRequest(BaseModel):
     has_signature: bool = False
 
 
+class ContactTagChanges(BaseModel):
+    create: list[str] = Field(default_factory=list, max_length=300)
+    rename: list[tuple[str, str]] = Field(default_factory=list, max_length=300)
+    add: list[str] = Field(default_factory=list, max_length=300)
+    remove: list[str] = Field(default_factory=list, max_length=300)
+
+
 class ContactRequest(BaseModel):
     email: str
     name: str = ""
@@ -100,6 +107,7 @@ class ContactRequest(BaseModel):
     profile: dict | None = None
     directory_revision: str | None = None
     comm_profile: dict | None = None
+    tag_changes: ContactTagChanges | None = None
 
 
 class ContactPendingRequest(ContactRequest):

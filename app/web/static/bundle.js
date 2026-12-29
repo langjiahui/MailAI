@@ -726,7 +726,7 @@ const I18N_MESSAGES = {
     'maint.backupTitle': 'Backup & migration',
     'maint.backupCopy': 'Local backups roll back this device; migration packages move to a new computer or OS.',
     'maint.backupBadge': 'Local & migration',
-    'maint.backupBtn': '＋ Local backup',
+    'maint.backupBtn': 'Local backup',
     'maint.exportBtn': 'Export to a new device',
     'maint.importBtn': 'Import from an old device',
     'maint.portableNote': 'The package contains mail content; set a password. Authorization codes and model keys are excluded.',
@@ -820,7 +820,7 @@ const I18N_MESSAGES = {
     'rules.allowValuePh': 'e.g. partner.example.com',
     'rules.allowNote': 'Note (optional)',
     'rules.allowNotePh': 'e.g. long-term supplier',
-    'rules.allowSubmit': '＋ Add to allowlist',
+    'rules.allowSubmit': 'Add to allowlist',
     'rules.scenarioEyebrow': 'Common settings',
     'rules.scenarioTitle': 'What should the system focus on?',
     'rules.scenarioCopy': 'No technical knowledge needed. Each category can be toggled and its sensitivity adjusted.',
@@ -884,8 +884,8 @@ const I18N_MESSAGES = {
     'contacts.closeAria': 'Close contacts',
     'contacts.searchPh': 'Search name, pinyin, email or company',
     'contacts.filterAll': 'All',
-    'contacts.filterFavorite': '★ Favorites',
-    'contacts.new': '＋ New contact',
+    'contacts.filterFavorite': 'Favorites',
+    'contacts.new': 'New contact',
     'contacts.pickerNone': 'None selected',
     'contacts.cancel': 'Cancel',
     'contacts.apply': 'Apply selection',
@@ -1162,7 +1162,7 @@ const I18N_MESSAGES = {
     'contact.pickHint': 'Pick from frequent and past contacts',
     'contact.currentAccount': 'Current mailbox',
     'contact.desc': 'Frequent contacts first; you can add names and companies',
-    'contact.descPick': 'Toggle contacts then apply; unfinished typed input is kept',
+    'contact.descPick': 'Updates live',
     'contact.exchanges': 'exchanges',
     'contact.compose': 'Write mail',
     'contact.edit': 'Edit',
@@ -1630,7 +1630,7 @@ const MAILAI_UI_COPY = {
   "inboxUx.begin": ["点开邮件后，选「问小邮」即可核对原句或设提醒。","Open a message and choose Ask Xiaoyou to check the source or set a reminder."],
   "inboxUx.discover": ["在邮件中选「问小邮」，可以就地核对原句和拟回复。","Choose Ask Xiaoyou in a message to check the source or draft a reply."],
   "inboxUx.gather": ["按往来归拢","Group replies"],
-  "inboxUx.gatherHelp": ["摘要列表只归拢已载入且有回复关系的邮件。","Group linked messages in the loaded summary list only."],
+  "inboxUx.gatherHelp": ["只归拢摘要列表中已载入的往来邮件。","Group linked messages in the loaded summary list only."],
   "inboxUx.total": ["{0} 封往来","{0} related messages"],
   "inboxUx.unread": ["{0} 封未读","{0} unread"],
   "inboxUx.instruction": ["简洁回复，不虚构事实，不代替用户做出承诺。","Write a concise reply without inventing facts or commitments."],
@@ -1858,6 +1858,14 @@ const MAILAI_UI_COPY = {
   "runs.scriptUnknown": ["已授权，尚未收到执行结果，请勿重复运行。", "Authorized. The result is still unknown. Do not run this again."],
   "runs.recovery": ["运行与恢复", "Activity & recovery"],
   "asst.backChat": ["返回对话", "Back to chat"],
+  "asst.sayHi": ["和小邮打个招呼", "Say hi to Xiaoyou"],
+  "asst.hello": ["今天想先处理什么？", "What would you like to work on first?"],
+  "asst.hiMail": ["我在呢！记得发件人或几个关键词吗？我可以帮你找邮件。", "I'm here! Tell me a sender or a few words and I'll help find the email."],
+  "asst.hiReply": ["想回哪封邮件？告诉我你的想法，我来帮你起草。", "Want to reply? Tell me what you have in mind and I'll help with a draft."],
+  "asst.hiFiles": ["附件太多看不过来？我可以把要点整理成表格。", "Too many attachments? I can put the key details into a table."],
+  "asst.hiLocal": ["我在呢！试着搜一下发件人、邮件主题或附件名。", "I'm here! Try searching by sender, subject or attachment name."],
+  "asst.backHint": ["回到提醒", "Back to reminder"],
+  "answer.sources": ["来源", "Sources"],
   "asst.examples": ["试试这样问", "See examples"],
   "asst.delegateHint": ["查邮件、拟回复，或交代一件需要持续跟进的事。", "Find mail, draft a reply, or ask me to follow up on a task."],
   "nav.switchingMailbox": ["正在切换邮箱，请稍后再试", "Switching mailboxes. Try again in a moment."],
@@ -2017,7 +2025,7 @@ const MAILAI_UI_COPY = {
   "harnessUx.narrowView": ["恢复窄栏", "Compact view"],
   "harnessUx.saveOutcome": ["存入成果", "Save to Outcomes"],
   "harnessUx.saving": ["正在保存…", "Saving…"],
-  "harnessUx.savedOutcomeView": ["已存入成果 · 查看 →", "Saved · View →"],
+  "harnessUx.savedOutcomeView": ["已存入成果 · 查看", "Saved · View"],
   "harnessUx.savedOutcomeToast": ["已保存到「成果」页，可随时检索、固定或对比", "Saved to Outcomes. You can search, pin, or compare it anytime."],
   "harnessUx.copyBody": ["复制正文", "Copy body"],
   "harnessUx.replyToPrefix": ["致 ", "To "],
@@ -2030,7 +2038,7 @@ const MAILAI_UI_COPY = {
   "harnessUx.copiedDraft": ["已复制草稿正文", "Draft body copied"],
   "harnessUx.selectAll": ["全选", "Select all"],
   "harnessUx.selectNone": ["全不选", "Deselect all"],
-  "harnessUx.manageRules": ["管理分流规则 →", "Manage triage rules →"],
+  "harnessUx.manageRules": ["管理分流规则", "Manage triage rules"],
   "harnessUx.viewOriginal": ["查看原邮件", "View original email"],
   "harnessUx.scopeSwitched": ["已切换参考范围并开启新对话", "Scope switched; started a new chat"],
   "harnessUx.backPrevChat": ["返回上一对话", "Return to previous chat"],
@@ -2185,7 +2193,7 @@ const MAILAI_UI_COPY = {
   "harnessUx.tabTasksFull": ["持续任务", "Ongoing tasks"],
   "harnessUx.historySearchPh": ["搜索历史对话标题…", "Search conversation titles…"],
   "harnessUx.historySearchAria": ["搜索历史对话", "Search conversation history"],
-  "harnessUx.digestOutcomes": ["小邮成果 →", "Xiaoyou Results →"],
+  "harnessUx.digestOutcomes": ["小邮成果", "Xiaoyou Results"],
   "harnessUx.digestOutcomesTitle": ["前往小邮成果中心查看定时与历史报告", "View scheduled and historical reports in Xiaoyou Results"],
   "harnessUx.qTableTitle": ["汇总本周附件成表", "Summarize Attachments"],
   "harnessUx.qTableHint": ["提取关键附件，支持导出 Excel", "Extract key files and export to Excel"],
@@ -2205,10 +2213,10 @@ const MAILAI_UI_COPY = {
   "harnessUx.copiedTick": ["已复制 ✓", "Copied ✓"],
   "harnessUx.copyFull": ["复制全文", "Copy full reply"],
   "harnessUx.saveToOutcomesTitle": ["保存到成果中心", "Save to Results"],
-  "harnessUx.savedOutcomeTick": ["已存入成果 ✓", "Saved ✓"],
+  "harnessUx.savedOutcomeTick": ["已存入成果", "Saved"],
   "harnessUx.savedOutcomeToast": ["已保存到成果中心", "Saved to Results"],
   "harnessUx.regenerate": ["重新生成", "Regenerate"],
-  "harnessUx.clickOpenMail": ["点击查看原邮件 ↗", "Click to open email ↗"],
+  "harnessUx.clickOpenMail": ["点击查看原邮件", "Click to open email"],
   "harnessUx.followRuleNamed": ["生成「{0}」分流规则", "Create \"{0}\" triage rule"],
   "harnessUx.followRule": ["生成自动分流规则", "Create triage rule"],
   "harnessUx.followArchive": ["生成批量归档确认卡", "Create batch archive card"],
@@ -3781,7 +3789,8 @@ const MAILAI_UI_COPY = {
   "pet.retryTitle": ["重新提交兑换？","Resubmit redemption?"],
   "pet.retryPayment": ["重新提交 · {0} 邮票","Resubmit · {0} stamps"],
   "pet.skipPayment": ["暂不重试","Skip retry"],
-  "pet.confirmEnable": ["确认兑换并启用 · {0} 邮票","Redeem and enable · {0} stamps"],
+  "pet.confirmEnable": ["兑换并启用","Redeem and enable"],
+  "pet.replaceEnabled": ["启用后将替换「{0}」，可随时切回。","This replaces {0}. You can switch back anytime."],
   "pet.checkingPayment": ["正在查询兑换记录…","Checking the receipt…"],
   "pet.checkFailed": ["暂时无法核对，原记录已保留，请稍后再查。","Could not check the receipt. Your request is saved. Check again later."],
   "pet.checkHistory": ["已收到响应，请在兑换记录中核对。","Review this transaction in your redemption history."],
@@ -4399,8 +4408,8 @@ const MAILAI_UI_COPY = {
   "mailView.title": ["邮件列表显示方式", "Mail list view"],
   "mailView.hint": ["选择日常阅读或按列快速浏览，设置会保存在这台设备。", "Choose everyday reading or a column-based overview. Saved on this device."],
   "mailView.showAvatars": ["显示邮件列表头像", "Show mail list avatars"],
-  "mailView.avatarsHint": ["在摘要列表中显示联系人头像，关闭后可留出更多文字空间。", "Show contact avatars in the summary list. Turn off to leave more room for text."],
-  "mailView.cards": ["摘要列表（现有）", "Summary list (current)"],
+  "mailView.avatarsHint": ["关闭后，摘要列表能显示更多文字。", "Turn off for more text in the summary list."],
+  "mailView.cards": ["摘要列表", "Summary list"],
   "mailView.cardsHint": ["保留现有布局，显示摘要与标签", "Current layout with summaries and tags"],
   "mailView.table": ["经典表格", "Classic table"],
   "mailView.tableHint": ["字段按列对齐，右侧阅读，可拖动调整列宽", "Aligned columns with adjustable widths and reading on the right"],
@@ -4854,6 +4863,7 @@ const MAILAI_UI_COPY = {
   "attachment.invalidReference": ["附件编号无效", "Invalid attachment reference"],
   "settings.categories": ["设置分类", "Settings categories"],
   "settings.syncTitle": ["收信与文件夹", "Sync and folders"],
+  "prefs.showHelp": ["显示详细说明", "Show detailed help"],
   "settings.syncHint": ["管理工作台的收信方式", "Manage how this workspace receives mail"],
   "settings.companionTitle": ["小邮与个性化", "Companion and personalization"],
   "settings.companionHint": ["主题、成长与陪伴方式", "Themes, growth and companion behavior"],
@@ -5230,8 +5240,8 @@ const MAILAI_UI_COPY = {
     "Accepts only your private commands from the specified organization"
   ],
   "ui.d0a9b597754d": [
-    "查看钉钉官方创建指南 ↗",
-    "Official DingTalk setup guide ↗"
+    "查看钉钉官方创建指南",
+    "Official DingTalk setup guide"
   ],
   "ui.3556cd4313f8": [
     "连接后，在手机里开始",
@@ -5470,8 +5480,8 @@ const MAILAI_UI_COPY = {
     "Pause automatic receiving for this account"
   ],
   "ui.d27a24e325e8": [
-    "只暂停后台定时检查；仍可手动同步，重新开启后自动收信恢复。",
-    "Pauses background checks only. Manual sync remains available; automatic receiving resumes when re-enabled."
+    "暂停期间仍可手动同步。",
+    "You can still sync manually."
   ],
   "ui.f4362de9e3b9": [
     "导入旧邮件",
@@ -7750,16 +7760,16 @@ const MAILAI_UI_COPY = {
     "Connection failed"
   ],
   "ui.53693e40c69d": [
-    "✓ 可信域名",
-    "✓ Trusted domain"
+    "可信域名",
+    "Trusted domain"
   ],
   "ui.81d30bc62935": [
-    "⚠ 链路异常",
-    "⚠ Suspicious redirect chain"
+    "链路异常",
+    "Suspicious redirect chain"
   ],
   "ui.624569f75f8d": [
-    "→ 最终落地",
-    "→ Final destination"
+    "最终落地",
+    "Final destination"
   ],
   "ui.e45cdaa06998": [
     "（解析 IP: {0}）",
@@ -19210,7 +19220,7 @@ const MAILAI_UI_COPY = {
   "mailTags.cbdfb8401c2e": ["匹配条件", "Conditions"],
   "mailTags.13c7fe62a93c": ["满足全部条件", "Match all conditions"],
   "mailTags.c81426ef298c": ["满足任意条件", "Match any condition"],
-  "mailTags.ec4e73603d7f": ["＋ 添加条件", "＋ Add condition"],
+  "mailTags.ec4e73603d7f": ["添加条件", "Add condition"],
   "mailTags.c51c6e6657db": ["自动添加标签（可多选）", "Add labels (select multiple)"],
   "mailTags.d23ee5171cce": ["启用规则", "Enable rule"],
   "mailTags.b5aa919e9a97": ["保存规则", "Save rule"],
@@ -19296,6 +19306,12 @@ const MAILAI_UI_COPY = {
   "followup.summaryAppend": ["{0} · {1}", "{0} · {1}"],
   "followup.chooseTimeFirst": ["暂未选择具体时间", "Please pick a date and time first"],
   "followup.manageInTodo": ["在待办中心管理", "Open in To-do Center"],
+  "contactEditor.changes": ["标签随联系人一起保存。", "Tag changes are saved with this contact."],
+  "contact.pickerSearch": ["搜索姓名、邮箱或标签", "Search name, email or tag"],
+  "contactEditor.rename": ["保存后，此邮箱中所有使用该标签的联系人都会显示新名称。", "Saving will rename this tag for all contacts in this mailbox."],
+  "contactEditor.back": ["返回编辑", "Back to editor"],
+  "contactEditor.renameAction": ["应用名称", "Apply name"],
+  "compose.closeToolsFirst": ["请先返回写信界面，再重新检查并发送。", "Return to your draft and run the send check again."],
   "persona.role.leader": ["汇报对象 / 领导", "Leader / Reporting Line"],
   "persona.role.customer": ["客户 / 重要外部", "Customer / External VIP"],
   "persona.role.colleague": ["内部同事 / 协作", "Colleague / Internal"],
@@ -20164,7 +20180,7 @@ const MAILAI_I18N_CHINESE = {
   "maint.backupBadge": "本机与迁移",
   "maint.backupRecords": "备份记录",
   "maint.backupRecordsHint": "每周自动增量，定期完整备份。另存时自动合成完整副本。",
-  "maint.backupBtn": "＋ 本机备份",
+  "maint.backupBtn": "本机备份",
   "maint.migrationTitle": "设备迁移",
   "maint.migrationHint": "大文件自动分卷，导入时请选中所有分卷。",
   "maint.rangeSince": "开始日期",
@@ -20198,7 +20214,7 @@ const MAILAI_I18N_CHINESE = {
   "rules.allowValuePh": "例如 partner.example.com",
   "rules.allowNote": "备注（可选）",
   "rules.allowNotePh": "例如：长期合作供应商",
-  "rules.allowSubmit": "＋ 加入白名单",
+  "rules.allowSubmit": "加入白名单",
   "rules.scenarioEyebrow": "常用设置",
   "rules.scenarioTitle": "你希望系统重点检查什么？",
   "rules.scenarioCopy": "不需要理解技术编码。每类都可以开启或关闭，并调整提醒敏感度。",
@@ -20300,8 +20316,8 @@ const MAILAI_I18N_CHINESE = {
   "contacts.closeAria": "关闭通讯录",
   "contacts.searchPh": "搜索姓名、拼音、邮箱或公司",
   "contacts.filterAll": "全部",
-  "contacts.filterFavorite": "★ 常用",
-  "contacts.new": "＋ 新建联系人",
+  "contacts.filterFavorite": "常用",
+  "contacts.new": "新建联系人",
   "contacts.pickerNone": "尚未选择",
   "contacts.cancel": "取消",
   "contacts.apply": "应用选择",
@@ -20471,7 +20487,7 @@ const MAILAI_I18N_CHINESE = {
   "sig.close": "关闭签名管理",
   "sig.eyebrow": "个性化发件",
   "sig.title": "签名管理",
-  "sig.new": "＋ 新建签名",
+  "sig.new": "新建签名",
   "sig.profile": "发件人资料",
   "sig.profileHint": "用于签名展示和 AI 生成",
   "sig.styleProfessional": "专业简洁",
@@ -20658,7 +20674,7 @@ const MAILAI_I18N_CHINESE = {
   "contact.pickHint": "从常用和历史往来中选择",
   "contact.eyebrow": "自动学习邮件往来",
   "contact.currentAccount": "当前邮箱",
-  "contact.descPick": "勾选或取消勾选后点击应用；未完成的手输内容会保留",
+  "contact.descPick": "勾选即填入",
   "contact.desc": "常用联系人优先显示，可补充姓名和公司",
   "asst.readingMail": "正在读取所选邮件…",
   "asst.readingMailDetail": "共 {count} 封，正在准备上下文",
@@ -21986,12 +22002,126 @@ function mailaiLabelHTML(label) {
 }
 
 ;
+/* ---- ui-icons.js ---- */
+/* Theme-aware 24-unit line art. Only names in this local catalogue may produce SVG. */
+const {desktopIcon, xiaoyouIcon} = (() => {
+  const ring = 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z';
+  const bin = 'M3.5 6h17M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M5.5 6l1 13a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2l1-13';
+  const paths = {
+    heart:'M20.6 5.9a5.3 5.3 0 0 0-7.5 0L12 7l-1.1-1.1a5.3 5.3 0 0 0-7.5 7.5L12 22l8.6-8.6a5.3 5.3 0 0 0 0-7.5Z',
+    check:'M4 12l5 5L20 6',
+    send:'M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3',
+    home:'M3 10.4a2 2 0 0 1 .75-1.56l7-5.6a2 2 0 0 1 2.5 0l7 5.6a2 2 0 0 1 .75 1.56V19a2 2 0 0 1-2 2h-4v-6a3 3 0 0 0-6 0v6H5a2 2 0 0 1-2-2Z',
+    dress:'M8.5 3.5a3.5 3.5 0 0 0 7 0l5.8 2.8.7 5.2-4 .8V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19v-6.7l-4-.8.7-5.2Z',
+    growth:'M12 21v-9C12 6 16 3 22 3c0 6-3.5 9-10 9M12 16C5.5 16 2 13 2 7c6 0 10 3 10 9ZM7 21h10',
+    gift:'M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M3 8h18v4H3zM12 8v13M12 8C4 8 4 3 7.5 3 10 3 12 8 12 8Zm0 0s2-5 4.5-5C20 3 20 8 12 8Z',
+    lock:'M7.5 10V7a4.5 4.5 0 0 1 9 0v3M6.5 10h11a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5v-6A2.5 2.5 0 0 1 6.5 10ZM12 14.5v2',
+    seal:'M12 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM8 16l-1.5 6 5.5-2.8 5.5 2.8-1.5-6M9 10l2 2 4-4',
+    smile: ring+'M8.5 10v.6m7-.6v.6M8.5 14a4.1 4.1 0 0 0 7 0',
+    spark: 'M10 5c.9 5.7 2.3 7.1 8 8-5.7.9-7.1 2.3-8 8-.9-5.7-2.3-7.1-8-8 5.7-.9 7.1-2.3 8-8ZM19 2v5m-2.5-2.5h5',
+    mail: 'M5 5h14a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 19 19H5a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 5 5ZM3 7l7.8 5.8a2 2 0 0 0 2.4 0L21 7',
+    book: 'M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14',
+    task: 'M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9.5 3h5a1.5 1.5 0 0 1 0 3h-5a1.5 1.5 0 0 1 0-3ZM8.5 13l2.5 2.5 4.5-5',
+    search: 'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM16 16l5 5',
+    eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+    upload: 'M12 16V3m-5 5 5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3',
+    copy: 'M8 10a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2ZM4 15a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 1',
+    trash: bin+'M10 10v7m4-7v7',
+    purge: bin+'M9.5 11l5 5m0-5-5 5',
+    close: 'M5.5 5.5l13 13m0-13-13 13',
+    plus: 'M12 4v16M4 12h16',
+    more: 'M5 12h.1M12 12h.1M19 12h.1',
+    back: 'M20 12H4m7-7-7 7 7 7',
+    forward: 'M4 12h16m-7-7 7 7-7 7',
+    previous: 'M15 5l-7 7 7 7',
+    next: 'M9 5l7 7-7 7',
+    up: 'M5 15l7-7 7 7',
+    complete: ring+'M8 12l2.8 2.8 5.2-5.6',
+    info: ring+'M12 11v5m0-9v.2',
+    pending: ring+'M12 7v5l3.5 2',
+    running: 'M21 12a9 9 0 1 1-9-9M16 4l.1.05M20 8l.05.1',
+    skipped: ring+'M8 12h8',
+    paused: ring+'M10 9v6m4-6v6',
+    failed: ring+'M9 9l6 6m0-6-6 6',
+    warning: 'M10.3 4.5a2 2 0 0 1 3.4 0l8 14a1.8 1.8 0 0 1-1.6 2.5H3.9a1.8 1.8 0 0 1-1.6-2.5ZM12 9v5m0 3v.15',
+    down: 'M5 9l7 7 7-7',
+    arrowUp: 'M12 20V4M5 11l7-7 7 7',
+    arrowDown: 'M12 4v16m-7-7 7 7 7-7',
+    sort: 'M8 20V4L4 8m12-4v16l4-4',
+    external: 'M5.5 18.5 18.5 5.5M6 5.5h12.5V18',
+    share: 'M21 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM8.6 10.5l6.8-4M8.6 13.5l6.8 4',
+    download: 'M12 3v13m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3',
+    refresh: 'M20.5 4v5h-5M3.5 20v-5h5M4 9a8.5 8.5 0 0 1 16.5 0M20 15a8.5 8.5 0 0 1-16.5 0',
+    history: 'M3 4v5h5M3.4 9a9 9 0 1 1 .3 6.8M12 7.5V12l3.5 2.5',
+    settings: 'M10.5 2h3l.9 2.6 2 .9 2.6-.7 2.1 3.6-1.8 2V13.6l1.8 2-2.1 3.6-2.6-.7-2 .9-.9 2.6h-3l-.9-2.6-2-.9-2.6.7-2.1-3.6 1.8-2v-3.2l-1.8-2L5 4.8l2.6.7 2-.9ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
+    account: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1c0-4 3.4-6 8-6s8 2 8 6v1',
+    contacts: 'M7 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 8h3m-3 8h3M15 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm-6.5 7c.7-3.6 7.3-3.6 8 0',
+    users: 'M13 8a3.8 3.8 0 1 1-7.6 0A3.8 3.8 0 1 1 13 8ZM2 20c0-3.8 3.1-5.7 7.2-5.7s7.3 1.9 7.3 5.7M16 4.5a3.7 3.7 0 0 1 0 7.1m2 3q4 1 4 5.4',
+    shield: 'M12 2.5 20 6v5c0 5-3.3 8.5-8 10.5C7.3 19.5 4 16 4 11V6ZM8.5 12l2.3 2.3 4.9-5.1',
+    edit: 'M4 15.5 16.2 3.3a2.5 2.5 0 0 1 3.5 3.5L7.5 19 3 20ZM14.5 5l3.5 3.5',
+    compose: 'M4 15.5 16.2 3.3a2.5 2.5 0 0 1 3.5 3.5L7.5 19 3 20ZM14.5 5l3.5 3.5M12 20h9',
+    calendar: 'M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM8 3v4m8-4v4M3 10h18M7 14h3m4 0h3M7 17.5h3',
+    file: 'M6 2.5h8l5 5v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2ZM13 3v5.5h5.5M8 13h7m-7 4h5',
+    folder: 'M2.5 6A2 2 0 0 1 4.5 4H9l2.5 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2ZM3 10h18',
+    star: 'm12 2.5 3 6 6.6 1-4.8 4.7 1.1 6.6-5.9-3.1-5.9 3.1 1.1-6.6-4.8-4.7 6.6-1Z',
+    bookmark: 'M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21Z',
+    bell: 'M5.5 9a6.5 6.5 0 1 1 13 0c0 5 2.2 5 2.2 7a1 1 0 0 1-1 1H4.3a1 1 0 0 1-1-1c0-2 2.2-2 2.2-7ZM9.5 20a3 3 0 0 0 5 0',
+    archive: 'M4 3.5h16a1 1 0 0 1 1 1v4H3v-4a1 1 0 0 1 1-1Zm.5 5v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-10M10 13h4',
+    tag: 'M3 5a2 2 0 0 1 2-2h7l8.5 8.5a2 2 0 0 1 0 2.8l-6.2 6.2a2 2 0 0 1-2.8 0L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
+    filter: 'M3 4h18v1.5l-7 8V19l-4 2v-7.5l-7-8Z',
+    sliders: 'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
+    link: 'M10 13.5a4.8 4.8 0 0 0 6.8 0l3.1-3.1A4.8 4.8 0 0 0 13.1 3.6L11.5 5.2M14 10.5a4.8 4.8 0 0 0-6.8 0l-3.1 3.1a4.8 4.8 0 0 0 6.8 6.8l1.6-1.6',
+    attach: 'm20.5 11-8.8 8.8a5.7 5.7 0 1 1-8-8l9-9a3.8 3.8 0 0 1 5.4 5.4l-8.9 8.9a1.9 1.9 0 0 1-2.7-2.7l8.1-8.1',
+    list: 'M3 6l2 2 4-5m3 3h9M3 13h4m5 0h9M3 20h4m5 0h9',
+    help: ring+'M9 9a3 3 0 1 1 4.8 2.4Q12 12.6 12 14m0 3v.2',
+    eyeOff: 'M3 3l18 18M9 5.5A10 10 0 0 1 12 5c6.5 0 10 7 10 7l-2 3M5.5 7.5A16 16 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 4.5-1M10 10a3 3 0 0 0 4 4',
+    reply: 'M9 5 3 11l6 6M3 11h9c6 0 9 3 9 8',
+    replyAll: 'M8 6l-5 5 5 5m6-10-5 5 5 5m-5-5h5a7 7 0 0 1 7 7',
+    forwardMail: 'm15 5 6 6-6 6m6-6h-9c-6 0-9 3-9 8',
+    undo: 'M4 4v6h6M4 10a9 9 0 1 1 1.5 8',
+    keyboard: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM6 9h.2m3.8 0h.2m3.6 0h.2m3.8 0h.2M6 12h.2m3.8 0h.2m3.6 0h.2m3.8 0h.2M8 15h8',
+    image: 'M6 3.5h12A3.5 3.5 0 0 1 21.5 7v10a3.5 3.5 0 0 1-3.5 3.5H6A3.5 3.5 0 0 1 2.5 17V7A3.5 3.5 0 0 1 6 3.5ZM3 17l5-5 4 4 4-5 5 5M10.5 8.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
+    chat: 'M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-6 4V7a3 3 0 0 1 3-3ZM7 9h10M7 13h6',
+    chart: 'M4 3v16a1 1 0 0 0 1 1h16M9 15v-4m5 4V5m5 10V8',
+    briefcase: 'M4 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 11q10 5 20 0M12 13v2',
+    inbox: 'M3 9l8-5.5a2 2 0 0 1 2 0L21 9v9.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 9l8 5.5a2 2 0 0 0 2 0L21 9',
+    rules: 'M3 6h18M3 12h10M3 18h7m4-1 2.5 2.5 5-6',
+    rss: 'M4 5a15 15 0 0 1 15 15M4 11a9 9 0 0 1 9 9M6 19a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
+    selectAll: 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM7.5 12l3 3 6-6',
+    activity: 'M2 12h5l3-9 4 18 3-9h5',
+    blocked: ring+'M5.7 5.7l12.6 12.6',
+    alert: 'M12 5v9m0 4v.4',
+    monitor: 'M5 3.5h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3ZM12 17.5V21m-5 0h10',
+    phone: 'M8 2.5h8a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 19V5A2.5 2.5 0 0 1 8 2.5ZM11 18h2',
+    importMail: 'M12 2v10m-4-4 4 4 4-4M6 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1M3 12h4l3 3h4l3-3h4',
+    server: 'M5 3h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 9a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2M7 7.5h.5m-.5 9h.5',
+    exchange: 'M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4',
+    summary: 'M3 5h18M3 12h18M3 19h11'
+  };
+  const render = (name, companion) => {
+    if (typeof name !== 'string' || !Object.hasOwn(paths, name)) return '';
+    const identity = companion ? 'class="xiaoyou-icon" data-xy-icon' : 'class="desktop-icon" data-icon';
+    return `<svg ${identity}="${name}" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${name === 'more' ? 3.4 : 1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+  };
+  // The bundle runs after the shell markup. Keep static controls and dynamic views in sync.
+  if (typeof document !== 'undefined') {
+    for (const svg of document.querySelectorAll('svg.desktop-icon[data-icon]:empty')) {
+      const name = svg.dataset.icon;
+      if (!Object.hasOwn(paths, name)) continue;
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.innerHTML = `<path d="${paths[name]}"/>`;
+    }
+  }
+  return {desktopIcon: name => render(name, false), xiaoyouIcon: name => render(name, true)};
+})();
+
+;
 /* ---- attachment-preview.js ---- */
 (() => {
   const dialog = document.createElement('dialog');
   dialog.className = 'file-preview';
   dialog.setAttribute('aria-labelledby', 'file-preview-title');
-  dialog.innerHTML = `<header><div><small><span data-i18n="ui.018f5d61f823">附件预览</span></small><h2 id="file-preview-title"></h2></div><nav class="file-preview-nav" hidden><button type="button" data-preview-prev aria-label="上一个附件" data-i18n-aria="preview.prevAttachment">‹</button><span data-preview-counter aria-live="polite"></span><button type="button" data-preview-next aria-label="下一个附件" data-i18n-aria="preview.nextAttachment">›</button></nav><a class="btn-ghost" data-preview-open download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6m0-6-9 9M8 4H4v12h12v-4"/></svg><span data-i18n="attachment.openDefault">用默认应用打开</span></a><a class="btn-ghost" data-preview-download download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 15h12"/></svg><span><span data-i18n="ui.aa1d4263667a">下载原文件</span></span></a><button type="button" data-preview-close aria-label="关闭预览" data-i18n-aria="ui.1eb05d311508" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p class="file-preview-note" role="status"></p><main aria-busy="false"></main>`;
+  dialog.innerHTML = `<header><div><small><span data-i18n="ui.018f5d61f823">附件预览</span></small><h2 id="file-preview-title"></h2></div><nav class="file-preview-nav" hidden><button type="button" data-preview-prev aria-label="上一个附件" data-i18n-aria="preview.prevAttachment">${desktopIcon('previous')}</button><span data-preview-counter aria-live="polite"></span><button type="button" data-preview-next aria-label="下一个附件" data-i18n-aria="preview.nextAttachment">${desktopIcon('next')}</button></nav><a class="btn-ghost" data-preview-open download>${desktopIcon('external')}<span data-i18n="attachment.openDefault">用默认应用打开</span></a><a class="btn-ghost" data-preview-download download>${desktopIcon('download')}<span><span data-i18n="ui.aa1d4263667a">下载原文件</span></span></a><button type="button" data-preview-close aria-label="关闭预览" data-i18n-aria="ui.1eb05d311508" data-dialog-close>${desktopIcon('close')}</button></header><p class="file-preview-note" role="status"></p><main aria-busy="false"></main>`;
   document.body.append(dialog);
   const content = dialog.querySelector('main');
   const note = dialog.querySelector('.file-preview-note');
@@ -22060,8 +22190,8 @@ function mailaiLabelHTML(label) {
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   document.addEventListener('keydown', event => {
-    if (!dialog.open) return;
-    if (event.key === 'Escape' && dialog.contains(event.target)) {
+    if (!dialog.open || dialog.hasAttribute('data-edit-step')) return;
+    if (event.key === 'Escape' && (dialog.contains(event.target) || dialog.hasAttribute('data-edit-panel'))) {
       event.preventDefault(); event.stopImmediatePropagation(); close();
       return;
     }
@@ -22218,7 +22348,11 @@ function mailaiLabelHTML(label) {
     open.href = url.href; open.download = name;
     mailaiBindUI(note, "textContent", () => (mailaiText('正在加载预览…')));
     content.setAttribute('aria-busy', 'true');
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      const host = source.closest?.('dialog:modal, .compose-card, .attachment-center-card');
+      if (host) mailaiShowEditorPanel(dialog, host);
+      else dialog.showModal();
+    }
     controller = new AbortController();
     const requestController = controller;
     const timer = setTimeout(() => requestController.abort(), 25000);
@@ -22310,6 +22444,65 @@ function mailaiWaitForDialogClose(dialog) {
   return new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
 }
 
+// A secondary step belongs to the existing editor. show() retains native
+// close events without adding a second modal, backdrop or top-layer focus trap.
+function mailaiShowEditorPanel(panel, host) {
+  if (!host) {
+    panel.showModal();
+    return;
+  }
+  const previous = document.activeElement;
+  const original = panel.parentElement;
+  const owner = host.closest('.compose-subdialog, .compose-modal, .attachment-center');
+  const paused = [...host.children].filter(node => node !== panel && !node.inert);
+  const top = host.scrollTop;
+  const events = new AbortController();
+  const {signal} = events;
+  const cleanup = () => {
+    if (signal.aborted || panel.open) return;
+    events.abort();
+    watch.disconnect();
+    paused.forEach(node => node.inert = false);
+    host.removeAttribute('data-edit-step');
+    panel.removeAttribute('data-edit-panel');
+    if (original && original !== host) original.append(panel);
+    host.scrollTop = top;
+    if (previous?.isConnected) previous.focus({preventScroll:true});
+  };
+  const dismiss = () => {
+    if (panel.open) panel.close();
+    cleanup();
+  };
+  const watch = new MutationObserver(() => {
+    if (!host.contains(panel) || host.classList.contains('hidden') || owner?.classList.contains('hidden')) dismiss();
+  });
+  host.scrollTop = 0;
+  host.setAttribute('data-edit-step', '');
+  paused.forEach(node => node.inert = true);
+  panel.setAttribute('data-edit-panel', '');
+  host.append(panel);
+  panel.addEventListener('close', cleanup, {capture:true, signal});
+  host.addEventListener('close', dismiss, {signal});
+  host.addEventListener('cancel', event => {
+    if (event.target !== host) return;
+    event.preventDefault();
+    if (panel.dispatchEvent(new Event('cancel', {cancelable:true}))) dismiss();
+  }, {signal});
+  watch.observe(host, {childList:true, attributes:true, attributeFilter:['class']});
+  if (owner) {
+    watch.observe(owner, {attributes:true, attributeFilter:['class']});
+    // A click on the outer backdrop may cancel this step only.
+    owner.addEventListener('click', event => {
+      if (host.contains(event.target) || panel.hasAttribute('data-edit-step')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (panel.dispatchEvent(new Event('cancel', {cancelable:true}))) dismiss();
+    }, {capture:true, signal});
+  }
+  panel.show();
+  return dismiss;
+}
+
 document.addEventListener('cancel', event => {
   const dialog = event.target;
   if (dialog.localName !== 'dialog' || !dialog.open) return;
@@ -22333,7 +22526,7 @@ document.addEventListener('submit', event => {
 
 (() => {
   let activeDialog = null;
-  window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, securityTarget, value, label = title, maxLength = 200}) => {
+  window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, securityTarget, value, label = title, maxLength = 200, host}) => {
     // A repeated click must not open another confirmation for the same action.
     if (activeDialog?.open) return Promise.resolve(value === undefined ? false : null);
     const previous = document.activeElement;
@@ -22358,7 +22551,11 @@ document.addEventListener('submit', event => {
     input.value = value ?? ''; input.maxLength = maxLength;
     const confirm = dialog.querySelector('[data-confirm]');
     confirm.textContent = confirmText; confirm.classList.toggle('danger', danger);
-    document.body.append(dialog); activeDialog = dialog; dialog.showModal();
+    activeDialog = dialog;
+    const editor = host || document.querySelector('dialog[data-edit-panel][open]') || document.querySelector('dialog:modal') ||
+      previous?.closest('.contact-center-card, .todo-center-card, .compose-card');
+    if (!editor) document.body.append(dialog);
+    mailaiShowEditorPanel(dialog, editor);
     (value === undefined ? dialog.querySelector('[data-cancel]') : input).focus();
     if (value !== undefined) input.select();
     return new Promise(resolve => {
@@ -22377,6 +22574,14 @@ document.addEventListener('submit', event => {
     if (!activeDialog || e.isComposing || e.keyCode === 229) return;
     // Keep editor/global shortcuts from acting behind a confirmation.
     if (e.key === 'Escape') { e.preventDefault(); mailaiDismissDialog(activeDialog); }
+    if (e.key === 'Tab' && activeDialog.hasAttribute('data-edit-panel')) {
+      const fields = [...activeDialog.querySelectorAll('button, input')].filter(el => el.getClientRects().length);
+      const edge = e.shiftKey ? fields[0] : fields.at(-1);
+      if (edge && edge === document.activeElement) {
+        e.preventDefault();
+        (e.shiftKey ? fields.at(-1) : fields[0]).focus();
+      }
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') e.preventDefault();
     e.stopImmediatePropagation();
   }, true);
@@ -22448,7 +22653,7 @@ document.addEventListener('submit', event => {
   function getBanner() {
     if (banner) return banner;
     banner = document.createElement('aside'); banner.id = 'connection-recovery'; banner.hidden = true;
-    banner.innerHTML = "<span role=\"status\"></span><button type=\"button\"><span data-i18n=\"ui.9fada042cf88\">检查连接</span></button><button type=\"button\" aria-label=\"关闭连接提示\" data-i18n-aria=\"ui.7b4c6f739fc7\">×</button>";
+    banner.innerHTML = "<span role=\"status\"></span><button type=\"button\"><span data-i18n=\"ui.9fada042cf88\">检查连接</span></button><button type=\"button\" aria-label=\"关闭连接提示\" data-i18n-aria=\"ui.7b4c6f739fc7\">" + desktopIcon('close') + "</button>";
     banner.querySelector('button').onclick = () => recoveryAction ? recoveryAction() : check();
     banner.lastElementChild.onclick = () => { dismissedIssue = currentIssue; banner.hidden = true; };
     document.body.append(banner); return banner;
@@ -22802,6 +23007,7 @@ const mailaiReplyGuard = (() => {
     to.value = resolved.to_addr;
     cc.value = resolved.cc_addr;
     if (cc.value) extra.open = true;
+    syncContactPicker();
     for (const field of [to, cc]) {
       // A field can have rendered provisional chips simply by losing focus.
       if (field.closest('.compose-recipient-field').querySelector('.productivity-recipient-list button')) {
@@ -22965,7 +23171,6 @@ let contactCenterAccountId = '';
 let contactCenterSession = null;
 let contactPickerContacts = new Map();
 let contactEditorSession = null;
-let selectedContactEmails = new Set();
 let selectedMailIds = new Set();
 let mailSelectionExplicit = false;
 let renderedEmailIds = [];
@@ -23125,7 +23330,7 @@ function renderContactSuggestions(items) {
   if (!items.length || !contactInput) return hideContactSuggestions();
   popup.innerHTML = items.map((item, index) => `<button type="button" role="option" class="contact-option ${index === 0 ? 'active' : ''}" data-index="${index}">
     <span class="contact-avatar">${esc((item.name || item.email).charAt(0).toUpperCase())}</span>
-    <span><b>${item.favorite ? '<i class="contact-favorite-mark">★</i>' : ''}${esc(item.name || item.email)}</b>${item.name ? `<small>${esc(item.email)}</small>` : ''}</span>
+    <span><b>${item.favorite ? `<i class="contact-favorite-mark">${desktopIcon('star')}</i>` : ''}${esc(item.name || item.email)}</b>${item.name ? `<small>${esc(item.email)}</small>` : ''}</span>
     <em>${item.count ? mailaiTemplate`往来 ${item.count} 次` : mailaiText('个人联系人')}</em></button>`).join('');
   positionContactSuggestions(contactInput);
   popup.classList.remove('hidden');
@@ -23185,7 +23390,10 @@ function appendRecipients(input, contacts) {
     additions.push(contactRecipientValue(contact));
     seen.add(email);
   }
-  input.value = [existingText, ...additions].filter(Boolean).join(', ');
+  if (!additions.length) return;
+  // An unfinished quote or angle bracket would swallow an appended address.
+  const unfinished = lastRecipientSeparatorIndex(existingText + ',') !== existingText.length;
+  input.value = (unfinished ? [...additions, existingText] : [existingText, ...additions]).filter(Boolean).join(', ');
   input.dispatchEvent(new Event('input', {bubbles:true}));
 }
 
@@ -23199,42 +23407,27 @@ function renderContactCenter() {
   const selectedGroup = document.getElementById('contact-group-filter')?.value || '';
   const visibleContacts = selectedGroup ? contactCenterItems.filter(item => selectedGroup === '__ungrouped__' ? !item.group_name : item.group_name === selectedGroup) : contactCenterItems;
   if (!visibleContacts.length && selectedGroup && selectedGroup !== '__ungrouped__') {
-    list.innerHTML = `<div class="contact-empty"><span>◎</span><b>${mailaiT('contact.groupEmpty') || '当前分组暂无匹配人员'}</b><small>${mailaiT('contact.groupEmptyHint') || '点击“添加人员”，从已有联系人中选择加入'}</small><button type="button" data-open-group-members>＋ ${mailaiT('contact.addMembers') || '添加人员'}</button></div>`;
+    list.innerHTML = `<div class="contact-empty"><span>${desktopIcon('users')}</span><b>${mailaiT('contact.groupEmpty') || '当前分组暂无匹配人员'}</b><small>${mailaiT('contact.groupEmptyHint') || '点击“添加人员”，从已有联系人中选择加入'}</small><button type="button" data-open-group-members>＋ ${mailaiT('contact.addMembers') || '添加人员'}</button></div>`;
   } else if (!visibleContacts.length) {
-    list.innerHTML = `<div class="contact-empty"><span>◎</span><b>${contactCenterFilter === 'favorite' ? (mailaiT('contact.noFavorites') || '还没有常用联系人') : (mailaiT('contact.notFound') || '没有找到联系人')}</b><small>${contactCenterFilter === 'favorite' ? (mailaiT('contact.noFavoritesHint') || '点击联系人右侧的星标，即可固定到常用') : (mailaiT('contact.notFoundHint') || '可以新建联系人，邮件往来后也会自动出现在这里')}</small></div>`;
+    list.innerHTML = `<div class="contact-empty"><span>${desktopIcon(contactCenterFilter === 'favorite' ? 'star' : 'contacts')}</span><b>${contactCenterFilter === 'favorite' ? (mailaiT('contact.noFavorites') || '还没有常用联系人') : (mailaiT('contact.notFound') || '没有找到联系人')}</b><small>${contactCenterFilter === 'favorite' ? (mailaiT('contact.noFavoritesHint') || '点击联系人右侧的星标，即可固定到常用') : (mailaiT('contact.notFoundHint') || '可以新建联系人，邮件往来后也会自动出现在这里')}</small></div>`;
   } else {
     list.innerHTML = visibleContacts.map(item => {
-      const checked = selectedContactEmails.has(item.email);
-      return `<article class="contact-center-item ${checked ? 'selected' : ''}" data-contact-email="${esc(item.email)}">
-        ${picker ? `<button type="button" class="contact-pick-check" data-contact-pick="${esc(item.email)}" aria-label="${checked ? mailaiText('取消选择') : mailaiText('选择')} ${esc(item.email)}"><span>${checked ? '✓' : ''}</span></button>` : ''}
+      return `<article class="contact-center-item" data-contact-email="${esc(item.email)}">
+        ${picker ? `<button type="button" class="contact-pick-check" data-contact-pick="${esc(item.email)}" aria-label="${esc(contactRecipientValue(item))}"><span>${desktopIcon('check')}</span></button>` : ''}
         <span class="contact-center-avatar">${esc(contactInitial(item))}</span>
         <div class="contact-center-main"><b>${esc(item.name || item.email)}</b><small>${item.name ? `${esc(item.email)}${item.company ? ` · ${esc(item.company)}` : ''}` : (item.company ? esc(item.company) : mailaiText('从邮件往来自动识别'))}</small>${window.mailaiDirectoryContactLabel?.(item) || ''}</div>
         ${picker ? `<div class="contact-frequency"><b>${item.correspondence_count ?? item.count ?? 0}</b><small>${mailaiT('contact.exchanges') || '往来次数'}</small></div>` : `<button type="button" class="contact-frequency contact-correspondence-trigger" data-contact-correspondence="${esc(item.email)}" aria-label="查看与${esc(item.name || item.email)}的往来邮件" data-i18n-aria="ui.005faf59bfff"><b>${item.correspondence_count ?? item.count ?? 0}</b><small>${mailaiT('contact.exchanges') || '往来次数'}</small></button>`}
-        <button type="button" class="contact-star ${item.favorite ? 'active' : ''}" data-contact-favorite="${esc(item.email)}" data-favorite="${item.favorite ? '1' : '0'}" aria-pressed="${Boolean(item.favorite)}" aria-label="${item.favorite ? mailaiText('取消常用') : mailaiText('设为常用')}">★</button>
+        <button type="button" class="contact-star ${item.favorite ? 'active' : ''}" data-contact-favorite="${esc(item.email)}" data-favorite="${item.favorite ? '1' : '0'}" aria-pressed="${Boolean(item.favorite)}" aria-label="${item.favorite ? mailaiText('取消常用') : mailaiText('设为常用')}">${desktopIcon('star')}</button>
         <div class="contact-row-actions">${picker ? '' : `<button type="button" data-contact-compose="${esc(item.email)}">${mailaiT('contact.compose') || '写邮件'}</button><button type="button" data-contact-edit="${esc(item.email)}">${mailaiT('contact.edit') || '编辑'}</button>${selectedGroup && selectedGroup !== '__ungrouped__' ? `<button type="button" data-group-remove-member="${esc(item.email)}">${mailaiT('contact.removeFromGroup') || '移出分组'}</button>` : ''}<button type="button" class="danger" data-contact-delete="${esc(item.email)}">${mailaiT('contact.remove') || '移除'}</button>`}</div>
       </article>`;
     }).join('');
   }
   if (contactCenterHasMore) list.insertAdjacentHTML('beforeend',"<button type=\"button\" class=\"directory-load-more\" data-directory-more><span data-i18n=\"ui.a686781a05b6\">加载更多联系人</span></button>");
-  const footer = document.getElementById('contact-picker-footer');
-  footer.classList.toggle('hidden', !picker);
-  mailaiBindUI(document.getElementById('contact-picker-count'), "textContent", () => (selectedContactEmails.size ? mailaiTemplate`已选择 ${selectedContactEmails.size} 位联系人` : mailaiText('尚未选择')));
-  document.getElementById('btn-apply-contacts').disabled = false;
+  if (picker) syncContactPicker();
   window.mailaiContactFiltersRendered?.();
 }
 
 function contactAccountId() { return contactCenterAccountId || activeMailAccount()?.id || ''; }
-
-function applyContactSelection(input, selected, contacts) {
-  // Preserve typed display names and incomplete input; remove only explicitly
-  // deselected addresses, even when their row is hidden by a search/filter.
-  const kept = splitRecipientTokens(input.value).filter(token => {
-    const email = recipientEmails(token)[0];
-    return !email || selected.has(email);
-  });
-  input.value = kept.join(', ');
-  appendRecipients(input, [...selected].map(email => contacts.get(email) || email));
-}
 
 let contactLoadRevision = 0;
 let contactCenterHasMore = false;
@@ -23252,13 +23445,14 @@ function updateContactCenterFilter() {
 
 function finishContactFilterTransition(animate = true) {
   const list = document.getElementById('contact-center-list');
+  list.inert = false;
   const direction = contactFilterTransitionDirection;
   contactFilterTransitionDirection = 0;
   list.classList.remove('is-filter-switching');
   list.removeAttribute('aria-busy');
   contactFilterAnimation?.cancel();
   contactFilterAnimation = null;
-  if (animate && direction && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (animate && direction && !document.documentElement.hasAttribute('data-ui-motion-paused') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     contactFilterAnimation = list.animate([
       {opacity:.55, transform:`translateX(${direction * 8}px)`},
       {opacity:1, transform:'translateX(0)'}
@@ -23278,15 +23472,24 @@ function selectContactCenterFilter(button) {
   loadContactCenter();
 }
 
+function markContactListPending() {
+  // Do not pick, select all or paginate a previous query while typing.
+  document.getElementById('group-select-all').disabled = true;
+  if (!contactPickerTarget) return;
+  const list = document.getElementById('contact-center-list');
+  list.inert = true;
+  list.setAttribute('aria-busy', 'true');
+}
+
 async function loadContactCenter(more = false) {
   if (!contactCenterSession) return;
+  clearTimeout(contactSearchTimer);
+  markContactListPending();
   const revision = ++contactLoadRevision;
   const accountId = contactAccountId();
   const query = document.getElementById('contact-center-search').value.trim();
   const favorite = contactCenterFilter === 'favorite';
   const group = document.getElementById('contact-group-filter')?.value || '';
-  const selectAll = document.getElementById('group-select-all');
-  if (selectAll) selectAll.disabled = true;
   try {
     const items = await api(`/api/mail/contacts?q=${encodeURIComponent(query)}&limit=300&favorites_only=${favorite}&group_name=${encodeURIComponent(group)}&offset=${more ? contactCenterItems.length : 0}${window.mailaiDirectoryQuery?.() || ''}`, {accountId});
     if (revision !== contactLoadRevision || accountId !== contactAccountId()) return;
@@ -23294,47 +23497,61 @@ async function loadContactCenter(more = false) {
     contactCenterHasMore = items.length === 300;
     items.forEach(item => contactPickerContacts.set(item.email.toLowerCase(), item));
     await window.refreshContactGroups?.();
+    if (revision !== contactLoadRevision) return;
     await window.mailaiDirectoryRefresh?.();
     if (revision !== contactLoadRevision) return;
     renderContactCenter();
+    document.getElementById('group-select-all').disabled = !contactCenterItems.length;
     finishContactFilterTransition();
   } catch (error) {
     if (revision === contactLoadRevision) {
       document.getElementById('contact-center-list').innerHTML = `<div class="contact-empty"><b><span data-i18n="ui.c86bef9ec60d">通讯录加载失败</span></b><small>${esc(mailaiSystemMessage(error.message))}</small></div>`;
       finishContactFilterTransition();
     }
-  } finally {
-    if (selectAll && revision === contactLoadRevision) selectAll.disabled = false;
   }
 }
 
 async function openContactCenter(target = '') {
-  closeAssistant();
+  const center = document.getElementById('contact-center');
+  const search = document.getElementById('contact-center-search');
   hideContactSuggestions();
-  contactPickerTarget = target;
+  if (target && contactPickerTarget && contactCenterSession?.draft === draftSession && contactAccountId() === composeAccountId) {
+    setContactPickerTarget(target);
+    search.focus({preventScroll:true});
+    return;
+  }
+  if (contactCenterSession) closeContactCenter();
+  if (target) dockContactCenter(true);
+  else closeAssistant();
   contactCenterAccountId = (target ? composeAccountId : activeMailAccount()?.id) || '';
   contactCenterSession = {accountId:contactCenterAccountId, draft:target ? draftSession : null};
+  closeContactEditor();
+  contactCenterItems = [];
+  const list = document.getElementById('contact-center-list');
+  mailaiBindUI(list, 'textContent', () => mailaiText('正在加载联系人…'));
+  setContactPickerTarget(target);
   window.mailaiContactFiltersReset?.();
-  contactEditorSession = null;
-  document.getElementById('contact-editor').classList.add('hidden');
   if (document.getElementById('contact-group-filter')) document.getElementById('contact-group-filter').innerHTML = `<option value="">${mailaiT('contact.allGroups') || '全部分组'}</option>`;
   if (document.getElementById('contact-group-options')) document.getElementById('contact-group-options').innerHTML = '';
   window.updateContactGroupControls?.();
   contactPickerContacts = new Map();
-  contactCenterItems = [];
-  mailaiBindUI(document.getElementById('contact-center-list'), "textContent", () => (mailaiText('正在加载联系人…')));
-  selectedContactEmails = new Set(target ? recipientEmails(document.getElementById(target).value) : []);
   contactCenterFilter = 'all';
   if (document.getElementById('contact-group-filter')) document.getElementById('contact-group-filter').value = '';
-  mailaiBindUI(document.getElementById('contact-center-title'), "textContent", () => (target ? (mailaiT('contact.pickPrefix') || '选择') + (target === 'compose-to' ? (mailaiT('contact.pickTo') || '收件人') : target === 'compose-cc' ? (mailaiT('contact.pickCc') || '抄送人') : (mailaiT('contact.pickBcc') || '密送人')) : (mailaiT('contact.title') || '通讯录')));
+  mailaiBindUI(document.getElementById('contact-center-title'), 'textContent', () => mailaiT('contact.title') || '通讯录');
   mailaiBindUI(document.getElementById('contact-center-eyebrow'), "textContent", () => (target ? (mailaiT('contact.pickHint') || '从常用和历史往来中选择') : (mailaiT('contact.eyebrow') || '自动学习邮件往来')));
   const owner = (_systemConfig?.accounts || []).find(account => account.id === contactCenterAccountId);
-  mailaiBindUI(document.getElementById('contact-center-description'), "textContent", () => (`${owner?.user || (mailaiT('contact.currentAccount') || '当前邮箱')} · ` + (target ? (mailaiT('contact.descPick') || '勾选或取消勾选后点击应用；未完成的手输内容会保留') : (mailaiT('contact.desc') || '常用联系人优先显示，可补充姓名和公司'))));
-  document.getElementById('contact-center-search').value = '';
+  mailaiBindUI(document.getElementById('contact-center-description'), 'textContent', () =>
+    `${owner?.user || (mailaiT('contact.currentAccount') || '当前邮箱')} · ` +
+    (target ? (mailaiT('contact.descPick') || '勾选即填入') : (mailaiT('contact.desc') || '常用联系人优先显示，可补充姓名和公司')));
+  search.value = '';
   updateContactCenterFilter();
   finishContactFilterTransition(false);
-  document.getElementById('contact-center').classList.remove('hidden');
-  document.body.classList.add('modal-open');
+  center.classList.remove('hidden');
+  list.scrollTop = 0;
+  if (target) {
+    search.focus({preventScroll:true});
+    window.mailaiMotion?.change(center, 'contacts', 1);
+  } else document.body.classList.add('modal-open');
   await loadContactCenter();
 }
 
@@ -23346,14 +23563,20 @@ function closeContactCenter() {
   contactCenterAccountId = '';
   ['group-dialog','group-members-dialog'].forEach(id => { const dialog = document.getElementById(id); if (dialog?.open) dialog.close(); });
   document.getElementById('contact-center').classList.add('hidden');
-  document.getElementById('contact-editor').classList.add('hidden');
+  closeContactEditor();
   if (!document.querySelector('.modal:not(.hidden), .attachment-center:not(.hidden)')) document.body.classList.remove('modal-open');
-  contactPickerTarget = '';
-  selectedContactEmails.clear();
+  if (contactPickerTarget) {
+    const opener = document.querySelector('.recipient-book-button[aria-expanded="true"]');
+    document.getElementById('contact-tags-dialog')?.close();
+    setContactPickerTarget('');
+    dockContactCenter(false);
+    opener?.focus({preventScroll:true});
+  }
 }
 
-function openContactEditor(item = null) {
-  contactEditorSession = contactCenterSession;
+function openContactEditor(item = null, opener = document.activeElement) {
+  window.mailaiContactEditor?.reset();
+  contactEditorSession = {center:contactCenterSession, opener};
   if (document.getElementById('contact-group-name')) document.getElementById('contact-group-name').value = item?.group_name || (document.getElementById('contact-group-filter')?.value === '__ungrouped__' ? '' : document.getElementById('contact-group-filter')?.value) || '';
   mailaiBindUI(document.getElementById('contact-editor-title'), "textContent", () => (item ? mailaiText('编辑联系人') : mailaiText('新建联系人')));
   document.getElementById('contact-name').value = item?.name || '';
@@ -23363,33 +23586,63 @@ function openContactEditor(item = null) {
   document.getElementById('contact-note').value = item?.note || '';
   document.getElementById('contact-favorite').checked = Boolean(item?.favorite);
   window.mailaiDirectoryEdit?.(item);
+  window.mailaiContactEditor?.begin(item);
   document.getElementById('contact-editor').classList.remove('hidden');
   window.mailaiMotion?.change(document.getElementById('contact-editor'), 'contact');
   (item ? document.getElementById('contact-name') : document.getElementById('contact-email')).focus();
 }
 
-function closeContactEditor() { document.getElementById('contact-editor').classList.add('hidden'); }
+function closeContactEditor() {
+  const opener = contactEditorSession?.opener;
+  contactEditorSession = null;
+  document.getElementById('contact-editor').classList.add('hidden');
+  window.mailaiContactEditor?.reset();
+  if (opener?.isConnected && opener.getClientRects().length) opener.focus({preventScroll:true});
+}
 
 // ===== MailAI 智能助手 =====
 function assistantSourceItems(sources = []) {
   const seen = new Set();
   return sources.filter(source => {
+    if (typeof source?.id !== 'number' && !(typeof source?.id === 'string' && /^\d+$/.test(source.id))) return false;
     const id = Number(source?.id);
     if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) return false;
     seen.add(id); return true;
   });
+}
+function assistantSourceSender(source) {
+  const address = String(source.from_addr || '').trim();
+  const name = String(source.from_name || '').trim();
+  const label = (name || address).replace(/\s*<[^>]+>$/, '').replace(/^"|"$/g, '').trim() || address.replace(/[<>]/g, '');
+  return {
+    label:label.split('@')[0],
+    full:name && address && name !== address && !address.includes('<') ? `${name} <${address}>` : address || name,
+  };
+}
+function assistantSourceFaces(items) {
+  const faces = new Map();
+  for (const source of items) {
+    const {label, full} = assistantSourceSender(source);
+    if (!label) continue;
+    const key = String(source.from_addr || full).trim().toLowerCase();
+    if (!faces.has(key)) faces.set(key, Array.from(label)[0].toUpperCase());
+    if (faces.size === 3) break;
+  }
+  if (!faces.size) return '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 5 7 6 7-6"/></svg>';
+  return `<span class="source-faces" aria-hidden="true">${[...faces.values()].map(initial => `<span data-initial="${esc(initial)}"></span>`).join('')}</span>`;
 }
 function assistantSourcesHtml(sources = [], accountId = '') {
   const items = assistantSourceItems(sources);
   if (!items.length) return '';
   const sourceLabel = items.length === 1 ? 'answer.sourceOne' : 'answer.sourceMany';
   return `<details class="assistant-sources">
-    <summary><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 5 7 6 7-6"/></svg><span data-i18n="${sourceLabel}">查看依据 · ${items.length} 封邮件</span><span class="source-disclosure"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6 3 3 3-3"/></svg></span></summary>
+    <summary aria-label="查看依据 · ${items.length} 封邮件" data-i18n-aria="${sourceLabel}">${assistantSourceFaces(items)}<span data-i18n="${items.length === 1 ? 'att.source' : 'answer.sources'}">来源</span><span class="source-disclosure" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m5 6 3 3 3-3"/></svg></span></summary>
+    <button type="button" class="assistant-list-link" data-list-references data-source-account="${esc(accountId)}" data-i18n="searchLoop.showReferences">${esc(mailaiText('在列表中查看这些邮件'))}</button>
     <div class="assistant-source-list" role="list" aria-label="本次回答的参考邮件" data-i18n-aria="ui.e127c0657d05">${items.map((source, index) => {
       const title = source.subject || mailaiText('（无主题）');
-      const meta = [source.match_reason, source.from_addr, source.date ? String(source.date).slice(0, 10) : ''].filter(Boolean).join(' · ');
-      return `<div role="listitem"><button type="button" data-email-id="${Number(source.id)}" data-source-account="${esc(accountId)}" aria-label="查看参考邮件 ${index + 1}：${esc(title)}" data-i18n-aria="ui.5084aca82354"><span class="source-index">${index + 1}</span><span class="source-copy"><span class="source-subject">${esc(title)}</span>${meta ? `<small>${esc(meta)}</small>` : ''}</span><span class="source-open" aria-hidden="true">↗</span></button></div>`;
-    }).join('')}</div><button type="button" class="assistant-list-link" data-list-references data-source-account="${esc(accountId)}" data-i18n="searchLoop.showReferences">${esc(mailaiText('在列表中查看这些邮件'))}</button></details>`;
+      const meta = [assistantSourceSender(source).full, source.date ? String(source.date).slice(0, 10) : '', source.match_reason].filter(Boolean).join(' · ');
+      return `<div role="listitem"><button type="button" data-email-id="${Number(source.id)}" data-source-account="${esc(accountId)}" aria-label="查看参考邮件 ${index + 1}：${esc(title)}" data-i18n-aria="ui.5084aca82354"><span class="source-index">${index + 1}</span><span class="source-copy"><span class="source-subject">${esc(title)}</span>${meta ? `<small>${esc(meta)}</small>` : ''}</span><span class="source-open" aria-hidden="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg></span></button></div>`;
+    }).join('')}</div></details>`;
 }
 
 function assistantTableCells(value) {
@@ -23433,8 +23686,8 @@ function assistantAnswerHtml(text, sources = [], accountId = '') {
       const index = references.findIndex(source => Number(source.id) === Number(id));
       if (index < 0) return mailaiText('（来源未核实）');
       const src = references[index], title = src.subject || mailaiText('（无主题）');
-      const from = src.from_addr || '', date = src.date ? String(src.date).slice(0, 10) : '', reason = src.match_reason || '';
-      return `<button type="button" class="assistant-source-link" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}" data-source-subject="${esc(title)}" data-source-from="${esc(from)}" data-source-date="${esc(date)}" data-source-reason="${esc(reason)}" aria-label="查看参考邮件 ${index + 1}：${esc(title)}" data-i18n-aria="ui.e0ee95a1ea84">${index + 1}</button>`;
+      const sender = assistantSourceSender(src), date = src.date ? String(src.date).slice(0, 10) : '', reason = src.match_reason || '';
+      return `<button type="button" class="assistant-source-link" data-email-id="${Number(id)}" data-source-account="${esc(accountId)}" data-source-label="${esc(sender.label || src.subject || '')}" data-source-subject="${esc(title)}" data-source-from="${esc(sender.full)}" data-source-date="${esc(date)}" data-source-reason="${esc(reason)}" aria-label="查看参考邮件 ${index + 1}：${esc(title)}" data-i18n-aria="ui.e0ee95a1ea84">${index + 1}</button>`;
     });
   };
   const lines = String(text || '').replace(/\r/g, '').split('\n');
@@ -23520,7 +23773,15 @@ function setAssistantState(state) {
   root.classList.remove('state-calm', 'state-thinking', 'state-warn', 'state-danger');
   root.classList.add(`state-${state}`);
 }
+function setAssistantConversationTitle(value = '') {
+  const title = document.getElementById('assistant-conversation-title');
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  title.textContent = text;
+  if (text) title.title = text;
+  else title.removeAttribute('title');
+}
 function renderAssistantWelcome() {
+  setAssistantConversationTitle();
   const wrap = document.getElementById('assistant-messages');
   wrap.replaceChildren(document.getElementById('assistant-welcome-template').content.cloneNode(true));
   wrap.classList.add('is-welcome');
@@ -23536,7 +23797,10 @@ function appendAssistantMessage(role, content, sources = []) {
   if (role === 'user') content = String(content || '').replace(/\n?（本次附图 \d+ 张；原图不存入历史，后续核对图片细节请重新上传。）/g, '');
   if (role !== 'user') content = String(content || '').replace(/\[email_id:(\d+)\]/g, (match, id) => sources.some(source => String(source.id) === id) ? match : mailaiText('（来源未核实）'));
   const wrap = document.getElementById('assistant-messages');
-  if (role === 'user') window.mailaiAssistantScroll?.follow();
+  if (role === 'user') {
+    if (!document.getElementById('assistant-conversation-title').textContent) setAssistantConversationTitle(content);
+    window.mailaiAssistantScroll?.follow();
+  }
   wrap.querySelector('.assistant-welcome')?.remove();
   wrap.classList.remove('is-welcome');
   if (role !== 'user' && !String(content || '').trim()) content = mailaiText('这次分析没有完整返回。你可以把刚才的问题再发一次，我会重新帮你查。');
@@ -23614,7 +23878,10 @@ function applyAssistantLayout(layout, persist = false) {
     return layout;
   }
   const value = clampAssistantLayout(layout);
-  panel.style.left = `${value.x}px`; panel.style.top = `${value.y}px`;
+  // WebKit can paint the new viewport before delivering resize. Keep the
+  // floating panel inside that very first frame, even during a zoom change.
+  panel.style.left = `clamp(8px, ${value.x}px, 100vw / var(--fz,1) - ${value.width + 8}px)`;
+  panel.style.top = `clamp(8px, ${value.y}px, 100dvh / var(--fz,1) - ${value.height + 8}px)`;
   panel.style.right = 'auto'; panel.style.bottom = 'auto';
   panel.style.width = `${value.width}px`; panel.style.height = `${value.height}px`;
   if (persist) localStorage.setItem(ASSISTANT_LAYOUT_KEY, JSON.stringify(value));
@@ -23963,6 +24230,7 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     const scopeConflict=quote && response.status===409 && response.headers.get('X-MailAI-Error')==='quote-scope';
     if((scopeConflict || (response.status===412&&skillOnly)) && revision===assistantRevision){
       thinking.remove();window.mailaiLifecycle?.sync();userMessage?.remove();if(!retrying)assistantHistory.pop();
+      if (userMessage && !document.querySelector('#assistant-messages .assistant-message.user')) setAssistantConversationTitle();
       // A rejected question is still editable. Never replace a newer draft.
       if(!window.mailaiDrafts.hasInput()&&!window.assistantImages?.busy()){
         assistantInput.value=options.inputText??question;
@@ -23984,7 +24252,15 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
       clearTimeout(streamDeadline);
       streamDeadline=setTimeout(timeout,360000);
       if (revision !== assistantRevision) return;
-      if(event.type==='amended'){clearTimeout(paintTimer);paintTimer=null;answer='';sources=[];pendingAction=null;suggestedActions=[];searchMeta=null;assistantLastQuestion=event.question;assistantHistory.at(-1).content=event.question;if(userMessage)userMessage.querySelector('.assistant-bubble').textContent=event.question;bubble.replaceChildren();turnPhase(bubble,'understanding',runCopy('revising'));return;}
+      if(event.type==='amended'){
+        clearTimeout(paintTimer);paintTimer=null;answer='';sources=[];pendingAction=null;suggestedActions=[];searchMeta=null;
+        assistantLastQuestion=event.question;assistantHistory.at(-1).content=event.question;
+        if(userMessage){
+          userMessage.querySelector('.assistant-bubble').textContent=event.question;
+          if (userMessage === document.querySelector('#assistant-messages .assistant-message.user')) setAssistantConversationTitle(event.question);
+        }
+        bubble.replaceChildren();turnPhase(bubble,'understanding',runCopy('revising'));return;
+      }
       if(event.user_id&&userMessage)userMessage.dataset.messageId=event.user_id;
       if(event.message_id&&event.type==='done'){
         thinking.dataset.messageId=event.message_id;
@@ -24172,7 +24448,7 @@ async function loadAssistantAlerts() {
     clearTimeout(assistantAlertTimer);
     if (count) {
       strip.className = `assistant-alert-strip ${data.alert_level || 'warn'}`;
-      strip.innerHTML = `<b>${alertText}</b><button type="button" data-analyze-alert><span data-i18n="ui.856cba05337d">查看原因</span></button><button type="button" data-dismiss-alert title="${esc(mailaiText('已查看'))}" aria-label="标记这些提醒为已查看" data-i18n-aria="ui.1aa13906077f">×</button>`;
+      strip.innerHTML = `<b>${alertText}</b><button type="button" data-analyze-alert><span data-i18n="ui.856cba05337d">查看原因</span></button><button type="button" data-dismiss-alert title="${esc(mailaiText('已查看'))}" aria-label="标记这些提醒为已查看" data-i18n-aria="ui.1aa13906077f">${desktopIcon('close')}</button>`;
       strip.classList.remove('hidden');
       const key = JSON.stringify([accountId, data.new_items]);
       if (assistantNoticeKey !== key) {
@@ -24531,11 +24807,13 @@ function normalizeComposeLink(value) {
   return `https://${link}`;
 }
 
-function runComposeCommand(command, value = null) {
+async function runComposeCommand(command, value = null) {
   restoreComposeSelection();
   if (command === 'createLink') {
-    value = normalizeComposeLink(window.prompt(mailaiText('请输入网页或邮箱地址'), 'https://'));
-    if (!value) return;
+    const session = draftSession;
+    value = normalizeComposeLink(await mailaiAsk({title:mailaiText('请输入网页或邮箱地址'),
+      value:'https://', maxLength:4096, host:document.querySelector('#compose-modal .compose-card')}));
+    if (!value || session !== draftSession || session.canceled) return;
     restoreComposeSelection();
   }
   document.execCommand(command, false, value);
@@ -24586,6 +24864,17 @@ function refreshComposePreviewMeta() {
   files.innerHTML = composeAttachments.map(item => `<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.2 10.7 12 5.9a2.5 2.5 0 0 1 3.5 3.5l-6.3 6.3a4 4 0 0 1-5.7-5.7l6-6"/></svg>${esc(item.filename || item.name || '')}</span>`).join('');
 }
 
+function setComposeExtension(id, open) {
+  const root = document.getElementById('compose-modal');
+  const panel = document.getElementById(id);
+  if (open && root.querySelector('.compose-subdialog:not(.hidden):not(#' + id + ')')) return false;
+  panel.classList.toggle('hidden', !open);
+  const active = !!root.querySelector('.compose-subdialog:not(.hidden)');
+  root.querySelector('.compose-card').inert = active;
+  document.getElementById('compose-ai-panel').inert = active;
+  return true;
+}
+
 function openComposePreview() {
   const sender = (_systemConfig?.accounts || []).find(account => account.id === composeAccountId)?.user;
   mailaiBindUI(document.getElementById('compose-preview-from'), 'textContent', () => sender || mailaiText('（尚未选择）'));
@@ -24602,14 +24891,14 @@ function openComposePreview() {
   document.getElementById('compose-preview-bcc').textContent = bcc.join(', ');
   document.getElementById('compose-preview-note').classList.toggle('hidden', Boolean(composeMessageText()));
   document.getElementById('compose-preview-frame').srcdoc = richEmailDocument(composeBodyHtml() || "<p><span data-i18n=\"ui.04667c5e6313\">正文为空</span></p>", true, true);
-  document.getElementById('compose-preview-modal').classList.remove('hidden');
+  if (!setComposeExtension('compose-preview-modal', true)) return;
   document.querySelector('#compose-preview-modal>section').scrollTop = 0;
   document.querySelector('#compose-preview-modal .compose-preview-meta').scrollTop = 0;
   document.querySelector('#compose-preview-modal header [data-close-compose-preview]').focus({preventScroll:true});
 }
 
 function closeComposePreview() {
-  document.getElementById('compose-preview-modal').classList.add('hidden');
+  setComposeExtension('compose-preview-modal', false);
   document.getElementById('compose-preview-frame').srcdoc = '';
   document.getElementById('compose-preview-private').open = false;
   document.getElementById('compose-preview-bcc').textContent = '';
@@ -24691,6 +24980,7 @@ async function composeFromEmail(mode, suggestedText = '') {
 }
 
 function hideCompose() {
+  if (contactPickerTarget) closeContactCenter();
   document.getElementById('inline-compose-checks')?.remove();
   draftSession.replyCheck?.controller?.abort();
   window.mailaiProductivityComposeClosed?.();
@@ -24749,7 +25039,7 @@ function renderComposeAttachments({refreshContext = true} = {}) {
   if (!document.getElementById('compose-preview-modal').classList.contains('hidden')) refreshComposePreviewMeta();
   const host = document.getElementById('compose-attachments');
   host.classList.toggle('hidden', !composeAttachments.length);
-  host.innerHTML = composeAttachments.map((item, index) => `<span class="compose-attachment-chip"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.2 10.7 12 5.9a2.5 2.5 0 0 1 3.5 3.5l-6.3 6.3a4 4 0 0 1-5.7-5.7l6-6"/></svg><button type="button" class="compose-attachment-open" data-open-compose-attachment="${index}" title="${esc(mailaiText('用默认应用打开'))}"><b>${esc(item.filename)}</b><small>${formatFileSize(item.size || 0)}</small></button><button type="button" class="attachment-preview-action" data-preview-compose-attachment="${index}" title="${esc(mailaiText('预览附件'))}" aria-label="${esc(mailaiText('预览附件'))}">${attachmentEyeIcon()}</button><button type="button" data-remove-attachment="${index}" aria-label="移除 ${esc(item.filename)}" data-i18n-aria="ui.5ec00cbabf0b">×</button></span>`).join('');
+  host.innerHTML = composeAttachments.map((item, index) => `<span class="compose-attachment-chip">${desktopIcon('attach')}<button type="button" class="compose-attachment-open" data-open-compose-attachment="${index}" title="${esc(mailaiText('用默认应用打开'))}"><b>${esc(item.filename)}</b><small>${formatFileSize(item.size || 0)}</small></button><button type="button" class="attachment-preview-action" data-preview-compose-attachment="${index}" title="${esc(mailaiText('预览附件'))}" aria-label="${esc(mailaiText('预览附件'))}">${attachmentEyeIcon()}</button><button type="button" data-remove-attachment="${index}" aria-label="移除 ${esc(item.filename)}" data-i18n-aria="ui.5ec00cbabf0b">${desktopIcon('close')}</button></span>`).join('');
   renderSharedFileCards();
   if (refreshContext) refreshComposeAiContext();
 }
@@ -25024,6 +25314,7 @@ function toggleComposeAiPanel(force) {
   const trigger = document.getElementById('btn-compose-ai');
   if (!panel || !trigger) return;
   const open = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+  if (open && contactPickerTarget) closeContactCenter();
   panel.classList.toggle('hidden', !open);
   document.body.classList.toggle('compose-ai-active', open);
   trigger.classList.toggle('active', open);
@@ -25446,14 +25737,21 @@ async function runMailPreflight(payload) {
   if (result.recipients) {
     ['to_addr','cc_addr','bcc_addr'].forEach(key => {
       payload[key] = result.recipients[key] || '';
-      document.getElementById(`compose-${key.replace('_addr','').replace('_','-')}`).value = payload[key];
+      const field = document.getElementById(`compose-${key.replace('_addr','').replace('_','-')}`);
+      if (field.value !== payload[key]) {
+        field.value = payload[key];
+        // Keep chips and the open address book in sync after cross-field deduplication.
+        field.dispatchEvent(new Event('change', {bubbles:true}));
+      }
     });
   }
   globalThis.mailaiReview?.preflight(result);
   const blockingIssues = (result.issues || []).filter(item => item.level === 'danger');
   const displayIssues = blockingIssues.length ? (result.issues || []) : [];
   const host = document.getElementById('compose-preflight');
-  host.classList.toggle('hidden', !blockingIssues.length);
+  if (!setComposeExtension(host.id, Boolean(blockingIssues.length))) {
+    throw new Error(mailaiText('请先返回写信界面，再重新检查并发送。'));
+  }
   host.innerHTML = blockingIssues.length ? `<button type="button" class="preflight-backdrop" data-preflight-edit aria-label="返回修改邮件" data-i18n-aria="ui.1ef1f8681805"></button><section class="preflight-dialog" role="dialog" aria-modal="true" aria-labelledby="preflight-dialog-title">
   <header class="preflight-summary"><span class="preflight-heading"><small><span data-i18n="ui.50350a2e5829">发送前提醒</span></small><strong id="preflight-dialog-title"><span data-i18n="ui.7da5b6514066">请核对这 ${blockingIssues.length} 项</span></strong><em><span data-i18n="ui.0a2b5b9ee428">发现可能影响发送安全或完整性的问题</span></em></span><button type="button" data-preflight-edit aria-label="关闭发送提醒" data-i18n-aria="ui.7f7099756572" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header>
   <div class="preflight-list">` + displayIssues.map(item => `<div class="preflight-item ${item.level}">
@@ -25486,7 +25784,7 @@ function clearComposePreflight(keepForTransition = false) {
   if (typeof window.clearComposeGuardBanner === 'function') window.clearComposeGuardBanner();
   const host = document.getElementById('compose-preflight');
   if (!host) return;
-  host.classList.add('hidden');
+  if (!host.classList.contains('hidden')) setComposeExtension(host.id, false);
   if (!keepForTransition) { host.replaceChildren(); return; }
   const first = host.firstChild;
   Promise.allSettled(host.getAnimations().map(animation => animation.finished)).then(() => {
@@ -25768,7 +26066,7 @@ function toast(msg, type = 'info') {
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   if (type === 'error') {
     const close = document.createElement('button');
-    close.type = 'button'; close.className = 'toast-dismiss'; close.textContent = '×';
+    close.type = 'button'; close.className = 'toast-dismiss'; close.innerHTML = desktopIcon('close');
     mailaiBindUI(close, "@aria-label", () => (mailaiText('关闭错误提示')));
     close.onclick = () => el.classList.add('hidden');
     el.append(close);
@@ -26437,7 +26735,7 @@ function renderDashboardAttention(items) {
   const host = document.getElementById('dashboard-attention-list');
   mailaiBindUI(document.getElementById('dashboard-attention-count'), "textContent", () => (items.length ? (mailaiT('dash.attentionCount') || '优先显示 {n} 封').replace('{n}', items.length) : ''));
   if (!items.length) {
-    host.innerHTML = `<div class="dashboard-empty-state"><span>✓</span><div><b>${mailaiT('dash.queueEmpty') || '待确认队列已清空'}</b><small>${mailaiT('dash.queueEmptyHint') || '新的风险邮件会自动出现在这里。'}</small></div></div>`;
+    host.innerHTML = `<div class="dashboard-empty-state"><span>${desktopIcon('complete')}</span><div><b>${mailaiT('dash.queueEmpty') || '待确认队列已清空'}</b><small>${mailaiT('dash.queueEmptyHint') || '新的风险邮件会自动出现在这里。'}</small></div></div>`;
     return;
   }
   host.innerHTML = items.map(item => `<button type="button" class="dashboard-attention-item ${item.verdict === 'phishing' ? 'danger' : 'warn'}" data-dashboard-email="${item.id}">
@@ -26876,10 +27174,6 @@ function canSelectMailboxMail() {
   return !unifiedMailbox && (!specialMailbox || specialMailbox === 'sent');
 }
 
-function mailContextIcon(path) {
-  return `<svg viewBox="0 0 20 20" aria-hidden="true">${path}</svg>`;
-}
-
 function hideMailContextMenu({restoreFocus=false}={}) {
   const menu = document.getElementById('mail-context-menu');
   if (!menu || menu.classList.contains('hidden')) return;
@@ -27020,12 +27314,12 @@ function showMailContextMenu(x, y, id) {
   const inTrash = currentFilter.status === 'trash' || row.status === 'trash';
   const pendingTrash = row.pending_action || (inTrash && [...selectedMailIds].some(id => allEmails.find(e => Number(e.id) === Number(id))?.pending_action));
   const folderOptions = availableMailMoveFolders().map(folder =>
-    `<button type="button" role="menuitem" data-context-folder="${esc(folder.name)}">${mailContextIcon('<path d="M3.5 6h5l1.5 2h6.5v8h-13z"/>')}<span>${esc(folder.label || folder.name)}</span></button>`
+    `<button type="button" role="menuitem" data-context-folder="${esc(folder.name)}">${desktopIcon('folder')}<span>${esc(folder.label || folder.name)}</span></button>`
   ).join('');
   const readStateActions = count > 1
-    ? `<button type="button" role="menuitem" data-context-action="read">${mailContextIcon('<path d="M3.5 5.5h13v9h-13zM4.5 7l5.5 4 5.5-4"/>')}<span><span data-i18n="ui.1b4bc8cfe06c">标记为已读</span></span></button>
-       <button type="button" role="menuitem" data-context-action="unread">${mailContextIcon('<path d="M3.5 5.5h13v9h-13zM4.5 7l5.5 4 5.5-4M14.5 3.5h2"/>')}<span><span data-i18n="ui.2312be9fcfa0">标记为未读</span></span></button>`
-    : `<button type="button" role="menuitem" data-context-action="${row.is_read ? 'unread' : 'read'}">${mailContextIcon('<path d="M3.5 5.5h13v9h-13zM4.5 7l5.5 4 5.5-4"/>')}<span>${row.is_read ? mailaiText('标记为未读') : mailaiText('标记为已读')}</span></button>`;
+    ? `<button type="button" role="menuitem" data-context-action="read">${desktopIcon('inbox')}<span><span data-i18n="ui.1b4bc8cfe06c">标记为已读</span></span></button>
+       <button type="button" role="menuitem" data-context-action="unread">${desktopIcon('mail')}<span><span data-i18n="ui.2312be9fcfa0">标记为未读</span></span></button>`
+    : `<button type="button" role="menuitem" data-context-action="${row.is_read ? 'unread' : 'read'}">${desktopIcon(row.is_read ? 'mail' : 'inbox')}<span>${row.is_read ? mailaiText('标记为未读') : mailaiText('标记为已读')}</span></button>`;
   menu.dataset.contextId = id;
   menu._returnFocus=document.querySelector(`#email-list .email-item[data-id="${Number(id)}"]`);
   menu._returnScope={accountId:activeMailAccount()?.id||'',unified:unifiedMailbox,rowAccount:menu._returnFocus?.dataset.accountId||''};
@@ -27033,28 +27327,28 @@ function showMailContextMenu(x, y, id) {
   menu._listScrollTop=list.scrollTop;menu._listScrollLeft=list.scrollLeft;
   menu.innerHTML = sentView ? `
     <div class="mail-context-summary">${count > 1 ? mailaiTemplate`已选 ${count} 封邮件` : mailaiText('邮件操作')}</div>
-    ${count === 1 ? `<button type="button" role="menuitem" data-context-action="open">${mailContextIcon('<path d="M3.5 5.5h13v9h-13zM5 7l5 4 5-4"/>')}<span><span data-i18n="ui.5507fbd6970f">打开邮件</span></span><kbd>↵</kbd></button>` : ''}
-    <button type="button" class="danger" role="menuitem" data-context-action="trash">${mailContextIcon('<path d="M4 6h12M7 6V4h6v2M6 8l.7 8h6.6l.7-8M8.5 9.5v4M11.5 9.5v4"/>')}<span><span data-i18n="ui.0beae53e661c">移入已删除</span></span></button>
+    ${count === 1 ? `<button type="button" role="menuitem" data-context-action="open">${desktopIcon('mail')}<span><span data-i18n="ui.5507fbd6970f">打开邮件</span></span><kbd>↵</kbd></button>` : ''}
+    <button type="button" class="danger" role="menuitem" data-context-action="trash">${desktopIcon('trash')}<span><span data-i18n="ui.0beae53e661c">移入已删除</span></span></button>
     <div class="mail-context-separator"></div>
-    <button type="button" role="menuitem" data-context-action="select-all">${mailContextIcon('<path d="M4 4h12v12H4zM7 10l2 2 4-4"/>')}<span><span data-i18n="ui.70b25d866a2e">全选当前列表</span></span><kbd>⌘A</kbd></button>
-    ${count > 1 ? `<button type="button" role="menuitem" data-context-action="clear">${mailContextIcon('<path d="m6 6 8 8M14 6l-8 8"/>')}<span><span data-i18n="ui.74966e20df2e">取消选择</span></span><kbd>Esc</kbd></button>` : ''}` : `
+    <button type="button" role="menuitem" data-context-action="select-all">${desktopIcon('selectAll')}<span><span data-i18n="ui.70b25d866a2e">全选当前列表</span></span><kbd>⌘A</kbd></button>
+    ${count > 1 ? `<button type="button" role="menuitem" data-context-action="clear">${desktopIcon('close')}<span><span data-i18n="ui.74966e20df2e">取消选择</span></span><kbd>Esc</kbd></button>` : ''}` : `
     <div class="mail-context-summary">${count > 1 ? mailaiTemplate`已选 ${count} 封邮件` : mailaiText('邮件操作')}<small>${localSelection ? mailaiText('本地邮件仅在本机整理，不上传服务器；请与服务器邮件分开选择') : count > 1 ? mailaiText('以下操作将应用到所选邮件') : mailaiText('右键快捷操作')}</small></div>
     ${count === 1 ? `
-      <button type="button" role="menuitem" data-context-action="open">${mailContextIcon('<path d="M3.5 5.5h13v9h-13zM5 7l5 4 5-4"/>')}<span><span data-i18n="ui.5507fbd6970f">打开邮件</span></span><kbd>↵</kbd></button>
-      <button type="button" role="menuitem" data-context-action="reply">${mailContextIcon('<path d="M8 5 3.5 9 8 13M4 9h6c3.5 0 5.5 1.8 6.5 5"/>')}<span><span data-i18n="ui.cf945e21ddef">回复</span></span></button>
-      <button type="button" role="menuitem" data-context-action="reply_all">${mailContextIcon('<path d="m9 5-4 4 4 4M5 9h5c3.5 0 5.5 1.8 6.5 5M5.5 5 2 8.2l2 1.7"/>')}<span><span data-i18n="ui.6053deabe328">回复全部</span></span></button>
-      <button type="button" role="menuitem" data-context-action="forward">${mailContextIcon('<path d="m12 5 4.5 4-4.5 4M16 9h-6c-3.5 0-5.5 1.8-6.5 5"/>')}<span><span data-i18n="ui.02107ba378e2">转发</span></span></button>
+      <button type="button" role="menuitem" data-context-action="open">${desktopIcon('mail')}<span><span data-i18n="ui.5507fbd6970f">打开邮件</span></span><kbd>↵</kbd></button>
+      <button type="button" role="menuitem" data-context-action="reply">${desktopIcon('reply')}<span><span data-i18n="ui.cf945e21ddef">回复</span></span></button>
+      <button type="button" role="menuitem" data-context-action="reply_all">${desktopIcon('replyAll')}<span><span data-i18n="ui.6053deabe328">回复全部</span></span></button>
+      <button type="button" role="menuitem" data-context-action="forward">${desktopIcon('forwardMail')}<span><span data-i18n="ui.02107ba378e2">转发</span></span></button>
       <div class="mail-context-separator"></div>` : ''}
     ${inTrash ? `<button type="button" role="menuitem" ${pendingTrash ? 'data-context-action="cancel_trash"' : `data-context-folder="${esc(serverFolderForRole('inbox')?.name || 'INBOX')}"`}><span>${row.pending_action === 'trash_local' ? mailaiText('恢复本地邮件') : pendingTrash ? mailaiText('取消删除（恢复原位置）') : mailaiText('恢复到收件箱')}</span></button>` : ''}
     ${readStateActions}
-    <button type="button" role="menuitem" data-context-action="star" ${localSelection ? mailaiText('disabled title="星标需要同步服务器，本地归档请使用收藏"') : ''}>${mailContextIcon('<path d="m10 3 2.1 4.2 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z"/>')}<span><span data-i18n="ui.e817525bedb9">添加星标</span></span></button>
+    <button type="button" role="menuitem" data-context-action="star" ${localSelection ? mailaiText('disabled title="星标需要同步服务器，本地归档请使用收藏"') : ''}>${desktopIcon('star')}<span><span data-i18n="ui.e817525bedb9">添加星标</span></span></button>
     <div class="mail-context-separator"></div>
-    <button type="button" role="menuitem" data-context-action="folders" aria-expanded="false" aria-controls="mail-context-folders" ${localSelection && !localMailSelection().all ? 'disabled' : ''}>${mailContextIcon('<path d="M3.5 6h5l1.5 2h6.5v8h-13z"/>')}<span><span data-i18n="ui.711c5507708d">移动到文件夹</span></span><b>›</b></button>
+    <button type="button" role="menuitem" data-context-action="folders" aria-expanded="false" aria-controls="mail-context-folders" ${localSelection && !localMailSelection().all ? 'disabled' : ''}>${desktopIcon('folder')}<span><span data-i18n="ui.711c5507708d">移动到文件夹</span></span><b>${desktopIcon('next')}</b></button>
     <div id="mail-context-folders" class="mail-context-folders hidden" role="group" aria-label="${esc(mailaiText('移动到文件夹'))}">${folderOptions || "<small><span data-i18n=\"ui.aefd65f9a2a4\">暂无可用文件夹</span></small>"}</div>
-    ${!inTrash ? `<button type="button" class="danger" role="menuitem" data-context-action="trash">${mailContextIcon('<path d="M4 6h12M7 6V4h6v2M6 8l.7 8h6.6l.7-8M8.5 9.5v4M11.5 9.5v4"/>')}<span><span data-i18n="ui.0beae53e661c">移入已删除</span></span></button>` : "<button type=\"button\" class=\"danger\" role=\"menuitem\" data-context-action=\"purge\"><span><span data-i18n=\"ui.4ee7d3299549\">彻底删除…</span></span></button>"}
+    ${!inTrash ? `<button type="button" class="danger" role="menuitem" data-context-action="trash">${desktopIcon('trash')}<span><span data-i18n="ui.0beae53e661c">移入已删除</span></span></button>` : "<button type=\"button\" class=\"danger\" role=\"menuitem\" data-context-action=\"purge\"><span><span data-i18n=\"ui.4ee7d3299549\">彻底删除…</span></span></button>"}
     <div class="mail-context-separator"></div>
-    <button type="button" role="menuitem" data-context-action="select-all">${mailContextIcon('<path d="M4 4h12v12H4zM7 10l2 2 4-4"/>')}<span><span data-i18n="ui.70b25d866a2e">全选当前列表</span></span><kbd>⌘A</kbd></button>
-    ${count > 1 ? `<button type="button" role="menuitem" data-context-action="clear">${mailContextIcon('<path d="m6 6 8 8M14 6l-8 8"/>')}<span><span data-i18n="ui.74966e20df2e">取消选择</span></span><kbd>Esc</kbd></button>` : ''}`;
+    <button type="button" role="menuitem" data-context-action="select-all">${desktopIcon('selectAll')}<span><span data-i18n="ui.70b25d866a2e">全选当前列表</span></span><kbd>⌘A</kbd></button>
+    ${count > 1 ? `<button type="button" role="menuitem" data-context-action="clear">${desktopIcon('close')}<span><span data-i18n="ui.74966e20df2e">取消选择</span></span><kbd>Esc</kbd></button>` : ''}`;
   const group=menu.querySelector('.mail-context-folders');
   const items=document.createElement('div');items.className='mail-context-items';
   while(menu.firstChild) items.appendChild(menu.firstChild);
@@ -27462,17 +27756,14 @@ async function selectEmail(id, options = {}) {
 
 function categoryIcon(category) {
   const c = String(category || '');
-  let path;
-  if (/项目|工作/.test(c)) path = '<path d="M3.5 6.5h13v9h-13zM7 6.5V4.2h6v2.3M3.5 10h13M8 10v1.5h4V10"/>';
-  else if (/人事|行政/.test(c)) path = '<path d="M7.2 9a2.6 2.6 0 1 0 0-5.2A2.6 2.6 0 0 0 7.2 9ZM2.8 16c.3-3 2-4.6 4.4-4.6s4.1 1.6 4.4 4.6M13 7h4M15 5v4M13.2 12h3.6M13.2 15h3.6"/>';
-  else if (/会议/.test(c)) path = '<path d="M4 5h12v10H4zM7 3.5v3M13 3.5v3M4 8h12M7 11h2M11 11h2"/>';
-  else if (/系统|通知/.test(c)) path = '<path d="M5.2 8.2a4.8 4.8 0 0 1 9.6 0c0 4 1.5 4.4 1.5 5.4H3.7c0-1 1.5-1.4 1.5-5.4ZM8.2 16h3.6"/>';
-  else if (/审批|流程/.test(c)) path = '<path d="M5 3.5h10v13H5zM8 3.5h4v2H8zM7.5 9.5l1.4 1.4 3.4-3.4M7.5 14h5"/>';
-  else if (/客户|外部/.test(c)) path = '<path d="M6.5 9a2.6 2.6 0 1 0 0-5.2A2.6 2.6 0 0 0 6.5 9ZM2.5 16c.3-3 1.8-4.6 4-4.6s3.7 1.6 4 4.6M13.2 6.5h3.3M14.8 4.8v3.4M12.5 11.5h4v4h-4z"/>';
-  else if (/订阅|推送/.test(c)) path = '<path d="M4 13.5A2.5 2.5 0 0 1 6.5 16M4 9a7 7 0 0 1 7 7M4 4.5A11.5 11.5 0 0 1 15.5 16"/>';
-  else if (/未分类/.test(c)) path = '<path d="M3.5 6h5l1.5 2h6.5v8h-13zM3.5 6V4h5L10 6M10 11v2M10 15h.01"/>';
-  else path = '<path d="M3.5 6h5l1.5 2h6.5v8h-13zM3.5 6V4h5L10 6"/>';
-  return `<svg viewBox="0 0 20 20" aria-hidden="true">${path}</svg>`;
+  if (/项目|工作/.test(c)) return desktopIcon('briefcase');
+  if (/人事|行政/.test(c)) return desktopIcon('users');
+  if (/会议/.test(c)) return desktopIcon('calendar');
+  if (/系统|通知/.test(c)) return desktopIcon('bell');
+  if (/审批|流程/.test(c)) return desktopIcon('task');
+  if (/客户|外部/.test(c)) return desktopIcon('contacts');
+  if (/订阅|推送/.test(c)) return desktopIcon('rss');
+  return desktopIcon('folder');
 }
 
 // ===== 规则中心 =====
@@ -27505,7 +27796,7 @@ function renderAllowlist() {
     const readonly = item.readonly === true;
     return `
     <article class="allowlist-item ${item.enabled ? '' : 'disabled'} ${readonly ? 'readonly' : ''}" data-id="${esc(item.id)}" data-kind="${esc(item.kind || 'domain')}">
-      <span class="allowlist-status" aria-hidden="true">${isAddress ? '@' : (item.enabled ? '✓' : '—')}</span>
+      <span class="allowlist-status" aria-hidden="true">${desktopIcon(isAddress ? 'mail' : item.enabled ? 'check' : 'skipped')}</span>
       <div><b>${esc(value)}</b><small>${isAddress ? mailaiText('仅此邮箱') : mailaiText('整个域名及其子域名')} · ${esc(item.note || mailaiText('未填写备注'))}</small></div>
       ${readonly
         ? `<span class="allowlist-source" title="此项由系统配置提供，只能在对应配置中修改" data-i18n-title="ui.0064b3b262db">${esc(item.source || mailaiText('系统配置'))}</span>`
@@ -27538,12 +27829,13 @@ function ruleScenarioField(item, field) {
 function renderRuleScenarios() {
   const host = document.getElementById('rule-scenario-grid');
   if (!host) return;
-  const icons = {get '身份认证'() { return mailaiText('证'); },get '发件身份'() { return mailaiText('人'); },get '链接链路'() { return mailaiText('链'); },get '附件载荷'() { return mailaiText('附'); },get '社工话术'() { return mailaiText('话'); },get '行为画像'() { return mailaiText('习'); },get '视觉内容'() { return mailaiText('图'); },get '垃圾营销'() { return mailaiText('邮'); }};
+  const icons = {'身份认证':'shield', '发件身份':'account', '链接链路':'link', '附件载荷':'attach',
+    '社工话术':'chat', '行为画像':'activity', '会话变化':'exchange', '视觉内容':'image', '垃圾营销':'blocked'};
   host.innerHTML = _ruleScenarioData.map(item => {
     const enabled = item.enabled_count > 0;
     const state = item.enabled_count === item.total ? (mailaiT('rules.allOn') || '全部开启') : (enabled ? (mailaiT('rules.partialOn') || '{on}/{total} 开启').replace('{on}', item.enabled_count).replace('{total}', item.total) : (mailaiT('rules.allOff') || '已关闭'));
     return `<article class="rule-scenario-card ${enabled ? '' : 'disabled'}" data-category="${esc(item.category)}">
-      <div class="scenario-card-head"><span>${icons[item.category] || mailaiText('检')}</span><label class="switch" title="${(mailaiT('rules.toggleTitle') || '开启或关闭{name}').replace('{name}', esc(ruleScenarioField(item, 'title')))}"><input class="scenario-enabled" type="checkbox" ${enabled ? 'checked' : ''}><i></i></label></div>
+      <div class="scenario-card-head"><span>${desktopIcon(icons[item.category] || 'search')}</span><label class="switch" title="${(mailaiT('rules.toggleTitle') || '开启或关闭{name}').replace('{name}', esc(ruleScenarioField(item, 'title')))}"><input class="scenario-enabled" type="checkbox" ${enabled ? 'checked' : ''}><i></i></label></div>
       <h4>${esc(ruleScenarioField(item, 'title'))}</h4><p>${esc(ruleScenarioField(item, 'description'))}</p><small>${esc(ruleScenarioField(item, 'example'))}</small>
       <div class="scenario-control"><label>${mailaiT('rules.sensitivity') || '提醒敏感度'}<select class="scenario-sensitivity" ${enabled ? '' : 'disabled'}><option value="relaxed" ${item.sensitivity === 'relaxed' ? 'selected' : ''}>${mailaiT('rules.sensRelaxed') || '宽松 · 少提醒'}</option><option value="balanced" ${item.sensitivity === 'balanced' ? 'selected' : ''}>${mailaiT('rules.sensBalanced') || '均衡 · 推荐'}</option><option value="strict" ${item.sensitivity === 'strict' ? 'selected' : ''}>${mailaiT('rules.sensStrict') || '严格 · 多提醒'}</option></select></label><em>${state}</em></div>
     </article>`;
@@ -27909,12 +28201,12 @@ function renderSidebarAccounts() {
       const syncDetail = [syncFailureReason(account.sync_error, account.sync_issue_kind) || oversizedDetail || mailaiSystemMessage(account.sync_message) || account.user, deferredDetail].filter(Boolean).join(' · ');
       return `<section class="sidebar-account ${collapsed ? 'collapsed' : ''}" data-sidebar-account="${esc(account.id)}">
         <div class="sidebar-account-heading">
-        <button type="button" class="account-collapse" data-account-collapse="${esc(account.id)}" aria-label="${collapsed ? mailaiText('展开') : mailaiText('收起')} ${esc(account.user)}" aria-expanded="${!collapsed}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
+        <button type="button" class="account-collapse" data-account-collapse="${esc(account.id)}" aria-label="${collapsed ? mailaiText('展开') : mailaiText('收起')} ${esc(account.user)}" aria-expanded="${!collapsed}">${desktopIcon('next')}</button>
         <button type="button" class="sidebar-account-head" data-account-action="inbox" data-account-id="${esc(account.id)}" title="查看 ${esc(account.user)} 的收件箱" data-i18n-title="ui.81208a9b139f">
           <span class="sidebar-account-avatar" data-avatar-tone="${mailAvatarTone('', account.user)}">${esc(accountMark(account))}</span><span class="sidebar-account-identity"><b>${esc(localStorage.getItem('alias:' + account.id) || account.user.split('@')[0])}</b><small>${esc(account.user.split('@')[1] || (mailaiT('acct.stateReady') || '已连接'))}</small></span>
         </button>
         ${statusVisible ? `<button type="button" data-account-recovery="${esc(account.id)}" class="account-sync-state warning" aria-haspopup="dialog" title="${esc(syncDetail)}">${esc(status)}</button>` : ''}
-        <details class="account-menu"><summary aria-label="管理 ${esc(account.user)}" title="${mailaiT('side.accountOptions') || '邮箱选项'}" data-i18n-aria="ui.01040917d2fe">⋯</summary><div>
+        <details class="account-menu"><summary aria-label="管理 ${esc(account.user)}" title="${mailaiT('side.accountOptions') || '邮箱选项'}" data-i18n-aria="ui.01040917d2fe">${desktopIcon('more')}</summary><div>
           ${index > 0 ? `<button type="button" data-account-move="up">${mailaiT('side.moveAccountUp') || '上移邮箱'}</button>` : ''}
           ${index < accounts.length - 1 ? `<button type="button" data-account-move="down">${mailaiT('side.moveAccountDown') || '下移邮箱'}</button>` : ''}
           <button type="button" data-account-recovery="${esc(account.id)}">${esc(mailaiText('同步与问题邮件'))}</button>
@@ -27922,7 +28214,14 @@ function renderSidebarAccounts() {
           <button type="button" data-account-manage="${esc(account.id)}">${mailaiT('side.manageAccount') || '管理此邮箱'}</button>
         </div></details>
         </div>
-        <div class="sidebar-account-folders">${[['favorites', mailaiT('side.favorites') || '我的收藏','m10 2 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8Z'],['inbox', mailaiT('side.inbox') || '收件箱'],['sent', mailaiT('side.sent') || '已发送','m3 9 14-6-5 14-3-6-6-2Zm6 2 8-8'],['drafts', mailaiT('side.drafts') || '草稿箱','M5 2h7l4 4v12H5zM12 2v5h4M8 11h5M8 14h4'],['local_archive', mailaiText('本地归档'),'M3 4h14v4H3zM4 8v9h12V8M8 11h4'],['trash', mailaiT('side.trash') || '已删除','M4 6h12M7 6V3h6v3M6 8l1 9h6l1-9']].map(([action,label,path]) => `<button type="button" data-account-action="${action}" data-account-id="${esc(account.id)}">${action === 'inbox' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mailbox-icon-inbox"/></svg>' : `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`}<span>${label}</span></button>`).join('')}</div>
+        <div class="sidebar-account-folders">${[
+          ['favorites', mailaiT('side.favorites') || '我的收藏', 'bookmark'],
+          ['inbox', mailaiT('side.inbox') || '收件箱', 'inbox'],
+          ['sent', mailaiT('side.sent') || '已发送', 'send'],
+          ['drafts', mailaiT('side.drafts') || '草稿箱', 'file'],
+          ['local_archive', mailaiText('本地归档'), 'archive'],
+          ['trash', mailaiT('side.trash') || '已删除', 'trash']
+        ].map(([action,label,icon]) => `<button type="button" data-account-action="${action}" data-account-id="${esc(account.id)}">${desktopIcon(icon)}<span>${label}</span></button>`).join('')}</div>
       </section>`;
     }).join('');
   if (host._sidebarMarkup !== markup || !host.firstElementChild) {
@@ -28019,6 +28318,7 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     localStorage.setItem('mailai-browsing-account', accountId);
     _systemConfig.accounts.forEach(item => { item.active = item.id === accountId; });
     _systemConfig.mail.user = account.user;
+    clearAssistantHistoryList();
     renderAssistantWelcome();
     window.mailaiDrafts?.forAccount();
     if (typeof updateAssistantScopeControl === 'function') updateAssistantScopeControl();
@@ -29574,6 +29874,10 @@ function mailAnalysisStatusText(task) {
   return readingActionText(key || 'read.analysisRunning');
 }
 
+function mailRiskIcon(severity) {
+  return desktopIcon(severity === 'muted' ? 'pending' : ['danger','warn'].includes(severity) ? 'alert' : 'check');
+}
+
 function updateMailAnalysisUI(id, accountId) {
   if (!isSelectedAnalysisMail(id, accountId)) return;
   const key = mailAnalysisKey(id, accountId), task = mailAnalysisStates.get(key);
@@ -29594,7 +29898,7 @@ function updateMailAnalysisUI(id, accountId) {
     const icon = result.querySelector('[data-mail-security-icon]');
     if (icon) {
       const severity = riskLabel().class;
-      icon.textContent = busy ? '' : severity === 'muted' ? '…' : ['danger','warn'].includes(severity) ? '!' : '✓';
+      icon.innerHTML = busy ? '' : mailRiskIcon(severity);
     }
     const action = result.querySelector('[data-mail-analysis-action]');
     if (action) {
@@ -29748,12 +30052,12 @@ function renderReadingPane(e) {
   const important = mailPriorityKeys[e.priority] === 'prio.high';
   const attachments = (e.attachments || []).length ? `
     ${e.attachments.length > 1 ? `<button type="button" class="reading-attachment-toggle" aria-controls="reading-files" aria-expanded="false" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12 20.5a6 6 0 0 1-8.5-8.5l9.3-9.3a4 4 0 0 1 5.7 5.7l-9.4 9.4a2 2 0 0 1-2.8-2.9L15 6.2"/></svg>
+      ${desktopIcon('attach')}
       <span class="attachment-total"></span>
       <span class="attachment-example" aria-hidden="true"><bdi>${esc(e.attachments[0].name)}</bdi><span data-i18n="read.otherFiles"> 等</span></span>
       <span class="attachment-expand" data-i18n="read.showFiles">展开全部</span>
       <span class="attachment-collapse" data-i18n="common.collapse">收起</span>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      ${desktopIcon('down')}
     </button>` : ''}
     <div class="reading-section reading-attachments" id="reading-files">
       <div class="section-title"><span><span data-i18n="ui.c7225dbf105e">附件</span><span class="reading-attachment-count">${e.attachments.length}</span></span></div>
@@ -29768,16 +30072,15 @@ function renderReadingPane(e) {
 
   // 操作按钮
   const replyActions = `<div class="reading-reply-group" role="toolbar" aria-label="邮件回复操作" data-i18n-aria="ui.28acc057be3f">
-    <button type="button" class="btn-ghost reading-icon-action reading-primary-action reading-reply-left" aria-label="回复" data-tooltip="回复" data-mail-action="reply" onclick="composeFromEmail('reply')" data-i18n-aria="ui.cf945e21ddef" data-i18n-tooltip="ui.cf945e21ddef"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h9c4 0 6.5 2 7 6"/></svg><span class="reading-action-label"><span data-i18n="ui.cf945e21ddef">回复</span></span></button>
-    <button type="button" class="btn-ghost reading-icon-action reading-reply-left" aria-label="回复全部" data-tooltip="回复全部" onclick="composeFromEmail('reply_all')" data-i18n-aria="ui.6053deabe328" data-i18n-tooltip="ui.6053deabe328"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6-6 6 6 6m5-12-6 6 6 6M9 12h5c3.5 0 6 2 6.5 6"/></svg><span class="reading-action-label"><span data-i18n="ui.6053deabe328">回复全部</span></span></button>
-    <button type="button" class="btn-ghost reading-icon-action reading-forward" aria-label="转发" data-tooltip="转发" onclick="composeFromEmail('forward')" data-i18n-aria="ui.02107ba378e2" data-i18n-tooltip="ui.02107ba378e2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 6 6-6 6m6-6h-9c-4 0-6.5 2-7 6"/></svg><span class="reading-action-label"><span data-i18n="ui.02107ba378e2">转发</span></span></button>
+    <button type="button" class="btn-ghost reading-icon-action reading-primary-action reading-reply-left" aria-label="回复" data-tooltip="回复" data-mail-action="reply" onclick="composeFromEmail('reply')" data-i18n-aria="ui.cf945e21ddef" data-i18n-tooltip="ui.cf945e21ddef">${desktopIcon('reply')}<span class="reading-action-label"><span data-i18n="ui.cf945e21ddef">回复</span></span></button>
+    <button type="button" class="btn-ghost reading-icon-action reading-reply-left" aria-label="回复全部" data-tooltip="回复全部" onclick="composeFromEmail('reply_all')" data-i18n-aria="ui.6053deabe328" data-i18n-tooltip="ui.6053deabe328">${desktopIcon('replyAll')}<span class="reading-action-label"><span data-i18n="ui.6053deabe328">回复全部</span></span></button>
+    <button type="button" class="btn-ghost reading-icon-action reading-forward" aria-label="转发" data-tooltip="转发" onclick="composeFromEmail('forward')" data-i18n-aria="ui.02107ba378e2" data-i18n-tooltip="ui.02107ba378e2">${desktopIcon('forwardMail')}<span class="reading-action-label"><span data-i18n="ui.02107ba378e2">转发</span></span></button>
     <span class="reading-reply-divider" aria-hidden="true"></span>
     <button type="button" class="btn-ghost reading-icon-action btn-correspondence" aria-label="查看往来邮件" data-tooltip="查看往来邮件" onclick="openCorrespondence()" data-i18n-aria="ui.5417c13433ae" data-i18n-tooltip="ui.5417c13433ae"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></svg><span class="reading-action-label"><span data-i18n="ui.d11fbf68d8e2">往来</span></span></button>
   </div>`;
-  const actionIcon = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-  const restoreIcon = actionIcon('M4 11a8 8 0 1 1 2 7M4 5v6h6');
-  const checkIcon = actionIcon('M4 12l5 5L20 6');
-  const shieldIcon = actionIcon('M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5zM9 12l2 2 4-4');
+  const restoreIcon = desktopIcon('undo');
+  const checkIcon = desktopIcon('check');
+  const shieldIcon = desktopIcon('shield');
   const flagIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path class="hover-icon-part" d="M5 5c3-2 5 2 8 0s5-1 6 0v10c-3-1-4-2-7 0s-5-2-7 0"/></svg>`;
   let decisionActions = '';
   if (e.status === 'quarantine' || e.status === 'spam') {
@@ -29803,14 +30106,14 @@ function renderReadingPane(e) {
           <button type="button" class="phishing-alert-banner" aria-live="assertive" onclick="toggleSecurityAnalysis(true)">
             <span class="phishing-alert-icon" aria-hidden="true">${securityIcon('danger')}</span>
             <span class="phishing-alert-copy"><b>${mailaiT('read.alertTitle') || '高风险邮件，请先核实再操作'}</b><small>${mailaiT('read.alertHint') || '不要直接点击链接、回复敏感信息或打开可疑附件'}</small></span>
-            <em>${mailaiT('read.alertAction') || '查看安全依据'} <span aria-hidden="true">→</span></em>
+            <em>${mailaiT('read.alertAction') || '查看安全依据'} <span aria-hidden="true">${desktopIcon('forward')}</span></em>
           </button>` : ''}
         <div class="reading-header-summary">
           <div class="reading-heading-row">
             <h2 class="reading-subject">${esc(String(e.subject ?? '').trim() || mailaiText('（无主题）'))}</h2>
             <button type="button" class="security-result-trigger letterhead-score security-${risk.class} ${riskNeedsAttention ? 'needs-attention' : ''} ${risk.class === 'danger' && riskNeedsAttention ? 'risk-attention-intro' : ''}" title="${esc(e.verdict === 'unreviewed' ? readingActionText('read.analyze') : mailaiText('打开智能研判明细'))}" ${e.verdict === 'unreviewed' ? 'data-mail-analyze' : 'aria-expanded="false" aria-controls="security-analysis-panel" aria-haspopup="dialog" onclick="toggleSecurityAnalysis()"'}>
               <i class="letterhead-art" aria-hidden="true"></i>
-              <span aria-hidden="true" data-mail-security-icon>${risk.class === 'danger' || risk.class === 'warn' ? '!' : risk.class === 'muted' ? '…' : '✓'}</span>
+              <span aria-hidden="true" data-mail-security-icon>${mailRiskIcon(risk.class)}</span>
               <small class="security-caption" data-i18n="read.securityResult">${mailaiT('read.securityResult') || '安全结果'}</small>
               ${risk.class === 'muted' ? '' : `<small class="score-caption" data-i18n="rules.riskScore">${mailaiT('rules.riskScore') || '风险分'}</small>`}
               <b>${esc(risk.text)}</b>${e.verdict === 'unreviewed' ? `<i class="security-analysis-action" data-mail-analysis-action>${esc(readingActionText('read.analyze'))}</i>` : risk.class === 'muted' ? '' : `<em>${riskScore}</em>`}
@@ -29966,7 +30269,7 @@ function renderCorrespondence(data, currentId) {
   const items = allItems.filter(item => item.status !== 'trash');
   const notice = data?.operationNotice ? `<p class="correspondence-result" role="status">${esc(data.operationNotice)}</p>` : '';
   if (!items.length) return `<div class="correspondence-empty">
-    <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v11H4zM5 8l7 6 7-6"/></svg></span>
+    <span aria-hidden="true">${desktopIcon('mail')}</span>
     <h4>${allItems.length ? mailaiText('往来邮件已清空') : mailaiText('还没有往来邮件')}</h4>
     <p>${allItems.length ? mailaiText('已移入垃圾箱的邮件不再显示，可前往垃圾箱查看或恢复。') : mailaiText('当前邮箱已同步的记录中没有找到该联系人的邮件。')}</p>${notice}
   </div>`;
@@ -29974,7 +30277,7 @@ function renderCorrespondence(data, currentId) {
   return `${notice}<div class="correspondence-toolbar" role="toolbar" aria-label="选择并删除往来邮件" data-i18n-aria="ui.1b527f97a562">
     <button type="button" data-correspondence-select-all aria-pressed="false" ${selectable ? '' : 'disabled'}><span data-i18n="ui.2f5b7e856684">全选${selectable ? `（${selectable}）` : ''}</span></button>
     <span id="correspondence-selected-count" role="status" aria-live="polite"><span data-i18n="ui.59b59ca68c87">点击查看邮件，勾选后可批量操作</span></span>
-    <button type="button" class="correspondence-delete" data-correspondence-delete disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M7 6V4h6v2M6 8l.7 8h6.6l.7-8M8.5 9.5v4M11.5 9.5v4"/></svg><span><span data-i18n="ui.efab544030fc">移入垃圾箱</span></span></button>
+    <button type="button" class="correspondence-delete" data-correspondence-delete disabled>${desktopIcon('trash')}<span><span data-i18n="ui.efab544030fc">移入垃圾箱</span></span></button>
   </div><div class="correspondence-list" role="list" aria-label="往来邮件查找结果" data-i18n-aria="ui.c70d0e2a21b1">
     ${items.map(item => {
       const isCurrent = Number(item.id) === Number(currentId);
@@ -30232,7 +30535,7 @@ function feedbackEmail(id, kind) {
   mailaiBindUI(document.getElementById('feedback-title'), "textContent", () => (isFalsePositive ? mailaiText('这是一封正常邮件') : mailaiText('这是一封风险邮件')));
   mailaiBindUI(document.getElementById('feedback-subtitle'), "textContent", () => (isFalsePositive ? mailaiText('告诉我们本次判断为什么不准确') : mailaiText('告诉我们遗漏了哪些风险信号')));
   renderFeedbackImpact();
-  document.getElementById('feedback-reasons').innerHTML = feedbackReasonOptions[kind].map(reason => `<button type="button" data-feedback-reason="${esc(reason)}"><span>✓</span>${mailaiLabelHTML(reason)}</button>`).join('');
+  document.getElementById('feedback-reasons').innerHTML = feedbackReasonOptions[kind].map(reason => `<button type="button" data-feedback-reason="${esc(reason)}"><span>${desktopIcon('check')}</span>${mailaiLabelHTML(reason)}</button>`).join('');
   const note = document.getElementById('feedback-note');
   note.value = '';
   mailaiBindUI(note, "placeholder", () => (isFalsePositive ? mailaiText('例如：该发件人为长期合作方，邮件内容与当前项目一致') : mailaiText('例如：链接域名与官方域名不一致，并要求立即登录验证')));
@@ -30381,7 +30684,7 @@ function showDigestGeneratePrompt() {
   document.getElementById('digest-body').innerHTML = `
     <div class="digest-empty">
       <p>${mailaiT('digest.notGenerated') || '今日日报尚未生成。'}</p>
-      <button id="btn-generate-today" class="action-btn action-primary"><svg viewBox="0 0 20 20"><path d="M15.5 6V3.5M15.5 3.5H13M15.2 6A6.5 6.5 0 1 0 16 12"/></svg>${mailaiT('digest.generateToday') || '生成今日日报'}</button>
+      <button id="btn-generate-today" class="action-btn action-primary">${desktopIcon('refresh')}${mailaiT('digest.generateToday') || '生成今日日报'}</button>
     </div>
   `;
   document.getElementById('btn-generate-today').addEventListener('click', generateDigest);
@@ -30693,7 +30996,7 @@ async function loadMailboxFolders({quiet = false, force = false} = {}) {
     const protectedNames = new Set([mailboxFolders.find(folder => (folder.flags || []).some(flag => /inbox/i.test(flag)))?.name || 'INBOX']);
     const host = document.getElementById('server-folder-nav');
     host.innerHTML = mailboxFolders.filter(folder => folder.selectable !== false && !protectedNames.has(folder.name)).map(folder => `<button type="button" class="nav-item" data-server-folder="${esc(folder.name)}" title="共 ${Number(folder.messages || 0)} 封，未读 ${Number(folder.unseen || 0)} 封；点击同步" data-i18n-title="ui.42df419f8be1">
-      <span class="icon"><svg viewBox="0 0 20 20"><path d="M3.5 5.5h5l1.5 2h6.5v8h-13z"/></svg></span><span class="server-folder-name">${esc(folder.name)}</span><span class="count">${Number(folder.messages || 0)}</span></button>`).join('') || "<small><span data-i18n=\"ui.1e493603d28e\">没有其他文件夹</span></small>";
+      <span class="icon">${desktopIcon('folder')}</span><span class="server-folder-name">${esc(folder.name)}</span><span class="count">${Number(folder.messages || 0)}</span></button>`).join('') || "<small><span data-i18n=\"ui.1e493603d28e\">没有其他文件夹</span></small>";
     updateSidebar();
     return true;
   } catch (error) {
@@ -30875,7 +31178,7 @@ function renderAttachmentCenter() {
       <span class="attachment-card-side"><button type="button" class="attachment-compare-action" data-assistant-file data-email-id="${item.email_id}" data-attachment-index="${item.index}" aria-label="${esc(mailaiText('分析邮件附件'))}" title="${esc(mailaiText('分析邮件附件'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 2.2 5.8L18 10l-5.8 2.2L10 18l-2.2-5.8L2 10l5.8-2.2Z"/></svg></button><button type="button" class="attachment-compare-action" data-attachment-tools data-email-id="${item.email_id}" data-attachment-index="${item.index}" aria-label="附件操作：${esc(item.name)}" title="附件操作" aria-haspopup="dialog" data-i18n-title="ui.24c0c6687fe1" data-i18n-aria="ui.debe2b33cb8d"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1"/><circle cx="10" cy="10" r="1"/><circle cx="16" cy="10" r="1"/></svg></button>
         ${['danger', 'warn'].includes(getRiskLabel(item.score, item.verdict, item).class) ? `<em class="attachment-risk">${getRiskLabel(item.score, item.verdict, item).text}</em>` : ''}
         ${attachmentPreviewAction(mailboxResourceUrl(`/api/emails/${item.email_id}/attachments/${item.index}`, attachmentCenterAccountId), item.name)}
-        <a class="attachment-download-action" href="${mailboxResourceUrl(`/api/emails/${item.email_id}/attachments/${item.index}`, attachmentCenterAccountId)}" download="${esc(item.name)}" data-preview-download aria-label="${esc((mailaiT('att.downloadFile') || '下载 {name}').replace('{name}',item.name))}" title="${esc((mailaiT('att.downloadFile') || '下载 {name}').replace('{name}',item.name))}"><svg class="attachment-download" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 15h12"/></svg></a>
+        <a class="attachment-download-action" href="${mailboxResourceUrl(`/api/emails/${item.email_id}/attachments/${item.index}`, attachmentCenterAccountId)}" download="${esc(item.name)}" data-preview-download aria-label="${esc((mailaiT('att.downloadFile') || '下载 {name}').replace('{name}',item.name))}" title="${esc((mailaiT('att.downloadFile') || '下载 {name}').replace('{name}',item.name))}">${desktopIcon('download')}</a>
       </span>
     </article>`).join('') + (attachmentCenterHasMore ? "<button type=\"button\" class=\"attachment-retry\" data-attachment-more><span data-i18n=\"ui.92bf391321e2\">加载更多附件</span></button>" : '') : `<div class="attachment-empty">${mailaiT('att.noMatch') || '没有找到匹配的附件'}</div>`;
 }
@@ -30922,7 +31225,7 @@ function mailboxResourceUrl(path, accountId = activeMailAccount()?.id || '') {
 }
 
 function attachmentEyeIcon() {
-  return '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.5 8-5.5 8 5.5 8 5.5-3 5.5-8 5.5S2 10 2 10Z"/><circle cx="10" cy="10" r="2.3"/></svg>';
+  return desktopIcon('eye');
 }
 
 function attachmentPreviewAction(url, name) {
@@ -30930,7 +31233,7 @@ function attachmentPreviewAction(url, name) {
 }
 
 function attachmentDownloadAction(url, name) {
-  return `<a class="attachment-save-action" href="${esc(url)}" download="${esc(name)}" data-preview-download title="${esc(mailaiText('下载原文件'))}" aria-label="${esc(mailaiText('下载原文件') + '：' + name)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 15h12"/></svg></a>`;
+  return `<a class="attachment-save-action" href="${esc(url)}" download="${esc(name)}" data-preview-download title="${esc(mailaiText('下载原文件'))}" aria-label="${esc(mailaiText('下载原文件') + '：' + name)}">${desktopIcon('download')}</a>`;
 }
 
 function attachmentReference(link) {
@@ -31182,8 +31485,8 @@ function renderTodoCenter({refresh = false} = {}) {
     const recurrenceLabel = item.recurrence === 'weekly' ? mailaiText('每周重复') : item.recurrence === 'monthly' ? mailaiText('每月重复') : '';
     const recurrenceChip = recurrenceLabel ? `<button type="button" class="todo-recurrence-chip" data-todo-plan="${item.id}" title="${esc(mailaiText('点击修改重复周期'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 0 1 10.3-4.2L16 7.5M16 4v3.5h-3.5M16 10a6 6 0 0 1-10.3 4.2L4 12.5M4 16v-3.5h3.5"/></svg>${esc(recurrenceLabel)}</button>` : '';
     const sourceHTML = item.email_id
-      ? `<div class="todo-source-meta"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="m3 5 7 6 7-6"/></svg><button type="button" class="todo-source" data-todo-email="${item.email_id}" title="${esc(item.email_subject || '')}">${esc(context.grouped ? (item.email_id === context.latestEmailId ? mailaiText('最新邮件') : mailaiText('较早邮件')) : item.email_subject || mailaiText('查看来源邮件'))}</button>${context.grouped ? '' : `<time datetime="${esc(sourceDate)}">${esc(fmtDate(sourceDate))}</time>`}</div>`
-      : `<div class="todo-source-meta"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12M4 10h12M4 14.5h7"/></svg><span class="todo-source todo-source-manual">${esc(mailaiText('手动创建'))}</span><time datetime="${esc(sourceDate)}">${esc(fmtDate(sourceDate))}</time></div>`;
+      ? `<div class="todo-source-meta">${desktopIcon('mail')}<button type="button" class="todo-source" data-todo-email="${item.email_id}" title="${esc(item.email_subject || '')}">${esc(context.grouped ? (item.email_id === context.latestEmailId ? mailaiText('最新邮件') : mailaiText('较早邮件')) : item.email_subject || mailaiText('查看来源邮件'))}</button>${context.grouped ? '' : `<time datetime="${esc(sourceDate)}">${esc(fmtDate(sourceDate))}</time>`}</div>`
+      : `<div class="todo-source-meta">${desktopIcon('list')}<span class="todo-source todo-source-manual">${esc(mailaiText('手动创建'))}</span><time datetime="${esc(sourceDate)}">${esc(fmtDate(sourceDate))}</time></div>`;
     const snoozeHTML = item.status === 'done' ? '' : `<details class="todo-snooze-menu" data-todo-snooze-menu="${item.id}"><summary title="${esc(mailaiText('快速推迟截止时间与提醒'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v3.8l2.6 1.5"/></svg><span>${esc(mailaiText('推迟'))}</span></summary><div class="todo-snooze-popover" role="menu"><button type="button" data-todo-snooze="${item.id}" data-snooze-preset="tomorrow">${esc(mailaiText('明天'))}</button><button type="button" data-todo-snooze="${item.id}" data-snooze-preset="next_monday">${esc(mailaiText('下周一'))}</button><button type="button" data-todo-snooze="${item.id}" data-snooze-preset="plus_3d">${esc(mailaiText('+3 天'))}</button></div></details>`;
     return `<article class="todo-center-item ${item.status === 'done' ? 'done' : ''} ${overdue ? 'overdue' : ''}" data-todo-id="${item.id}">
       <label class="todo-select" title="选择此待办" data-i18n-title="ui.3e92834e2cf6"><input type="checkbox" aria-label="选择待办：${esc(item.title)}" data-todo-select="${item.id}" ${selectedTodoIds.has(item.id) ? 'checked' : ''} ${item.status === 'done' ? 'disabled' : ''} data-i18n-aria="ui.76e5f02ab646"><span></span></label>
@@ -31388,10 +31691,12 @@ document.getElementById('btn-todos').addEventListener('click', () => openTodoCen
 document.getElementById('btn-contacts').addEventListener('click', () => openContactCenter());
 document.getElementById('btn-close-contacts').addEventListener('click', closeContactCenter);
 document.querySelector('#contact-center > .attachment-center-backdrop').addEventListener('click', closeContactCenter);
-document.getElementById('btn-new-contact').addEventListener('click', () => openContactEditor());
+document.getElementById('btn-new-contact').addEventListener('click', event => openContactEditor(null, event.currentTarget));
 document.querySelectorAll('[data-close-contact-editor]').forEach(button => button.addEventListener('click', closeContactEditor));
 let contactSearchTimer = null;
 document.getElementById('contact-center-search').addEventListener('input', () => {
+  ++contactLoadRevision;
+  markContactListPending();
   clearTimeout(contactSearchTimer); contactSearchTimer = setTimeout(loadContactCenter, 150);
 });
 document.getElementById('contact-center-filters').addEventListener('click', event => {
@@ -31412,11 +31717,11 @@ document.getElementById('contact-center-list').addEventListener('click', async e
   const session = contactCenterSession;
   if (!session) return;
   const accountId = session.accountId;
-  const pick = event.target.closest('[data-contact-pick]');
-  if (pick) {
-    const email = pick.dataset.contactPick;
-    if (selectedContactEmails.has(email)) selectedContactEmails.delete(email); else selectedContactEmails.add(email);
-    renderContactCenter(); return;
+  const row = event.target.closest('[data-contact-email]');
+  if (contactPickerTarget && row && !event.target.closest('[data-contact-favorite]')) {
+    const contact = contactPickerContacts.get(row.dataset.contactEmail.toLowerCase());
+    if (contact) updateContactRecipients([contact], true);
+    return;
   }
   const favorite = event.target.closest('[data-contact-favorite]');
   if (favorite) {
@@ -31436,9 +31741,10 @@ document.getElementById('contact-center-list').addEventListener('click', async e
   const compose = event.target.closest('[data-contact-compose]');
   if (compose) { const email = compose.dataset.contactCompose; const contact = contactPickerContacts.get(email); closeContactCenter(); openCompose({account_id:accountId, to_addr:contactRecipientValue(contact || email)}); return; }
   const edit = event.target.closest('[data-contact-edit]');
-  if (edit) { openContactEditor(contactCenterItems.find(item => item.email === edit.dataset.contactEdit)); return; }
+  if (edit) { openContactEditor(contactCenterItems.find(item => item.email === edit.dataset.contactEdit), edit); return; }
   const remove = event.target.closest('[data-contact-delete]');
-  if (remove && (await mailaiAsk({get title() { return mailaiText('移除联系人'); }, message:remove.dataset.contactDelete + mailaiText('\n邮件往来记录会保留。'), get confirmText() { return mailaiText('移除联系人'); }, danger:true}))) {
+  if (remove && (await mailaiAsk({host:remove.closest('.contact-center-card'), get title() { return mailaiText('移除联系人'); }, message:remove.dataset.contactDelete + mailaiText('\n邮件往来记录会保留。'), get confirmText() { return mailaiText('移除联系人'); }, danger:true}))) {
+    if (session !== contactCenterSession) return;
     try { await api(`/api/mail/contacts?email=${encodeURIComponent(remove.dataset.contactDelete)}`, {accountId, method:'DELETE'}); if (session !== contactCenterSession) return; await loadContactCenter(); await loadData({silent:true}); toast(mailaiText('已从通讯录移除'), 'success'); }
     catch (error) { toast(mailaiText('移除失败：') + mailaiSystemMessage(error.message), 'error'); }
   }
@@ -31446,9 +31752,11 @@ document.getElementById('contact-center-list').addEventListener('click', async e
 document.getElementById('contact-form').addEventListener('submit', async event => {
   event.preventDefault();
   const session = contactEditorSession;
-  if (!session || session !== contactCenterSession) return;
-  const accountId = session.accountId;
+  if (!session?.center || session.center !== contactCenterSession) return;
+  const accountId = session.center.accountId;
   const button = event.currentTarget.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  const changes = window.mailaiContactEditor?.changes();
   setLoading(button, true, mailaiText('保存中…'));
   try {
     await api('/api/mail/contacts', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
@@ -31458,22 +31766,13 @@ document.getElementById('contact-form').addEventListener('submit', async event =
       favorite:document.getElementById('contact-favorite').checked,
       ...(window.mailaiDirectoryFields ? {profile:window.mailaiDirectoryFields(),directory_revision:window.mailaiDirectoryEditRevision?.()} : {}),
       ...(window.mailaiContactPersonaFields ? {comm_profile:window.mailaiContactPersonaFields()} : {}),
+      tag_changes:changes,
     })});
-    if (session !== contactCenterSession) return;
+    if (session.center !== contactCenterSession || session !== contactEditorSession) return;
+    if (changes) window.mailaiContactTagsSaved?.(changes);
     closeContactEditor(); await loadContactCenter(); await loadData({silent:true}); toast(mailaiText('联系人已保存，邮件列表姓名已更新'), 'success');
   } catch (error) { toast(mailaiText('保存失败：') + mailaiSystemMessage(error.message), 'error'); }
   finally { setLoading(button, false); }
-});
-document.getElementById('btn-cancel-contact-picker').addEventListener('click', closeContactCenter);
-document.getElementById('btn-apply-contacts').addEventListener('click', () => {
-  const target = document.getElementById(contactPickerTarget);
-  if (!target) return;
-  if (contactCenterSession?.draft !== draftSession || contactAccountId() !== composeAccountId || !document.body.classList.contains('compose-open')) {
-    closeContactCenter(); return toast(mailaiText('写信窗口或发件账号已变化，请重新选择收件人'), 'warn');
-  }
-  applyContactSelection(target, selectedContactEmails, contactPickerContacts);
-  const count = selectedContactEmails.size;
-  closeContactCenter(); target.focus(); contactInput = null; hideContactSuggestions(); window.mailaiScheduleComposePersona?.(40); toast(mailaiTemplate`收件人已更新，已选择 ${count} 位`, 'success');
 });
 document.getElementById('btn-close-todos').addEventListener('click', closeTodoCenter);
 document.querySelector('#todo-center .attachment-center-backdrop').addEventListener('click', closeTodoCenter);
@@ -31498,7 +31797,7 @@ document.getElementById('todo-complete-selected').addEventListener('click', asyn
 document.getElementById('todo-complete-all').addEventListener('click', async () => {
   const accountId = todoCenterAccountId;
   const ids = todoCenterRows.filter(item => item.status !== 'done' && (!window.mailaiTodoMatches || window.mailaiTodoMatches(item))).map(item => item.id);
-  if (!ids.length || !(await mailaiAsk({get title() { return mailaiText('完成当前视图的待办'); }, message:mailaiTemplate`将当前视图的 ${ids.length} 项未完成待办标记为完成，并取消它们的提醒。`, get confirmText() { return mailaiText('全部完成'); }}))) return;
+  if (!ids.length || !(await mailaiAsk({host:document.querySelector('.todo-center-card'), get title() { return mailaiText('完成当前视图的待办'); }, message:mailaiTemplate`将当前视图的 ${ids.length} 项未完成待办标记为完成，并取消它们的提醒。`, get confirmText() { return mailaiText('全部完成'); }}))) return;
   if (accountId !== todoCenterAccountId) return;
   try { await setTodoBatchStatus(ids); }
   catch (err) { toast(mailaiText('全部完成失败：') + mailaiSystemMessage(err.message), 'error'); }
@@ -31774,7 +32073,7 @@ function renderModelDataNotice(provider, baseUrl) {
   notice.className = `model-data-notice ${content.kind}`;
   document.getElementById('model-data-notice-title').textContent = content.title;
   document.getElementById('model-data-notice-copy').textContent = content.copy;
-  notice.querySelector('.model-data-notice-icon').textContent = content.kind === 'cloud' ? '!' : '✓';
+  notice.querySelector('.model-data-notice-icon').innerHTML = desktopIcon(content.kind === 'cloud' ? 'alert' : 'check');
 }
 
 document.getElementById('model-provider').addEventListener('change', async e => {
@@ -32072,9 +32371,10 @@ document.getElementById('dashboard-days').addEventListener('change', (e) => {
   loadDashboard(parseInt(e.target.value));
 });
 document.getElementById('btn-refresh-dashboard').addEventListener('click', async event => {
-  setLoading(event.currentTarget, true, mailaiText('刷新中…'));
+  const button = event.currentTarget;
+  setLoading(button, true, mailaiText('刷新中…'));
   try { await loadDashboard(_dashboardDays); }
-  finally { setLoading(event.currentTarget, false); }
+  finally { setLoading(button, false); }
 });
 document.getElementById('btn-dashboard-review').addEventListener('click', async () => {
   const first = _dashboardAttention[0];
@@ -32486,6 +32786,7 @@ document.getElementById('compose-from').addEventListener('change', async event =
   const previousContext = {...composeContext};
   const previousCapability = sendCapability;
   const card = document.querySelector('#compose-modal .compose-card');
+  if (contactPickerTarget) closeContactCenter();
   session.switching = true;
   card.inert = true;
   ++composeAiRevision;
@@ -32574,29 +32875,6 @@ document.getElementById('compose-quote-toggle').addEventListener('click', event 
   const quote = document.getElementById('compose-quote');
   const collapsed = quote.classList.toggle('collapsed');
   event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
-});
-document.querySelectorAll('.contact-input').forEach(input => {
-  input.addEventListener('focus', () => loadContactSuggestions(input));
-  input.addEventListener('input', () => { clearTimeout(contactTimer); contactTimer = setTimeout(() => loadContactSuggestions(input), 140); });
-  input.addEventListener('keydown', event => {
-    if (document.getElementById('contact-suggestions').classList.contains('hidden')) return;
-    if (event.key === 'ArrowDown') { event.preventDefault(); highlightContact(contactIndex + 1); }
-    else if (event.key === 'ArrowUp') { event.preventDefault(); highlightContact(contactIndex - 1); }
-    else if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); chooseContact(contactIndex); }
-    else if (event.key === 'Escape') hideContactSuggestions();
-  });
-  input.addEventListener('blur', () => {
-    input.value = normalizeRecipientText(input.value);
-    queueDraftSave(); refreshComposeAiContext();
-  });
-});
-document.querySelectorAll('.recipient-book-button').forEach(button => button.addEventListener('click', () => openContactCenter(button.dataset.contactTarget)));
-document.getElementById('contact-suggestions').addEventListener('mousedown', event => {
-  const option = event.target.closest('.contact-option');
-  if (option) { event.preventDefault(); chooseContact(Number(option.dataset.index)); }
-});
-document.addEventListener('mousedown', event => {
-  if (!event.target.closest('.contact-input') && !event.target.closest('#contact-suggestions')) hideContactSuggestions();
 });
 document.getElementById('btn-save-draft').addEventListener('click', closeCompose);
 document.getElementById('draft-state').addEventListener('click', () => saveCurrentDraft().catch(() => {}));
@@ -32726,7 +33004,7 @@ document.getElementById('compose-attachments').addEventListener('click', async e
 document.getElementById('btn-discard-draft').addEventListener('click', async () => {
   const session = draftSession;
   if (session.busy || session.closing || session.switching || session.canceled) return;
-  if ((session.id || draftHasContent(draftPayload())) && !(await mailaiAsk({get title() { return mailaiText('舍弃这封邮件？'); }, get message() { return mailaiText('已保存的本地草稿也会删除，无法撤销。'); }, get confirmText() { return mailaiText('舍弃草稿'); }, danger:true}))) return;
+  if ((session.id || draftHasContent(draftPayload())) && !(await mailaiAsk({host:document.querySelector('#compose-modal .compose-card'), get title() { return mailaiText('舍弃这封邮件？'); }, get message() { return mailaiText('已保存的本地草稿也会删除，无法撤销。'); }, get confirmText() { return mailaiText('舍弃草稿'); }, danger:true}))) return;
   if (session !== draftSession || session.busy || session.closing || session.switching || session.canceled) return;
   const accountId = session.accountId || composeAccountId;
   session.canceled = true;
@@ -33350,10 +33628,12 @@ document.getElementById('email-list').addEventListener('click', async event => {
   runGlobalSearch({immediate:true});
 });
 
-// A single Escape closes only the innermost writing layer, never the draft.
+// Close the innermost writing layer first. After returning to the address
+// book button, another Escape saves and closes the draft.
 document.addEventListener('keydown', event => {
-  if (event.isComposing || event.keyCode === 229) return;
-  if (event.key !== 'Escape' || !document.body.classList.contains('compose-open') || document.querySelector('dialog[open]')) return;
+  if (event.isComposing || event.keyCode === 229 || event.key !== 'Escape') return;
+  if (!document.body.classList.contains('compose-open') || document.body.classList.contains('productivity-compose-minimized')) return;
+  if (document.querySelector('dialog[open], #contact-center.attachment-center:not(.hidden)')) return;
   const visible = id => { const node = document.getElementById(id); return node && !node.classList.contains('hidden'); };
   let close = null;
   let focus = null;
@@ -33362,11 +33642,16 @@ document.addEventListener('keydown', event => {
   else if (visible('compose-preview-modal')) { close = closeComposePreview; focus = document.getElementById('btn-compose-preview'); }
   else if (visible('share-link-dialog')) { close = closeShareLinkDialog; focus = document.getElementById('btn-share-link'); }
   else if (visible('signature-manager')) { close = closeSignatureManager; focus = document.getElementById('btn-manage-signatures'); }
+  else if (contactPickerTarget) {
+    if (visible('contact-editor') || document.querySelector('#contact-center .contact-filter-menu[open]')) return;
+    close = closeContactCenter;
+  }
   else if (visible('compose-ai-panel')) { close = () => toggleComposeAiPanel(false); }
   else if (!document.getElementById('compose-format-tools').hidden) {
     focus = document.getElementById('btn-compose-format');
     close = () => focus.click();
   }
+  else if (!event.repeat && event.target.matches?.('.recipient-book-button')) { close = closeCompose; }
   if (!close) return;
   event.preventDefault(); event.stopImmediatePropagation();
   close();
@@ -33604,20 +33889,178 @@ function queueDraftSave({typing = false} = {}) {
 }
 
 ;
+/* ---- compose-contacts.js ---- */
+/* Live composition recipients and their shared address-book sidebar. */
+// The draft fields own the selection. Update rows in place to keep keyboard
+// focus and scroll position across edits, filtering and To/Cc/Bcc switches.
+function syncContactPicker() {
+  if (!contactPickerTarget) return;
+  const selected = new Set(recipientEmails(document.getElementById(contactPickerTarget).value));
+  for (const button of document.querySelectorAll('#contact-center-list [data-contact-pick]')) {
+    const checked = selected.has(button.dataset.contactPick.toLowerCase());
+    if (button.getAttribute('aria-pressed') === String(checked)) continue;
+    button.setAttribute('aria-pressed', String(checked));
+    button.closest('.contact-center-item').classList.toggle('selected', checked);
+  }
+  mailaiBindUI(document.getElementById('contact-picker-count'), 'textContent', () =>
+    selected.size ? mailaiTemplate`已选 ${selected.size} 位` : mailaiText('尚未选择'));
+}
+
+function revealContactTarget() {
+  // The address block scrolls independently in short windows. Keep the
+  // destination in view without moving focus out of the contact list.
+  const input = document.getElementById(contactPickerTarget);
+  if (!input || getComputedStyle(input).visibility === 'hidden') return;
+  const row = input.closest('.compose-recipient-field');
+  const host = row.closest('.compose-addresses');
+  (row.offsetHeight <= host.clientHeight ? row : input).scrollIntoView({block:'nearest', inline:'nearest'});
+}
+
+const contactAddressResize = new ResizeObserver(() => {
+  if (!contactPickerTarget) return;
+  const center = document.getElementById('contact-center');
+  if (!center.getClientRects().length) return;
+  // WebKit leaves focus on the body after a pointer-activated button.
+  if (document.activeElement === document.body || center.contains(document.activeElement)) revealContactTarget();
+});
+
+function setContactPickerTarget(target) {
+  contactPickerTarget = target;
+  if (target && target !== 'compose-to') document.querySelector('.compose-extra-recipients').open = true;
+  for (const button of document.querySelectorAll('.recipient-book-button')) {
+    button.setAttribute('aria-expanded', String(button.dataset.contactTarget === target));
+  }
+  for (const button of document.querySelectorAll('[data-picker-target]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.pickerTarget === target));
+  }
+  syncContactPicker();
+  if (target) revealContactTarget();
+}
+
+function updateContactRecipients(contacts, toggle = false) {
+  const input = document.getElementById(contactPickerTarget);
+  if (!input || !contacts.length) return;
+  if (contactCenterSession?.draft !== draftSession || contactAccountId() !== composeAccountId ||
+      !document.body.classList.contains('compose-open')) {
+    closeContactCenter();
+    return toast(mailaiText('写信窗口或发件账号已变化，请重新选择收件人'), 'warn');
+  }
+  if (draftSession.busy || draftSession.closing || draftSession.switching || draftSession.canceled) return;
+  // Remove only the clicked address. Select-all is additive, including when
+  // the list is filtered and there is unfinished text in the field.
+  const email = contacts[0].email.toLowerCase();
+  if (toggle && recipientEmails(input.value).includes(email)) {
+    input.value = splitRecipientTokens(input.value).filter(token => !recipientEmails(token).includes(email)).join(', ');
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+  } else {
+    appendRecipients(input, contacts);
+  }
+  input.dispatchEvent(new Event('change', {bubbles:true}));
+  hideContactSuggestions();
+  revealContactTarget();
+}
+
+// Reuse the account-scoped address book and its filters in the composer.
+const contactCenterHome = document.createComment('contact-center');
+document.getElementById('contact-center').before(contactCenterHome);
+function dockContactCenter(docked) {
+  const center = document.getElementById('contact-center');
+  const card = center.querySelector('.contact-center-card');
+  const editor = document.querySelector('#compose-modal > .compose-card');
+  if (docked) {
+    toggleComposeAiPanel(false);
+    editor.after(center);
+    contactAddressResize.observe(editor.querySelector('.compose-addresses'));
+    editor.setAttribute('aria-owns', center.id);
+    card.removeAttribute('aria-modal');
+  } else {
+    contactAddressResize.disconnect();
+    contactCenterHome.after(center);
+    editor.removeAttribute('aria-owns');
+    card.setAttribute('aria-modal', 'true');
+  }
+  center.classList.toggle('attachment-center', !docked);
+  center.classList.toggle('compose-contacts', docked);
+  card.setAttribute('role', docked ? 'region' : 'dialog');
+  document.getElementById('contact-picker-footer').classList.toggle('hidden', !docked);
+}
+
+document.getElementById('contact-center').addEventListener('keydown', event => {
+  if (!contactPickerTarget || event.isComposing || !['ArrowDown','ArrowUp'].includes(event.key)) return;
+  if (!event.target.matches('#contact-center-search, [data-contact-pick]')) return;
+  const buttons = [...document.querySelectorAll('#contact-center-list:not([inert]) [data-contact-pick]')];
+  const index = buttons.indexOf(event.target);
+  const next = index + (event.key === 'ArrowDown' ? 1 : -1);
+  if (next < -1 || !buttons.length) return;
+  event.preventDefault();
+  (next < 0 ? document.getElementById('contact-center-search') : buttons[next])?.focus();
+});
+
+document.getElementById('btn-apply-contacts').addEventListener('click', closeContactCenter);
+document.querySelectorAll('[data-picker-target]').forEach(button => {
+  button.addEventListener('click', () => setContactPickerTarget(button.dataset.pickerTarget));
+});
+document.querySelector('.compose-extra-recipients').addEventListener('toggle', event => {
+  if (contactPickerTarget && !event.target.open) setContactPickerTarget('compose-to');
+});
+
+document.querySelectorAll('.contact-input').forEach(input => {
+  input.addEventListener('focus', () => {
+    if (contactPickerTarget && input.id !== contactPickerTarget) setContactPickerTarget(input.id);
+    loadContactSuggestions(input);
+  });
+  input.addEventListener('input', () => {
+    if (input.id === contactPickerTarget) syncContactPicker();
+    clearTimeout(contactTimer);
+    if (document.activeElement === input) contactTimer = setTimeout(() => loadContactSuggestions(input), 140);
+  });
+  input.addEventListener('change', () => { if (input.id === contactPickerTarget) syncContactPicker(); });
+  input.addEventListener('keydown', event => {
+    if (document.getElementById('contact-suggestions').classList.contains('hidden')) return;
+    if (event.key === 'ArrowDown') { event.preventDefault(); highlightContact(contactIndex + 1); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); highlightContact(contactIndex - 1); }
+    else if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); chooseContact(contactIndex); }
+    else if (event.key === 'Escape') hideContactSuggestions();
+  });
+  input.addEventListener('blur', () => {
+    input.value = normalizeRecipientText(input.value);
+    queueDraftSave(); refreshComposeAiContext();
+  });
+});
+document.querySelectorAll('.recipient-book-button').forEach(button => button.addEventListener('click', () => {
+  if (button.dataset.contactTarget === contactPickerTarget) closeContactCenter();
+  else openContactCenter(button.dataset.contactTarget);
+}));
+document.getElementById('contact-suggestions').addEventListener('mousedown', event => {
+  const option = event.target.closest('.contact-option');
+  if (option) { event.preventDefault(); chooseContact(Number(option.dataset.index)); }
+});
+document.addEventListener('mousedown', event => {
+  if (!event.target.closest('.contact-input') && !event.target.closest('#contact-suggestions')) hideContactSuggestions();
+});
+
+globalThis.MailAIModules?.register('composeContacts', {
+  syncContactPicker,
+  setContactPickerTarget,
+  updateContactRecipients,
+  dockContactCenter,
+});
+
+;
 /* ---- assistant-actions.js ---- */
 /* Decorative only. Never hold up a mailbox refresh or move the user's focus. */
 const assistantActionArt = {
-  rule: 'M10 2h4l1 3 3-1 2 3-2 3 3 2-1 4-3 1v3l-4 2-2-3-4 1-2-3 1-3-3-2 1-4 3-1V4Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  move: 'M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v2M2 7v12a2 2 0 0 0 2 2h15l3-11H5L2 20',
-  restore: 'M3 13h5l2 3h4l2-3h5M3 13l3-8h2m8 0h2l3 8v7H3v-7M12 2v9m-3-3 3 3 3-3',
-  unread: 'M19 11v8H3V5h10M3 6l8 7 4-3M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  rule: 'M10 2.5h4l.6 2.5 2.1 1.2 2.5-.7 2 3.5-1.9 1.8v2.4l1.9 1.8-2 3.5-2.5-.7-2.1 1.2-.6 2.5h-4L9.4 19l-2.1-1.2-2.5.7-2-3.5 1.9-1.8v-2.4L2.8 9l2-3.5 2.5.7L9.4 5zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  move: 'M2.5 7a2.5 2.5 0 0 1 2.5-2.5h4l2.5 2.5H19a2.5 2.5 0 0 1 2.5 2.5V17a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 17zM9 13h6m-2.5-2.5L15 13l-2.5 2.5',
+  restore: 'M3 13h5l2 3h4l2-3h5M3 13l3-8h1m10 0h1l3 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 2.5V11m-3-3 3 3 3-3',
+  unread: 'M21 11v6a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17V7.5A2.5 2.5 0 0 1 5.5 5H13M3.5 7l7.3 5a2 2 0 0 0 2.4 0l3.2-2.2M21.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   star: 'm12 2 3 6.5 7 1-5 5 .9 7-5.9-3.4-5.9 3.4.9-7-5-5 7-1Z',
-  favorite: 'M6 3h12v18l-6-4-6 4Z',
+  favorite: 'M5.5 5.5A2.5 2.5 0 0 1 8 3h8a2.5 2.5 0 0 1 2.5 2.5V21L12 17l-6.5 4z',
   undo: 'M9 5 3 11l6 6M3 11h11q7 0 7 8',
   analysis: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6M7 10l2 2 4-4',
   fp: 'M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 11l3 3 5-6',
   fn: 'M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M12 7v5m0 4v.1',
-  draft_reply: 'M4 4h16v16H4Z M8 9h8m-8 4h6',
+  draft_reply: 'M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5M17 3a2.8 2.8 0 0 1 4 4l-8 8-5 1 1-5z',
   scanning: 'M21 12a9 9 0 1 1-9-9',
   done: 'M4 12l5 5 11-11',
 };
@@ -33625,7 +34068,7 @@ const assistantActionArt = {
 function assistantReceiptIcon(kind) {
   const shape = kind === 'unstar' ? 'star' : kind === 'unfavorite' ? 'favorite' : kind;
   const path = assistantActionArt[shape] || assistantActionArt.done;
-  return `<span class="assistant-receipt-icon" data-effect="${esc(kind)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="${path}"/></svg></span>`;
+  return `<span class="assistant-receipt-icon" data-effect="${esc(kind)}" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="${path}"/></svg></span>`;
 }
 
 function animateAssistantMail(card, params, accountId, kind) {
@@ -34108,7 +34551,7 @@ async function showMailPlans(panel,owner,back){
     try{
       const {plans,rules,muted}=await planRequest(owner,'');
       if(!current())return;
-      body.innerHTML=`<header><button type="button" data-back class="result-back">‹　${esc(planText('back'))}</button><h2>${esc(planText('history'))}</h2></header>
+      body.innerHTML=`<header><button type="button" data-back class="result-back">${xiaoyouIcon('back')}${esc(planText('back'))}</button><h2>${esc(planText('history'))}</h2></header>
         <nav>${['all','pending','running','failed','done'].map(key=>`<button type="button" data-state-filter="${key}" aria-pressed="${key===filter}">${esc(planText(key))} ${plans.filter(p=>key==='all'||p.state===key).length}</button>`).join('')}
         <button type="button" data-refresh>${esc(planText('refresh'))}</button></nav>
         <div class="organize-tools"><button type="button" data-organize-all>${esc(planText('organize'))}</button>
@@ -34257,9 +34700,9 @@ window.mailaiOrganizeHint=async()=>{
     const hint=await api(organizeBase+'/suggestion',{accountId:owner});
     if(!hint.kind||!host.isConnected||activeMailAccount()?.id!==owner)return;
     organizeSeen.set(owner,Date.now()+86400000);
-    const box=document.createElement('details');
+    const box=document.createElement('section');
     box.className='organize-hint';
-    box.innerHTML=`<summary><strong>${esc(planText(hint.kind==='rule'?'ruleHint':'noticeHint'))}</strong></summary>
+    box.innerHTML=`<strong>${esc(planText(hint.kind==='rule'?'ruleHint':'noticeHint'))}</strong>
       <p>${esc(hint.sender)} · ${esc(planText('month'))} ${Number(hint.count)} ${esc(planText('messages'))}
       ${hint.target?' → '+esc(hint.target):''}</p>
       <div class="assistant-action-buttons">${orgButton('suggest')}${orgButton('later')}${orgButton('mute')}</div>`;
@@ -34508,7 +34951,7 @@ window.mailaiFollow=(()=>{
     sunrise:'M2 19h20M5 15h14M7 15a5 5 0 0 1 10 0M12 3v3M3 7l2 2M21 7l-2 2',
     people:'M3 20a6 6 0 0 1 12 0M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8M17 6q6 3 0 6M18 15q4 1 4 5',
     packing:assistantActionArt.move,writing:assistantActionArt.draft_reply,reading:assistantActionArt.unread,
-    linking:'M4 5h5v5H4zM15 14h5v5h-5zM9 7h8v7', tracking:icons.waiting,
+    linking:'M9 15l6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2', tracking:icons.waiting,
     celebrate:assistantActionArt.star,rest:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12'
   });
   let timer,hold=0;
@@ -34526,7 +34969,7 @@ window.mailaiFollow=(()=>{
     if(!icons[state])return;
     hold=Date.now()+2200;
     face.dataset.followMood=state;
-    face.insertAdjacentHTML('beforeend',`<b class="follow-mood" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[state]}"/></svg></b>`);
+    face.insertAdjacentHTML('beforeend',`<b class="follow-mood" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[state]}"/></svg></b>`);
     if(!managed)timer=setTimeout(()=>{hold=0;mood('calm');},2800);
   }
   function celebrate(node,kind){
@@ -34731,7 +35174,7 @@ window.mailaiCases=(()=>{
     <small>${when(r.date)} · ${esc(t(r.reason))}</small><small>${esc(r.people.join(' · '))}</small>
     ${r.files.length?`<small>▤ ${esc(r.files.join(' · '))}</small>`:''}`;
   const proof=r=>r?`<blockquote>${source(r)}<p>${esc(r.excerpt)}</p></blockquote>`:'';
-  const member=m=>`<div class="case-person" data-state="${m.done?'done':m.state}"><i>${m.done?'✓':esc(m.addr[0].toUpperCase())}</i>
+  const member=m=>`<div class="case-person" data-state="${m.done?'done':m.state}"><i>${m.done?xiaoyouIcon('check'):esc(m.addr[0].toUpperCase())}</i>
     <div><b>${esc(m.addr)}</b><small>${esc(t(m.done?'done':m.state))}</small></div>
     ${m.evidence?btn('source',m.evidence.id,'mail'):''}</div>`;
   const drafts=ids=>ids.map(id=>btn('draft',id)).join('');
@@ -34856,7 +35299,7 @@ window.mailaiCases=(()=>{
       }
       box.innerHTML=`<header><strong>${esc(t('center'))}</strong>${btn('refresh')}</header>
         <nav>${Object.entries(counts).map(([k,v])=>`<button type="button" data-case="tab" data-key="${k}" aria-pressed="${!card&&section===k}">${esc(t(k))}${v?' '+v:''}</button>`).join('')}</nav>
-        ${receipt?`<div class="case-receipt" role="status">✓ ${esc(t(receipt.state==='dismiss'?'dismissed':receipt.state==='done'?'executed':receipt.state))} ${receipt.state==='done'?esc(t(receipt.kind))+' · ':''}${esc(receipt.title||'')}${drafts(receipt.drafts||[])}</div>`:''}
+        ${receipt?`<div class="case-receipt" role="status">${xiaoyouIcon('complete')} ${esc(t(receipt.state==='dismiss'?'dismissed':receipt.state==='done'?'executed':receipt.state))} ${receipt.state==='done'?esc(t(receipt.kind))+' · ':''}${esc(receipt.title||'')}${drafts(receipt.drafts||[])}</div>`:''}
         <div class="case-content">${content||`<p>${esc(t(section==='queue'?'none':'empty'))}</p>`}</div>
         <small>${esc(t('prompt'))}</small><small>${esc(t('scope'))}</small><div role="status" class="case-note"></div>`;
     }
@@ -35342,7 +35785,7 @@ window.mailaiReview=(()=>{
         mood('done');
         if(k==='dismiss'){root.textContent=t('dismiss');return;}
         if(k==='version'){card.current[docs[i].family]=r.version;paint();}
-        else root.querySelector('.q-view').innerHTML=`<article>✓ ${esc(t('done'))} ${r.event?b('calendar'):''}${r.draft?b('edit',r.draft):''}</article>`;
+        else root.querySelector('.q-view').innerHTML=`<article>${xiaoyouIcon('complete')} ${esc(t('done'))} ${r.event?b('calendar'):''}${r.draft?b('edit',r.draft):''}</article>`;
         if(r.event||r.draft)loadData({silent:true}).catch(()=>{});
       }catch(err){globalThis.turnAction?.(root,'failed',mailaiSystemMessage(err.message));mood('warn');note.textContent=mailaiSystemMessage(err.message);toast(note.textContent,'error');}
       finally{busy=false;root.removeAttribute('aria-busy');}
@@ -35495,7 +35938,7 @@ window.mailaiDesk=(()=>{
       }
       if(card.kind==='style')data.profiles[index].style=payload.style;
       globalThis.turnAction?.(box,'applied',t('done'));
-      target().innerHTML=`<article>✓ ${esc(t('done'))} ${draft?button('edit',draft):''}</article>`;
+      target().innerHTML=`<article>${xiaoyouIcon('complete')} ${esc(t('done'))} ${draft?button('edit',draft):''}</article>`;
       if(draft)loadData({silent:true}).catch(()=>{});
       mood('celebrate');
     }
@@ -35579,9 +36022,10 @@ window.mailaiDesk=(()=>{
       const data=await overviewFor(owner);
       if(owner!==activeMailAccount()?.id||host!==welcome()||dailyMuted(key)||previous?.matches(':focus-within'))return;
       const {stats}=dayOverview(data);
-      const parts=Object.entries(stats).filter(([,n])=>n).map(([k,n])=>`${t(k)} · ${n}`);
+      const counts=Object.entries(stats).filter(([,n])=>n);
+      const parts=counts.map(([k,n])=>`${t(k)} · ${n}`);
       if(!parts.length){previous?.remove();return;}
-      const hint=document.createElement('details');
+      const hint=document.createElement('section');
       hint.className='organize-hint desk-hint';
       const now=new Date();
       const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
@@ -35606,15 +36050,10 @@ window.mailaiDesk=(()=>{
       const signature=JSON.stringify([key,parts,focus,quote,source?.email_id,upcoming,shortcut,follow?.email_id,data.replies[0]?.id]);
       if(previous?.dataset.summary===signature)return;
       hint.dataset.summary=signature;
-      hint.open=Boolean(previous?.open);
-      const reminders=parts.map(part=>`<span>${esc(part)}</span>`).join(' ');
-      hint.innerHTML=`<summary>
-        <svg class="desk-alert" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4.8 8.3a5.2 5.2 0 1 1 10.4 0c0 3.1 1.8 3.5 1.8 5 0 .8-.9 1.2-2 1.2H5c-1.1 0-2-.4-2-1.2 0-1.5 1.8-1.9 1.8-5Z M8.2 17a2.6 2.6 0 0 0 3.6 0"/>
-        </svg>
-        <strong dir="auto" data-user-content>${esc(focus)}</strong>
-        <svg class="desk-chevron" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6.25 4 3.5 4-3.5"/></svg>
-      </summary>${evidence}<p class="desk-counts">${reminders}</p>${upcoming}<div class="assistant-action-buttons">${origin}${shortcut}${button('dashboard')}${button('later')}</div>`;
+      const reminders=counts.map(([k,n])=>`<span><span data-i18n="desk.${k}">${esc(t(k))}</span> · ${n}</span>`).join(' ');
+      hint.innerHTML=`<strong dir="auto" data-user-content>${esc(focus)}</strong>
+        ${evidence}<p class="desk-counts">${reminders}</p>${upcoming}
+        <div class="assistant-action-buttons">${origin}${shortcut}${button('dashboard')}${button('later')}</div>`;
       hint.onclick=e=>{
         const k=e.target.closest('[data-desk]')?.dataset.desk;
         if(!k||activeMailAccount()?.id!==owner)return;
@@ -35640,7 +36079,9 @@ window.mailaiDesk=(()=>{
       more.className='desk-extra';
       more.open=Boolean(previous?.querySelector('.desk-extra')?.open);
       const toggle=document.createElement('summary');
+      toggle.dataset.i18n='runs.more';
       toggle.textContent=mailaiText('更多');
+      for (const action of actions.querySelectorAll('[data-desk]')) action.dataset.i18n='desk.'+action.dataset.desk;
       const timing=document.createElement('div');
       timing.className='desk-reminder-options';
       if (shortcut) timing.append(actions.querySelector('[data-desk=dashboard]'));
@@ -35650,6 +36091,7 @@ window.mailaiDesk=(()=>{
       const portrait=host.querySelector('.assistant-welcome-portrait');
       if(portrait)portrait.after(hint);
       else host.prepend(hint);
+      if (!previous && !host.hasAttribute('data-show-greeting')) window.mailaiMotion?.reveal(hint);
     }catch(_){ /* A failed refresh leaves the old summary available. */ }
     finally{if(dailyRequests.get(host)===owner)dailyRequests.delete(host);}
   }
@@ -35671,7 +36113,7 @@ window.mailaiSheet=(()=>{
     button.textContent=t(key);
     const dialog=document.createElement('dialog');
     dialog.className='tool-sheet';dialog.setAttribute('aria-label',t(key));
-    dialog.innerHTML=`<div class="tool-bar"><strong>${esc(t(key))}</strong><button type="button" autofocus>${esc(t('sheet.close'))} ×</button></div><div class="tool-body"></div>`;
+    dialog.innerHTML=`<div class="tool-bar"><strong>${esc(t(key))}</strong><button type="button" autofocus data-dialog-close aria-label="${esc(t('sheet.close'))}" title="${esc(t('sheet.close'))}">${xiaoyouIcon('close')}</button></div><div class="tool-body"></div>`;
     const body=dialog.lastElementChild;
     host.append(button,dialog);
     dialog.querySelector('button').onclick=()=>mailaiDismissDialog(dialog);
@@ -37063,8 +37505,8 @@ function initializeContactGroups() {
   document.getElementById('contact-group-filter').onchange = () => { loadContactCenter(); updateContactGroupControls(); };
   document.getElementById('group-select-all').onclick = () => {
     const group = document.getElementById('contact-group-filter').value;
-    contactCenterItems.filter(item => !group || (group === '__ungrouped__' ? !item.group_name : item.group_name === group)).forEach(item => selectedContactEmails.add(item.email));
-    renderContactCenter();
+    const listed = contactCenterItems.filter(item => !group || (group === '__ungrouped__' ? !item.group_name : item.group_name === group));
+    updateContactRecipients(listed);
   };
   document.body.insertAdjacentHTML('beforeend', `<dialog id="group-dialog" class="library-dialog"><form id="group-dialog-form"><header class="dialog-dismiss-heading"><h2 id="group-dialog-title" data-i18n="contact.groupCreate">新增分组</h2><button type="button" data-library-close="group-dialog" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><label><span data-i18n="contact.groupName">分组名称</span><input autofocus id="group-dialog-name" maxlength="80" required autocomplete="off"></label><p id="group-dialog-error" role="alert"></p><footer><button type="button" data-library-close="group-dialog" data-i18n="common.cancel">取消</button><button type="submit" data-i18n="contact.groupSave">保存分组</button></footer></form></dialog>`);
   const open = rename => {
@@ -37130,7 +37572,13 @@ document.getElementById('backup-restore-form').onsubmit = async event => {
   const start = document.getElementById('restore-start').value, end = document.getElementById('restore-end').value;
   const errorBox = document.getElementById('restore-error'); errorBox.textContent = '';
   if (ranged && (!start || !end || start > end)) { mailaiBindUI(errorBox, "textContent", () => (mailaiText('请选择有效日期，开始日期不能晚于结束日期'))); return; }
-  if (!ranged && !confirm(mailaiText('完整恢复将替换当前邮件、通讯录及备份内的其他数据，确认继续？'))) return;
+  if (!ranged) {
+    const {filename, accountId} = dialog.dataset;
+    if (!await mailaiAsk({title:mailaiText('恢复邮件备份'), danger:true,
+      message:mailaiText('完整恢复将替换当前邮件、通讯录及备份内的其他数据，确认继续？')})) return;
+    if (!dialog.open || filename !== dialog.dataset.filename || accountId !== dialog.dataset.accountId ||
+        accountId !== (activeMailAccount()?.id || '')) return;
+  }
   const button = document.getElementById('restore-submit'); setLoading(button, true, mailaiText('恢复中…'));
   const dismissButtons = dialog.querySelectorAll('[data-library-close]');
   dismissButtons.forEach(button => button.disabled = true);
@@ -37240,7 +37688,7 @@ let cleanupPreview = null;
 let cleanupOffset = 0;
 let cleanupBusy = false;
 let cleanupRevision = 0;
-document.body.insertAdjacentHTML('beforeend', `<dialog id="server-cleanup-dialog" class="library-dialog cleanup-dialog" aria-labelledby="cleanup-title"><header class="dialog-dismiss-heading"><h2 id="cleanup-title" data-i18n="cleanup.title">清理服务器邮件</h2><button type="button" data-cleanup-dismiss="cleanup-title" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p id="cleanup-account"></p><p data-i18n="cleanup.intro">仅清理本机已同步且原文完整的邮件。未同步邮件不会被清理；每批最多 50 封、100 MB。邮件日期早于截止日期才会入选，不含截止当天。</p><fieldset id="cleanup-options"><label><span data-i18n="cleanup.folderLabel">服务器文件夹</span><select id="cleanup-folder"></select></label><label><span data-i18n="cleanup.ageLabel">清理范围</span><select id="cleanup-age"><option value="30" data-i18n="cleanup.age30">30 天以前</option><option value="60" data-i18n="cleanup.age60">60 天以前</option><option value="90" data-i18n="cleanup.age90">90 天以前</option><option value="180" data-i18n="cleanup.age180">180 天以前</option><option value="custom" data-i18n="cleanup.ageCustom">自定义截止日期</option></select></label><label><span data-i18n="cleanup.dateLabel">截止日期</span><input id="cleanup-date" type="date" required></label><label class="cleanup-check"><input id="cleanup-include-favorites" type="checkbox"><span data-i18n="cleanup.includeFavorites">也包含收藏和星标邮件（默认不清理）</span></label><button id="cleanup-preview" type="button" data-i18n="cleanup.previewBtn">预览待清理邮件</button></fieldset><div id="cleanup-preview-results" aria-live="polite"></div><div id="cleanup-confirmation" class="hidden"><p class="cleanup-warning" data-i18n="cleanup.warning">执行后会永久删除所列邮件的服务器副本，网页版及其他设备可能无法再查看，无法通过本地备份恢复到服务器。执行前自动创建备份，本地邮件及附件保留在原来的收件箱等文件夹中。</p><label class="cleanup-check"><input id="cleanup-ack" type="checkbox"><span data-i18n="cleanup.ack">我已核对列表，理解这是服务器删除，本地邮件保持原位不变。</span></label><label><span data-i18n="cleanup.confirmLabel">输入当前邮箱地址以确认</span><input id="cleanup-confirm-email" autocomplete="off" placeholder="输入邮箱地址" data-i18n-placeholder="cleanup.confirmPh"></label></div><p id="cleanup-error" role="alert"></p><div id="cleanup-result" aria-live="polite"></div><footer><button id="cleanup-close" type="button" data-i18n="dlg.close">关闭</button><button id="cleanup-execute" type="button" disabled data-i18n="cleanup.execute">备份并清理服务器</button></footer></dialog>`);
+document.body.insertAdjacentHTML('beforeend', `<dialog id="server-cleanup-dialog" class="library-dialog cleanup-dialog" aria-labelledby="cleanup-title"><header class="dialog-dismiss-heading"><h2 id="cleanup-title" data-i18n="cleanup.title">清理服务器邮件</h2><button type="button" data-cleanup-dismiss="cleanup-title" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close>${desktopIcon('close')}</button></header><p id="cleanup-account"></p><p data-i18n="cleanup.intro">仅清理本机已同步且原文完整的邮件。未同步邮件不会被清理；每批最多 50 封、100 MB。邮件日期早于截止日期才会入选，不含截止当天。</p><fieldset id="cleanup-options"><label><span data-i18n="cleanup.folderLabel">服务器文件夹</span><select id="cleanup-folder"></select></label><label><span data-i18n="cleanup.ageLabel">清理范围</span><select id="cleanup-age"><option value="30" data-i18n="cleanup.age30">30 天以前</option><option value="60" data-i18n="cleanup.age60">60 天以前</option><option value="90" data-i18n="cleanup.age90">90 天以前</option><option value="180" data-i18n="cleanup.age180">180 天以前</option><option value="custom" data-i18n="cleanup.ageCustom">自定义截止日期</option></select></label><label><span data-i18n="cleanup.dateLabel">截止日期</span><input id="cleanup-date" type="date" required></label><label class="cleanup-check"><input id="cleanup-include-favorites" type="checkbox"><span data-i18n="cleanup.includeFavorites">也包含收藏和星标邮件（默认不清理）</span></label><button id="cleanup-preview" type="button" data-i18n="cleanup.previewBtn">预览待清理邮件</button></fieldset><div id="cleanup-preview-results" aria-live="polite"></div><div id="cleanup-confirmation" class="hidden"><p class="cleanup-warning" data-i18n="cleanup.warning">执行后会永久删除所列邮件的服务器副本，网页版及其他设备可能无法再查看，无法通过本地备份恢复到服务器。执行前自动创建备份，本地邮件及附件保留在原来的收件箱等文件夹中。</p><label class="cleanup-check"><input id="cleanup-ack" type="checkbox"><span data-i18n="cleanup.ack">我已核对列表，理解这是服务器删除，本地邮件保持原位不变。</span></label><label><span data-i18n="cleanup.confirmLabel">输入当前邮箱地址以确认</span><input id="cleanup-confirm-email" autocomplete="off" placeholder="输入邮箱地址" data-i18n-placeholder="cleanup.confirmPh"></label></div><p id="cleanup-error" role="alert"></p><div id="cleanup-result" aria-live="polite"></div><footer><button id="cleanup-close" type="button" data-i18n="dlg.close">关闭</button><button id="cleanup-execute" type="button" disabled data-i18n="cleanup.execute">备份并清理服务器</button></footer></dialog>`);
 function cleanupDate(days) {
   const value = new Date(); value.setDate(value.getDate() - days);
   return `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
@@ -37343,7 +37791,7 @@ document.getElementById('cleanup-preview-results').addEventListener('click', eve
 });
 
 document.body.insertAdjacentHTML('beforeend', `<dialog id="cleanup-auto-dialog" class="library-dialog cleanup-dialog" aria-labelledby="cleanup-auto-title">
-  <header class="dialog-dismiss-heading"><h2 id="cleanup-auto-title" data-i18n="cleanupAuto.settings">自动清理设置</h2><button type="button" data-cleanup-dismiss="cleanup-auto-title" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header>
+  <header class="dialog-dismiss-heading"><h2 id="cleanup-auto-title" data-i18n="cleanupAuto.settings">自动清理设置</h2><button type="button" data-cleanup-dismiss="cleanup-auto-title" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close>${desktopIcon('close')}</button></header>
   <p id="cleanup-auto-account"></p>
   <p data-i18n="cleanupAuto.intro">按规则清理服务器副本，邮件和附件完整保留在本机。每次先校验原文并备份，最多清理 50 封、100 MB，始终保留收藏和星标邮件。</p>
   <label class="cleanup-check"><input id="cleanup-auto-enabled" type="checkbox"><span data-i18n="cleanupAuto.enable">启用此邮箱的自动清理</span></label>
@@ -37634,7 +38082,7 @@ function taskNotice(message, actionText = '', action = null, dismissAfter = 0) {
     };
     host.append(button);
   }
-  const close = document.createElement('button'); close.textContent = '×'; mailaiBindUI(close, "@aria-label", () => (mailaiText('关闭提示'))); close.onclick = () => hideTaskNotice(host); host.append(close);
+  const close = document.createElement('button'); close.innerHTML = desktopIcon('close'); mailaiBindUI(close, "@aria-label", () => (mailaiText('关闭提示'))); close.onclick = () => hideTaskNotice(host); host.append(close);
   host.classList.remove('is-fading');
   host.classList.remove('hidden');
   window.mailaiMotion?.change(copy, 'receipt');
@@ -38071,7 +38519,7 @@ async function refreshTaskCenter({lightweight = false} = {}) {
     const attentionCount = visibleRows.filter(row => ['failed','unknown'].includes(row.status) || outboxNeedsAttention(row)).length + (taskSyncNeedsAttention(sync) ? 1 : 0) + (purgeAttention ? 1 : 0) + actions.rows.filter(row => row.pending_error && !row.paused).length;
     const activeCount = visibleRows.filter(row => ['queued','sending'].includes(row.status)).length + (sync.running ? 1 : 0) + (purge.pending ? 1 : 0) + (actions.rows.some(row => !row.paused && !row.pending_error) ? 1 : 0);
     host.dataset.live = activeCount || actions.rows.some(row => !row.paused) ? '1' : '0';
-    const finishPaint = paintTaskCenter(host, (content ? `<div class="task-overview"><span><span data-i18n="ui.3b0ab91f6fca">需要你关注的事项</span></span><div class="task-overview-counts">${attentionCount ? `<span class="attention"><span data-i18n="ui.2f107a978338">${attentionCount} 项需处理</span></span>` : ''}${activeCount ? `<span><span data-i18n="ui.03e4c949512a">${activeCount} 项进行中</span></span>` : ''}${reminders.length ? `<span><span data-i18n="ui.8d64726be90c">${reminders.length} 项提醒</span></span>` : ''}${errors.length ? "<span class=\"attention\"><span data-i18n=\"ui.ea1b1f517e26\">状态未完整</span></span>" : ''}</div></div>${content}` : `<div class="task-empty"><span class="task-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span><div><b><span data-i18n="ui.6d335bd93c50">目前没有待处理事项</span></b><span><span data-i18n="ui.d4584d380fdd">发送中和异常邮件会显示在这里。</span></span></div><button type="button" data-task-open-sent><span data-i18n="ui.c259135be1d3">查看已发送邮件</span> <span aria-hidden="true">↗</span></button></div>`), accountId);
+    const finishPaint = paintTaskCenter(host, (content ? `<div class="task-overview"><span><span data-i18n="ui.3b0ab91f6fca">需要你关注的事项</span></span><div class="task-overview-counts">${attentionCount ? `<span class="attention"><span data-i18n="ui.2f107a978338">${attentionCount} 项需处理</span></span>` : ''}${activeCount ? `<span><span data-i18n="ui.03e4c949512a">${activeCount} 项进行中</span></span>` : ''}${reminders.length ? `<span><span data-i18n="ui.8d64726be90c">${reminders.length} 项提醒</span></span>` : ''}${errors.length ? "<span class=\"attention\"><span data-i18n=\"ui.ea1b1f517e26\">状态未完整</span></span>" : ''}</div></div>${content}` : `<div class="task-empty"><span class="task-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span><div><b><span data-i18n="ui.6d335bd93c50">目前没有待处理事项</span></b><span><span data-i18n="ui.d4584d380fdd">发送中和异常邮件会显示在这里。</span></span></div><button type="button" data-task-open-sent><span data-i18n="ui.c259135be1d3">查看已发送邮件</span> <span aria-hidden="true">${desktopIcon('external')}</span></button></div>`), accountId);
     for (const row of visibleRows.filter(row => row.status === 'unknown')) {
       const article = [...host.querySelectorAll('[data-outbox-token]')].find(item => item.dataset.outboxToken === row.token);
       if (!article) continue;
@@ -38140,11 +38588,11 @@ function updateFilterChips() {
   const conditions = !references && parsed?.structured ? parsed.tokens.map(token => {
     const value = token.field === 'mailbox' ? scopes[token.value] || token.value : token.value;
     const label = token.value === true ? tokenNames[token.field] : `${tokenNames[token.field]}: ${value}`;
-    return `<button type="button" data-remove-search-token="${token.field}" title="${esc(label)}" aria-label="${esc((mailaiT('filter.remove') || '移除筛选：{value}').replace('{value}', label))}"><span class="filter-chip-label">${esc(label)}</span><span class="filter-chip-close" aria-hidden="true">×</span></button>`;
+    return `<button type="button" data-remove-search-token="${token.field}" title="${esc(label)}" aria-label="${esc((mailaiT('filter.remove') || '移除筛选：{value}').replace('{value}', label))}"><span class="filter-chip-label">${esc(label)}</span><span class="filter-chip-close" aria-hidden="true">${desktopIcon('close')}</span></button>`;
   }).join('') : '';
   const focusedChip = chipHost.contains(document.activeElement) ? document.activeElement.closest('button') : null;
   const focusedIndex = focusedChip ? [...chipHost.children].indexOf(focusedChip) : -1;
-  const markup = Object.entries(labels).filter(([,value]) => value).map(([key,value]) => `<button type="button" data-remove-filter="${key}" title="${esc(value)}" aria-label="${esc((mailaiT('filter.remove') || '移除筛选：{value}').replace('{value}', value))}"><span class="filter-chip-label">${esc(value)}</span><span class="filter-chip-close" aria-hidden="true">×</span></button>`).join('') + conditions;
+  const markup = Object.entries(labels).filter(([,value]) => value).map(([key,value]) => `<button type="button" data-remove-filter="${key}" title="${esc(value)}" aria-label="${esc((mailaiT('filter.remove') || '移除筛选：{value}').replace('{value}', value))}"><span class="filter-chip-label">${esc(value)}</span><span class="filter-chip-close" aria-hidden="true">${desktopIcon('close')}</span></button>`).join('') + conditions;
   if(chipHost._renderedChips !== markup){
     const settle = chipHost._renderedChips !== undefined && !chipHost.closest('.hidden') && window.mailaiMotion?.chipChange(chipHost);
     chipHost.innerHTML=markup;
@@ -38337,9 +38785,8 @@ function addReadingActions() {
   if (!host) return;
   if (host.querySelector('.reading-work-actions')) return;
   const div = document.createElement('div'); div.className = 'reading-work-actions';
-  const icon = paths => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths}"/></svg>`;
-  div.innerHTML = `<button type="button" data-reading-action="favorite" aria-pressed="${Boolean(selectedEmailDetail?.is_favorite)}">${icon('m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z')}<span data-action-label data-i18n="${selectedEmailDetail?.is_favorite ? 'read.favorited' : 'read.favorite'}">${selectedEmailDetail?.is_favorite ? (mailaiT('read.favorited') || '已收藏') : (mailaiT('read.favorite') || '收藏')}</span></button>
-    <button type="button" data-edit-mail-tags aria-haspopup="dialog" aria-label="${mailaiText('设置标签')}" data-i18n-aria="ui.b819b0dd5668">${icon('M3 3h7l11 11-7 7L3 10V3zM7 7h.01')}<span data-i18n="ui.1d0fd5f9336d">${mailaiText('标签')}</span></button>
+  div.innerHTML = `<button type="button" data-reading-action="favorite" aria-pressed="${Boolean(selectedEmailDetail?.is_favorite)}">${desktopIcon('bookmark')}<span data-action-label data-i18n="${selectedEmailDetail?.is_favorite ? 'read.favorited' : 'read.favorite'}">${selectedEmailDetail?.is_favorite ? (mailaiT('read.favorited') || '已收藏') : (mailaiT('read.favorite') || '收藏')}</span></button>
+    <button type="button" data-edit-mail-tags aria-haspopup="dialog" aria-label="${mailaiText('设置标签')}" data-i18n-aria="ui.b819b0dd5668">${desktopIcon('tag')}<span data-i18n="ui.1d0fd5f9336d">${mailaiText('标签')}</span></button>
     <button type="button" data-reading-action="todo"><svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12.5 8h8M12.5 17h8"/>
       <path class="reading-todo-check" d="M3.5 7.5 5.5 9.5 9 6" pathLength="1"/>
@@ -38347,9 +38794,9 @@ function addReadingActions() {
     </svg><span data-i18n="read.todo">${mailaiT('read.todo') || '加入待办'}</span></button>
     <button type="button" data-reading-action="remind"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="hover-icon-part" d="M12 7v5l3 2"/></svg><span data-i18n="read.remind">${mailaiT('read.remind') || '稍后提醒'}</span></button>`;
   host.querySelector('.reading-mail-controls')?.appendChild(div);
-  host.querySelector('.reading-ai-group')?.insertAdjacentHTML('beforeend', `<button type="button" data-reading-action="summary">${icon('M4 6h16M4 11h12M4 16h8m5-2 1 2 2 1-2 1-1 2-1-2-2-1 2-1z')}<span data-i18n="read.summary">${mailaiT('read.summary') || '总结邮件'}</span></button>
-    <button type="button" data-reading-action="image">${icon('M3 5h18v14H3zM7 10h.01M5 17l5-5 3 3 2-2 4 4')}<span data-i18n="read.image">${mailaiT('read.image') || '识别邮件图片'}</span></button>
-    <button type="button" data-reading-action="ask">${icon('M4 4h16v12H9l-5 4zM8 9h8m-8 3h5')}<span data-i18n="read.ask">${mailaiT('read.ask') || '问小邮'}</span></button>`);
+  host.querySelector('.reading-ai-group')?.insertAdjacentHTML('beforeend', `<button type="button" data-reading-action="summary">${desktopIcon('summary')}<span data-i18n="read.summary">${mailaiT('read.summary') || '总结邮件'}</span></button>
+    <button type="button" data-reading-action="image">${desktopIcon('image')}<span data-i18n="read.image">${mailaiT('read.image') || '识别邮件图片'}</span></button>
+    <button type="button" data-reading-action="ask">${desktopIcon('chat')}<span data-i18n="read.ask">${mailaiT('read.ask') || '问小邮'}</span></button>`);
   const morePanel = host.querySelector('.reading-more-panel');
   if (morePanel) {
     const organize = document.createElement('div');
@@ -39420,7 +39867,7 @@ function renderUrlChains(chains) {
   }
   if (!Array.isArray(chains) || !chains.length) return '';
 
-  // 节点流程图：短链 → 中间跳 → 最终落地。只有连接失败/阻断才标红；
+  // 节点流程图：短链 → 中间跳 最终落地。只有连接失败/阻断才标红；
   // 过去只要存在最终域名就标红，会把正常解析出的 IP 错画成风险 IP。
   const host = u => { try { return new URL(u).hostname; } catch { return u || '-'; } };
   return `
@@ -39449,7 +39896,7 @@ function renderUrlChains(chains) {
         return `
         <div class="chain-box">
           <div class="chain-final ${trusted ? 'trusted' : (failed ? 'danger' : '')}">
-            ${trusted ? mailaiText('✓ 可信域名') : (failed ? mailaiText('⚠ 链路异常') : mailaiText('→ 最终落地'))}：${esc(c.final_domain || '-')}${c.final_ip ? mailaiTemplate`（解析 IP: ${esc(c.final_ip)}）` : ''}
+            ${desktopIcon(trusted ? 'complete' : failed ? 'warning' : 'forward')} ${trusted ? mailaiText('可信域名') : (failed ? mailaiText('链路异常') : mailaiText('最终落地'))}：${esc(c.final_domain || '-')}${c.final_ip ? mailaiTemplate`（解析 IP: ${esc(c.final_ip)}）` : ''}
             ${steps.length > 1 ? `<span class="chain-hops"><span data-i18n="ui.a9754731401a">共 ${steps.length} 次跳转</span></span>` : ''}
           </div>
           <div class="chain-flow">${nodes}</div>
@@ -40064,7 +40511,7 @@ window.mailaiInbox = (() => {
       '<div class="inbox-answer-body">' +
       '<p dir="auto" data-user-content></p><div class="inbox-draft" role="status" data-user-content></div><div class="inbox-choices"></div>' +
       '<small></small></div><button type="button" data-inline="close" data-i18n-aria="dlg.close" aria-label="' +
-      esc(mailaiT('dlg.close') || mailaiText('关闭')) + '">×</button>';
+      esc(mailaiT('dlg.close') || mailaiText('关闭')) + '">' + desktopIcon('close') + '</button>';
     const lead=block.querySelector('p'), result=block.querySelector('[role=status]'), actions=block.querySelector('.inbox-choices');
     const note=block.querySelector('small');
     let generated='', checks=[], editor;
@@ -40810,7 +41257,7 @@ function mailTableHeader() {
   const keys = ['sender','recipient','subject','date'];
   const labels = {sender:mailaiText('发件人'),recipient:mailaiText('收件人'),subject:mailaiText('主题'),date:mailaiText('日期')};
   return `<div class="mail-table-header">${keys.map((key,index) => `<div class="mail-table-heading">
-    ${key === 'date' ? `<button type="button" data-table-date-sort title="${esc(mailaiText('切换日期排序'))}" aria-label="${esc(mailaiText('切换日期排序'))}"><span data-i18n="mailView.date">${esc(mailaiText('日期'))}</span><span aria-hidden="true">${['score-desc','subject-first'].includes(currentFilter.sort) ? '↕' : ascending ? '↑' : '↓'}</span></button>` : `<span data-i18n="mailView.${key}" title="${esc(labels[key])}">${esc(labels[key])}</span>`}
+    ${key === 'date' ? `<button type="button" data-table-date-sort title="${esc(mailaiText('切换日期排序'))}" aria-label="${esc(mailaiText('切换日期排序'))}"><span data-i18n="mailView.date">${esc(mailaiText('日期'))}</span><span aria-hidden="true">${desktopIcon(['score-desc','subject-first'].includes(currentFilter.sort) ? 'sort' : ascending ? 'arrowUp' : 'arrowDown')}</span></button>` : `<span data-i18n="mailView.${key}" title="${esc(labels[key])}">${esc(labels[key])}</span>`}
     ${index < 3 ? `<i class="mail-table-column-resizer" data-mail-column="${index}" tabindex="0" role="separator" aria-orientation="vertical" aria-label="${esc(mailaiText('调整列宽') + ' · ' + labels[key])}" title="${esc(mailaiText('拖动调整列宽，双击恢复默认；也可使用左右方向键'))}"></i>` : ''}
   </div>`).join('')}</div>`;
 }
@@ -40887,9 +41334,9 @@ function renderEmailItem(e, idx = 0) {
         </div>
         <div class="email-meta">
           ${important ? `<span class="mail-priority tag-priority-高">${esc(priority)}</span>` : ''}
-          <span class="mail-state-icons">${e.is_favorite ? `<span class="mail-state-bookmark" role="img" title="${esc(mailaiText('已收藏'))}" aria-label="${esc(mailaiText('已收藏'))}"><svg viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M3 1h10a1 1 0 0 1 1 1v15l-6-4-6 4V2a1 1 0 0 1 1-1Z"/></svg></span>` : ''}${e.is_starred ? `<span class="mail-state-star" role="img" title="${esc(mailaiText('已加星标'))}" aria-label="${esc(mailaiText('已加星标'))}">★</span>` : ''}</span>
+          <span class="mail-state-icons">${e.is_favorite ? `<span class="mail-state-bookmark" role="img" title="${esc(mailaiText('已收藏'))}" aria-label="${esc(mailaiText('已收藏'))}">${desktopIcon('bookmark')}</span>` : ''}${e.is_starred ? `<span class="mail-state-star" role="img" title="${esc(mailaiText('已加星标'))}" aria-label="${esc(mailaiText('已加星标'))}">${desktopIcon('star')}</span>` : ''}</span>
           ${e._kind === 'draft' ? "<span class=\"risk-badge normal\"><span data-i18n=\"ui.2a2fd29bd27a\">草稿</span></span>" : e._kind === 'sent' ? `<span class="risk-badge ${sentBadgeClass}">${sentBadgeLabel}</span>` : `<span class="risk-badge ${risk.class}">${risk.class === 'danger' ? '<i class="risk-alert-dot" aria-hidden="true">!</i>' : ''}${risk.text}${risk.class === 'muted' ? '' : ` ${e.score}`}</span>`}${e.pending_action ? `<span class="tag">${e.pending_action === 'trash_local' ? mailaiText('已在本地删除') : e.pending_error ? mailaiText('后台重试中') : e.pending_action === 'trash' ? mailaiText('待同步删除 · 可取消') : mailaiText('正在同步删除')}</span>` : ''}
-          ${hasAtt ? `<span class="mail-list-attachment tag-attachment" title="${esc(mailaiT('list.tagAttachment') || '附件')}" aria-label="${esc(mailaiT('list.tagAttachment') || '附件')}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4.5 4.5 0 0 1-6-6l7-7m-5 9 7-7"/></svg></span>` : ''}
+          ${hasAtt ? `<span class="mail-list-attachment tag-attachment" title="${esc(mailaiT('list.tagAttachment') || '附件')}" aria-label="${esc(mailaiT('list.tagAttachment') || '附件')}">${desktopIcon('attach')}</span>` : ''}
           <time class="email-date" ${date.iso?`datetime="${date.iso}"`:''} title="${esc(date.title)}">${esc(date.text)}</time>
         </div>
       </div>
@@ -41409,7 +41856,7 @@ function mailCardDate(value, now = new Date()) {
   }
   function update(){
     handle.hidden=!enabled();
-    if(expanded&&document.body.matches('.assistant-visible.assistant-floating:not(.assistant-adjusting)')){
+    if(document.body.matches('.assistant-visible.assistant-floating:not(.assistant-adjusting)')){
       applyAssistantLayout(floatingLayout());
     }
     if(handle.hidden){if(drag)finish(false);return;}
@@ -41502,6 +41949,13 @@ function mailCardDate(value, now = new Date()) {
   document.addEventListener('mailai:language-changed',updateWidthLabel);
   let layoutFrame=0;
   const schedule=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;update();});};
+  // Changing the UI scale changes the available CSS pixels without a window resize.
+  let lastZoom=document.body.style.zoom;
+  new MutationObserver(()=>{
+    if(lastZoom===document.body.style.zoom)return;
+    lastZoom=document.body.style.zoom;
+    if(document.body.classList.contains('assistant-visible'))updateAssistantPlacement();
+  }).observe(document.body,{attributes:true,attributeFilter:['style']});
   window.addEventListener('mailai:pane-resize-end',schedule);
   window.mailaiAssistantDivider={update:schedule,setExpanded,toggleExpanded:()=>setExpanded(!expanded),isExpanded:()=>expanded,
     floatingLayout,rememberWideFloat:value=>{wideFloat=value;}};
@@ -41613,6 +42067,27 @@ function mailCardDate(value, now = new Date()) {
     lastScrollTop=top;
     update();
   },{passive:true});
+  // Opening evidence is a reading action. Following the bottom of a long list
+  // would skip the first references and scroll the disclosure out of reach.
+  host.addEventListener('click',event=>{
+    const summary=event.target.closest('details.assistant-sources:not([open]) > summary');
+    if(!summary)return;
+    const fold=summary.parentElement,top=host.scrollTop;
+    pause();
+    requestAnimationFrame(async()=>{
+      await Promise.allSettled(fold.getAnimations().map(animation=>animation.finished));
+      if(!fold.isConnected || !fold.open || following || Math.abs(host.scrollTop-top)>1)return;
+      const list=fold.querySelector('.assistant-source-list');
+      const row=list?.children[2] || list?.lastElementChild;
+      if(!row)return;
+      // The jump button occupies part of the viewport once the list opens.
+      update();
+      const bounds=host.getBoundingClientRect();
+      const delta=Math.min(row.getBoundingClientRect().bottom-bounds.bottom+16,
+        summary.getBoundingClientRect().top-bounds.top-16);
+      if(delta>0)host.scrollBy({top:delta*host.clientHeight/bounds.height,behavior:smoothAllowed()?'smooth':'instant'});
+    });
+  });
   // Wheel/touch intent is available before the first scroll event or a new token.
   host.addEventListener('wheel',event=>{if(event.deltaY<0)pause();else if(event.deltaY>0)holdPosition=false;},{passive:true});
   host.addEventListener('touchstart',()=>{if(host.querySelector('.assistant-message.is-streaming'))pause();},{passive:true});
@@ -41637,7 +42112,7 @@ function mailCardDate(value, now = new Date()) {
 ;
 /* ---- assistant-history.js ---- */
 /* Restore account-bound conversations and their saved result cards. */
-async function loadAssistantConversation(id, targetMessage=null, resuming=false) {
+async function loadAssistantConversation(id, targetMessage=null, resuming=false, savedTitle='') {
   if(!resuming)window.mailaiDrafts?.park();
   window.mailaiSkillPicker?.dismiss(); assistantLastSkill=null; assistantLastTask=null;
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
@@ -41659,6 +42134,10 @@ async function loadAssistantConversation(id, targetMessage=null, resuming=false)
   document.getElementById('assistant-scope').value='account';
   updateAssistantScopeControl();
   let target;
+  // The conversation list carries the saved title even when the detail only has messages.
+  const listed = assistantHistoryItems.find(item => Number(item.id) === Number(id));
+  const title = data.title || savedTitle || listed?.title;
+  if (title || assistantConversationId !== Number(id)) setAssistantConversationTitle(title);
   assistantConversationId = Number(id); assistantHistory = [];
   const wrap = document.getElementById('assistant-messages'); wrap.innerHTML = '';
   window.mailaiAssistantScroll?.follow();
@@ -41733,10 +42212,22 @@ async function loadAssistantConversation(id, targetMessage=null, resuming=false)
 async function restoreLatestAssistantConversation() {
   const revision = assistantRevision;
   assistantHistoryLoaded = true;
-  try { const list = await api('/api/assistant/conversations?limit=1'); if (list.length && revision === assistantRevision && !window.mailaiDrafts?.hasInput()) await loadAssistantConversation(list[0].id); }
+  try {
+    const list = await api('/api/assistant/conversations?limit=1');
+    if (list.length && revision === assistantRevision && !window.mailaiDrafts?.hasInput()) {
+      await loadAssistantConversation(list[0].id, null, false, list[0].title);
+    }
+  }
   catch (_) {}
 }
 let assistantHistoryItems = [];
+function clearAssistantHistoryList() {
+  assistantHistoryItems = [];
+  document.getElementById('assistant-history-panel').classList.add('hidden');
+  document.getElementById('assistant-history-list').replaceChildren();
+  document.getElementById('assistant-history-count').textContent = '';
+  document.getElementById('assistant-history-search').value = '';
+}
 function historyTimeBucket(dateStr) {
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return 'earlier';
@@ -41774,7 +42265,7 @@ function renderAssistantHistoryList(query = '') {
         <span class="assistant-history-item-title">${esc(item.title)}</span>
         <small class="assistant-history-item-meta"><span title="${esc(item.updated_at)}">${esc(fmtDate(item.updated_at))} · ${item.message_count} ${esc(mailaiText('条消息'))}</span>${badge}</small>${runStatus?`<small class="run-history">${esc(runStatus)}</small>`:''}
       </button>
-      <button type="button" class="assistant-history-delete" data-history-delete="${item.id}" aria-label="${esc(mailaiText('删除历史对话'))}" title="${esc(mailaiText('删除对话'))}">×</button>
+      <button type="button" class="assistant-history-delete" data-history-delete="${item.id}" aria-label="${esc(mailaiText('删除历史对话'))}" title="${esc(mailaiText('删除对话'))}">${xiaoyouIcon('trash')}</button>
     </div>`;
   };
   listEl.innerHTML = ['today', 'week', 'earlier']
@@ -41795,11 +42286,13 @@ document.getElementById('assistant-history-list')?.addEventListener('click', asy
   if (del.dataset.armed !== '1') {
     del.dataset.armed = '1';
     del.textContent = mailaiText('确认');
+    del.setAttribute('aria-label', del.textContent + ' ' + mailaiText('删除历史对话'));
     del.classList.add('is-armed');
     setTimeout(() => {
       if (del.isConnected && del.dataset.armed === '1') {
         delete del.dataset.armed;
-        del.textContent = '×';
+        del.innerHTML = xiaoyouIcon('trash');
+        del.setAttribute('aria-label', mailaiText('删除历史对话'));
         del.classList.remove('is-armed');
       }
     }, 3500);
@@ -41827,8 +42320,12 @@ async function showAssistantHistory() {
   const searchInput = document.getElementById('assistant-history-search');
   if (searchInput) searchInput.value = '';
   const listEl = document.getElementById('assistant-history-list'); listEl.innerHTML = "<div class=\"assistant-history-empty\"><span data-i18n=\"ui.21bd738e0d71\">正在加载…</span></div>";
+  const owner = activeMailAccount()?.id;
+  assistantHistoryItems = [];
   try {
-    assistantHistoryItems = await api('/api/assistant/conversations?limit=50');
+    const items = await api('/api/assistant/conversations?limit=50');
+    if (owner !== activeMailAccount()?.id) return;
+    assistantHistoryItems = items;
     renderAssistantHistoryList('');
   } catch (e) { listEl.innerHTML = `<div class="assistant-history-empty"><span data-i18n="ui.e86014babc04">加载失败：${esc(mailaiSystemMessage(e.message))}</span></div>`; }
 }
@@ -41866,37 +42363,49 @@ function extractAssistantFollowups(text) {
   }
   return offers.slice(0, 3);
 }
-// Shared by answer menus, briefings, results and the compact toolbar.
-function mailaiMenuIcon(action,original){
-  if(action==='remove')action='delete';
-  if(action==='curated-update')action='update';
-  const paths={
-    filtered:'M3 5h2m3 0h9M3 10h2m3 0h9M3 15h2m3 0h9',
-    account:'M2 9l3-5h10l3 5v7H2zM2 9h5l1 3h4l1-3h5',
+// A single set of paths for the scope picker, action menus and inline controls.
+const assistantMenuArt={
+    filtered:'M3 4h14M5.5 10h9M8 16h4',
+    account:'M2.5 9.5 5 4.7A1.5 1.5 0 0 1 6.3 4h7.4a1.5 1.5 0 0 1 1.3.7l2.5 4.8V14a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2zM2.5 9.5h4L8 12h4l1.5-2.5h4',
     skill:'M11 2 4 11h5l-1 7 8-10h-6z',
     manage:'M10 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16M10 9v5M10 6v.5',
-    restore:'M3 4v5h5M3 9a7 7 0 1 1 1 6',
-    update:'M10 14V3M6 7l4-4 4 4M3 13v4h14v-4',
-    'update-folder':'M2 5h6l2 2h8v10H2z',
+    restore:'M3 4v4.5h4.5M3.2 8.5a7 7 0 1 1 1.2 5.8M10 6.5V10l2.5 1.6',
+    update:'M10 12V2.5M6 6.5l4-4 4 4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3',
+    'update-folder':'M2 6a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z',
     remote:'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12.5 12.5 18 18',
     new:'M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12.5 12.5 18 18M5 8h6M8 5v6',
     dismiss:'M5 5l10 10M15 5 5 15',
-    save:'M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4',
-    delete:'M3 5h14M7 5V3h6v2M5 5l1 12h8l1-12M8 8v6m4-6v6',
-    pin:'M7 3h6l-1 5 3 4H5l3-4zM10 12v6',
-    draft:'M3 13 14 2l4 4L7 17l-5 1zM12 4l4 4',
-    compose:'M2 4h16v12H2zM2 5l8 6 8-6',
+    ignore:'M3 3l14 14M7.5 4.6A8 8 0 0 1 10 4c4 0 7 4 8 6a14 14 0 0 1-2 2.8M12.5 15.5a8 8 0 0 1-2.5.5c-4 0-7-4-8-6a14 14 0 0 1 3-4M8 8a2.8 2.8 0 0 0 4 4',
+    save:'M10 2.5V12m-4-4 4 4 4-4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3',
+    delete:'M3 5h14M7 5V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V5M5 5l.8 10.6a2 2 0 0 0 2 1.9h4.4a2 2 0 0 0 2-1.9L15 5M8.5 8.5V14m3-5.5V14',
+    pin:'M11 2.5 17.5 9M12 3.5 8 7.6 5 8l7 7 .4-3 4.1-4M8.5 11.5l-6 6',
+    draft:'M13.6 3.1a2.3 2.3 0 0 1 3.3 3.3L6.7 16.6l-4.2.9.9-4.2zM11.8 4.9l3.3 3.3',
+    compose:'M2 6.5A2.5 2.5 0 0 1 4.5 4h11A2.5 2.5 0 0 1 18 6.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 2 13.5zM2.6 5.5l6.2 4.7a2 2 0 0 0 2.4 0l6.2-4.7',
     reply:'M8 4 2 10l6 6v-4c5 0 8 1 10 5 0-7-3-10-10-10z',
-    progress:'M3 3h14v11H8l-5 4zM6 7h8m-8 3h5',
-    todo:'M3 4h14v13H3zM6 2v4m8-4v4M6 11l3 3 5-5',
-    context:'M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4'
-  };
+    progress:'M3 16.5V6a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 17 6v6a2.5 2.5 0 0 1-2.5 2.5H7l-4 2.8zM6.5 7.5h7m-7 3h4',
+    todo:'M5 4h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6.5 2.5V6m7-3.5V6M7 11.5l2 2 4-4',
+    context:'M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4',
+    link:'M5 15 15 5M6 5h9v9',
+    done:'M4 10l4 4 8-8',
+    error:'M10 4v7m0 4v.25',
+    running:'M10 5v5l3.5 2',
+    ended:'M5 10h10',
+    arrow:'M3 10h14m-6-6 6 6-6 6'
+};
+function assistantInlineIcon(name){
+  if(!Object.hasOwn(assistantMenuArt,name))return '';
+  return `<svg class="assistant-inline-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="${assistantMenuArt[name]}"/></svg>`;
+}
+function mailaiMenuIcon(action,original){
+  if(action==='remove')action='delete';
+  if(action==='curated-update')action='update';
   const icon=original?.cloneNode(true)||document.createElementNS('http://www.w3.org/2000/svg','svg');
   icon.removeAttribute('id');icon.setAttribute('aria-hidden','true');
+  icon.dataset.menuIcon=original?'':Object.hasOwn(assistantMenuArt,action)?action:'arrow';
   if(!original){
     icon.setAttribute('viewBox','0 0 20 20');
     const path=document.createElementNS(icon.namespaceURI,'path');
-    path.setAttribute('d',paths[action]||'M3 10h14m-6-6 6 6-6 6');
+    path.setAttribute('d',assistantMenuArt[icon.dataset.menuIcon]);
     icon.append(path);
   }
   return icon;
@@ -42043,7 +42552,7 @@ function openTurnOptions(row,trigger) {
   const restart=row.querySelector('[data-search-loop-action="new"]');
   if(restart&&!restart.disabled)add(runCopy('startSearch'),()=>restart.click(),'new');
   for(const target of row.querySelectorAll('[data-turn-task],.branch-link,.digest-link')){
-    if(target.disabled)continue;
+    if(target.disabled || (target.matches('.branch-link') && !assistantConversationId))continue;
     if(target.matches('[data-turn-task]')&&row.querySelector('.assistant-action-card,[data-approval=pending],.tool-launch'))continue;
     add(target.matches('.branch-link')?runCopy('createBranch'):target.textContent.trim()||target.title,()=>target.click(),target.querySelector('svg'));
   }
@@ -42077,7 +42586,7 @@ function openTurnOptions(row,trigger) {
 function turnSourceIds(message) {
   // Regeneration can keep a previous answer and its evidence in the same message.
   const sources=message?.querySelector('.turn-sources:not(.turn-previous *)')?.dataset.listReferences;
-  const inline=Array.from(message?.querySelectorAll('[data-email-id]:not(.turn-previous *)')||[],n=>Number(n.dataset.emailId));
+  const inline=Array.from(message?.querySelectorAll('[data-email-id]:not(.turn-previous *,:disabled,[data-source-unavailable])')||[],n=>Number(n.dataset.emailId));
   return [...new Set([...(sources?JSON.parse(sources):[]),...inline].filter(n=>Number.isSafeInteger(n)&&n>0))];
 }
 
@@ -42097,7 +42606,10 @@ async function checkTurnSources(link,ids,accountId){
   link.dataset.listReferences=JSON.stringify(live);
   link.disabled=!live.length;
   if(!link.dataset.delivery)mailaiBindUI(link,'textContent',()=>referenceLabel(link));
-  for(const b of link.closest('.assistant-bubble').querySelectorAll('.assistant-source-link')){
+  const bubble=link.closest('.assistant-bubble');
+  if(!bubble || link.closest('.turn-previous'))return;
+  for(const b of bubble.querySelectorAll(':is(.assistant-source-link,.assistant-source-list [data-email-id]):not(.turn-previous *)')){
+    if(b.dataset.sourceAccount!==accountId)continue;
     const ref=states[b.dataset.emailId];
     if(!ref || ref.state==='available' && String(ref.id)===b.dataset.emailId)continue;
     if(ref.id)b.dataset.emailId=ref.id;
@@ -42105,7 +42617,12 @@ async function checkTurnSources(link,ids,accountId){
     if(ref.state!=='available'){
       b.title=mailaiText(MAILAI_UI_COPY['searchLoop.ref'+ref.state][0]).replace('{0}','1');
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+b.title);
-      b.textContent+=' '+b.title.replace(/^1 封|^1 /,'');
+      b.dataset.sourceUnavailable=ref.state;
+      const copy=b.querySelector('.source-copy');
+      if(copy){
+        const note=document.createElement('small');
+        note.textContent=b.title;copy.append(note);
+      }else b.textContent+=' '+b.title.replace(/^1 封|^1 /,'');
     }
   }
 }
@@ -42115,16 +42632,26 @@ function compactTurnSources(node, sources, account, scope='') {
   const bubble=node.querySelector('.assistant-bubble');
   const answer=bubble?.querySelector(':scope > .assistant-answer');
   if(!answer)return;
-  const fold=bubble.querySelector('details.assistant-sources:not(.turn-previous *)');
-  const ids=assistantSourceItems(sources || [...(fold?.querySelectorAll('[data-email-id]')||[])].map(n=>({id:n.dataset.emailId}))).map(s=>Number(s.id));
-  if(!ids.length)return;
-  const old=bubble.querySelector('.turn-sources:not(.turn-previous *)');
-  const link=old || document.createElement('button');
-  link.type='button';link.className='turn-sources';
-  link.dataset.sourceAccount=account || fold?.querySelector('[data-source-account]')?.dataset.sourceAccount || '';
-  if(!old)(fold||answer).after(link);
-  const key=JSON.stringify([link.dataset.sourceAccount,ids]);
+  let fold=bubble.querySelector('details.assistant-sources:not(.turn-previous *)');
+  const old=fold?.querySelector('[data-list-references]');
+  if(!sources && old?._key)return;
+  const listed=[...(fold?.querySelectorAll('[data-email-id]')||[])].map(n=>Number(n.dataset.emailId));
+  const ids=sources ? assistantSourceItems(sources).map(s=>Number(s.id)) : listed;
+  if(!ids.length){fold?.remove();return;}
+  const owner=account || old?.dataset.sourceAccount || '';
+  const key=JSON.stringify([owner,ids]);
+  const oldKey=old?._key || JSON.stringify([old?.dataset.sourceAccount,listed]);
+  // The live analysis stream can finish without a disclosure. History already has one.
+  if(!fold || (sources && oldKey!==key)){
+    fold?.remove();
+    answer.insertAdjacentHTML('afterend',assistantSourcesHtml(sources,owner));
+    fold=answer.nextElementSibling;
+  }
+  const link=fold.querySelector('[data-list-references]');
   if(link._key!==key){
+    link.classList.add('turn-sources');
+    link.removeAttribute('data-i18n');
+    link.dataset.sourceAccount=owner;
     link._key=key;
     link.dataset.listReferences=JSON.stringify(ids);
     link._history=[];
@@ -42132,12 +42659,26 @@ function compactTurnSources(node, sources, account, scope='') {
     mailaiBindUI(link,'textContent',()=>referenceLabel(link));
     link._checked=checkTurnSources(link,ids,link.dataset.sourceAccount).catch(()=>{link._key=null;});
   }
-  fold?.remove();
   const list=bubble.querySelector('.turn-flow .assistant-harness-list');
   if(scope && list && !list.querySelector('.turn-source-scope')){
     const note=document.createElement('li');
     note.className='turn-source-scope';note.textContent=scope;list.append(note);
   }
+}
+
+// A single localized label drives the icon, its tooltip and feedback.
+function labelTurnAction(button,key) {
+  button.dataset.i18nTitle=button.dataset.i18nAria=key;
+  button.querySelector('span').dataset.i18n=key;
+  applyI18n(button);
+}
+
+// A restored or standalone answer must not replay an unrelated last question.
+function turnQuestion(row) {
+  if(row._watchTurn?.question)return row._watchTurn.question;
+  let prev=row.previousElementSibling;
+  while(prev && !prev.classList.contains('user'))prev=prev.previousElementSibling;
+  return prev?.querySelector('.assistant-bubble')?.textContent?.trim() || '';
 }
 
 function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) {
@@ -42189,22 +42730,33 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     /查找|跟进|追踪|定期|每天|每周|监控|monitor|weekly|daily|search/i.test(question));
   const footer = document.createElement('div');
   footer.className = 'assistant-turn-footer';
-  footer.innerHTML = `
-    <button type="button" class="assistant-turn-btn" data-turn-copy data-i18n-title="harnessUx.copyFull" title="${esc(mailaiText('复制全文'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.8"/><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5"/></svg><span data-i18n="harnessUx.copyFull">${esc(mailaiText('复制全文'))}</span></button>
-    ${canSave ? `<button type="button" class="assistant-turn-btn" data-turn-save data-i18n-title="harnessUx.saveToOutcomesTitle" title="${esc(mailaiText('保存到成果中心'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10a1 1 0 0 1 1 1V17l-6-3.5L4 17V4.5a1 1 0 0 1 1-1Z"/></svg><span data-i18n="${saveLabel}">${esc(mailaiT(saveLabel)||MAILAI_UI_COPY[saveLabel][0])}</span></button>` : ''}
-    ${trackable ? `<button type="button" class="assistant-turn-btn" data-turn-task title="${esc(mailaiText('将本次查证设为持续任务'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.5V10l2.4 1.6"/></svg><span>${esc(mailaiText('设为持续任务'))}</span></button>` : ''}
-    <button type="button" class="assistant-turn-btn" data-turn-retry data-i18n-title="harnessUx.regenerate" title="${esc(mailaiText('重新生成'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5A6 6 0 1 1 5 13.5"/><path d="M4.5 3.8v3.7h3.7"/></svg><span data-i18n="harnessUx.regenerate">${esc(mailaiText('重新生成'))}</span></button>
-  `;
-  const more=document.createElement('button');
-  more.type='button';more.className='assistant-turn-btn turn-options';
-  more.title=runCopy('more');more.setAttribute('aria-label',more.title);
-  more.dataset.i18nTitle=more.dataset.i18nAria='runs.more';
+  const action=(name,label,art)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='assistant-turn-btn';
+    button.setAttribute('data-turn-'+name,'');
+    button.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true">'+art+'</svg><span aria-hidden="true"></span>';
+    labelTurnAction(button,label);
+    footer.append(button);
+    return button;
+  };
+  action('copy','harnessUx.copyFull','<rect x="7" y="7" width="10.5" height="10.5" rx="2.5"/><path d="M4.5 13A2.5 2.5 0 0 1 2.5 10.5V5A2.5 2.5 0 0 1 5 2.5h5.5A2.5 2.5 0 0 1 13 4.5"/><path class="turn-check" d="m3.5 10.5 4.2 4.2 8.8-9.4"/>');
+  if(canSave)action('save',saveLabel,'<path d="M6 2.5h8a2 2 0 0 1 2 2v13l-6-4-6 4v-13a2 2 0 0 1 2-2Z"/>');
+  if(trackable)action('task','harnessUx.turnTaskBtn','<circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.8 1.8"/>');
+  if(turnQuestion(node))action('retry','harnessUx.regenerate','<path d="M16.5 7a7 7 0 1 0 .3 5.3M16.5 2.8V7h-4.2"/>');
+  const more=action('more','runs.more','<g fill="currentColor" stroke="none"><circle cx="4" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="16" cy="10" r="1.4"/></g>');
+  more.classList.add('turn-options');
   more.setAttribute('aria-haspopup','dialog');more.setAttribute('aria-expanded','false');
-  more.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h.1M10 10h.1M16 10h.1" stroke-width="3"/></svg>';
   more.onclick=()=>openTurnOptions(node,more);
-  footer.append(more);
-  bubble.appendChild(footer);
+  // Keep the source disclosure next to the actions on plain answers. Drafts
+  // and structured results retain their own evidence next to the analysis.
+  const sources=bubble.lastElementChild;
+  if(sources?.matches('details.assistant-sources'))sources.before(footer);
+  else bubble.append(footer);
   window.mailaiReading?.decorate(node);
+  if(!assistantConversationId && !trackable && !bubble.querySelector('.assistant-followup-bar:not([hidden]),[data-search-loop-action="new"]:enabled')){
+    more.hidden=true;
+  }
 }
 (() => {
   const wrap = typeof document !== 'undefined' ? document.getElementById('assistant-messages') : null;
@@ -42223,8 +42775,8 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       const codeText = codeCopy.closest('.assistant-code-block')?.querySelector('code')?.textContent || '';
       try {
         await navigator.clipboard.writeText(codeText);
-        const prev = codeCopy.textContent;
-        codeCopy.textContent = mailaiText('已复制 ✓');
+        const prev = mailaiText('复制');
+        codeCopy.innerHTML = assistantInlineIcon('done') + esc(mailaiText('已复制'));
         setTimeout(() => { codeCopy.textContent = prev; }, 1600);
       } catch (_) { toast(mailaiText('复制失败'), 'error'); }
       return;
@@ -42235,13 +42787,12 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       const raw = msg?.dataset.rawAnswer || msg?.querySelector('.assistant-answer')?.innerText || '';
       try {
         await navigator.clipboard.writeText(raw.trim());
-        const span = turnCopy.querySelector('span');
         clearTimeout(turnCopy._copiedTimer);
         turnCopy.classList.add('is-done');
-        if (span) {span.dataset.i18n='harnessUx.copiedTick';applyI18n(span);}
+        labelTurnAction(turnCopy,'harnessUx.copiedTick');
         turnCopy._copiedTimer=setTimeout(() => {
           turnCopy.classList.remove('is-done');
-          if(span){span.dataset.i18n='harnessUx.copyFull';applyI18n(span);}
+          labelTurnAction(turnCopy,'harnessUx.copyFull');
         }, 1600);
       } catch (_) { toast(mailaiText('复制失败'), 'error'); }
       return;
@@ -42272,12 +42823,10 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
           turnSave.dataset.savedMid=msg.dataset.savedMid=saved.mid;
           turnSave.dataset.savedAccount=accountId;
           turnSave.disabled=false;
-          mailaiBindUI(turnSave,'title',()=>mailaiText('查看成果'));
         }
-        const span = turnSave.querySelector('span');
-        turnAction(turnSave,'applied',mailaiText('已存入成果 ✓'));
+        turnAction(turnSave,'applied',mailaiText('已存入成果'));
         turnSave.classList.add('is-done');
-        if (span) {span.dataset.i18n=saved.mid?'harnessUx.savedOutcomeView':'harnessUx.savedOutcomeTick';applyI18n(span);}
+        labelTurnAction(turnSave,saved.mid?'harnessUx.savedOutcomeView':'harnessUx.savedOutcomeTick');
         toast(mailaiText('已保存到成果中心'), 'success');
       } catch (err) {
         if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
@@ -42290,19 +42839,14 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const turnTask = event.target.closest('[data-turn-task]');
     if (turnTask) {
       const msg=turnTask.closest('.assistant-message.bot');
-      let prev = msg?.previousElementSibling;
-      while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
-      const question=msg._watchTurn?.question || prev?.querySelector('.assistant-bubble')?.textContent || '';
-      window.mailaiAgentHandoff.openTurn(msg,question.trim(),turnSourceIds(msg),window.mailaiAssistantSearch.forTurn(msg));
+      window.mailaiAgentHandoff.openTurn(msg,turnQuestion(msg).trim(),turnSourceIds(msg),window.mailaiAssistantSearch.forTurn(msg));
       return;
     }
     const turnRetry = event.target.closest('[data-turn-retry]');
     if (turnRetry) {
       if (assistantController) return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
       const response = turnRetry.closest('.assistant-message.bot');
-      let prev = response?.previousElementSibling;
-      while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
-      const q = prev?.querySelector('.assistant-bubble')?.textContent?.trim() || assistantLastQuestion;
+      const q = turnQuestion(response);
       if (q) askAssistant(q,null,[],[],false,{quote:response?._mailQuote});
     }
   });
@@ -42326,7 +42870,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const reason = target.dataset.sourceReason || '';
     const meta = [from, date].filter(Boolean).join(' · ');
     const el = ensurePop();
-    el.innerHTML = `<div class="cite-pop-subject">${esc(subject)}</div>${meta ? `<div class="cite-pop-meta">${esc(meta)}</div>` : ''}${reason ? `<div class="cite-pop-reason">${esc(reason)}</div>` : ''}<div class="cite-pop-hint">${esc(mailaiText('点击查看原邮件 ↗'))}</div>`;
+    el.innerHTML = `<div class="cite-pop-subject">${esc(subject)}</div>${meta ? `<div class="cite-pop-meta">${esc(meta)}</div>` : ''}${reason ? `<div class="cite-pop-reason">${esc(reason)}</div>` : ''}<div class="cite-pop-hint">${esc(mailaiText('点击查看原邮件'))}${assistantInlineIcon('link')}</div>`;
     el.classList.add('is-open');
     placeMailaiPopup(el,target,true);
   };
@@ -42496,7 +43040,9 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     askAssistant(card.dataset.readingDispatch, null, [], [], false, label ? {displayQuestion: label} : {});
   });
 
-  let hudAccount = '', hudSkills = null, hudTasks = null, hudFetching = false;
+  const hudAccountId = () => typeof activeMailAccount === 'function' ? (activeMailAccount()?.id || '') : '';
+  const pendingHudAccounts = new Set();
+  let hudAccount = '', hudSkills = null, hudTasks = null;
   const currentMailCount = () => {
     const raw = document.getElementById('nav-count-inbox')?.textContent || document.getElementById('nav-count-all')?.textContent || '';
     const n = Number.parseInt(raw.replace(/[^\d]/g, ''), 10);
@@ -42518,10 +43064,37 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     if (title.textContent !== greet) title.textContent = greet;
   };
   window.mailaiRenderGreeting = renderWelcomeGreeting;
+  // A greeting is local to this welcome screen. Keep the draft, reminder and
+  // mounted portrait alive while the user talks to the companion.
+  const greetings = ['asst.hiMail','asst.hiReply','asst.hiFiles','asst.hello'];
+  wrap.addEventListener('click', event => {
+    const trigger = event.target.closest('.assistant-welcome-portrait,[data-welcome-return]');
+    const welcome = trigger?.closest('.assistant-welcome:not(.assistant-conversation-guide)');
+    if (!welcome) return;
+    const portrait = welcome.querySelector('.assistant-welcome-portrait');
+    const reminder = welcome.querySelector('.organize-hint');
+    const bubble = welcome.querySelector('.assistant-welcome-greeting');
+    const message = bubble.querySelector('[role="status"]');
+    const returning = trigger !== portrait;
+    if (returning) portrait.focus({preventScroll:true});
+    welcome.toggleAttribute('data-show-greeting', !returning);
+    if (!returning) {
+      const options = welcome.closest('.local-assistant') ? ['asst.hiLocal','asst.hello'] : greetings;
+      const key = options[(options.indexOf(message.dataset.i18n) + 1) % options.length];
+      message.dataset.i18n = key;
+      message.textContent = mailaiT(key) || MAILAI_UI_COPY[key][0];
+      if (!portrait.querySelector('[data-motion-active="true"],[data-welcome-pending]')) {
+        window.mailaiCompanionMotion?.react('greet',portrait);
+      }
+    }
+    window.mailaiMotion?.play(returning && reminder ? reminder : bubble, 'welcome-speech',
+      [{opacity:.25,translate:'0 4px'},{opacity:1,translate:'0 0'}], 210);
+  });
   const renderHarnessHud = () => {
     const mailCount = currentMailCount();
-    const skillCount = typeof hudSkills === 'number' ? hudSkills : null;
-    const taskCount = typeof hudTasks === 'number' ? hudTasks : null;
+    const current = hudAccount === hudAccountId();
+    const skillCount = current ? hudSkills : null;
+    const taskCount = current ? hudTasks : null;
     renderWelcomeGreeting();
     const badge = document.getElementById('assistant-skill-count');
     if (badge) {
@@ -42548,11 +43121,12 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const hud = wrap.querySelector('.assistant-welcome:not(.assistant-conversation-guide) [data-context-hud]');
     if (hud) {
       const pills = [];
-      pills.push(`<span class="assistant-hud-pill is-static">${esc(mailCount > 0 ? mailaiText('当前邮箱 {0} 封').replace('{0}', mailCount) : mailaiText('当前邮箱'))}</span>`);
-      if (skillCount !== null) pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="skills">${esc(mailaiText('{0} 个技能').replace('{0}', skillCount))}</button>`);
-      if (taskCount !== null) pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="tasks">${esc(mailaiText('{0} 个持续任务').replace('{0}', taskCount))}</button>`);
+      if (mailCount > 0) pills.push(`<span class="assistant-hud-pill is-static">${esc(mailaiText('当前邮箱 {0} 封').replace('{0}', mailCount))}</span>`);
+      pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="skills">${esc(skillCount > 0 ? mailaiText('{0} 个技能').replace('{0}', skillCount) : mailaiText('技能'))}</button>`);
+      pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="tasks">${esc(taskCount > 0 ? mailaiText('{0} 个持续任务').replace('{0}', taskCount) : mailaiText('持续任务'))}</button>`);
       pills.push(`<button type="button" class="assistant-hud-pill" data-hud-go="memory">${esc(mailaiText('工作记忆'))}</button>`);
-      hud.innerHTML = pills.join('');
+      const html = pills.join('');
+      if (hud.innerHTML !== html) hud.innerHTML = html;
     }
   };
   wrap.addEventListener('click', event => {
@@ -42561,20 +43135,24 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const dest = pill.dataset.hudGo;
     if (dest === 'skills') window.showSecretarySkills?.();
     else if (dest === 'tasks') window.showSecretaryTasks?.();
-    else if (dest === 'memory') document.getElementById('assistant-work-context-pill')?.click() || window.openSystemView?.('xiaoyou');
+    else if (dest === 'memory') showSystemView('xiaoyou');
   });
   const refreshHarnessHud = async (force = false) => {
-    const acct = typeof activeMailAccount === 'function' ? (activeMailAccount()?.id || '') : '';
+    const acct = hudAccountId();
+    const changed = acct !== hudAccount;
+    if (changed) {
+      hudAccount = acct;
+      hudSkills = hudTasks = null;
+    }
     renderHarnessHud();
-    if (!acct || (acct === hudAccount && !force) || hudFetching) return;
-    hudAccount = acct;
-    hudFetching = true;
+    if (!acct || (!changed && !force) || pendingHudAccounts.has(acct)) return;
+    pendingHudAccounts.add(acct);
     try {
       const [skillsRes, tasksRes] = await Promise.allSettled([
         api('/api/assistant/skills', {accountId: acct}),
         api('/api/assistant/tasks', {accountId: acct}),
       ]);
-      if (acct !== (typeof activeMailAccount === 'function' ? (activeMailAccount()?.id || '') : '')) return;
+      if (acct !== hudAccount || acct !== hudAccountId()) return;
       if (skillsRes.status === 'fulfilled') {
         const list = skillsRes.value?.skills || skillsRes.value?.items || (Array.isArray(skillsRes.value) ? skillsRes.value : []);
         hudSkills = list.filter(s => s && s.enabled !== false).length;
@@ -42585,7 +43163,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       }
       renderHarnessHud();
     } catch (_) {}
-    finally { hudFetching = false; }
+    finally { pendingHudAccounts.delete(acct); }
   };
   window.mailaiRefreshHarnessHud = refreshHarnessHud;
   new MutationObserver(() => {
@@ -42647,7 +43225,7 @@ function turnPhase(bubble, state, title = '', detail = '', counts = null, action
     if (seconds >= .4) flow.querySelector('.assistant-harness-elapsed').textContent = seconds.toFixed(1) + 's';
     for (const el of flow.querySelectorAll('[data-status="running"]')) {
       el.dataset.status = 'ended';
-      el.querySelector('i').textContent = '–';
+      el.querySelector('i').innerHTML = assistantInlineIcon('ended');
       if (el.closest('.turn-tool-group')) groupHarnessStep(list,el,el.querySelector('b').textContent,currentI18nLanguage().startsWith('en'));
     }
   }
@@ -42712,7 +43290,7 @@ function updateHarnessPlan(node, items) {
   if (list) {
     list.innerHTML = items.map(it => {
       const status = it.status || 'pending';
-      const mark = status === 'done' ? '✓' : status === 'error' ? '!' : status === 'running' ? '·' : '';
+      const mark = assistantInlineIcon(status);
       const label = isEn && it.title_en ? it.title_en : (it.title || '');
       return `<li class="assistant-plan-item" data-status="${esc(status)}"><i class="assistant-plan-check" aria-hidden="true">${mark}</i><span>${esc(label)}</span></li>`;
     }).join('');
@@ -42741,7 +43319,7 @@ function groupHarnessStep(list, row, title, english) {
   const failed=count('error'), live=count('running'), ended=count('ended');
   group.dataset.phaseStatus = live?'running':failed?'error':ended?'ended':'done';
   const head = group.querySelector('summary');
-  head.querySelector('i').textContent = live?'·':failed?'!':ended?'–':'✓';
+  head.querySelector('i').innerHTML = assistantInlineIcon(group.dataset.phaseStatus);
   head.querySelector('b').textContent = title;
   head.querySelector('small').textContent = [
     failed===calls.length ? '' : mailaiTemplate`${calls.length} 次`,
@@ -42780,7 +43358,7 @@ function updateHarnessToolStep(node, step) {
   row.dataset.status = status;
   const isEn = String(currentI18nLanguage?.() || '').toLowerCase().startsWith('en');
   const title = isEn && step.title_en ? step.title_en : (step.title || step.tool || '');
-  const mark = status === 'done' ? '✓' : status === 'error' ? '!' : '·';
+  const mark = assistantInlineIcon(status);
   const legacy = {Unavailable:mailaiText('未能核对，请重新检索相关记录。'),'Invalid arguments':mailaiText('参数有误，请重新指定范围。'),
     'Outside selected mail':mailaiText('超出所选邮件范围。'),'Excluded attachment':mailaiText('本次未选择该附件。'),
     'No text':mailaiText('未提取到文字，请尝试上传截图。'),'No matches':mailaiText('没有匹配结果。'),'Missing action':mailaiText('请指定操作。'),
@@ -42789,7 +43367,7 @@ function updateHarnessToolStep(node, step) {
   const filename = step.filename ? '<span class="turn-filename">'+esc(step.filename)+'</span>' : '';
   const previewIndex = step.tool==='read_attachment' && Number.isInteger(step.attachment_index) && step.attachment_index>=0;
   const stepLink = step.email_id && (status === 'done' || step.filename)
-    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" ${previewIndex?'data-attachment-index="'+step.attachment_index+'"':''}>${esc(previewIndex?mailaiText('预览附件'):mailaiText('原信'))} ↗</button>`
+    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" ${previewIndex?'data-attachment-index="'+step.attachment_index+'"':''}>${esc(previewIndex?mailaiText('预览附件'):mailaiText('原信'))}${assistantInlineIcon('link')}</button>`
     : '';
   const stepLog = step.log
     ? `<details class="assistant-harness-log" ${status === 'running' ? 'open' : ''}><summary>${esc(mailaiText('运行日志'))}</summary><pre>${esc(step.log)}</pre></details>`
@@ -43156,17 +43734,17 @@ function startSearchInAssistant() {
     const labels={correspondent:t('correspondent'),sender:t('sender'),recipient:t('recipient'),subject:t('subject'),filename:t('filename'),after:t('after'),before:t('before'),state:t('state'),category:t('category'),mailbox:mailaiText('邮件范围')};
     const mailboxes={inbox:mailaiText('收件箱'),sent:mailaiText('已发送'),drafts:mailaiText('草稿'),trash:mailaiText('已删除'),spam:mailaiText('垃圾邮件'),quarantine:mailaiText('隔离区')};
     const states={unhandled:mailaiText('待处理'),reply:mailaiText('待回复'),waiting:mailaiText('等待反馈'),later:mailaiText('稍后处理'),done:mailaiText('已完成'),due:mailaiText('等待反馈已到期'),focus:mailaiText('重点邮件')};
-    const removeBtn=(field,text)=>`<button type="button" class="assistant-search-chip-remove" data-search-remove="${esc(field)}" data-search-remove-label="${esc(text)}" aria-label="${esc(t('removeCondition')+': '+text)}" title="${esc(t('removeCondition')+': '+text)}">×</button>`;
+    const removeBtn=(field,text)=>`<button type="button" class="assistant-search-chip-remove" data-search-remove="${esc(field)}" data-search-remove-label="${esc(text)}" aria-label="${esc(t('removeCondition')+': '+text)}" title="${esc(t('removeCondition')+': '+text)}">${assistantInlineIcon('dismiss')}</button>`;
     const chips=(run.conditions || []).filter(c=>c.field!=='mailbox'||c.value!=='all').map(c=>{
       const value=c.field==='state' ? states[c.value] || c.value : c.field==='mailbox'?mailboxes[c.value] || c.value:c.value;
       const text=c.field==='has_attachment'?t('withAttachments'):c.field==='unread'?t('unread'):`${labels[c.field] || c.field}: ${value}`;
-      if(editable&&c.field==='sender')return `<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_sender" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editSender'))}" title="${esc(t('editSender')+' · '+text)}"><span>${esc(text)}</span><span aria-hidden="true">✎</span></button>${removeBtn(c.field,text)}</span>`;
+      if(editable&&c.field==='sender')return `<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_sender" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editSender'))}" title="${esc(t('editSender')+' · '+text)}"><span>${esc(text)}</span>${assistantInlineIcon('draft')}</button>${removeBtn(c.field,text)}</span>`;
       if(editable)return `<span class="assistant-search-chip" title="${esc(text)}"><span>${esc(text)}</span>${removeBtn(c.field,text)}</span>`;
       return `<span title="${esc(text)}">${esc(text)}</span>`;
     });
     if(run.keywords?.length){
       const text=`${t('keywordsLabel')}: ${run.keywords.join(' · ')}`;
-      chips.push(editable?`<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_keywords" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editKeywords'))}" title="${esc(t('editKeywords')+' · '+text)}"><span>${esc(text)}</span><span aria-hidden="true">✎</span></button>${removeBtn('keywords',text)}</span>`:`<span title="${esc(text)}">${esc(text)}</span>`);
+      chips.push(editable?`<span class="assistant-search-chip"><button type="button" class="assistant-search-condition" data-search-edit="set_keywords" aria-expanded="false" aria-controls="search-clue-${esc(run.id)}" aria-label="${esc(t('editKeywords'))}" title="${esc(t('editKeywords')+' · '+text)}"><span>${esc(text)}</span>${assistantInlineIcon('draft')}</button>${removeBtn('keywords',text)}</span>`:`<span title="${esc(text)}">${esc(text)}</span>`);
     }
     return chips.join('');
   }
@@ -43245,11 +43823,9 @@ function startSearchInAssistant() {
       }
       return;
     }
-    node.querySelector('.assistant-sources')?.remove();
     node.querySelector('.assistant-search-result')?.remove();
-    if(run.clarification)return;
     // A harness projection is supporting evidence; explicit searches retain their refinement tools.
-    const analysis=node.querySelector('.assistant-harness-steps') && !run.handoff && !run.presentation &&
+    const analysis=!run.clarification && node.querySelector('.assistant-harness-steps') && !run.handoff && !run.presentation &&
       !run.found_id && run.status==='complete' && run.sources?.length &&
       (!/^(?:请|帮我|麻烦|能否|想要|我想|再|先){0,4}\s*(?:找|搜索|检索|查找|查一下|筛选|列出|显示|search|find|list)/i.test(run.question||'') ||
        /总结|分析|梳理|归纳|汇报|进展|跟进|汇总|对比|起草|summari[sz]e|analy[sz]e/i.test(run.question||''));
@@ -43257,7 +43833,8 @@ function startSearchInAssistant() {
       compactTurnSources(node,run.sources,run.account,[run.account_user,t('localScope')].filter(Boolean).join(' · '));
       return;
     }
-    node.querySelector('.turn-sources')?.remove();
+    node.querySelector('.assistant-sources:not(.turn-previous *)')?.remove();
+    if(run.clarification)return;
     if(run.handoff){
       if(run.account_summary){
         if(run.status==='complete')node.querySelector('.assistant-answer')?.remove();
@@ -43355,13 +43932,13 @@ function startSearchInAssistant() {
       const detailId=`search-source-${run.id}-${Number(source.id)}`;
       return `<div class="assistant-search-candidate" ${index>=3&&!expanded?'hidden':''}>
         <button type="button" class="assistant-search-source" data-search-source-details="${Number(source.id)}" aria-expanded="${details}" aria-controls="${esc(detailId)}" aria-label="${esc((details?t('hideDetails'):t('showDetails'))+': '+subject)}" title="${esc([subject,source.match_reason,source.from_name,source.from_addr].filter(Boolean).join('\n'))}" ${index>=3&&!expanded?'hidden':''}>
-          <span class="assistant-search-source-index">${index+1}</span><span><b>${esc(subject)}</b><small>${esc([source.from_name || source.from_addr,String(source.date || '').slice(0,10)].filter(Boolean).join(' · '))}</small>${source.match_reason?`<em class="assistant-search-match-tag">${esc(source.match_reason)}</em>`:''}</span><span class="assistant-search-source-chevron" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></span>
+          <span class="assistant-search-source-index">${index+1}</span><span><b>${esc(subject)}</b><small>${esc([source.from_name || source.from_addr,String(source.date || '').slice(0,10)].filter(Boolean).join(' · '))}</small>${source.match_reason?`<em class="assistant-search-match-tag">${esc(source.match_reason)}</em>`:''}</span><span class="assistant-search-source-chevron" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></span>
         </button>
         <div class="assistant-search-detail" id="${esc(detailId)}" ${details?'':'hidden'}>
           ${source.match_reason?`<p class="assistant-search-match-reason"><span>${esc(source.match_reason)}</span></p>`:''}
           <dl><dt>${esc(t('sender'))}</dt><dd>${esc(source.from_addr||source.from_name||'')}</dd>${source.date?`<dt>${esc(t('date'))}</dt><dd><time datetime="${esc(source.date)}">${esc(sourceTime(source.date))}</time></dd>`:''}</dl>
           ${source.preview?`<p class="assistant-search-excerpt"><strong>${esc(t('preview'))}</strong>${esc(source.preview)}</p>`:''}
-          <footer class="assistant-search-detail-actions"><button type="button" class="assistant-search-open-mail" data-search-loop-source="${Number(source.id)}" aria-label="${esc(t('openMail')+': '+subject)}" title="${esc(subject)}"><span data-search-open-label>${esc(t('openMail'))}</span><span class="assistant-search-source-open" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></span></button></footer>
+          <footer class="assistant-search-detail-actions"><button type="button" class="assistant-search-open-mail" data-search-loop-source="${Number(source.id)}" aria-label="${esc(t('openMail')+': '+subject)}" title="${esc(subject)}"><span data-search-open-label>${esc(t('openMail'))}</span><span class="assistant-search-source-open" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></span></button></footer>
         </div>
       </div>`;
     }).join('');
@@ -43756,7 +44333,7 @@ function bindHarnessApproval(card, artifact, accountId) {
       manage.type = 'button';
       manage.className = 'assistant-harness-secondary';
       manage.dataset.harnessManageRules = '1';
-      manage.textContent = mailaiText('管理分流规则 →');
+      manage.innerHTML = esc(mailaiText('管理分流规则')) + assistantInlineIcon('arrow');
       manage.onclick = () => window.openTriageCenter?.('rules');
       card.querySelector('footer')?.prepend(manage);
     }
@@ -44052,11 +44629,11 @@ document.getElementById('assistant-panel')?.addEventListener('click', async even
         body:JSON.stringify({title, headers:data.headers, rows:data.rows, ids}),
       });
       if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
-      turnAction(saveOutcomeBtn,'applied',mailaiText('已存入成果 ✓'));
+      turnAction(saveOutcomeBtn,'applied',mailaiText('已存入成果'));
       saveOutcomeBtn.dataset.saved = '1';
       if(saved.mid)saveOutcomeBtn.dataset.savedMid=saved.mid;
       saveOutcomeBtn.dataset.savedAccount=accountId;
-      saveOutcomeBtn.textContent = mailaiText('已存入成果 · 查看 →');
+      saveOutcomeBtn.innerHTML = esc(mailaiText('已存入成果 · 查看')) + assistantInlineIcon('arrow');
       toast(mailaiText('已保存到「成果」页，可随时检索、固定或对比'), 'success');
     } catch (err) {
       if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
@@ -44796,6 +45373,8 @@ window.mailaiReading=(()=>{
     const row=el.querySelector('.assistant-action-buttons')||el;
     const lessBtn=button(t('less'),()=>{storage('mute.'+kind,Date.now()+604800000);el.remove();});
     const neverBtn=button(t('never'),()=>{storage('mute.'+kind,1e15);el.remove();});
+    lessBtn.dataset.i18n='runs.less';
+    neverBtn.dataset.i18n='runs.never';
     lessBtn.className='assistant-hint-quiet';
     neverBtn.className='assistant-hint-quiet';
     row.append(lessBtn,neverBtn);
@@ -44867,7 +45446,12 @@ window.mailaiReading=(()=>{
     if(text.length+header.length>12000){toast(t('tooLong'),'warn');return;}
     window.showSecretaryChat();window.mailaiRuns.fresh();
     input.value=header+text;
-    const chip=button(t('versionOf')+' '+item.title+' ×',resetVersion);
+    const chip=button('',resetVersion);
+    const label=document.createElement('span');
+    label.textContent=t('versionOf')+' '+item.title;
+    chip.append(label);
+    chip.insertAdjacentHTML('beforeend',xiaoyouIcon('close'));
+    chip.setAttribute('aria-label',label.textContent+' · '+mailaiText('移除'));
     chip.className='version-link';
     document.querySelector('.assistant-context-row').append(chip);
     parent={mid:item.mid,owner:owner(),chip};
@@ -44936,9 +45520,10 @@ window.mailaiReading=(()=>{
       const rows=await api(notePath(cid),{accountId});
       if(cid!==assistantConversationId||accountId!==owner()||!rows.length)return;
       host.querySelector('.digest-link')?.remove();
-      const link=button(t('digest')+' · '+rows.length+'  ›',()=>{
+      const link=button(t('digest')+' · '+rows.length,()=>{
         document.querySelector('.run-context').click();
       });
+      link.insertAdjacentHTML('beforeend',xiaoyouIcon('next'));
       link.className='digest-link';
       host.querySelector('.assistant-message.bot:last-child .assistant-turn-footer')?.append(link);
     }catch{}
@@ -44958,12 +45543,12 @@ window.mailaiReading=(()=>{
   const commands=[space,...['history','layout','float'].map(id=>document.getElementById('assistant-'+id))];
   more.type='button';more.id='assistant-overflow';
   more.innerHTML=`<svg viewBox="0 0 20 20" aria-hidden="true">
-    <circle class="hover-icon-part" cx="5" cy="10" r="1.5"/>
+    <circle class="hover-icon-part" cx="10" cy="5" r="1.5"/>
     <circle class="hover-icon-part" cx="10" cy="10" r="1.5"/>
-    <circle class="hover-icon-part" cx="15" cy="10" r="1.5"/>
+    <circle class="hover-icon-part" cx="10" cy="15" r="1.5"/>
   </svg>`;
   more.setAttribute('aria-controls',menu.id);more.setAttribute('aria-expanded','false');
-  tools.insertBefore(more,document.getElementById('assistant-close'));
+  tools.prepend(more);
   menu.addEventListener('click',event=>{
     if(!menu.hidden&&event.target.closest('[data-secretary-view]'))close(true);
   });
@@ -45063,7 +45648,7 @@ window.mailaiReading=(()=>{
       const b=document.createElement('button');
       b.type='button';b.dataset.command=source.id;b.textContent=source.title||source.getAttribute('aria-label')||source.textContent;
       b.onclick=()=>{close(true);source.click();};
-      b.prepend(mailaiMenuIcon(source===space?'context':'',source===space?null:source.querySelector('svg')));
+      b.prepend(mailaiMenuIcon('',source.querySelector('svg')));
       actions.append(b);
     }
     menu.hidden=false;
@@ -45254,7 +45839,8 @@ window.mailaiSourceVisit=(()=>{
       const bar=document.createElement('div');
       bar.className='source-return';
       const button=document.createElement('button');button.type='button';
-      button.textContent=mailaiText('← 返回对话');
+      button.innerHTML=xiaoyouIcon('back')+'<span data-i18n="asst.backChat">返回对话</span>';
+      applyI18n(button);
       button.onclick=()=>finish(true);bar.append(button);
       visit={owner:owner(),trigger,bar,scroll:host.scrollTop,top:pane.scrollTop,listTop:document.getElementById('email-list').scrollTop,
         original:specialMailbox?null:selectedEmailDetail,context:assistantReadingEmailId(),account:selectedEmailAccountId,
@@ -45385,7 +45971,8 @@ window.mailaiRuns = (() => {
     .sort((a,b)=>Number(!!a.restored)-Number(!!b.restored));
   const recordKey = id => owner()+'/'+id;
   const live = j => j.state==='running';
-  const labelOf = j => t(live(j)&&j.held?'held':j.state==='executing'?'running':j.state);
+  const stateOf = j => live(j)&&j.held?'held':j.state;
+  const labelOf = j => t(j.state==='executing'?'running':stateOf(j));
   function summary(){
     const jobs=local(), active=jobs.filter(live);
     return {running:active.filter(j=>!j.held).length,held:active.filter(j=>j.held).length,
@@ -45426,7 +46013,7 @@ window.mailaiRuns = (() => {
     panel.classList.toggle('run-editable',!!job?.editable&&live(job));
     setMailTools();
     bar.hidden=!parts.length;
-    bar.innerHTML=parts.length?`<button type="button" data-run="list" aria-haspopup="dialog"><i></i>${esc(parts.join(' · '))}  ›</button>`+
+    bar.innerHTML=parts.length?`<button type="button" data-run="list" aria-haspopup="dialog"><i></i><span>${esc(parts.join(' · '))}</span>${xiaoyouIcon('next')}</button>`+
       (job?.editable&&live(job)?button(job.held?'unhold':'pause',job.id):'')+
       (job&&!job.detached&&live(job)?button('background'):job&&live(job)?button('stop',job.id):unread.length?button('view',unread[0].id):''):'';
     bar.dataset.busy=String(active.length>0);
@@ -45462,7 +46049,7 @@ window.mailaiRuns = (() => {
     if(!dialog.isConnected)panel.append(dialog);
     mode=kind;
     dialog.setAttribute('aria-label',t(kind));
-    dialog.innerHTML=`<div class="tool-bar"><strong>${esc(t(kind))}</strong>${button('close')}</div><div class="tool-body"></div>`;
+    dialog.innerHTML=`<div class="tool-bar"><strong>${esc(t(kind))}</strong><button type="button" data-run="close" data-dialog-close aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${xiaoyouIcon('close')}</button></div><div class="tool-body"></div>`;
     if(kind==='list')drawList();else if(kind==='context')drawContext();
     if(!dialog.open){mailaiKeepDialogOpen(dialog);dialog.showModal();}
     if(kind==='context')anchorContext();
@@ -45477,6 +46064,18 @@ window.mailaiRuns = (() => {
   const needsReview = point => point.manual || point.missing || point.changed;
   const pointNote = point => t(point.changed?'sourceChanged':needsReview(point)?'reselect':'resumeNote');
   const stepTitle = item => currentI18nLanguage().startsWith('en')&&item.title_en||item.title;
+  const stateIcons = new Map([
+    ['done','check'],['running','running'],['executing','running'],['held','paused'],
+    ['error','failed'],['failed','failed'],['review','info'],['skipped','skipped'],
+    ['stopped','skipped'],['cancelled','skipped'],
+  ]);
+  function stepMark(status){
+    const icon=stateIcons.get(status)||'pending';
+    const text=icon==='pending'?mailaiText('等待中'):status==='error'?mailaiText('失败'):
+      status==='skipped'?mailaiText('已跳过'):t(status==='executing'?'running':status);
+    const label=esc(text);
+    return `<span class="run-step-mark" role="img" aria-label="${label}" title="${label}">${xiaoyouIcon(icon)}</span>`;
+  }
   const filesOf = refs => (refs||[]).map(({email_id,index,digest})=>({email_id,index,digest}));
   const mailOf = data => data?{email_id:data.email_id,pinned:!!data.pinned,excluded:[...(data.excluded||[])].sort((a,b)=>a-b)}:null;
   const hasDraft = () => input.value.trim() || window.assistantImages?.busy() ||
@@ -45502,7 +46101,7 @@ window.mailaiRuns = (() => {
         '<small>'+esc(p.scope)+' · '+esc(fmtDate(new Date(p.updated*1000).toISOString()))+'</small>'+
         (p.progress?'<small>'+esc(stageLabel({progress:p.progress}))+'</small>':'')+
         (p.partial?'<details><summary>'+esc(t('partialAnswer'))+'</summary><p>'+esc(p.partial)+'</p></details>':'')+
-        details.map(i=>'<p>'+esc((i.status==='done'?'✓ ':i.status==='error'?'! ':'○ ')+stepTitle(i)+(i.detail?' · '+i.detail:''))+'</p>').join('')+
+        details.map(i=>'<p>'+stepMark(i.status==='running'?'held':i.status)+esc(stepTitle(i)+(i.detail?' · '+i.detail:''))+'</p>').join('')+
         '<small>'+esc(pointNote(p))+'</small><nav>'+
         (needsReview(p)?'':button('prepare',String(p.mid)))+button('viewPoint',String(p.mid))+button('endPoint',String(p.mid))+'</nav></section>';
     }).join('');
@@ -45511,7 +46110,7 @@ window.mailaiRuns = (() => {
     const accountId=owner();
     const p=interrupted.find(r=>r.mid===Number(mid));if(!p||blocked(p.cid))return;
     if(key==='endPoint'){
-      if(!confirm(t('discardNote')))return;
+      if(!await mailaiAsk({title:t('discardNote'),danger:true}) || accountId!==owner() || !dialog.open || mode!=='list')return;
       await api('/api/assistant/checkpoints/'+p.cid+'/'+p.mid,{method:'DELETE',accountId});
       if(owner()===accountId)await checkpoints();
       return;
@@ -45572,7 +46171,7 @@ window.mailaiRuns = (() => {
       return true;
     }).filter((j,i)=>live(j)||j.state==='review'||j.unread||j.queue.length||i<8);
     dialog.querySelector('.tool-body').innerHTML=checkpointList()+jobs.map((j,i)=>`${!i||rank(jobs[i-1])!==rank(j)?'<h4>'+esc(t(['current','waiting','recent'][rank(j)]))+'</h4>':''}<section data-job="${j.id}">
-      <header><b>${esc(j.title)}</b><small data-work-state="${esc(live(j)&&j.held?'held':j.state)}">${esc(labelOf(j))}</small></header>
+      <header><b>${esc(j.title)}</b><small data-work-state="${esc(stateOf(j))}">${xiaoyouIcon(stateIcons.get(stateOf(j))||'pending')}${esc(labelOf(j))}</small></header>
       <small>${esc([j.scope,live(j)?stageLabel(j):j.error].filter(Boolean).join(' · '))}</small>
       ${planMarkup(j)}
       ${j.steps?.size?'<details class="step-results"><summary>'+esc(t('evidence'))+'</summary>'+[...j.steps.values()].map(step=>'<p>'+esc(step.title)+' · '+esc(step.detail||step.status)+'</p>').join('')+'</details>':''}
@@ -45596,7 +46195,7 @@ window.mailaiRuns = (() => {
     dialog.querySelector('.tool-body').innerHTML=`<section><b>${esc(!job&&ids.length===1&&detail===window.assistantMail?.subject(ids[0])?t('mail'):detail||t('context'))}</b>
       ${ids.length?'<small>'+esc(t(job?'taskScope':mail?'fromChat':'manualScope'))+' · '+ids.length+'</small>':''}
       ${locked?'<small>'+esc(t('fixed'))+'</small>':''}
-      ${ids.map(id=>`<div class="run-ref"><button type="button" data-email="${Number(id)}">${esc(window.assistantMail?.subject(id)||document.querySelector('#email-list [data-id="'+Number(id)+'"] .email-subject')?.textContent||t('mail')+' '+id)} ↗</button>${!locked?button('removeMail',String(id)):''}</div>`).join('')}
+      ${ids.map(id=>`<div class="run-ref"><button type="button" data-email="${Number(id)}"><span>${esc(window.assistantMail?.subject(id)||document.querySelector('#email-list [data-id="'+Number(id)+'"] .email-subject')?.textContent||t('mail')+' '+id)}</span>${xiaoyouIcon('forward')}</button>${!locked?button('removeMail',String(id)):''}</div>`).join('')}
       ${files.map(file=>`<label><input type="checkbox" data-file-index="${file.index}" ${mail?.excluded?.includes(file.index)?'':'checked'} ${locked?'disabled':''}>${esc(file.name)}</label>`).join('')}
       ${refs.map((file,i)=>`<div class="run-ref">${esc(file.name)} ${!locked?button('removeFile',String(i)):''}</div>`).join('')}
       ${other?'<small>'+esc(t('different'))+'</small>'+(!locked?button('switchMail'):''):''}
@@ -46030,9 +46629,7 @@ window.mailaiRuns = (() => {
     if(!live(j)||!j.plan?.length)return '';
     return '<ol class="run-steps">'+j.plan.map(item=>{
       const pending=item.status==='pending';
-      const mark=pending?'○':item.status==='done'?'✓':item.status==='running'?'◉':'!';
-      const title=currentI18nLanguage().startsWith('en')&&item.title_en||item.title;
-      return '<li data-step="'+esc(item.id)+'">'+mark+' '+esc(title)+
+      return '<li data-step="'+esc(item.id)+'">'+stepMark(item.status)+esc(stepTitle(item))+
         (pending&&j.held?(j.plan.find(i=>i.status==='pending')!==item?button('planUp',j.id):'')+button('omit',j.id):'')+'</li>';
     }).join('')+'</ol><small>'+esc(t(j.held?'holdNote':'adjustNote'))+'</small>';
   }
@@ -46117,8 +46714,11 @@ window.mailaiRuns = (() => {
     if(ids.length<2||index<0)return;
     const nav=document.createElement('nav');
     nav.className='branch-nav';
-    nav.innerHTML='<button type="button" aria-label="'+esc(t('prev'))+'">‹</button>'+esc(t('version'))+' '+(index+1)+' / '+ids.length+
-      '<button type="button" aria-label="'+esc(t('next'))+'">›</button>';
+    const pageButton=(key,icon)=>{
+      const label=esc(t(key));
+      return `<button type="button" aria-label="${label}" title="${label}">${xiaoyouIcon(icon)}</button>`;
+    };
+    nav.innerHTML=pageButton('prev','previous')+esc(t('version'))+' '+(index+1)+' / '+ids.length+pageButton('next','next');
     nav.firstElementChild.onclick=()=>loadAssistantConversation(ids[(index+ids.length-1)%ids.length]);
     nav.lastElementChild.onclick=()=>loadAssistantConversation(ids[(index+1)%ids.length]);
     messages.prepend(nav);
@@ -47425,7 +48025,8 @@ window.mailaiTaskLinks=(()=>{
       const button=document.createElement('button');
       button.type='button';
       button.dataset.taskId=row.id;
-      button.innerHTML='<svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg><span></span><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m8 6 4 4-4 4"/></svg>';
+      const stateIcon={complete:'complete',paused:'paused',canceled:'skipped'}[row.state] || (row.checking?'running':'pending');
+      button.innerHTML=desktopIcon(stateIcon)+'<span></span>'+desktopIcon('next');
       const text=[row.keyword||mailaiText('持续任务'),describe(row)].join(' · ');
       button.querySelector('span').textContent=text;
       button.setAttribute('aria-label',mailaiText('查看跟进进度')+' · '+text);
@@ -47501,7 +48102,7 @@ window.mailaiTaskLinks=(()=>{
     window.mailaiDrafts?.render();
   }
   function renderChip(s){
-    chip.innerHTML=`<button type="button" aria-label="${esc(mailaiText('取消指定技能'))} · ${esc(s.base==='workiq'?mailaiText(s.title):s.title)}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><span aria-hidden="true">×</span></button>`;
+    chip.innerHTML=`<button type="button" aria-label="${esc(mailaiText('取消指定技能'))} · ${esc(s.base==='workiq'?mailaiText(s.title):s.title)}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><span aria-hidden="true">${desktopIcon('close')}</span></button>`;
     chip.hidden=false;
     if(s.invalid)chip.querySelector('button').classList.add('is-stale');
   }
@@ -47745,7 +48346,7 @@ window.mailaiTaskLinks=(()=>{
     clearTimeout(timer);
     const backLink=back?action(back,icon('left')+esc(back==='discover'?mailaiText('发现技能'):mailaiText('全部技能')),'','skill-back'):'';
     panel.innerHTML=`<div class="skill-body">${backLink}${title?`<h2>${esc(title)}</h2>`:''}
-      <div class="skill-alert" role="alert" hidden><span class="skill-alert-icon" aria-hidden="true">!</span><span class="skill-alert-text"></span><button type="button" class="skill-alert-close" data-skill-alert-close aria-label="${esc(mailaiText('关闭'))}">×</button></div>${html}${accountFoot()}</div>`;
+      <div class="skill-alert" role="alert" hidden><span class="skill-alert-icon" aria-hidden="true">${xiaoyouIcon('warning')}</span><span class="skill-alert-text"></span><button type="button" class="skill-alert-close" data-skill-alert-close aria-label="${esc(mailaiText('关闭'))}">${xiaoyouIcon('close')}</button></div>${html}${accountFoot()}</div>`;
     panel.scrollTop=0;
   }
   function caption(s,installed=false){
@@ -49173,12 +49774,14 @@ window.mailaiTaskLinks=(()=>{
     askAssistant(prompt, emailIds, [], [], false, displayQuestion ? {displayQuestion} : {});
   }
   function render() {
+    const moreLabel = esc(mailaiText('更多操作'));
+    const moreSummary = `<summary aria-label="${moreLabel}" title="${moreLabel}">${xiaoyouIcon('more')}</summary>`;
     const cardActions = item => {
       const primaryLabel = item.risky ? mailaiText('解释风险') : focus === 'decision' ? mailaiText('梳理决策') : mailaiText('拆解下一步');
       const primary = `<button type="button" class="sec-act-primary" data-secretary-action="ask">${esc(primaryLabel)}</button>`;
       if (item.todo_id) {
         const doneBtn = `<button type="button" class="sec-act-ghost sec-act-done" data-secretary-action="done"><span data-i18n="ui.c0b3fbff51cc">完成</span></button>`;
-        const more = `<details class="sec-act-more"><summary aria-label="${esc(mailaiText('更多操作'))}">···</summary><div class="sec-act-menu">
+        const more = `<details class="sec-act-more">${moreSummary}<div class="sec-act-menu">
           <button type="button" data-secretary-action="draft">${esc(mailaiText('备好回复草稿'))}</button>
           <button type="button" data-secretary-action="progress"><span data-i18n="runs.viewProgress">查看会话进展</span></button>
           <button type="button" data-secretary-action="todo"><span data-i18n="runs.rescheduleTodo">调整待办时间</span></button>
@@ -49186,13 +49789,13 @@ window.mailaiTaskLinks=(()=>{
         return `${primary}${doneBtn}${more}`;
       }
       if (item.risky) {
-        const more = `<details class="sec-act-more"><summary aria-label="${esc(mailaiText('更多操作'))}">···</summary><div class="sec-act-menu">
+        const more = `<details class="sec-act-more">${moreSummary}<div class="sec-act-menu">
           <button type="button" data-secretary-action="progress"><span data-i18n="runs.viewProgress">查看会话进展</span></button>
         </div></details>`;
         return `${primary}${more}`;
       }
       const draftBtn = `<button type="button" class="sec-act-ghost" data-secretary-action="draft">${esc(mailaiText('备好回复草稿'))}</button>`;
-      const more = `<details class="sec-act-more"><summary aria-label="${esc(mailaiText('更多操作'))}">···</summary><div class="sec-act-menu">
+      const more = `<details class="sec-act-more">${moreSummary}<div class="sec-act-menu">
         <button type="button" data-secretary-action="progress"><span data-i18n="runs.viewProgress">查看会话进展</span></button>
         <button type="button" data-secretary-action="todo"><span data-i18n="ui.46110fd51dc0">确认加入待办</span></button>
         <button type="button" data-secretary-action="reply"><span data-i18n="ui.cf945e21ddef">回复</span></button>
@@ -49202,7 +49805,7 @@ window.mailaiTaskLinks=(()=>{
     };
     const taskIds = new Set((data.groups.find(g => g.key === 'tasks')?.items || []).map(i => i.email_id));
     const uniqueNext = (data.next_steps || []).filter(item => !taskIds.has(item.email_id));
-    const skillsHtml = `<section class="secretary-hub"><header class="secretary-hub-head"><b>${esc(mailaiText('快捷分析'))}</b><small>${esc(mailaiText('点击直接派发多步查证'))}</small></header><div class="secretary-skill-grid">${quickSkills.map(s => `<button type="button" class="secretary-skill-pill" data-secretary-skill="${esc(s.id)}">${esc(s.label())}</button>`).join('')}</div>${(data.opportunities || []).length ? `<div class="secretary-opportunities">${data.opportunities.map((opp, idx) => `<div class="secretary-opp-row"><span>${esc(opp.label)}</span><button type="button" data-secretary-opp="${idx}">${esc(opp.action)} →</button></div>`).join('')}</div>` : ''}</section>`;
+    const skillsHtml = `<section class="secretary-hub"><header class="secretary-hub-head"><b>${esc(mailaiText('快捷分析'))}</b><small>${esc(mailaiText('点击直接派发多步查证'))}</small></header><div class="secretary-skill-grid">${quickSkills.map(s => `<button type="button" class="secretary-skill-pill" data-secretary-skill="${esc(s.id)}">${esc(s.label())}</button>`).join('')}</div>${(data.opportunities || []).length ? `<div class="secretary-opportunities">${data.opportunities.map((opp, idx) => `<div class="secretary-opp-row"><span>${esc(opp.label)}</span><button type="button" data-secretary-opp="${idx}">${esc(opp.action)} ${xiaoyouIcon('forward')}</button></div>`).join('')}</div>` : ''}</section>`;
     const activeGroups = (data.groups || []).filter(g => g.items?.length);
     const emptyGroups = (data.groups || []).filter(g => !g.items?.length);
     const groupHint = group => group.key === 'tasks'
@@ -49226,7 +49829,7 @@ window.mailaiTaskLinks=(()=>{
           <em class="sec-group-count">${group.count}</em>
           ${hint ? `<span class="sec-group-hint">${esc(hint)}</span>` : ''}
         </summary>
-        <div class="secretary-group-toolbar">${todoBtn}<button type="button" class="sec-group-ai" data-secretary-group="${group.key}"><span data-i18n="ui.f0281a6a1eab">${group.key === 'safety' ? mailaiText('解释') : mailaiText('整理')}这 ${group.items.length} 项</span> →</button></div>
+        <div class="secretary-group-toolbar">${todoBtn}<button type="button" class="sec-group-ai" data-secretary-group="${group.key}"><span data-i18n="ui.f0281a6a1eab">${group.key === 'safety' ? mailaiText('解释') : mailaiText('整理')}这 ${group.items.length} 项</span> ${xiaoyouIcon('forward')}</button></div>
         <div class="secretary-card-grid">${group.items.map((item, index) => {
           const isOverdue = /逾期/.test(String(item.reason || ''));
           const reasonCls = item.risky ? 'is-danger' : isOverdue ? 'is-warn' : 'is-normal';
@@ -49244,7 +49847,7 @@ window.mailaiTaskLinks=(()=>{
       </details>`;
     };
     const emptyStrip = emptyGroups.length ? `<div class="secretary-empty-strip"><small>${esc(mailaiText('以下分组当前暂无待处理项'))}</small>${emptyGroups.map(g => `<span class="secretary-empty-pill">${esc(g.title)} <em>0</em></span>`).join('')}<button type="button" data-secretary-todos>${esc(mailaiText('查看全部待办'))}</button><button type="button" data-watch-open="tasks">${esc(mailaiText('全部任务'))}</button></div>` : '';
-    content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 近 7 天已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p></header>` + (uniqueNext.length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${uniqueNext.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + activeGroups.map(renderGroup).join('') + emptyStrip + (window.mailaiWatches?.summary(data.watches) || '') + skillsHtml + `<details class="secretary-footnote-details"><summary>ℹ ${esc(mailaiText('本地整理说明 · 点击分析才调用模型'))}</summary><p>${esc(data.note)}<br><span data-i18n="ui.0898f13916d2">简报仅在本地整理。点击分析或技能才调用模型；发送、审批和待办变更均需你操作。</span></p></details>`;
+    content.innerHTML = `<header class="secretary-intro"><h3>${focus === 'decision' ? mailaiText('先看需要判断的事') : mailaiText('把下一步理清楚')}</h3><p><span data-i18n="ui.35a452fa45fa">${esc(data.account_user)} · 近 7 天已查看 ${data.scanned} 封${data.truncated ? mailaiText('（已达上限）') : ''}</span></p></header>` + (uniqueNext.length ? `<section class="work-card"><b>${esc(mailaiText('今天值得先看的三件事'))}</b>${uniqueNext.map(item => `<p><strong>${esc(item.evidence || item.subject)}</strong><br><small>${esc(item.reason)}</small> <button type="button" data-secretary-step="${Number(item.email_id)}">${esc(mailaiText('梳理这件事'))}</button></p>`).join('')}</section>` : '') + activeGroups.map(renderGroup).join('') + emptyStrip + (window.mailaiWatches?.summary(data.watches) || '') + skillsHtml + `<details class="secretary-footnote-details"><summary>${xiaoyouIcon('info')}${esc(mailaiText('本地整理说明 · 点击分析才调用模型'))}</summary><p>${esc(data.note)}<br><span data-i18n="ui.0898f13916d2">简报仅在本地整理。点击分析或技能才调用模型；发送、审批和待办变更均需你操作。</span></p></details>`;
     window.mailaiDesk?.mount(content,accountId);
   }
   function analyze(items, key) {
@@ -49311,7 +49914,10 @@ window.mailaiTaskLinks=(()=>{
     }
     const boundAccount = accountId;
     button.disabled = true;
-    const label = button.textContent; mailaiBindUI(button, "textContent", () => (mailaiText('处理中…')));
+    const contents = [...button.childNodes];
+    const busy = document.createElement('span');
+    mailaiBindUI(busy, 'textContent', () => mailaiText('处理中…'));
+    button.replaceChildren(busy);
     try {
       if (action === 'todo') {
         await window.openTaskPlanner({emailId:item.email_id,todoId:item.todo_id,title:item.subject,kind:focus,accountId:boundAccount});
@@ -49336,7 +49942,7 @@ window.mailaiTaskLinks=(()=>{
         if (action === 'reply' && boundAccount === activeMailAccount()?.id && Number(selectedEmailDetail?.id) === item.email_id) await composeFromEmail('reply');
       }
     } catch (error) { toast(mailaiText('操作未完成：') + mailaiSystemMessage(error.message), 'warn'); }
-    finally { button.disabled = false; button.textContent = label; }
+    finally { button.disabled = false; button.replaceChildren(...contents); }
   });
 })();
 
@@ -49625,10 +50231,14 @@ window.mailaiTaskLinks=(()=>{
     const scopeKey=state?state.key+(different?':pinned:'+currentI18nLanguage():''):'';
     if ((welcome.dataset.workScope || '') === scopeKey) return;
     const title = welcome.querySelector('h3'), hint = welcome.querySelector(':scope>p'), quick = welcome.querySelector('.assistant-quick');
-    welcome.querySelector('.assistant-examples').open = Boolean(state);
+    const portrait = welcome.querySelector('.assistant-welcome-portrait');
+    portrait.disabled = Boolean(state);
+    portrait.setAttribute('aria-hidden', String(Boolean(state)));
+    delete welcome.dataset.showGreeting;
     if (state) {
       welcome.dataset.workScope = scopeKey;
       welcome.classList.add('assistant-conversation-guide');
+      welcome.querySelector('.assistant-welcome-greeting')?.remove();
       welcome.querySelector('[data-context-hud]')?.replaceChildren();
       welcome.querySelectorAll('.organize-hint').forEach(node=>node.remove());
       const subject=different&&(window.assistantMail.subject(state.id)||state.row?.subject||mailaiText('（无主题）'));
@@ -49648,9 +50258,11 @@ window.mailaiTaskLinks=(()=>{
       delete welcome.dataset.workScope;
       welcome.classList.remove('assistant-conversation-guide');
       const template = document.getElementById('assistant-welcome-template').content;
+      portrait.after(template.querySelector('.assistant-welcome-greeting').cloneNode(true));
       title.replaceWith(template.querySelector('h3').cloneNode(true));
       hint.replaceWith(template.querySelector('.assistant-welcome>p').cloneNode(true));
       quick.replaceChildren(...template.querySelector('.assistant-quick').cloneNode(true).childNodes);
+      window.mailaiRenderGreeting?.();
       window.mailaiRefreshHarnessHud?.();
       window.mailaiDesk?.daily();
     }
@@ -49990,7 +50602,7 @@ window.mailaiTaskLinks=(()=>{
 /* ---- task-planner.js ---- */
 /* Shared task editor; all entry points edit the same account-bound todo row. */
 (() => {
-  document.body.insertAdjacentHTML('beforeend', `<dialog id="task-planner"><form><header><div><small><span data-i18n="ui.ade31c9bd6b0">简报与待办共用一条任务</span></small><h3><span data-i18n="ui.e8ec08580add">安排任务</span></h3></div><button type="button" data-plan-close aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p id="plan-source"></p><label id="plan-existing-label"><span data-i18n="ui.eda29e2e5ed0">此邮件已有任务</span><select id="plan-existing"></select></label><label><span data-i18n="ui.2479560deb33">任务名称</span><input id="plan-title" required maxlength="500"></label><div class="plan-grid"><label><span data-i18n="ui.14d614e81c9d">任务类型</span><select id="plan-kind"><option value="execution" data-i18n="ui.f93a2b033630">执行事项</option><option value="decision" data-i18n="ui.e3079522171b">决策事项</option></select></label><label><span data-i18n="ui.d2f2242680da">任务阶段</span><select id="plan-stage"><option value="active" data-i18n="ui.c6535b571547">由我推进</option><option value="waiting" data-i18n="ui.ecb9104683d3">等待反馈</option></select></label></div><div class="plan-grid"><label><span id="plan-date-label"><span data-i18n="ui.0abb39c962d1">截止日期（可选）</span></span><input id="plan-deadline" type="date"></label><label><span data-i18n="todo.recurrenceLabel">重复周期</span><select id="plan-recurrence"><option value="" data-i18n="todo.recNone">不重复</option><option value="weekly" data-i18n="todo.recWeekly">每周重复</option><option value="monthly" data-i18n="todo.recMonthly">每月重复</option></select></label></div><label><span data-i18n="ui.55e4169d5992">提醒时间（可选）</span><input id="plan-remind" type="datetime-local"></label><div class="plan-reminder-shortcuts"><button type="button" data-plan-time="later"><span data-i18n="ui.c2a29a783b63">10 分钟后</span></button><button type="button" data-plan-time="tomorrow"><span data-i18n="ui.6a1e759cb774">明天 9 点</span></button><button type="button" data-plan-time="deadline"><span data-i18n="ui.a938f999b95f">截止日 9 点</span></button><button type="button" data-plan-time="clear"><span data-i18n="ui.0f207fc4c5e1">不提醒</span></button></div><small><span data-i18n="ui.d9de63bbac7c">截止日期用于标记逾期；只有设置提醒时间，才会发送提醒。</span></small><small><span data-i18n="ui.0cb207b628eb">提醒属于这条任务；完成任务后停止提醒。桌面版在后台运行时也会发系统通知（需允许通知）；完全退出后，下次启动补提醒。浏览器版的提示方式取决于运行平台。</span></small><p id="plan-error" role="status"></p><footer><button type="button" id="plan-reopen" hidden><span data-i18n="ui.345fcbfd7446">恢复待办</span></button><button type="button" data-plan-close><span data-i18n="ui.2cd0f3be8738">取消</span></button><button id="plan-save" type="submit"><span data-i18n="ui.231530ddc697">保存安排</span></button></footer></form></dialog>`);
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="task-planner"><form><header><div><small><span data-i18n="ui.ade31c9bd6b0">简报与待办共用一条任务</span></small><h3><span data-i18n="ui.e8ec08580add">安排任务</span></h3></div><button type="button" data-plan-close aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close>${desktopIcon('close')}</button></header><p id="plan-source"></p><label id="plan-existing-label"><span data-i18n="ui.eda29e2e5ed0">此邮件已有任务</span><select id="plan-existing"></select></label><label><span data-i18n="ui.2479560deb33">任务名称</span><input id="plan-title" required maxlength="500"></label><div class="plan-grid"><label><span data-i18n="ui.14d614e81c9d">任务类型</span><select id="plan-kind"><option value="execution" data-i18n="ui.f93a2b033630">执行事项</option><option value="decision" data-i18n="ui.e3079522171b">决策事项</option></select></label><label><span data-i18n="ui.d2f2242680da">任务阶段</span><select id="plan-stage"><option value="active" data-i18n="ui.c6535b571547">由我推进</option><option value="waiting" data-i18n="ui.ecb9104683d3">等待反馈</option></select></label></div><div class="plan-grid"><label><span id="plan-date-label"><span data-i18n="ui.0abb39c962d1">截止日期（可选）</span></span><input id="plan-deadline" type="date"></label><label><span data-i18n="todo.recurrenceLabel">重复周期</span><select id="plan-recurrence"><option value="" data-i18n="todo.recNone">不重复</option><option value="weekly" data-i18n="todo.recWeekly">每周重复</option><option value="monthly" data-i18n="todo.recMonthly">每月重复</option></select></label></div><label><span data-i18n="ui.55e4169d5992">提醒时间（可选）</span><input id="plan-remind" type="datetime-local"></label><div class="plan-reminder-shortcuts"><button type="button" data-plan-time="later"><span data-i18n="ui.c2a29a783b63">10 分钟后</span></button><button type="button" data-plan-time="tomorrow"><span data-i18n="ui.6a1e759cb774">明天 9 点</span></button><button type="button" data-plan-time="deadline"><span data-i18n="ui.a938f999b95f">截止日 9 点</span></button><button type="button" data-plan-time="clear"><span data-i18n="ui.0f207fc4c5e1">不提醒</span></button></div><small><span data-i18n="ui.d9de63bbac7c">截止日期用于标记逾期；只有设置提醒时间，才会发送提醒。</span></small><small><span data-i18n="ui.0cb207b628eb">提醒属于这条任务；完成任务后停止提醒。桌面版在后台运行时也会发系统通知（需允许通知）；完全退出后，下次启动补提醒。浏览器版的提示方式取决于运行平台。</span></small><p id="plan-error" role="status"></p><footer><button type="button" id="plan-reopen" hidden><span data-i18n="ui.345fcbfd7446">恢复待办</span></button><button type="button" data-plan-close><span data-i18n="ui.2cd0f3be8738">取消</span></button><button id="plan-save" type="submit"><span data-i18n="ui.231530ddc697">保存安排</span></button></footer></form></dialog>`);
   const dialog = document.getElementById('task-planner');
   const get = id => document.getElementById('plan-'+id);
   let context=null, ticket=0, returnFocus=null;
@@ -50200,9 +50812,9 @@ const todoIcon = (() => {
     return `<section class="todo-group ${sources.length < 2 ? 'todo-group-single-source' : ''}" data-todo-group-key="${key}">
       <header class="todo-group-header"><span class="todo-group-progress" aria-label="${esc(mailaiTemplate`已完成 ${completed} / ${allRows.length} 项`)}" style="--todo-progress:${Math.round(completed/allRows.length*100)}%"><b>${allRows.length>99?Math.round(completed/allRows.length*100)+'%':completed}</b>${allRows.length>99?'':`<span>/${allRows.length}</span>`}</span><div class="todo-group-main"><h3 data-user-content>${esc(latest.group_title || latest.email_subject || latest.title)}</h3>
         <div class="todo-group-meta"><span>${esc(mailaiTemplate`${open.length} 项未完成 / 共 ${allRows.length} 项`)}</span>${date ? `<span class="todo-group-deadline ${overdue?'overdue':''}">${esc((overdue ? mailaiText('逾期 · ') : latest.stage === 'waiting' ? mailaiText('跟进 · ') : mailaiText('截止 · '))+dateLabel)}</span>` : ''}${reminderTimes.some(Boolean) ? `<span>${esc(reminder)}</span>` : ''}</div>
-        <div class="todo-group-sources">${visibleSources[0] ? sourceButton(visibleSources[0],0) : ''}${visibleSources.length > 1 ? `<details class="todo-sources-more"><summary>${esc(mailaiTemplate`其他来源 ${sources.length-1}`)}</summary><div>${visibleSources.slice(1).map((item,index)=>sourceButton(item,index+1)).join('')}<p class="todo-group-review">${esc(mailaiText('相关通知已归集，时间和地点请核对最新邮件；原事项均已保留。'))}</p></div></details>` : ''}</div>
-      </div><div class="todo-group-actions">${open.length ? `<details class="todo-snooze-menu" data-todo-group-snooze-menu="${key}"><summary title="${esc(mailaiText('快速推迟本组待办'))}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v3.8l2.6 1.5"/></svg><span>${esc(mailaiText('推迟'))}</span></summary><div class="todo-snooze-popover" role="menu"><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="tomorrow">${esc(mailaiText('明天'))}</button><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="next_monday">${esc(mailaiText('下周一'))}</button><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="plus_3d">${esc(mailaiText('+3 天'))}</button></div></details><button type="button" data-todo-group-remind="${key}">${todoIcon('bell')}${esc(mailaiText('统一提醒'))}</button><button type="button" data-todo-group-done="${key}">${todoIcon('check')}${esc(mailaiText('完成本组'))}</button>` : ''}</div></header>
-      <details class="todo-group-details" ${isOpen ? 'open' : ''}><summary><span class="todo-group-preview" data-user-content>${esc(preview.slice(0,2).map(item=>item.title).join(' · '))}</span><span class="todo-group-expand">${esc(mailaiTemplate`查看 ${group.rows.length} 项`)}</span><span class="todo-group-collapse">${esc(mailaiText('收起子事项'))}</span></summary>${(group.visibleRows || group.rows).map(item=>renderRow(item,{grouped:true,latestEmailId:latest.email_id,sharedReminder:reminderTimes.length===1?reminderTimes[0]:''})).join('')}</details>
+        <div class="todo-group-sources">${visibleSources[0] ? sourceButton(visibleSources[0],0) : ''}${visibleSources.length > 1 ? `<details class="todo-sources-more"><summary>${esc(mailaiTemplate`其他来源 ${sources.length-1}`)}${desktopIcon('down')}</summary><div>${visibleSources.slice(1).map((item,index)=>sourceButton(item,index+1)).join('')}<p class="todo-group-review">${esc(mailaiText('相关通知已归集，时间和地点请核对最新邮件；原事项均已保留。'))}</p></div></details>` : ''}</div>
+      </div><div class="todo-group-actions">${open.length ? `<details class="todo-snooze-menu" data-todo-group-snooze-menu="${key}"><summary title="${esc(mailaiText('快速推迟本组待办'))}">${desktopIcon('pending')}<span>${esc(mailaiText('推迟'))}</span></summary><div class="todo-snooze-popover" role="menu"><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="tomorrow">${esc(mailaiText('明天'))}</button><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="next_monday">${esc(mailaiText('下周一'))}</button><button type="button" data-todo-group-snooze="${key}" data-snooze-preset="plus_3d">${esc(mailaiText('+3 天'))}</button></div></details><button type="button" data-todo-group-remind="${key}">${todoIcon('bell')}${esc(mailaiText('统一提醒'))}</button><button type="button" data-todo-group-done="${key}">${todoIcon('check')}${esc(mailaiText('完成本组'))}</button>` : ''}</div></header>
+      <details class="todo-group-details" ${isOpen ? 'open' : ''}><summary><span class="todo-group-preview" data-user-content>${esc(preview.slice(0,2).map(item=>item.title).join(' · '))}</span><span class="todo-group-expand">${esc(mailaiTemplate`查看 ${group.rows.length} 项`)}${desktopIcon('down')}</span><span class="todo-group-collapse">${esc(mailaiText('收起子事项'))}${desktopIcon('up')}</span></summary>${(group.visibleRows || group.rows).map(item=>renderRow(item,{grouped:true,latestEmailId:latest.email_id,sharedReminder:reminderTimes.length===1?reminderTimes[0]:''})).join('')}</details>
     </section>`;
   }).join('');
   };
@@ -50252,7 +50864,7 @@ const todoIcon = (() => {
     });
   }).observe(list);
 
-  document.body.insertAdjacentHTML('beforeend', `<dialog id="todo-group-planner"><form><header><h3 data-i18n="todo.group.reminderTitle">统一安排提醒</h3><button type="button" data-group-cancel aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><p data-group-description></p><label><span data-i18n="ui.55e4169d5992">提醒时间（可选）</span><input type="datetime-local" data-group-time></label><div class="todo-reminder-shortcuts"><button type="button" data-group-quick="later" data-i18n="ui.c2a29a783b63">10 分钟后</button><button type="button" data-group-quick="tomorrow" data-i18n="ui.6a1e759cb774">明天 9 点</button><button type="button" data-group-quick="clear" data-i18n="ui.0f207fc4c5e1">不提醒</button></div><p data-i18n="todo.group.reminderHint">本组未完成事项使用同一提醒时间，到期合并通知。子事项的截止日期和完成状态不变。</p><p data-group-error role="status"></p><footer><button type="button" data-group-cancel data-i18n="ui.2cd0f3be8738">取消</button><button type="submit" data-i18n="ui.231530ddc697">保存安排</button></footer></form></dialog>`);
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="todo-group-planner"><form><header><h3 data-i18n="todo.group.reminderTitle">统一安排提醒</h3><button type="button" data-group-cancel aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close>${desktopIcon('close')}</button></header><p data-group-description></p><label><span data-i18n="ui.55e4169d5992">提醒时间（可选）</span><input type="datetime-local" data-group-time></label><div class="todo-reminder-shortcuts"><button type="button" data-group-quick="later" data-i18n="ui.c2a29a783b63">10 分钟后</button><button type="button" data-group-quick="tomorrow" data-i18n="ui.6a1e759cb774">明天 9 点</button><button type="button" data-group-quick="clear" data-i18n="ui.0f207fc4c5e1">不提醒</button></div><p data-i18n="todo.group.reminderHint">本组未完成事项使用同一提醒时间，到期合并通知。子事项的截止日期和完成状态不变。</p><p data-group-error role="status"></p><footer><button type="button" data-group-cancel data-i18n="ui.2cd0f3be8738">取消</button><button type="submit" data-i18n="ui.231530ddc697">保存安排</button></footer></form></dialog>`);
   const dialog = document.getElementById('todo-group-planner');
   const time = dialog.querySelector('[data-group-time]'), error = dialog.querySelector('[data-group-error]');
   let context;
@@ -50277,7 +50889,7 @@ const todoIcon = (() => {
     const accountId = todoCenterAccountId;
     if (!rows.length || !(await flushTodoEdits(rows.map(item=>item.id))) || accountId !== todoCenterAccountId) return;
     if (button.hasAttribute('data-todo-group-done')) {
-      if (!(await mailaiAsk({title:mailaiText('完成本组'),message:mailaiTemplate`将本组 ${rows.length} 项未完成事项标记为完成，并取消它们的提醒。`,confirmText:mailaiText('完成本组')})) || accountId !== todoCenterAccountId) return;
+      if (!(await mailaiAsk({host:button.closest('.todo-center-card'),title:mailaiText('完成本组'),message:mailaiTemplate`将本组 ${rows.length} 项未完成事项标记为完成，并取消它们的提醒。`,confirmText:mailaiText('完成本组')})) || accountId !== todoCenterAccountId) return;
       button.disabled = true;
       try { await setTodoBatchStatus(rows.map(item=>item.id)); }
       catch (failure) { toast(mailaiSystemMessage(failure.message),'warn'); }
@@ -50317,7 +50929,7 @@ const todoIcon = (() => {
 /* ---- task-notices.js ---- */
 /* A durable, cross-platform entry point for reminders, independent of toasts. */
 (() => {
-  document.querySelector('#todo-center .todo-center-card').insertAdjacentHTML('beforeend', `<dialog id="task-notices" aria-labelledby="task-notices-title"><header><div><small><span data-i18n="ui.8163e5cb3929">所有邮箱 · 每项任务最近一次提醒</span></small><h2 id="task-notices-title"><span data-i18n="ui.8a96f3933000">提醒记录</span></h2></div><button type="button" data-notice-close aria-label="返回待办" data-i18n-aria="ui.d3860ff78b74" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m6-6-6 6 6 6"/></svg></button></header><div class="notice-toolbar"><label><input id="notice-show-done" type="checkbox"> <span data-i18n="ui.7ce9e722f013">显示已处理</span></label><button type="button" id="notice-refresh">${todoIcon('reload')}<span data-i18n="ui.aee887434131">刷新</span></button><button type="button" id="notice-test"><span data-i18n="ui.de045d1639a4">测试系统通知</span></button></div><p id="notice-capability" role="status"></p><div id="notice-records"></div><footer><span data-i18n="ui.ff1d171cb158">系统通知已提交不代表已显示或已读。关闭窗口后可后台提醒；完全退出后，下次启动补提醒。</span></footer></dialog>`);
+  document.querySelector('#todo-center .todo-center-card').insertAdjacentHTML('beforeend', `<dialog id="task-notices" aria-labelledby="task-notices-title"><header><div><small><span data-i18n="ui.8163e5cb3929">所有邮箱 · 每项任务最近一次提醒</span></small><h2 id="task-notices-title"><span data-i18n="ui.8a96f3933000">提醒记录</span></h2></div><button type="button" data-notice-close aria-label="返回待办" data-i18n-aria="ui.d3860ff78b74" data-dialog-close>${desktopIcon('back')}</button></header><div class="notice-toolbar"><label><input id="notice-show-done" type="checkbox"> <span data-i18n="ui.7ce9e722f013">显示已处理</span></label><button type="button" id="notice-refresh">${todoIcon('reload')}<span data-i18n="ui.aee887434131">刷新</span></button><button type="button" id="notice-test"><span data-i18n="ui.de045d1639a4">测试系统通知</span></button></div><p id="notice-capability" role="status"></p><div id="notice-records"></div><footer><span data-i18n="ui.ff1d171cb158">系统通知已提交不代表已显示或已读。关闭窗口后可后台提醒；完全退出后，下次启动补提醒。</span></footer></dialog>`);
   const dialog=document.getElementById('task-notices'), host=document.getElementById('notice-records');
   let rows=[], revision=0, timer, lastFocus, busy=false;
   const labels={get scheduled() { return mailaiText('等待提醒'); },get due() { return mailaiText('已到期'); },get submitted() { return mailaiText('已提交系统'); },get retry() { return mailaiText('通知待重试'); },get done() { return mailaiText('已完成'); },get canceled() { return mailaiText('已取消提醒'); }};
@@ -50478,8 +51090,8 @@ const todoIcon = (() => {
     if (visible('correspondence-drawer') || visible('feedback-modal') || visible('digest-email-drawer') || visible('digest-modal')) return;
     if (visible('contact-editor')) {
       event.preventDefault();
+      if (window.mailaiContactEditor?.collapse()) return;
       if (typeof closeContactEditor === 'function') closeContactEditor();
-      document.getElementById('btn-new-contact')?.focus({ preventScroll: true });
       return;
     }
     if (visible('contact-center')) {
@@ -50520,7 +51132,7 @@ const todoIcon = (() => {
   document.addEventListener('keydown', event => {
     if (event.isComposing || event.keyCode === 229 || !document.body.classList.contains('compose-open')) return;
     if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === 'Enter') {
-      if (document.querySelector('dialog[open], .compose-subdialog:not(.hidden), #contact-suggestions:not(.hidden)')) return;
+      if (document.querySelector('dialog[open], .compose-subdialog:not(.hidden), #contact-suggestions:not(.hidden), #contact-center:not(.hidden)')) return;
       if (document.body.classList.contains('productivity-compose-minimized')) return;
       if (mailaiReplyGuard.blocked()) { event.preventDefault(); return; }
       const sendBtn = document.getElementById('btn-send-mail');
@@ -51392,7 +52004,7 @@ function showPostUpdateWhatsNew(outcome) {
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'update-whats-new-close';
-  close.textContent = '×';
+  close.innerHTML = desktopIcon('close');
   close.onclick = () => card.remove();
   head.append(title, close);
   const sub = document.createElement('p');
@@ -51446,7 +52058,7 @@ function showPostUpdateWhatsNew(outcome) {
       const figure=document.createElement('figure'), img=document.createElement('img'), caption=document.createElement('figcaption'), remove=document.createElement('button');
       img.src=item.data_url;mailaiBindUI(img, "alt", () => (mailaiTemplate`图片 ${index+1} 预览`));preview(img);
       mailaiBindUI(caption, "textContent", () => (mailaiTemplate`图片 ${index+1}`));caption.title=item.name;
-      remove.type='button';remove.textContent='×';mailaiBindUI(remove, "@aria-label", () => (mailaiTemplate`移除图片 ${index+1}`));
+      remove.type='button';remove.innerHTML=xiaoyouIcon('close');mailaiBindUI(remove, "@aria-label", () => (mailaiTemplate`移除图片 ${index+1}`));
       remove.onclick=()=>{items.splice(index,1);render();};figure.append(img,caption,remove);previews.append(figure);
     });
   }
@@ -51541,7 +52153,7 @@ function showPostUpdateWhatsNew(outcome) {
     stage.hidden=!visible;stage.setAttribute('aria-label',t('session'));
     const label=visible?(pending.length===1?pending[0].name:t('count').replace('{count}',pending.length)):'';
     const names=visible?pending.map(r=>r.name).join(' · '):'';
-    stage.innerHTML=visible?`<button type="button" class="assistant-file-chip" data-file-context-toggle aria-expanded="false" aria-controls="assistant-file-popover" title="${esc(names)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4 4 0 0 1-6-6l7-7m-4 9 6-6"/></svg><span>${esc(label)}</span><svg class="file-chip-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><button type="button" class="assistant-file-add" data-file-add aria-label="${esc(t('add'))}" title="${esc(t('add'))}">+</button><div id="assistant-file-popover" class="assistant-file-popover" hidden><b class="assistant-file-popover-title">${t('session')}</b>`+pending.map((r,i)=>`<div class="assistant-file-card ${r.unavailable?'unavailable':''}">${attachmentFileIcon(r)}<span><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(r.unavailable?t('unavailable'):reading(r))}</small></span>${attachmentPreviewAction(mailboxResourceUrl(`/api/emails/${r.email_id}/attachments/${r.index}`),r.name)}<button type="button" data-attachment-remove="${i}" aria-label="${esc(t('remove'))}">×</button></div>`).join('')+`<small class="assistant-file-hint">${t('continue')}</small></div>`:'';
+    stage.innerHTML=visible?`<button type="button" class="assistant-file-chip" data-file-context-toggle aria-expanded="false" aria-controls="assistant-file-popover" title="${esc(names)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 10 5-5a3 3 0 0 1 4 4l-7 7a4 4 0 0 1-6-6l7-7m-4 9 6-6"/></svg><span>${esc(label)}</span><svg class="file-chip-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><button type="button" class="assistant-file-add" data-file-add aria-label="${esc(t('add'))}" title="${esc(t('add'))}">${xiaoyouIcon('plus')}</button><div id="assistant-file-popover" class="assistant-file-popover" hidden><b class="assistant-file-popover-title">${t('session')}</b>`+pending.map((r,i)=>`<div class="assistant-file-card ${r.unavailable?'unavailable':''}">${attachmentFileIcon(r)}<span><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(r.unavailable?t('unavailable'):reading(r))}</small></span>${attachmentPreviewAction(mailboxResourceUrl(`/api/emails/${r.email_id}/attachments/${r.index}`),r.name)}<button type="button" data-attachment-remove="${i}" aria-label="${esc(t('remove'))}">${xiaoyouIcon('close')}</button></div>`).join('')+`<small class="assistant-file-hint">${t('continue')}</small></div>`:'';
     if(wasOpen)positionFiles({focus:false});
     input.required=!visible&&!window.assistantImages?.snapshot().length;
     window.mailaiAssistantScroll?.changed();
@@ -55161,9 +55773,9 @@ window.mailaiDrafts=(()=>{
     }));
   };
   function controls(mode = 'all') {
-    if(mode==='home')return `<section class="pet-life pet-life-home" aria-label="${esc(t('title'))}"><p class="pet-life-status" data-pet-life-status role="status" aria-live="polite"></p><div class="pet-life-actions"><button type="button" class="pet-primary" data-pet-life-action="hello">${esc(t('hello'))}</button><button type="button" data-pet-life-action="signature">${esc(t('signature'))}</button></div></section>`;
+    if(mode==='home')return `<section class="pet-life pet-life-home" aria-label="${esc(t('title'))}"><p class="pet-life-status" data-pet-life-status role="status" aria-live="polite"></p><div class="pet-life-actions"><button type="button" class="pet-primary" data-pet-life-action="hello">${xiaoyouIcon('smile')}${esc(t('hello'))}</button><button type="button" data-pet-life-action="signature">${xiaoyouIcon('spark')}${esc(t('signature'))}</button></div></section>`;
     if(mode==='settings')return `<section class="pet-life-settings" aria-label="${esc(t('title'))}">${focusControls()}<div class="pet-setting-row"><div><b>${esc(t('soundLabel'))}</b><p>${esc(t('soundHelp'))}</p></div><button type="button" class="pet-switch" data-pet-life-action="sound" aria-label="${esc(t('soundLabel'))}" aria-pressed="${sound}"><span class="pet-switch-track" aria-hidden="true"></span><span data-pet-switch-label>${esc(t(sound?'on':'off'))}</span></button></div><label class="pet-setting-row pet-chatter-setting"><span><b>${esc(t('chatter'))}</b><small>${esc(t('chatterHelp'))}</small></span><span class="pet-toggle"><input type="checkbox" role="switch" data-pet-life-chatter ${chatter?'checked':''}><span class="pet-switch-track" aria-hidden="true"></span></span></label></section>`;
-    return `<section class="pet-life" aria-label="${esc(t('title'))}"><div class="pet-life-heading"><b>${esc(t('title'))}</b><span>${esc(t('rhythm'))}</span></div><p class="pet-life-status" data-pet-life-status role="status" aria-live="polite">${esc(t('intro'))}</p><div class="pet-life-actions"><button type="button" data-pet-life-action="hello">${esc(t('hello'))}</button><button type="button" data-pet-life-action="signature">${esc(t('signature'))}</button><button type="button" data-pet-life-action="sound" aria-pressed="${sound}">${esc(t(sound?'soundOn':'soundOff'))}</button></div><label class="pet-life-preference"><input type="checkbox" data-pet-life-chatter ${chatter?'checked':''}>${esc(t('chatter'))}</label><small>${esc(t('energy'))}</small></section>`;
+    return `<section class="pet-life" aria-label="${esc(t('title'))}"><div class="pet-life-heading"><b>${esc(t('title'))}</b><span>${esc(t('rhythm'))}</span></div><p class="pet-life-status" data-pet-life-status role="status" aria-live="polite">${esc(t('intro'))}</p><div class="pet-life-actions"><button type="button" data-pet-life-action="hello">${xiaoyouIcon('smile')}${esc(t('hello'))}</button><button type="button" data-pet-life-action="signature">${xiaoyouIcon('spark')}${esc(t('signature'))}</button><button type="button" data-pet-life-action="sound" aria-pressed="${sound}">${esc(t(sound?'soundOn':'soundOff'))}</button></div><label class="pet-life-preference"><input type="checkbox" data-pet-life-chatter ${chatter?'checked':''}>${esc(t('chatter'))}</label><small>${esc(t('energy'))}</small></section>`;
   }
   function syncControls() {
     const button=document.querySelector('[data-pet-life-action="sound"]');
@@ -55569,7 +56181,7 @@ window.mailaiDrafts=(()=>{
     if (item.slot==='consumable')return '';
     const saved=savedItems.has(item.id);
     const name=label(saved?'unsaveItem':item.owned?'saveItem':'wishItem',t('item.'+item.id));
-    return `<button type="button" class="pet-save" data-pet-save="${item.id}" aria-pressed="${saved}" title="${name}" aria-label="${name}" ${busy?'disabled':''}>${symbol('heart')}</button>`;
+    return `<button type="button" class="pet-save" data-pet-save="${item.id}" aria-pressed="${saved}" title="${name}" aria-label="${name}" ${busy?'disabled':''}>${xiaoyouIcon('heart')}</button>`;
   }
   const shelfCapacity = () => { const width=dialog.clientWidth; return width>860?9:width>680?6:4; };
   let giftDraft = '', giftPreview = null, giftError = '', giftErrorKey = '', giftBusy = false;
@@ -55955,7 +56567,7 @@ window.mailaiDrafts=(()=>{
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)endCelebration();});
   document.addEventListener('mailai:foreground-changed',()=>{if(!window.mailaiEnergy?.active())endCelebration();});
-  let sheet=null,messageTimer=0,lastReceipt=null,feedbackTimer=0;
+  let sheet=null,dismissSheet=null,messageTimer=0,lastReceipt=null,feedbackTimer=0;
   function message(copy, error=false) {
     const node=dialog?.querySelector('[data-pet-message]');
     if(!node)return;
@@ -55972,19 +56584,45 @@ window.mailaiDrafts=(()=>{
     const node=sheet;
     sheet=null;
     if(node.classList.contains('pet-memory-sheet'))window.mailaiCompanionMotion?.stopPreview();
-    node.close();
+    dismissSheet();
+    dismissSheet=null;
     node.remove();
     watchRewardMotion();
   }
-  function showSheet(title,content) {
+  function showSheet(kind,content) {
     closeSheet();
     const node=sheet=document.createElement('dialog');
-    node.className='pet-sheet';
+    node.className='pet-sheet pet-'+kind+'-sheet';
     node.setAttribute('aria-labelledby','pet-sheet-title');
-    node.innerHTML=`<h3 id="pet-sheet-title">${title}</h3>${content}`;
+    node.innerHTML=content;
+    // WebKit may skip buttons when tabbing, leaving focus outside the only
+    // interactive region. Keep the sheet actions reachable in both directions.
+    node.addEventListener('keydown',event=>{
+      if(event.isComposing)return;
+      if(event.key==='Escape'){
+        event.preventDefault();
+        event.stopPropagation();
+        closeSheet();
+      }else if(event.key==='Tab'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
+        const actions=[...node.querySelectorAll('.pet-sheet-actions button:enabled')];
+        const index=actions.indexOf(document.activeElement);
+        if(index<0)return;
+        event.preventDefault();
+        actions[(index+(event.shiftKey?-1:1)+actions.length)%actions.length].focus();
+      }
+    });
     node.addEventListener('cancel',e=>{e.preventDefault();closeSheet();});
-    dialog.append(node);
-    node.showModal();
+    const card=kind==='spend'?document.activeElement?.closest('.pet-theme-card,.pet-decor-detail'):null;
+    const pane=card?.closest('.pet-tab-content');
+    const scroll=pane?.scrollTop;
+    const dismiss=mailaiShowEditorPanel(node,dialog);
+    dismissSheet=()=>{
+      dismiss();
+      if(pane?.isConnected)pane.scrollTop=scroll;
+    };
+    // When the confirmation takes space from a short window, keep the
+    // selected preview in view without losing the previous browsing position.
+    if(pane)card.scrollIntoView({block:'nearest',behavior:'instant'});
     node.querySelector('[data-pet-sheet-close]')?.focus({preventScroll:true});
     return node;
   }
@@ -55994,12 +56632,19 @@ window.mailaiDrafts=(()=>{
     const retryText=retry?`<p>${label('noPayment')}</p>`:'';
     const title=label(retry?'retryTitle':'backpackConfirmTitle');
     const accept=retry?'retryPayment':item.slot==='consumable'?'backpackConfirmFeed':isWorkspaceItem(item)?'confirmEnable':'backpackConfirmWear';
-    const node=showSheet(title,`${retryText}<strong>${label('item.'+item.id)}</strong>
-      ${replaced&&replaced!==item.id?`<p>${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}
-      <dl><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost)}</dd></div>
-      <div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,balance-item.cost))}</dd></div></dl>
+    const hint=replaced&&replaced!==item.id?label('replaceEnabled',t('item.'+replaced)):item.slot==='theme'?label('themePermanent'):'';
+    const icon=item.slot==='theme'
+      ? `<span class="pet-theme-preview-swatch" data-theme-preview="${item.id}" aria-hidden="true"></span>`
+      : xiaoyouIcon('gift');
+    const node=showSheet('spend',`
+      <div class="pet-spend-item">${icon}<div>
+        <h3 id="pet-sheet-title">${title} · ${label('item.'+item.id)}</h3>
+        ${retryText}${hint?`<p>${hint}</p>`:''}
+      </div></div>
+      <dl id="pet-spend-totals"><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost.toLocaleString())}</dd></div>
+      <div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,balance-item.cost).toLocaleString())}</dd></div></dl>
       <div class="pet-sheet-actions"><button type="button" data-pet-sheet-close>${label(retry?'skipPayment':'backpackCancel')}</button>
-      <button type="button" class="pet-primary" data-pet-submit="${item.id}" ${balance<item.cost?'disabled':''}>${label(accept,item.cost)}</button></div>`);
+      <button type="button" class="pet-primary" data-pet-submit="${item.id}" aria-describedby="pet-spend-totals" ${balance<item.cost?'disabled':''}>${label(accept,item.cost)}</button></div>`);
     if(retry)node.dataset.retryToken=purchaseIntent.token;
     node.dataset.price=item.cost;
     node.dataset.balance=balance;
@@ -56084,6 +56729,7 @@ window.mailaiDrafts=(()=>{
     }).observe(dialog);
     dialog.addEventListener('click', async event => {
       if (event.target === dialog) {
+        if(sheet)return closeSheet();
         const bounds = dialog.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) mailaiDismissDialog(dialog);
         return;
@@ -56112,6 +56758,9 @@ window.mailaiDrafts=(()=>{
       }
       if(button.hasAttribute('data-pet-reconcile'))return reconcilePayment();
       if(button.dataset.petBuy && tab==='themes') {
+        // WebKit does not focus a button on pointer activation. Remember this
+        // entry point before the editor makes the theme list inert.
+        button.focus({preventScroll:true});
         if(!purchaseIntent)return confirmSpend(state.items.find(i=>i.id===button.dataset.petBuy));
         return;
       }
@@ -56653,12 +57302,12 @@ window.mailaiDrafts=(()=>{
   function giftsView() {
     const card = item => {
       const owned = state.items.some(entry=>entry.id === item.id && entry.owned), wearing = state.equipped[itemSlot(item)] === item.id;
-      return `<article tabindex="0">${decorSlots.includes(item.slot) ? decorSample(item) : item.slot === 'theme' ? `<div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div>` : `<button type="button" class="pet-preview-icon" data-pet-preview="${item.id}" title="${label('previewIcon',t(`item.${item.id}`))}" aria-label="${label('previewIcon',t(`item.${item.id}`))}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button><div class="pet-item-art" data-item-preview="${item.id}" aria-hidden="true">${avatar()}</div>`}<b>${label(`item.${item.id}`)}</b><small>${label(giftPreview.claimed ? 'giftOwned' : owned ? 'giftAlreadyOwned' : 'giftPermanent')}</small>${giftPreview.claimed ? `<button type="button" data-pet-slot="${item.slot}" data-pet-equip="${item.id}" ${busy || !owned || wearing ? 'disabled' : ''}>${label(wearing ? isWorkspaceItem(item) ? 'themeActive' : 'wearing' : decorSlots.includes(item.slot) ? 'decorOn' : item.slot === 'theme' ? 'themeUse' : 'wear')}</button>` : ''}</article>`;
+      return `<article tabindex="0">${decorSlots.includes(item.slot) ? decorSample(item) : item.slot === 'theme' ? `<div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div>` : `<button type="button" class="pet-preview-icon" data-pet-preview="${item.id}" title="${label('previewIcon',t(`item.${item.id}`))}" aria-label="${label('previewIcon',t(`item.${item.id}`))}">${xiaoyouIcon('eye')}</button><div class="pet-item-art" data-item-preview="${item.id}" aria-hidden="true">${avatar()}</div>`}<b>${label(`item.${item.id}`)}</b><small>${label(giftPreview.claimed ? 'giftOwned' : owned ? 'giftAlreadyOwned' : 'giftPermanent')}</small>${giftPreview.claimed ? `<button type="button" data-pet-slot="${item.slot}" data-pet-equip="${item.id}" ${busy || !owned || wearing ? 'disabled' : ''}>${label(wearing ? isWorkspaceItem(item) ? 'themeActive' : 'wearing' : decorSlots.includes(item.slot) ? 'decorOn' : item.slot === 'theme' ? 'themeUse' : 'wear')}</button>` : ''}</article>`;
     };
     const error = giftErrorKey ? t(giftErrorKey) : mailaiSystemMessage(giftError);
     const step = giftPreview?.claimed ? 3 : giftPreview ? 2 : 1;
     const preview = giftPreview ? `<section class="pet-gift-result" aria-labelledby="pet-gift-result-title"><div class="pet-gift-success" ${giftPreview.claimed ? '' : 'hidden'} role="status"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg><div><b>${label('giftSuccessTitle')}</b><small>${label('giftSuccessHint')}</small></div></div><div class="pet-section-title"><h3 id="pet-gift-result-title">${esc(giftPreview.title)}</h3><span class="pet-gift-kind">${label(giftPreview.exclusive ? 'giftExclusive' : 'giftCampaign')}</span></div><p class="pet-note">${giftPreview.expires ? label('giftDeadline',new Date(giftPreview.expires*1000).toLocaleString(currentI18nLanguage())) : label('giftNoDeadline')}</p><div class="pet-gift-items">${giftPreview.items.map(card).join('')}</div><section class="pet-live-preview" aria-labelledby="pet-preview-title" ${previewOpen ? '' : 'hidden'}>${previewView()}</section><div class="pet-gift-confirm"><p>${label(giftPreview.claimed ? 'giftSlotHint' : 'giftSafe')}</p><button type="button" class="pet-gift-primary" ${giftPreview.claimed ? 'data-pet-gift-wear' : 'data-pet-gift-claim'} ${busy || (giftPending && cleanGiftCode(giftPending)!==cleanGiftCode(giftDraft)) ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'claim' ? 'giftClaiming' : giftPreview.claimed ? 'giftWearNow' : 'giftClaim')}</button></div></section>` : '';
-    return `<section class="pet-gift-panel"><div class="pet-section-title"><span class="pet-gift-free">${label('giftFree')}</span></div><p class="pet-note">${label('giftIntro')}</p><ol class="pet-gift-steps" aria-label="${label('giftSteps')}">${['giftStepCode','giftStepPreview','giftStepWear'].map((name,index)=>`<li ${step===index+1 ? 'aria-current="step"' : ''} class="${index+1<step ? 'is-done' : ''}"><span>${index+1<step ? '✓' : index+1}</span>${label(name)}</li>`).join('')}</ol>${giftPending ? `<div class="pet-gift-pending" role="status"><p>${label(cleanGiftCode(giftPending) !== cleanGiftCode(giftDraft) ? 'giftResolveFirst' : 'giftPending')}</p><button type="button" data-pet-gift-reconcile ${busy ? 'disabled' : ''}>${label('giftReconcile')}</button></div>` : ''}<details class="pet-gift-source" ${!giftPreview || error ? 'open' : ''}><summary>${label(giftPreview ? 'giftChange' : 'giftCode')}<small>${giftFileName ? esc(giftFileName) : label('giftInputHint')}</small></summary><label class="pet-visually-hidden" for="pet-gift-code">${label('giftCode')}</label><textarea id="pet-gift-code" data-pet-gift-code maxlength="8192" spellcheck="false" autocomplete="off" aria-describedby="pet-gift-error" aria-invalid="${!!error}" placeholder="${label('giftCodePlaceholder')}" ${busy ? 'disabled' : ''}>${esc(giftDraft)}</textarea><div class="pet-gift-actions"><input type="file" data-pet-gift-file accept=".mailaigift,.txt" hidden><button type="button" data-pet-gift-import ${busy ? 'disabled' : ''}>${label('giftImport')}</button><button type="button" data-pet-gift-clear ${busy || !giftDraft ? 'disabled' : ''}>${label('giftClear')}</button><button type="button" class="pet-gift-primary" data-pet-gift-preview ${busy || !giftDraft.trim() ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'preview' ? 'giftChecking' : 'giftVerify')}</button></div></details><p id="pet-gift-error" class="pet-gift-error" data-pet-gift-error role="alert">${esc(error)}</p>${preview}<details class="pet-gift-identity"><summary>${label('giftIdentitySummary')}<small>${label('giftIdentityRequest')}</small></summary><label for="pet-claim-code">${label('giftIdentity')}</label><div><input id="pet-claim-code" data-pet-claim-code readonly value="${esc(state.claim_code)}" aria-label="${label('giftIdentity')}"><button type="button" data-pet-gift-copy>${label('giftCopy')}</button></div><small>${label('giftIdentityHint')}</small></details></section><div class="pet-section-title pet-purchase-title"><h3>${label('giftHistory')}</h3><span>${label('giftHistoryLimit')}</span></div>${state.gifts.length ? `<div class="pet-history">${state.gifts.map(gift=>`<article><div><b>${esc(gift.title)}</b><small>${gift.items.map(item=>label(`item.${item}`)).join(' · ')}</small><time>${esc(dateLabel(gift.claimed_at))}</time></div><button type="button" data-pet-gift-outfits="${esc(gift.id)}" aria-label="${label('giftViewOutfitsNamed',gift.title)}">${label('giftViewOutfits')}</button></article>`).join('')}</div>` : `<p class="pet-empty">${label('giftHistoryEmpty')}</p>`}`;
+    return `<section class="pet-gift-panel"><div class="pet-section-title"><span class="pet-gift-free">${xiaoyouIcon('gift')}${label('giftFree')}</span></div><p class="pet-note">${label('giftIntro')}</p><ol class="pet-gift-steps" aria-label="${label('giftSteps')}">${['giftStepCode','giftStepPreview','giftStepWear'].map((name,index)=>`<li ${step===index+1 ? 'aria-current="step"' : ''} class="${index+1<step ? 'is-done' : ''}"><span>${index+1<step ? xiaoyouIcon('check') : index+1}</span>${label(name)}</li>`).join('')}</ol>${giftPending ? `<div class="pet-gift-pending" role="status"><p>${label(cleanGiftCode(giftPending) !== cleanGiftCode(giftDraft) ? 'giftResolveFirst' : 'giftPending')}</p><button type="button" data-pet-gift-reconcile ${busy ? 'disabled' : ''}>${label('giftReconcile')}</button></div>` : ''}<details class="pet-gift-source" ${!giftPreview || error ? 'open' : ''}><summary>${label(giftPreview ? 'giftChange' : 'giftCode')}<small>${giftFileName ? esc(giftFileName) : label('giftInputHint')}</small></summary><label class="pet-visually-hidden" for="pet-gift-code">${label('giftCode')}</label><textarea id="pet-gift-code" data-pet-gift-code maxlength="8192" spellcheck="false" autocomplete="off" aria-describedby="pet-gift-error" aria-invalid="${!!error}" placeholder="${label('giftCodePlaceholder')}" ${busy ? 'disabled' : ''}>${esc(giftDraft)}</textarea><div class="pet-gift-actions"><input type="file" data-pet-gift-file accept=".mailaigift,.txt" hidden><button type="button" data-pet-gift-import ${busy ? 'disabled' : ''}>${xiaoyouIcon('upload')}${label('giftImport')}</button><button type="button" data-pet-gift-clear ${busy || !giftDraft ? 'disabled' : ''}>${label('giftClear')}</button><button type="button" class="pet-gift-primary" data-pet-gift-preview ${busy || !giftDraft.trim() ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'preview' ? 'giftChecking' : 'giftVerify')}</button></div></details><p id="pet-gift-error" class="pet-gift-error" data-pet-gift-error role="alert">${esc(error)}</p>${preview}<details class="pet-gift-identity"><summary>${label('giftIdentitySummary')}<small>${label('giftIdentityRequest')}</small></summary><label for="pet-claim-code">${label('giftIdentity')}</label><div><input id="pet-claim-code" data-pet-claim-code readonly value="${esc(state.claim_code)}" aria-label="${label('giftIdentity')}"><button type="button" data-pet-gift-copy>${xiaoyouIcon('copy')}${label('giftCopy')}</button></div><small>${label('giftIdentityHint')}</small></details></section><div class="pet-section-title pet-purchase-title"><h3>${label('giftHistory')}</h3><span>${label('giftHistoryLimit')}</span></div>${state.gifts.length ? `<div class="pet-history">${state.gifts.map(gift=>`<article><div><b>${esc(gift.title)}</b><small>${gift.items.map(item=>label(`item.${item}`)).join(' · ')}</small><time>${esc(dateLabel(gift.claimed_at))}</time></div><button type="button" data-pet-gift-outfits="${esc(gift.id)}" aria-label="${label('giftViewOutfitsNamed',gift.title)}">${label('giftViewOutfits')}</button></article>`).join('')}</div>` : `<p class="pet-empty">${label('giftHistoryEmpty')}</p>`}`;
   }
   async function open(opener = document.activeElement) {
     checkAccount(); ensureDialog();
@@ -56700,7 +57349,7 @@ window.mailaiDrafts=(()=>{
     previewItem = item.id;
     return `${tab==='gifts' ? fittedArt(item) : ''}
     <div class="pet-preview-copy">
-      <div class="pet-preview-heading"><h4 id="pet-preview-title">${label(`item.${item.id}`)}</h4><div class="pet-preview-tools"><small>${label(previewMode === 'current' ? 'fittingMode.current' : 'previewTitle')}</small>${tab==='gifts'?`<button type="button" data-pet-preview-close title="${label('previewClose')}" aria-label="${label('previewClose')}">×</button>`:''}</div></div>
+      <div class="pet-preview-heading"><h4 id="pet-preview-title">${label(`item.${item.id}`)}</h4><div class="pet-preview-tools"><small>${label(previewMode === 'current' ? 'fittingMode.current' : 'previewTitle')}</small>${tab==='gifts'?`<button type="button" data-pet-preview-close title="${label('previewClose')}" aria-label="${label('previewClose')}">${xiaoyouIcon('close')}</button>`:''}</div></div>
       <p>${label(`itemHint.${item.id}`)}</p>
       <div class="pet-fitting-mode" role="group" aria-label="${label('fittingMode')}">${['current','combined','single'].map(mode=>`<button type="button" data-pet-preview-mode="${mode}" aria-pressed="${previewMode===mode}">${label('fittingMode.'+mode)}</button>`).join('')}</div>
       <p class="pet-fitting-context">${label(previewMode === 'current' ? 'fittingCurrentHint' : previewMode === 'combined' ? 'fittingCombinedHint' : 'fittingSingleHint')}</p>
@@ -56754,14 +57403,15 @@ window.mailaiDrafts=(()=>{
     message(t('previewing',t(`item.${item}`)));
   }
   function reward(xp, stamps) { return `<span class="pet-reward">+${xp} ${label('growth')} · +${stamps} ${label('stamps')}</span>`; }
+  const questIcons = {reader:'mail', finisher:'task', focus:'pending', helper:'spark', student:'book'};
   function todayView() {
     const s = state;
-    return `${earnReturn?`<div class="pet-earn-return"><div><b>${label('earnForOutfit')}</b><p>${label('earnForOutfitHint')}</p></div><button type="button" data-pet-return-shop>${label('returnToOutfits')}</button></div>`:''}<div class="pet-section-title"><h3>${label('daily')}</h3><span>${label('autoReward')}</span></div><div class="pet-quests">${s.quests.map(q => `<article class="pet-quest ${q.complete ? 'is-complete' : ''}"><span class="pet-quest-check" aria-hidden="true">${q.complete ? '✓' : '○'}</span><div><b>${label(`quest.${q.id}`)}</b>${reward(q.xp,q.stamps)}<progress value="${q.progress}" max="${q.target}" aria-label="${label(`quest.${q.id}`)}"></progress></div><small>${q.complete ? label('complete') : q.metric === 'active' ? duration(q.progress)+' / '+duration(q.target) : `${q.progress} / ${q.target}`}</small></article>`).join('')}</div>
+    return `${earnReturn?`<div class="pet-earn-return"><div><b>${label('earnForOutfit')}</b><p>${label('earnForOutfitHint')}</p></div><button type="button" data-pet-return-shop>${label('returnToOutfits')}</button></div>`:''}<div class="pet-section-title"><h3>${label('daily')}</h3><span>${label('autoReward')}</span></div><div class="pet-quests">${s.quests.map(q => `<article class="pet-quest ${q.complete ? 'is-complete' : ''}"><span class="pet-quest-check" aria-hidden="true">${xiaoyouIcon(q.complete ? 'complete' : questIcons[q.id] || 'task')}</span><div><b>${label(`quest.${q.id}`)}</b>${reward(q.xp,q.stamps)}<progress value="${q.progress}" max="${q.target}" aria-label="${label(`quest.${q.id}`)}"></progress></div><small>${q.complete ? label('complete') : q.metric === 'active' ? duration(q.progress)+' / '+duration(q.target) : `${q.progress} / ${q.target}`}</small></article>`).join('')}</div>
     <details class="pet-activity-details"><summary>${label('activities')}<span>${label('todayGain',s.today.xp,s.today.stamps)}</span></summary>
     <div class="pet-activities">${Object.entries(s.rules).map(([kind,r]) => {
       const value = s.today.counts[kind] || 0, timed = ['active','reading'].includes(kind);
       return `<article><div><b>${label(`activity.${kind}`)}</b><strong>${timed ? duration(value) : value}</strong></div><progress value="${Math.min(value,r.cap)}" max="${r.cap}" aria-label="${label(`activity.${kind}`)}"></progress><small>${label(timed ? 'timeRule' : 'countRule',r.unit,r.xp,r.stamps,r.cap)}</small></article>`;
-    }).join('')}</div><p class="pet-note">${label('timingNote')}</p></details><div class="pet-daily-collection"><span>${label('dailyCollectionHint')}</span><button type="button" data-pet-go="shop">${label('seeCollections')} ↗</button></div><section class="pet-settings pet-growth-preference"><div class="pet-setting-row"><div><b id="pet-growth-setting-label">${label('growthTracking')}</b><p>${label('growthTrackingHint')}</p></div><button type="button" class="pet-switch" role="switch" aria-labelledby="pet-growth-setting-label" aria-checked="${state.enabled}" data-pet-enabled ${busy?'disabled':''}><span class="pet-switch-track" aria-hidden="true"></span><span>${label(state.enabled?'settingOn':'settingOff')}</span></button></div></section>`;
+    }).join('')}</div><p class="pet-note">${label('timingNote')}</p></details><div class="pet-daily-collection"><span>${label('dailyCollectionHint')}</span><button type="button" data-pet-go="shop">${label('seeCollections')}${xiaoyouIcon('forward')}</button></div><section class="pet-settings pet-growth-preference"><div class="pet-setting-row"><div><b id="pet-growth-setting-label">${label('growthTracking')}</b><p>${label('growthTrackingHint')}</p></div><button type="button" class="pet-switch" role="switch" aria-labelledby="pet-growth-setting-label" aria-checked="${state.enabled}" data-pet-enabled ${busy?'disabled':''}><span class="pet-switch-track" aria-hidden="true"></span><span>${label(state.enabled?'settingOn':'settingOff')}</span></button></div></section>`;
   }
   function stageStudy(stage) {
     const phases = stage === 1 ? [stage] : [stage-1,stage];
@@ -56805,7 +57455,7 @@ window.mailaiDrafts=(()=>{
       const status=label(current?'current':past?'unlocked':'trailLater');
       return `<button type="button" data-pet-journey-stage="${stage}" data-reached="${past||current}" ${current?'aria-current="step"':''}
         aria-pressed="${selected===stage}" aria-label="${numerals[i]} · ${esc(stageName(stage))} · ${status}">
-        <span class="pet-trail-node">${trailPortrait(stage)}<i>${current?numerals[i]:symbol(past?'check':'lock')}</i></span>
+        <span class="pet-trail-node">${trailPortrait(stage)}<i>${current?numerals[i]:xiaoyouIcon(past?'check':'lock')}</i></span>
         <b>${esc(stageName(stage))}</b><small>${current||past?status:label('level',stage)}</small></button>`;
     }).join('');
     const from=state.stages[state.stage-1], to=state.next_stage_xp;
@@ -56827,7 +57477,7 @@ window.mailaiDrafts=(()=>{
     }).join('');
     const next = state.stage+1;
     const nextChapter = state.next_stage_xp && selected === state.stage
-      ? `<button type="button" class="pet-next-chapter" data-pet-next-chapter="${next}"><span>${label('nextChapter',stageName(next))}</span><span>${label('growthShortage',(state.next_stage_xp-state.xp).toLocaleString())} →</span></button>` : '';
+      ? `<button type="button" class="pet-next-chapter" data-pet-next-chapter="${next}"><span>${label('nextChapter',stageName(next))}</span><span>${label('growthShortage',(state.next_stage_xp-state.xp).toLocaleString())}${xiaoyouIcon('forward')}</span></button>` : '';
     return `<div class="pet-page-heading"><small>${label('journeyEyebrow')}</small><h3>${label('journey')}</h3><p>${label('journeyNote')}</p></div>${trail}<div class="pet-stage-selector pet-trail" role="group" aria-label="${label('journey')}">${selector}</div><div class="pet-journey">${chapters}</div>${nextChapter}<p class="pet-note">${label('streakNote')}</p>`;
   }
   function shopItemState(item) {
@@ -56845,7 +57495,7 @@ window.mailaiDrafts=(()=>{
   function previewAction(item) {
     const view = shopItemState(item);
     const stageReady=item.owned || state.stage>=item.stage, balanceReady=item.owned || state.stamps>=item.cost;
-    const conditions=item.owned ? '' : `<div class="pet-fitting-requirements"><div data-requirement="stage" data-ready="${stageReady}"><small>${label('growthRequirement')}</small><b>${stageReady?'✓ ':''}${esc(stageName(item.stage))}</b><span>${stageReady?label('stageReady'):label('growthShortage',Math.max(0,state.stages[item.stage-1]-state.xp))}</span></div><div data-requirement="balance" data-ready="${balanceReady}"><small>${label('stampRequirement')}</small><b>${balanceReady?'✓ ':''}${label('stampPrice',item.cost)}</b><span>${label(balanceReady?'stampAfter':'stampShortage',Math.abs(state.stamps-item.cost))}</span></div></div>`;
+    const conditions=item.owned ? '' : `<div class="pet-fitting-requirements"><div data-requirement="stage" data-ready="${stageReady}"><small>${label('growthRequirement')}</small><b>${stageReady?xiaoyouIcon('check'):''}${esc(stageName(item.stage))}</b><span>${stageReady?label('stageReady'):label('growthShortage',Math.max(0,state.stages[item.stage-1]-state.xp))}</span></div><div data-requirement="balance" data-ready="${balanceReady}"><small>${label('stampRequirement')}</small><b>${balanceReady?xiaoyouIcon('check'):''}${label('stampPrice',item.cost)}</b><span>${label(balanceReady?'stampAfter':'stampShortage',Math.abs(state.stamps-item.cost))}</span></div></div>`;
     return `${conditions}${shopReceipt?.item===item.id ? receiptView() : ''}<div class="pet-preview-purchase"><div><span>${label('state.'+view.status)}</span><small>${esc(view.hint)}</small></div><button type="button" data-pet-preview-action="${item.id}" ${view.pending ? 'aria-busy="true"' : ''} ${view.disabled ? 'disabled' : ''}>${esc(view.caption)}</button></div>${!item.owned && (view.shortage || view.locked)?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}`;
   }
   function receiptCopy() {
@@ -56854,20 +57504,20 @@ window.mailaiDrafts=(()=>{
     return t('receipt.'+r.kind,t('item.'+r.item),r.cost,r.balance);
   }
   function receiptView() {
-    return `<div class="pet-shop-receipt" role="status"><span aria-hidden="true">✓</span><p>${esc(receiptCopy())}</p><button type="button" data-pet-receipt-close aria-label="${label('receiptClose')}">×</button></div>`;
+    return `<div class="pet-shop-receipt" role="status"><span aria-hidden="true">${xiaoyouIcon('check')}</span><p>${esc(receiptCopy())}</p><button type="button" data-pet-receipt-close aria-label="${label('receiptClose')}">${xiaoyouIcon('close')}</button></div>`;
   }
-  const lineIcons = {
-    heart:'M20.6 5.9a5.3 5.3 0 0 0-7.5 0L12 7l-1.1-1.1a5.3 5.3 0 0 0-7.5 7.5L12 22l8.6-8.6a5.3 5.3 0 0 0 0-7.5Z',
-    check:'M4 12l5 5L20 6',
-    send:'M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3',
-    home:'M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z',
-    dress:'M8 4 3 6l-2 6 5 1v8h12v-8l5-1-2-6-5-2a4 4 0 0 1-8 0Z',
-    growth:'M12 21v-7C5 14 3 10 3 6c6 0 9 2 9 8m0 3C12 8 15 4 22 3c0 6-3 10-10 10',
-    wallet:'M3 3h18v18H3zM7 8h10v8H7zM7 8l5 4 5-4',
-    lock:'M6 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm2 0V7a4 4 0 0 1 8 0v3m-4 4v2',
-    seal:'M12 2a10 10 0 1 0 .1 0ZM12 6l1.7 4 4.3.4-3.3 3 .9 4.2L12 15.4l-3.6 2.2.9-4.2-3.3-3 4.3-.4Z'
-  };
-  const symbol = name => `<svg class="pet-line-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${lineIcons[name]}"/></svg>`;
+  const stampIcon = `<svg class="pet-stamp-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <defs><linearGradient id="pet-stamp-ink" x2="0.8" y2="1">
+      <stop stop-color="color-mix(in srgb, currentColor 72%, var(--pet-paper))"/>
+      <stop offset="1" stop-color="currentColor"/>
+    </linearGradient></defs>
+    <path fill="url(#pet-stamp-ink)" fill-rule="evenodd" d="
+      M3 1h2a1.5 1.5 0 0 0 3 0h2.5a1.5 1.5 0 0 0 3 0H16a1.5 1.5 0 0 0 3 0h2q2 0 2 2
+      v2a1.5 1.5 0 0 0 0 3v2.5a1.5 1.5 0 0 0 0 3V16a1.5 1.5 0 0 0 0 3v2q0 2-2 2
+      h-2a1.5 1.5 0 0 0-3 0h-2.5a1.5 1.5 0 0 0-3 0H8a1.5 1.5 0 0 0-3 0H3q-2 0-2-2
+      v-2a1.5 1.5 0 0 0 0-3v-2.5a1.5 1.5 0 0 0 0-3V8a1.5 1.5 0 0 0 0-3V3q0-2 2-2Z
+      M5 11.4 18.7 5.3 13 19l-2-5.3 4.5-5.2-5.3 4.6Z"/>
+  </svg>`;
   function pieceStatus(item,view) {
     if(item.owned) return label('state.'+view.status);
     const note=view.locked ? label('unlockLevel',item.stage) : view.shortage ? label('stampShortage',item.cost-state.stamps) : '';
@@ -56923,10 +57573,10 @@ window.mailaiDrafts=(()=>{
       maxStage>state.stage?label('finishLevel',maxStage):''].filter(Boolean).join(' · ');
     const next=missing.find(item=>item.stage<=state.stage&&item.cost<=state.stamps)||missing[0];
     return `<section class="pet-series-detail" data-series="${set.id}" data-piece-count="${pieces.length}"><div class="pet-section-title"><div><small>${missing.length?cost:label('collectionSeries')}</small><h3>${label('collection.'+set.id)}</h3></div><strong>${set.owned}<span> / ${set.items.length}</span></strong></div><p>${label('collection.'+set.id+'.tag')}</p><progress max="${set.items.length}" value="${set.owned}" aria-label="${label('collectionProgress',set.owned,set.items.length)}"></progress>
-    <div class="pet-series-pieces">${pieces.map(item=>{const id=item.id,view=shopItemState(item);return `<button type="button" data-pet-preview="${id}" data-owned="${item.owned}"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span><span><b>${label('item.'+id)}</b><small>${pieceStatus(item,view)}</small></span><span class="pet-piece-link">${label(item.owned?'viewPiece':'shopTry')} ↗</span></button>`;}).join('')}</div>
-    <div class="pet-series-completion ${set.complete?'is-complete':''}"><span class="pet-collection-stamp" aria-hidden="true">${set.complete?postmark(set):symbol('seal')}</span><div><b>${label(set.complete?'setComplete':'setKeepsake')}</b><small>${set.complete?label('setCompletedOn',dateLabel(set.completed_at)):label('setKeepsakeHint')}</small></div></div>
+    <div class="pet-series-pieces">${pieces.map(item=>{const id=item.id,view=shopItemState(item);return `<button type="button" data-pet-preview="${id}" data-owned="${item.owned}"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span><span><b>${label('item.'+id)}</b><small>${pieceStatus(item,view)}</small></span><span class="pet-piece-link">${label(item.owned?'viewPiece':'shopTry')}${xiaoyouIcon('next')}</span></button>`;}).join('')}</div>
+    <div class="pet-series-completion ${set.complete?'is-complete':''}"><span class="pet-collection-stamp" aria-hidden="true">${set.complete?postmark(set):xiaoyouIcon('seal')}</span><div><b>${label(set.complete?'setComplete':'setKeepsake')}</b><small>${set.complete?label('setCompletedOn',dateLabel(set.completed_at)):label('setKeepsakeHint')}</small></div></div>
     ${set.owned?`<label class="pet-preserve" title="${label(keepOtherSlots?'preserveOther':'setWearHint')}">
-      <span class="pet-wear-icon" aria-hidden="true">${symbol('dress')}</span>
+      <span class="pet-wear-icon" aria-hidden="true">${xiaoyouIcon('dress')}</span>
       <span class="pet-wear-copy"><b class="pet-set-wear-note" id="pet-keep-label">${label('preserveOther')}</b>
         <small id="pet-keep-impact">${exactLook?label('lookMatches'):replaceNotice(set,collectionLook(set,true))}</small></span>
       <span class="pet-toggle"><input type="checkbox" role="switch" aria-labelledby="pet-keep-label" aria-describedby="pet-keep-impact" data-pet-keep-others ${keepOtherSlots?'checked':''} ${busy?'disabled':''}><span class="pet-switch-track" aria-hidden="true"></span></span>
@@ -56936,10 +57586,10 @@ window.mailaiDrafts=(()=>{
   function giftOutfitContext(themes=false) {
     if(!giftOutfitItems.length)return '';
     const linked=state.items.some(item=>giftOutfitItems.includes(item.id)&&(themes?!isWorkspaceItem(item):isWorkspaceItem(item)));
-    return `<div class="pet-gift-wardrobe-context"><span>${label('giftOutfitContext')}</span>${linked?`<button type="button" data-pet-go="${themes?'wardrobe':'themes'}" ${themes?'data-pet-gift-wardrobe':'data-pet-gift-themes'}>${label(themes?'giftViewOutfits':'giftViewThemes')} ↗</button>`:''}<button type="button" data-pet-gift-context-close aria-label="${label('close')}">×</button></div>`;
+    return `<div class="pet-gift-wardrobe-context"><span>${label('giftOutfitContext')}</span>${linked?`<button type="button" data-pet-go="${themes?'wardrobe':'themes'}" ${themes?'data-pet-gift-wardrobe':'data-pet-gift-themes'}>${label(themes?'giftViewOutfits':'giftViewThemes')}${xiaoyouIcon('forward')}</button>`:''}<button type="button" data-pet-gift-context-close aria-label="${label('close')}">${xiaoyouIcon('close')}</button></div>`;
   }
   function stageFittingView() {
-    return `<section class="pet-live-preview" aria-labelledby="pet-preview-title"><button type="button" class="pet-back-shelf" data-pet-back-shelf data-pet-preview-close>← ${label('backToJourney')}</button>${previewView()}</section>`;
+    return `<section class="pet-live-preview" aria-labelledby="pet-preview-title"><button type="button" class="pet-back-shelf" data-pet-back-shelf data-pet-preview-close>${xiaoyouIcon('back')}${label('backToJourney')}</button>${previewView()}</section>`;
   }
   const wardrobeSlots = [...outfitSlots,'palette','effect'];
   const belongsToCategory = (item, category) => category === 'all' || itemSlot(item) === category;
@@ -57074,7 +57724,7 @@ window.mailaiDrafts=(()=>{
     return `<section class="pet-goal"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span>
       <div><small>${label('myGoal')} · ${label('level',item.stage)} · ${label('stampPrice',item.cost)}</small>
       <b>${label('item.'+item.id)}</b><p>${progress.join(' · ')||label('goalReady')}</p></div>
-      <button type="button" data-pet-goal-visit="${item.id}">${label('visitGoal')} →</button></section>`;
+      <button type="button" data-pet-goal-visit="${item.id}">${label('visitGoal')}${xiaoyouIcon('forward')}</button></section>`;
   }
   function lookLibrary() {
     const current=wardrobeLook(state.equipped);
@@ -57082,9 +57732,9 @@ window.mailaiDrafts=(()=>{
     const limit=4;
     lookPage=Math.min(lookPage,Math.max(0,Math.ceil(looks.length/limit)-1));
     const pager=looks.length<=limit?'':`<div class="pet-look-tools">
-      <button type="button" data-pet-look-page="${lookPage-1}" ${lookPage===0?'disabled':''} aria-label="${label('previousPage')}">←</button>
+      <button type="button" data-pet-look-page="${lookPage-1}" ${lookPage===0?'disabled':''} aria-label="${label('previousPage')}">${xiaoyouIcon('previous')}</button>
       ${label('pageOf',lookPage+1,Math.ceil(looks.length/limit))}
-      <button type="button" data-pet-look-page="${lookPage+1}" ${(lookPage+1)*limit>=looks.length?'disabled':''} aria-label="${label('nextPage')}">→</button></div>`;
+      <button type="button" data-pet-look-page="${lookPage+1}" ${(lookPage+1)*limit>=looks.length?'disabled':''} aria-label="${label('nextPage')}">${xiaoyouIcon('next')}</button></div>`;
     const history=recent.map((row,i)=>!validLook(row) || sameLook(row,current)?'':`<button type="button" data-pet-outfit="recent-${i}" ${busy?'disabled':''}>
         ${lookArt(row)}<span>${wardrobeSlots.filter(k=>row[k]).map(k=>label('item.'+row[k])).join(' · ')}</span></button>`).join('');
     const rows=looks.slice(lookPage*limit,(lookPage+1)*limit).map(entry=>{
@@ -57104,7 +57754,7 @@ window.mailaiDrafts=(()=>{
         <button type="button" class="pet-primary" data-pet-look-confirm ${busy?'disabled':''}>${label(editor.remove?'deleteLook':'confirmName')}</button></div>`:'';
     return `<details class="pet-looks" ${isOpen?'open':''}><summary data-pet-looks>${label('myLooks')} · ${looks.length}</summary>
       <p>${label(mix?'mixSaveHint':'looksHint')}</p><div class="pet-look-tools">
-      <button type="button" data-pet-new-look ${busy?'disabled':''}>＋ ${label('saveLook')}</button>
+      <button type="button" data-pet-new-look ${busy?'disabled':''}>${xiaoyouIcon('plus')}${label('saveLook')}</button>
       <button type="button" data-pet-outfit="default" ${busy||!Object.values(current).some(Boolean)?'disabled':''}>${label('defaultLook')}</button></div>
       ${edit}${rows?`<ul>${rows}</ul>`:''}${pager}
       ${history?`<div class="pet-recent"><b>${label('recentLooks')}</b>${history}</div>`:''}</details>`;
@@ -57270,14 +57920,14 @@ window.mailaiDrafts=(()=>{
   }
   function wardrobeDetail() {
     const trials=activeTrials();
-    const mixBar=trials.length>1 || (trials.length && wardrobeSelected!==trials[0].id)?`<div class="pet-trial-mix"><small>${label('backpackTrialSummary',trials.reduce((sum,t)=>sum+t.cost,0))}</small><p>${label('singleCost')}</p><div class="pet-trial-chips">${trials.map(entry=>`<span class="pet-trial-chip" data-active="${entry.id===wardrobeSelected}"><button type="button" data-pet-trial-select="${entry.id}">${label('item.'+entry.id)}</button><button type="button" data-pet-trial-drop="${itemSlot(entry)}" aria-label="${label('backpackDropTrial',t('item.'+entry.id))}">×</button></span>`).join('')}</div></div>`:'';
+    const mixBar=trials.length>1 || (trials.length && wardrobeSelected!==trials[0].id)?`<div class="pet-trial-mix"><small>${label('backpackTrialSummary',trials.reduce((sum,t)=>sum+t.cost,0))}</small><p>${label('singleCost')}</p><div class="pet-trial-chips">${trials.map(entry=>`<span class="pet-trial-chip" data-active="${entry.id===wardrobeSelected}"><button type="button" data-pet-trial-select="${entry.id}">${label('item.'+entry.id)}</button><button type="button" data-pet-trial-drop="${itemSlot(entry)}" aria-label="${label('backpackDropTrial',t('item.'+entry.id))}">${xiaoyouIcon('close')}</button></span>`).join('')}</div></div>`:'';
     const item=state.items.find(i=>i.id===wardrobeSelected);
     if(!item)return mixBar;
     const view=shopItemState(item),trial=wardrobeTrials[itemSlot(item)]===item.id;
     if(wardrobeConfirm===item.id&&!item.owned) return `<section class="pet-backpack-confirm" aria-label="${label('backpackConfirmTitle')}"><div><b>${label('backpackConfirmTitle')}</b><p>${label('item.'+item.id)}</p>${state.equipped[itemSlot(item)]?`<small>${label('backpackSwapItem',t('item.'+state.equipped[itemSlot(item)]))}</small>`:''}</div><dl><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost)}</dd></div><div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,state.stamps-item.cost))}</dd></div></dl><div class="pet-backpack-detail-actions"><button type="button" data-pet-purchase-cancel ${busy?'disabled':''}>${label('backpackCancel')}</button><button type="button" class="pet-primary" data-pet-buy="${item.id}" ${view.disabled?'disabled':''}>${label(item.slot==='consumable'?'backpackConfirmFeed':'backpackConfirmWear',item.cost)}</button></div></section>`;
     const set=state.collections.find(s=>s.items.includes(item.id));
     const replaced = (trial || (mix && mix[itemSlot(item)]===item.id)) && wardrobeLook(state.equipped)[itemSlot(item)];
-    return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}">${mixBar}<div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${wardrobeSlots.includes(itemSlot(item))?label('slot.'+itemSlot(item))+' · ':''}${label(trial?'backpackTrial':wardrobeStatus(item,view))}</small></div>${!mix&&item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${replaced&&replaced!==item.id?`<p class="pet-backpack-replaces">${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${!item.owned && wardrobeSlots.includes(itemSlot(item))?`<button type="button" class="pet-pin" data-pet-goal="${item.id}" aria-pressed="${pinned===item.id}" ${busy?'disabled':''}>${label(pinned===item.id?'removeGoal':'pinGoal')}</button>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))} ↗</button>`:''}</section>`;
+    return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}">${mixBar}<div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${wardrobeSlots.includes(itemSlot(item))?label('slot.'+itemSlot(item))+' · ':''}${label(trial?'backpackTrial':wardrobeStatus(item,view))}</small></div>${!mix&&item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${replaced&&replaced!==item.id?`<p class="pet-backpack-replaces">${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${!item.owned && wardrobeSlots.includes(itemSlot(item))?`<button type="button" class="pet-pin" data-pet-goal="${item.id}" aria-pressed="${pinned===item.id}" ${busy?'disabled':''}>${label(pinned===item.id?'removeGoal':'pinGoal')}</button>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))}${xiaoyouIcon('forward')}</button>`:''}</section>`;
   }
   // An over-height sticky column hides its last actions when text wraps.
   // Position changes do not affect either observed box's dimensions.
@@ -57299,12 +57949,12 @@ window.mailaiDrafts=(()=>{
     const info=document.createElement('strong');
     info.textContent=purchase&&selected?t('item.'+selected.id):mix?t('mixPreview'):t('backpackTitle');
     dock.append(info);
-    if(shelfSize===4)dock.insertAdjacentHTML('beforeend',`<button type="button" data-pet-jump title="${label('findJump')}" aria-label="${label('findJump')}"><svg class="pet-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>${label('findJump')}</span></button>`);
+    if(shelfSize===4)dock.insertAdjacentHTML('beforeend',`<button type="button" data-pet-jump title="${label('findJump')}" aria-label="${label('findJump')}">${xiaoyouIcon('search')}<span>${label('findJump')}</span></button>`);
     if(purchase) {
       const text=purchase.textContent;
       purchase.setAttribute('aria-label',info.textContent+' · '+text);
       purchase.title=text;
-      if(selected && selected.stage>state.stage)purchase.innerHTML=`<span class="pet-price-long">${esc(text)}</span><span class="pet-price-short">${symbol('lock')} ${label('level',selected.stage)}</span>`;
+      if(selected && selected.stage>state.stage)purchase.innerHTML=`<span class="pet-price-long">${esc(text)}</span><span class="pet-price-short">${xiaoyouIcon('lock')} ${label('level',selected.stage)}</span>`;
       dock.append(purchase);
     }
     else if(apply)dock.append(apply);
@@ -57324,11 +57974,11 @@ window.mailaiDrafts=(()=>{
     if (shelfSize!==4 || !activeTrials().length) return '';
     // The compact copy is visual only. The full rig owns every gesture.
     return `<button type="button" class="pet-pocket" data-pet-pocket><span class="pet-item-art pet-live-art" data-preview-playing="false" aria-hidden="true"></span>
-      <span class="pet-pocket-label"></span><strong>${label('pocket')} ↑</strong></button>`;
+      <span class="pet-pocket-label"></span><strong>${label('pocket')}${xiaoyouIcon('up')}</strong></button>`;
   }
   function backpackView() {
     const all=state.items.filter(item=>!isWorkspaceItem(item));
-    return `${pocketPreview()}${giftOutfitContext()}${wardrobeOrigin==='shop'?`<button type="button" class="pet-back-shelf" data-pet-back-collection>← ${label('backToCollections')}</button>`:''}<section class="pet-wardrobe-overview"><div class="pet-wardrobe-heading"><h3>${label('backpackTitle')}</h3><span>${label('backpackOwned',all.filter(i=>i.owned).length)}</span></div></section>${findControls()}<div class="pet-find-results">${wardrobeResults()}</div>`;
+    return `${pocketPreview()}${giftOutfitContext()}${wardrobeOrigin==='shop'?`<button type="button" class="pet-back-shelf" data-pet-back-collection>${xiaoyouIcon('back')}${label('backToCollections')}</button>`:''}<section class="pet-wardrobe-overview"><div class="pet-wardrobe-heading"><h3>${label('backpackTitle')}</h3><span>${label('backpackOwned',all.filter(i=>i.owned).length)}</span></div></section>${findControls()}<div class="pet-find-results">${wardrobeResults()}</div>`;
   }
   function wardrobeResults() {
     const all=state.items.filter(item=>!isWorkspaceItem(item)&&belongsToCategory(item,shopCategory)&&matchesSearch(item));
@@ -57344,8 +57994,8 @@ window.mailaiDrafts=(()=>{
       const view=shopItemState(item),trial=wardrobeTrials[itemSlot(item)]===item.id;
       const picked=item.owned&&mix?mix[itemSlot(item)]===item.id:view.equipped;
       const action=item.owned?`data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="${item.id}"`:`data-pet-preview="${item.id}"`;
-      return `<article data-pet-item="${item.id}" data-item-state="${view.status}" data-equipment="${item.slot}" class="pet-shop-item ${picked?'is-equipped':''}"><button type="button" class="pet-backpack-item" ${action} data-trying="${trial}" data-selected="${wardrobeSelected===item.id}" aria-busy="${view.pending}" aria-pressed="${picked}" aria-label="${label('item.'+item.id)} · ${label(wardrobeStatus(item,view))}${item.owned?'':' · '+pieceStatus(item,view)}${trial?' · '+label('backpackTrying'):''}" ${busy?'disabled':''}><span class="pet-equipment-art" data-item-preview="${item.id}" aria-hidden="true">${wardrobeThumb(item)}</span>${item.owned?`<span class="pet-owned-mark" aria-hidden="true">${symbol('check')}</span>`:''}${view.locked?`<span class="pet-level-lock" aria-hidden="true">${symbol('lock')}</span>`:''}<b>${label('item.'+item.id)}</b><small>${view.pending?label(outfitPending.item?'equipping':'removing'):(picked?'✓ ':'')+(item.owned?label(wardrobeStatus(item,view)):(trial?label('backpackTrying')+' · ':'')+pieceStatus(item,view))}</small></button>${saveButton(item)}</article>`;
-    }).join('')}</div>${!items.length?`<div class="pet-shop-empty"><b>${label(query||quick!=='any'?'noMatch':shopFilter==='favorites'||shopFilter==='wishes'?'savedEmpty':shopFilter==='owned'?'wardrobeEmpty':'noAvailable')}</b><p>${label(query||quick!=='any'?'trySearch':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':shopFilter==='owned'?'ownedEmptyHint':'availableEmptyHint')}</p><button type="button" data-pet-browse-all>${label('browseAll')}</button></div>`:''}<nav class="pet-shelf-pages" ${pages===1?'hidden':''} aria-label="${label('wardrobePages')}"><select data-pet-page-select aria-label="${label('wardrobePages')}">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===shopPage?'selected':''}>${label('pageOf',i+1,pages)}</option>`).join('')}</select><button type="button" data-pet-page="${shopPage-1}" ${shopPage===0?'disabled':''} aria-label="${label('previousPage')}">←</button><button type="button" data-pet-page="${shopPage+1}" ${shopPage===pages-1?'disabled':''} aria-label="${label('nextPage')}">→</button></nav><p class="pet-backpack-guide">${label(mix?'mixHint':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':'backpackGuide')}</p>`;
+      return `<article data-pet-item="${item.id}" data-item-state="${view.status}" data-equipment="${item.slot}" class="pet-shop-item ${picked?'is-equipped':''}"><button type="button" class="pet-backpack-item" ${action} data-trying="${trial}" data-selected="${wardrobeSelected===item.id}" aria-busy="${view.pending}" aria-pressed="${picked}" aria-label="${label('item.'+item.id)} · ${label(wardrobeStatus(item,view))}${item.owned?'':' · '+pieceStatus(item,view)}${trial?' · '+label('backpackTrying'):''}" ${busy?'disabled':''}><span class="pet-equipment-art" data-item-preview="${item.id}" aria-hidden="true">${wardrobeThumb(item)}</span>${picked?`<span class="pet-equipped-mark" aria-hidden="true">${xiaoyouIcon('check')}</span>`:''}${view.locked?`<span class="pet-level-lock" aria-hidden="true">${xiaoyouIcon('lock')}</span>`:''}<b>${label('item.'+item.id)}</b><small>${view.pending?label(outfitPending.item?'equipping':'removing'):(item.owned?label(wardrobeStatus(item,view)):(trial?label('backpackTrying')+' · ':'')+pieceStatus(item,view))}</small></button>${saveButton(item)}</article>`;
+    }).join('')}</div>${!items.length?`<div class="pet-shop-empty"><b>${label(query||quick!=='any'?'noMatch':shopFilter==='favorites'||shopFilter==='wishes'?'savedEmpty':shopFilter==='owned'?'wardrobeEmpty':'noAvailable')}</b><p>${label(query||quick!=='any'?'trySearch':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':shopFilter==='owned'?'ownedEmptyHint':'availableEmptyHint')}</p><button type="button" data-pet-browse-all>${label('browseAll')}</button></div>`:''}<nav class="pet-shelf-pages" ${pages===1?'hidden':''} aria-label="${label('wardrobePages')}"><select data-pet-page-select aria-label="${label('wardrobePages')}">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===shopPage?'selected':''}>${label('pageOf',i+1,pages)}</option>`).join('')}</select><button type="button" data-pet-page="${shopPage-1}" ${shopPage===0?'disabled':''} aria-label="${label('previousPage')}">${xiaoyouIcon('previous')}</button><button type="button" data-pet-page="${shopPage+1}" ${shopPage===pages-1?'disabled':''} aria-label="${label('nextPage')}">${xiaoyouIcon('next')}</button></nav><p class="pet-backpack-guide">${label(mix?'mixHint':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':'backpackGuide')}</p>`;
   }
 
   function shopView() {return previewOpen&&previewOrigin?.tab==='journey'?stageFittingView():backpackView();}
@@ -57400,11 +58050,11 @@ window.mailaiDrafts=(()=>{
       const pieces=photo?wardrobeSlots.map(k=>record.look[k]).filter(Boolean).map(id=>t('item.'+id)).join(' · '):'';
       return `<button type="button" data-pet-memory="${stage}" aria-label="${label('compareEvolution')} · ${esc(name)} · ${esc(date)} ${esc(pieces)}">
         ${photo||`<span aria-hidden="true">${trailPortrait(stage)}</span>`}<b>${esc(name)}</b>
-        <small>${esc(date)} ↗</small>${photo?`<small>${esc(pieces)||label('plainLook')}</small>`:''}</button>`;
+        <small>${esc(date)}${xiaoyouIcon('next')}</small>${photo?`<small>${esc(pieces)||label('plainLook')}</small>`:''}</button>`;
     }).reverse();
     const seals=state.collections.filter(set=>set.complete).map(set=>`<button type="button" data-pet-backpack-series="${set.id}">
       <span aria-hidden="true">${postmark(set)}</span><b>${label('collection.'+set.id)}</b>
-      <small>${esc(dateLabel(set.completed_at.slice(0,10),true))} ↗</small></button>`);
+      <small>${esc(dateLabel(set.completed_at.slice(0,10),true))}${xiaoyouIcon('next')}</small></button>`);
     return `<section class="pet-album"><h3>${label('album')}</h3><div>${levels.join('')}${seals.join('')}</div></section>`;
   }
   function showMemory(record) {
@@ -57418,7 +58068,7 @@ window.mailaiDrafts=(()=>{
         <small>${esc(names.join(' · '))||label('plainLook')}</small></figcaption></figure>`;
     };
     const canRestore=validLook(look)&&!sameLook(look,actual);
-    const node=showSheet(label('album'),`<div class="pet-memory-pair">
+    const node=showSheet('memory',`<h3 id="pet-sheet-title">${label('album')}</h3><div class="pet-memory-pair">
       ${figure(look,record.stage,record.style,true)}${figure(actual,state.stage,state.style,false)}
       </div>${canRestore?`<p>${label('memoryKeep',t('studio.'+state.style))}</p>`:''}
       <div class="pet-sheet-actions">
@@ -57428,15 +58078,14 @@ window.mailaiDrafts=(()=>{
         <button type="button" class="pet-primary" data-pet-outfit="memory" ${busy||!canRestore?'disabled':''}>${label(!validLook(look)?'missingLook':canRestore?'memoryRestore':'state.equipped')}</button>
       </div>`);
     node.dataset.stage=record.stage;
-    node.classList.add('pet-memory-sheet');
     for(const target of node.querySelectorAll('[data-memory-stage]')) {
       target.innerHTML=(window.mailaiCompanionArt||'').replace('<svg ',`<svg data-evolution-stage="${Number(target.dataset.memoryStage)}" `);
     }
     watchRewardMotion();
   }
   function historyView() {
-    return `${albumView()}<div class="pet-record-panels"><section><div class="pet-section-title"><h3>${label('historyTitle')}</h3><span>${label('last14')}</span></div>${state.history.length ? `<div class="pet-history">${state.history.map(day=>`<article><time>${esc(dateLabel(day.day,true))}</time>${reward(day.xp,day.stamps)}</article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('historyEmpty')}</p><button type="button" data-pet-go="today">${label('viewGrowth')} →</button></div>`}</section>
-    <section><div class="pet-section-title"><h3>${label('purchaseHistory')}</h3><span>${label('last20')}</span></div>${(state.purchases || []).length ? `<div class="pet-history">${state.purchases.map(item=>`<article><div><b>${label(`item.${item.item}`)}</b><time>${esc(dateLabel(item.created_at))}</time></div><span>${label('purchaseCost',item.cost)}${item.xp ? ' · '+label('purchaseGrowth',item.xp) : ''}</span></article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('purchaseEmpty')}</p><button type="button" data-pet-go="shop">${label('seeCollections')} →</button></div>`}</section></div><details class="pet-record-privacy"><summary>${label('recordPrivacy')}</summary><p class="pet-note">${label('privacyNote')}</p></details>`;
+    return `${albumView()}<div class="pet-record-panels"><section><div class="pet-section-title"><h3>${label('historyTitle')}</h3><span>${label('last14')}</span></div>${state.history.length ? `<div class="pet-history">${state.history.map(day=>`<article><time>${esc(dateLabel(day.day,true))}</time>${reward(day.xp,day.stamps)}</article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('historyEmpty')}</p><button type="button" data-pet-go="today">${label('viewGrowth')}${xiaoyouIcon('forward')}</button></div>`}</section>
+    <section><div class="pet-section-title"><h3>${label('purchaseHistory')}</h3><span>${label('last20')}</span></div>${(state.purchases || []).length ? `<div class="pet-history">${state.purchases.map(item=>`<article><div><b>${label(`item.${item.item}`)}</b><time>${esc(dateLabel(item.created_at))}</time></div><span>${label('purchaseCost',item.cost)}${item.xp ? ' · '+label('purchaseGrowth',item.xp) : ''}</span></article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('purchaseEmpty')}</p><button type="button" data-pet-go="shop">${label('seeCollections')}${xiaoyouIcon('forward')}</button></div>`}</section></div><details class="pet-record-privacy"><summary>${label('recordPrivacy')}</summary><p class="pet-note">${label('privacyNote')}</p></details>`;
   }
 
   function collectionArt(set, extra = '') {
@@ -57463,7 +58112,7 @@ window.mailaiDrafts=(()=>{
   function homeView() {
     const set=state.collections.find(s=>s.id===collectionFor(state.equipped)) || state.collections.find(s=>s.owned&&!s.complete) || state.collections[0];
     const done=state.quests.filter(q=>q.complete).length;
-    return `<div class="pet-home-hero">${companionStageView()}<div class="pet-home-copy"><span class="pet-space-eyebrow">${label('yourCompanion')}</span><h3>${label('homeGreeting')}</h3><p>${label('homeMessage')}</p>${window.mailaiCompanionLife?.controls('home')||''}<button type="button" class="pet-home-dress" data-pet-go="shop">${label('changeLook')} ↗</button></div></div><div class="pet-home-followup"><div class="pet-home-progress"><div><b>${label('homeGoals',done,state.quests.length)}</b><small>${label('homeProgressHint')}</small></div><button type="button" data-pet-go="today">${label('viewGrowth')} →</button><progress max="${state.quests.length||1}" value="${done}" aria-label="${label('homeGoals',done,state.quests.length)}"></progress></div>${pinnedPiece()?goalView():set?`<div class="pet-home-collection">${collectionArt(set,'pet-home-mini')}<div><b>${label('collection.'+set.id)} · ${label('piecesCollected',set.owned,set.items.length)}</b><p>${label(set.complete?'homeSetComplete':'homeSetMissing',set.items.length-set.owned)}</p></div><button type="button" data-pet-go="shop" data-pet-home-collection="${set.id}">${label('viewSet')} →</button></div>`:''}</div><section class="pet-settings pet-home-preferences" aria-labelledby="pet-interaction-title"><h4 id="pet-interaction-title">${label('settingsPreferences')}</h4>${window.mailaiCompanionLife?.controls('settings')||''}${qualityControls()}</section>`;
+    return `<div class="pet-home-hero">${companionStageView()}<div class="pet-home-copy"><span class="pet-space-eyebrow">${label('yourCompanion')}</span><h3>${label('homeGreeting')}</h3><p>${label('homeMessage')}</p>${window.mailaiCompanionLife?.controls('home')||''}<button type="button" class="pet-home-dress" data-pet-go="shop">${xiaoyouIcon('dress')}${label('changeLook')}</button></div></div><div class="pet-home-followup"><div class="pet-home-progress"><div><b>${label('homeGoals',done,state.quests.length)}</b><small>${label('homeProgressHint')}</small></div><button type="button" data-pet-go="today">${label('viewGrowth')}${xiaoyouIcon('forward')}</button><progress max="${state.quests.length||1}" value="${done}" aria-label="${label('homeGoals',done,state.quests.length)}"></progress></div>${pinnedPiece()?goalView():set?`<div class="pet-home-collection">${collectionArt(set,'pet-home-mini')}<div><b>${label('collection.'+set.id)} · ${label('piecesCollected',set.owned,set.items.length)}</b><p>${label(set.complete?'homeSetComplete':'homeSetMissing',set.items.length-set.owned)}</p></div><button type="button" data-pet-go="shop" data-pet-home-collection="${set.id}">${label('viewSet')}${xiaoyouIcon('forward')}</button></div>`:''}</div><section class="pet-settings pet-home-preferences" aria-labelledby="pet-interaction-title"><h4 id="pet-interaction-title">${label('settingsPreferences')}</h4>${window.mailaiCompanionLife?.controls('settings')||''}${qualityControls()}</section>`;
   }
   function companionChoices() {
     const choices=['nature','ranger'].map(style=>`<button type="button" class="pet-settings-style pet-item-art" data-pet-style="${style}" data-style-preview="${style}" data-fitting-outfits="" data-fitting-palette="" data-fitting-effect="" data-collection-look="" aria-pressed="${state.style===style}" ${busy?'disabled':''}>
@@ -57598,7 +58247,7 @@ window.mailaiDrafts=(()=>{
           <button type="button" data-pet-set-mode="owned" aria-pressed="${!collectionActual&&previewOwned}" ${collection().owned?'':'disabled'}>${label('ownedMode')}</button>
           <button type="button" data-pet-set-compare aria-pressed="${collectionActual}">${label('nowMode')}</button>
         </div><div class="pet-stage-actions" role="group" aria-label="${label(collectionActual?'backpackCurrent':previewOwned?'ownedPreview':'fullSetPreview')}">
-          ${sizePicker()}<button type="button" data-pet-set-action="${collectionId}" ${!motionAllowed()?'disabled':''}>${symbol('send')}${label('studioDelivery')}</button>
+          ${sizePicker()}<button type="button" data-pet-set-action="${collectionId}" ${!motionAllowed()?'disabled':''}>${xiaoyouIcon('send')}${label('studioDelivery')}</button>
         </div>`
           :`<div class="pet-stage-caption"><strong>${scene?label('collection.'+scene):esc(stageName(state.stage))}</strong><small>${label('level',state.stage)}</small></div>`}
       </aside>`;
@@ -57620,7 +58269,7 @@ window.mailaiDrafts=(()=>{
     const close = dialog.querySelector('[data-pet-close]');
     close.setAttribute('aria-label',t(appearanceReturn ? 'closeAppearance' : tab==='gifts'?'closeGifts':'close'));
     const milestoneHint=feedback&&Date.now()<feedback.until?`<span class="pet-milestone" role="status">${esc(feedback.copy)}</span>`:'';
-    dialog.querySelector('.pet-header-wallet').innerHTML=state?`${milestoneHint}<div class="pet-stamp-balance">${symbol('wallet')}<span class="pet-wallet-label">${label('stamps')}</span><b>${state.stamps.toLocaleString()}</b></div>`:'';
+    dialog.querySelector('.pet-header-wallet').innerHTML=state?`${milestoneHint}<div class="pet-stamp-balance">${stampIcon}<span class="pet-wallet-label">${label('stamps')}</span><b>${state.stamps.toLocaleString()}</b></div>`:'';
     const host = dialog.querySelector('.pet-journal-body');
     const undo=dialog.querySelector('[data-pet-undo-outfit]');undo.textContent=t('backpackUndo');undo.hidden=!!appearanceReturn || tab==='gifts' || !outfitUndo;undo.disabled=busy;
     if (!state) {
@@ -57655,7 +58304,7 @@ window.mailaiDrafts=(()=>{
     const reuseFitting = fittingRig && Number(fitting.dataset.wardrobeStage) === state.stage;
     window.mailaiCompanionMotion?.stopPreview();
     if (fittingRig) delete fittingRig.dataset.tryOnAction;
-    const navButton=name=>`<button type="button" data-pet-section="${name}" title="${label('section.'+name)}" aria-label="${label('section.'+name)}" aria-pressed="${space===name}">${symbol(name)}${label('section.'+name)}</button>`;
+    const navButton=name=>`<button type="button" data-pet-section="${name}" title="${label('section.'+name)}" aria-label="${label('section.'+name)}" aria-pressed="${space===name}">${xiaoyouIcon(name)}${label('section.'+name)}</button>`;
     const view=({home:homeView,today:todayView,journey:journeyView,shop:collectionView,wardrobe:shopView,gifts:giftsView,themes:themeShopView,history:historyView})[tab];
     const task=view();
     const wardrobeShelf = tab === 'wardrobe' && !previewOpen;
@@ -57933,7 +58582,7 @@ window.mailaiDrafts=(()=>{
   (document.getElementById('app') || document.body).append(card);
   const modal = document.createElement('div');
   modal.id = 'start-model'; modal.className = 'start-model hidden';
-  modal.innerHTML = `<section class="start-model-panel" role="dialog" aria-modal="true" aria-labelledby="start-model-title"><div class="start-model-head"><header class="dialog-dismiss-heading"><span class="onboarding-step"><span data-i18n="ui.8b17d932e60d">设置小邮 · 可稍后完成</span></span><button id="start-model-close" type="button" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><h2 id="start-model-title"><span data-i18n="ui.aa3a10fddb9f">为小邮连接 AI 模型</span></h2><p><span data-i18n="ui.91b6c88a8772">邮箱和模型分别配置。启用后，小邮可多步查证邮件与附件、调用技能生成 PPT/PDF/Excel 与图表、创建持续任务并辅助写信。</span></p></div><div class="start-model-body"><details><summary><span data-i18n="ui.6e48e41be7f4">没有 API Key？</span></summary><p><span data-i18n="ui.b04994f584b9">API Key 是模型服务的访问密钥，与邮箱授权码不同。请向企业管理员获取服务地址、模型名称和 API Key，或从所选模型服务商获取。</span></p></details><div id="start-model-form"></div><p class="start-model-privacy"><span data-i18n="learn.modelPrivacy">启用后，邮件自动分析、小邮问答和空闲记忆整理会按任务将所需内容发送至当前模型服务，可在设置中调整。验证连接会发送测试请求，可能产生服务费用。</span></p></div><footer class="start-model-footer"><div id="start-model-result" class="start-model-result" data-state="idle" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"><span class="start-model-result-icon" aria-hidden="true">i</span><div><strong id="start-model-result-title"></strong><p id="start-model-result-detail"></p><p id="start-model-result-help" hidden></p></div></div><div class="start-actions"><button id="start-enable" class="action-btn action-primary"><span data-i18n="ui.4e634e80bcff">验证并启用</span></button><button id="start-model-later" class="btn-ghost"><span data-i18n="ui.17c7b357d97f">稍后设置，进入邮箱</span></button></div></footer></section>`;
+  modal.innerHTML = `<section class="start-model-panel" role="dialog" aria-modal="true" aria-labelledby="start-model-title"><div class="start-model-head"><header class="dialog-dismiss-heading"><span class="onboarding-step"><span data-i18n="ui.8b17d932e60d">设置小邮 · 可稍后完成</span></span><button id="start-model-close" type="button" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close>${desktopIcon('close')}</button></header><h2 id="start-model-title"><span data-i18n="ui.aa3a10fddb9f">为小邮连接 AI 模型</span></h2><p><span data-i18n="ui.91b6c88a8772">邮箱和模型分别配置。启用后，小邮可多步查证邮件与附件、调用技能生成 PPT/PDF/Excel 与图表、创建持续任务并辅助写信。</span></p></div><div class="start-model-body"><details><summary><span data-i18n="ui.6e48e41be7f4">没有 API Key？</span></summary><p><span data-i18n="ui.b04994f584b9">API Key 是模型服务的访问密钥，与邮箱授权码不同。请向企业管理员获取服务地址、模型名称和 API Key，或从所选模型服务商获取。</span></p></details><div id="start-model-form"></div><p class="start-model-privacy"><span data-i18n="learn.modelPrivacy">启用后，邮件自动分析、小邮问答和空闲记忆整理会按任务将所需内容发送至当前模型服务，可在设置中调整。验证连接会发送测试请求，可能产生服务费用。</span></p></div><footer class="start-model-footer"><div id="start-model-result" class="start-model-result" data-state="idle" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"><span class="start-model-result-icon" aria-hidden="true"></span><div><strong id="start-model-result-title"></strong><p id="start-model-result-detail"></p><p id="start-model-result-help" hidden></p></div></div><div class="start-actions"><button id="start-enable" class="action-btn action-primary"><span data-i18n="ui.4e634e80bcff">验证并启用</span></button><button id="start-model-later" class="btn-ghost"><span data-i18n="ui.17c7b357d97f">稍后设置，进入邮箱</span></button></div></footer></section>`;
   document.body.append(modal);
 
   function modelResult(phase, message) {
@@ -57941,7 +58590,7 @@ window.mailaiDrafts=(()=>{
     result.dataset.state = phase;
     result.setAttribute('role', phase === 'error' ? 'alert' : 'status');
     result.setAttribute('aria-live', phase === 'error' ? 'assertive' : 'polite');
-    result.querySelector('.start-model-result-icon').textContent = {idle:'i', loading:'…', error:'!', success:'✓'}[phase];
+    result.querySelector('.start-model-result-icon').innerHTML = desktopIcon({idle:'info', loading:'running', error:'warning', success:'complete'}[phase]);
     const titles = {idle:() => mailaiText('模型连接'), loading:() => mailaiText('正在验证模型连接…'),
       error:() => mailaiText('连接验证失败'), success:() => mailaiText('连接成功，小邮已就绪。')};
     mailaiBindUI(el('start-model-result-title'), 'textContent', titles[phase]);
@@ -58098,7 +58747,7 @@ window.mailaiDrafts=(()=>{
       note = document.createElement('form');
       note.id='start-assistant';
       note.innerHTML='<input type="search" maxlength="300" data-i18n-aria="inboxUx.search" data-i18n-placeholder="inboxUx.search" autocomplete="off">' +
-        '<button type="submit" data-i18n-aria="inboxUx.localtip" data-i18n-title="inboxUx.localtip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button>' +
+        `<button type="submit" data-i18n-aria="inboxUx.localtip" data-i18n-title="inboxUx.localtip">${desktopIcon('search')}</button>` +
         '<button type="button" data-i18n="inboxUx.now"></button>';
       const field=note.querySelector('input');
       note.onsubmit=event=>{
@@ -58170,8 +58819,11 @@ window.mailaiDrafts=(()=>{
     state.browsed = true; save(); el('onboarding-overlay').classList.add('hidden');
     show(mailaiText('尚未连接邮箱'), mailaiText('连接邮箱后即可同步邮件并启用四层安全检测；小邮 Agent 工作台与模型服务可稍后按需配置，你也可以先在设置中浏览功能。'), mailaiText('连接邮箱'), () => { el('onboarding-overlay').classList.remove('hidden'); hideCard(); });
   };
+  document.querySelectorAll('[data-learn-step] .help-step-number').forEach(number => {
+    number.insertAdjacentHTML('beforeend', desktopIcon('check'));
+  });
   const replay = document.createElement('button'); replay.className = 'guide-replay-action'; replay.type = 'button';
-  replay.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 7.5A6 6 0 1 0 16 12M15.5 3.5v4h-4"/></svg><span data-i18n="guide.replay">重新体验引导</span>`;
+  replay.innerHTML = `${desktopIcon('refresh')}<span data-i18n="guide.replay">重新体验引导</span>`;
   replay.onclick = () => { state.mailboxDone = state.aiDone = state.deferred = false; state.mailboxStep = 0; save(); if (!_systemConfig?.mail?.logged_in) return el('onboarding-overlay').classList.remove('hidden'); hideSystemView(); mailboxRunning = true; mailboxStep(); };
   document.querySelector('[data-system-panel="guide"] .guide-intro-actions').append(replay);
   applyI18n(replay);
@@ -58197,7 +58849,7 @@ window.mailaiDrafts=(()=>{
   dialog.id = 'model-usage-dialog';
   dialog.setAttribute('aria-labelledby', 'model-usage-title');
   dialog.className = 'productivity-dialog';
-  dialog.innerHTML = `<header><div><h2 id="model-usage-title" tabindex="-1" autofocus><span data-i18n="ui.ab149d081faa">MailAI 用量统计</span></h2><small><span data-i18n="ui.dd3ee0b1ba86">仅统计本机 MailAI 的模型调用，不代表订阅额度或账单</span></small></div><button type="button" data-close-model-usage aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header>
+  dialog.innerHTML = `<header><div><h2 id="model-usage-title" tabindex="-1" autofocus><span data-i18n="ui.ab149d081faa">MailAI 用量统计</span></h2><small><span data-i18n="ui.dd3ee0b1ba86">仅统计本机 MailAI 的模型调用，不代表订阅额度或账单</span></small></div><button type="button" data-close-model-usage aria-label="关闭" data-i18n-aria="ui.3fd47edce45b" data-dialog-close>${desktopIcon('close')}</button></header>
     <div class="usage-dialog-body">
     <div class="usage-filters"><label><span data-i18n="ui.8b6ff498515b">时间</span> <select id="usage-period"><option value="all" data-i18n="ui.5c55a67935af">全部</option><option value="today" data-i18n="ui.5c9cf5e0dd47">今日</option><option value="month" data-i18n="ui.0eeecd26f2ba">本月</option></select></label><label><span data-i18n="ui.73075237fd0f">邮箱</span> <select id="usage-account"><option value="" data-i18n="ui.9179a1b086c0">全部邮箱</option></select></label></div>
     <div id="usage-body" aria-live="polite"></div><footer><span data-i18n="ui.9a6703ae6ba8">调用结束后更新 · 仅保存用量元数据，不保存正文或密钥 · 启用前的历史用量无法补算</span></footer></div>`;
@@ -59304,7 +59956,7 @@ window.mailaiDrafts=(()=>{
     if (!dialog.open) returnFocus = document.activeElement;
     dialog.classList.remove("productivity-search-results-ready", "advanced-search-collapsed");
     dialog.dataset.panel = "";
-    dialog.innerHTML = `<header><h2 id="productivity-title">${mailaiLabelHTML(title)}</h2><button type="button" data-close-productivity aria-label="关闭${esc(title)}" data-i18n-aria="ui.3f92dbe70cb4" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="productivity-body"><p class="productivity-hint" data-account-label></p>${body}<p data-message role="status" aria-live="polite"></p></div>`;
+    dialog.innerHTML = `<header><h2 id="productivity-title">${mailaiLabelHTML(title)}</h2><button type="button" data-close-productivity aria-label="关闭${esc(title)}" data-i18n-aria="ui.3f92dbe70cb4" data-dialog-close>${desktopIcon('close')}</button></header><div class="productivity-body"><p class="productivity-hint" data-account-label></p>${body}<p data-message role="status" aria-live="polite"></p></div>`;
     const accountRow = _systemConfig?.accounts?.find((a) => a.id === account);
     mailaiBindUI(dialog.querySelector("[data-account-label]"), "textContent", () => (mailaiTemplate`${accountRow?.user || mailaiText("当前邮箱")} · 数据保存在本机`));
     dialog.querySelector("[data-close-productivity]").onclick = () =>
@@ -59486,7 +60138,7 @@ window.mailaiDrafts=(()=>{
     const task = document.getElementById("btn-task-center");
     task.className = "nav-action productivity-outbox-entry";
     task.removeAttribute("data-i18n");
-    task.innerHTML = "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 14v5h16v-5\"/><path class=\"task-activity-arrow\" d=\"M12 14V4m-4 4 4-4 4 4\"/></svg><i class=\"task-sync-indicator\" data-task-sync-indicator aria-hidden=\"true\" hidden></i><i data-task-count hidden></i>";
+    task.innerHTML = "<svg class=\"nav-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.5 14v3.5A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5V14\"/><path class=\"task-activity-arrow\" d=\"M12 14V4m-4 4 4-4 4 4\"/></svg><i class=\"task-sync-indicator\" data-task-sync-indicator aria-hidden=\"true\" hidden></i><i data-task-count hidden></i>";
     mailaiBindUI(task, "@aria-label", () => (mailaiText("任务与发件箱")));
     mailaiBindUI(task, "title", () => (mailaiText("任务与发件箱")));
     document.querySelector(".nav-system-cluster").prepend(task);
@@ -59521,8 +60173,8 @@ window.mailaiDrafts=(()=>{
       const toggle = document.createElement("button");
       toggle.className = "productivity-nav-toggle";
       toggle.type = "button";
-      toggle.innerHTML = title.innerHTML + '<span aria-hidden="true">⌃</span>';
-      toggle.setAttribute("aria-expanded", "true");
+      toggle.innerHTML = title.innerHTML + desktopIcon('down');
+      toggle.setAttribute('aria-controls', nav);
       title.replaceChildren(toggle);
       toggle
         .querySelectorAll(".facet-scope-label")
@@ -59530,14 +60182,12 @@ window.mailaiDrafts=(()=>{
       const initiallyOpen = prefs[nav] !== false;
       document.getElementById(nav).hidden = !initiallyOpen;
       toggle.setAttribute("aria-expanded", String(initiallyOpen));
-      toggle.lastElementChild.textContent = initiallyOpen ? "⌃" : "⌄";
       toggle.onclick = () => {
         const content = document.getElementById(nav);
         const expanded = toggle.getAttribute("aria-expanded") === "true";
         if (!savePreference(nav, !expanded)) return;
         content.hidden = expanded;
         toggle.setAttribute("aria-expanded", String(!expanded));
-        toggle.lastElementChild.textContent = expanded ? "⌄" : "⌃";
       };
     }
     // Reuse the existing filter controls; place them beside their list trigger.
@@ -59607,7 +60257,7 @@ window.mailaiDrafts=(()=>{
     const rev = open(mailaiText('高级搜索'), `
       <div class="advanced-search-intro">
         <span data-i18n="search.intro">按姓名、邮箱、主题或正文查找邮件，填写的条件需要同时满足。</span>
-        <button type="button" data-search-jump aria-controls="productivity-search-results" hidden></button>
+        <button type="button" data-search-jump aria-controls="productivity-search-results" hidden><span></span>${desktopIcon('arrowDown')}</button>
       </div>
       <form id="productivity-search-form">
         <div class="advanced-search-unmapped" hidden>
@@ -59791,7 +60441,7 @@ window.mailaiDrafts=(()=>{
         const shown = offset;
         mailaiBindUI(count,'textContent',()=>mailaiTemplate`已显示 ${shown} 封邮件`);
         jump.hidden = false;
-        mailaiBindUI(jump,'textContent',()=>mailaiText('搜索结果')+' · '+shown+' ↓');
+        mailaiBindUI(jump.querySelector('span'),'textContent',()=>mailaiText('搜索结果')+' · '+shown);
         if (!offset) showEmpty();
         if (result.has_more) {const more=document.createElement('button');more.type='button';more.dataset.moreSearch='';mailaiBindUI(more,'textContent',()=>mailaiText('继续显示'));more.onclick=()=>run(true);host.append(more);}
         window.mailaiMotion.reveal(host);
@@ -59853,7 +60503,8 @@ window.mailaiDrafts=(()=>{
   function addSearchReturn(account, id, criteria, all, snapshot) {
     const back = document.createElement('button');
     back.type='button'; back.className='advanced-search-return';
-    mailaiBindUI(back,'textContent',()=>mailaiText('返回高级搜索结果'));
+    back.innerHTML=desktopIcon('back')+'<span></span>';
+    mailaiBindUI(back.querySelector('span'),'textContent',()=>mailaiText('返回高级搜索结果'));
     back.onclick=()=>{
       if (owner() === account && selectedEmailId === id) openSearch(criteria,all,{trigger:back,restore:snapshot});
     };
@@ -60219,22 +60870,12 @@ window.mailaiDrafts=(()=>{
   }
   const attachmentRef = file => `${file.email_id}:${Number(file.index ?? file.attachment_index)}`;
   const searchableAttachment = file => /\.(pdf|docx|xlsx|xls|pptx|txt|csv|md)$/i.test(file.name || '') && Number(file.size || 0) <= 10 * 1024 * 1024;
-  const attachmentUiIcon = kind => {
-    const paths = {
-      search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
-      preview:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
-      mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
-      files:'<path d="M9 3h8l4 4v12H9zM17 3v5h4M5 7H3v14h13v-2"/>',
-      arrow:'<path d="m9 5 7 7-7 7"/>',
-    };
-    return `<svg class="attachment-ui-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[kind] || paths.search}</svg>`;
-  };
   function attachmentFileHeading(file, badge='') {
     const ext=(file.name || '').split('.').pop().slice(0,5).toUpperCase();
-    return `<div class="attachment-hit-heading"><span class="attachment-content-file-icon" aria-hidden="true">${attachmentUiIcon('files')}<small>${esc(ext)}</small></span><div class="attachment-hit-title"><strong>${esc(file.name)}</strong><span>${esc(file.subject || mailaiText('无主题'))}</span></div>${badge}</div>`;
+    return `<div class="attachment-hit-heading"><span class="attachment-content-file-icon" aria-hidden="true">${desktopIcon('file')}<small>${esc(ext)}</small></span><div class="attachment-hit-title"><strong>${esc(file.name)}</strong><span>${esc(file.subject || mailaiText('无主题'))}</span></div>${badge}</div>`;
   }
   function attachmentLinks(file, accountId) {
-    return `<div class="productivity-actions attachment-file-links"><a class="attachment-preview-link" data-preview-attachment href="${esc(mailboxResourceUrl(`/api/emails/${Number(file.email_id)}/attachments/${Number(file.index ?? file.attachment_index)}`,accountId))}" download="${esc(file.name)}">${attachmentUiIcon('preview')}<span><span data-i18n="ui.d1cd84df295b">预览原文件</span></span></a><button type="button" data-file-source-email="${Number(file.email_id)}">${attachmentUiIcon('mail')}<span><span data-i18n="ui.afa0010e45c4">查看来源邮件</span></span></button></div>`;
+    return `<div class="productivity-actions attachment-file-links"><a class="attachment-preview-link" data-preview-attachment href="${esc(mailboxResourceUrl(`/api/emails/${Number(file.email_id)}/attachments/${Number(file.index ?? file.attachment_index)}`,accountId))}" download="${esc(file.name)}">${desktopIcon('eye')}<span><span data-i18n="ui.d1cd84df295b">预览原文件</span></span></a><button type="button" data-file-source-email="${Number(file.email_id)}">${desktopIcon('mail')}<span><span data-i18n="ui.afa0010e45c4">查看来源邮件</span></span></button></div>`;
   }
   function bindAttachmentSources(host, accountId) {
     host.addEventListener('click', async event => {
@@ -60249,17 +60890,17 @@ window.mailaiDrafts=(()=>{
     });
   }
   function attachmentActions(accountId, file) {
-    open(mailaiText('附件操作'), `<div class="attachment-selected-file">${attachmentFileHeading(file)}<p class="attachment-hit-meta">${esc(fmtDate(file.date))}${file.from_addr?' · '+esc(file.from_addr):''}</p>${attachmentLinks(file,accountId)}</div><div class="attachment-action-list"><button type="button" data-file-find><span class="attachment-action-symbol">${attachmentUiIcon('search')}</span><span><strong><span data-i18n="ui.08a51a188bc7">搜索文件内容</span></strong><small><span data-i18n="ui.941e61049cd3">输入关键词，定位这份附件里的文字</span></small></span>${attachmentUiIcon('arrow')}</button><button type="button" data-file-check><span class="attachment-action-symbol">${attachmentUiIcon('files')}</span><span><strong><span data-i18n="ui.ecdca7b5264f">核对同名附件</span></strong><small><span data-i18n="ui.6441ef459cbe">查看来源，按需比较两份文件的文字</span></small></span>${attachmentUiIcon('arrow')}</button></div>`,accountId);
+    open(mailaiText('附件操作'), `<div class="attachment-selected-file">${attachmentFileHeading(file)}<p class="attachment-hit-meta">${esc(fmtDate(file.date))}${file.from_addr?' · '+esc(file.from_addr):''}</p>${attachmentLinks(file,accountId)}</div><div class="attachment-action-list"><button type="button" data-file-find><span class="attachment-action-symbol">${desktopIcon('search')}</span><span><strong><span data-i18n="ui.08a51a188bc7">搜索文件内容</span></strong><small><span data-i18n="ui.941e61049cd3">输入关键词，定位这份附件里的文字</span></small></span>${desktopIcon('next')}</button><button type="button" data-file-check><span class="attachment-action-symbol">${desktopIcon('file')}</span><span><strong><span data-i18n="ui.ecdca7b5264f">核对同名附件</span></strong><small><span data-i18n="ui.6441ef459cbe">查看来源，按需比较两份文件的文字</span></small></span>${desktopIcon('next')}</button></div>`,accountId);
     dialog.dataset.panel='attachment-actions';
     bindAttachmentSources(dialog.querySelector('.productivity-body'),accountId);
     dialog.querySelector('[data-file-find]').onclick=()=>attachments(accountId,file);
     dialog.querySelector('[data-file-check]').onclick=()=>compareAttachmentCandidates(accountId,file);
   }
   async function attachments(accountId = owner(), seed = null) {
-    const rev = open(mailaiText('搜索附件内容'), `<div class="attachment-search-intro"><h3><span data-i18n="ui.c4a8db295bff">凭内容，找到那份附件</span></h3><p><span data-i18n="ui.8396ce912159">输入关键词，直接查看文件里的匹配片段。</span></p><span class="attachment-local-badge"><i aria-hidden="true"></i><span data-i18n="ui.223744415c96">本机搜索 · 不上传 AI</span></span></div><form data-file-search><div class="productivity-search-line attachment-query-bar"><span class="attachment-query-input">${attachmentUiIcon('search')}<input data-file-query maxlength="200" aria-label="文件内容关键词" placeholder="搜索合同编号、项目名称或一段文字" required data-i18n-placeholder="ui.fafe4c89f048" data-i18n-aria="ui.261b9d1ff7ce"></span><button type="submit" class="primary-action" disabled><span data-i18n="ui.cfda3c271079">搜索附件</span></button></div><div class="attachment-search-controls"><label><span data-i18n="ui.4e65d015121f">搜索范围</span><select data-file-scope><option value="all" data-i18n="ui.4f99ac956545">当前邮箱的附件</option><option value="one" data-i18n="ui.0254598078f5">指定一份附件</option></select></label><label data-file-picker hidden><span data-i18n="ui.8d29fb0c5772">选择附件</span><select data-file-choice aria-label="选择邮件附件" data-i18n-aria="ui.27bc8c96e6c0"><option data-i18n="ui.5a2c0bbe70ca" value="正在读取附件…">正在读取附件…</option></select></label></div></form><p class="productivity-hint attachment-scope-hint" data-file-source></p><div class="attachment-search-progress" data-file-progress hidden><div><strong data-file-status role="status" aria-live="polite"></strong><button type="button" data-file-stop><span data-i18n="ui.502494276bd9">停止搜索</span></button></div><progress data-file-meter aria-label="附件搜索进度" max="1" value="0" data-i18n-aria="ui.2c97d687e642"></progress><p class="productivity-hint" data-file-current></p></div><div class="attachment-result-heading" data-file-result-heading hidden><h3><span data-i18n="ui.fbbaa5b431b6">匹配附件</span></h3><span data-file-hitcount></span></div><div data-file-results aria-live="polite"></div><div data-file-unread></div><details class="productivity-help attachment-search-help"><summary><span data-i18n="ui.cca888cce2e8">支持的文件与搜索范围</span></summary><p><span data-i18n="ui.2b6d3320e661">支持 PDF、Word（DOCX）、Excel（XLS/XLSX）、PowerPoint（PPTX）、TXT、CSV、MD，每份附件最大 10 MB。图片和扫描件暂不支持文字识别。较长文件只搜索已提取的部分，结果会标注读取范围。成功提取的文字会缓存在本机，加快后续搜索；附件内容变化后会重新读取。</span></p></details>`,accountId);
+    const rev = open(mailaiText('搜索附件内容'), `<div class="attachment-search-intro"><h3><span data-i18n="ui.c4a8db295bff">凭内容，找到那份附件</span></h3><p><span data-i18n="ui.8396ce912159">输入关键词，直接查看文件里的匹配片段。</span></p><span class="attachment-local-badge"><i aria-hidden="true"></i><span data-i18n="ui.223744415c96">本机搜索 · 不上传 AI</span></span></div><form data-file-search><div class="productivity-search-line attachment-query-bar"><span class="attachment-query-input">${desktopIcon('search')}<input data-file-query maxlength="200" aria-label="文件内容关键词" placeholder="搜索合同编号、项目名称或一段文字" required data-i18n-placeholder="ui.fafe4c89f048" data-i18n-aria="ui.261b9d1ff7ce"></span><button type="submit" class="primary-action" disabled><span data-i18n="ui.cfda3c271079">搜索附件</span></button></div><div class="attachment-search-controls"><label><span data-i18n="ui.4e65d015121f">搜索范围</span><select data-file-scope><option value="all" data-i18n="ui.4f99ac956545">当前邮箱的附件</option><option value="one" data-i18n="ui.0254598078f5">指定一份附件</option></select></label><label data-file-picker hidden><span data-i18n="ui.8d29fb0c5772">选择附件</span><select data-file-choice aria-label="选择邮件附件" data-i18n-aria="ui.27bc8c96e6c0"><option data-i18n="ui.5a2c0bbe70ca" value="正在读取附件…">正在读取附件…</option></select></label></div></form><p class="productivity-hint attachment-scope-hint" data-file-source></p><div class="attachment-search-progress" data-file-progress hidden><div><strong><span data-file-indicator></span><span data-file-status role="status" aria-live="polite"></span></strong><button type="button" data-file-stop><span data-i18n="ui.502494276bd9">停止搜索</span></button></div><progress data-file-meter aria-label="附件搜索进度" max="1" value="0" data-i18n-aria="ui.2c97d687e642"></progress><p class="productivity-hint" data-file-current></p></div><div class="attachment-result-heading" data-file-result-heading hidden><h3><span data-i18n="ui.fbbaa5b431b6">匹配附件</span></h3><span data-file-hitcount></span></div><div data-file-results aria-live="polite"></div><div data-file-unread></div><details class="productivity-help attachment-search-help"><summary><span data-i18n="ui.cca888cce2e8">支持的文件与搜索范围</span></summary><p><span data-i18n="ui.2b6d3320e661">支持 PDF、Word（DOCX）、Excel（XLS/XLSX）、PowerPoint（PPTX）、TXT、CSV、MD，每份附件最大 10 MB。图片和扫描件暂不支持文字识别。较长文件只搜索已提取的部分，结果会标注读取范围。成功提取的文字会缓存在本机，加快后续搜索；附件内容变化后会重新读取。</span></p></details>`,accountId);
     dialog.dataset.panel='attachments';
     const currentDialog=dialog, choice=dialog.querySelector('[data-file-choice]'), scope=dialog.querySelector('[data-file-scope]'), queryInput=dialog.querySelector('[data-file-query]'), submit=dialog.querySelector('[type=submit]'), results=dialog.querySelector('[data-file-results]'), unread=dialog.querySelector('[data-file-unread]');
-    const searchEmpty=()=>`<div class="attachment-search-empty"><span>${attachmentUiIcon('search')}</span><strong><span data-i18n="ui.8a18aa905cba">不记得文件名？试试文件里的文字</span></strong><p><span data-i18n="ui.a600c40446ad">例如合同编号、项目名称、客户名称。搜索结果可直接预览，并定位到来源邮件。</span></p><div class="attachment-example-queries"><button type="button" data-file-example="合同编号"><span data-i18n="ui.38f08532f33d">合同编号</span></button><button type="button" data-file-example="交货日期"><span data-i18n="ui.baa39a8e6fc5">交货日期</span></button><button type="button" data-file-example="报销金额"><span data-i18n="ui.7770e45daf1a">报销金额</span></button></div></div>`;
+    const searchEmpty=()=>`<div class="attachment-search-empty"><span>${desktopIcon('search')}</span><strong><span data-i18n="ui.8a18aa905cba">不记得文件名？试试文件里的文字</span></strong><p><span data-i18n="ui.a600c40446ad">例如合同编号、项目名称、客户名称。搜索结果可直接预览，并定位到来源邮件。</span></p><div class="attachment-example-queries"><button type="button" data-file-example="合同编号"><span data-i18n="ui.38f08532f33d">合同编号</span></button><button type="button" data-file-example="交货日期"><span data-i18n="ui.baa39a8e6fc5">交货日期</span></button><button type="button" data-file-example="报销金额"><span data-i18n="ui.7770e45daf1a">报销金额</span></button></div></div>`;
     results.innerHTML=searchEmpty();
     results.addEventListener('click',event=>{
       const node=event.target.closest('[data-file-example]');
@@ -60292,7 +60933,12 @@ window.mailaiDrafts=(()=>{
     const paintProgress=(finished=false)=>{
       const node=dialog.querySelector('[data-file-status]'), meter=dialog.querySelector('[data-file-meter]');
       meter.max=Math.max(1,run.queue.length); meter.value=run.next;
-      dialog.querySelector('[data-file-progress]').dataset.state=finished?(run.stop?'paused':'completed'):'running';
+      const progress=dialog.querySelector('[data-file-progress]');
+      const phase=finished?(run.stop?'paused':'completed'):'running';
+      if(progress.dataset.state!==phase){
+        progress.dataset.state=phase;
+        progress.querySelector('[data-file-indicator]').innerHTML=desktopIcon(phase==='completed'?'complete':phase);
+      }
       dialog.querySelector('[data-file-result-heading]').hidden=!run.matches;
       mailaiBindUI(dialog.querySelector('[data-file-hitcount]'), "textContent", () => (mailaiTemplate`${run.matches} 份文件`));
       mailaiBindUI(node, "textContent", () => (mailaiTemplate`${finished ? (run.stop ? mailaiText('已停止') : mailaiText('搜索结束')) : mailaiText('正在搜索')} · 已检查 ${run.next}/${run.queue.length}${run.more?' +':''} 个附件 · 命中 ${run.matches} 份`));
@@ -61519,7 +62165,7 @@ window.mailaiDrafts=(()=>{
         const markup = addresses
           .map(
             (address, i) =>
-              `<button type="button" data-recipient-index="${i}" class="${getDomain(address) !== getDomain(_systemConfig?.accounts?.find((a) => a.id === composeAccountId)?.user || "") ? "external" : ""}" title="移除 ${esc(address)}" data-i18n-title="ui.761b55d45ed0">${esc(address)} ×</button>`,
+              `<button type="button" data-recipient-index="${i}" class="${getDomain(address) !== getDomain(_systemConfig?.accounts?.find((a) => a.id === composeAccountId)?.user || "") ? "external" : ""}" title="移除 ${esc(address)}" data-i18n-title="ui.761b55d45ed0" aria-label="移除 ${esc(address)}" data-i18n-aria="ui.761b55d45ed0">${esc(address)}${desktopIcon('close')}</button>`,
           )
           .join("");
         // change and blur often fire back-to-back. Keep a focused chip alive
@@ -61946,8 +62592,19 @@ window.mailaiDrafts=(()=>{
     const normalize=value=>String(value).normalize('NFKC').toLocaleLowerCase();
     const showMail=showMailWorkspace;
     let choices=[],active=-1;
-    const searchIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.3 4.3"/></svg>';
-    const commandPaths={'todo-quick-add':'M12 5v14M5 12h14','triage-center':'M4 5h16l-6 7v6l-4 2v-8L4 5Z','calendar-timeline':'M4 5h16v14H4zM8 3v4M16 3v4M4 10h16M8 14h2m4 0h2','periodic-briefing':'M4 5h16v14H4zM8 3v4M16 3v4M4 10h16M8 14h4',advanced:'M4 7h16M4 17h16M8 4v6M16 14v6',templates:'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6',scheduled:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2','contact-import':'M4 8h15l-4-4M20 16H5l4 4',shortcuts:'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm4 4h.01M12 10h.01M16 10h.01M7 14h10',followups:'M22 2 11 13M22 2l-7 20-4-9-9-4Z','filter-reply':'M4 6h16M7 12h10M10 18h4','filter-focus':'m12 3 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z','filter-all':'M4 7h16M4 12h16M4 17h16','mail-reply':'m10 6-6 6 6 6M4 12h9c4 0 6.5 2 7 6','mail-reply-all':'m10 6-6 6 6 6m5-12-6 6 6 6','mail-forward':'m14 6 6 6-6 6m6-6h-9c-4 0-6.5 2-7 6','mail-done':'M4 12l5 5L20 6','mail-done-next':'M4 12l5 5L20 6M15 17l4 0','mail-workflow-reply':'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z','mail-workflow-dialog':'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2','mail-todo':'M3.5 7.5 5.5 9.5 9 6M12.5 8h8M3.5 16.5 5.5 18.5 9 15M12.5 17h8','mail-read':'M3.5 6.5h17v11h-17zM4 7l8 6 8-6','mail-favorite':'m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z','mail-star':'m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z','mail-ai-summary':'M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z','mail-ai-reply':'M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9Z','mail-ai-followup':'M22 2 11 13M22 2l-7 20-4-9-9-4Z','mail-undo-workflow':'M9 14 4 9l5-5M4 9h10a6 6 0 1 1 0 12h-1','mail-trash':'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15'};
+    const commandIcons={
+      'ask-xiaoyou-query':'spark',
+      'xiaoyou-chat':'chat','xiaoyou-briefing':'chart','xiaoyou-tasks':'task','xiaoyou-new-task':'plus',
+      'xiaoyou-skills':'spark','xiaoyou-outcomes':'briefcase','todo-quick-add':'plus',followups:'send',
+      'triage-center':'rules','calendar-timeline':'calendar',advanced:'sliders',templates:'file',
+      scheduled:'pending','contact-import':'contacts',shortcuts:'keyboard',
+      'filter-reply':'reply','filter-focus':'star','filter-all':'list',
+      'mail-reply':'reply','mail-reply-all':'replyAll','mail-forward':'forwardMail',
+      'mail-done':'check','mail-done-next':'complete','mail-workflow-reply':'chat',
+      'mail-workflow-dialog':'pending','mail-todo':'task','mail-read':'mail',
+      'mail-favorite':'bookmark','mail-star':'star','mail-ai-summary':'spark',
+      'mail-ai-reply':'compose','mail-ai-followup':'send','mail-undo-workflow':'undo','mail-trash':'trash'
+    };
     function highlight(value,words){
       const chars=[...String(value)],offsets=[],marked=new Set();let normalized='';
       chars.forEach((char,index)=>{const text=normalize(char);normalized+=text;for(let n=0;n<text.length;n++)offsets.push(index);});
@@ -62106,10 +62763,12 @@ window.mailaiDrafts=(()=>{
       const groupTitle=name=>name==='accounts'?mailaiText('切换邮箱'):name==='search'?mailaiText('搜索邮件'):name==='current-mail'?mailaiText('当前邮件操作'):mailaiText('常用操作');
       host.innerHTML=choices.map((command,index)=>{
         const heading=command.group!==group?`<div class="command-group" role="presentation">${esc(groupTitle(command.group))}</div>`:'';group=command.group;
-        const icon=command.buttonId?document.getElementById(command.buttonId)?.querySelector('svg')?.outerHTML:commandPaths[command.id]?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${commandPaths[command.id]}"/></svg>`:searchIcon;
+        const icon=command.buttonId
+          ? document.getElementById(command.buttonId)?.querySelector('svg')?.outerHTML
+          : desktopIcon(commandIcons[command.id] || 'search');
         const badge=command.shortcut?`<kbd class="command-key">${esc(command.shortcut)}</kbd>`:'';
         const recentTag=command.id===recentId?`<span class="command-recent-tag">${esc(mailaiText('最近使用'))}</span>`:'';
-        return `${heading}<div class="command-option" id="command-option-${index}" role="option" aria-selected="false" aria-disabled="${Boolean(command.disabled)}" data-command-index="${index}" data-command-id="${esc(command.id)}"><span class="command-icon" aria-hidden="true">${command.group==='accounts'?esc(command.label.slice(0,1).toUpperCase()):icon||searchIcon}</span><span class="command-copy"><strong>${highlight(command.label,words)}</strong>${command.detail?`<small>${highlight(command.detail,words)}</small>`:''}</span>${recentTag}${badge}<span class="command-open" aria-hidden="true">↵</span></div>`;
+        return `${heading}<div class="command-option" id="command-option-${index}" role="option" aria-selected="false" aria-disabled="${Boolean(command.disabled)}" data-command-index="${index}" data-command-id="${esc(command.id)}"><span class="command-icon" aria-hidden="true">${command.group==='accounts'?esc(command.label.slice(0,1).toUpperCase()):icon||desktopIcon('search')}</span><span class="command-copy"><strong>${highlight(command.label,words)}</strong>${command.detail?`<small>${highlight(command.detail,words)}</small>`:''}</span>${recentTag}${badge}<span class="command-open" aria-hidden="true">↵</span></div>`;
       }).join('');
       glidePlate = null;
       glideReady = false;
@@ -62418,7 +63077,7 @@ window.mailaiDrafts=(()=>{
     gmailPassword: {name:'Gmail', hidden:true, host:'imap.gmail.com', smtp:'smtp.gmail.com', url:'https://myaccount.google.com/apppasswords', guide:()=>t('1. 在 Google 账号中开启两步验证。\n2. 打开应用专用密码页面，将应用名称填写为 MailAI，生成 16 位专用密码。\n3. 回到这里粘贴专用密码，点击“验证并连接”。请使用与上方相同的 Google 账号，不要填写 Google 登录密码。\n如果没有应用专用密码选项，工作或学校账号、仅使用安全密钥的账号及高级保护账号可能不支持，请使用官方授权或联系管理员。', '1. Enable 2-Step Verification in your Google Account.\n2. Open App passwords, name the app MailAI, and generate a 16-character password.\n3. Paste it here and click Verify and connect. Use the same Google Account as above, not your Google sign-in password.\nWork or school accounts, security-key-only accounts, and Advanced Protection may not support app passwords. Use official authorization or contact your administrator.')},
     microsoft: {name:'Microsoft / Outlook', mark:'M', note:()=>t('Outlook · Microsoft 365 国际版', 'Outlook · Microsoft 365 global'), oauth:true},
     netease: {name:()=>t('网易邮箱', 'NetEase Mail'), get mark() { return mailaiText('易'); }, note:()=>t('163 · 126 · Yeah 授权码', '163 · 126 · Yeah authorization code'), url:'https://mail.163.com/', domains:['163.com','126.com','yeah.net'], guide:()=>t('打开对应的网易邮箱网页版，在设置中开启 IMAP / SMTP 服务，按页面提示生成客户端授权密码。', 'Open your NetEase mailbox settings, enable IMAP / SMTP and generate a client authorization password.')},
-    other: {name:()=>t('其他邮箱', 'Other mailbox'), mark:'@', note:()=>t('iCloud · 企业邮箱 · 自定义 IMAP', 'iCloud · Enterprise · Custom IMAP'), guide:()=>t('使用邮箱服务商提供的客户端授权码或应用专用密码。企业邮箱可向管理员获取 IMAP / SMTP 服务器信息，在高级设置中填写。', 'Use the client code or app password provided by your mail service. Ask your administrator for IMAP / SMTP settings if needed.')},
+    other: {name:()=>t('其他邮箱', 'Other mailbox'), note:()=>t('iCloud · 企业邮箱 · 自定义 IMAP', 'iCloud · Enterprise · Custom IMAP'), guide:()=>t('使用邮箱服务商提供的客户端授权码或应用专用密码。企业邮箱可向管理员获取 IMAP / SMTP 服务器信息，在高级设置中填写。', 'Use the client code or app password provided by your mail service. Ask your administrator for IMAP / SMTP settings if needed.')},
   };
   const text = value => typeof value === 'function' ? value() : value;
   const selection = {mail:'', onboarding:''};
@@ -62429,7 +63088,13 @@ window.mailaiDrafts=(()=>{
   dialog.setAttribute('aria-labelledby', 'mail-login-title');
   document.body.append(dialog);
   const request = (path, data) => api('/api/oauth/' + path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
-  function externalLink(link) {
+  function externalLabel(link, label) {
+    link.setAttribute('aria-label', label);
+    link.textContent = label.replace(/ ↗$/, '');
+    link.insertAdjacentHTML('beforeend', desktopIcon('external'));
+  }
+  function externalLink(link, label) {
+    externalLabel(link, label);
     link.target = '_blank'; link.rel = 'noopener noreferrer';
     link.onclick = async event => {
       if (!window.pywebview?.api?.open_external_url) return;
@@ -62454,7 +63119,7 @@ window.mailaiDrafts=(()=>{
   function header(title, subtitle, back = false) {
     dialog.dataset.step = back ? 'connect' : 'provider';
     dialog.dataset.busy = 'false';
-    dialog.innerHTML = `<header class="mail-login-head"><div><small>MailAI · ${back ? t('连接邮箱', 'Connect mailbox') : t('选择邮箱', 'Choose mailbox')}</small><h2 id="mail-login-title">${title}</h2><p>${subtitle}</p></div><button type="button" class="mail-login-close" aria-label="${t('关闭', 'Close')}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="mail-login-body"></div><footer class="mail-login-foot"><span>${t('邮箱数据保存在本机，账号之间独立存储。', 'Mailbox data is stored locally, separately for each account.')}</span>${back && !context.account ? `<button type="button" data-login-back>${t('更换服务商', 'Change provider')}</button>` : ''}</footer>`;
+    dialog.innerHTML = `<header class="mail-login-head"><div><small>MailAI · ${back ? t('连接邮箱', 'Connect mailbox') : t('选择邮箱', 'Choose mailbox')}</small><h2 id="mail-login-title">${title}</h2><p>${subtitle}</p></div><button type="button" class="mail-login-close" aria-label="${t('关闭', 'Close')}" data-dialog-close>${desktopIcon('close')}</button></header><div class="mail-login-body"></div><footer class="mail-login-foot"><span>${t('邮箱数据保存在本机，账号之间独立存储。', 'Mailbox data is stored locally, separately for each account.')}</span>${back && !context.account ? `<button type="button" data-login-back>${t('更换服务商', 'Change provider')}</button>` : ''}</footer>`;
     dialog.querySelector('.mail-login-close').onclick = () => mailaiDismissDialog(dialog);
     dialog.querySelector('[data-login-back]')?.addEventListener('click', () => { context.user = el('mail-login-email')?.value.trim() || context.user; picker(); });
   }
@@ -62496,7 +63161,9 @@ window.mailaiDrafts=(()=>{
     for (const [key, provider] of Object.entries(providers)) {
       if (provider.hidden) continue;
       const button = document.createElement('button'); button.type = 'button'; button.dataset.loginProvider = key;
-      const mark = document.createElement('span'); mark.className = 'mail-login-mark'; mark.textContent = provider.mark; mark.setAttribute('aria-hidden','true');
+      const mark = document.createElement('span'); mark.className = 'mail-login-mark'; mark.setAttribute('aria-hidden','true');
+      if (key === 'other') mark.innerHTML = desktopIcon('mail');
+      else mark.textContent = provider.mark;
       const copy = document.createElement('span'), name = document.createElement('b'), note = document.createElement('small');
       name.textContent = text(provider.name); note.textContent = provider.note(); copy.append(name, note);
       button.append(mark, copy); button.onclick = () => { context.user = address.value.trim(); provider.oauth ? oauth(key) : credentials(key); };
@@ -62552,6 +63219,7 @@ window.mailaiDrafts=(()=>{
     form.querySelector('.mail-login-credential-guide')?.remove();
     const guide = document.createElement('div'); guide.className = 'mail-login-credential-guide';
     const row = document.createElement('div'); row.className = 'mail-login-credential-heading';
+    if (prefix === 'mail') row.innerHTML = desktopIcon('mail');
     const name = document.createElement('b'); name.textContent = text(provider.name); row.append(name);
     if (!account) {
       const change = document.createElement('button'); change.type = 'button'; change.textContent = t('更换', 'Change');
@@ -62562,11 +63230,11 @@ window.mailaiDrafts=(()=>{
     if (key === 'gmailPassword') {
       details.open = true;
       const verification = document.createElement('a'); verification.href = 'https://myaccount.google.com/signinoptions/two-step-verification';
-      verification.textContent = t('开启两步验证 ↗', 'Enable 2-Step Verification ↗'); externalLink(verification); details.append(verification);
+      externalLink(verification, t('开启两步验证 ↗', 'Enable 2-Step Verification ↗')); details.append(verification);
     }
     if (provider.url) {
-      const link = document.createElement('a'); link.href = provider.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      link.textContent = credentialLinkText(key); externalLink(link);
+      const link = document.createElement('a'); link.href = provider.url;
+      externalLink(link, credentialLinkText(key));
       const links = document.createElement('div'); links.className = 'mail-login-guide-actions'; links.append(details, link);
       guide.append(row, links);
     }
@@ -62608,7 +63276,7 @@ window.mailaiDrafts=(()=>{
     const shown = input.type === 'text'; toggle.setAttribute('aria-pressed', String(shown));
     toggle.setAttribute('aria-label', shown ? t('隐藏客户端密码', 'Hide client password') : t('显示客户端密码', 'Show client password'));
     toggle.title = toggle.getAttribute('aria-label');
-    toggle.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z"/><circle cx="10" cy="10" r="2"/>${shown ? '<path d="m3 3 14 14"/>' : ''}</svg>`;
+    toggle.innerHTML = desktopIcon(shown ? 'eyeOff' : 'eye');
   }
   function validateAddress(prefix) {
     const input = el(`${prefix}-user`), domains = providers[selection[prefix]]?.domains;
@@ -62663,7 +63331,8 @@ window.mailaiDrafts=(()=>{
     if (key === 'google') {
       const help = document.createElement('p');
       help.textContent = t('在 Google Cloud 创建项目，设置 Google Auth Platform 的品牌信息、受众和邮箱访问权限（https://mail.google.com/），然后创建“桌面应用”类型的 OAuth 客户端。测试模式需添加要连接的邮箱为测试用户。将 Client ID 和客户端密钥填入下方，保存后再点击“前往官方授权”。', 'Create a Google Cloud project, configure branding, audience and mail access (https://mail.google.com/) in Google Auth Platform, then create a Desktop app OAuth client. In testing mode, add the mailbox as a test user. Enter its Client ID and secret below, save, then authorize.');
-      const consoleLink = document.createElement('a'); consoleLink.href = 'https://console.cloud.google.com/auth/clients'; consoleLink.textContent = t('打开 Google Cloud 配置 ↗', 'Open Google Cloud setup ↗'); externalLink(consoleLink);
+      const consoleLink = document.createElement('a'); consoleLink.href = 'https://console.cloud.google.com/auth/clients';
+      externalLink(consoleLink, t('打开 Google Cloud 配置 ↗', 'Open Google Cloud setup ↗'));
       el('mail-login-admin-form').before(help, consoleLink);
     }
     const cancel = document.createElement('button'); cancel.id = 'mail-login-cancel-auth'; cancel.type = 'button'; cancel.hidden = true;
@@ -62682,6 +63351,7 @@ window.mailaiDrafts=(()=>{
     function available() {
       const ready = !!run.clients?.[key]?.client_id;
       capability.textContent = ready ? t('官方授权已配置', 'Official authorization configured') : t('尚未配置官方登录，暂时无法跳转授权页面。', 'Official sign-in is not configured; the authorization page is unavailable.');
+      if (ready) capability.insertAdjacentHTML('afterbegin', desktopIcon('check'));
       capability.dataset.ready = String(ready); action.disabled = !ready || run.busy;
       action.hidden = !ready; setup.hidden = ready;
       dialog.querySelector('.mail-login-head p').textContent = ready ? t('在系统浏览器中授权，返回后自动验证并连接邮箱。', 'Authorize in your browser; MailAI then verifies and connects the mailbox.') : t('选择下方连接方式，或由应用维护者配置官方登录。', 'Choose a connection method below, or ask the app maintainer to set up official sign-in.');
@@ -62818,8 +63488,8 @@ window.mailaiDrafts=(()=>{
       const change = guide.querySelector('button'); if (change) change.textContent = t('更换', 'Change');
       guide.querySelector('summary').textContent = credentialGuideTitle(selection[prefix]);
       guide.querySelector('p').textContent = provider.guide();
-      const link = guide.querySelector('.mail-login-guide-actions>a'); if (link) link.textContent = credentialLinkText(selection[prefix]);
-      const verification = guide.querySelector('details a'); if (verification) verification.textContent = t('开启两步验证 ↗', 'Enable 2-Step Verification ↗');
+      const link = guide.querySelector('.mail-login-guide-actions>a'); if (link) externalLabel(link, credentialLinkText(selection[prefix]));
+      const verification = guide.querySelector('details a'); if (verification) externalLabel(verification, t('开启两步验证 ↗', 'Enable 2-Step Verification ↗'));
       el(`${prefix}-password`).closest('label').querySelector('span').textContent = passwordLabel(selection[prefix]);
       el(`${prefix}-password`).placeholder = passwordPlaceholder(selection[prefix]);
       updatePasswordToggle(prefix); validateAddress(prefix);
@@ -63368,6 +64038,11 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
 /* Show actual check transitions as they arrive, without inventing percentages. */
 (() => {
   const terminal = new Set(['pass','warning','fail']);
+  // Running rows and the overall indicator already have a CSS spinner.
+  function diagnosticIcon(status) {
+    if (status === 'running') return '';
+    return desktopIcon(({pass:'check', warning:'warning', interrupted:'paused', queued:'pending'})[status] || 'failed');
+  }
   const translate = (zh, en) => currentI18nLanguage() === 'en' ? en : zh;
   const names = [['db','本地数据库','Local database'],['isolation','账号隔离','Account isolation'],['disk','本机可用空间','Free disk space'],['backup','自动备份','Automatic backup'],['vault','系统凭据库','System credential vault'],['imap','邮箱收信','Mailbox receiving'],['smtp','SMTP 发信','SMTP sending'],['model','AI 模型','AI model'],['init','历史邮件初始化','Initial mail import']];
   let running = false, refreshLanguage = null;
@@ -63446,7 +64121,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       const cardStatus=document.getElementById('diagnostic-card-status');
       cardStatus.classList.remove('hidden'); cardStatus.dataset.state=phase;
       mailaiBindUI(cardStatus,'textContent',()=>phase==='running'?translate('检查中','Checking'):phase==='pass'?translate('全部通过','All passed'):phase==='interrupted'?translate('未完成','Incomplete'):translate('需要处理','Needs attention'));
-      overall.querySelector('.diagnostic-overall-icon').textContent=phase==='pass'?'✓':phase==='running'?'':'!';
+      overall.querySelector('.diagnostic-overall-icon').innerHTML=diagnosticIcon(phase);
       mailaiBindUI(title,'textContent',()=>interrupted?translate('检查未完成','Diagnostics incomplete'):!complete?translate('正在检查…','Checking…'):failed?translate(`${failed} 项检查失败`,`${failed} ${failed===1?'check':'checks'} failed`):warnings?translate(`${warnings} 项需要注意`,`${warnings} ${warnings===1?'check needs':'checks need'} attention`):(mailaiT('diag.pass') || '检查通过'));
       progress.max=rows.length; progress.value=done;
       progress.classList.toggle('hidden',complete || interrupted);
@@ -63467,7 +64142,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       if (!row) { row=document.createElement('div'); row.dataset.checkId=item.id; rowNodes.set(item.id,row); }
       const status=item.status || (item.ok?'pass':'fail');
       const labels={queued:translate('等待检查','Waiting'),running:translate('正在检查','Checking'),pass:translate('通过','Passed'),warning:translate('需要注意','Attention'),fail:translate('失败','Failed'),interrupted:translate('未完成','Not completed')};
-      const icon=status==='pass'?'✓':status==='running'?'':status==='queued'?'·':status==='warning'?'i':'!';
+      const icon=diagnosticIcon(status);
       const guidance=['warning','fail'].includes(status)?diagnosticAdvice(item):null;
       const helpOpen=row.querySelector('.diagnostic-help')?.open;
       row.className='diagnostic-item '+status;
@@ -63531,12 +64206,16 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   extra.className='directory-editor-details';
   extra.innerHTML="<summary><span data-i18n=\"ui.7523035d2123\">详细资料</span> <small><span data-i18n=\"ui.83fa0675d237\">部门、工号、电话等，仅在这里展开显示</span></small></summary><div class=\"directory-profile-fields\" data-profile-fields></div>";
   document.querySelector('.contact-editor-fields').append(extra);
+  const profileFields = extra.querySelector('[data-profile-fields]');
   window.mailaiDirectoryEdit = item => {
     extra.open=false;
-    extra.querySelector('[data-profile-fields]').innerHTML=(item?.directory_source ? `<p class="directory-editor-source"><span data-i18n="ui.ae6ab8b1429f">最近导入来源：${esc(item.directory_source)}</span></p>` : '')+inputFields(item?.profile)+customFields(item?.profile);
+    profileFields.innerHTML=(item?.directory_source ? `<p class="directory-editor-source"><span data-i18n="ui.ae6ab8b1429f">最近导入来源：${esc(item.directory_source)}</span></p>` : '')+inputFields(item?.profile)+customFields(item?.profile);
+    // Keep the short fields together in keyboard and visual order.
+    profileFields.querySelector('#directory-address').closest('label').before(
+      profileFields.querySelector('#directory-directory_tags').closest('label'));
     extra.dataset.revision=item?.directory_revision || '';
   };
-  window.mailaiDirectoryFields = () => readFields(extra);
+  window.mailaiDirectoryFields = () => readFields(profileFields);
   window.mailaiDirectoryEditRevision = () => extra.dataset.revision || null;
   window.mailaiDirectoryContactLabel = item => {
     const profile=item.profile || {};
@@ -63576,7 +64255,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     const rev=++revision;
     const owner=_systemConfig?.accounts?.find(row=>row.id===account)?.user || mailaiText('当前邮箱');
     modal.removeAttribute('aria-busy');
-    modal.innerHTML=`<header><div><h2 id="directory-dialog-title">${mailaiLabelHTML(title)}</h2><p>${esc(owner)}</p></div><button type="button" data-directory-close aria-label="关闭${esc(title)}" data-i18n-aria="ui.e79b0795daff" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="directory-dialog-body">${body}<p data-directory-message role="status" aria-live="polite"></p></div>`;
+    modal.innerHTML=`<header><div><h2 id="directory-dialog-title">${mailaiLabelHTML(title)}</h2><p>${esc(owner)}</p></div><button type="button" data-directory-close aria-label="关闭${esc(title)}" data-i18n-aria="ui.e79b0795daff" data-dialog-close>${desktopIcon('close')}</button></header><div class="directory-dialog-body">${body}<p data-directory-message role="status" aria-live="polite"></p></div>`;
     const footer=modal.querySelector('.directory-dialog-body>footer');if(footer)modal.append(footer);
     modal.querySelector('[data-directory-close]').onclick=()=>mailaiDismissDialog(modal);
     if (!modal.open) modal.showModal();
@@ -63672,7 +64351,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       render();
     }
     function finished(result) {
-      const rev=open(account,mailaiText('通讯录更新完成'), `<div class="directory-complete"><span aria-hidden="true">✓</span><h3><span data-i18n="ui.cafa270c9a9c">联系人资料已保存到当前邮箱</span></h3><p><span data-i18n="ui.51f75375b615">新增 ${result.new} 人 · 更新 ${result.update} 人 · 未变化 ${result.unchanged} 人</span></p><p><span data-i18n="ui.d99709577cee">未选择 ${result.skipped} 人 · 待核对 ${result.pending} 条 · 忽略无有效邮箱 ${result.ignored || 0} 条</span></p><small><span data-i18n="ui.8d98aaa6dcb8">导入没有发送邮件，也没有删除原有联系人。</span></small></div><footer>${result.pending?"<button type=\"button\" data-open-pending><span data-i18n=\"ui.f7a24217854a\">处理待补充资料</span></button>":''}<button type="button" data-import-finish class="primary-action"><span data-i18n="ui.70e9ccaa5a95">返回通讯录</span></button></footer>`);
+      const rev=open(account,mailaiText('通讯录更新完成'), `<div class="directory-complete">${desktopIcon('complete')}<h3><span data-i18n="ui.cafa270c9a9c">联系人资料已保存到当前邮箱</span></h3><p><span data-i18n="ui.51f75375b615">新增 ${result.new} 人 · 更新 ${result.update} 人 · 未变化 ${result.unchanged} 人</span></p><p><span data-i18n="ui.d99709577cee">未选择 ${result.skipped} 人 · 待核对 ${result.pending} 条 · 忽略无有效邮箱 ${result.ignored || 0} 条</span></p><small><span data-i18n="ui.8d98aaa6dcb8">导入没有发送邮件，也没有删除原有联系人。</span></small></div><footer>${result.pending?"<button type=\"button\" data-open-pending><span data-i18n=\"ui.f7a24217854a\">处理待补充资料</span></button>":''}<button type="button" data-import-finish class="primary-action"><span data-i18n="ui.70e9ccaa5a95">返回通讯录</span></button></footer>`);
       modal.querySelector('[data-import-finish]').onclick=()=>modal.close();modal.querySelector('[data-open-pending]')?.addEventListener('click',()=>openPending(account));
     }
     selectFile();
@@ -63744,18 +64423,8 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   const state = {account:'', tags:new Set(), mode:'any', company:'', selected:new Set(), bulk:false, facets:{tags:[],companies:[],total:0}, revision:0};
   const bar = document.createElement('div');
   bar.className = 'contact-filter-bar';
-  bar.innerHTML = `<details class="contact-filter-menu" data-tag-menu><summary><span data-i18n="ui.1d0fd5f9336d">标签</span> <span data-tag-count hidden></span><span aria-hidden="true">⌄</span></summary><section class="contact-filter-popover"><label class="contact-tag-search"><span data-i18n="ui.6158fd863c28">查找标签</span><input type="search" data-tag-search placeholder="输入标签名称" autocomplete="off" data-i18n-placeholder="ui.4919d0b20893"></label><div data-tag-options class="contact-tag-options"></div><label class="contact-tag-mode"><span data-i18n="ui.6e0634298099">多个标签</span><select data-tag-mode aria-label="多个标签的匹配方式" data-i18n-aria="ui.00cff074af26"><option value="any" data-i18n="ui.200fcebff6bd">包含任意标签</option><option value="all" data-i18n="ui.d811aabc3fd1">同时包含全部标签</option></select></label><footer><button type="button" data-tag-manage><span data-i18n="ui.e8b481c247b1">管理个人标签</span></button><button type="button" data-filter-done><span data-i18n="ui.c0b3fbff51cc">完成</span></button></footer></section></details><details class="contact-filter-menu" data-more-menu><summary><span data-i18n="ui.dbdccc3594d6">更多筛选</span><span aria-hidden="true">⌄</span></summary><section class="contact-filter-popover"><label data-company-field><span data-i18n="ui.e06ff957ed48">公司</span><select data-contact-company><option value="" data-i18n="ui.a6c7411df887">全部公司</option></select></label><div data-department-field></div><p class="contact-filter-hint"><span data-i18n="ui.1c066c0d4300">部门等资料用于筛选，个人标签可自由分类。</span></p><button type="button" data-filter-done><span data-i18n="ui.c0b3fbff51cc">完成</span></button></section></details><button type="button" data-bulk-toggle><span data-i18n="ui.3ffa953cc8f6">批量标记</span></button><span data-contact-results role="status" aria-live="polite"></span>`;
+  bar.innerHTML = `<details class="contact-filter-menu" data-tag-menu><summary>${desktopIcon('tag')}<span data-i18n="ui.1d0fd5f9336d">标签</span> <span data-tag-count hidden></span><span class="contact-filter-chevron" aria-hidden="true">${desktopIcon('down')}</span></summary><section class="contact-filter-popover"><label class="contact-tag-search"><span data-i18n="ui.6158fd863c28">查找标签</span><input type="search" data-tag-search placeholder="输入标签名称" autocomplete="off" data-i18n-placeholder="ui.4919d0b20893"></label><div data-tag-options class="contact-tag-options"></div><label class="contact-tag-mode"><span data-i18n="ui.6e0634298099">多个标签</span><select data-tag-mode aria-label="多个标签的匹配方式" data-i18n-aria="ui.00cff074af26"><option value="any" data-i18n="ui.200fcebff6bd">包含任意标签</option><option value="all" data-i18n="ui.d811aabc3fd1">同时包含全部标签</option></select></label><footer><button type="button" data-tag-manage><span data-i18n="ui.e8b481c247b1">管理个人标签</span></button><button type="button" data-filter-done><span data-i18n="ui.c0b3fbff51cc">完成</span></button></footer></section></details><details class="contact-filter-menu" data-more-menu><summary>${desktopIcon('filter')}<span data-i18n="ui.dbdccc3594d6">更多筛选</span><span class="contact-filter-chevron" aria-hidden="true">${desktopIcon('down')}</span></summary><section class="contact-filter-popover"><label data-company-field><span data-i18n="ui.e06ff957ed48">公司</span><select data-contact-company><option value="" data-i18n="ui.a6c7411df887">全部公司</option></select></label><div data-department-field></div><p class="contact-filter-hint"><span data-i18n="ui.1c066c0d4300">部门等资料用于筛选，个人标签可自由分类。</span></p><button type="button" data-filter-done><span data-i18n="ui.c0b3fbff51cc">完成</span></button></section></details><button type="button" data-bulk-toggle><span data-i18n="ui.3ffa953cc8f6">批量标记</span></button><span data-contact-results role="status" aria-live="polite"></span>`;
   legacy.after(bar);
-  const icon = paths => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-  for (const [selector, paths] of [
-    ['[data-tag-menu]', '<path d="M3 3h6l8 8-6 6-8-8V3Z"/><circle cx="6.5" cy="6.5" r=".8"/>'],
-    ['[data-more-menu]', '<path d="M3 5h14M3 10h14M3 15h14"/><path d="M7 3v4m6 1v4m-6 1v4"/>'],
-  ]) {
-    const summary = bar.querySelector(selector + '>summary');
-    summary.insertAdjacentHTML('afterbegin', icon(paths));
-    const chevron = summary.lastElementChild; chevron.className = 'contact-filter-chevron';
-    chevron.innerHTML = icon('<path d="m6 8 4 4 4-4"/>');
-  }
   const moreCount = document.createElement('span'); moreCount.dataset.moreCount = ''; moreCount.hidden = true;
   bar.querySelector('[data-more-menu] .contact-filter-chevron').before(moreCount);
   const moreDone = bar.querySelector('[data-more-menu] [data-filter-done]');
@@ -63773,20 +64442,21 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   chips.after(bulkBar);
   const dept = document.getElementById('directory-department-filter');
   bar.querySelector('[data-department-field]').append(dept.parentElement);
+  for (const field of bar.querySelectorAll('.contact-filter-popover select,[data-tag-search]')) {
+    field.insertAdjacentHTML('afterend',desktopIcon(field.matches('select') ? 'down' : 'search'));
+  }
   bar.append(document.getElementById('group-select-all'));
   // Keep legacy controls for compatibility; personal groups appear as tags.
   legacy.hidden = true;
   const groupLabel = document.getElementById('contact-group-name')?.parentElement;
   if (groupLabel) groupLabel.hidden = true;
   directory.hidden = true;
-  mailaiBindUI(document.getElementById('contact-center-search'), "placeholder", () => (mailaiText('搜索姓名、拼音、邮箱、公司或标签')));
-  document.getElementById('contact-center-search').removeAttribute('data-i18n-placeholder');
 
   const importEntry = center.querySelector('.productivity-panel-entry');
   const pending = document.getElementById('directory-pending-button');
   if (importEntry && pending) {
     importEntry.classList.add('contact-import-entry');
-    importEntry.innerHTML="<svg viewBox=\"0 0 20 20\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 3v9m-3-3 3 3 3-3M4 12v4h12v-4\"/></svg><span><span data-i18n=\"ui.30a8cd826353\">导入通讯录</span></span>";
+    importEntry.innerHTML=desktopIcon('download')+'<span><span data-i18n="ui.30a8cd826353">导入通讯录</span></span>';
     const update = () => {
       const count = pending.hidden ? '' : (pending.textContent.match(/\d+$/)?.[0] || '');
       if (count) importEntry.dataset.pendingCount=count; else delete importEntry.dataset.pendingCount;
@@ -63819,6 +64489,9 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     ++state.revision;
     state.account=contactAccountId();state.tags.clear();state.company='';state.mode='any';state.selected.clear();state.bulk=false;
     state.facets={tags:[],companies:[],total:0};dept.value='';
+    bar.querySelector('[data-tag-search]').value='';
+    mailaiBindUI(document.getElementById('contact-center-search'), 'placeholder', () =>
+      contactPickerTarget ? mailaiText('搜索姓名、邮箱或标签') : mailaiText('搜索姓名、拼音、邮箱、公司或标签'));
     for(const menu of center.querySelectorAll('.contact-filter-menu'))menu.open=false;
     if(dialog.open)dialog.close();
     renderControls();
@@ -63853,7 +64526,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     bar.querySelector('[data-more-menu]').hidden=!state.facets.companies.length&&dept.options.length<=1;
     const labels=[...[...state.tags].map(id=>({kind:'tag',value:id,label:(state.facets.tags.find(t=>t.id===id)?.name || id.split(':').slice(1).join(':'))+(id.startsWith('directory:')?mailaiText(' · 导入'):'')})),...(state.company?[{kind:'company',value:'',label:mailaiText('公司：')+state.company}]:[]),...(dept.value?[{kind:'department',value:'',label:mailaiText('部门：')+dept.value}]:[])];
     chips.hidden=!labels.length;
-    chips.innerHTML="<span><span data-i18n=\"ui.7ecf1cde6486\">已选</span></span>"+labels.map(l=>`<button type="button" data-clear-kind="${l.kind}" data-clear-value="${esc(l.value)}" aria-label="清除${esc(l.label)}" data-i18n-aria="ui.4b42ba52e07b">${esc(l.label)} <span aria-hidden="true">×</span></button>`).join('')+"<button type=\"button\" data-clear-all><span data-i18n=\"ui.657d9cbf45ec\">清除筛选</span></button>";
+    chips.innerHTML="<span><span data-i18n=\"ui.7ecf1cde6486\">已选</span></span>"+labels.map(l=>`<button type="button" data-clear-kind="${l.kind}" data-clear-value="${esc(l.value)}" aria-label="清除${esc(l.label)}" data-i18n-aria="ui.4b42ba52e07b">${esc(l.label)}${desktopIcon('close')}</button>`).join('')+"<button type=\"button\" data-clear-all><span data-i18n=\"ui.657d9cbf45ec\">清除筛选</span></button>";
     mailaiBindUI(bar.querySelector('[data-contact-results]'), "textContent", () => (mailaiTemplate`${state.facets.total} 位联系人`));
     bar.querySelector('[data-bulk-toggle]').hidden=Boolean(contactPickerTarget)||state.bulk;
     bulkBar.hidden=!state.bulk;
@@ -63892,7 +64565,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       }
     }
     if((state.tags.size||state.company||dept.value) && !contactCenterItems.length) {
-      center.querySelector('.contact-empty').innerHTML="<span>◎</span><b><span data-i18n=\"ui.d4f05580de89\">没有符合筛选条件的联系人</span></b><small><span data-i18n=\"ui.b0b399a3f383\">试试减少标签或其他筛选条件</span></small><button type=\"button\" data-reset-contact-filters><span data-i18n=\"ui.657d9cbf45ec\">清除筛选</span></button>";
+      center.querySelector('.contact-empty').innerHTML=`<span aria-hidden="true">${desktopIcon('search')}</span><b><span data-i18n="ui.d4f05580de89">没有符合筛选条件的联系人</span></b><small><span data-i18n="ui.b0b399a3f383">试试减少标签或其他筛选条件</span></small><button type="button" data-reset-contact-filters><span data-i18n="ui.657d9cbf45ec">清除筛选</span></button>`;
     }
     renderControls();
   };
@@ -63930,27 +64603,26 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   const dialog=document.createElement('dialog');dialog.className='contact-tags-dialog';dialog.id='contact-tags-dialog';
   dialog.setAttribute('aria-labelledby','contact-tags-title');document.body.append(dialog);
   let dialogRevision=0,returnFocus;
-  // Keep row actions compact: individual label editing belongs in the contact editor.
-  const editorTags=document.createElement('div');editorTags.className='contact-editor-tags';
-  editorTags.innerHTML="<div><span><span data-i18n=\"ui.1d0fd5f9336d\">标签</span></span><div class=\"contact-editor-tag-values\"></div></div><button type=\"button\"><span data-i18n=\"ui.b819b0dd5668\">设置标签</span></button>";
-  center.querySelector('.contact-editor-fields .contact-favorite-check').before(editorTags);
-  let editorEmail='',editorOriginal=null;
-  function renderEditorTags(item) {
-    editorEmail=item?.email||'';
-    editorTags.querySelector('button').disabled=!editorEmail;
-    editorTags.querySelector('.contact-editor-tag-values').innerHTML=item?.tags?.length ? item.tags.map(t=>`<em title="${t.source==='directory'?mailaiText('导入标签'):mailaiText('个人标签')}">${esc(t.name)}</em>`).join('') : `<small>${editorEmail?mailaiText('尚未设置标签'):mailaiText('保存联系人后可设置标签')}</small>`;
-  }
-  const baseEdit=window.mailaiDirectoryEdit;
-  window.mailaiDirectoryEdit=item=>{baseEdit?.(item);editorOriginal=item?structuredClone(item):null;renderEditorTags(item);};
-  editorTags.querySelector('button').onclick=()=>{if(editorEmail)openTagDialog([editorEmail]);};
+  dialog.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||event.isComposing||!dialog.hasAttribute('data-edit-panel'))return;
+    event.preventDefault();event.stopPropagation();
+    if(dialog.getAttribute('aria-busy')!=='true')mailaiDismissDialog(dialog);
+  });
+  // The editor owns its draft. Only a successful save changes the active filters.
+  window.mailaiContactTagOptions = () => state.facets.tags.filter(tag => tag.source === 'personal');
+  window.mailaiContactTagsSaved = changes => {
+    for (const [before, after] of changes.rename) {
+      if (state.tags.delete('personal:' + before)) state.tags.add('personal:' + after);
+    }
+  };
   dialog.addEventListener('close',()=>{++dialogRevision;returnFocus?.isConnected&&returnFocus.focus({preventScroll:true});});
   async function openTagDialog(emails=[]) {
     for(const menu of bar.querySelectorAll('details'))menu.open=false;
     const account=contactAccountId(),session=contactCenterSession,revision=++dialogRevision;
     const personal=state.facets.tags.filter(t=>t.source==='personal');
-    returnFocus=document.activeElement;
-    dialog.innerHTML=`<header><div><h2 id="contact-tags-title">${emails.length?mailaiText('标记标签'):mailaiText('管理个人标签')}</h2><p>${emails.length?mailaiTemplate`已选择 ${emails.length} 位联系人；添加标签会保留原有分类。`:mailaiText('标签可用于项目、客户、合作伙伴等分类。')}</p></div><button type="button" data-tags-close aria-label="关闭标签管理" data-i18n-aria="ui.ddb7eb41411d" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><form><section>${emails.length?`<label><span data-i18n="ui.5ccafb30bde0">选择个人标签</span><select data-member-tag ${personal.length?'':'disabled'}>${personal.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('')}</select></label><div class="contact-tag-member-actions"><button type="button" data-member-add class="primary-action" ${personal.length?'':'disabled'}><span data-i18n="ui.795cbff909c4">添加标签</span></button><button type="button" data-member-remove ${personal.length?'':'disabled'}><span data-i18n="ui.6fe8fc1819da">移除标签</span></button></div>`:`<div class="contact-tag-manager">${personal.map(t=>`<div><span>${esc(t.name)}</span><small><span data-i18n="ui.afb106888ff7">${t.count} 位</span></small><button type="button" data-tag-rename="${esc(t.name)}"><span data-i18n="ui.0d0cbac2eee5">重命名</span></button><button type="button" data-tag-delete="${esc(t.name)}"><span data-i18n="ui.2f9daa828907">删除</span></button></div>`).join('')||"<p><span data-i18n=\"ui.42fe077821b8\">暂无个人标签</span></p>"}</div>`}<p class="contact-filter-hint"><span data-i18n="ui.7780b19b9c68">导入标签由原始名单维护，在“导入 / 更新”中更新。</span></p><div class="contact-tag-create"><label><span data-tag-edit-label><span data-i18n="ui.0afd507dc2ea">新建个人标签</span></span><input data-new-tag maxlength="80" required placeholder="例如：项目A、客户" autocomplete="off" data-i18n-placeholder="ui.1baa448eaa68"></label><button type="submit"><span data-i18n="ui.cde2cd071d25">创建</span></button><button type="button" data-cancel-rename hidden><span data-i18n="ui.e3d4c9787ab0">取消重命名</span></button></div><p data-tags-message role="status" aria-live="polite"></p></section><footer><button type="button" data-tags-close><span data-i18n="ui.c0b3fbff51cc">完成</span></button></footer></form>`;
-    if(!dialog.open)dialog.showModal();
+    returnFocus=contactPickerTarget?bar.querySelector('[data-tag-menu] summary'):document.activeElement;
+    dialog.innerHTML=`<header><div><h2 id="contact-tags-title">${emails.length?mailaiText('标记标签'):mailaiText('管理个人标签')}</h2><p>${emails.length?mailaiTemplate`已选择 ${emails.length} 位联系人；添加标签会保留原有分类。`:mailaiText('标签可用于项目、客户、合作伙伴等分类。')}</p></div><button type="button" data-tags-close aria-label="关闭标签管理" data-i18n-aria="ui.ddb7eb41411d" data-dialog-close>${desktopIcon('close')}</button></header><form><section>${emails.length?`<label><span data-i18n="ui.5ccafb30bde0">选择个人标签</span><select data-member-tag ${personal.length?'':'disabled'}>${personal.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('')}</select></label><div class="contact-tag-member-actions"><button type="button" data-member-add class="primary-action" ${personal.length?'':'disabled'}><span data-i18n="ui.795cbff909c4">添加标签</span></button><button type="button" data-member-remove ${personal.length?'':'disabled'}><span data-i18n="ui.6fe8fc1819da">移除标签</span></button></div>`:`<div class="contact-tag-manager">${personal.map(t=>`<div><span>${esc(t.name)}</span><small><span data-i18n="ui.afb106888ff7">${t.count} 位</span></small><button type="button" data-tag-rename="${esc(t.name)}"><span data-i18n="ui.0d0cbac2eee5">重命名</span></button><button type="button" data-tag-delete="${esc(t.name)}"><span data-i18n="ui.2f9daa828907">删除</span></button></div>`).join('')||"<p><span data-i18n=\"ui.42fe077821b8\">暂无个人标签</span></p>"}</div>`}<p class="contact-filter-hint"><span data-i18n="ui.7780b19b9c68">导入标签由原始名单维护，在“导入 / 更新”中更新。</span></p><div class="contact-tag-create"><label><span data-tag-edit-label><span data-i18n="ui.0afd507dc2ea">新建个人标签</span></span><input data-new-tag maxlength="80" required placeholder="例如：项目A、客户" autocomplete="off" data-i18n-placeholder="ui.1baa448eaa68"></label><button type="submit"><span data-i18n="ui.cde2cd071d25">创建</span></button><button type="button" data-cancel-rename hidden><span data-i18n="ui.e3d4c9787ab0">取消重命名</span></button></div><p data-tags-message role="status" aria-live="polite"></p></section><footer><button type="button" data-tags-close><span data-i18n="ui.c0b3fbff51cc">完成</span></button></footer></form>`;
+    if(!dialog.open)mailaiShowEditorPanel(dialog, contactPickerTarget ? center.querySelector('.contact-center-card') : null);
     dialog.querySelector('[data-new-tag]').focus();
     const live=()=>dialog.open && revision===dialogRevision && session===contactCenterSession && account===contactAccountId();
     const message=dialog.querySelector('[data-tags-message]');
@@ -63963,19 +64635,6 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       try {
         await action();if(!live())return;
         await loadContactCenter();if(!live())return;
-        if(editorEmail && !document.getElementById('contact-editor').classList.contains('hidden')) {
-          const items=await api('/api/mail/contacts?q='+encodeURIComponent(editorEmail),{accountId:account});
-          if(!live())return;
-          const current=items.find(item=>item.email===editorEmail);
-          // Only advance the editor's revision when the tag operation changed a
-          // legacy group and all other saved fields still match the opened item.
-          if(current && editorOriginal && ['name','company','note','favorite'].every(key=>current[key]===editorOriginal[key]) && JSON.stringify(current.profile||{})===JSON.stringify(editorOriginal.profile||{})) {
-            document.getElementById('contact-group-name').value=current.group_name||'';
-            document.querySelector('.directory-editor-details').dataset.revision=current.directory_revision||'';
-            editorOriginal=structuredClone(current);
-          }
-          renderEditorTags(current);
-        }
         dialog.close();toast(success,'success');
       } catch(error) {if(live()){message.textContent=mailaiSystemMessage(error.message);message.classList.add('contact-tag-error');}}
       finally {controls.forEach(([n,disabled])=>n.disabled=disabled);dialog.removeAttribute('aria-busy');dialog.removeEventListener('cancel',prevent);}
@@ -64005,6 +64664,13 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
 /* Communication personas for contacts, role presets, and smart compose matching. */
 (() => {
   const ROLE_KEYS = ['leader', 'customer', 'colleague', 'partner'];
+  const roleIcons = {
+    leader: '<circle cx="9" cy="7.5" r="3.75"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M18.5 3l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.7 1.4.5-3-2.1-2.1 3-.4z"/>',
+    customer: '<rect x="2.5" y="7" width="19" height="13.5" rx="2.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2.5 12q9.5 4 19 0M12 13v2"/>',
+    colleague: '<circle cx="9" cy="8" r="3.8"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 4.5a3.7 3.7 0 0 1 0 7.1M18 14.2a5 5 0 0 1 4 5V20"/>',
+    partner: '<path d="M3 5 1 13l3 1 2-8-3-1Zm18 0 2 8-3 1-2-8 3-1ZM6 7h4l2-1h3l3 1m-8 0-2.3 3a1.7 1.7 0 0 0 2.5 2.2L13 10l5 4.5a1.8 1.8 0 0 1-2.4 2.6L13 15m3 2.4a1.8 1.8 0 0 1-3 1.4l-2-1.7m2 1.7a1.8 1.8 0 0 1-3 1L4 14m14 .5 2-1.5"/>',
+  };
+  const roleIcon = key => `<svg class="role-preset-icon" viewBox="0 0 24 24" aria-hidden="true">${roleIcons[key]}</svg>`;
   const roleLabel = key => {
     const map = {
       leader: mailaiText('汇报对象 / 领导'),
@@ -64049,14 +64715,15 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   const fieldsHost = document.querySelector('.contact-editor-fields');
   const favoriteCheck = fieldsHost?.querySelector('.contact-favorite-check');
   let personaSection = null;
-  let cachedSignatures = [];
+  const cachedSignatures = new Map();
   const loadAccountSignatures = async accountId => {
     try {
       const data = await api('/api/mail/signatures', { accountId });
-      cachedSignatures = Array.isArray(data?.items) ? data.items : [];
-      return cachedSignatures;
+      const items = Array.isArray(data?.items) ? data.items : [];
+      cachedSignatures.set(accountId, items);
+      return items;
     } catch (_) {
-      return cachedSignatures;
+      return cachedSignatures.get(accountId) || [];
     }
   };
   const fillSignatureOptions = (select, items, emptyLabel, selectedId) => {
@@ -64069,44 +64736,47 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   if (fieldsHost && favoriteCheck) {
     personaSection = document.createElement('details');
     personaSection.className = 'persona-editor-details';
-    const tones = toneOptions();
     personaSection.innerHTML = `
       <summary>
-        <span>${esc(mailaiText('沟通画像与写作预设'))}</span>
-        <small>${esc(mailaiText('用于写信、催办与小邮草拟时匹配语气与签名'))}</small>
+        <span data-i18n="persona.sectionTitle">${esc(mailaiText('沟通画像与写作预设'))}</span>
+        <small data-i18n="persona.sectionHint">${esc(mailaiText('用于写信、催办与小邮草拟时匹配语气与签名'))}</small>
       </summary>
       <div class="persona-editor-grid">
         <p class="persona-editor-detected" data-persona-detected hidden></p>
         <label>
-          <span>${esc(mailaiText('沟通角色'))}</span>
+          <span data-i18n="persona.roleLabel">${esc(mailaiText('沟通角色'))}</span>
           <select id="contact-persona-role">
-            <option value="">${esc(mailaiText('自动识别'))}</option>
+            <option value="" data-i18n="persona.roleAuto">${esc(mailaiText('自动识别'))}</option>
             ${ROLE_KEYS.map(key => `<option value="${key}">${esc(roleLabel(key))}</option>`).join('')}
           </select>
         </label>
         <label>
-          <span>${esc(mailaiText('默认语气'))}</span>
+          <span data-i18n="persona.tone">${esc(mailaiText('默认语气'))}</span>
           <select id="contact-persona-tone">
-            <option value="">${esc(mailaiText('跟随角色预设'))}</option>
-            ${tones.map(t => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('')}
+            <option value="" data-i18n="persona.toneFollowRole">${esc(mailaiText('跟随角色预设'))}</option>
           </select>
         </label>
         <label>
-          <span>${esc(mailaiText('常用称呼'))}</span>
-          <input id="contact-persona-salutation" maxlength="80" autocomplete="off" placeholder="${esc(mailaiText('例如：张总您好：'))}">
+          <span data-i18n="persona.salutation">${esc(mailaiText('常用称呼'))}</span>
+          <input id="contact-persona-salutation" maxlength="80" autocomplete="off" data-i18n-placeholder="persona.salutationPh" placeholder="${esc(mailaiText('例如：张总您好：'))}">
         </label>
         <label>
-          <span>${esc(mailaiText('专属签名'))}</span>
+          <span data-i18n="persona.signature">${esc(mailaiText('专属签名'))}</span>
           <select id="contact-persona-signature">
-            <option value="">${esc(mailaiText('跟随角色或默认签名'))}</option>
+            <option value="" data-i18n="persona.sigFollowDefault">${esc(mailaiText('跟随角色或默认签名'))}</option>
           </select>
         </label>
         <label class="wide">
-          <span>${esc(mailaiText('沟通与写作要求'))}</span>
-          <textarea id="contact-persona-hint" rows="2" maxlength="400" placeholder="${esc(mailaiText('例如：先给结论与风险；对外称呼用贵司'))}"></textarea>
+          <span data-i18n="persona.writingHint">${esc(mailaiText('沟通与写作要求'))}</span>
+          <textarea id="contact-persona-hint" rows="2" maxlength="400" data-i18n-placeholder="persona.writingHintPh" placeholder="${esc(mailaiText('例如：先给结论与风险；对外称呼用贵司'))}"></textarea>
         </label>
       </div>`;
-    favoriteCheck.before(personaSection);
+    favoriteCheck.after(personaSection);
+    for (const option of personaSection.querySelectorAll('#contact-persona-role option[value]:not([value=""])')) {
+      option.dataset.i18n = 'persona.role.' + option.value;
+    }
+    const tones = personaSection.querySelector('#contact-persona-tone');
+    for (const option of document.getElementById('compose-ai-tone')?.options || []) tones.append(option.cloneNode(true));
 
     const prevEdit = window.mailaiDirectoryEdit;
     window.mailaiDirectoryEdit = item => {
@@ -64128,10 +64798,20 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       personaSection.open = Boolean(comm.role_key || comm.tone || comm.salutation || comm.writing_hint || comm.signature_id);
       const sigSelect = document.getElementById('contact-persona-signature');
       const account = contactCenterSession?.accountId || activeMailAccount()?.id;
-      fillSignatureOptions(sigSelect, cachedSignatures, mailaiText('跟随角色或默认签名'), comm.signature_id || '');
+      const session = contactEditorSession;
+      const setSignatures = items => {
+        fillSignatureOptions(sigSelect, items, mailaiText('跟随角色或默认签名'), comm.signature_id || '');
+        sigSelect.options[0].dataset.i18n = 'persona.sigFollowDefault';
+        // Keep the saved reference even if the list is still loading or unavailable.
+        if (comm.signature_id && !sigSelect.value) {
+          sigSelect.add(new Option(mailaiText('专属签名'), comm.signature_id, false, true));
+        }
+      };
+      setSignatures(cachedSignatures.get(account) || []);
+      const initial = sigSelect.value;
       if (account) {
         loadAccountSignatures(account).then(items => {
-          fillSignatureOptions(sigSelect, items, mailaiText('跟随角色或默认签名'), comm.signature_id || '');
+          if (contactEditorSession === session && sigSelect.value === initial) setSignatures(items);
         });
       }
     };
@@ -64151,7 +64831,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   let rolePresetsDialog = null;
   let roleDialogRev = 0;
 
-  async function openRolePresetsDialog(accountId) {
+  async function openRolePresetsDialog(accountId, opener) {
     if (!rolePresetsDialog) {
       rolePresetsDialog = document.createElement('dialog');
       rolePresetsDialog.id = 'role-presets-dialog';
@@ -64167,33 +64847,36 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
           <h2 id="role-presets-title">${esc(mailaiText('分角色写作与签名预设'))}</h2>
           <p>${esc(mailaiText('为不同沟通对象配置默认语气、称呼风格、写作要点与匹配签名；仅保存在当前邮箱。'))}</p>
         </div>
-        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
+        <button type="button" data-persona-close aria-label="${esc(mailaiT('dlg.close') || mailaiText('关闭'))}" data-dialog-close>${desktopIcon('close')}</button>
       </header>
       <div class="persona-dialog-body"><p class="persona-dialog-status">${esc(mailaiText('正在加载…'))}</p></div>`;
     rolePresetsDialog.querySelector('[data-persona-close]').onclick = () => mailaiDismissDialog(rolePresetsDialog);
-    if (!rolePresetsDialog.open) rolePresetsDialog.showModal();
+    if (!rolePresetsDialog.open) {
+      // WebKit doesn't focus clicked buttons. Give the native dialog a return target.
+      opener.focus({ preventScroll: true });
+      rolePresetsDialog.showModal();
+    }
     try {
       const data = await api('/api/mail/contacts/role-presets', { accountId: targetAccount });
       if (!rolePresetsDialog.open || rev !== roleDialogRev) return;
       const sigs = data.signatures || [];
       const presets = data.presets || {};
       const tones = toneOptions();
-      rolePresetsDialog.innerHTML = `
-        <header>
-          <div>
-            <h2 id="role-presets-title">${esc(mailaiText('分角色写作与签名预设'))}</h2>
-            <p>${esc(mailaiText('为不同沟通对象配置默认语气、称呼风格、写作要点与匹配签名；仅保存在当前邮箱。'))}</p>
-          </div>
-          <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
-        </header>
+      rolePresetsDialog.querySelector('.persona-dialog-body').outerHTML = `
         <form>
+          <div class="role-preset-switch" role="group" aria-label="${esc(mailaiText('沟通角色'))}">
+            ${ROLE_KEYS.map(key => `
+              <button type="button" data-preset-role="${key}" aria-controls="role-preset-${key}">${roleIcon(key)}${esc(roleShortLabel(key))}</button>`
+            ).join('')}
+          </div>
           <div class="persona-dialog-body">
             ${ROLE_KEYS.map(key => {
               const p = presets[key] || {};
               return `
-                <section class="role-preset-card" data-role-card="${key}">
+                <section class="role-preset-card" data-role-card="${key}" id="role-preset-${key}" aria-labelledby="role-name-${key}">
                   <div class="role-preset-card-head">
-                    <strong>${esc(roleLabel(key))}</strong>
+                    ${roleIcon(key)}
+                    <strong id="role-name-${key}">${esc(roleLabel(key))}</strong>
                   </div>
                   <div class="role-preset-grid">
                     <label>
@@ -64220,16 +64903,29 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
                   </div>
                 </section>`;
             }).join('')}
-            <p class="persona-dialog-status" data-presets-status></p>
           </div>
           <footer>
+            <p class="persona-dialog-status" data-presets-status role="status"></p>
             <button type="button" data-persona-close>${esc(mailaiText('取消'))}</button>
             <button type="submit" class="primary-action">${esc(mailaiText('保存角色预设'))}</button>
           </footer>
         </form>`;
-      for (const close of rolePresetsDialog.querySelectorAll('[data-persona-close]')) {
-        close.onclick = () => mailaiDismissDialog(rolePresetsDialog);
+      // Keep all edits in one form. Narrowing the window keeps the current role in view.
+      const switches = rolePresetsDialog.querySelectorAll('[data-preset-role]');
+      const cards = rolePresetsDialog.querySelectorAll('[data-role-card]');
+      const selectRole = key => {
+        for (const button of switches) button.setAttribute('aria-pressed', String(button.dataset.presetRole === key));
+        for (const card of cards) card.toggleAttribute('data-active', card.dataset.roleCard === key);
+      };
+      selectRole(ROLE_KEYS[0]);
+      for (const button of switches) {
+        button.onclick = () => {
+          selectRole(button.dataset.presetRole);
+          rolePresetsDialog.querySelector('.persona-dialog-body').scrollTop = 0;
+        };
       }
+      for (const card of cards) card.addEventListener('focusin', () => selectRole(card.dataset.roleCard));
+      rolePresetsDialog.querySelector('footer [data-persona-close]').onclick = () => mailaiDismissDialog(rolePresetsDialog);
       rolePresetsDialog.querySelector('form').onsubmit = async event => {
         event.preventDefault();
         const submit = rolePresetsDialog.querySelector('[type="submit"]');
@@ -64238,7 +64934,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
         status.classList.remove('is-error');
         status.textContent = mailaiText('正在保存…');
         const payload = {};
-        for (const card of rolePresetsDialog.querySelectorAll('[data-role-card]')) {
+        for (const card of cards) {
           const key = card.dataset.roleCard;
           payload[key] = {
             tone: card.querySelector('[data-preset-field="tone"]').value,
@@ -64278,7 +64974,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     btn.className = 'persona-role-presets-btn';
     mailaiBindUI(btn, '@aria-label', () => mailaiText('配置分角色写作与签名预设'));
     mailaiBindUI(btn, 'textContent', () => mailaiText('角色写作预设'));
-    btn.onclick = () => openRolePresetsDialog(contactAccountId());
+    btn.onclick = () => openRolePresetsDialog(contactAccountId(), btn);
     newContactBtn.before(btn);
   }
 
@@ -64419,7 +65115,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
           <h2 id="quick-persona-title">${esc(mailaiText('调整收件人沟通画像'))}</h2>
           <p>${esc(primaryRecipient.display_name ? `${primaryRecipient.display_name} <${primaryRecipient.email}>` : primaryRecipient.email)} · ${esc(mailaiText('修改后仅保存在当前邮箱通讯录，并在下次写信、催办或回复时自动匹配。'))}</p>
         </div>
-        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
+        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close>${desktopIcon('close')}</button>
       </header>
       <form>
         <div class="persona-dialog-body">
@@ -64542,7 +65238,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       return;
     }
     if (action === 'presets') {
-      openRolePresetsDialog(composeAccountId);
+      openRolePresetsDialog(composeAccountId, actionBtn);
     }
   });
 
@@ -64639,6 +65335,212 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
 })();
 
 ;
+/* ---- contact-editor.js ---- */
+/* One editor, one draft. Extension fields stay inside the contact form at every width. */
+(() => {
+  const form = document.getElementById('contact-form');
+  const fields = form.querySelector('.contact-editor-fields');
+  const list = document.querySelector('.contact-center-card');
+  const body = document.createElement('div');
+  body.className = 'contact-edit-body';
+  fields.before(body);
+  body.append(fields);
+  const panel = document.createElement('aside');
+  panel.id = 'contact-extension';
+  panel.setAttribute('aria-labelledby', 'contact-extension-title');
+  panel.hidden = true;
+  panel.innerHTML = `<header><h4 id="contact-extension-title"></h4>
+    <button type="button" data-panel-done><span data-i18n="contactEditor.back">返回编辑</span></button></header>
+    <div class="contact-extension-fields"></div>`;
+  body.append(panel);
+  const content = panel.lastElementChild;
+  const done = panel.querySelector('[data-panel-done]');
+  const tagRow = document.createElement('div');
+  tagRow.className = 'contact-editor-tags';
+  tagRow.innerHTML = `<div><span data-i18n="ui.1d0fd5f9336d">标签</span><div class="contact-editor-tag-values"></div></div>
+    <button type="button" data-i18n="ui.b819b0dd5668">设置标签</button>`;
+  fields.querySelector('.persona-editor-details').before(tagRow);
+
+  const tags = document.createElement('div');
+  tags.className = 'contact-tag-draft';
+  tags.innerHTML = `<p data-i18n="contactEditor.changes">标签随联系人一起保存。</p>
+    <input type="search" data-find-tag placeholder="查找标签" aria-label="查找标签" data-i18n-placeholder="ui.6158fd863c28" data-i18n-aria="ui.6158fd863c28">
+    <div class="contact-tag-choices"></div>
+    <div class="contact-tag-name">
+      <label for="contact-tag-name"></label>
+      <input id="contact-tag-name" maxlength="80" autocomplete="off">
+      <button type="button" data-apply-name></button>
+      <button type="button" data-cancel-name data-i18n="ui.e3d4c9787ab0">取消重命名</button>
+    </div>
+    <p role="status"></p>
+    <p data-rename-note data-i18n="contactEditor.rename">保存后，此邮箱中所有使用该标签的联系人都会显示新名称。</p>
+    <div data-imported-tags></div>`;
+  const search = tags.querySelector('[data-find-tag]');
+  const choices = tags.querySelector('.contact-tag-choices');
+  const name = tags.querySelector('#contact-tag-name');
+  const apply = tags.querySelector('[data-apply-name]');
+  const cancel = tags.querySelector('[data-cancel-name]');
+  const message = tags.querySelector('[role=status]');
+  let rows = [], renames = [], imported = [], editing = null, active = null;
+
+  function collapse(restore = true) {
+    if (!active) return false;
+    const {trigger, details, node} = active;
+    active = null;
+    if (details) {
+      details.open = false;
+      details.append(node);
+    } else node.remove();
+    trigger.setAttribute('aria-expanded', 'false');
+    panel.hidden = true;
+    form.removeAttribute('data-extension');
+    if (restore) trigger.focus({preventScroll:true});
+    return true;
+  }
+  done.onclick = () => collapse();
+  // Narrowing the window while typing on the left must not move the caret to
+  // the side panel. Collapsing keeps its edits in the existing contact draft.
+  new ResizeObserver(() => {
+    if (active && fields.contains(document.activeElement) &&
+        getComputedStyle(form).getPropertyValue('--contact-stacked').trim() === '1') {
+      collapse(false);
+    }
+  }).observe(document.getElementById('contact-editor'));
+  // A required field can be behind the current panel in a narrow window.
+  fields.addEventListener('invalid', () => collapse(false), true);
+  function register(key, trigger, node, title, details) {
+    trigger.setAttribute('aria-controls', panel.id);
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.onclick = event => {
+      event.preventDefault();
+      if (active?.trigger === trigger) return collapse();
+      collapse(false);
+      active = {trigger, details, node, title};
+      if (details) details.open = true;
+      trigger.setAttribute('aria-expanded', 'true');
+      form.dataset.extension = key;
+      panel.querySelector('h4').textContent = title();
+      content.append(node);
+      panel.hidden = false;
+      content.scrollTop = 0;
+      if (node === tags) renderChoices();
+      const entry = node === tags ? (rows.length ? search : name) : done;
+      entry.focus({preventScroll:true});
+    };
+  }
+  register('tags', tagRow.querySelector('button'), tags, () => mailaiText('设置标签'));
+  for (const [key, selector] of [['persona', '.persona-editor-details'], ['directory', '.directory-editor-details']]) {
+    const details = fields.querySelector(selector);
+    const trigger = details.querySelector('summary');
+    register(key, trigger, details.lastElementChild, () => trigger.querySelector('span').textContent, details);
+  }
+
+  function syncTags() {
+    const selected = rows.filter(row => row.checked);
+    const chips = [...selected, ...imported].map(tag =>
+      `<em title="${esc(tag.source === 'directory' ? mailaiText('导入标签') : mailaiText('个人标签'))}">${esc(tag.name)}</em>`);
+    tagRow.querySelector('.contact-editor-tag-values').innerHTML = chips.join('') || `<small>${esc(mailaiText('尚未设置标签'))}</small>`;
+  }
+  function renderChoices() {
+    search.hidden = !rows.length;
+    const q = search.value.trim().toLowerCase();
+    choices.innerHTML = rows.map((row, i) => !row.name.toLowerCase().includes(q) ? '' :
+      `<div><label><input type="checkbox" data-tag-choice="${i}" ${row.checked ? 'checked' : ''}><span>${esc(row.name)}</span></label>
+       <button type="button" data-edit-name="${i}">${esc(mailaiText('重命名'))}</button></div>`).join('')
+      || `<p>${esc(q ? mailaiText('没有匹配的标签') : mailaiText('暂无标签，可先创建个人标签'))}</p>`;
+    tags.querySelector('[data-imported-tags]').textContent = imported.length ?
+      mailaiText('导入标签') + ' · ' + imported.map(tag => tag.name).join('、') : '';
+  }
+  function editName(row) {
+    editing = row;
+    name.value = row?.name || '';
+    refreshNameLabel();
+    cancel.hidden = !row;
+    tags.querySelector('[data-rename-note]').hidden = !renames.length && !row?.saved;
+    message.textContent = '';
+  }
+  function refreshNameLabel() {
+    tags.querySelector('label[for]').textContent = editing ? mailaiText('重命名标签') : mailaiText('新建个人标签');
+    apply.textContent = editing ? mailaiText('应用名称') : mailaiText('创建');
+  }
+  document.addEventListener('mailai:language-changed', () => {
+    if (form.closest('.hidden')) return;
+    syncTags();
+    refreshNameLabel();
+    if (active) panel.querySelector('h4').textContent = active.title();
+    if (active?.node === tags) renderChoices();
+  });
+  search.oninput = renderChoices;
+  choices.onchange = event => {
+    rows[event.target.dataset.tagChoice].checked = event.target.checked;
+    syncTags();
+  };
+  choices.onclick = event => {
+    const button = event.target.closest('[data-edit-name]');
+    if (!button) return;
+    editName(rows[button.dataset.editName]);
+    name.focus();
+    name.select();
+  };
+  cancel.onclick = () => { editName(null); name.focus(); };
+  apply.onclick = () => {
+    const value = name.value.trim();
+    if (!value || rows.some(row => row !== editing && row.name.toLowerCase() === value.toLowerCase())) {
+      message.textContent = value ? mailaiText('标签名称已存在') : mailaiText('标签名称不能为空，且不能超过 80 字');
+      name.focus();
+      return;
+    }
+    if (editing) {
+      if (editing.saved && value !== editing.name) renames.push([editing.name, value]);
+      editing.name = value;
+    } else {
+      rows.unshift({name:value, checked:true, saved:false, initial:false});
+    }
+    editName(null);
+    search.value = '';
+    renderChoices();
+    syncTags();
+    name.focus();
+  };
+  tags.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || !event.target.matches('input')) return;
+    event.preventDefault();
+    if (event.target === name) apply.click();
+  });
+
+  window.mailaiContactEditor = {
+    collapse,
+    reset() {
+      collapse(false);
+      list.inert = false;
+      rows = []; renames = []; imported = [];
+      editing = null;
+    },
+    begin(item) {
+      list.inert = true;
+      fields.scrollTop = 0;
+      fields.querySelector('.persona-editor-details').open = false;
+      const original = item?.tags || [];
+      imported = original.filter(tag => tag.source === 'directory');
+      const checked = new Set(original.filter(tag => tag.source === 'personal').map(tag => tag.name));
+      const names = new Set([...checked, ...window.mailaiContactTagOptions().map(tag => tag.name)]);
+      rows = [...names].map(name => ({name, saved:true, initial:checked.has(name), checked:checked.has(name)}));
+      search.value = '';
+      editName(null);
+      syncTags();
+    },
+    changes() {
+      const changes = {rename:renames, create:[], add:[], remove:[]};
+      for (const row of rows) {
+        if (!row.saved && row.checked) changes.create.push(row.name);
+        if (row.checked !== row.initial) changes[row.checked ? 'add' : 'remove'].push(row.name);
+      }
+      return changes;
+    },
+  };
+})();
+
+;
 /* ---- periodic-briefing.js ---- */
 (() => {
   const modal = document.getElementById('digest-modal');
@@ -64700,7 +65602,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       .trim();
   }
 
-  const DIGEST_MAIL_SVG = '<svg width="11" height="11" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5h13v9h-13zM4 6l6 5 6-5"/></svg>';
+  const DIGEST_MAIL_SVG = desktopIcon('mail');
   const sourceMetaCache = new Map();
   let sourcePopover = null;
   let sourcePopoverAnchor = null;
@@ -64919,7 +65821,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
     );
     if (interactive) {
-      const overdueIcon = '<span class="digest-status-icon warn"><svg viewBox="0 0 20 20"><path d="M10 3 17 16H3L10 3ZM10 8v3M10 14h.01"/></svg></span>';
+      const overdueIcon = `<span class="digest-status-icon warn">${desktopIcon('warning')}</span>`;
       html = replaceDigestCitations(html)
         .replace(/\[\s*⚠️?\s*过期\s*\]/g, `${overdueIcon}${esc(mailaiText('过期'))}`)
         .replace(/⚠️?/g, overdueIcon);
@@ -65745,17 +66647,17 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
           const actions = [];
           if (it.kind === 'todo' && !isDone && it.todo_id) {
             actions.push(
-              `<button type="button" class="timeline-mini-btn" data-action="complete-todo" data-todo-id="${it.todo_id}">${esc(mailaiText('完成'))}</button>`
+              `<button type="button" class="timeline-mini-btn" data-action="complete-todo" data-todo-id="${it.todo_id}">${desktopIcon('check')}${esc(mailaiText('完成'))}</button>`
             );
           }
           if (it.email_id) {
             actions.push(
-              `<button type="button" class="timeline-mini-btn" data-action="open-email" data-email-id="${it.email_id}">${esc(mailaiText('查看邮件'))}</button>`
+              `<button type="button" class="timeline-mini-btn" data-action="open-email" data-email-id="${it.email_id}">${desktopIcon('mail')}${esc(mailaiText('查看邮件'))}</button>`
             );
           }
           if (it.kind === 'custom' && it.custom_id) {
             actions.push(
-              `<button type="button" class="timeline-mini-btn danger" data-action="delete-custom" data-custom-id="${it.custom_id}">${esc(mailaiText('删除'))}</button>`
+              `<button type="button" class="timeline-mini-btn danger" data-action="delete-custom" data-custom-id="${it.custom_id}">${desktopIcon('trash')}${esc(mailaiText('删除'))}</button>`
             );
           }
 
@@ -65775,8 +66677,8 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
                 <div class="timeline-item-title-row">
                   <span class="timeline-item-title">${esc(it.title)}</span>
                   <span class="timeline-badge kind-${esc(it.kind)}">${esc(kindLabel(it))}</span>
-                  ${it.overdue ? `<span class="timeline-badge is-overdue">${esc(mailaiText('已逾期'))}</span>` : ''}
-                  ${conflictText ? `<span class="timeline-badge is-conflict">${esc(conflictText)}</span>` : ''}
+                  ${it.overdue ? `<span class="timeline-badge is-overdue">${desktopIcon('pending')}${esc(mailaiText('已逾期'))}</span>` : ''}
+                  ${conflictText ? `<span class="timeline-badge is-conflict">${desktopIcon('warning')}${esc(conflictText)}</span>` : ''}
                 </div>
                 ${metaParts.length ? `<div class="timeline-item-meta">${metaParts.map(p => `<span>${esc(p)}</span>`).join(' · ')}</div>` : ''}
               </div>
@@ -67186,7 +68088,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   mailaiBindUI(quickBar, '@aria-label', () => mailaiText('快速新建待办'));
   quickBar.innerHTML = `
     <form id="todo-quick-form" class="todo-quick-form">
-      <svg class="todo-quick-plus" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>
+      <span class="todo-quick-plus">${desktopIcon('plus')}</span>
       <input id="todo-quick-title" type="text" maxlength="500" autocomplete="off"
         placeholder="快速记一条待办（无需关联邮件）…" data-i18n-placeholder="todo.quickPh"
         aria-label="快速新建待办标题" data-i18n-aria="todo.quickTitleAria">
@@ -67430,11 +68332,10 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     privacy: true,
     ...read(prefKey()),
   });
-  const icon = todoIcon;
   const button = (action, label, primary = false, glyph = '') =>
-    `<button type="button" data-insight="${action}" class="${primary ? 'ia-primary' : ''}">${glyph ? icon(glyph) : ''}${esc(label)}</button>`;
+    `<button type="button" data-insight="${action}" class="${primary ? 'ia-primary' : ''}">${glyph ? desktopIcon(glyph) : ''}${esc(label)}</button>`;
   const source = (id, label = mailaiText('原邮件')) =>
-    `<button type="button" data-todo-email="${Number(id)}">${icon('mail')}${esc(label)}</button>`;
+    `<button type="button" data-todo-email="${Number(id)}">${desktopIcon('mail')}${esc(label)}</button>`;
   const fmt = (value) =>
     String(value || '')
       .replace('T', ' ')
@@ -67456,7 +68357,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       `<input type="checkbox" name="${name}" ${isSwitch ? 'role="switch"' : ''} ${p[name] !== false ? 'checked' : ''}>`;
     const choice = (key, label = labels[key]()) => `<label class="ia-choice">${checkbox(key)}${esc(label)}</label>`;
     const group = (heading, glyph, keys) =>
-      `<section><h4>${icon(glyph)}${esc(heading)}</h4><div class="ia-choices">${keys.map((key) => choice(key)).join('')}</div></section>`;
+      `<section><h4>${desktopIcon(glyph)}${esc(heading)}</h4><div class="ia-choices">${keys.map((key) => choice(key)).join('')}</div></section>`;
     const time = (name, label) =>
       `<input type="time" name="${name}" required aria-label="${esc(label)}" value="${esc(p[name])}">`;
     const preference = (key, label, controls) =>
@@ -67468,14 +68369,14 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       ${group(mailaiText('邮件动态'), 'mail', ['reply', 'contract', 'project', 'review', 'meeting', 'parcel'])}
       ${group(mailaiText('日程与跟进'), 'calendar', ['soon', 'deadline', 'followup'])}
       <section class="ia-preferences">
-        <h4>${icon('history')}${esc(mailaiText('时间与隐私'))}</h4>
+        <h4>${desktopIcon('pending')}${esc(mailaiText('时间与隐私'))}</h4>
         ${preference('daily', labels.daily(), time('time', mailaiText('今日安排提醒时间')))}
         ${preference('code', labels.code(), choice('privacy', mailaiText('隐藏验证码数字')))}
         ${preference('quiet', mailaiText('免打扰'), `${time('start', mailaiText('免打扰开始时间'))} – ${time('end', mailaiText('免打扰结束时间'))}`)}
       </section>
       <div class="ia-settings-note">
         <small>${esc(mailaiText('按邮箱自动保存。小邮在窗口可见时提醒，免打扰对所有上述气泡生效。'))}</small>
-        ${button('collapse-settings', mailaiText('收起设置'), false, 'arrow')}
+        ${button('collapse-settings', mailaiText('收起设置'), false, 'up')}
       </div>
     </section>`;
   }
@@ -67517,7 +68418,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     if (!rows.length) return '';
     const preview = ([at, name, , conflict]) =>
       `${dateLabel(at, true)}<span class="ia-plan-title" data-user-content>${esc(name)}</span>${conflict ? `<b>${mailaiText('时间冲突')}</b>` : ''}`;
-    const heading = `<strong>${icon('calendar')}${labels.daily()} · ${rows.length}</strong>${preview(rows[0])}${icon('arrow')}`;
+    const heading = `<strong>${desktopIcon('calendar')}${labels.daily()} · ${rows.length}</strong>${preview(rows[0])}${desktopIcon('next')}`;
     if (rows.length === 1)
       return `<div class="ia-plan"><button type="button" data-insight="${rows[0][2]}">${heading}</button></div>`;
     return `<details class="ia-plan"><summary>${heading}</summary>${rows
@@ -67540,8 +68441,8 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
         if (a.kind === 'contract') act.push(button('contract', mailaiText('条款与版本对比'), true));
         if (a.kind === 'review') act.push(button('chase', mailaiText('起草催办'), true));
         act.push(
-          button('draft', mailaiText('小邮拟回复'), !act.length, 'draft'),
-          button('reply', mailaiText('回复'), false, 'back'),
+          button('draft', mailaiText('小邮拟回复'), !act.length, 'spark'),
+          button('reply', mailaiText('回复'), false, 'reply'),
         );
       }
       if (a.kind === 'meeting')
@@ -67578,9 +68479,9 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     const limit = a.kind === 'parcel' ? 2 : 3;
     const more = mailaiText('更多');
     const copyLabel = mailaiText('复制单号');
-    const badge = a.todo_id ? icon('link') + mailaiText('已关联待办') : labels[a.kind]();
+    const badge = a.todo_id ? desktopIcon('link') + mailaiText('已关联待办') : labels[a.kind]();
     return `<article class="ia-card" data-ia-key="${esc(a.key)}" data-kind="${esc(a.kind)}">
-      <div class="ia-icon" ${a.todo_id ? `role="img" aria-label="${esc(labels[a.kind]())}" title="${esc(labels[a.kind]())}"` : 'aria-hidden="true"'}>${icon(glyph)}</div>
+      <div class="ia-icon" ${a.todo_id ? `role="img" aria-label="${esc(labels[a.kind]())}" title="${esc(labels[a.kind]())}"` : 'aria-hidden="true"'}>${todoIcon(glyph)}</div>
       <div class="ia-heading">
         <h3 data-user-content>${esc(title(a))}</h3>
         <span class="ia-badge${a.todo_id ? ' ia-linked' : ''}">${badge}</span>
@@ -67589,11 +68490,11 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       <div class="ia-body">
       ${detail.length ? `<small>${esc(detail.join(' · '))}</small>` : ''}
       ${a.start ? `<p data-user-content>${esc([fmt(a.start), fmt(a.end), a.location].filter(Boolean).join(' · '))}</p>` : ''}
-      ${a.conflicts?.length ? `<strong class="ia-warn">${mailaiText('时间冲突')} · ${esc(a.conflicts.join(' / '))}</strong>` : ''}
-      ${a.number ? `<div class="ia-tracking">${mailaiText('运单号')}<span data-user-content>${esc(a.number)}</span><button type="button" data-insight="copy" aria-label="${esc(copyLabel)}" title="${esc(copyLabel)}">${icon('copy')}</button></div>` : ''}
+      ${a.conflicts?.length ? `<strong class="ia-warn">${desktopIcon('warning')}${mailaiText('时间冲突')} · ${esc(a.conflicts.join(' / '))}</strong>` : ''}
+      ${a.number ? `<div class="ia-tracking">${mailaiText('运单号')}<span data-user-content>${esc(a.number)}</span><button type="button" data-insight="copy" aria-label="${esc(copyLabel)}" title="${esc(copyLabel)}">${desktopIcon('copy')}</button></div>` : ''}
       ${a.excerpt && !a.number ? `<p data-user-content>${esc(a.excerpt)}</p>` : ''}
       ${a.uid ? `<small>${mailaiText('选择后打开回执草稿，发送成功才记录回复。')}</small>` : ''}
-      <div class="ia-controls">${act.slice(0, limit).join('')}${act.length > limit ? `<details class="ia-extra"><summary title="${esc(more)}" aria-label="${esc(more)}">${icon('more')}</summary><div class="ia-controls">${act.slice(limit).join('')}</div></details>` : ''}</div>
+      <div class="ia-controls">${act.slice(0, limit).join('')}${act.length > limit ? `<details class="ia-extra"><summary title="${esc(more)}" aria-label="${esc(more)}">${desktopIcon('more')}</summary><div class="ia-controls">${act.slice(limit).join('')}</div></details>` : ''}</div>
       </div>
       <div class="ia-detail" aria-live="polite"></div>
     </article>`;
@@ -67612,7 +68513,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
         <h3>${history ? mailaiText('稍后与已收起') : mailaiText('待确认建议')} ${d ? items.length : ''}</h3>
         <div class="ia-controls">
           ${button('history', history ? mailaiText('返回待处理') : mailaiText('稍后与已收起'), false, history ? 'back' : 'history')}
-          ${button('reload', mailaiText('刷新'), false, 'reload')}
+          ${button('reload', mailaiText('刷新'), false, 'refresh')}
         </div>
       </div>
       <div class="ia-cards">${items.map(card).join('')}</div>
@@ -67783,7 +68684,8 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       if (action === 'complete') {
         const task = todoCenterRows.find((t) => t.id === a.todo_id);
         if (!task || task.status === 'done' || !a.single_task) return await load(id);
-        if (!confirm(mailaiText('确认完成这项待办？') + ' ' + task.title)) return;
+        if (!await mailaiAsk({host:center.querySelector('.todo-center-card'),
+          title:mailaiText('确认完成这项待办？'), message:task.title})) return;
         if (id !== account()) return;
         await api('/api/todos/' + a.todo_id + '/done', { accountId: id, method: 'POST' });
         window.mailaiTasksChanged(id);
@@ -67874,6 +68776,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   // Its original expiry and snooze state remain authoritative.
   const todoButton=document.getElementById('btn-todos');
   const workspace=document.querySelector('.layout');
+  const reader=document.getElementById('reading-content');
   let quietUntil=0, idleTimer=0, pressedPointer=null;
   function syncBubble() {
     if(!shown||bubble.contains(document.activeElement))return;
@@ -67882,7 +68785,10 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     // A focus change between pointerdown and pointerup must never put a new
     // hit target under the pointer. Editing and setup stay quiet until closed.
     const remaining=quietUntil-Date.now();
-    const quiet=Boolean(editing || currentFilter.search || remaining>0 ||
+    // Use the existing toolbar reminder while the daily summary would cover
+    // most of an open message. Urgent notifications keep their normal priority.
+    const narrowReader=shown.kind==='daily' && reader.clientWidth>0 && reader.clientWidth<440;
+    const quiet=Boolean(narrowReader || editing || currentFilter.search || remaining>0 ||
       document.body.classList.contains('compose-open') || workspace?.classList.contains('hidden') ||
       (bubble.hidden && pressedPointer!==null));
     clearTimeout(idleTimer);
@@ -67933,6 +68839,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   document.addEventListener('pointercancel',endPress,true);
   window.addEventListener('blur',endPress);
   document.getElementById('email-list').addEventListener('scroll',readingResults,{passive:true});
+  new ResizeObserver(()=>{if(shown?.kind==='daily')syncBubble();}).observe(reader);
   document.addEventListener('focusin',syncBubble);
   document.addEventListener('focusout',()=>{if(shown)queueMicrotask(syncBubble);});
   // Remember the entry point only when the user actually enters the notification.
@@ -68061,7 +68968,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     const otp = item.kind === 'code',
       parcel = item.kind === 'parcel';
     const identity = activeMailAccount()?.user || '';
-    bubble.innerHTML = `<div class="ia-bubble-head"><b>${labels[item.kind]()}</b>${button('close', '×')}</div>
+    bubble.innerHTML = `<div class="ia-bubble-head"><b>${labels[item.kind]()}</b><button type="button" data-insight="close" data-i18n-aria="dlg.close" aria-label="${esc(mailaiText('关闭'))}">${desktopIcon('close')}</button></div>
       <small data-user-content>${esc(identity)}</small><div data-user-content>${esc(item.text)}</div>
       ${item.first ? `<p data-user-content>${mailaiText('优先查看')} · ${esc(item.first)}</p>` : ''}
       ${otp ? `<strong class="ia-number">${p.privacy ? '••••••' : esc(item.code)}</strong>` : ''}
@@ -68069,7 +68976,6 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       <div class="ia-controls">${otp || parcel ? button('copy', otp ? mailaiText('复制验证码') : mailaiText('复制单号'), true) : ''}
         ${otp ? (p.privacy ? button('show', mailaiText('显示')) : '') : button('open', item.first ? mailaiText('查看今日安排') : mailaiText('查看'), !parcel)}
         ${otp ? '' : button('delay', mailaiText('稍后提醒'))}</div>`;
-    bubble.querySelector('[data-insight=close]').setAttribute('aria-label', mailaiText('关闭'));
     bubble.hidden = !otp && pressedPointer!==null;
     syncBubble();
   }
@@ -68175,7 +69081,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   const dialog = document.createElement('dialog');
   dialog.id = 'mail-import-dialog'; dialog.className = 'mail-import-dialog';
   dialog.setAttribute('aria-labelledby', 'mail-import-title');
-  dialog.innerHTML = `<header><div><h2 id="mail-import-title"><span data-i18n="ui.ab20177968ee">导入 Foxmail 邮件</span></h2><p><span data-i18n="ui.42b74f6b3e4b">把旧邮件补到 MailAI 本地，原邮件和邮箱服务器保持不变。</span></p></div><button type="button" data-import-close aria-label="关闭导入窗口" data-i18n-aria="ui.d20b0bd83630" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header>
+  dialog.innerHTML = `<header><div><h2 id="mail-import-title"><span data-i18n="ui.ab20177968ee">导入 Foxmail 邮件</span></h2><p><span data-i18n="ui.42b74f6b3e4b">把旧邮件补到 MailAI 本地，原邮件和邮箱服务器保持不变。</span></p></div><button type="button" data-import-close aria-label="关闭导入窗口" data-i18n-aria="ui.d20b0bd83630" data-dialog-close>${desktopIcon('close')}</button></header>
     <ol class="mail-import-steps" aria-label="导入步骤" data-i18n-aria="ui.4936fcb3bd29"><li data-step="select"><span>1</span><span data-i18n="ui.822fb37dba29">选择文件</span></li><li data-step="apply"><span>2</span><span data-i18n="mailImport.autoStep">自动整理并导入</span></li><li data-step="done"><span>3</span><span data-i18n="mailImport.doneStep">查看结果</span></li></ol>
     <div class="mail-import-body">
       <div class="mail-import-account"><label for="mail-import-account" data-i18n="ui.3bd43bd793d1">导入到哪个邮箱？</label><select id="mail-import-account"></select></div>
@@ -69394,10 +70300,8 @@ async function syncActiveMailbox() {
     input.before(wrapper);wrapper.append(input);input.classList.add('datetime-source');
     const originalTabindex=input.getAttribute('tabindex');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
     const trigger=button('','datetime-trigger',()=>opened?close(true):open());
-    const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    icon.setAttribute('viewBox','0 0 20 20');icon.setAttribute('aria-hidden','true');
-    icon.innerHTML=hasDate?'<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M6 2v4m8-4v4M3 8h14m-10 3h2m2 0h2m-6 3h2"/>':'<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>';
-    const display=document.createElement('span');trigger.append(display,icon);
+    const display=document.createElement('span');trigger.append(display);
+    trigger.insertAdjacentHTML('beforeend',desktopIcon(hasDate?'calendar':'pending'));
     const panel=document.createElement('div');panel.className='datetime-panel';panel.id=`datetime-panel-${++serial}`;
     // Outside clicks and Escape are handled here, including embedded WebKit.
     // Native auto-dismiss must not race the opening click in the host label.
@@ -69408,13 +70312,15 @@ async function syncActiveMailbox() {
     const title=document.createElement('strong');title.id=`${panel.id}-title`;
     panel.setAttribute('aria-labelledby',title.id);
     const head=document.createElement('div');head.className='datetime-heading';
-    const dismiss=button('×','datetime-dismiss',()=>close(true));head.append(title,dismiss);panel.append(head);
+    const dismiss=button('','datetime-dismiss',()=>close(true));
+    dismiss.innerHTML=desktopIcon('close');head.append(title,dismiss);panel.append(head);
     const shortcuts=document.createElement('div');shortcuts.className='datetime-shortcuts';panel.append(shortcuts);
     let calendar,month,year,hour,minute;
     if (hasDate) {
       const nav=document.createElement('div');nav.className='datetime-navigation';
-      const prev=button('‹','datetime-month-step',()=>moveMonth(-1));
-      const next=button('›','datetime-month-step',()=>moveMonth(1));
+      const prev=button('','datetime-month-step',()=>moveMonth(-1));
+      const next=button('','datetime-month-step',()=>moveMonth(1));
+      prev.innerHTML=desktopIcon('previous');next.innerHTML=desktopIcon('next');
       month=document.createElement('select');year=document.createElement('select');
       prev.dataset.direction='previous';next.dataset.direction='next';
       nav.append(prev,month,year,next);panel.append(nav);
@@ -69725,7 +70631,7 @@ async function syncActiveMailbox() {
     if(counts)for(const [name,count] of Object.entries(counts))tags.set(name,{...(tags.get(name) || {name,color:'#548879'}),count});
     if(counts)for(const tag of tags.values())tag.count=counts[tag.name] || 0;
     for (const name of selected()) if (!tags.has(name)) tags.set(name, {name, color:'#548879', count:0});
-    const markup = [...tags.values()].filter(tag=>!state.query || tag.name.toLocaleLowerCase().includes(state.query)).sort((a,b) => a.name.localeCompare(b.name,currentI18nLanguage(),{numeric:true,sensitivity:'base'})).map(tag => `<button type="button" class="nav-item mail-tag-filter ${selected().includes(tag.name) ? 'active' : ''}" data-mail-tag="${esc(tag.name)}" aria-pressed="${selected().includes(tag.name)}"><span class="mail-label-check" aria-hidden="true">${selected().includes(tag.name) ? '✓' : ''}</span><span class="mail-label-dot" style="--mail-label-color:${color(tag)}"></span><span class="mail-tag-name" data-user-content>${esc(tag.name)}</span><span class="count">${tag.count}</span></button>`).join('') || `<p class="mail-tags-empty">${state.query ? mailaiText('没有匹配的标签') : mailaiText("用标签整理项目、客户和日常邮件")}</p>`;
+    const markup = [...tags.values()].filter(tag=>!state.query || tag.name.toLocaleLowerCase().includes(state.query)).sort((a,b) => a.name.localeCompare(b.name,currentI18nLanguage(),{numeric:true,sensitivity:'base'})).map(tag => `<button type="button" class="nav-item mail-tag-filter ${selected().includes(tag.name) ? 'active' : ''}" data-mail-tag="${esc(tag.name)}" aria-pressed="${selected().includes(tag.name)}"><span class="mail-label-check" aria-hidden="true">${selected().includes(tag.name) ? desktopIcon('check') : ''}</span><span class="mail-label-dot" style="--mail-label-color:${color(tag)}"></span><span class="mail-tag-name" data-user-content>${esc(tag.name)}</span><span class="count">${tag.count}</span></button>`).join('') || `<p class="mail-tags-empty">${state.query ? mailaiText('没有匹配的标签') : mailaiText("用标签整理项目、客户和日常邮件")}</p>`;
     // The page and the async tag catalogue often resolve to the same controls.
     if (markup !== renderedTags || !nav.firstElementChild) {
       const scroll = nav.querySelector('button') ? nav.scrollTop : 0;
@@ -69799,7 +70705,7 @@ async function syncActiveMailbox() {
   }
   function shell(title, subtitle) {
     ++session;dirty=false;
-    dialog.innerHTML = `<header><div><h2 id="mail-tags-title">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button type="button" class="mail-tags-close" aria-label="${mailaiText("关闭")}" data-i18n-aria="ui.3fd47edce45b" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><div class="mail-tags-message" role="status" aria-live="polite"></div><div class="mail-tags-body"></div>`;
+    dialog.innerHTML = `<header><div><h2 id="mail-tags-title">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button type="button" class="mail-tags-close" aria-label="${mailaiText("关闭")}" data-i18n-aria="ui.3fd47edce45b" data-dialog-close>${desktopIcon('close')}</button></header><div class="mail-tags-message" role="status" aria-live="polite"></div><div class="mail-tags-body"></div>`;
     const titleSource=mailaiCopySource(title),subtitleSource=mailaiCopySource(subtitle);
     mailaiBindUI(dialog.querySelector('#mail-tags-title'),'textContent',()=>mailaiSystemMessage(titleSource));
     mailaiBindUI(dialog.querySelector('header p'),'textContent',()=>mailaiSystemMessage(subtitleSource));
@@ -69944,7 +70850,7 @@ async function syncActiveMailbox() {
   };
 
   function conditionRow(condition = {field:'sender',operator:'contains',value:''}) {
-    return `<div class="mail-tag-condition"><select aria-label="${mailaiText("匹配字段")}" data-field data-i18n-aria="mailTags.55fde6c2daae">${[['sender',mailaiText("发件人")],['subject',mailaiText("主题")],['body',mailaiText("正文")]].map(([value,label]) => `<option value="${value}" data-i18n="${mailaiUICopyKeys.get(mailaiCopySource(label))}" ${condition.field === value ? 'selected' : ''}>${label}</option>`).join('')}</select><select aria-label="${mailaiText("匹配方式")}" data-operator data-i18n-aria="mailTags.e1f0f1cb1ab4">${[['contains',mailaiText("包含")],['equals',mailaiText("等于")],['not_contains',mailaiText("不包含")]].map(([value,label]) => `<option value="${value}" data-i18n="${mailaiUICopyKeys.get(mailaiCopySource(label))}" ${condition.operator === value ? 'selected' : ''}>${label}</option>`).join('')}</select><input aria-label="${mailaiText("匹配内容")}" required maxlength="500" placeholder="${mailaiText("输入地址、域名或关键词")}" value="${esc(condition.value)}" data-i18n-placeholder="mailTags.f9c794b20df9" data-i18n-aria="mailTags.f56dd05e1d51"><button type="button" data-remove-condition aria-label="${mailaiText("移除此条件")}" data-i18n-aria="mailTags.cde3b661f757">×</button></div>`;
+    return `<div class="mail-tag-condition"><select aria-label="${mailaiText("匹配字段")}" data-field data-i18n-aria="mailTags.55fde6c2daae">${[['sender',mailaiText("发件人")],['subject',mailaiText("主题")],['body',mailaiText("正文")]].map(([value,label]) => `<option value="${value}" data-i18n="${mailaiUICopyKeys.get(mailaiCopySource(label))}" ${condition.field === value ? 'selected' : ''}>${label}</option>`).join('')}</select><select aria-label="${mailaiText("匹配方式")}" data-operator data-i18n-aria="mailTags.e1f0f1cb1ab4">${[['contains',mailaiText("包含")],['equals',mailaiText("等于")],['not_contains',mailaiText("不包含")]].map(([value,label]) => `<option value="${value}" data-i18n="${mailaiUICopyKeys.get(mailaiCopySource(label))}" ${condition.operator === value ? 'selected' : ''}>${label}</option>`).join('')}</select><input aria-label="${mailaiText("匹配内容")}" required maxlength="500" placeholder="${mailaiText("输入地址、域名或关键词")}" value="${esc(condition.value)}" data-i18n-placeholder="mailTags.f9c794b20df9" data-i18n-aria="mailTags.f56dd05e1d51"><button type="button" data-remove-condition aria-label="${mailaiText("移除此条件")}" data-i18n-aria="mailTags.cde3b661f757">${desktopIcon('close')}</button></div>`;
   }
   async function manage(tab='tags') {
     if (busy) return;
@@ -70010,7 +70916,7 @@ async function syncActiveMailbox() {
             const host=panel.querySelector('[data-rule-editor]');
             panel.querySelector('.mail-tags-list').hidden=true;
             panel.querySelector('.mail-tags-rule-actions').hidden=true;
-            host.innerHTML=`<form data-rule-form><h3>${rule?mailaiText("编辑规则"):mailaiText("新建自动规则")}</h3><label class="mail-tags-field"><span data-i18n="mailTags.18dba51b47c8">${mailaiText("规则名称")}</span><input name="name" required maxlength="80" value="${esc(rule?.name||'')}" placeholder="${mailaiText("例如：客户合同自动归档")}" data-i18n-placeholder="mailTags.a4873c83cfc1"></label><label class="mail-tags-field"><span data-i18n="mailTags.cbdfb8401c2e">${mailaiText("匹配条件")}</span><select name="match_mode"><option value="all" ${rule?.match_mode!=='any'?'selected':''} data-i18n="mailTags.13c7fe62a93c">${mailaiText("满足全部条件")}</option><option value="any" ${rule?.match_mode==='any'?'selected':''} data-i18n="mailTags.c81426ef298c">${mailaiText("满足任意条件")}</option></select></label><div data-conditions>${(rule?.conditions||[undefined]).map(conditionRow).join('')}</div><button type="button" data-add-condition><span data-i18n="mailTags.ec4e73603d7f">${mailaiText("＋ 添加条件")}</span></button><fieldset><legend><span data-i18n="mailTags.c51c6e6657db">${mailaiText("自动添加标签（可多选）")}</span></legend><div class="mail-tag-choices">${checks(state.tags,rule?.tag_ids)}</div></fieldset><label class="mail-tag-choice"><input name="enabled" type="checkbox" ${rule?.enabled!==false?'checked':''}><span data-i18n="mailTags.d23ee5171cce">${mailaiText("启用规则")}</span></label><div class="mail-rule-preview" data-rule-preview role="status" aria-live="polite"></div><footer><button type="button" data-preview-rule><span data-i18n="mailTags.608ea5151e98">${mailaiText('测试匹配')}</span></button><button type="button" data-cancel-rule><span data-i18n="ui.2cd0f3be8738">${mailaiText("取消")}</span></button><button type="submit" class="primary-action"><span data-i18n="mailTags.b5aa919e9a97">${mailaiText("保存规则")}</span></button></footer></form>`;
+            host.innerHTML=`<form data-rule-form><h3>${rule?mailaiText("编辑规则"):mailaiText("新建自动规则")}</h3><label class="mail-tags-field"><span data-i18n="mailTags.18dba51b47c8">${mailaiText("规则名称")}</span><input name="name" required maxlength="80" value="${esc(rule?.name||'')}" placeholder="${mailaiText("例如：客户合同自动归档")}" data-i18n-placeholder="mailTags.a4873c83cfc1"></label><label class="mail-tags-field"><span data-i18n="mailTags.cbdfb8401c2e">${mailaiText("匹配条件")}</span><select name="match_mode"><option value="all" ${rule?.match_mode!=='any'?'selected':''} data-i18n="mailTags.13c7fe62a93c">${mailaiText("满足全部条件")}</option><option value="any" ${rule?.match_mode==='any'?'selected':''} data-i18n="mailTags.c81426ef298c">${mailaiText("满足任意条件")}</option></select></label><div data-conditions>${(rule?.conditions||[undefined]).map(conditionRow).join('')}</div><button type="button" data-add-condition>${desktopIcon('plus')}<span data-i18n="mailTags.ec4e73603d7f">${mailaiText("添加条件")}</span></button><fieldset><legend><span data-i18n="mailTags.c51c6e6657db">${mailaiText("自动添加标签（可多选）")}</span></legend><div class="mail-tag-choices">${checks(state.tags,rule?.tag_ids)}</div></fieldset><label class="mail-tag-choice"><input name="enabled" type="checkbox" ${rule?.enabled!==false?'checked':''}><span data-i18n="mailTags.d23ee5171cce">${mailaiText("启用规则")}</span></label><div class="mail-rule-preview" data-rule-preview role="status" aria-live="polite"></div><footer><button type="button" data-preview-rule><span data-i18n="mailTags.608ea5151e98">${mailaiText('测试匹配')}</span></button><button type="button" data-cancel-rule><span data-i18n="ui.2cd0f3be8738">${mailaiText("取消")}</span></button><button type="submit" class="primary-action"><span data-i18n="mailTags.b5aa919e9a97">${mailaiText("保存规则")}</span></button></footer></form>`;
             host.querySelector('[data-cancel-rule]').onclick=()=>requestDiscard(()=>{host.replaceChildren();panel.querySelector('.mail-tags-list').hidden=false;panel.querySelector('.mail-tags-rule-actions').hidden=false;});
             const syncConditions=()=>{
               const rows=[...host.querySelectorAll('.mail-tag-condition')];
@@ -70081,13 +70987,13 @@ async function syncActiveMailbox() {
 /* ---- share-links.js ---- */
 /* Large-file cloud share links and COS storage dialog for Compose. */
 function closeShareLinkDialog() {
-  document.getElementById('share-link-dialog').classList.add('hidden');
+  setComposeExtension('share-link-dialog', false);
 }
 
 async function openShareLinkDialog() {
   const session = draftSession, accountId = composeAccountId;
   const current = () => session === draftSession && accountId === composeAccountId && !session.canceled;
-  document.getElementById('share-link-dialog').classList.remove('hidden');
+  if (!setComposeExtension('share-link-dialog', true)) return;
   document.getElementById('share-cos-file').focus();
   try {
     const state = await api('/api/share-storage/config', {accountId});
@@ -70378,12 +71284,12 @@ async function openSignatureManager() {
   try { await loadSignatures(); } catch (err) { return toast(mailaiText('加载签名失败：') + mailaiSystemMessage(err.message), 'error'); }
   renderSignatureManager();
   document.getElementById('signature-ai-options').classList.add('hidden');
-  document.getElementById('signature-manager').classList.remove('hidden');
+  if (setComposeExtension('signature-manager', true)) document.getElementById('signature-name').focus({preventScroll:true});
 }
 
 function closeSignatureManager() {
   clearSignatureImageSelection();
-  document.getElementById('signature-manager').classList.add('hidden');
+  setComposeExtension('signature-manager', false);
 }
 
 async function saveSignature() {
@@ -70421,8 +71327,11 @@ document.getElementById('btn-new-signature').addEventListener('click', () => edi
 document.getElementById('signature-list').addEventListener('click', event => { const button = event.target.closest('[data-signature-id]'); if (button) editSignature(button.dataset.signatureId); });
 document.getElementById('btn-save-signature').addEventListener('click', () => saveSignature().catch(err => toast(mailaiText('保存签名失败：') + mailaiSystemMessage(err.message), 'error')));
 document.getElementById('btn-delete-signature').addEventListener('click', async () => {
-  if (!editingSignatureId || !window.confirm(mailaiText('确定删除这套签名？'))) return;
   const removed = editingSignatureId;
+  const account = composeAccountId;
+  if (!removed || !await mailaiAsk({title:mailaiText('确定删除这套签名？'), danger:true,
+    confirmText:mailaiText('删除'), host:document.querySelector('#signature-manager .signature-manager-card')})) return;
+  if (account !== composeAccountId || removed !== editingSignatureId || document.getElementById('signature-manager').classList.contains('hidden')) return;
   signatureState = await api(`/api/mail/signatures/${encodeURIComponent(removed)}`, {method:'DELETE'});
   editingSignatureId = '';
   if (currentSignatureId === removed) renderComposeSignature('');
@@ -70489,7 +71398,7 @@ function migrationLinks(item, accountId) {
   const dialog = document.createElement('dialog');
   dialog.className = 'migration-password-dialog migration-volumes';
   dialog.setAttribute('aria-labelledby', 'migration-volumes-title');
-  dialog.innerHTML = '<form method="dialog"><header><h3 id="migration-volumes-title"></h3><button type="submit">×</button></header><p></p><ol></ol></form>';
+  dialog.innerHTML = `<form method="dialog"><header><h3 id="migration-volumes-title"></h3><button type="submit" data-dialog-close data-i18n-aria="dlg.close">${desktopIcon('close')}</button></header><p></p><ol></ol></form>`;
   dialog.querySelector('h3').textContent = mailaiTemplate`迁移包已分为 ${item.volumes.length} 卷`;
   dialog.querySelector('button').setAttribute('aria-label', mailaiT('dlg.close'));
   dialog.querySelector('p').textContent = mailaiText('请逐卷下载并放在同一目录。导入时一次选中所有分卷，顺序不限。');
@@ -70499,7 +71408,8 @@ function migrationLinks(item, accountId) {
     link.href = `/api/system/portable-backups/download/${encodeURIComponent(item.filename)}?` +
         new URLSearchParams({part:part.index, mailai_account:accountId || ''});
     link.download = part.filename;
-    link.textContent = mailaiTemplate`下载第 ${part.index} 卷 · ${formatFileSize(part.size)}`;
+    link.innerHTML = desktopIcon('download');
+    link.append(' ', mailaiTemplate`下载第 ${part.index} 卷 · ${formatFileSize(part.size)}`);
     row.append(link); list.append(row);
   }
   dialog.addEventListener('close', () => dialog.remove(), {once:true});
@@ -71484,6 +72394,16 @@ function initPaneResizers() {
     sizes = applyPaneSizes(preferredSizes);
   });
   window.addEventListener('blur', () => cancelDrag?.());
+  // Changing the interface scale or returning from settings can resize the
+  // workspace without a window resize. Only refit the displayed widths.
+  let fittedWidth = layout.clientWidth;
+  const refitWorkspace = () => {
+    const width = layout.clientWidth;
+    if (!width || width === fittedWidth || layout.classList.contains('pane-resize-preview')) return;
+    fittedWidth = width;
+    sizes = applyPaneSizes(preferredSizes, width);
+  };
+  new ResizeObserver(refitWorkspace).observe(layout);
   window.addEventListener('resize', () => {
     cancelDrag?.();
     sidebarSnap?.finish();
@@ -71491,7 +72411,7 @@ function initPaneResizers() {
       closeFacet();
       setAccountsOpen(false);
     } else positionOpenRailPopup();
-    sizes = applyPaneSizes(preferredSizes);
+    refitWorkspace();
   });
   function setAssistantCompact(active, viewport, restoreWidth, chat) {
     // Respect a manual expansion until the next automatic layout transition.

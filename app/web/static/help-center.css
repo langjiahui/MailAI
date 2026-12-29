@@ -179,8 +179,9 @@ html[data-theme] body #system-view [data-system-panel="guide"] .help-faq { borde
 #system-view [data-system-panel="guide"] .help-progress { color:var(--desk-accent); font-size:11px; white-space:nowrap; }
 #system-view [data-system-panel="guide"] .help-step-status { display:inline-block; margin-top:4px; font-size:11px; line-height:1.5; color:var(--desk-muted); }
 #system-view [data-system-panel="guide"] [data-learn-step][data-complete="true"] :is(.help-step-number,.help-step-status) { color:var(--desk-accent); }
-#system-view [data-system-panel="guide"] [data-learn-step][data-complete="true"] .help-step-number { font-size:0; }
-#system-view [data-system-panel="guide"] [data-learn-step][data-complete="true"] .help-step-number::after { content:'✓'; font-size:16px; }
+#system-view [data-system-panel="guide"] [data-learn-step]:not([data-complete="true"]) .help-step-number>.desktop-icon { display:none; }
+#system-view [data-system-panel="guide"] [data-learn-step][data-complete="true"] .help-step-number { position:relative; font-size:0; }
+#system-view [data-system-panel="guide"] .help-step-number>.desktop-icon { position:absolute; inset:0; margin:auto; width:18px; height:18px; }
 #system-view [data-system-panel="guide"] .help-start-steps li+li { border:0; }
 #system-view [data-system-panel="guide"] .help-discover { margin:0 0 24px; color:var(--desk-ink); }
 #system-view [data-system-panel="guide"] .help-discover summary { width:fit-content; min-height:32px; font-size:13px; font-weight:600; cursor:pointer; }

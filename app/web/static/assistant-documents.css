@@ -57,7 +57,9 @@ html[data-theme] body #assistant-attachment-stage .assistant-file-chip {
 #assistant-attachment-stage .assistant-file-chip span { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:10px; }
 #assistant-attachment-stage .assistant-file-chip svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
 #assistant-attachment-stage .assistant-file-chip .file-chip-chevron { width:10px; height:10px; }
-html[data-theme] body #assistant-attachment-stage .assistant-file-add { width:24px; height:28px; flex:none; padding:0; font-size:18px; line-height:1; }
+html[data-theme] body #assistant-attachment-stage .assistant-file-add { width:24px; height:28px; flex:none; }
+#assistant-attachment-stage :is(.assistant-file-add,[data-attachment-remove]),
+#assistant-image-previews button { display:grid; place-items:center; padding:0; }
 html[data-theme] body #assistant-attachment-stage :is(.assistant-file-chip,.assistant-file-add,.assistant-file-card button):is(:hover,:focus-visible) { background:var(--desk-hover)!important; color:var(--desk-ink)!important; }
 html[data-theme] body #assistant-attachment-stage .assistant-file-popover {
   display:block; box-sizing:border-box; position:absolute; z-index:60; right:0; bottom:calc(100% + 8px);
@@ -71,7 +73,6 @@ html[data-theme] body #assistant-attachment-stage .assistant-file-popover {
 #assistant-attachment-stage .assistant-file-card b { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; }
 html[data-theme] body #assistant-attachment-stage :is(.assistant-file-card small,.assistant-file-hint) { display:block; margin-top:3px; color:var(--desk-muted)!important; font-size:10px; line-height:1.5; }
 #assistant-attachment-stage .assistant-file-card button { width:28px; height:28px; flex:none; }
-html[data-theme] body #assistant-attachment-stage [data-attachment-remove] { font-size:18px; line-height:1; }
 #assistant-attachment-stage .attachment-preview-action svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; }
 #assistant-attachment-stage .unavailable { opacity:.7; }
 html[data-theme] body :is(#assistant-attachment-stage,#assistant-attachment-picker) :is(button,textarea,summary):focus-visible { outline:2px solid var(--desk-accent)!important; outline-offset:2px; }
@@ -87,6 +88,8 @@ html[data-theme] body dialog#assistant-attachment-picker>footer { background:tra
 @media(pointer:coarse) { #assistant-attachment-picker>header button,#assistant-attachment-stage .assistant-file-card button { min-width:40px; min-height:40px; } html[data-theme] body #assistant-attachment-stage :is(.assistant-file-chip,.assistant-file-add) { min-height:36px; } }
 
 /* Mail scope and material choices share the same header as ordinary chat. */
+#assistant-panel .version-link, .source-return button { display:inline-flex; align-items:center; gap:4px; }
+#assistant-panel .version-link > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 #assistant-panel .assistant-composer.has-mail-context { container:mail-composer / inline-size; }
 html[data-theme] body #assistant-panel .has-mail-context :is(#assistant-work-context-pill,#assistant-scope-clear,#assistant-skill-trigger) { display:none!important; }
 html[data-theme] body #assistant-panel #assistant-form .run-context {

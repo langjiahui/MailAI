@@ -122,7 +122,7 @@
     clearTimeout(timer);
     const backLink=back?action(back,icon('left')+esc(back==='discover'?mailaiText('发现技能'):mailaiText('全部技能')),'','skill-back'):'';
     panel.innerHTML=`<div class="skill-body">${backLink}${title?`<h2>${esc(title)}</h2>`:''}
-      <div class="skill-alert" role="alert" hidden><span class="skill-alert-icon" aria-hidden="true">!</span><span class="skill-alert-text"></span><button type="button" class="skill-alert-close" data-skill-alert-close aria-label="${esc(mailaiText('关闭'))}">×</button></div>${html}${accountFoot()}</div>`;
+      <div class="skill-alert" role="alert" hidden><span class="skill-alert-icon" aria-hidden="true">${xiaoyouIcon('warning')}</span><span class="skill-alert-text"></span><button type="button" class="skill-alert-close" data-skill-alert-close aria-label="${esc(mailaiText('关闭'))}">${xiaoyouIcon('close')}</button></div>${html}${accountFoot()}</div>`;
     panel.scrollTop=0;
   }
   function caption(s,installed=false){

@@ -61,23 +61,30 @@
     :root:not([data-ui-motion-paused]) #mailbox-rail .rail-icon-motion {
       transform-box:fill-box;
       transform-origin:center;
-      transition:transform var(--motion-fast) ease-out;
+      transition:transform var(--icon-settle) var(--icon-ease);
     }
-    :root:not([data-ui-motion-paused]) #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):hover:enabled .rail-icon-motion {
+    :root:not([data-ui-motion-paused]) #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):is(:hover,:focus-visible):enabled:not([aria-disabled="true"],[aria-busy="true"]) .rail-icon-motion {
       transform:var(--rail-hover-transform);
+      transition-duration:var(--icon-enter);
+      transition-timing-function:var(--icon-enter-ease);
     }
-    #mailbox-rail [data-rail-folder="inbox"] { --rail-hover-transform:translateY(-1.6px) scale(1.08); }
-    #mailbox-rail [data-rail-folder="unread"] { --rail-hover-transform:scale(1.07); }
-    #mailbox-rail [data-rail-folder="unread"] > i { --rail-hover-transform:scale(1.25); }
-    #mailbox-rail [data-rail-folder="sent"] { --rail-hover-transform:translate(2px,-2px) rotate(7deg); }
-    #mailbox-rail [data-rail-folder="drafts"] { --rail-hover-transform:translateX(1.4px) scaleX(1.09); }
-    #mailbox-rail [data-rail-folder="favorites"] { --rail-hover-transform:rotate(-12deg) scale(1.1); }
+    :root:not([data-ui-motion-paused]) #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):active:enabled:not([aria-disabled="true"],[aria-busy="true"],[data-paper-press]) .rail-icon-motion {
+      transform:var(--icon-pressed);
+      transition-duration:var(--icon-press);
+      transition-timing-function:var(--icon-ease);
+    }
+    #mailbox-rail [data-rail-folder="inbox"] { --rail-hover-transform:var(--icon-lift); }
+    #mailbox-rail [data-rail-folder="unread"] { --rail-hover-transform:scale(1.1); }
+    #mailbox-rail [data-rail-folder="unread"] > i { --rail-hover-transform:scale(1.15); }
+    #mailbox-rail [data-rail-folder="sent"] { --rail-hover-transform:var(--icon-send); }
+    #mailbox-rail [data-rail-folder="drafts"] { --rail-hover-transform:translateX(1.5px); }
+    #mailbox-rail [data-rail-folder="favorites"] { --rail-hover-transform:var(--icon-mark); }
     #mailbox-rail [data-rail-folder="local_archive"] { --rail-hover-transform:translateY(-1.5px); }
-    #mailbox-rail [data-rail-folder="trash"] { --rail-hover-transform:translateY(-1px) rotate(-12deg); }
-    #mailbox-rail [data-rail-facet="server-folder-group"] { --rail-hover-transform:translate(1px,-1.6px); }
-    #mailbox-rail [data-rail-facet="ai-category-group"] { --rail-hover-transform:scale(1.2) rotate(15deg); }
-    #mailbox-rail [data-rail-facet="mail-tag-group"] { --rail-hover-transform:rotate(12deg); }
-    #mailbox-rail-account { --rail-hover-transform:scale(1.08); }
+    #mailbox-rail [data-rail-folder="trash"] { --rail-hover-transform:translateY(-1px) rotate(-9deg); }
+    #mailbox-rail [data-rail-facet="server-folder-group"] { --rail-hover-transform:translate(1px,-1.5px); }
+    #mailbox-rail [data-rail-facet="ai-category-group"] { --rail-hover-transform:scale(1.1) rotate(18deg); }
+    #mailbox-rail [data-rail-facet="mail-tag-group"] { --rail-hover-transform:var(--icon-tag); }
+    #mailbox-rail-account { --rail-hover-transform:scale(1.065); }
   }
   #mailbox-rail :is(.rail-shortcuts > button,#mailbox-rail-account):focus-visible { outline:2px solid var(--desk-accent); outline-offset:1px; }
   #mailbox-rail > #mailbox-rail-account { margin-block-start:auto; margin-block-end:3px; border-radius:50%; }

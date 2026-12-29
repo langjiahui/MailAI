@@ -65,6 +65,13 @@ const {chromium,webkit}=require('playwright');
       else assert.notEqual(hover.color,rest.color,'The icon keeps its hover color');
     }
     assert.equal(railTransforms.size,railButtons.length,'Each shortcut has distinct feedback');
+    await account.click();
+    const allInboxes = rail.locator('[data-rail-all-inboxes]');
+    await allInboxes.hover();
+    await waitForStill(await allInboxes.elementHandle());
+    assert.notEqual(await allInboxes.locator('.rail-account-avatar svg').evaluate(n=>getComputedStyle(n).transform),
+      'none', 'The all-inboxes glyph responds inside the account picker');
+    await page.keyboard.press('Escape');
     for (const [revision,button] of [[1,unread],[3,account]]) {
       await button.hover();
       await waitForStill(await button.elementHandle());

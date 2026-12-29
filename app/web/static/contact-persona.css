@@ -269,19 +269,64 @@ html[data-theme="dark"] .contact-role-pill[data-role-key="partner"] {
   display: grid;
   gap: 12px;
 }
+/* Size the role grid after interface zoom, independently of the quick contact editor. */
+#role-presets-dialog {
+  container: role-presets / inline-size;
+  width: min(1120px, calc((100dvw - 24px) / var(--fz, 1)));
+  --preset-gap: clamp(5px, 3.5dvh / var(--fz, 1) - 18px, 12px);
+  --preset-inset: clamp(12px, 2cqi, 22px);
+}
+#role-presets-dialog > header,
+#role-presets-dialog footer,
+#role-presets-dialog .persona-dialog-body {
+  padding: calc(var(--preset-gap) + 4px) var(--preset-inset);
+}
+#role-presets-dialog footer {
+  flex-wrap: wrap;
+}
+#role-presets-dialog [data-presets-status] {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: auto;
+}
+#role-presets-dialog [data-presets-status]:empty,
+.role-preset-switch {
+  display: none;
+}
+#role-presets-dialog form .persona-dialog-body {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--preset-gap) + 4px);
+  overscroll-behavior: contain;
+}
 .role-preset-card {
   border: 1px solid var(--desk-line);
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: calc(var(--preset-gap) + 2px) 16px;
   background: var(--desk-muted-surface);
   display: grid;
-  gap: 10px;
+  align-content: start;
+  gap: var(--preset-gap);
 }
 .role-preset-card-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+.role-preset-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.role-preset-card-head .role-preset-icon {
+  color: var(--desk-accent);
+  width: 20px;
+  height: 20px;
 }
 .role-preset-card-head strong {
   font-size: 14px;
@@ -311,6 +356,95 @@ html[data-theme="dark"] .contact-role-pill[data-role-key="partner"] {
   color: var(--desk-ink);
   font: inherit;
   font-size: 13px;
+}
+.role-preset-card .role-preset-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  row-gap: var(--preset-gap);
+}
+.role-preset-card label {
+  min-width: 0;
+  gap: 4px;
+  line-height: 1.35;
+}
+#role-presets-dialog .role-preset-card :is(input, select, textarea) {
+  padding-block: clamp(6px, var(--preset-gap), 8px);
+  background-color: var(--desk-surface) !important;
+}
+/* WebKit otherwise counts the full selected signature in the form's scroll width. */
+.role-preset-card select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.role-preset-card textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+/* Short screens have room beside each field for the label. */
+@media (max-height: 780px) {
+  @container role-presets (min-width: 960px) and (max-width: 1519px) {
+    .role-preset-card .role-preset-grid {
+      grid-template-columns: max-content minmax(0, 1fr);
+    }
+    .role-preset-card label {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      align-items: center;
+      column-gap: 10px;
+    }
+  }
+}
+/* Align matching fields across all four roles on panoramic windows. */
+@media (min-aspect-ratio: 2/1) {
+  #role-presets-dialog {
+    width: min(1720px, calc((100dvw - 24px) / var(--fz, 1)));
+  }
+}
+@container role-presets (min-width: 1520px) {
+  #role-presets-dialog form .persona-dialog-body {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .role-preset-card .role-preset-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Split views and the standalone compose window keep all four roles one click away. */
+@container role-presets (max-width: 819px) {
+  #role-presets-dialog form .persona-dialog-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .role-preset-card:not([data-active]),
+  .role-preset-card-head .role-preset-icon {
+    display: none;
+  }
+  .role-preset-switch {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 6px;
+    padding: 12px var(--preset-inset) 0;
+  }
+  .role-preset-switch button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 4px;
+    min-height: 40px;
+    border: 1px solid var(--desk-line);
+    border-radius: 8px;
+    font: inherit;
+    background: var(--desk-surface);
+    color: var(--desk-ink);
+    cursor: pointer;
+  }
+  .role-preset-switch button:is(:hover, :focus-visible) {
+    background: var(--desk-hover);
+  }
+  .role-preset-switch button[aria-pressed="true"] {
+    border-color: var(--desk-accent);
+    background: var(--desk-selected);
+    color: var(--desk-accent);
+    font-weight: 600;
+  }
 }
 .persona-dialog footer {
   display: flex;

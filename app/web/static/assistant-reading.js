@@ -313,6 +313,8 @@ window.mailaiReading=(()=>{
     const row=el.querySelector('.assistant-action-buttons')||el;
     const lessBtn=button(t('less'),()=>{storage('mute.'+kind,Date.now()+604800000);el.remove();});
     const neverBtn=button(t('never'),()=>{storage('mute.'+kind,1e15);el.remove();});
+    lessBtn.dataset.i18n='runs.less';
+    neverBtn.dataset.i18n='runs.never';
     lessBtn.className='assistant-hint-quiet';
     neverBtn.className='assistant-hint-quiet';
     row.append(lessBtn,neverBtn);
@@ -384,7 +386,12 @@ window.mailaiReading=(()=>{
     if(text.length+header.length>12000){toast(t('tooLong'),'warn');return;}
     window.showSecretaryChat();window.mailaiRuns.fresh();
     input.value=header+text;
-    const chip=button(t('versionOf')+' '+item.title+' ×',resetVersion);
+    const chip=button('',resetVersion);
+    const label=document.createElement('span');
+    label.textContent=t('versionOf')+' '+item.title;
+    chip.append(label);
+    chip.insertAdjacentHTML('beforeend',xiaoyouIcon('close'));
+    chip.setAttribute('aria-label',label.textContent+' · '+mailaiText('移除'));
     chip.className='version-link';
     document.querySelector('.assistant-context-row').append(chip);
     parent={mid:item.mid,owner:owner(),chip};
@@ -453,9 +460,10 @@ window.mailaiReading=(()=>{
       const rows=await api(notePath(cid),{accountId});
       if(cid!==assistantConversationId||accountId!==owner()||!rows.length)return;
       host.querySelector('.digest-link')?.remove();
-      const link=button(t('digest')+' · '+rows.length+'  ›',()=>{
+      const link=button(t('digest')+' · '+rows.length,()=>{
         document.querySelector('.run-context').click();
       });
+      link.insertAdjacentHTML('beforeend',xiaoyouIcon('next'));
       link.className='digest-link';
       host.querySelector('.assistant-message.bot:last-child .assistant-turn-footer')?.append(link);
     }catch{}
@@ -475,12 +483,12 @@ window.mailaiReading=(()=>{
   const commands=[space,...['history','layout','float'].map(id=>document.getElementById('assistant-'+id))];
   more.type='button';more.id='assistant-overflow';
   more.innerHTML=`<svg viewBox="0 0 20 20" aria-hidden="true">
-    <circle class="hover-icon-part" cx="5" cy="10" r="1.5"/>
+    <circle class="hover-icon-part" cx="10" cy="5" r="1.5"/>
     <circle class="hover-icon-part" cx="10" cy="10" r="1.5"/>
-    <circle class="hover-icon-part" cx="15" cy="10" r="1.5"/>
+    <circle class="hover-icon-part" cx="10" cy="15" r="1.5"/>
   </svg>`;
   more.setAttribute('aria-controls',menu.id);more.setAttribute('aria-expanded','false');
-  tools.insertBefore(more,document.getElementById('assistant-close'));
+  tools.prepend(more);
   menu.addEventListener('click',event=>{
     if(!menu.hidden&&event.target.closest('[data-secretary-view]'))close(true);
   });
@@ -580,7 +588,7 @@ window.mailaiReading=(()=>{
       const b=document.createElement('button');
       b.type='button';b.dataset.command=source.id;b.textContent=source.title||source.getAttribute('aria-label')||source.textContent;
       b.onclick=()=>{close(true);source.click();};
-      b.prepend(mailaiMenuIcon(source===space?'context':'',source===space?null:source.querySelector('svg')));
+      b.prepend(mailaiMenuIcon('',source.querySelector('svg')));
       actions.append(b);
     }
     menu.hidden=false;
@@ -771,7 +779,8 @@ window.mailaiSourceVisit=(()=>{
       const bar=document.createElement('div');
       bar.className='source-return';
       const button=document.createElement('button');button.type='button';
-      button.textContent=mailaiText('← 返回对话');
+      button.innerHTML=xiaoyouIcon('back')+'<span data-i18n="asst.backChat">返回对话</span>';
+      applyI18n(button);
       button.onclick=()=>finish(true);bar.append(button);
       visit={owner:owner(),trigger,bar,scroll:host.scrollTop,top:pane.scrollTop,listTop:document.getElementById('email-list').scrollTop,
         original:specialMailbox?null:selectedEmailDetail,context:assistantReadingEmailId(),account:selectedEmailAccountId,

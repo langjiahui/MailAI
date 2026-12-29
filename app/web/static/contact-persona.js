@@ -1,6 +1,13 @@
 /* Communication personas for contacts, role presets, and smart compose matching. */
 (() => {
   const ROLE_KEYS = ['leader', 'customer', 'colleague', 'partner'];
+  const roleIcons = {
+    leader: '<circle cx="9" cy="7.5" r="3.75"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M18.5 3l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.7 1.4.5-3-2.1-2.1 3-.4z"/>',
+    customer: '<rect x="2.5" y="7" width="19" height="13.5" rx="2.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2.5 12q9.5 4 19 0M12 13v2"/>',
+    colleague: '<circle cx="9" cy="8" r="3.8"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 4.5a3.7 3.7 0 0 1 0 7.1M18 14.2a5 5 0 0 1 4 5V20"/>',
+    partner: '<path d="M3 5 1 13l3 1 2-8-3-1Zm18 0 2 8-3 1-2-8 3-1ZM6 7h4l2-1h3l3 1m-8 0-2.3 3a1.7 1.7 0 0 0 2.5 2.2L13 10l5 4.5a1.8 1.8 0 0 1-2.4 2.6L13 15m3 2.4a1.8 1.8 0 0 1-3 1.4l-2-1.7m2 1.7a1.8 1.8 0 0 1-3 1L4 14m14 .5 2-1.5"/>',
+  };
+  const roleIcon = key => `<svg class="role-preset-icon" viewBox="0 0 24 24" aria-hidden="true">${roleIcons[key]}</svg>`;
   const roleLabel = key => {
     const map = {
       leader: mailaiText('汇报对象 / 领导'),
@@ -45,14 +52,15 @@
   const fieldsHost = document.querySelector('.contact-editor-fields');
   const favoriteCheck = fieldsHost?.querySelector('.contact-favorite-check');
   let personaSection = null;
-  let cachedSignatures = [];
+  const cachedSignatures = new Map();
   const loadAccountSignatures = async accountId => {
     try {
       const data = await api('/api/mail/signatures', { accountId });
-      cachedSignatures = Array.isArray(data?.items) ? data.items : [];
-      return cachedSignatures;
+      const items = Array.isArray(data?.items) ? data.items : [];
+      cachedSignatures.set(accountId, items);
+      return items;
     } catch (_) {
-      return cachedSignatures;
+      return cachedSignatures.get(accountId) || [];
     }
   };
   const fillSignatureOptions = (select, items, emptyLabel, selectedId) => {
@@ -65,44 +73,47 @@
   if (fieldsHost && favoriteCheck) {
     personaSection = document.createElement('details');
     personaSection.className = 'persona-editor-details';
-    const tones = toneOptions();
     personaSection.innerHTML = `
       <summary>
-        <span>${esc(mailaiText('沟通画像与写作预设'))}</span>
-        <small>${esc(mailaiText('用于写信、催办与小邮草拟时匹配语气与签名'))}</small>
+        <span data-i18n="persona.sectionTitle">${esc(mailaiText('沟通画像与写作预设'))}</span>
+        <small data-i18n="persona.sectionHint">${esc(mailaiText('用于写信、催办与小邮草拟时匹配语气与签名'))}</small>
       </summary>
       <div class="persona-editor-grid">
         <p class="persona-editor-detected" data-persona-detected hidden></p>
         <label>
-          <span>${esc(mailaiText('沟通角色'))}</span>
+          <span data-i18n="persona.roleLabel">${esc(mailaiText('沟通角色'))}</span>
           <select id="contact-persona-role">
-            <option value="">${esc(mailaiText('自动识别'))}</option>
+            <option value="" data-i18n="persona.roleAuto">${esc(mailaiText('自动识别'))}</option>
             ${ROLE_KEYS.map(key => `<option value="${key}">${esc(roleLabel(key))}</option>`).join('')}
           </select>
         </label>
         <label>
-          <span>${esc(mailaiText('默认语气'))}</span>
+          <span data-i18n="persona.tone">${esc(mailaiText('默认语气'))}</span>
           <select id="contact-persona-tone">
-            <option value="">${esc(mailaiText('跟随角色预设'))}</option>
-            ${tones.map(t => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('')}
+            <option value="" data-i18n="persona.toneFollowRole">${esc(mailaiText('跟随角色预设'))}</option>
           </select>
         </label>
         <label>
-          <span>${esc(mailaiText('常用称呼'))}</span>
-          <input id="contact-persona-salutation" maxlength="80" autocomplete="off" placeholder="${esc(mailaiText('例如：张总您好：'))}">
+          <span data-i18n="persona.salutation">${esc(mailaiText('常用称呼'))}</span>
+          <input id="contact-persona-salutation" maxlength="80" autocomplete="off" data-i18n-placeholder="persona.salutationPh" placeholder="${esc(mailaiText('例如：张总您好：'))}">
         </label>
         <label>
-          <span>${esc(mailaiText('专属签名'))}</span>
+          <span data-i18n="persona.signature">${esc(mailaiText('专属签名'))}</span>
           <select id="contact-persona-signature">
-            <option value="">${esc(mailaiText('跟随角色或默认签名'))}</option>
+            <option value="" data-i18n="persona.sigFollowDefault">${esc(mailaiText('跟随角色或默认签名'))}</option>
           </select>
         </label>
         <label class="wide">
-          <span>${esc(mailaiText('沟通与写作要求'))}</span>
-          <textarea id="contact-persona-hint" rows="2" maxlength="400" placeholder="${esc(mailaiText('例如：先给结论与风险；对外称呼用贵司'))}"></textarea>
+          <span data-i18n="persona.writingHint">${esc(mailaiText('沟通与写作要求'))}</span>
+          <textarea id="contact-persona-hint" rows="2" maxlength="400" data-i18n-placeholder="persona.writingHintPh" placeholder="${esc(mailaiText('例如：先给结论与风险；对外称呼用贵司'))}"></textarea>
         </label>
       </div>`;
-    favoriteCheck.before(personaSection);
+    favoriteCheck.after(personaSection);
+    for (const option of personaSection.querySelectorAll('#contact-persona-role option[value]:not([value=""])')) {
+      option.dataset.i18n = 'persona.role.' + option.value;
+    }
+    const tones = personaSection.querySelector('#contact-persona-tone');
+    for (const option of document.getElementById('compose-ai-tone')?.options || []) tones.append(option.cloneNode(true));
 
     const prevEdit = window.mailaiDirectoryEdit;
     window.mailaiDirectoryEdit = item => {
@@ -124,10 +135,20 @@
       personaSection.open = Boolean(comm.role_key || comm.tone || comm.salutation || comm.writing_hint || comm.signature_id);
       const sigSelect = document.getElementById('contact-persona-signature');
       const account = contactCenterSession?.accountId || activeMailAccount()?.id;
-      fillSignatureOptions(sigSelect, cachedSignatures, mailaiText('跟随角色或默认签名'), comm.signature_id || '');
+      const session = contactEditorSession;
+      const setSignatures = items => {
+        fillSignatureOptions(sigSelect, items, mailaiText('跟随角色或默认签名'), comm.signature_id || '');
+        sigSelect.options[0].dataset.i18n = 'persona.sigFollowDefault';
+        // Keep the saved reference even if the list is still loading or unavailable.
+        if (comm.signature_id && !sigSelect.value) {
+          sigSelect.add(new Option(mailaiText('专属签名'), comm.signature_id, false, true));
+        }
+      };
+      setSignatures(cachedSignatures.get(account) || []);
+      const initial = sigSelect.value;
       if (account) {
         loadAccountSignatures(account).then(items => {
-          fillSignatureOptions(sigSelect, items, mailaiText('跟随角色或默认签名'), comm.signature_id || '');
+          if (contactEditorSession === session && sigSelect.value === initial) setSignatures(items);
         });
       }
     };
@@ -147,7 +168,7 @@
   let rolePresetsDialog = null;
   let roleDialogRev = 0;
 
-  async function openRolePresetsDialog(accountId) {
+  async function openRolePresetsDialog(accountId, opener) {
     if (!rolePresetsDialog) {
       rolePresetsDialog = document.createElement('dialog');
       rolePresetsDialog.id = 'role-presets-dialog';
@@ -163,33 +184,36 @@
           <h2 id="role-presets-title">${esc(mailaiText('分角色写作与签名预设'))}</h2>
           <p>${esc(mailaiText('为不同沟通对象配置默认语气、称呼风格、写作要点与匹配签名；仅保存在当前邮箱。'))}</p>
         </div>
-        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
+        <button type="button" data-persona-close aria-label="${esc(mailaiT('dlg.close') || mailaiText('关闭'))}" data-dialog-close>${desktopIcon('close')}</button>
       </header>
       <div class="persona-dialog-body"><p class="persona-dialog-status">${esc(mailaiText('正在加载…'))}</p></div>`;
     rolePresetsDialog.querySelector('[data-persona-close]').onclick = () => mailaiDismissDialog(rolePresetsDialog);
-    if (!rolePresetsDialog.open) rolePresetsDialog.showModal();
+    if (!rolePresetsDialog.open) {
+      // WebKit doesn't focus clicked buttons. Give the native dialog a return target.
+      opener.focus({ preventScroll: true });
+      rolePresetsDialog.showModal();
+    }
     try {
       const data = await api('/api/mail/contacts/role-presets', { accountId: targetAccount });
       if (!rolePresetsDialog.open || rev !== roleDialogRev) return;
       const sigs = data.signatures || [];
       const presets = data.presets || {};
       const tones = toneOptions();
-      rolePresetsDialog.innerHTML = `
-        <header>
-          <div>
-            <h2 id="role-presets-title">${esc(mailaiText('分角色写作与签名预设'))}</h2>
-            <p>${esc(mailaiText('为不同沟通对象配置默认语气、称呼风格、写作要点与匹配签名；仅保存在当前邮箱。'))}</p>
-          </div>
-          <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
-        </header>
+      rolePresetsDialog.querySelector('.persona-dialog-body').outerHTML = `
         <form>
+          <div class="role-preset-switch" role="group" aria-label="${esc(mailaiText('沟通角色'))}">
+            ${ROLE_KEYS.map(key => `
+              <button type="button" data-preset-role="${key}" aria-controls="role-preset-${key}">${roleIcon(key)}${esc(roleShortLabel(key))}</button>`
+            ).join('')}
+          </div>
           <div class="persona-dialog-body">
             ${ROLE_KEYS.map(key => {
               const p = presets[key] || {};
               return `
-                <section class="role-preset-card" data-role-card="${key}">
+                <section class="role-preset-card" data-role-card="${key}" id="role-preset-${key}" aria-labelledby="role-name-${key}">
                   <div class="role-preset-card-head">
-                    <strong>${esc(roleLabel(key))}</strong>
+                    ${roleIcon(key)}
+                    <strong id="role-name-${key}">${esc(roleLabel(key))}</strong>
                   </div>
                   <div class="role-preset-grid">
                     <label>
@@ -216,16 +240,29 @@
                   </div>
                 </section>`;
             }).join('')}
-            <p class="persona-dialog-status" data-presets-status></p>
           </div>
           <footer>
+            <p class="persona-dialog-status" data-presets-status role="status"></p>
             <button type="button" data-persona-close>${esc(mailaiText('取消'))}</button>
             <button type="submit" class="primary-action">${esc(mailaiText('保存角色预设'))}</button>
           </footer>
         </form>`;
-      for (const close of rolePresetsDialog.querySelectorAll('[data-persona-close]')) {
-        close.onclick = () => mailaiDismissDialog(rolePresetsDialog);
+      // Keep all edits in one form. Narrowing the window keeps the current role in view.
+      const switches = rolePresetsDialog.querySelectorAll('[data-preset-role]');
+      const cards = rolePresetsDialog.querySelectorAll('[data-role-card]');
+      const selectRole = key => {
+        for (const button of switches) button.setAttribute('aria-pressed', String(button.dataset.presetRole === key));
+        for (const card of cards) card.toggleAttribute('data-active', card.dataset.roleCard === key);
+      };
+      selectRole(ROLE_KEYS[0]);
+      for (const button of switches) {
+        button.onclick = () => {
+          selectRole(button.dataset.presetRole);
+          rolePresetsDialog.querySelector('.persona-dialog-body').scrollTop = 0;
+        };
       }
+      for (const card of cards) card.addEventListener('focusin', () => selectRole(card.dataset.roleCard));
+      rolePresetsDialog.querySelector('footer [data-persona-close]').onclick = () => mailaiDismissDialog(rolePresetsDialog);
       rolePresetsDialog.querySelector('form').onsubmit = async event => {
         event.preventDefault();
         const submit = rolePresetsDialog.querySelector('[type="submit"]');
@@ -234,7 +271,7 @@
         status.classList.remove('is-error');
         status.textContent = mailaiText('正在保存…');
         const payload = {};
-        for (const card of rolePresetsDialog.querySelectorAll('[data-role-card]')) {
+        for (const card of cards) {
           const key = card.dataset.roleCard;
           payload[key] = {
             tone: card.querySelector('[data-preset-field="tone"]').value,
@@ -274,7 +311,7 @@
     btn.className = 'persona-role-presets-btn';
     mailaiBindUI(btn, '@aria-label', () => mailaiText('配置分角色写作与签名预设'));
     mailaiBindUI(btn, 'textContent', () => mailaiText('角色写作预设'));
-    btn.onclick = () => openRolePresetsDialog(contactAccountId());
+    btn.onclick = () => openRolePresetsDialog(contactAccountId(), btn);
     newContactBtn.before(btn);
   }
 
@@ -415,7 +452,7 @@
           <h2 id="quick-persona-title">${esc(mailaiText('调整收件人沟通画像'))}</h2>
           <p>${esc(primaryRecipient.display_name ? `${primaryRecipient.display_name} <${primaryRecipient.email}>` : primaryRecipient.email)} · ${esc(mailaiText('修改后仅保存在当前邮箱通讯录，并在下次写信、催办或回复时自动匹配。'))}</p>
         </div>
-        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button>
+        <button type="button" data-persona-close aria-label="${esc(mailaiText('关闭'))}" data-dialog-close>${desktopIcon('close')}</button>
       </header>
       <form>
         <div class="persona-dialog-body">
@@ -538,7 +575,7 @@
       return;
     }
     if (action === 'presets') {
-      openRolePresetsDialog(composeAccountId);
+      openRolePresetsDialog(composeAccountId, actionBtn);
     }
   });
 

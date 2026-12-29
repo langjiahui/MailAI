@@ -47,7 +47,7 @@
   }
   function update(){
     handle.hidden=!enabled();
-    if(expanded&&document.body.matches('.assistant-visible.assistant-floating:not(.assistant-adjusting)')){
+    if(document.body.matches('.assistant-visible.assistant-floating:not(.assistant-adjusting)')){
       applyAssistantLayout(floatingLayout());
     }
     if(handle.hidden){if(drag)finish(false);return;}
@@ -140,6 +140,13 @@
   document.addEventListener('mailai:language-changed',updateWidthLabel);
   let layoutFrame=0;
   const schedule=()=>{if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;update();});};
+  // Changing the UI scale changes the available CSS pixels without a window resize.
+  let lastZoom=document.body.style.zoom;
+  new MutationObserver(()=>{
+    if(lastZoom===document.body.style.zoom)return;
+    lastZoom=document.body.style.zoom;
+    if(document.body.classList.contains('assistant-visible'))updateAssistantPlacement();
+  }).observe(document.body,{attributes:true,attributeFilter:['style']});
   window.addEventListener('mailai:pane-resize-end',schedule);
   window.mailaiAssistantDivider={update:schedule,setExpanded,toggleExpanded:()=>setExpanded(!expanded),isExpanded:()=>expanded,
     floatingLayout,rememberWideFloat:value=>{wideFloat=value;}};

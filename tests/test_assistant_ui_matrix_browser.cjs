@@ -12,8 +12,10 @@ async function run(engine){
   await p.evaluate(()=>{
    openAssistant();
    resetAssistantConversation();
-   appendAssistantMessage('assistant','合成摘要',[...document.querySelectorAll('.email-item[data-id]')].slice(0,2).map(row=>({id:Number(row.dataset.id),subject:'合同'})));
+   const sources=[...document.querySelectorAll('.email-item[data-id]')].slice(0,2).map((row,i)=>({id:Number(row.dataset.id),subject:'合同',from_name:'项目联系人'.repeat(8)+i,from_addr:'team'+i+'@example.test'}));
+   appendAssistantMessage('assistant','合成摘要 [email_id:'+sources[0].id+']',sources);
    const draft='### 周五前确认两件事\n\n1. 下周二上午 10 点是拟定时间，需要核对现场排班。\n2. 确认当天由谁负责验收。\n\n### 建议回复\n\n同事，你好！\n\n我会核对下周二上午的现场排班，并在周五前回复交付时间和验收人。如需改期，我会附上可选时段。';
+   appendAssistantMessage('user','核对项目交付安排并给出建议回复');
    const reply=appendAssistantMessage('assistant',draft,[{id:selectedEmailDetail.id,subject:selectedEmailDetail.subject}]);
    decorateAssistantBotTurn(reply,draft); // Restoring history re-runs the turn decoration.
    const node=document.createElement('div');node.className='assistant-message bot';node.innerHTML='<div class="assistant-bubble"></div>';document.getElementById('assistant-messages').append(node);
@@ -43,22 +45,43 @@ async function run(engine){
   for(const language of ['zh-CN','en'])for(const theme of ['','theme_monochrome','theme_baowu'])for(const mode of ['light','dark'])for(const [width,height,zoom]of [[1440,1000,1],[900,640,1.25],[390,800,1.2]]){
    const context={surface:'candidate',language,theme,mode,width,height,zoom};await frame(language,theme,mode,width,height,zoom);
    const link=p.locator('.turn-sources');
+   const sourceSummary=p.locator('details.assistant-sources:has(.turn-sources) > summary');
+   assert.equal(await sourceSummary.innerText(),language==='en'?'Sources':'来源');
+   assert.equal(await sourceSummary.getAttribute('aria-label'),language==='en'?'View sources · 2 emails':'查看依据 · 2 封邮件');
+   assert(await p.locator('.assistant-source-link').evaluate(b=>{
+    return getComputedStyle(b,'::before').content.includes('项目联系人') &&
+      b.clientWidth>0 && b.scrollWidth<=b.clientWidth+1 && b.parentElement.scrollWidth<=b.parentElement.clientWidth+1;
+   }),JSON.stringify(context));
+   if(!await link.isVisible())await sourceSummary.click();
    assert.match(await link.innerText(),language==='en'?/View source mail in list.*2/:/在列表中查看来源邮件.*2/);
    assert(await link.evaluate(n=>n.clientWidth>0 && n.scrollWidth<=n.clientWidth+1),JSON.stringify(context));
-   await contrast(p.locator('#assistant-messages'),'.turn-sources',context);
+   assert.match(await p.locator('#assistant-panel').evaluate(n=>getComputedStyle(n).backgroundImage),
+    /radial-gradient\(/,JSON.stringify({...context,surface:'chat with sources open'}));
+   assert(await link.evaluate(n=>{
+    const senders=n.closest('details[open]').querySelectorAll('.source-copy small');
+    return senders.length===2 && [...senders].every((s,i)=>s.innerText.includes('项目联系人') &&
+      s.innerText.includes('team'+i+'@example.test') && s.clientWidth>0 && s.clientHeight>0 &&
+      s.scrollWidth<=s.clientWidth+1 && s.scrollHeight<=s.clientHeight+1);
+   }),JSON.stringify({...context,surface:'expanded source senders'}));
+   await contrast(p.locator('#assistant-messages'),'.turn-sources,.assistant-sources[open] .source-copy small',context);
    const evidence=reply.locator('.assistant-sources summary');
-   assert.equal(await evidence.innerText(),language==='en'?'View source · 1 email':'查看依据 · 1 封邮件');
+   assert.equal(await evidence.innerText(),language==='en'?'Source':'来源');
+   assert.equal(await evidence.getAttribute('aria-label'),language==='en'?'View source · 1 email':'查看依据 · 1 封邮件');
    assert.equal(await reply.locator('[data-draft-open-compose]').innerText(),language==='en'?'Use in reply draft':'填入回复草稿');
-   assert.deepEqual(await reply.locator('.assistant-turn-footer button:visible span').allInnerTexts(),
-    language==='en'?['Copy full reply','Save to Outcomes','Regenerate']:['复制全文','存入成果','重新生成']);
+   const actions=reply.locator('.assistant-turn-footer button:visible');
+   assert.deepEqual(await actions.evaluateAll(buttons=>buttons.map(b=>b.getAttribute('aria-label'))),
+    language==='en'?['Copy full reply','Save to Outcomes','Regenerate','More']:['复制全文','存入成果','重新生成','更多']);
+   assert(await actions.evaluateAll(buttons=>buttons.every(b=>{
+    const icon=b.querySelector('svg')?.getBoundingClientRect();
+    return b.title===b.getAttribute('aria-label') && icon?.width>=16 && icon.height>=16 &&
+      b.offsetWidth>=32 && b.offsetHeight>=32 && getComputedStyle(b).opacity==='1';
+   })),JSON.stringify({...context,surface:'answer actions'}));
    assert(await reply.evaluate(n=>{
     const sheet=n.querySelector('.assistant-reply-sheet');
-    const labels=n.querySelectorAll('.assistant-turn-footer button:not([data-turn-task],.digest-link) span');
     return sheet.previousElementSibling.matches('details.assistant-sources')&&getComputedStyle(sheet).boxShadow==='none'
-     &&[...labels].every(label=>label.offsetWidth>10&&label.offsetHeight>5)
      &&[n,...n.querySelectorAll('section,summary,header,footer,.assistant-turn-footer,button')].every(el=>el.scrollWidth<=el.clientWidth+1);
    }),JSON.stringify({...context,surface:'reply'}));
-   await contrast(reply,'li,summary,.assistant-reply-sheet-meta,.assistant-reply-sheet-actions button,.assistant-turn-btn span',context);
+   await contrast(reply,'li,summary,.assistant-reply-sheet-meta,.assistant-reply-sheet-actions button,.assistant-turn-btn',context);
    const toggle=card.locator('[data-search-source-details]');if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
    assert(await card.evaluate(n=>[n,...n.querySelectorAll('button,dl,dd,p')].every(x=>x.scrollWidth<=x.clientWidth+1)),JSON.stringify(context));
    await contrast(card,'b,small,dt,dd,p strong,.assistant-search-open-mail',context);

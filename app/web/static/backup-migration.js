@@ -4,7 +4,7 @@ function migrationLinks(item, accountId) {
   const dialog = document.createElement('dialog');
   dialog.className = 'migration-password-dialog migration-volumes';
   dialog.setAttribute('aria-labelledby', 'migration-volumes-title');
-  dialog.innerHTML = '<form method="dialog"><header><h3 id="migration-volumes-title"></h3><button type="submit">×</button></header><p></p><ol></ol></form>';
+  dialog.innerHTML = `<form method="dialog"><header><h3 id="migration-volumes-title"></h3><button type="submit" data-dialog-close data-i18n-aria="dlg.close">${desktopIcon('close')}</button></header><p></p><ol></ol></form>`;
   dialog.querySelector('h3').textContent = mailaiTemplate`迁移包已分为 ${item.volumes.length} 卷`;
   dialog.querySelector('button').setAttribute('aria-label', mailaiT('dlg.close'));
   dialog.querySelector('p').textContent = mailaiText('请逐卷下载并放在同一目录。导入时一次选中所有分卷，顺序不限。');
@@ -14,7 +14,8 @@ function migrationLinks(item, accountId) {
     link.href = `/api/system/portable-backups/download/${encodeURIComponent(item.filename)}?` +
         new URLSearchParams({part:part.index, mailai_account:accountId || ''});
     link.download = part.filename;
-    link.textContent = mailaiTemplate`下载第 ${part.index} 卷 · ${formatFileSize(part.size)}`;
+    link.innerHTML = desktopIcon('download');
+    link.append(' ', mailaiTemplate`下载第 ${part.index} 卷 · ${formatFileSize(part.size)}`);
     row.append(link); list.append(row);
   }
   dialog.addEventListener('close', () => dialog.remove(), {once:true});

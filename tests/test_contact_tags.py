@@ -34,6 +34,23 @@ def main():
             assert len(db.search_contacts(tags=['personal:客户']))==1
             assert not db.search_contacts(tags=['directory:干部'])
             tags.delete('客户');assert not db.search_contacts(tags=['personal:客户'])
+            # The contact, mailbox label names and assignments commit or roll back together.
+            try:
+                db.save_contact('one@example.test', '不能写入', tag_changes={
+                    'rename': [('项目A', '项目B')], 'create': ['临时'], 'add': ['临时', '已过期']})
+            except ValueError as exc:
+                assert '不存在' in str(exc)
+            else:
+                raise AssertionError('A stale assignment must reject the entire save')
+            assert db.search_contacts('one@example.test')[0]['name'] == '一号'
+            assert not {'临时', '项目B'}.intersection(t['name'] for t in tags.facets()['tags'])
+            assert len(db.search_contacts(tags=['personal:项目A'])) == 2
+            edited = db.save_contact('one@example.test', '一号', tag_changes={
+                'rename': [('项目A', '项目B')], 'create': ['新增'], 'add': ['新增'], 'remove': ['项目B']})
+            assert {t['id'] for t in edited['tags']} == {'personal:新增', 'directory:新名单'}
+            assert db.search_contacts('two@example.test')[0]['tags'][0]['name'] == '项目B'
+            tags.save('项目A', '项目B')
+            tags.update_members('项目A',['one@example.test'])
             assert len(db.search_contacts())==2
             db.hide_contact('two@example.test')
             assert tags.facets()['total']==1

@@ -1,0 +1,486 @@
+/* WebKit otherwise measures empty textarea hints twice at increased UI zoom. */
+:is(dialog, [role="dialog"]) textarea::placeholder { max-width: 100%; }
+
+/* Contact extensions share the editor and its footer. The container already
+   reflects the app's text zoom, split view and the actual window insets. */
+#contact-center > .contact-center-card[inert],
+body:has(#contact-center.attachment-center:not(.hidden)) #compose-modal,
+body:has(:is(#contact-tags-dialog, #contact-directory-dialog, #group-members-dialog, #group-dialog, #role-presets-dialog):modal) #contact-center > .contact-center-card,
+body:has(:is(#compose-persona-dialog, #productivity-dialog):modal) #compose-modal { visibility: hidden; }
+#contact-editor .contact-editor-backdrop {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#contact-editor {
+  container: contact-edit / size;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+#contact-center #contact-editor #contact-form {
+  width: min(496px, 100%);
+  left: 0;
+  max-height: 100%;
+  box-sizing: border-box;
+  --edit-space: clamp(8px, 4dvh / var(--fz, 1) - 17px, 18px);
+  --edit-inset: 20px;
+}
+#contact-form > :is(header, footer) {
+  padding: var(--edit-space) var(--edit-inset);
+}
+#contact-form > footer { flex-wrap: wrap; }
+.contact-edit-body {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+#contact-form .contact-editor-fields {
+  padding: var(--edit-space) var(--edit-inset);
+  gap: clamp(8px, var(--edit-space), 12px);
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+#contact-form .contact-editor-fields > label { min-width: 0; }
+#contact-form .contact-editor-fields :is(input:not([type=checkbox]), textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding-block: clamp(7px, var(--edit-space) - 4px, 10px);
+}
+#contact-form #contact-note {
+  height: clamp(42px, 20dvh / var(--fz, 1) - 86px, 70px);
+  resize: vertical;
+}
+#contact-form .contact-editor-tags { padding-block: clamp(4px, var(--edit-space) - 6px, 10px); }
+#contact-form .contact-editor-tag-values em { overflow-wrap: anywhere; }
+#contact-form .contact-editor-tags button { flex: none; }
+#contact-form details { padding: 0; }
+#contact-form details summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  color: var(--desk-ink);
+  gap: 3px 10px;
+  font-weight: 600;
+  padding: 10px 0 0;
+  list-style: none;
+  cursor: pointer;
+}
+#contact-form details summary::-webkit-details-marker { display: none; }
+#contact-form summary small { grid-column: 1; font-size: 12px; font-weight: 400; margin: 0; }
+#contact-form summary::after {
+  content: "";
+  grid-area: 1 / 2 / 3;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  margin-right: 6px;
+}
+#contact-form :is(summary, .contact-editor-tags button):is([aria-expanded=true], :hover, :focus-visible) {
+  color: var(--desk-accent);
+}
+#contact-form summary:focus-visible { outline: 2px solid var(--desk-accent); outline-offset: 2px; }
+#contact-extension:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--desk-muted-surface);
+  container: contact-extension / inline-size;
+  contain: size;
+  min-width: 0;
+}
+#contact-extension > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px var(--edit-inset);
+}
+#contact-extension h4 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+#contact-extension [data-panel-done] { flex: none; }
+.contact-extension-fields {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px var(--edit-inset) var(--edit-space);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+#contact-extension :is(.directory-profile-fields, .persona-editor-grid) {
+  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#contact-extension :is(input:not([type=checkbox]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  padding: 9px 10px;
+  border: 1px solid var(--desk-line);
+  border-radius: 8px;
+  background-color: var(--desk-surface);
+  color: var(--desk-ink);
+}
+#contact-extension select { padding-inline-end: 30px; }
+#contact-extension textarea { resize: vertical; }
+#contact-extension .directory-profile-fields {
+  gap: 8px 12px;
+}
+#contact-extension .directory-profile-fields :is(input, textarea) { padding-block: 7px; }
+#contact-extension .directory-profile-fields textarea {
+  height: clamp(48px, 12dvh / var(--fz, 1) - 28px, 82px);
+  min-height: 44px;
+}
+#contact-extension .directory-profile-fields label:has(:is(#directory-directory_note1, #directory-directory_note2)) {
+  grid-column: auto;
+}
+#contact-extension button {
+  font: inherit;
+  font-size: 12px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--desk-line);
+  border-radius: 8px;
+  background: var(--desk-surface);
+  color: var(--desk-ink);
+  cursor: pointer;
+}
+#contact-extension button:is(:hover, :focus-visible) {
+  background: var(--desk-selected);
+  border-color: var(--desk-accent);
+}
+.contact-tag-draft { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.contact-tag-draft p, [data-imported-tags] { margin: 0; line-height: 1.55; color: var(--desk-muted); }
+.contact-tag-draft [role=status] { color: var(--ui-danger); }
+.contact-tag-draft :empty:is(p, div) { display: none; }
+.contact-tag-choices > div, .contact-tag-choices label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.contact-tag-choices label { min-height: 42px; min-width: 0; flex: 1; cursor: pointer; }
+.contact-tag-choices button { flex: none; }
+.contact-tag-choices input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--desk-accent); }
+.contact-tag-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.contact-tag-name :is(label, [data-cancel-name]) { grid-column: 1 / -1; }
+@container contact-edit (min-width: 760px) {
+  #contact-center #contact-editor #contact-form[data-extension] {
+    width: min(944px, 100%);
+    /* Keep the main fields in place when there is room to their right. */
+    /* Percentages are relative to the grid area. WebKit counts zoom twice for cqi. */
+    left: clamp(0px, 50% - 540px, 224px);
+  }
+  #contact-form[data-extension] .contact-edit-body {
+    grid-template-columns: minmax(0, 31fr) minmax(0, 28fr);
+  }
+  #contact-extension { border-inline-start: 1px solid var(--desk-line); }
+}
+@container contact-edit (width < 760px) {
+  #contact-form { --contact-stacked: 1; }
+  #contact-form :is(.contact-editor-fields, #contact-extension) { grid-area: 1 / 1; }
+  /* Keep the caret alive until the resize observer has chosen the active pane. */
+  #contact-form[data-extension] .contact-editor-fields:not(:focus-within) { visibility: hidden; }
+}
+@container contact-edit (width < 470px) {
+  #contact-center #contact-editor #contact-form { --edit-inset: 12px; }
+}
+@container contact-edit (min-width: 944px) {
+  /* The two tracks keep their final size throughout the horizontal reveal. */
+  #contact-form .contact-editor-fields { max-width: 494px; box-sizing: border-box; }
+  #contact-form[data-extension] .contact-edit-body { grid-template-columns: 494px 448px; }
+}
+@container contact-edit (height < 626px) {
+  #contact-center #contact-editor #contact-form { min-height: min(100%, 600px); }
+}
+@container contact-edit (min-width: 454px) and (height < 600px) {
+  #contact-form .contact-editor-fields {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: 12px;
+  }
+  #contact-form .contact-editor-fields > :not(:has(> :is(#contact-name, #contact-email))) { grid-column: 1 / -1; }
+  #contact-extension .directory-profile-fields { row-gap: 6px; }
+  #contact-extension .directory-profile-fields label { gap: 3px; }
+  #contact-extension > header { padding-block: 6px; }
+}
+@container contact-edit (min-width: 454px) and (height < 532px) {
+  #contact-form .contact-editor-fields > label:has(> :is(#contact-company, #contact-note)) {
+    grid-column: auto;
+    align-content: start;
+  }
+  #contact-form .contact-editor-fields { row-gap: 6px; }
+  #contact-form details summary { padding-top: 6px; }
+  .contact-tag-draft { gap: 8px; }
+  .contact-tag-choices label { min-height: 38px; }
+}
+@container contact-edit (min-width: 454px) and (height < 626px) {
+  #contact-extension .directory-profile-fields { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #contact-extension .directory-profile-fields label:not(.directory-field-wide) { grid-column: span 2; }
+  #contact-extension .directory-profile-fields label:has(:is(#directory-title, #directory-directory_tags, #directory-directory_note1, #directory-directory_note2)) { grid-column: span 3; }
+  #contact-extension .directory-profile-fields textarea { height: 44px; }
+}
+@container contact-extension (width < 360px) {
+  #contact-extension :is(.directory-profile-fields, .persona-editor-grid) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @container contact-edit (min-width: 944px) {
+    html:not([data-ui-motion-paused], [data-perf-tier="low"], .windows-performance) #contact-form {
+      transition: width 210ms cubic-bezier(.2,.75,.25,1), left 210ms cubic-bezier(.2,.75,.25,1);
+    }
+  }
+  html:not([data-perf-tier="low"], .windows-performance) #contact-extension:not([hidden]) .contact-extension-fields > * {
+    animation: contactSectionIn 160ms ease-out backwards;
+  }
+}
+@keyframes contactSectionIn {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Confirmations, names and drill-downs are part of their current workspace.
+   A large preview uses the whole content area, without a new backdrop. */
+html[data-theme] body [data-edit-step] {
+  isolation: isolate;
+  overflow: hidden !important;
+}
+[data-edit-step]:has(> .mailai-question) { container-type: inline-size; }
+html[data-theme] body [data-edit-step] > dialog[data-edit-panel][open] {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 100;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  height: 100%;
+  max-height: 100% !important;
+  max-width: 100% !important;
+  border: 0;
+  border-inline-start: 1px solid var(--desk-line);
+  border-radius: 0;
+  box-shadow: -6px 0 18px #0000000a;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+html[data-theme] body [data-edit-step] > .mailai-question[data-edit-panel][open] {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(12px, 4%, 24px);
+  background: var(--desk-surface);
+  border-color: var(--desk-line);
+}
+[data-edit-step] > .mailai-question form { margin: auto; width: min(100%, 420px); min-width: 0; }
+[data-edit-step] > .mailai-question form :is(header, footer) { padding: 0; border: 0; }
+@container (width < 800px) {
+  html[data-theme] body [data-edit-step] > .mailai-question[data-edit-panel][open] {
+    width: 100%;
+    border: 0;
+  }
+}
+html[data-theme] body [data-edit-step] > .file-preview[data-edit-panel][open] { width: 100%; }
+html[data-theme] body [data-edit-step] > .pet-memory-sheet[data-edit-panel][open] { width: min(100%, 620px); }
+
+/* The composer and its active secondary surface share one backdrop. */
+html[data-theme] body #compose-modal:has(> .compose-subdialog:not(.hidden)) {
+  container: compose-tools / inline-size;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 14px;
+  box-sizing: border-box;
+}
+#compose-modal:has(> .compose-subdialog:not(.hidden)) > .compose-ai-panel { display: none; }
+#compose-modal > .compose-card[inert] { visibility: hidden; }
+/* Releasing inert immediately recentres the draft. Do not leave the old
+   surface floating over it while display:none waits for an exit transition. */
+#compose-modal > .compose-subdialog.hidden,
+#contact-center > .contact-editor.hidden { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-perf-tier="low"], .windows-performance)
+  #compose-modal:not(.hidden) > .compose-card[inert] {
+    animation: composeReferenceIn 160ms ease-out;
+  }
+}
+@keyframes composeReferenceIn {
+  from { opacity: .75; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+#compose-modal > .compose-subdialog {
+  padding: 14px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+#compose-modal > .compose-subdialog :is(.compose-subdialog-backdrop, .preflight-backdrop),
+html[data-theme] body #compose-modal > #compose-preflight {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#compose-modal > .compose-subdialog > section {
+  max-height: 100%;
+  box-sizing: border-box;
+}
+#compose-preflight .preflight-dialog { container: send-check / inline-size; }
+#compose-preflight .preflight-item { overflow-wrap: anywhere; }
+#compose-preflight .preflight-list { align-content: start; flex: 1; }
+#compose-preflight .preflight-decision, #compose-preflight .preflight-decision > div {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+@container send-check (width < 480px) {
+  #compose-preflight .preflight-item { grid-template-columns: 26px minmax(0, 1fr); }
+  #compose-preflight .preflight-item > em { grid-column: 2; }
+  #compose-preflight .preflight-decision { padding: 10px 12px; gap: 8px; }
+}
+/* Use panel percentages instead of cqi: zoomed WebKit can otherwise
+   apply the UI scale to the container width a second time. */
+@container compose-tools (min-width: 1320px) {
+  #compose-modal > .compose-card[inert] {
+    visibility: visible;
+    width: min(880px, 50% - 8px) !important;
+    height: min(780px, 100%) !important;
+    max-height: 100% !important;
+    /* The inactive draft stays on the left for reference. */
+    translate: calc(-50% - 8px) 0 !important;
+  }
+  /* Only the active side offers window controls. Keep the draft readable. */
+  #compose-modal > .compose-card[inert] > header button { visibility: hidden; }
+  #compose-modal > .compose-card[inert] :is(.compose-ai-tools, .compose-toolbar-actions, footer button) {
+    opacity: .55;
+  }
+  html[data-theme] body #compose-modal > .compose-subdialog > section {
+    width: min(880px, 50% - 8px) !important;
+    translate: calc(50% + 8px) 0;
+    height: min(780px, 100%);
+    max-height: 100% !important;
+  }
+}
+
+#compose-modal :is(#share-link-dialog, #signature-manager) > section > header {
+  padding-block: clamp(6px, 4dvh / var(--fz, 1) - 15px, 16px);
+}
+
+/* The file and expiry share a row when the file picker has enough room. */
+#share-link-dialog > .share-link-card {
+  container: share-upload / inline-size;
+  width: min(680px, 100%) !important;
+}
+#share-cos-form {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+  flex: 1 1 auto;
+}
+#share-cos-form .share-cos-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 12px;
+  padding: 6px 20px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@container share-upload (min-width: 436px) {
+  #share-cos-form .share-cos-fields {
+    grid-template-columns: minmax(0, 2fr) minmax(132px, 1fr);
+    align-items: end;
+  }
+  #share-cos-form .share-cos-fields > :not(label) { grid-column: 1 / -1; }
+}
+#share-cos-form > footer {
+  flex: none;
+  margin-top: auto;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--desk-line);
+}
+#share-cos-form .share-cos-config {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 174px), 1fr));
+  gap: 8px 12px;
+  padding-bottom: 6px;
+}
+
+/* Keep the signature content next to the profile while both columns fit. */
+#signature-manager .signature-manager-card { container: signature-edit / inline-size; }
+#signature-manager #signature-make-default { min-height: 0; padding: 0; }
+#signature-manager .signature-list > p { text-wrap: balance; }
+@container signature-edit (min-width: 640px) {
+  #signature-manager .signature-editor-section { margin-top: 12px; gap: 8px; }
+  #signature-manager .signature-editor { min-height: clamp(104px, 20dvh / var(--fz, 1) - 42px, 160px); }
+  #compose-modal #signature-manager .signature-manager-body {
+    grid-template-columns: clamp(124px, 18%, 170px) minmax(0, 1fr);
+  }
+  #compose-modal #signature-manager .signature-manager-body > aside {
+    padding: 12px 8px;
+    max-height: none;
+    border-inline-end: 1px solid var(--desk-line);
+    border-bottom: 0;
+  }
+  #signature-manager .signature-list {
+    grid-auto-flow: row;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  #signature-manager .signature-manager-body > main:has(> .signature-ai-options.hidden) {
+    display: grid;
+    grid-template-columns: minmax(276px, 1.15fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+  #signature-manager main:has(> .signature-ai-options.hidden) .signature-profile {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  #signature-manager main:has(> .signature-ai-options.hidden) .signature-profile-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  #signature-manager main:has(> .signature-ai-options.hidden) .signature-editor-section {
+    margin-top: 0;
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #signature-manager #signature-ai-style { min-width: 114px; padding-inline: 8px 26px; }
+  #signature-manager .signature-section-title { margin-bottom: 7px; }
+  #compose-modal #signature-manager .signature-manager-body > main { padding: clamp(6px, 4dvh / var(--fz, 1) - 15px, 16px) 12px; }
+  #signature-manager .signature-profile-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(4px, 2dvh / var(--fz, 1) - 6px, 10px) 8px;
+  }
+  #signature-manager .signature-profile-grid label { gap: 2px; }
+  #signature-manager .signature-ai-button { margin-top: 6px; }
+  #signature-manager .signature-section-title > div { flex: 1 1 90px; }
+  #signature-manager :is(.signature-section-title, .signature-editor-head, .signature-editor-tools) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+@container signature-edit (640px <= width < 800px) {
+  /* Allow more room for job titles, company names and email addresses. */
+  #signature-manager main:has(> .signature-ai-options.hidden) .signature-profile-grid {
+    grid-template-columns: minmax(104px, 1fr) minmax(0, 1.55fr);
+  }
+}
+@container signature-edit (width < 640px) {
+  #compose-modal #signature-manager .signature-manager-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content max-content;
+    overflow: auto;
+  }
+  #compose-modal #signature-manager .signature-manager-body > aside {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+  }
+  #signature-manager .signature-new { flex: none; width: auto; }
+  #signature-manager .signature-list { margin: 0; grid-auto-flow: column; overflow-x: auto; }
+  #signature-manager .signature-list:has(> p) { grid-auto-columns: auto; }
+  #signature-manager .signature-list > p { margin: 0; }
+  #compose-modal #signature-manager .signature-manager-body > main { padding: 12px; overflow: visible; }
+  #compose-modal #signature-manager .signature-profile-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+    gap: 8px;
+  }
+  #signature-manager .signature-profile-grid label.wide { grid-column: 1 / -1; }
+}
+@container signature-edit (544px <= width < 640px) {
+  #signature-manager .signature-profile-grid label.wide { grid-column: span 2; }
+}

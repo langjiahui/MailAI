@@ -117,17 +117,17 @@
           const actions = [];
           if (it.kind === 'todo' && !isDone && it.todo_id) {
             actions.push(
-              `<button type="button" class="timeline-mini-btn" data-action="complete-todo" data-todo-id="${it.todo_id}">${esc(mailaiText('完成'))}</button>`
+              `<button type="button" class="timeline-mini-btn" data-action="complete-todo" data-todo-id="${it.todo_id}">${desktopIcon('check')}${esc(mailaiText('完成'))}</button>`
             );
           }
           if (it.email_id) {
             actions.push(
-              `<button type="button" class="timeline-mini-btn" data-action="open-email" data-email-id="${it.email_id}">${esc(mailaiText('查看邮件'))}</button>`
+              `<button type="button" class="timeline-mini-btn" data-action="open-email" data-email-id="${it.email_id}">${desktopIcon('mail')}${esc(mailaiText('查看邮件'))}</button>`
             );
           }
           if (it.kind === 'custom' && it.custom_id) {
             actions.push(
-              `<button type="button" class="timeline-mini-btn danger" data-action="delete-custom" data-custom-id="${it.custom_id}">${esc(mailaiText('删除'))}</button>`
+              `<button type="button" class="timeline-mini-btn danger" data-action="delete-custom" data-custom-id="${it.custom_id}">${desktopIcon('trash')}${esc(mailaiText('删除'))}</button>`
             );
           }
 
@@ -147,8 +147,8 @@
                 <div class="timeline-item-title-row">
                   <span class="timeline-item-title">${esc(it.title)}</span>
                   <span class="timeline-badge kind-${esc(it.kind)}">${esc(kindLabel(it))}</span>
-                  ${it.overdue ? `<span class="timeline-badge is-overdue">${esc(mailaiText('已逾期'))}</span>` : ''}
-                  ${conflictText ? `<span class="timeline-badge is-conflict">${esc(conflictText)}</span>` : ''}
+                  ${it.overdue ? `<span class="timeline-badge is-overdue">${desktopIcon('pending')}${esc(mailaiText('已逾期'))}</span>` : ''}
+                  ${conflictText ? `<span class="timeline-badge is-conflict">${desktopIcon('warning')}${esc(conflictText)}</span>` : ''}
                 </div>
                 ${metaParts.length ? `<div class="timeline-item-meta">${metaParts.map(p => `<span>${esc(p)}</span>`).join(' · ')}</div>` : ''}
               </div>

@@ -47,7 +47,16 @@ const {chromium,webkit}=require('playwright');
   }
  }
  await page.setViewportSize({width:1512,height:760});await page.evaluate(()=>{selectSystemTab('maintenance');setI18nLanguage('zh-CN');window.dispatchEvent(new Event('blur'));});
- const panel=page.locator('[data-system-panel="maintenance"]');await panel.evaluate(n=>{n.scrollTop=0});await page.waitForFunction(()=>!document.querySelector('[data-system-panel="maintenance"]').classList.contains('scrollbar-visible'));
+ const panel=page.locator('[data-system-panel="maintenance"]');
+ assert(await panel.evaluate(n=>n.scrollHeight<=n.clientHeight+2),'Default maintenance actions fit without scrolling');
+ // Exercise native scrolling with the full cleanup instructions in a small desktop window.
+ await page.setViewportSize({width:900,height:640});
+ const steps=panel.locator('.maintenance-cleanup-info summary');
+ assert(await panel.locator('.maintenance-cleanup-note').isVisible());
+ await steps.press('Enter');
+ assert.equal(await panel.locator('.maintenance-cleanup-steps li:visible').count(),3);
+ assert(await panel.evaluate(n=>n.scrollHeight>n.clientHeight+2),'Expanded instructions need accessible overflow');
+ await panel.evaluate(n=>{n.scrollTop=0});await page.waitForFunction(()=>!document.querySelector('[data-system-panel="maintenance"]').classList.contains('scrollbar-visible'));
  const contentGeometry=()=>panel.evaluate(n=>{const r=n.firstElementChild.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,gutter:n.offsetWidth-n.clientWidth,padding:getComputedStyle(n).paddingRight,reserved:n.style.getPropertyValue('--settings-scrollbar-size'),probe:(()=>{const p=document.querySelector('.settings-scrollbar-probe');return {gutter:p.offsetWidth-p.clientWidth,width:getComputedStyle(p).scrollbarWidth,color:getComputedStyle(p).scrollbarColor}})()}});
  const geometryBefore=await contentGeometry(),bounds=await panel.boundingBox();
  await page.mouse.move(bounds.x+100,bounds.y+100);await page.mouse.wheel(0,420);

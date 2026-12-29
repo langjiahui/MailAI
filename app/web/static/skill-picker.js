@@ -21,7 +21,7 @@
     window.mailaiDrafts?.render();
   }
   function renderChip(s){
-    chip.innerHTML=`<button type="button" aria-label="${esc(mailaiText('取消指定技能'))} · ${esc(s.base==='workiq'?mailaiText(s.title):s.title)}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><span aria-hidden="true">×</span></button>`;
+    chip.innerHTML=`<button type="button" aria-label="${esc(mailaiText('取消指定技能'))} · ${esc(s.base==='workiq'?mailaiText(s.title):s.title)}"><span>${esc(s.base==='workiq'?mailaiText(s.title):s.title)}</span><span aria-hidden="true">${desktopIcon('close')}</span></button>`;
     chip.hidden=false;
     if(s.invalid)chip.querySelector('button').classList.add('is-stale');
   }

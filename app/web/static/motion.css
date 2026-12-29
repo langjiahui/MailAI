@@ -1,145 +1,209 @@
-/* Motion is feedback, not a delay before content becomes usable.
-   Unsupported discrete/auto-size transitions retain immediate native behavior. */
-:root { --motion-fast:120ms; --motion-med:180ms; --motion-slow:220ms; }
+/* Animate the glyph inside a stationary click target. CSS transitions reverse
+   from the current position when the pointer crosses a toolbar quickly. */
+:root {
+  --motion-fast:120ms; --motion-med:180ms; --motion-slow:220ms;
+  --icon-enter:200ms;
+  --icon-enter-ease:cubic-bezier(.28,.18,.24,1);
+  --icon-settle:160ms;
+  --icon-press:70ms;
+  --icon-pressed:scale(.93);
+  --icon-ease:cubic-bezier(.22,.75,.3,1);
+  --icon-lift:translateY(-1px) scale(1.08);
+  --icon-send:translate(1px,-1px) rotate(6deg) scale(1.06);
+  --icon-mark:rotate(-10deg) scale(1.12);
+  --icon-tag:rotate(12deg) scale(1.06);
+  --icon-close:scale(1.12);
+  --icon-left:translateX(-1.5px) scale(1.06);
+  --icon-right:translateX(1.5px) scale(1.06);
+  --icon-out:translate(1px,-1px) scale(1.07);
+  --icon-down:translateY(1px) scale(1.08);
+  --icon-turn:rotate(26deg);
+  --icon-spark:rotate(13deg) scale(1.12);
+}
 
-/* One gesture per hover; the label, button and click target stay in place. */
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .topbar button:is(.nav-action,.search-filter-button):hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"],[aria-expanded="true"]) :is(
-    .nav-pencil, .nav-contact-person,
-    .nav-attachments > .nav-icon, .nav-security > .nav-icon,
-    .nav-sync:not(.loading) > .nav-icon, .nav-digest > .nav-icon, .nav-tools > .nav-icon,
-    .productivity-outbox-entry:not(.task-activity-running) .task-activity-arrow,
-    .search-filter-button svg > g
-  ),
-  :where(
-    .sidebar-account-folders > button,
-    #btn-filter-panel,
-    .reading-start-actions > button,
-    .reading-actions :is(.reading-reply-group,.reading-work-actions,.reading-ai-group) > button,
-    .special-mail-detail[data-mailbox="sent"] .special-mail-actions > :is(#btn-edit-special,#btn-sent-ai-followup,#btn-sent-schedule-followup),
-    .special-mail-direct-actions button,
-    .reading-more-panel button,
-    #assistant-panel :is(.assistant-head-actions > button,.assistant-quick > button,#assistant-send)
-  ):hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) :where(svg:not(:has(> .hover-icon-part)),svg > .hover-icon-part),
-  #folder-nav > button:hover:not(:disabled) > .icon > svg,
-  .unified-inbox-button:hover > .icon > svg,
-  [data-rail-all-inboxes]:hover .rail-account-avatar > svg,
-  #system-tabs > button[data-system-tab]:hover:not(:disabled,[aria-disabled="true"])::before,
-  .reading-actions > .reading-summary-control:hover:not(:disabled) > svg > path,
-  .reading-more-actions > summary:hover > .reading-more-symbol path {
-    transform-box:fill-box;
-    transform-origin:center;
-    animation:toolbarIconNudge var(--toolbar-icon-duration, 320ms) ease-in-out var(--toolbar-icon-delay, 0ms);
+  :root:not([data-ui-motion-paused]) :where(button,summary,a[href],[role="button"],.command-option,.compose-color-tool):not(
+    :disabled,[aria-disabled="true"],[aria-busy="true"],[data-motion-pending],
+    .loading,.motion-working,.task-activity-running,[data-dialog-close],.account-collapse,.productivity-nav-toggle
+  ) {
+    /* The command input keeps focus. aria-selected follows both the keyboard
+       and pointer, so only the current row should respond. */
+    &:where(:hover:not(.command-option),:focus-visible,.command-option[aria-selected="true"],
+            .compose-color-tool:has(input:focus-visible)):is(:not([aria-expanded="true"]),.reading-summary-control) {
+      /* Resolve on the glyph so a shared icon can supply the default.
+         An explicit action on its button still takes precedence. */
+      &, & > svg, & > :is(span,small,strong) > svg {
+        --icon-pose:var(--icon-hover,var(--glyph-hover,var(--icon-lift)));
+      }
+      --icon-time:var(--icon-enter);
+      --icon-curve:var(--icon-enter-ease);
+      /* The middle slider moves opposite its neighbours. All share the press. */
+      &.search-filter-button > svg > g:nth-child(2) {
+        --icon-pose:translateX(1.75px);
+      }
+    }
+    /* The optional paper press decoration already owns pointer feedback. */
+    &:is(:active,.is-command-pressed):not([data-paper-press]) {
+      --icon-press-pose:var(--icon-pressed);
+      --icon-time:var(--icon-press);
+      --icon-curve:var(--icon-ease);
+    }
+
+    /* Only action icons. Leave disclosure arrows, artwork, progress and
+       status markers alone, including those nested in a clickable row. */
+    & > svg.desktop-icon:not(.rail-icon-motion,[data-icon="up"],[data-icon="down"],
+        .watch-links [data-task-id] > :first-child,.compose-extra-recipients > summary > svg),
+    & > svg.xiaoyou-icon:not([data-xy-icon="running"],[data-xy-icon="up"],[data-xy-icon="down"]),
+    & > svg[data-menu-icon]:not([data-menu-icon="running"]),
+    & > :is(.icon,.top-menu-icon,.help-topic-icon,.assistant-quick-icon,.todo-quick-plus,.dashboard-attention-action,
+            .filter-chip-close,.correspondence-side,.command-icon,.pet-wear-icon) > svg,
+    & > :is(small,strong) > .xiaoyou-icon:is([data-xy-icon="next"],[data-xy-icon="up"]),
+    &[data-login-provider] > .mail-login-mark,
+    &.mail-add-entry > span > svg,
+    &.contact-pick-check > span,
+    &[data-feedback-reason] > span:first-child,
+    &.attachment-open > .attachment-file-icon,
+    &.compose-color-tool > span,
+    &[data-command] > :is(svg,b,i,u,s),
+    &:is(.todo-arrange-action,.todo-reminder-chip,.todo-recurrence-chip,.todo-followup-ai-btn,
+         .todo-followup-reschedule > summary,[data-todo-group-remind],[data-todo-group-done],#btn-collapse-filters) > svg,
+    &:is([data-todo-snooze-menu] > summary,.compose-extra-recipients > summary) > svg > path,
+    &.security-details-link > svg,
+    & > span > .desktop-icon:is([data-icon="forward"],[data-icon="external"],[data-icon="next"]),
+    & > svg > :is(.nav-pencil,.nav-contact-person,.task-activity-arrow),
+    &.search-filter-button > svg > g,
+    &[data-rail-all-inboxes] > .rail-account-avatar > svg,
+    &.reading-summary-control > svg > path,
+    &:is(.attachment-compare-action,.assistant-turn-btn,.reading-more-panel button,
+          .special-mail-direct-actions button,.assistant-head-actions button,#assistant-overflow-list button,
+          #assistant-send,#assistant-stop,#assistant-add-image,#assistant-view-back,#assistant-jump-latest,
+          #assistant-scope-clear,.assistant-space-entry,#btn-filter-panel) > svg:not(:has(.hover-icon-part)),
+    & > .reading-more-symbol,
+    &:is(#assistant-overflow,.nav-todos,[data-reading-action="todo"],#btn-sent-schedule-followup) > svg,
+    &[data-bulk-action="read"] .bulk-envelope-flap,
+    &[data-bulk-action="unread"] circle,
+    &:not(#btn-sent-schedule-followup) > svg > .hover-icon-part:not(circle),
+    & > .scope-symbol,
+    &.compose-send-button::before {
+      transform-box:var(--icon-box,fill-box);
+      transform-origin:var(--icon-origin,center);
+      transform:var(--icon-press-pose,var(--icon-pose,none));
+      transition:transform var(--icon-time,var(--icon-settle)) var(--icon-curve,var(--icon-ease));
+    }
   }
-  :is(.topbar .nav-pencil,#btn-edit-special) { --toolbar-icon-peak:translate(1.4px,-2.2px) rotate(-12deg); }
-  .topbar .nav-contact-person { --toolbar-icon-peak:translateY(-1.6px) scale(1.13); }
-  .topbar .nav-attachments > .nav-icon { --toolbar-icon-peak:rotate(-19deg); }
-  .topbar .nav-security > .nav-icon { --toolbar-icon-peak:scale(1.17); }
-  .topbar .nav-sync > .nav-icon { --toolbar-icon-peak:rotate(32deg); }
-  .topbar .nav-digest > .nav-icon { --toolbar-icon-peak:translateY(-2.2px); }
-  .topbar .nav-tools > .nav-icon { --toolbar-icon-peak:rotate(32deg); }
-  .topbar .task-activity-arrow { --toolbar-icon-peak:translateY(-2.8px); }
-  .topbar .search-filter-button svg > g { --toolbar-icon-peak:translateX(2.4px); }
-  .topbar .search-filter-button svg > g:nth-child(2) { --toolbar-icon-peak:translateX(-2.4px); }
-  .topbar .nav-todos:hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) .nav-todo-check,
-  .reading-actions [data-reading-action="todo"]:hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) .reading-todo-check,
-  .assistant-quick-todo:hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) .assistant-quick-check {
+
+  /* Shared icons keep their direction in dialogs, menus and the command palette. */
+  :is([data-icon="previous"],[data-icon="back"],[data-icon="undo"],[data-icon="reply"],[data-icon="replyAll"],
+      [data-xy-icon="previous"],[data-xy-icon="back"],[data-menu-icon="reply"]) { --glyph-hover:var(--icon-left); }
+  :is([data-icon="next"],[data-icon="forward"],[data-icon="forwardMail"],
+      [data-xy-icon="next"],[data-xy-icon="forward"],[data-menu-icon="arrow"]) { --glyph-hover:var(--icon-right); }
+  :is([data-icon="external"],[data-icon="share"],[data-icon="edit"],[data-icon="compose"],
+      [data-menu-icon="link"],[data-menu-icon="draft"],[data-menu-icon="compose"]) { --glyph-hover:var(--icon-out); }
+  :is([data-icon="download"],[data-icon="arrowDown"],[data-icon="archive"],[data-menu-icon="save"]) { --glyph-hover:var(--icon-down); }
+  :is([data-icon="send"],[data-xy-icon="send"]) { --glyph-hover:var(--icon-send); }
+  :is([data-icon="close"],[data-xy-icon="close"],[data-menu-icon="dismiss"]) { --glyph-hover:var(--icon-close); }
+  :is([data-icon="star"],[data-icon="bookmark"]) { --glyph-hover:var(--icon-mark); }
+  [data-icon="tag"] { --glyph-hover:var(--icon-tag); }
+  :is([data-icon="refresh"],[data-icon="pending"]) { --glyph-hover:var(--icon-turn); }
+  [data-icon="settings"] { --glyph-hover:rotate(22deg); }
+  :is([data-icon="history"],[data-menu-icon="restore"]) { --glyph-hover:rotate(-22deg); }
+  :is([data-icon="bell"],[data-icon="trash"],[data-xy-icon="trash"],[data-menu-icon="delete"]) { --glyph-hover:rotate(-11deg); }
+  :is([data-icon="spark"],[data-xy-icon="spark"],[data-xy-icon="growth"]) { --glyph-hover:var(--icon-spark); }
+  :is([data-icon="eye"],[data-icon="eyeOff"],[data-icon="check"],[data-icon="plus"],[data-icon="search"],
+      [data-xy-icon="eye"],[data-xy-icon="heart"],[data-xy-icon="plus"],[data-xy-icon="smile"]) { --glyph-hover:scale(1.14); }
+  :is([data-icon="attach"],[data-icon="mail"],[data-xy-icon="dress"],[data-xy-icon="gift"]) { --glyph-hover:rotate(-9deg) scale(1.06); }
+
+  /* Inner paths use viewBox units. At 16px, 1.5 units on a 24-unit grid is 1px. */
+  .nav-compose { --icon-hover:translate(1.4px,-1.6px) rotate(-9deg); }
+  .nav-contacts { --icon-hover:translateY(-1.35px) scale(1.12); }
+  .search-filter-button { --icon-hover:translateX(-1.75px); }
+  .productivity-outbox-entry { --icon-hover:translateY(-2px); }
+  :is(.nav-attachments,#btn-add-attachment) { --icon-hover:rotate(-14deg) scale(1.06); }
+  :is(.nav-security,#btn-compose-guard) { --icon-hover:scale(1.13); }
+  :is([data-turn-retry],.todo-recurrence-chip) { --icon-hover:var(--icon-turn); }
+  :is(#btn-filter-panel,.assistant-quick-clean) { --icon-hover:translateY(1px) scaleY(.88); }
+
+  .compose-send-button { --icon-hover:var(--icon-send); }
+  :is([data-account-action="drafts"],[data-value="drafts"]) { --icon-hover:translateY(-1px) rotate(-9deg); }
+  :is([data-account-action="trash"],[data-value="trash"],.bulk-trash,[data-context-action="trash"]) { --icon-hover:rotate(-11deg); }
+  :is(.contact-star,[data-turn-save],[data-reading-action="favorite"],[data-account-action="favorites"],[data-value="favorites"],
+      [data-bulk-action="star"],[data-context-action="star"]) { --icon-hover:var(--icon-mark); }
+  :is(.reading-reply-left,#assistant-view-back,[data-command="undo"],[data-command="justifyLeft"],[data-command="outdent"]) { --icon-hover:var(--icon-left); }
+  :is(.reading-forward,.dashboard-attention-item,.correspondence-open,.security-details-link,[data-command="redo"],[data-command="justifyRight"],[data-command="indent"]) { --icon-hover:var(--icon-right); }
+  :is(#assistant-jump-latest,[data-search-jump]) { --icon-hover:var(--icon-down); }
+  :is(#assistant-new,#assistant-float,[data-task-open-sent],[data-command-id="compose"]) { --icon-hover:var(--icon-out); }
+  :is([data-assistant-file],.todo-followup-ai-btn,[data-system-tab="ai"]) { --icon-hover:var(--icon-spark); }
+  [data-command="justifyCenter"] { --icon-hover:scaleX(.82); }
+  .compose-extra-recipients > summary { --icon-hover:translateX(2px); }
+  #btn-collapse-filters { --icon-hover:translateY(-1.5px); }
+  :is([data-command="bold"],[data-command="italic"],[data-command="underline"],[data-command="strikeThrough"],
+      .compose-color-tool,.contact-pick-check,[data-feedback-reason],[data-todo-group-done]) { --icon-hover:scale(1.12); }
+  .attachment-open { --icon-hover:translateY(-1.5px); }
+  :is([data-todo-group-remind],.todo-reminder-chip) { --icon-hover:rotate(-12deg); --icon-origin:50% 15%; }
+  [data-todo-snooze-menu] > summary { --icon-box:view-box; --icon-hover:var(--icon-turn); }
+  :is([data-edit-mail-tags],[data-bulk-mail-tags]) { --icon-hover:var(--icon-tag); }
+  /* The outer chevron still owns the open/closed rotation. */
+  .reading-summary-control { --icon-hover:translateY(1.6px); }
+  :is([data-reading-action="remind"],#btn-sent-schedule-followup) { --icon-box:view-box; --icon-hover:rotate(26deg); }
+  [data-mail-output="print"] { --icon-hover:translateY(1.6px); }
+  :is([data-reading-action="delete-current"],.special-mail-actions .special-delete) { --icon-hover:translateY(-1px) rotate(-9deg); }
+  .reading-decision-actions button:has(.hover-icon-part) { --icon-origin:left center; --icon-hover:skewY(-9deg); }
+
+  #assistant-history { --icon-hover:rotate(-22deg); }
+  :is(.assistant-quick-mail,[data-system-tab="account"]) { --icon-hover:translateY(-1px) rotate(-8deg) scale(1.05); }
+  :is(.assistant-quick-table,[data-system-tab="about"]) { --icon-hover:scale(1.12); }
+  #assistant-send { --icon-hover:translateY(-1.5px) scale(1.08); }
+  [data-system-tab="preferences"] { --icon-hover:translateX(1px) scaleX(.9); }
+  [data-system-tab="remote"] { --icon-hover:rotate(-12deg); }
+  [data-system-tab="maintenance"] { --icon-hover:translateY(1px) scaleY(.9); }
+  [data-system-tab="guide"] { --icon-hover:rotate(-9deg) scaleX(.94); }
+
+  /* Multipart icons keep their meaning. Only the moving part responds. */
+  :is(.nav-todos,[data-reading-action="todo"],.assistant-quick-todo,#assistant-overflow,
+      .reading-more-actions > summary,#btn-sent-schedule-followup) { --icon-hover:none; }
+  #bulk-toolbar [data-bulk-action="unread"] { --icon-hover:scale(1.13); }
+
+  :root:not([data-ui-motion-paused]) :is(
+    .nav-todos,[data-reading-action="todo"],.assistant-quick-todo
+  ):is(:hover,:focus-visible):not(:disabled,[aria-disabled="true"],[aria-busy="true"],.loading,.motion-working,[data-motion-pending])
+  :is(.nav-todo-check,.reading-todo-check,.assistant-quick-check) {
     stroke-dasharray:1 1;
-    animation:toolbarCheckTrace 280ms ease-out var(--toolbar-icon-delay, 0ms) backwards;
+    animation:toolbarCheckTrace 240ms ease-out var(--toolbar-icon-delay,0ms) backwards;
   }
+  .reading-todo-check + .reading-todo-check { --toolbar-icon-delay:30ms; }
 
-  /* Mailbox icons hint at the action each folder represents. */
-  :is(.sidebar-account-folders > [data-account-action="favorites"], #folder-nav > [data-value="favorites"],
-      .reading-actions [data-reading-action="favorite"]) { --toolbar-icon-peak:rotate(-14deg) scale(1.16); }
-  :is(.sidebar-account-folders > [data-account-action="inbox"], #folder-nav > [data-value="inbox"],
-      .unified-inbox-button,[data-rail-all-inboxes]) { --toolbar-icon-peak:translateY(-1.5px); }
-  :is(.sidebar-account-folders > [data-account-action="sent"], #folder-nav > [data-value="sent"]) { --toolbar-icon-peak:translate(2px,-2px) rotate(9deg); }
-  :is(.sidebar-account-folders > [data-account-action="drafts"], #folder-nav > [data-value="drafts"]) { --toolbar-icon-peak:translateY(-2px) rotate(-9deg); }
-  :is(.sidebar-account-folders > [data-account-action="local_archive"], #folder-nav > [data-value="local_archive"]) { --toolbar-icon-peak:translateY(1.5px) scaleY(.85); }
-  :is(.sidebar-account-folders > [data-account-action="trash"], #folder-nav > [data-value="trash"]) { --toolbar-icon-peak:rotate(-15deg); }
-
-  #btn-filter-panel { --toolbar-icon-peak:translateY(1.5px) scaleY(.8); }
-  #reading-start-assistant { --toolbar-icon-peak:rotate(16deg) scale(1.23); }
-  :is(#reading-start-first,.reading-actions .reading-forward) { --toolbar-icon-peak:translateX(3px); }
-  .reading-actions .reading-reply-left { --toolbar-icon-peak:translateX(-3px); }
-  .reading-actions [data-edit-mail-tags] { --toolbar-icon-peak:rotate(16deg); }
-  .reading-actions [data-reading-action="todo"] { --toolbar-icon-peak:translateY(-1px); }
-  .reading-actions .reading-todo-check + .reading-todo-check { --toolbar-icon-delay:45ms; }
-  .reading-actions [data-reading-action="summary"] { --toolbar-icon-peak:scaleX(.84); }
-  :is(.reading-actions [data-reading-action="ask"],#btn-sent-ai-followup) { --toolbar-icon-peak:translateY(-2px) scale(1.09); }
-  .reading-summary-control { --toolbar-icon-peak:translateY(2.5px); }
-  .reading-more-symbol path {
-    --toolbar-icon-peak:translateY(-3.5px);
-    --toolbar-icon-duration:260ms;
+  :root:not([data-ui-motion-paused]) :is(
+    #assistant-overflow,.reading-more-actions > summary,
+    .special-mail-detail[data-mailbox="sent"] .special-mail-actions > :is(#btn-edit-special,#btn-sent-ai-followup,#btn-sent-schedule-followup)
+  ):is(:hover,:focus-visible):not(:disabled,[aria-busy="true"],[aria-disabled="true"],[aria-expanded="true"],.loading,.motion-working,[data-motion-pending])
+  :is(#assistant-overflow circle,.reading-more-symbol path,#btn-edit-special > svg,#btn-sent-ai-followup > svg,#btn-sent-schedule-followup .hover-icon-part) {
+    transform-box:var(--icon-box,fill-box);
+    transform-origin:center;
+    animation:toolbarIconNudge 240ms ease-in-out var(--toolbar-icon-delay,0ms);
   }
-  .reading-more-symbol path:nth-child(2) { --toolbar-icon-delay:45ms; }
-  .reading-more-symbol path:nth-child(3) { --toolbar-icon-delay:90ms; }
-
-  .reading-more-panel .btn-correspondence { --toolbar-icon-peak:translateX(2.8px) rotate(-8deg); }
-  :is(.reading-more-panel [data-reading-action="remind"],#btn-sent-schedule-followup) .hover-icon-part {
-    --toolbar-icon-peak:rotate(38deg);
-    transform-box:view-box;
+  #assistant-overflow { --toolbar-icon-peak:translateX(-1.8px); }
+  .reading-more-symbol { --toolbar-icon-peak:translateY(-2px); }
+  #assistant-overflow circle:nth-child(2),.reading-more-symbol path:nth-child(2) { --toolbar-icon-delay:30ms; }
+  #assistant-overflow circle:nth-child(3),.reading-more-symbol path:nth-child(3) { --toolbar-icon-delay:60ms; }
+  .special-mail-actions :is(#btn-edit-special,#btn-sent-ai-followup):enabled:not(.loading,[aria-busy="true"],[aria-disabled="true"]) > svg {
+    transform-origin:center;
+    transition:scale var(--icon-time,var(--icon-settle)) var(--icon-ease);
   }
-  .reading-more-panel [data-reading-action="image"] { --toolbar-icon-peak:rotate(-10deg) scale(1.12); }
-  [data-mail-output="print"] .hover-icon-part { --toolbar-icon-peak:translateY(2.4px); }
-  [data-mail-output="share"] { --toolbar-icon-peak:rotate(-14deg) scale(1.13); }
-  .reading-more-panel .reading-decision-actions button { --toolbar-icon-peak:scale(1.17); }
-  .reading-more-panel .reading-decision-actions .hover-icon-part {
-    --toolbar-icon-peak:skewY(-12deg);
-    transform-origin:left center;
-  }
-  :is(.reading-more-panel [data-reading-action="delete-current"],.special-mail-actions .special-delete) .hover-icon-part { --toolbar-icon-peak:translateY(-1.8px) rotate(-12deg); }
-
-  #assistant-new { --toolbar-icon-peak:scale(1.23); }
-  #assistant-history { --toolbar-icon-peak:rotate(-35deg); }
-  #assistant-float { --toolbar-icon-peak:translate(1.8px,-1.7px); }
-  #assistant-close { --toolbar-icon-peak:rotate(13deg) scale(.83); }
-  .assistant-quick-mail { --toolbar-icon-peak:translateY(-2.5px) rotate(-8deg); }
-  .assistant-quick-todo { --toolbar-icon-peak:translateY(-1px); }
-  .assistant-quick-risk { --toolbar-icon-peak:scale(1.17); }
-  .assistant-quick-about { --toolbar-icon-peak:rotate(16deg) scale(1.23); }
-  #assistant-send { --toolbar-icon-peak:translateY(-1px); }
-  #assistant-form:has(#assistant-input:is([data-has-question],:optional)) > #assistant-send {
-    --toolbar-icon-peak:translateY(-2px);
-  }
-
-  #system-tabs [data-system-tab="preferences"] { --toolbar-icon-peak:translateX(2.5px) scaleX(.88); }
-  #system-tabs [data-system-tab="account"] { --toolbar-icon-peak:translateY(-2.5px) rotate(-8deg); }
-  #system-tabs [data-system-tab="ai"] { --toolbar-icon-peak:rotate(16deg) scale(1.2); }
-  #system-tabs [data-system-tab="xiaoyou"] { --toolbar-icon-peak:translateY(-2px) scale(1.13); }
-  #system-tabs [data-system-tab="remote"] { --toolbar-icon-peak:rotate(-17deg); }
-  #system-tabs [data-system-tab="maintenance"] { --toolbar-icon-peak:translateY(1.5px) scaleY(.81); }
-  #system-tabs [data-system-tab="guide"] { --toolbar-icon-peak:rotate(-9deg) scaleX(.86); }
-  #system-tabs [data-system-tab="about"] { --toolbar-icon-peak:scale(1.19); }
+  .special-mail-actions :is(#btn-edit-special,#btn-sent-ai-followup):active:enabled:not(.loading,[aria-busy="true"],[aria-disabled="true"],[data-paper-press]) > svg { scale:.93; }
+  #btn-edit-special { --toolbar-icon-peak:translate(1px,-1px); }
+  #btn-sent-schedule-followup .hover-icon-part { --toolbar-icon-peak:rotate(26deg); }
+}
+/* Preserve a visible press without travel when motion is reduced. */
+@media (prefers-reduced-motion:reduce) {
+  :where(button,summary,a[href]):active:not(:disabled,[aria-disabled="true"],[aria-busy="true"],[data-dialog-close],[data-paper-press])
+    > :is(.desktop-icon,.xiaoyou-icon,.nav-icon,.assistant-quick-icon,.rail-icon-motion) { opacity:.82; }
 }
 @keyframes toolbarIconNudge {
-  44% { transform:var(--toolbar-icon-peak, translateY(-2px)); }
+  45% { transform:var(--toolbar-icon-peak,translateY(-1px)); }
 }
 @keyframes toolbarCheckTrace {
-  from { stroke-dashoffset:.74; }
+  from { stroke-dashoffset:.95; }
   to { stroke-dashoffset:0; }
-}
-
-/* Hold the action pose while hovered. Only the edges of the interaction animate. */
-@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  :root:not([data-ui-motion-paused]) :is(
-    #bulk-toolbar [data-bulk-action="star"] > svg,
-    #bulk-toolbar [data-bulk-action="read"] .bulk-envelope-flap,
-    #bulk-toolbar [data-bulk-action="unread"] circle
-  ) {
-    transform-box:fill-box;
-    transform-origin:center;
-    transition:transform var(--motion-fast) ease-out;
-  }
-  :root:not([data-ui-motion-paused]) #bulk-toolbar [data-bulk-action="star"]:hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"],[aria-expanded="true"]) > svg {
-    transform:rotate(-12deg) scale(1.1);
-  }
-  :root:not([data-ui-motion-paused]) #bulk-toolbar [data-bulk-action="read"]:hover:enabled .bulk-envelope-flap {
-    transform:translateY(-1.5px) scaleY(1.14);
-  }
-  :root:not([data-ui-motion-paused]) #bulk-toolbar [data-bulk-action="unread"]:hover:enabled circle {
-    transform:scale(1.3);
-  }
 }
 
 /* Keep reading stable, including when the same message is refreshed. */
@@ -336,6 +400,15 @@ button.motion-working::after {
   .task-center-backdrop,#compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight) {
   transition:none;
 }
+/* WebKit may suspend the timeline at frame zero in an inactive window.
+   Keep the entrance animation name stable so refocusing won't replay it. */
+:root[data-ui-motion-paused] :is(dialog[open],.modal .modal-content,.compose-modal > .compose-card,
+  #contact-extension .contact-extension-fields > *,
+  .attachment-center .attachment-center-card,.compose-subdialog > section,.compose-ai-panel,.task-center,
+  .productivity-dialog > .productivity-body,.directory-dialog > .directory-dialog-body) {
+  animation-duration:0s!important;
+  animation-delay:0s!important;
+}
 
 /* Spatial continuity for the source card, editor and native preview dialog.
  * Only the surfaces move. Their contents retain the final available width. */
@@ -348,14 +421,14 @@ button.motion-working::after {
   from { outline-color:transparent; outline-offset:-9px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance) {
+  :root:not([data-perf-tier="low"],.windows-performance) {
     --mailai-ease:cubic-bezier(.22,.75,.25,1);
   }
   :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
   :is(dialog.file-preview,#compose-modal > .compose-card) {
     transform-origin:var(--motion-origin,50% 50%);
   }
-  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  :root:not([data-perf-tier="low"],.windows-performance)
   :is(dialog.file-preview[open]:not([data-dialog-exit]),#compose-modal:not(.hidden) > .compose-card:not(.productivity-minimized)) {
     animation:mailaiSurfaceOpen 225ms var(--mailai-ease) backwards;
   }

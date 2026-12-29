@@ -1,3 +1,31 @@
+/* Keep the same palette behind the greeting, transcript and source list. */
+#assistant-panel {
+  --chat-link:color-mix(in srgb,var(--desk-ink) 62%,var(--chat-sky));
+  --chat-reference:color-mix(in srgb,var(--chat-sky) 13%,var(--desk-surface));
+  --chat-sky:hsl(207 96% 69%); --chat-mist:hsl(167 68% 67%); --chat-dusk:hsl(254 91% 80%);
+  --chat-strength:38%; --chat-paper:color-mix(in srgb,white 90%,var(--desk-surface));
+}
+html[data-theme="dark"] #assistant-panel {
+  --chat-strength:19%; --chat-paper:color-mix(in srgb,var(--desk-ink) 7%,var(--desk-surface));
+}
+html[data-reward-theme="theme_baowu"] #assistant-panel {
+  --chat-sky:hsl(214 100% 66%); --chat-mist:hsl(188 87% 68%); --chat-dusk:hsl(229 100% 79%);
+}
+html[data-reward-theme="theme_monochrome"] #assistant-panel {
+  --chat-link:var(--desk-ink);
+  --chat-sky:var(--desk-muted); --chat-mist:var(--desk-ink); --chat-dusk:var(--desk-line); --chat-strength:13%;
+}
+html[data-theme] body #assistant-panel:not(.secretary-show-briefing,.secretary-show-skills,.secretary-show-tasks,.secretary-show-outcomes) {
+  /* Size the whole wash. Chromium rejects mixed units inside radial radii. */
+  background-size:100% clamp(580px,100%,1160px)!important;
+  background-position:center bottom!important;
+  background-repeat:no-repeat!important;
+  background-image:
+    radial-gradient(ellipse 84% 42% at 2% 96%,color-mix(in srgb,var(--chat-mist) var(--chat-strength),transparent),transparent),
+    radial-gradient(ellipse 72% 37% at 100% 93%,color-mix(in srgb,var(--chat-dusk) var(--chat-strength),transparent),transparent),
+    radial-gradient(ellipse 94% 51% at 56% 99%,color-mix(in srgb,var(--chat-sky) var(--chat-strength),transparent),transparent)!important;
+}
+
 /* One quiet assistant surface, with compact tools and a single composer. */
 html[data-theme] body #assistant-panel {
  --assistant-tool-size:32px;
@@ -63,7 +91,7 @@ html[data-theme] body #assistant-panel .assistant-head .assistant-mini {
  border:solid currentColor; border-width:0 1.4px 1.4px 0; transform:rotate(-45deg); opacity:.75;
 }
 #assistant-panel .assistant-space-entry:hover { background:var(--desk-hover); color:var(--desk-ink); border-color:color-mix(in srgb,var(--desk-accent) 30%,var(--desk-line)); }
-#assistant-panel .assistant-space-entry:active { background:var(--desk-selected); color:var(--desk-accent); transform:scale(.95); }
+#assistant-panel .assistant-space-entry:active { background:var(--desk-selected); color:var(--desk-accent); }
 #assistant-panel #assistant-layout[aria-expanded="true"] {
  background:var(--desk-selected)!important; color:var(--desk-accent)!important;
 }
@@ -82,10 +110,7 @@ html[data-theme] body #assistant-panel .assistant-head-actions button {
  width:var(--assistant-tool-size); height:var(--assistant-tool-size);
  min-width:var(--assistant-tool-size); min-height:var(--assistant-tool-size); padding:0; border:0; border-radius:8px;
  background:transparent!important; color:var(--desk-muted)!important; box-shadow:none!important;
- transition:background-color 150ms ease,color 150ms ease,transform 130ms cubic-bezier(.22,1,.36,1);
-}
-html[data-theme] body #assistant-panel .assistant-head-actions button:active {
- transform:scale(.92);
+ transition:background-color 150ms ease,color 150ms ease,box-shadow 140ms ease;
 }
 @layer dialog-close-controls {
  #assistant-close {
@@ -190,7 +215,7 @@ html[data-theme] body #assistant-panel .assistant-history-row {
 }
 html[data-theme] body #assistant-panel .assistant-history-item {
  position:relative; display:flex; flex-direction:column; gap:4px; width:100%; box-sizing:border-box;
- padding:10px 36px 10px 13px; border:1px solid transparent!important; border-radius:11px;
+ padding:10px 42px 10px 13px; border:1px solid transparent!important; border-radius:11px;
  background:transparent!important; color:var(--desk-ink)!important; text-align:left; cursor:pointer;
  transition:background-color 150ms ease,border-color 150ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
 }
@@ -224,16 +249,16 @@ html[data-theme] body #assistant-panel .assistant-history-tag {
 html[data-theme] body #assistant-panel .assistant-history-tag.is-report {
  background:color-mix(in srgb,var(--desk-accent) 13%,transparent); color:var(--desk-accent);
 }
-html[data-theme] body #assistant-panel .assistant-history-delete {
- position:absolute; right:8px; top:50%; transform:translateY(-50%); z-index:2;
- min-width:24px; height:24px; padding:0 6px; border:0; border-radius:7px;
- background:var(--desk-surface); color:var(--desk-muted); font:inherit; font-size:14px; line-height:1;
- cursor:pointer; opacity:.56; box-shadow:0 1px 3px rgba(0,0,0,.06);
- transition:opacity 140ms ease,background-color 140ms ease,color 140ms ease,transform 120ms ease;
+html[data-theme] body #assistant-panel .assistant-history-item:has(+ .assistant-history-delete.is-armed) {
+ padding-right:80px;
 }
-html[data-theme] body #assistant-panel .assistant-history-row:hover .assistant-history-delete,
-html[data-theme] body #assistant-panel .assistant-history-delete:focus-visible,
-html[data-theme] body #assistant-panel .assistant-history-delete.is-armed { opacity:1; }
+html[data-theme] body #assistant-panel .assistant-history-delete {
+ position:absolute; right:8px; inset-block:0; margin-block:auto; z-index:2;
+ display:inline-grid; place-items:center; min-width:28px; height:28px; padding:0 6px;
+ border:0; border-radius:7px; background:transparent; color:var(--desk-muted);
+ font:inherit; line-height:1; cursor:pointer; box-shadow:none;
+ transition:background-color 140ms ease,color 140ms ease,transform 120ms ease;
+}
 html[data-theme] body #assistant-panel .assistant-history-delete:hover,
 html[data-theme] body #assistant-panel .assistant-history-delete:focus-visible {
  background:var(--desk-hover); color:var(--desk-ink);
@@ -241,7 +266,7 @@ html[data-theme] body #assistant-panel .assistant-history-delete:focus-visible {
 html[data-theme] body #assistant-panel .assistant-history-delete:focus-visible {
  outline:2px solid var(--desk-accent); outline-offset:2px;
 }
-html[data-theme] body #assistant-panel .assistant-history-delete:active { transform:translateY(-50%) scale(.92); }
+html[data-theme] body #assistant-panel .assistant-history-delete:active { transform:scale(.94); }
 html[data-theme] body #assistant-panel .assistant-history-delete.is-armed {
  background:color-mix(in srgb,#dc2626 14%,var(--desk-surface)); color:#dc2626; font-size:11px; font-weight:650;
 }
@@ -265,13 +290,12 @@ html[data-theme] body #assistant-panel .assistant-harness-secondary,
 html[data-theme] body #assistant-panel .assistant-table-actions button {
  transition:transform 140ms cubic-bezier(.22,1,.36,1),background-color 150ms ease,border-color 150ms ease,box-shadow 150ms ease,color 150ms ease;
 }
-html[data-theme] body #assistant-panel .assistant-welcome .assistant-quick button:hover,
 html[data-theme] body #assistant-panel .task-lib-card:hover,
 html[data-theme] body #assistant-panel .task-lib-template:hover {
  transform:translateY(-1px);
  box-shadow:0 4px 12px color-mix(in srgb,var(--desk-ink) 6%,transparent);
 }
-html[data-theme] body #assistant-panel :is(.assistant-welcome .assistant-quick button,.secretary-skill-pill,.task-lib-card,.task-lib-template,.assistant-harness-primary,.assistant-harness-secondary,.assistant-table-actions button,.watch-empty-cta):active {
+html[data-theme] body #assistant-panel :is(.secretary-skill-pill,.task-lib-card,.task-lib-template,.assistant-harness-primary,.assistant-harness-secondary,.assistant-table-actions button,.watch-empty-cta):active {
  transform:scale(.97);
 }
 html[data-perf-tier="low"] .assistant-view-enter,
@@ -283,14 +307,17 @@ html.windows-performance #assistant-panel .secretary-tab-indicator { transition:
  #assistant-panel .secretary-tab-indicator { transition:none!important; }
 }
 #assistant-panel .assistant-messages { padding:20px 22px 28px; }
+#assistant-panel #assistant-messages::-webkit-scrollbar-thumb {
+ border:2px solid transparent;
+ background:color-mix(in srgb,var(--desk-muted) 32%,transparent) padding-box;
+}
+#assistant-panel #assistant-messages::-webkit-scrollbar-thumb:hover {
+ background-color:color-mix(in srgb,var(--desk-muted) 62%,transparent);
+}
 #assistant-panel #assistant-messages:has(.assistant-message.is-streaming) { overflow-anchor:none; }
 #assistant-panel .assistant-messages:focus-visible { outline:2px solid var(--desk-accent); outline-offset:-3px; }
 .assistant-scroll-actions { position:relative; flex:0 0 0; z-index:4; }
 #assistant-panel .assistant-scroll-actions:has(#assistant-jump-latest:not([hidden])) { flex-basis:50px; }
-#assistant-panel .assistant-scroll-actions:has(#assistant-jump-latest:not([hidden]))::before {
- content:""; position:absolute; inset:-14px 0 auto; height:14px; pointer-events:none;
- background:linear-gradient(to bottom,transparent,var(--desk-surface));
-}
 #assistant-panel .assistant-scroll-actions #assistant-jump-latest { bottom:6px; }
 .secretary-show-briefing .assistant-scroll-actions { display:none; }
 html[data-theme] body #assistant-jump-latest {
@@ -313,7 +340,8 @@ html[data-theme] body #assistant-panel .assistant-message.bot .assistant-bubble 
 }
 html[data-theme] body #assistant-panel .assistant-message.user .assistant-bubble {
  max-width:90%; padding:10px 13px; border:0!important; border-radius:12px 12px 3px 12px;
- background:var(--desk-selected)!important; color:var(--desk-ink)!important; box-shadow:none!important;
+ background:linear-gradient(115deg,var(--desk-selected),color-mix(in srgb,var(--chat-sky) 18%,var(--desk-surface)))!important;
+ color:var(--desk-ink)!important; box-shadow:none!important;
  font-size:12px; line-height:1.65;
 }
 html[data-theme] body #assistant-panel .assistant-bubble details.assistant-sources {
@@ -330,7 +358,6 @@ html[data-theme] body #assistant-panel .assistant-sources summary {
 html[data-theme] body #assistant-panel .assistant-source-list,
 html[data-theme] body #assistant-panel .assistant-source-list>div { background:transparent!important; border:0!important; box-shadow:none!important; }
 html[data-theme] body #assistant-panel .assistant-sources summary:is(:hover,:focus-visible) { color:var(--desk-ink)!important; }
-#assistant-panel .assistant-source-list { max-height:240px; padding:2px 0 0; }
 html[data-theme] body #assistant-panel .assistant-sources button {
  padding:8px 4px; border:0!important; border-radius:6px;
  background:transparent!important; color:var(--desk-ink)!important;
@@ -339,9 +366,9 @@ html[data-theme] body #assistant-panel .assistant-sources button:hover,
 html[data-theme] body #assistant-panel .assistant-sources button:focus-visible { background:var(--desk-hover)!important; }
 html[data-theme] body #assistant-panel .assistant-sources :is(summary,button):focus-visible { outline-color:var(--desk-accent); }
 html[data-theme] body #assistant-panel .assistant-sources .source-index {
- color:var(--desk-accent)!important; background:var(--desk-muted-surface)!important;
+ color:var(--chat-link)!important; background:var(--chat-reference)!important;
 }
-#assistant-panel .assistant-sources .source-copy small { color:var(--desk-muted)!important; }
+#assistant-panel .assistant-sources .source-copy small { color:color-mix(in srgb,var(--desk-muted) 72%,var(--desk-ink))!important; }
 #assistant-panel .assistant-sources .source-open { color:var(--desk-muted)!important; }
 #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) {
  display:flex; flex-direction:column; align-items:center; text-align:center;
@@ -351,12 +378,7 @@ html[data-theme] body #assistant-panel .assistant-sources .source-index {
  display:flex; align-items:center; justify-content:center; gap:16px;
  width:100%; margin:0 auto 14px;
 }
-#assistant-panel .assistant-welcome-stage:has(> .organize-hint) > .assistant-welcome-greeting {
- display:none!important;
-}
-#assistant-panel .assistant-welcome-stage:has(> .assistant-welcome-greeting:not([hidden]), > .organize-hint) .welcome-reply {
- display:none!important;
-}
+#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .welcome-reply { display:none!important; }
 /* The stationary glass surface, shadow and backlight share the portrait's
    coordinate system. Let the edges of the light fade outside the viewBox. */
 #assistant-panel .assistant-welcome-portrait {
@@ -427,12 +449,6 @@ html[data-theme="dark"] #assistant-panel .assistant-welcome-greeting {
 #assistant-panel .assistant-welcome-eyebrow { display:none; }
 #assistant-panel .assistant-welcome h3 { margin:0 0 8px; font-size:21px; font-weight:680; line-height:1.38; letter-spacing:-.02em; }
 #assistant-panel .assistant-welcome>p { margin:0 auto 12px; max-width:500px; font-size:13px; line-height:1.62; color:var(--desk-muted); text-wrap:balance; }
-/* Refined 2x2 quick action cards on desktop; single column on narrow docks. */
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-quick {
- display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:1fr;
- width:100%; max-width:650px; margin:0 auto; padding:0; gap:12px;
-}
-#assistant-panel .assistant-welcome .assistant-quick button > span:has(.assistant-quick-head) { flex:1; min-width:0; }
 html[data-theme] body #assistant-panel .assistant-welcome .assistant-quick button {
  display:flex; align-items:center; gap:13px; min-height:68px; padding:13px 15px;
  border:1px solid color-mix(in srgb,var(--desk-line) 88%,transparent)!important;
@@ -470,43 +486,12 @@ html[data-theme="dark"] #assistant-panel .assistant-welcome .assistant-quick .as
 }
 #assistant-panel .assistant-welcome .assistant-quick svg { width:17px; height:17px; flex:none; margin:0; color:currentColor; }
 #assistant-panel .assistant-welcome .assistant-quick small { margin-top:3px; font-size:12px; line-height:1.45; color:var(--desk-muted); }
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-quick button::after {
- content:"→"; flex:none; margin-left:auto; padding-left:4px;
- font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
- font-size:13.5px; line-height:1; color:var(--desk-muted); opacity:.4;
- transition:transform 160ms cubic-bezier(.22,1,.36,1),opacity 150ms ease,color 150ms ease;
-}
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-quick button:hover::after {
- transform:translateX(2px); opacity:.9; color:var(--desk-accent);
-}
-@container assistant-pane (max-width:520px) {
- #assistant-panel .assistant-welcome-stage {
-  flex-direction:column; gap:10px;
- }
- #assistant-panel .assistant-welcome-greeting {
-  order:-1; max-width:min(100%,400px); text-align:center; border-radius:18px;
-  transform-origin:center bottom;
-  animation:xiaoyouBubblePopTop 360ms cubic-bezier(.22,1.12,.36,1) both;
- }
-}
-@container assistant-pane (max-width:480px) {
- #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-quick {
-  grid-template-columns:minmax(0,1fr); gap:9px;
- }
- html[data-theme] body #assistant-panel .assistant-welcome .assistant-quick button {
-  min-height:58px; padding:11px 13px; gap:11px;
- }
- #assistant-panel .assistant-welcome .assistant-quick .assistant-quick-icon {
-  width:32px; height:32px; flex-basis:32px; border-radius:9px;
- }
-}
 html[data-theme] body #assistant-panel .assistant-composer {
  margin:4px 14px 6px; padding:6px 10px; border-radius:18px;
- background:color-mix(in srgb,var(--desk-surface) 94%,var(--desk-ink))!important;
- border:1px solid color-mix(in srgb,var(--desk-muted) 25%,transparent)!important;
+ background:var(--chat-paper)!important;
+ border:1px solid color-mix(in srgb,var(--desk-muted) 18%,transparent)!important;
  box-shadow:0 3px 16px #00000009!important;
 }
-html[data-theme="light"] body #assistant-panel .assistant-composer { background:var(--desk-surface)!important; }
 html[data-theme] body #assistant-panel .assistant-composer:focus-within {
  border-color:color-mix(in srgb,var(--desk-accent) 50%,var(--desk-line))!important;
  box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-accent) 6%,transparent),0 4px 16px #0000000a!important;
@@ -514,7 +499,10 @@ html[data-theme] body #assistant-panel .assistant-composer:focus-within {
 @media(prefers-contrast:more) {
  html[data-theme] body #assistant-panel .assistant-composer:focus-within { outline:2px solid var(--desk-accent); }
 }
-#assistant-panel .assistant-privacy { background:transparent!important; padding-bottom:10px; }
+#assistant-panel .assistant-privacy {
+ background:transparent!important; padding-bottom:10px;
+ color:color-mix(in srgb,var(--desk-ink) 70%,var(--desk-muted))!important;
+}
 html.integrated-workspace body:is(.assistant-split,.assistant-docked,.assistant-home) #assistant-panel {
  -webkit-backdrop-filter:none!important; backdrop-filter:none!important;
  border:0!important; border-radius:0!important; box-shadow:none!important;
@@ -721,7 +709,6 @@ html[data-theme] body #assistant-panel .assistant-message.is-streaming .assistan
  background:color-mix(in srgb,var(--desk-ink) 7%,transparent); color:var(--desk-ink);
 }
 .assistant-turn-btn:focus-visible { outline:2px solid var(--desk-accent); outline-offset:2px; }
-.assistant-turn-btn:active:not(:disabled) { transform:scale(.95); }
 .assistant-turn-btn.is-done { color:var(--desk-accent); }
 /* Suggested follow-up chips */
 .assistant-followup-bar {
@@ -928,11 +915,11 @@ html[data-theme="dark"] #secretary-content .sec-reason-pill.is-danger { color:#f
 }
 #secretary-content .sec-act-more > summary {
  display:inline-grid; place-items:center; width:28px; height:28px; border-radius:8px;
- list-style:none; cursor:pointer; color:var(--desk-muted); font-weight:700; letter-spacing:1px;
+ list-style:none; cursor:pointer; color:var(--desk-muted); vertical-align:middle;
  transition:background-color 140ms ease,color 140ms ease;
 }
 #secretary-content .sec-act-more > summary::-webkit-details-marker { display:none; }
-#secretary-content .sec-act-more > summary:hover,
+#secretary-content .sec-act-more > summary:is(:hover,:focus-visible),
 #secretary-content .sec-act-more[open] > summary {
  background:color-mix(in srgb,var(--desk-ink) 8%,transparent); color:var(--desk-ink);
 }
@@ -946,7 +933,7 @@ html[data-theme="dark"] #secretary-content .sec-reason-pill.is-danger { color:#f
  width:100%; text-align:left; border:0!important; border-radius:7px!important; padding:6px 10px!important;
  background:transparent!important; color:var(--desk-ink)!important; font-size:12px!important; font-weight:520; cursor:pointer;
 }
-#secretary-content .sec-act-menu button:hover {
+#secretary-content .sec-act-menu button:is(:hover,:focus-visible) {
  background:color-mix(in srgb,var(--desk-ink) 7%,transparent)!important; color:var(--desk-accent)!important;
 }
 #secretary-content .watch-preview,
@@ -1388,16 +1375,24 @@ html[data-theme="dark"] #outcome-library .result-diff-pill.is-removed { color:#f
  body:not(.companion-still) #assistant-panel .result-title>svg{transition:transform 150ms ease}
  body:not(.companion-still) #assistant-panel .result-title:hover>svg{transform:translateX(2px)}
 }
+#assistant-panel .run-strip button[data-run=list]{display:inline-flex;align-items:center;max-width:100%}
+#assistant-panel .run-strip button[data-run=list] i{flex:none}
+#assistant-panel .run-strip button[data-run=list] span{overflow:hidden;text-overflow:ellipsis}
+#assistant-panel .run-sheet .run-ref button[data-email]{display:flex;align-items:center;gap:6px}
+#assistant-panel .run-sheet .run-ref button[data-email] span{min-width:0}
+#assistant-panel .branch-nav button{display:inline-grid;place-items:center;min-height:32px;border-radius:8px}
+#assistant-panel .branch-nav button:is(:hover,:focus-visible){background:var(--desk-selected)}
+#assistant-panel .branch-nav button:focus-visible{outline:2px solid var(--desk-accent);outline-offset:2px}
 #assistant-panel .run-sheet [data-work-state]{display:inline-flex;gap:5px;align-items:center;font-weight:550}
-#assistant-panel .run-sheet [data-work-state]::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#assistant-panel .run-sheet .run-step-mark{display:inline-flex;vertical-align:middle;margin-inline-end:6px;color:var(--desk-muted)}
 #assistant-panel .run-sheet [data-work-state=running]{color:var(--desk-accent)}
 #assistant-panel .run-sheet [data-work-state=failed]{color:var(--desk-danger,#c65045)}
 #assistant-panel .run-sheet [data-work-state=review]{color:color-mix(in srgb,#ca8300 62%,var(--desk-ink))}
-#assistant-panel :is(.run-sheet [data-work-state=held],.task-lib-state.state-paused)::before{width:3px;height:9px;border-radius:0;border-inline:2px solid currentColor;background:transparent}
-#assistant-panel :is(.run-sheet [data-work-state=done],.task-lib-state.state-complete)::before{content:"✓";background:transparent;width:auto;height:auto}
-@keyframes assistant-running-dot{50%{opacity:.4}}
+#assistant-panel .task-lib-state.state-paused::before{width:3px;height:9px;border-radius:0;border-inline:2px solid currentColor;background:transparent}
+#assistant-panel .task-lib-state.state-complete::before{content:"✓";background:transparent;width:auto;height:auto}
+@keyframes assistant-running-icon{50%{opacity:.7}}
 @media(prefers-reduced-motion:no-preference){
- body:not(.companion-still) #assistant-panel .run-sheet [data-work-state=running]::before{animation:assistant-running-dot 1.6s ease-in-out infinite}
+ body:not(.companion-still) #assistant-panel .run-sheet [data-work-state=running] > .xiaoyou-icon{animation:assistant-running-icon 1.6s ease-in-out infinite}
 }
 
 #assistant-panel #assistant-overflow-list[hidden]{display:none!important}
@@ -1807,18 +1802,6 @@ html[data-theme] body.assistant-visible:not(.assistant-floating) #toast:not(.err
 }
 html[data-theme] body.assistant-visible:not(.assistant-floating) #workspace-notice {
  top:64px; bottom:auto; left:50%; right:auto; translate:-50% 0;
-}
-
-@container assistant-pane (max-width:520px) {
- html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > .organize-hint {
-  order:-1;
-  width:100%;
-  max-width:440px;
-  margin:0 auto;
-  border-radius:16px;
-  transform-origin:center bottom;
-  animation:xiaoyouBubblePopTop 420ms cubic-bezier(.22,1.12,.36,1) both,xiaoyouBubbleFloat 2.8s ease-in-out 460ms 1;
- }
 }
 
 /* Smart organizer dialogue turn: Xiaoyou mini avatar + speech-bubble confirmation card. */

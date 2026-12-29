@@ -76,10 +76,7 @@ html[data-theme] body .compose-toolbar.has-selection .compose-polish-selection {
   animation:mailaiPopoverIn 150ms cubic-bezier(.22,1,.36,1) both;
 }
 html[data-theme] body .compose-card>footer #btn-send-mail {
-  transition:background-color 150ms ease,filter 150ms ease,transform 120ms cubic-bezier(.22,1,.36,1);
-}
-html[data-theme] body .compose-card>footer #btn-send-mail:active:not(:disabled) {
-  transform:scale(.96);
+  transition:background-color 150ms ease,filter 150ms ease;
 }
 body.companion-still .compose-polish-selection,
 html[data-perf-tier="low"] .compose-polish-selection,

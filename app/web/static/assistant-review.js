@@ -288,7 +288,7 @@ window.mailaiReview=(()=>{
         mood('done');
         if(k==='dismiss'){root.textContent=t('dismiss');return;}
         if(k==='version'){card.current[docs[i].family]=r.version;paint();}
-        else root.querySelector('.q-view').innerHTML=`<article>✓ ${esc(t('done'))} ${r.event?b('calendar'):''}${r.draft?b('edit',r.draft):''}</article>`;
+        else root.querySelector('.q-view').innerHTML=`<article>${xiaoyouIcon('complete')} ${esc(t('done'))} ${r.event?b('calendar'):''}${r.draft?b('edit',r.draft):''}</article>`;
         if(r.event||r.draft)loadData({silent:true}).catch(()=>{});
       }catch(err){globalThis.turnAction?.(root,'failed',mailaiSystemMessage(err.message));mood('warn');note.textContent=mailaiSystemMessage(err.message);toast(note.textContent,'error');}
       finally{busy=false;root.removeAttribute('aria-busy');}

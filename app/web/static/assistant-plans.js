@@ -241,7 +241,7 @@ async function showMailPlans(panel,owner,back){
     try{
       const {plans,rules,muted}=await planRequest(owner,'');
       if(!current())return;
-      body.innerHTML=`<header><button type="button" data-back class="result-back">‹　${esc(planText('back'))}</button><h2>${esc(planText('history'))}</h2></header>
+      body.innerHTML=`<header><button type="button" data-back class="result-back">${xiaoyouIcon('back')}${esc(planText('back'))}</button><h2>${esc(planText('history'))}</h2></header>
         <nav>${['all','pending','running','failed','done'].map(key=>`<button type="button" data-state-filter="${key}" aria-pressed="${key===filter}">${esc(planText(key))} ${plans.filter(p=>key==='all'||p.state===key).length}</button>`).join('')}
         <button type="button" data-refresh>${esc(planText('refresh'))}</button></nav>
         <div class="organize-tools"><button type="button" data-organize-all>${esc(planText('organize'))}</button>

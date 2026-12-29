@@ -31,8 +31,7 @@ html[data-theme="dark"] #todo-center .todo-quick-form {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--desk-accent) 26%, transparent);
 }
 #todo-center .todo-quick-plus {
-  width: 15px;
-  height: 15px;
+  display: inline-flex;
   flex: none;
   color: var(--desk-accent);
 }

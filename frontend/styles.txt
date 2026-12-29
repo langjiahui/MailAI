@@ -80,3 +80,9 @@ assistant-simple.css
 task-origins.css
 mail-security.css
 inbox-insights.css
+editor-panels.css
+compose-contacts.css
+assistant-welcome.css
+assistant-answer-actions.css
+assistant-sources.css
+ui-icons.css

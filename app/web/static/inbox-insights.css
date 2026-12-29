@@ -106,51 +106,6 @@ html[data-theme] body #assistant-panel #start-assistant input:focus-visible { ou
 #assistant-panel #start-assistant button { flex:none; min-width:32px; }
 #assistant-panel #start-assistant svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
 #assistant-panel.local-assistant .assistant-welcome:not(.assistant-conversation-guide) .assistant-examples { display:none; }
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .desk-alert,
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide)>p { display:none!important; }
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage {
-  position:relative; flex-direction:column; gap:8px; margin:0;
-}
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait { position:relative; margin:0 auto; }
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait:after {
-  content:""; position:absolute; left:50%; bottom:0; transform:translateX(-50%);
-  pointer-events:none; height:75%; width:min(340%,65cqw); border-radius:50%;
-  background:radial-gradient(ellipse at center,color-mix(in srgb,var(--desk-accent) 10%,transparent),transparent 70%); z-index:-1;
-}
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide)>h3 {
-  font-family:"Songti SC","STSong",Georgia,serif; font-size:clamp(21px,4cqw,28px);
-  font-weight:550; letter-spacing:.045em; margin:12px 0 6px; line-height:1.5;
-}
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide):has(.desk-hint)>.assistant-welcome-stage { display:contents; }
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .desk-hint { order:2; }
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-examples { order:3; }
-html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > details.desk-hint {
-  max-width:min(100%,420px); background:none!important; padding:0; border:0!important;
-  box-shadow:none!important; border-radius:10px; margin:0 auto;
-}
-#assistant-panel .desk-hint>summary { justify-content:center; padding:5px 8px; gap:6px; }
-html[data-theme] body #assistant-panel .assistant-welcome .desk-hint>summary strong {
-  font-size:14px; font-weight:500; color:var(--desk-accent); overflow-wrap:anywhere; text-wrap:pretty;
-  flex:0 1 auto; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
-}
-#assistant-panel .desk-counts span { display:inline-block; margin:0 5px; }
-html[data-theme] body #assistant-panel .desk-hint[open] > .assistant-action-buttons {
-  display:flex; gap:5px 10px; justify-content:center; align-items:baseline; flex-wrap:wrap; margin-top:9px;
-}
-html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons button {
-  flex:0 1 auto; min-height:32px; padding:5px 8px; font-weight:530; background:none; border:0;
-  color:var(--desk-accent); box-shadow:none; border-radius:7px;
-}
-#assistant-panel .desk-extra { max-width:100%; }
-#assistant-panel .desk-extra[open] { flex:1 0 100%; }
-#assistant-panel .desk-extra summary { color:var(--desk-muted); font-size:12px; padding:6px; cursor:pointer; text-align:center; list-style:none; border-radius:7px; }
-#assistant-panel .desk-extra summary::-webkit-details-marker { display:none; }
-#assistant-panel .desk-extra .desk-reminder-options { justify-content:center; gap:4px; }
-html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons :is(button,summary):is(:hover,:focus-visible) {
-  background:var(--desk-hover); color:var(--desk-accent);
-}
-#assistant-panel .desk-hint:not([open]) .desk-chevron { transform:rotate(-90deg); }
-#assistant-panel .assistant-examples>summary { color:var(--desk-muted); font-weight:450; font-size:12px; }
 @media(pointer:coarse) {
   html[data-theme] body #reading-content .inbox-answer button,html[data-theme] body #start-assistant button { min-height:42px; }
 }

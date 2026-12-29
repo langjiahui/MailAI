@@ -51,6 +51,65 @@ function mailaiWaitForDialogClose(dialog) {
   return new Promise(resolve => dialog.addEventListener('close', resolve, {once:true}));
 }
 
+// A secondary step belongs to the existing editor. show() retains native
+// close events without adding a second modal, backdrop or top-layer focus trap.
+function mailaiShowEditorPanel(panel, host) {
+  if (!host) {
+    panel.showModal();
+    return;
+  }
+  const previous = document.activeElement;
+  const original = panel.parentElement;
+  const owner = host.closest('.compose-subdialog, .compose-modal, .attachment-center');
+  const paused = [...host.children].filter(node => node !== panel && !node.inert);
+  const top = host.scrollTop;
+  const events = new AbortController();
+  const {signal} = events;
+  const cleanup = () => {
+    if (signal.aborted || panel.open) return;
+    events.abort();
+    watch.disconnect();
+    paused.forEach(node => node.inert = false);
+    host.removeAttribute('data-edit-step');
+    panel.removeAttribute('data-edit-panel');
+    if (original && original !== host) original.append(panel);
+    host.scrollTop = top;
+    if (previous?.isConnected) previous.focus({preventScroll:true});
+  };
+  const dismiss = () => {
+    if (panel.open) panel.close();
+    cleanup();
+  };
+  const watch = new MutationObserver(() => {
+    if (!host.contains(panel) || host.classList.contains('hidden') || owner?.classList.contains('hidden')) dismiss();
+  });
+  host.scrollTop = 0;
+  host.setAttribute('data-edit-step', '');
+  paused.forEach(node => node.inert = true);
+  panel.setAttribute('data-edit-panel', '');
+  host.append(panel);
+  panel.addEventListener('close', cleanup, {capture:true, signal});
+  host.addEventListener('close', dismiss, {signal});
+  host.addEventListener('cancel', event => {
+    if (event.target !== host) return;
+    event.preventDefault();
+    if (panel.dispatchEvent(new Event('cancel', {cancelable:true}))) dismiss();
+  }, {signal});
+  watch.observe(host, {childList:true, attributes:true, attributeFilter:['class']});
+  if (owner) {
+    watch.observe(owner, {attributes:true, attributeFilter:['class']});
+    // A click on the outer backdrop may cancel this step only.
+    owner.addEventListener('click', event => {
+      if (host.contains(event.target) || panel.hasAttribute('data-edit-step')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (panel.dispatchEvent(new Event('cancel', {cancelable:true}))) dismiss();
+    }, {capture:true, signal});
+  }
+  panel.show();
+  return dismiss;
+}
+
 document.addEventListener('cancel', event => {
   const dialog = event.target;
   if (dialog.localName !== 'dialog' || !dialog.open) return;
@@ -74,7 +133,7 @@ document.addEventListener('submit', event => {
 
 (() => {
   let activeDialog = null;
-  window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, securityTarget, value, label = title, maxLength = 200}) => {
+  window.mailaiAsk = ({title, message = '', confirmText = mailaiText('确认'), danger = false, securityTarget, value, label = title, maxLength = 200, host}) => {
     // A repeated click must not open another confirmation for the same action.
     if (activeDialog?.open) return Promise.resolve(value === undefined ? false : null);
     const previous = document.activeElement;
@@ -99,7 +158,11 @@ document.addEventListener('submit', event => {
     input.value = value ?? ''; input.maxLength = maxLength;
     const confirm = dialog.querySelector('[data-confirm]');
     confirm.textContent = confirmText; confirm.classList.toggle('danger', danger);
-    document.body.append(dialog); activeDialog = dialog; dialog.showModal();
+    activeDialog = dialog;
+    const editor = host || document.querySelector('dialog[data-edit-panel][open]') || document.querySelector('dialog:modal') ||
+      previous?.closest('.contact-center-card, .todo-center-card, .compose-card');
+    if (!editor) document.body.append(dialog);
+    mailaiShowEditorPanel(dialog, editor);
     (value === undefined ? dialog.querySelector('[data-cancel]') : input).focus();
     if (value !== undefined) input.select();
     return new Promise(resolve => {
@@ -118,6 +181,14 @@ document.addEventListener('submit', event => {
     if (!activeDialog || e.isComposing || e.keyCode === 229) return;
     // Keep editor/global shortcuts from acting behind a confirmation.
     if (e.key === 'Escape') { e.preventDefault(); mailaiDismissDialog(activeDialog); }
+    if (e.key === 'Tab' && activeDialog.hasAttribute('data-edit-panel')) {
+      const fields = [...activeDialog.querySelectorAll('button, input')].filter(el => el.getClientRects().length);
+      const edge = e.shiftKey ? fields[0] : fields.at(-1);
+      if (edge && edge === document.activeElement) {
+        e.preventDefault();
+        (e.shiftKey ? fields.at(-1) : fields[0]).focus();
+      }
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') e.preventDefault();
     e.stopImmediatePropagation();
   }, true);
@@ -189,7 +260,7 @@ document.addEventListener('submit', event => {
   function getBanner() {
     if (banner) return banner;
     banner = document.createElement('aside'); banner.id = 'connection-recovery'; banner.hidden = true;
-    banner.innerHTML = "<span role=\"status\"></span><button type=\"button\"><span data-i18n=\"ui.9fada042cf88\">检查连接</span></button><button type=\"button\" aria-label=\"关闭连接提示\" data-i18n-aria=\"ui.7b4c6f739fc7\">×</button>";
+    banner.innerHTML = "<span role=\"status\"></span><button type=\"button\"><span data-i18n=\"ui.9fada042cf88\">检查连接</span></button><button type=\"button\" aria-label=\"关闭连接提示\" data-i18n-aria=\"ui.7b4c6f739fc7\">" + desktopIcon('close') + "</button>";
     banner.querySelector('button').onclick = () => recoveryAction ? recoveryAction() : check();
     banner.lastElementChild.onclick = () => { dismissedIssue = currentIssue; banner.hidden = true; };
     document.body.append(banner); return banner;

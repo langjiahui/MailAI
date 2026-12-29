@@ -78,7 +78,7 @@
     if (item.slot==='consumable')return '';
     const saved=savedItems.has(item.id);
     const name=label(saved?'unsaveItem':item.owned?'saveItem':'wishItem',t('item.'+item.id));
-    return `<button type="button" class="pet-save" data-pet-save="${item.id}" aria-pressed="${saved}" title="${name}" aria-label="${name}" ${busy?'disabled':''}>${symbol('heart')}</button>`;
+    return `<button type="button" class="pet-save" data-pet-save="${item.id}" aria-pressed="${saved}" title="${name}" aria-label="${name}" ${busy?'disabled':''}>${xiaoyouIcon('heart')}</button>`;
   }
   const shelfCapacity = () => { const width=dialog.clientWidth; return width>860?9:width>680?6:4; };
   let giftDraft = '', giftPreview = null, giftError = '', giftErrorKey = '', giftBusy = false;
@@ -464,7 +464,7 @@
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)endCelebration();});
   document.addEventListener('mailai:foreground-changed',()=>{if(!window.mailaiEnergy?.active())endCelebration();});
-  let sheet=null,messageTimer=0,lastReceipt=null,feedbackTimer=0;
+  let sheet=null,dismissSheet=null,messageTimer=0,lastReceipt=null,feedbackTimer=0;
   function message(copy, error=false) {
     const node=dialog?.querySelector('[data-pet-message]');
     if(!node)return;
@@ -481,19 +481,45 @@
     const node=sheet;
     sheet=null;
     if(node.classList.contains('pet-memory-sheet'))window.mailaiCompanionMotion?.stopPreview();
-    node.close();
+    dismissSheet();
+    dismissSheet=null;
     node.remove();
     watchRewardMotion();
   }
-  function showSheet(title,content) {
+  function showSheet(kind,content) {
     closeSheet();
     const node=sheet=document.createElement('dialog');
-    node.className='pet-sheet';
+    node.className='pet-sheet pet-'+kind+'-sheet';
     node.setAttribute('aria-labelledby','pet-sheet-title');
-    node.innerHTML=`<h3 id="pet-sheet-title">${title}</h3>${content}`;
+    node.innerHTML=content;
+    // WebKit may skip buttons when tabbing, leaving focus outside the only
+    // interactive region. Keep the sheet actions reachable in both directions.
+    node.addEventListener('keydown',event=>{
+      if(event.isComposing)return;
+      if(event.key==='Escape'){
+        event.preventDefault();
+        event.stopPropagation();
+        closeSheet();
+      }else if(event.key==='Tab'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
+        const actions=[...node.querySelectorAll('.pet-sheet-actions button:enabled')];
+        const index=actions.indexOf(document.activeElement);
+        if(index<0)return;
+        event.preventDefault();
+        actions[(index+(event.shiftKey?-1:1)+actions.length)%actions.length].focus();
+      }
+    });
     node.addEventListener('cancel',e=>{e.preventDefault();closeSheet();});
-    dialog.append(node);
-    node.showModal();
+    const card=kind==='spend'?document.activeElement?.closest('.pet-theme-card,.pet-decor-detail'):null;
+    const pane=card?.closest('.pet-tab-content');
+    const scroll=pane?.scrollTop;
+    const dismiss=mailaiShowEditorPanel(node,dialog);
+    dismissSheet=()=>{
+      dismiss();
+      if(pane?.isConnected)pane.scrollTop=scroll;
+    };
+    // When the confirmation takes space from a short window, keep the
+    // selected preview in view without losing the previous browsing position.
+    if(pane)card.scrollIntoView({block:'nearest',behavior:'instant'});
     node.querySelector('[data-pet-sheet-close]')?.focus({preventScroll:true});
     return node;
   }
@@ -503,12 +529,19 @@
     const retryText=retry?`<p>${label('noPayment')}</p>`:'';
     const title=label(retry?'retryTitle':'backpackConfirmTitle');
     const accept=retry?'retryPayment':item.slot==='consumable'?'backpackConfirmFeed':isWorkspaceItem(item)?'confirmEnable':'backpackConfirmWear';
-    const node=showSheet(title,`${retryText}<strong>${label('item.'+item.id)}</strong>
-      ${replaced&&replaced!==item.id?`<p>${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}
-      <dl><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost)}</dd></div>
-      <div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,balance-item.cost))}</dd></div></dl>
+    const hint=replaced&&replaced!==item.id?label('replaceEnabled',t('item.'+replaced)):item.slot==='theme'?label('themePermanent'):'';
+    const icon=item.slot==='theme'
+      ? `<span class="pet-theme-preview-swatch" data-theme-preview="${item.id}" aria-hidden="true"></span>`
+      : xiaoyouIcon('gift');
+    const node=showSheet('spend',`
+      <div class="pet-spend-item">${icon}<div>
+        <h3 id="pet-sheet-title">${title} · ${label('item.'+item.id)}</h3>
+        ${retryText}${hint?`<p>${hint}</p>`:''}
+      </div></div>
+      <dl id="pet-spend-totals"><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost.toLocaleString())}</dd></div>
+      <div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,balance-item.cost).toLocaleString())}</dd></div></dl>
       <div class="pet-sheet-actions"><button type="button" data-pet-sheet-close>${label(retry?'skipPayment':'backpackCancel')}</button>
-      <button type="button" class="pet-primary" data-pet-submit="${item.id}" ${balance<item.cost?'disabled':''}>${label(accept,item.cost)}</button></div>`);
+      <button type="button" class="pet-primary" data-pet-submit="${item.id}" aria-describedby="pet-spend-totals" ${balance<item.cost?'disabled':''}>${label(accept,item.cost)}</button></div>`);
     if(retry)node.dataset.retryToken=purchaseIntent.token;
     node.dataset.price=item.cost;
     node.dataset.balance=balance;
@@ -593,6 +626,7 @@
     }).observe(dialog);
     dialog.addEventListener('click', async event => {
       if (event.target === dialog) {
+        if(sheet)return closeSheet();
         const bounds = dialog.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) mailaiDismissDialog(dialog);
         return;
@@ -621,6 +655,9 @@
       }
       if(button.hasAttribute('data-pet-reconcile'))return reconcilePayment();
       if(button.dataset.petBuy && tab==='themes') {
+        // WebKit does not focus a button on pointer activation. Remember this
+        // entry point before the editor makes the theme list inert.
+        button.focus({preventScroll:true});
         if(!purchaseIntent)return confirmSpend(state.items.find(i=>i.id===button.dataset.petBuy));
         return;
       }
@@ -1162,12 +1199,12 @@
   function giftsView() {
     const card = item => {
       const owned = state.items.some(entry=>entry.id === item.id && entry.owned), wearing = state.equipped[itemSlot(item)] === item.id;
-      return `<article tabindex="0">${decorSlots.includes(item.slot) ? decorSample(item) : item.slot === 'theme' ? `<div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div>` : `<button type="button" class="pet-preview-icon" data-pet-preview="${item.id}" title="${label('previewIcon',t(`item.${item.id}`))}" aria-label="${label('previewIcon',t(`item.${item.id}`))}"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button><div class="pet-item-art" data-item-preview="${item.id}" aria-hidden="true">${avatar()}</div>`}<b>${label(`item.${item.id}`)}</b><small>${label(giftPreview.claimed ? 'giftOwned' : owned ? 'giftAlreadyOwned' : 'giftPermanent')}</small>${giftPreview.claimed ? `<button type="button" data-pet-slot="${item.slot}" data-pet-equip="${item.id}" ${busy || !owned || wearing ? 'disabled' : ''}>${label(wearing ? isWorkspaceItem(item) ? 'themeActive' : 'wearing' : decorSlots.includes(item.slot) ? 'decorOn' : item.slot === 'theme' ? 'themeUse' : 'wear')}</button>` : ''}</article>`;
+      return `<article tabindex="0">${decorSlots.includes(item.slot) ? decorSample(item) : item.slot === 'theme' ? `<div class="pet-theme-preview" data-theme-preview="${item.id}" aria-hidden="true"><div class="pet-theme-mini-bar"><i></i><i></i><i></i></div><div class="pet-theme-mini-nav"><i></i><i></i><i></i></div><div class="pet-theme-mini-mail"><i></i><i></i><i></i></div>${avatar('pet-theme-mini-pet')}</div>` : `<button type="button" class="pet-preview-icon" data-pet-preview="${item.id}" title="${label('previewIcon',t(`item.${item.id}`))}" aria-label="${label('previewIcon',t(`item.${item.id}`))}">${xiaoyouIcon('eye')}</button><div class="pet-item-art" data-item-preview="${item.id}" aria-hidden="true">${avatar()}</div>`}<b>${label(`item.${item.id}`)}</b><small>${label(giftPreview.claimed ? 'giftOwned' : owned ? 'giftAlreadyOwned' : 'giftPermanent')}</small>${giftPreview.claimed ? `<button type="button" data-pet-slot="${item.slot}" data-pet-equip="${item.id}" ${busy || !owned || wearing ? 'disabled' : ''}>${label(wearing ? isWorkspaceItem(item) ? 'themeActive' : 'wearing' : decorSlots.includes(item.slot) ? 'decorOn' : item.slot === 'theme' ? 'themeUse' : 'wear')}</button>` : ''}</article>`;
     };
     const error = giftErrorKey ? t(giftErrorKey) : mailaiSystemMessage(giftError);
     const step = giftPreview?.claimed ? 3 : giftPreview ? 2 : 1;
     const preview = giftPreview ? `<section class="pet-gift-result" aria-labelledby="pet-gift-result-title"><div class="pet-gift-success" ${giftPreview.claimed ? '' : 'hidden'} role="status"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg><div><b>${label('giftSuccessTitle')}</b><small>${label('giftSuccessHint')}</small></div></div><div class="pet-section-title"><h3 id="pet-gift-result-title">${esc(giftPreview.title)}</h3><span class="pet-gift-kind">${label(giftPreview.exclusive ? 'giftExclusive' : 'giftCampaign')}</span></div><p class="pet-note">${giftPreview.expires ? label('giftDeadline',new Date(giftPreview.expires*1000).toLocaleString(currentI18nLanguage())) : label('giftNoDeadline')}</p><div class="pet-gift-items">${giftPreview.items.map(card).join('')}</div><section class="pet-live-preview" aria-labelledby="pet-preview-title" ${previewOpen ? '' : 'hidden'}>${previewView()}</section><div class="pet-gift-confirm"><p>${label(giftPreview.claimed ? 'giftSlotHint' : 'giftSafe')}</p><button type="button" class="pet-gift-primary" ${giftPreview.claimed ? 'data-pet-gift-wear' : 'data-pet-gift-claim'} ${busy || (giftPending && cleanGiftCode(giftPending)!==cleanGiftCode(giftDraft)) ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'claim' ? 'giftClaiming' : giftPreview.claimed ? 'giftWearNow' : 'giftClaim')}</button></div></section>` : '';
-    return `<section class="pet-gift-panel"><div class="pet-section-title"><span class="pet-gift-free">${label('giftFree')}</span></div><p class="pet-note">${label('giftIntro')}</p><ol class="pet-gift-steps" aria-label="${label('giftSteps')}">${['giftStepCode','giftStepPreview','giftStepWear'].map((name,index)=>`<li ${step===index+1 ? 'aria-current="step"' : ''} class="${index+1<step ? 'is-done' : ''}"><span>${index+1<step ? '✓' : index+1}</span>${label(name)}</li>`).join('')}</ol>${giftPending ? `<div class="pet-gift-pending" role="status"><p>${label(cleanGiftCode(giftPending) !== cleanGiftCode(giftDraft) ? 'giftResolveFirst' : 'giftPending')}</p><button type="button" data-pet-gift-reconcile ${busy ? 'disabled' : ''}>${label('giftReconcile')}</button></div>` : ''}<details class="pet-gift-source" ${!giftPreview || error ? 'open' : ''}><summary>${label(giftPreview ? 'giftChange' : 'giftCode')}<small>${giftFileName ? esc(giftFileName) : label('giftInputHint')}</small></summary><label class="pet-visually-hidden" for="pet-gift-code">${label('giftCode')}</label><textarea id="pet-gift-code" data-pet-gift-code maxlength="8192" spellcheck="false" autocomplete="off" aria-describedby="pet-gift-error" aria-invalid="${!!error}" placeholder="${label('giftCodePlaceholder')}" ${busy ? 'disabled' : ''}>${esc(giftDraft)}</textarea><div class="pet-gift-actions"><input type="file" data-pet-gift-file accept=".mailaigift,.txt" hidden><button type="button" data-pet-gift-import ${busy ? 'disabled' : ''}>${label('giftImport')}</button><button type="button" data-pet-gift-clear ${busy || !giftDraft ? 'disabled' : ''}>${label('giftClear')}</button><button type="button" class="pet-gift-primary" data-pet-gift-preview ${busy || !giftDraft.trim() ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'preview' ? 'giftChecking' : 'giftVerify')}</button></div></details><p id="pet-gift-error" class="pet-gift-error" data-pet-gift-error role="alert">${esc(error)}</p>${preview}<details class="pet-gift-identity"><summary>${label('giftIdentitySummary')}<small>${label('giftIdentityRequest')}</small></summary><label for="pet-claim-code">${label('giftIdentity')}</label><div><input id="pet-claim-code" data-pet-claim-code readonly value="${esc(state.claim_code)}" aria-label="${label('giftIdentity')}"><button type="button" data-pet-gift-copy>${label('giftCopy')}</button></div><small>${label('giftIdentityHint')}</small></details></section><div class="pet-section-title pet-purchase-title"><h3>${label('giftHistory')}</h3><span>${label('giftHistoryLimit')}</span></div>${state.gifts.length ? `<div class="pet-history">${state.gifts.map(gift=>`<article><div><b>${esc(gift.title)}</b><small>${gift.items.map(item=>label(`item.${item}`)).join(' · ')}</small><time>${esc(dateLabel(gift.claimed_at))}</time></div><button type="button" data-pet-gift-outfits="${esc(gift.id)}" aria-label="${label('giftViewOutfitsNamed',gift.title)}">${label('giftViewOutfits')}</button></article>`).join('')}</div>` : `<p class="pet-empty">${label('giftHistoryEmpty')}</p>`}`;
+    return `<section class="pet-gift-panel"><div class="pet-section-title"><span class="pet-gift-free">${xiaoyouIcon('gift')}${label('giftFree')}</span></div><p class="pet-note">${label('giftIntro')}</p><ol class="pet-gift-steps" aria-label="${label('giftSteps')}">${['giftStepCode','giftStepPreview','giftStepWear'].map((name,index)=>`<li ${step===index+1 ? 'aria-current="step"' : ''} class="${index+1<step ? 'is-done' : ''}"><span>${index+1<step ? xiaoyouIcon('check') : index+1}</span>${label(name)}</li>`).join('')}</ol>${giftPending ? `<div class="pet-gift-pending" role="status"><p>${label(cleanGiftCode(giftPending) !== cleanGiftCode(giftDraft) ? 'giftResolveFirst' : 'giftPending')}</p><button type="button" data-pet-gift-reconcile ${busy ? 'disabled' : ''}>${label('giftReconcile')}</button></div>` : ''}<details class="pet-gift-source" ${!giftPreview || error ? 'open' : ''}><summary>${label(giftPreview ? 'giftChange' : 'giftCode')}<small>${giftFileName ? esc(giftFileName) : label('giftInputHint')}</small></summary><label class="pet-visually-hidden" for="pet-gift-code">${label('giftCode')}</label><textarea id="pet-gift-code" data-pet-gift-code maxlength="8192" spellcheck="false" autocomplete="off" aria-describedby="pet-gift-error" aria-invalid="${!!error}" placeholder="${label('giftCodePlaceholder')}" ${busy ? 'disabled' : ''}>${esc(giftDraft)}</textarea><div class="pet-gift-actions"><input type="file" data-pet-gift-file accept=".mailaigift,.txt" hidden><button type="button" data-pet-gift-import ${busy ? 'disabled' : ''}>${xiaoyouIcon('upload')}${label('giftImport')}</button><button type="button" data-pet-gift-clear ${busy || !giftDraft ? 'disabled' : ''}>${label('giftClear')}</button><button type="button" class="pet-gift-primary" data-pet-gift-preview ${busy || !giftDraft.trim() ? 'disabled' : ''}>${label(giftBusy && giftOperation === 'preview' ? 'giftChecking' : 'giftVerify')}</button></div></details><p id="pet-gift-error" class="pet-gift-error" data-pet-gift-error role="alert">${esc(error)}</p>${preview}<details class="pet-gift-identity"><summary>${label('giftIdentitySummary')}<small>${label('giftIdentityRequest')}</small></summary><label for="pet-claim-code">${label('giftIdentity')}</label><div><input id="pet-claim-code" data-pet-claim-code readonly value="${esc(state.claim_code)}" aria-label="${label('giftIdentity')}"><button type="button" data-pet-gift-copy>${xiaoyouIcon('copy')}${label('giftCopy')}</button></div><small>${label('giftIdentityHint')}</small></details></section><div class="pet-section-title pet-purchase-title"><h3>${label('giftHistory')}</h3><span>${label('giftHistoryLimit')}</span></div>${state.gifts.length ? `<div class="pet-history">${state.gifts.map(gift=>`<article><div><b>${esc(gift.title)}</b><small>${gift.items.map(item=>label(`item.${item}`)).join(' · ')}</small><time>${esc(dateLabel(gift.claimed_at))}</time></div><button type="button" data-pet-gift-outfits="${esc(gift.id)}" aria-label="${label('giftViewOutfitsNamed',gift.title)}">${label('giftViewOutfits')}</button></article>`).join('')}</div>` : `<p class="pet-empty">${label('giftHistoryEmpty')}</p>`}`;
   }
   async function open(opener = document.activeElement) {
     checkAccount(); ensureDialog();
@@ -1209,7 +1246,7 @@
     previewItem = item.id;
     return `${tab==='gifts' ? fittedArt(item) : ''}
     <div class="pet-preview-copy">
-      <div class="pet-preview-heading"><h4 id="pet-preview-title">${label(`item.${item.id}`)}</h4><div class="pet-preview-tools"><small>${label(previewMode === 'current' ? 'fittingMode.current' : 'previewTitle')}</small>${tab==='gifts'?`<button type="button" data-pet-preview-close title="${label('previewClose')}" aria-label="${label('previewClose')}">×</button>`:''}</div></div>
+      <div class="pet-preview-heading"><h4 id="pet-preview-title">${label(`item.${item.id}`)}</h4><div class="pet-preview-tools"><small>${label(previewMode === 'current' ? 'fittingMode.current' : 'previewTitle')}</small>${tab==='gifts'?`<button type="button" data-pet-preview-close title="${label('previewClose')}" aria-label="${label('previewClose')}">${xiaoyouIcon('close')}</button>`:''}</div></div>
       <p>${label(`itemHint.${item.id}`)}</p>
       <div class="pet-fitting-mode" role="group" aria-label="${label('fittingMode')}">${['current','combined','single'].map(mode=>`<button type="button" data-pet-preview-mode="${mode}" aria-pressed="${previewMode===mode}">${label('fittingMode.'+mode)}</button>`).join('')}</div>
       <p class="pet-fitting-context">${label(previewMode === 'current' ? 'fittingCurrentHint' : previewMode === 'combined' ? 'fittingCombinedHint' : 'fittingSingleHint')}</p>
@@ -1263,14 +1300,15 @@
     message(t('previewing',t(`item.${item}`)));
   }
   function reward(xp, stamps) { return `<span class="pet-reward">+${xp} ${label('growth')} · +${stamps} ${label('stamps')}</span>`; }
+  const questIcons = {reader:'mail', finisher:'task', focus:'pending', helper:'spark', student:'book'};
   function todayView() {
     const s = state;
-    return `${earnReturn?`<div class="pet-earn-return"><div><b>${label('earnForOutfit')}</b><p>${label('earnForOutfitHint')}</p></div><button type="button" data-pet-return-shop>${label('returnToOutfits')}</button></div>`:''}<div class="pet-section-title"><h3>${label('daily')}</h3><span>${label('autoReward')}</span></div><div class="pet-quests">${s.quests.map(q => `<article class="pet-quest ${q.complete ? 'is-complete' : ''}"><span class="pet-quest-check" aria-hidden="true">${q.complete ? '✓' : '○'}</span><div><b>${label(`quest.${q.id}`)}</b>${reward(q.xp,q.stamps)}<progress value="${q.progress}" max="${q.target}" aria-label="${label(`quest.${q.id}`)}"></progress></div><small>${q.complete ? label('complete') : q.metric === 'active' ? duration(q.progress)+' / '+duration(q.target) : `${q.progress} / ${q.target}`}</small></article>`).join('')}</div>
+    return `${earnReturn?`<div class="pet-earn-return"><div><b>${label('earnForOutfit')}</b><p>${label('earnForOutfitHint')}</p></div><button type="button" data-pet-return-shop>${label('returnToOutfits')}</button></div>`:''}<div class="pet-section-title"><h3>${label('daily')}</h3><span>${label('autoReward')}</span></div><div class="pet-quests">${s.quests.map(q => `<article class="pet-quest ${q.complete ? 'is-complete' : ''}"><span class="pet-quest-check" aria-hidden="true">${xiaoyouIcon(q.complete ? 'complete' : questIcons[q.id] || 'task')}</span><div><b>${label(`quest.${q.id}`)}</b>${reward(q.xp,q.stamps)}<progress value="${q.progress}" max="${q.target}" aria-label="${label(`quest.${q.id}`)}"></progress></div><small>${q.complete ? label('complete') : q.metric === 'active' ? duration(q.progress)+' / '+duration(q.target) : `${q.progress} / ${q.target}`}</small></article>`).join('')}</div>
     <details class="pet-activity-details"><summary>${label('activities')}<span>${label('todayGain',s.today.xp,s.today.stamps)}</span></summary>
     <div class="pet-activities">${Object.entries(s.rules).map(([kind,r]) => {
       const value = s.today.counts[kind] || 0, timed = ['active','reading'].includes(kind);
       return `<article><div><b>${label(`activity.${kind}`)}</b><strong>${timed ? duration(value) : value}</strong></div><progress value="${Math.min(value,r.cap)}" max="${r.cap}" aria-label="${label(`activity.${kind}`)}"></progress><small>${label(timed ? 'timeRule' : 'countRule',r.unit,r.xp,r.stamps,r.cap)}</small></article>`;
-    }).join('')}</div><p class="pet-note">${label('timingNote')}</p></details><div class="pet-daily-collection"><span>${label('dailyCollectionHint')}</span><button type="button" data-pet-go="shop">${label('seeCollections')} ↗</button></div><section class="pet-settings pet-growth-preference"><div class="pet-setting-row"><div><b id="pet-growth-setting-label">${label('growthTracking')}</b><p>${label('growthTrackingHint')}</p></div><button type="button" class="pet-switch" role="switch" aria-labelledby="pet-growth-setting-label" aria-checked="${state.enabled}" data-pet-enabled ${busy?'disabled':''}><span class="pet-switch-track" aria-hidden="true"></span><span>${label(state.enabled?'settingOn':'settingOff')}</span></button></div></section>`;
+    }).join('')}</div><p class="pet-note">${label('timingNote')}</p></details><div class="pet-daily-collection"><span>${label('dailyCollectionHint')}</span><button type="button" data-pet-go="shop">${label('seeCollections')}${xiaoyouIcon('forward')}</button></div><section class="pet-settings pet-growth-preference"><div class="pet-setting-row"><div><b id="pet-growth-setting-label">${label('growthTracking')}</b><p>${label('growthTrackingHint')}</p></div><button type="button" class="pet-switch" role="switch" aria-labelledby="pet-growth-setting-label" aria-checked="${state.enabled}" data-pet-enabled ${busy?'disabled':''}><span class="pet-switch-track" aria-hidden="true"></span><span>${label(state.enabled?'settingOn':'settingOff')}</span></button></div></section>`;
   }
   function stageStudy(stage) {
     const phases = stage === 1 ? [stage] : [stage-1,stage];
@@ -1314,7 +1352,7 @@
       const status=label(current?'current':past?'unlocked':'trailLater');
       return `<button type="button" data-pet-journey-stage="${stage}" data-reached="${past||current}" ${current?'aria-current="step"':''}
         aria-pressed="${selected===stage}" aria-label="${numerals[i]} · ${esc(stageName(stage))} · ${status}">
-        <span class="pet-trail-node">${trailPortrait(stage)}<i>${current?numerals[i]:symbol(past?'check':'lock')}</i></span>
+        <span class="pet-trail-node">${trailPortrait(stage)}<i>${current?numerals[i]:xiaoyouIcon(past?'check':'lock')}</i></span>
         <b>${esc(stageName(stage))}</b><small>${current||past?status:label('level',stage)}</small></button>`;
     }).join('');
     const from=state.stages[state.stage-1], to=state.next_stage_xp;
@@ -1336,7 +1374,7 @@
     }).join('');
     const next = state.stage+1;
     const nextChapter = state.next_stage_xp && selected === state.stage
-      ? `<button type="button" class="pet-next-chapter" data-pet-next-chapter="${next}"><span>${label('nextChapter',stageName(next))}</span><span>${label('growthShortage',(state.next_stage_xp-state.xp).toLocaleString())} →</span></button>` : '';
+      ? `<button type="button" class="pet-next-chapter" data-pet-next-chapter="${next}"><span>${label('nextChapter',stageName(next))}</span><span>${label('growthShortage',(state.next_stage_xp-state.xp).toLocaleString())}${xiaoyouIcon('forward')}</span></button>` : '';
     return `<div class="pet-page-heading"><small>${label('journeyEyebrow')}</small><h3>${label('journey')}</h3><p>${label('journeyNote')}</p></div>${trail}<div class="pet-stage-selector pet-trail" role="group" aria-label="${label('journey')}">${selector}</div><div class="pet-journey">${chapters}</div>${nextChapter}<p class="pet-note">${label('streakNote')}</p>`;
   }
   function shopItemState(item) {
@@ -1354,7 +1392,7 @@
   function previewAction(item) {
     const view = shopItemState(item);
     const stageReady=item.owned || state.stage>=item.stage, balanceReady=item.owned || state.stamps>=item.cost;
-    const conditions=item.owned ? '' : `<div class="pet-fitting-requirements"><div data-requirement="stage" data-ready="${stageReady}"><small>${label('growthRequirement')}</small><b>${stageReady?'✓ ':''}${esc(stageName(item.stage))}</b><span>${stageReady?label('stageReady'):label('growthShortage',Math.max(0,state.stages[item.stage-1]-state.xp))}</span></div><div data-requirement="balance" data-ready="${balanceReady}"><small>${label('stampRequirement')}</small><b>${balanceReady?'✓ ':''}${label('stampPrice',item.cost)}</b><span>${label(balanceReady?'stampAfter':'stampShortage',Math.abs(state.stamps-item.cost))}</span></div></div>`;
+    const conditions=item.owned ? '' : `<div class="pet-fitting-requirements"><div data-requirement="stage" data-ready="${stageReady}"><small>${label('growthRequirement')}</small><b>${stageReady?xiaoyouIcon('check'):''}${esc(stageName(item.stage))}</b><span>${stageReady?label('stageReady'):label('growthShortage',Math.max(0,state.stages[item.stage-1]-state.xp))}</span></div><div data-requirement="balance" data-ready="${balanceReady}"><small>${label('stampRequirement')}</small><b>${balanceReady?xiaoyouIcon('check'):''}${label('stampPrice',item.cost)}</b><span>${label(balanceReady?'stampAfter':'stampShortage',Math.abs(state.stamps-item.cost))}</span></div></div>`;
     return `${conditions}${shopReceipt?.item===item.id ? receiptView() : ''}<div class="pet-preview-purchase"><div><span>${label('state.'+view.status)}</span><small>${esc(view.hint)}</small></div><button type="button" data-pet-preview-action="${item.id}" ${view.pending ? 'aria-busy="true"' : ''} ${view.disabled ? 'disabled' : ''}>${esc(view.caption)}</button></div>${!item.owned && (view.shortage || view.locked)?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}`;
   }
   function receiptCopy() {
@@ -1363,20 +1401,20 @@
     return t('receipt.'+r.kind,t('item.'+r.item),r.cost,r.balance);
   }
   function receiptView() {
-    return `<div class="pet-shop-receipt" role="status"><span aria-hidden="true">✓</span><p>${esc(receiptCopy())}</p><button type="button" data-pet-receipt-close aria-label="${label('receiptClose')}">×</button></div>`;
+    return `<div class="pet-shop-receipt" role="status"><span aria-hidden="true">${xiaoyouIcon('check')}</span><p>${esc(receiptCopy())}</p><button type="button" data-pet-receipt-close aria-label="${label('receiptClose')}">${xiaoyouIcon('close')}</button></div>`;
   }
-  const lineIcons = {
-    heart:'M20.6 5.9a5.3 5.3 0 0 0-7.5 0L12 7l-1.1-1.1a5.3 5.3 0 0 0-7.5 7.5L12 22l8.6-8.6a5.3 5.3 0 0 0 0-7.5Z',
-    check:'M4 12l5 5L20 6',
-    send:'M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3',
-    home:'M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z',
-    dress:'M8 4 3 6l-2 6 5 1v8h12v-8l5-1-2-6-5-2a4 4 0 0 1-8 0Z',
-    growth:'M12 21v-7C5 14 3 10 3 6c6 0 9 2 9 8m0 3C12 8 15 4 22 3c0 6-3 10-10 10',
-    wallet:'M3 3h18v18H3zM7 8h10v8H7zM7 8l5 4 5-4',
-    lock:'M6 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm2 0V7a4 4 0 0 1 8 0v3m-4 4v2',
-    seal:'M12 2a10 10 0 1 0 .1 0ZM12 6l1.7 4 4.3.4-3.3 3 .9 4.2L12 15.4l-3.6 2.2.9-4.2-3.3-3 4.3-.4Z'
-  };
-  const symbol = name => `<svg class="pet-line-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${lineIcons[name]}"/></svg>`;
+  const stampIcon = `<svg class="pet-stamp-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <defs><linearGradient id="pet-stamp-ink" x2="0.8" y2="1">
+      <stop stop-color="color-mix(in srgb, currentColor 72%, var(--pet-paper))"/>
+      <stop offset="1" stop-color="currentColor"/>
+    </linearGradient></defs>
+    <path fill="url(#pet-stamp-ink)" fill-rule="evenodd" d="
+      M3 1h2a1.5 1.5 0 0 0 3 0h2.5a1.5 1.5 0 0 0 3 0H16a1.5 1.5 0 0 0 3 0h2q2 0 2 2
+      v2a1.5 1.5 0 0 0 0 3v2.5a1.5 1.5 0 0 0 0 3V16a1.5 1.5 0 0 0 0 3v2q0 2-2 2
+      h-2a1.5 1.5 0 0 0-3 0h-2.5a1.5 1.5 0 0 0-3 0H8a1.5 1.5 0 0 0-3 0H3q-2 0-2-2
+      v-2a1.5 1.5 0 0 0 0-3v-2.5a1.5 1.5 0 0 0 0-3V8a1.5 1.5 0 0 0 0-3V3q0-2 2-2Z
+      M5 11.4 18.7 5.3 13 19l-2-5.3 4.5-5.2-5.3 4.6Z"/>
+  </svg>`;
   function pieceStatus(item,view) {
     if(item.owned) return label('state.'+view.status);
     const note=view.locked ? label('unlockLevel',item.stage) : view.shortage ? label('stampShortage',item.cost-state.stamps) : '';
@@ -1432,10 +1470,10 @@
       maxStage>state.stage?label('finishLevel',maxStage):''].filter(Boolean).join(' · ');
     const next=missing.find(item=>item.stage<=state.stage&&item.cost<=state.stamps)||missing[0];
     return `<section class="pet-series-detail" data-series="${set.id}" data-piece-count="${pieces.length}"><div class="pet-section-title"><div><small>${missing.length?cost:label('collectionSeries')}</small><h3>${label('collection.'+set.id)}</h3></div><strong>${set.owned}<span> / ${set.items.length}</span></strong></div><p>${label('collection.'+set.id+'.tag')}</p><progress max="${set.items.length}" value="${set.owned}" aria-label="${label('collectionProgress',set.owned,set.items.length)}"></progress>
-    <div class="pet-series-pieces">${pieces.map(item=>{const id=item.id,view=shopItemState(item);return `<button type="button" data-pet-preview="${id}" data-owned="${item.owned}"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span><span><b>${label('item.'+id)}</b><small>${pieceStatus(item,view)}</small></span><span class="pet-piece-link">${label(item.owned?'viewPiece':'shopTry')} ↗</span></button>`;}).join('')}</div>
-    <div class="pet-series-completion ${set.complete?'is-complete':''}"><span class="pet-collection-stamp" aria-hidden="true">${set.complete?postmark(set):symbol('seal')}</span><div><b>${label(set.complete?'setComplete':'setKeepsake')}</b><small>${set.complete?label('setCompletedOn',dateLabel(set.completed_at)):label('setKeepsakeHint')}</small></div></div>
+    <div class="pet-series-pieces">${pieces.map(item=>{const id=item.id,view=shopItemState(item);return `<button type="button" data-pet-preview="${id}" data-owned="${item.owned}"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span><span><b>${label('item.'+id)}</b><small>${pieceStatus(item,view)}</small></span><span class="pet-piece-link">${label(item.owned?'viewPiece':'shopTry')}${xiaoyouIcon('next')}</span></button>`;}).join('')}</div>
+    <div class="pet-series-completion ${set.complete?'is-complete':''}"><span class="pet-collection-stamp" aria-hidden="true">${set.complete?postmark(set):xiaoyouIcon('seal')}</span><div><b>${label(set.complete?'setComplete':'setKeepsake')}</b><small>${set.complete?label('setCompletedOn',dateLabel(set.completed_at)):label('setKeepsakeHint')}</small></div></div>
     ${set.owned?`<label class="pet-preserve" title="${label(keepOtherSlots?'preserveOther':'setWearHint')}">
-      <span class="pet-wear-icon" aria-hidden="true">${symbol('dress')}</span>
+      <span class="pet-wear-icon" aria-hidden="true">${xiaoyouIcon('dress')}</span>
       <span class="pet-wear-copy"><b class="pet-set-wear-note" id="pet-keep-label">${label('preserveOther')}</b>
         <small id="pet-keep-impact">${exactLook?label('lookMatches'):replaceNotice(set,collectionLook(set,true))}</small></span>
       <span class="pet-toggle"><input type="checkbox" role="switch" aria-labelledby="pet-keep-label" aria-describedby="pet-keep-impact" data-pet-keep-others ${keepOtherSlots?'checked':''} ${busy?'disabled':''}><span class="pet-switch-track" aria-hidden="true"></span></span>
@@ -1445,10 +1483,10 @@
   function giftOutfitContext(themes=false) {
     if(!giftOutfitItems.length)return '';
     const linked=state.items.some(item=>giftOutfitItems.includes(item.id)&&(themes?!isWorkspaceItem(item):isWorkspaceItem(item)));
-    return `<div class="pet-gift-wardrobe-context"><span>${label('giftOutfitContext')}</span>${linked?`<button type="button" data-pet-go="${themes?'wardrobe':'themes'}" ${themes?'data-pet-gift-wardrobe':'data-pet-gift-themes'}>${label(themes?'giftViewOutfits':'giftViewThemes')} ↗</button>`:''}<button type="button" data-pet-gift-context-close aria-label="${label('close')}">×</button></div>`;
+    return `<div class="pet-gift-wardrobe-context"><span>${label('giftOutfitContext')}</span>${linked?`<button type="button" data-pet-go="${themes?'wardrobe':'themes'}" ${themes?'data-pet-gift-wardrobe':'data-pet-gift-themes'}>${label(themes?'giftViewOutfits':'giftViewThemes')}${xiaoyouIcon('forward')}</button>`:''}<button type="button" data-pet-gift-context-close aria-label="${label('close')}">${xiaoyouIcon('close')}</button></div>`;
   }
   function stageFittingView() {
-    return `<section class="pet-live-preview" aria-labelledby="pet-preview-title"><button type="button" class="pet-back-shelf" data-pet-back-shelf data-pet-preview-close>← ${label('backToJourney')}</button>${previewView()}</section>`;
+    return `<section class="pet-live-preview" aria-labelledby="pet-preview-title"><button type="button" class="pet-back-shelf" data-pet-back-shelf data-pet-preview-close>${xiaoyouIcon('back')}${label('backToJourney')}</button>${previewView()}</section>`;
   }
   const wardrobeSlots = [...outfitSlots,'palette','effect'];
   const belongsToCategory = (item, category) => category === 'all' || itemSlot(item) === category;
@@ -1583,7 +1621,7 @@
     return `<section class="pet-goal"><span class="pet-equipment-art" aria-hidden="true">${wardrobeThumb(item)}</span>
       <div><small>${label('myGoal')} · ${label('level',item.stage)} · ${label('stampPrice',item.cost)}</small>
       <b>${label('item.'+item.id)}</b><p>${progress.join(' · ')||label('goalReady')}</p></div>
-      <button type="button" data-pet-goal-visit="${item.id}">${label('visitGoal')} →</button></section>`;
+      <button type="button" data-pet-goal-visit="${item.id}">${label('visitGoal')}${xiaoyouIcon('forward')}</button></section>`;
   }
   function lookLibrary() {
     const current=wardrobeLook(state.equipped);
@@ -1591,9 +1629,9 @@
     const limit=4;
     lookPage=Math.min(lookPage,Math.max(0,Math.ceil(looks.length/limit)-1));
     const pager=looks.length<=limit?'':`<div class="pet-look-tools">
-      <button type="button" data-pet-look-page="${lookPage-1}" ${lookPage===0?'disabled':''} aria-label="${label('previousPage')}">←</button>
+      <button type="button" data-pet-look-page="${lookPage-1}" ${lookPage===0?'disabled':''} aria-label="${label('previousPage')}">${xiaoyouIcon('previous')}</button>
       ${label('pageOf',lookPage+1,Math.ceil(looks.length/limit))}
-      <button type="button" data-pet-look-page="${lookPage+1}" ${(lookPage+1)*limit>=looks.length?'disabled':''} aria-label="${label('nextPage')}">→</button></div>`;
+      <button type="button" data-pet-look-page="${lookPage+1}" ${(lookPage+1)*limit>=looks.length?'disabled':''} aria-label="${label('nextPage')}">${xiaoyouIcon('next')}</button></div>`;
     const history=recent.map((row,i)=>!validLook(row) || sameLook(row,current)?'':`<button type="button" data-pet-outfit="recent-${i}" ${busy?'disabled':''}>
         ${lookArt(row)}<span>${wardrobeSlots.filter(k=>row[k]).map(k=>label('item.'+row[k])).join(' · ')}</span></button>`).join('');
     const rows=looks.slice(lookPage*limit,(lookPage+1)*limit).map(entry=>{
@@ -1613,7 +1651,7 @@
         <button type="button" class="pet-primary" data-pet-look-confirm ${busy?'disabled':''}>${label(editor.remove?'deleteLook':'confirmName')}</button></div>`:'';
     return `<details class="pet-looks" ${isOpen?'open':''}><summary data-pet-looks>${label('myLooks')} · ${looks.length}</summary>
       <p>${label(mix?'mixSaveHint':'looksHint')}</p><div class="pet-look-tools">
-      <button type="button" data-pet-new-look ${busy?'disabled':''}>＋ ${label('saveLook')}</button>
+      <button type="button" data-pet-new-look ${busy?'disabled':''}>${xiaoyouIcon('plus')}${label('saveLook')}</button>
       <button type="button" data-pet-outfit="default" ${busy||!Object.values(current).some(Boolean)?'disabled':''}>${label('defaultLook')}</button></div>
       ${edit}${rows?`<ul>${rows}</ul>`:''}${pager}
       ${history?`<div class="pet-recent"><b>${label('recentLooks')}</b>${history}</div>`:''}</details>`;
@@ -1779,14 +1817,14 @@
   }
   function wardrobeDetail() {
     const trials=activeTrials();
-    const mixBar=trials.length>1 || (trials.length && wardrobeSelected!==trials[0].id)?`<div class="pet-trial-mix"><small>${label('backpackTrialSummary',trials.reduce((sum,t)=>sum+t.cost,0))}</small><p>${label('singleCost')}</p><div class="pet-trial-chips">${trials.map(entry=>`<span class="pet-trial-chip" data-active="${entry.id===wardrobeSelected}"><button type="button" data-pet-trial-select="${entry.id}">${label('item.'+entry.id)}</button><button type="button" data-pet-trial-drop="${itemSlot(entry)}" aria-label="${label('backpackDropTrial',t('item.'+entry.id))}">×</button></span>`).join('')}</div></div>`:'';
+    const mixBar=trials.length>1 || (trials.length && wardrobeSelected!==trials[0].id)?`<div class="pet-trial-mix"><small>${label('backpackTrialSummary',trials.reduce((sum,t)=>sum+t.cost,0))}</small><p>${label('singleCost')}</p><div class="pet-trial-chips">${trials.map(entry=>`<span class="pet-trial-chip" data-active="${entry.id===wardrobeSelected}"><button type="button" data-pet-trial-select="${entry.id}">${label('item.'+entry.id)}</button><button type="button" data-pet-trial-drop="${itemSlot(entry)}" aria-label="${label('backpackDropTrial',t('item.'+entry.id))}">${xiaoyouIcon('close')}</button></span>`).join('')}</div></div>`:'';
     const item=state.items.find(i=>i.id===wardrobeSelected);
     if(!item)return mixBar;
     const view=shopItemState(item),trial=wardrobeTrials[itemSlot(item)]===item.id;
     if(wardrobeConfirm===item.id&&!item.owned) return `<section class="pet-backpack-confirm" aria-label="${label('backpackConfirmTitle')}"><div><b>${label('backpackConfirmTitle')}</b><p>${label('item.'+item.id)}</p>${state.equipped[itemSlot(item)]?`<small>${label('backpackSwapItem',t('item.'+state.equipped[itemSlot(item)]))}</small>`:''}</div><dl><div><dt>${label('backpackCost')}</dt><dd>${label('stampPrice',item.cost)}</dd></div><div><dt>${label('backpackBalance')}</dt><dd>${label('stampPrice',Math.max(0,state.stamps-item.cost))}</dd></div></dl><div class="pet-backpack-detail-actions"><button type="button" data-pet-purchase-cancel ${busy?'disabled':''}>${label('backpackCancel')}</button><button type="button" class="pet-primary" data-pet-buy="${item.id}" ${view.disabled?'disabled':''}>${label(item.slot==='consumable'?'backpackConfirmFeed':'backpackConfirmWear',item.cost)}</button></div></section>`;
     const set=state.collections.find(s=>s.items.includes(item.id));
     const replaced = (trial || (mix && mix[itemSlot(item)]===item.id)) && wardrobeLook(state.equipped)[itemSlot(item)];
-    return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}">${mixBar}<div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${wardrobeSlots.includes(itemSlot(item))?label('slot.'+itemSlot(item))+' · ':''}${label(trial?'backpackTrial':wardrobeStatus(item,view))}</small></div>${!mix&&item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${replaced&&replaced!==item.id?`<p class="pet-backpack-replaces">${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${!item.owned && wardrobeSlots.includes(itemSlot(item))?`<button type="button" class="pet-pin" data-pet-goal="${item.id}" aria-pressed="${pinned===item.id}" ${busy?'disabled':''}>${label(pinned===item.id?'removeGoal':'pinGoal')}</button>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))} ↗</button>`:''}</section>`;
+    return `<section class="pet-backpack-detail" aria-label="${label('item.'+item.id)}">${mixBar}<div class="pet-backpack-detail-heading"><div><h4>${label('item.'+item.id)}</h4><small>${wardrobeSlots.includes(itemSlot(item))?label('slot.'+itemSlot(item))+' · ':''}${label(trial?'backpackTrial':wardrobeStatus(item,view))}</small></div>${!mix&&item.owned&&view.equipped?`<button type="button" data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="" ${busy?'disabled':''}>${label('remove')}</button>`:''}</div><p>${label('itemHint.'+item.id)}</p>${replaced&&replaced!==item.id?`<p class="pet-backpack-replaces">${label('backpackSwapItem',t('item.'+replaced))}</p>`:''}${!item.owned?`<div class="pet-backpack-detail-actions"><span>${label('stampPrice',item.cost)} · ${esc(view.hint)}</span><button type="button" class="pet-primary" data-pet-purchase-open="${item.id}" ${view.disabled?'disabled':''}>${esc(view.caption)}</button>${view.locked||view.shortage?`<button type="button" class="pet-earn-link" data-pet-earn>${label('earnStamps')}</button>`:''}</div>`:''}${!item.owned && wardrobeSlots.includes(itemSlot(item))?`<button type="button" class="pet-pin" data-pet-goal="${item.id}" aria-pressed="${pinned===item.id}" ${busy?'disabled':''}>${label(pinned===item.id?'removeGoal':'pinGoal')}</button>`:''}${set?`<button type="button" class="pet-backpack-series-link" data-pet-backpack-series="${set.id}">${label('backpackSeeSet',t('collection.'+set.id))}${xiaoyouIcon('forward')}</button>`:''}</section>`;
   }
   // An over-height sticky column hides its last actions when text wraps.
   // Position changes do not affect either observed box's dimensions.
@@ -1808,12 +1846,12 @@
     const info=document.createElement('strong');
     info.textContent=purchase&&selected?t('item.'+selected.id):mix?t('mixPreview'):t('backpackTitle');
     dock.append(info);
-    if(shelfSize===4)dock.insertAdjacentHTML('beforeend',`<button type="button" data-pet-jump title="${label('findJump')}" aria-label="${label('findJump')}"><svg class="pet-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>${label('findJump')}</span></button>`);
+    if(shelfSize===4)dock.insertAdjacentHTML('beforeend',`<button type="button" data-pet-jump title="${label('findJump')}" aria-label="${label('findJump')}">${xiaoyouIcon('search')}<span>${label('findJump')}</span></button>`);
     if(purchase) {
       const text=purchase.textContent;
       purchase.setAttribute('aria-label',info.textContent+' · '+text);
       purchase.title=text;
-      if(selected && selected.stage>state.stage)purchase.innerHTML=`<span class="pet-price-long">${esc(text)}</span><span class="pet-price-short">${symbol('lock')} ${label('level',selected.stage)}</span>`;
+      if(selected && selected.stage>state.stage)purchase.innerHTML=`<span class="pet-price-long">${esc(text)}</span><span class="pet-price-short">${xiaoyouIcon('lock')} ${label('level',selected.stage)}</span>`;
       dock.append(purchase);
     }
     else if(apply)dock.append(apply);
@@ -1833,11 +1871,11 @@
     if (shelfSize!==4 || !activeTrials().length) return '';
     // The compact copy is visual only. The full rig owns every gesture.
     return `<button type="button" class="pet-pocket" data-pet-pocket><span class="pet-item-art pet-live-art" data-preview-playing="false" aria-hidden="true"></span>
-      <span class="pet-pocket-label"></span><strong>${label('pocket')} ↑</strong></button>`;
+      <span class="pet-pocket-label"></span><strong>${label('pocket')}${xiaoyouIcon('up')}</strong></button>`;
   }
   function backpackView() {
     const all=state.items.filter(item=>!isWorkspaceItem(item));
-    return `${pocketPreview()}${giftOutfitContext()}${wardrobeOrigin==='shop'?`<button type="button" class="pet-back-shelf" data-pet-back-collection>← ${label('backToCollections')}</button>`:''}<section class="pet-wardrobe-overview"><div class="pet-wardrobe-heading"><h3>${label('backpackTitle')}</h3><span>${label('backpackOwned',all.filter(i=>i.owned).length)}</span></div></section>${findControls()}<div class="pet-find-results">${wardrobeResults()}</div>`;
+    return `${pocketPreview()}${giftOutfitContext()}${wardrobeOrigin==='shop'?`<button type="button" class="pet-back-shelf" data-pet-back-collection>${xiaoyouIcon('back')}${label('backToCollections')}</button>`:''}<section class="pet-wardrobe-overview"><div class="pet-wardrobe-heading"><h3>${label('backpackTitle')}</h3><span>${label('backpackOwned',all.filter(i=>i.owned).length)}</span></div></section>${findControls()}<div class="pet-find-results">${wardrobeResults()}</div>`;
   }
   function wardrobeResults() {
     const all=state.items.filter(item=>!isWorkspaceItem(item)&&belongsToCategory(item,shopCategory)&&matchesSearch(item));
@@ -1853,8 +1891,8 @@
       const view=shopItemState(item),trial=wardrobeTrials[itemSlot(item)]===item.id;
       const picked=item.owned&&mix?mix[itemSlot(item)]===item.id:view.equipped;
       const action=item.owned?`data-pet-item-action="${item.id}" data-pet-slot="${itemSlot(item)}" data-pet-equip="${item.id}"`:`data-pet-preview="${item.id}"`;
-      return `<article data-pet-item="${item.id}" data-item-state="${view.status}" data-equipment="${item.slot}" class="pet-shop-item ${picked?'is-equipped':''}"><button type="button" class="pet-backpack-item" ${action} data-trying="${trial}" data-selected="${wardrobeSelected===item.id}" aria-busy="${view.pending}" aria-pressed="${picked}" aria-label="${label('item.'+item.id)} · ${label(wardrobeStatus(item,view))}${item.owned?'':' · '+pieceStatus(item,view)}${trial?' · '+label('backpackTrying'):''}" ${busy?'disabled':''}><span class="pet-equipment-art" data-item-preview="${item.id}" aria-hidden="true">${wardrobeThumb(item)}</span>${item.owned?`<span class="pet-owned-mark" aria-hidden="true">${symbol('check')}</span>`:''}${view.locked?`<span class="pet-level-lock" aria-hidden="true">${symbol('lock')}</span>`:''}<b>${label('item.'+item.id)}</b><small>${view.pending?label(outfitPending.item?'equipping':'removing'):(picked?'✓ ':'')+(item.owned?label(wardrobeStatus(item,view)):(trial?label('backpackTrying')+' · ':'')+pieceStatus(item,view))}</small></button>${saveButton(item)}</article>`;
-    }).join('')}</div>${!items.length?`<div class="pet-shop-empty"><b>${label(query||quick!=='any'?'noMatch':shopFilter==='favorites'||shopFilter==='wishes'?'savedEmpty':shopFilter==='owned'?'wardrobeEmpty':'noAvailable')}</b><p>${label(query||quick!=='any'?'trySearch':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':shopFilter==='owned'?'ownedEmptyHint':'availableEmptyHint')}</p><button type="button" data-pet-browse-all>${label('browseAll')}</button></div>`:''}<nav class="pet-shelf-pages" ${pages===1?'hidden':''} aria-label="${label('wardrobePages')}"><select data-pet-page-select aria-label="${label('wardrobePages')}">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===shopPage?'selected':''}>${label('pageOf',i+1,pages)}</option>`).join('')}</select><button type="button" data-pet-page="${shopPage-1}" ${shopPage===0?'disabled':''} aria-label="${label('previousPage')}">←</button><button type="button" data-pet-page="${shopPage+1}" ${shopPage===pages-1?'disabled':''} aria-label="${label('nextPage')}">→</button></nav><p class="pet-backpack-guide">${label(mix?'mixHint':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':'backpackGuide')}</p>`;
+      return `<article data-pet-item="${item.id}" data-item-state="${view.status}" data-equipment="${item.slot}" class="pet-shop-item ${picked?'is-equipped':''}"><button type="button" class="pet-backpack-item" ${action} data-trying="${trial}" data-selected="${wardrobeSelected===item.id}" aria-busy="${view.pending}" aria-pressed="${picked}" aria-label="${label('item.'+item.id)} · ${label(wardrobeStatus(item,view))}${item.owned?'':' · '+pieceStatus(item,view)}${trial?' · '+label('backpackTrying'):''}" ${busy?'disabled':''}><span class="pet-equipment-art" data-item-preview="${item.id}" aria-hidden="true">${wardrobeThumb(item)}</span>${picked?`<span class="pet-equipped-mark" aria-hidden="true">${xiaoyouIcon('check')}</span>`:''}${view.locked?`<span class="pet-level-lock" aria-hidden="true">${xiaoyouIcon('lock')}</span>`:''}<b>${label('item.'+item.id)}</b><small>${view.pending?label(outfitPending.item?'equipping':'removing'):(item.owned?label(wardrobeStatus(item,view)):(trial?label('backpackTrying')+' · ':'')+pieceStatus(item,view))}</small></button>${saveButton(item)}</article>`;
+    }).join('')}</div>${!items.length?`<div class="pet-shop-empty"><b>${label(query||quick!=='any'?'noMatch':shopFilter==='favorites'||shopFilter==='wishes'?'savedEmpty':shopFilter==='owned'?'wardrobeEmpty':'noAvailable')}</b><p>${label(query||quick!=='any'?'trySearch':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':shopFilter==='owned'?'ownedEmptyHint':'availableEmptyHint')}</p><button type="button" data-pet-browse-all>${label('browseAll')}</button></div>`:''}<nav class="pet-shelf-pages" ${pages===1?'hidden':''} aria-label="${label('wardrobePages')}"><select data-pet-page-select aria-label="${label('wardrobePages')}">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===shopPage?'selected':''}>${label('pageOf',i+1,pages)}</option>`).join('')}</select><button type="button" data-pet-page="${shopPage-1}" ${shopPage===0?'disabled':''} aria-label="${label('previousPage')}">${xiaoyouIcon('previous')}</button><button type="button" data-pet-page="${shopPage+1}" ${shopPage===pages-1?'disabled':''} aria-label="${label('nextPage')}">${xiaoyouIcon('next')}</button></nav><p class="pet-backpack-guide">${label(mix?'mixHint':shopFilter==='favorites'||shopFilter==='wishes'?'savedHint':'backpackGuide')}</p>`;
   }
 
   function shopView() {return previewOpen&&previewOrigin?.tab==='journey'?stageFittingView():backpackView();}
@@ -1909,11 +1947,11 @@
       const pieces=photo?wardrobeSlots.map(k=>record.look[k]).filter(Boolean).map(id=>t('item.'+id)).join(' · '):'';
       return `<button type="button" data-pet-memory="${stage}" aria-label="${label('compareEvolution')} · ${esc(name)} · ${esc(date)} ${esc(pieces)}">
         ${photo||`<span aria-hidden="true">${trailPortrait(stage)}</span>`}<b>${esc(name)}</b>
-        <small>${esc(date)} ↗</small>${photo?`<small>${esc(pieces)||label('plainLook')}</small>`:''}</button>`;
+        <small>${esc(date)}${xiaoyouIcon('next')}</small>${photo?`<small>${esc(pieces)||label('plainLook')}</small>`:''}</button>`;
     }).reverse();
     const seals=state.collections.filter(set=>set.complete).map(set=>`<button type="button" data-pet-backpack-series="${set.id}">
       <span aria-hidden="true">${postmark(set)}</span><b>${label('collection.'+set.id)}</b>
-      <small>${esc(dateLabel(set.completed_at.slice(0,10),true))} ↗</small></button>`);
+      <small>${esc(dateLabel(set.completed_at.slice(0,10),true))}${xiaoyouIcon('next')}</small></button>`);
     return `<section class="pet-album"><h3>${label('album')}</h3><div>${levels.join('')}${seals.join('')}</div></section>`;
   }
   function showMemory(record) {
@@ -1927,7 +1965,7 @@
         <small>${esc(names.join(' · '))||label('plainLook')}</small></figcaption></figure>`;
     };
     const canRestore=validLook(look)&&!sameLook(look,actual);
-    const node=showSheet(label('album'),`<div class="pet-memory-pair">
+    const node=showSheet('memory',`<h3 id="pet-sheet-title">${label('album')}</h3><div class="pet-memory-pair">
       ${figure(look,record.stage,record.style,true)}${figure(actual,state.stage,state.style,false)}
       </div>${canRestore?`<p>${label('memoryKeep',t('studio.'+state.style))}</p>`:''}
       <div class="pet-sheet-actions">
@@ -1937,15 +1975,14 @@
         <button type="button" class="pet-primary" data-pet-outfit="memory" ${busy||!canRestore?'disabled':''}>${label(!validLook(look)?'missingLook':canRestore?'memoryRestore':'state.equipped')}</button>
       </div>`);
     node.dataset.stage=record.stage;
-    node.classList.add('pet-memory-sheet');
     for(const target of node.querySelectorAll('[data-memory-stage]')) {
       target.innerHTML=(window.mailaiCompanionArt||'').replace('<svg ',`<svg data-evolution-stage="${Number(target.dataset.memoryStage)}" `);
     }
     watchRewardMotion();
   }
   function historyView() {
-    return `${albumView()}<div class="pet-record-panels"><section><div class="pet-section-title"><h3>${label('historyTitle')}</h3><span>${label('last14')}</span></div>${state.history.length ? `<div class="pet-history">${state.history.map(day=>`<article><time>${esc(dateLabel(day.day,true))}</time>${reward(day.xp,day.stamps)}</article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('historyEmpty')}</p><button type="button" data-pet-go="today">${label('viewGrowth')} →</button></div>`}</section>
-    <section><div class="pet-section-title"><h3>${label('purchaseHistory')}</h3><span>${label('last20')}</span></div>${(state.purchases || []).length ? `<div class="pet-history">${state.purchases.map(item=>`<article><div><b>${label(`item.${item.item}`)}</b><time>${esc(dateLabel(item.created_at))}</time></div><span>${label('purchaseCost',item.cost)}${item.xp ? ' · '+label('purchaseGrowth',item.xp) : ''}</span></article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('purchaseEmpty')}</p><button type="button" data-pet-go="shop">${label('seeCollections')} →</button></div>`}</section></div><details class="pet-record-privacy"><summary>${label('recordPrivacy')}</summary><p class="pet-note">${label('privacyNote')}</p></details>`;
+    return `${albumView()}<div class="pet-record-panels"><section><div class="pet-section-title"><h3>${label('historyTitle')}</h3><span>${label('last14')}</span></div>${state.history.length ? `<div class="pet-history">${state.history.map(day=>`<article><time>${esc(dateLabel(day.day,true))}</time>${reward(day.xp,day.stamps)}</article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('historyEmpty')}</p><button type="button" data-pet-go="today">${label('viewGrowth')}${xiaoyouIcon('forward')}</button></div>`}</section>
+    <section><div class="pet-section-title"><h3>${label('purchaseHistory')}</h3><span>${label('last20')}</span></div>${(state.purchases || []).length ? `<div class="pet-history">${state.purchases.map(item=>`<article><div><b>${label(`item.${item.item}`)}</b><time>${esc(dateLabel(item.created_at))}</time></div><span>${label('purchaseCost',item.cost)}${item.xp ? ' · '+label('purchaseGrowth',item.xp) : ''}</span></article>`).join('')}</div>` : `<div class="pet-record-empty"><p>${label('purchaseEmpty')}</p><button type="button" data-pet-go="shop">${label('seeCollections')}${xiaoyouIcon('forward')}</button></div>`}</section></div><details class="pet-record-privacy"><summary>${label('recordPrivacy')}</summary><p class="pet-note">${label('privacyNote')}</p></details>`;
   }
 
   function collectionArt(set, extra = '') {
@@ -1972,7 +2009,7 @@
   function homeView() {
     const set=state.collections.find(s=>s.id===collectionFor(state.equipped)) || state.collections.find(s=>s.owned&&!s.complete) || state.collections[0];
     const done=state.quests.filter(q=>q.complete).length;
-    return `<div class="pet-home-hero">${companionStageView()}<div class="pet-home-copy"><span class="pet-space-eyebrow">${label('yourCompanion')}</span><h3>${label('homeGreeting')}</h3><p>${label('homeMessage')}</p>${window.mailaiCompanionLife?.controls('home')||''}<button type="button" class="pet-home-dress" data-pet-go="shop">${label('changeLook')} ↗</button></div></div><div class="pet-home-followup"><div class="pet-home-progress"><div><b>${label('homeGoals',done,state.quests.length)}</b><small>${label('homeProgressHint')}</small></div><button type="button" data-pet-go="today">${label('viewGrowth')} →</button><progress max="${state.quests.length||1}" value="${done}" aria-label="${label('homeGoals',done,state.quests.length)}"></progress></div>${pinnedPiece()?goalView():set?`<div class="pet-home-collection">${collectionArt(set,'pet-home-mini')}<div><b>${label('collection.'+set.id)} · ${label('piecesCollected',set.owned,set.items.length)}</b><p>${label(set.complete?'homeSetComplete':'homeSetMissing',set.items.length-set.owned)}</p></div><button type="button" data-pet-go="shop" data-pet-home-collection="${set.id}">${label('viewSet')} →</button></div>`:''}</div><section class="pet-settings pet-home-preferences" aria-labelledby="pet-interaction-title"><h4 id="pet-interaction-title">${label('settingsPreferences')}</h4>${window.mailaiCompanionLife?.controls('settings')||''}${qualityControls()}</section>`;
+    return `<div class="pet-home-hero">${companionStageView()}<div class="pet-home-copy"><span class="pet-space-eyebrow">${label('yourCompanion')}</span><h3>${label('homeGreeting')}</h3><p>${label('homeMessage')}</p>${window.mailaiCompanionLife?.controls('home')||''}<button type="button" class="pet-home-dress" data-pet-go="shop">${xiaoyouIcon('dress')}${label('changeLook')}</button></div></div><div class="pet-home-followup"><div class="pet-home-progress"><div><b>${label('homeGoals',done,state.quests.length)}</b><small>${label('homeProgressHint')}</small></div><button type="button" data-pet-go="today">${label('viewGrowth')}${xiaoyouIcon('forward')}</button><progress max="${state.quests.length||1}" value="${done}" aria-label="${label('homeGoals',done,state.quests.length)}"></progress></div>${pinnedPiece()?goalView():set?`<div class="pet-home-collection">${collectionArt(set,'pet-home-mini')}<div><b>${label('collection.'+set.id)} · ${label('piecesCollected',set.owned,set.items.length)}</b><p>${label(set.complete?'homeSetComplete':'homeSetMissing',set.items.length-set.owned)}</p></div><button type="button" data-pet-go="shop" data-pet-home-collection="${set.id}">${label('viewSet')}${xiaoyouIcon('forward')}</button></div>`:''}</div><section class="pet-settings pet-home-preferences" aria-labelledby="pet-interaction-title"><h4 id="pet-interaction-title">${label('settingsPreferences')}</h4>${window.mailaiCompanionLife?.controls('settings')||''}${qualityControls()}</section>`;
   }
   function companionChoices() {
     const choices=['nature','ranger'].map(style=>`<button type="button" class="pet-settings-style pet-item-art" data-pet-style="${style}" data-style-preview="${style}" data-fitting-outfits="" data-fitting-palette="" data-fitting-effect="" data-collection-look="" aria-pressed="${state.style===style}" ${busy?'disabled':''}>
@@ -2107,7 +2144,7 @@
           <button type="button" data-pet-set-mode="owned" aria-pressed="${!collectionActual&&previewOwned}" ${collection().owned?'':'disabled'}>${label('ownedMode')}</button>
           <button type="button" data-pet-set-compare aria-pressed="${collectionActual}">${label('nowMode')}</button>
         </div><div class="pet-stage-actions" role="group" aria-label="${label(collectionActual?'backpackCurrent':previewOwned?'ownedPreview':'fullSetPreview')}">
-          ${sizePicker()}<button type="button" data-pet-set-action="${collectionId}" ${!motionAllowed()?'disabled':''}>${symbol('send')}${label('studioDelivery')}</button>
+          ${sizePicker()}<button type="button" data-pet-set-action="${collectionId}" ${!motionAllowed()?'disabled':''}>${xiaoyouIcon('send')}${label('studioDelivery')}</button>
         </div>`
           :`<div class="pet-stage-caption"><strong>${scene?label('collection.'+scene):esc(stageName(state.stage))}</strong><small>${label('level',state.stage)}</small></div>`}
       </aside>`;
@@ -2129,7 +2166,7 @@
     const close = dialog.querySelector('[data-pet-close]');
     close.setAttribute('aria-label',t(appearanceReturn ? 'closeAppearance' : tab==='gifts'?'closeGifts':'close'));
     const milestoneHint=feedback&&Date.now()<feedback.until?`<span class="pet-milestone" role="status">${esc(feedback.copy)}</span>`:'';
-    dialog.querySelector('.pet-header-wallet').innerHTML=state?`${milestoneHint}<div class="pet-stamp-balance">${symbol('wallet')}<span class="pet-wallet-label">${label('stamps')}</span><b>${state.stamps.toLocaleString()}</b></div>`:'';
+    dialog.querySelector('.pet-header-wallet').innerHTML=state?`${milestoneHint}<div class="pet-stamp-balance">${stampIcon}<span class="pet-wallet-label">${label('stamps')}</span><b>${state.stamps.toLocaleString()}</b></div>`:'';
     const host = dialog.querySelector('.pet-journal-body');
     const undo=dialog.querySelector('[data-pet-undo-outfit]');undo.textContent=t('backpackUndo');undo.hidden=!!appearanceReturn || tab==='gifts' || !outfitUndo;undo.disabled=busy;
     if (!state) {
@@ -2164,7 +2201,7 @@
     const reuseFitting = fittingRig && Number(fitting.dataset.wardrobeStage) === state.stage;
     window.mailaiCompanionMotion?.stopPreview();
     if (fittingRig) delete fittingRig.dataset.tryOnAction;
-    const navButton=name=>`<button type="button" data-pet-section="${name}" title="${label('section.'+name)}" aria-label="${label('section.'+name)}" aria-pressed="${space===name}">${symbol(name)}${label('section.'+name)}</button>`;
+    const navButton=name=>`<button type="button" data-pet-section="${name}" title="${label('section.'+name)}" aria-label="${label('section.'+name)}" aria-pressed="${space===name}">${xiaoyouIcon(name)}${label('section.'+name)}</button>`;
     const view=({home:homeView,today:todayView,journey:journeyView,shop:collectionView,wardrobe:shopView,gifts:giftsView,themes:themeShopView,history:historyView})[tab];
     const task=view();
     const wardrobeShelf = tab === 'wardrobe' && !previewOpen;

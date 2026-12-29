@@ -1,13 +1,39 @@
 /* One conversation, with secondary destinations in the existing overflow menu. */
+html[data-theme] body #assistant-panel {
+  --assistant-head-height:max(48px, calc(var(--assistant-tool-size) + 8px));
+}
+html[data-theme] body #assistant-panel.assistant-panel .assistant-head {
+  min-height:var(--assistant-head-height); padding-block:4px;
+}
+html[data-theme] body #assistant-panel #assistant-history-panel { top:var(--assistant-head-height); }
+html[data-theme] body #assistant-panel .assistant-title h2 {
+  min-width:0; font-weight:580; line-height:1.4; letter-spacing:normal;
+}
+/* Keep the chat label while a secondary view temporarily takes its place. */
+#assistant-panel #assistant-conversation-title {
+  display:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 #assistant-conversation-title:not(:empty) {
+  display:block;
+}
+#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 #assistant-conversation-title:not(:empty) + span {
+  display:none;
+}
+#assistant-panel :is(#assistant-new,#assistant-close,#assistant-view-back) > svg { width:18px; height:18px; }
+#assistant-panel :is(.assistant-head-actions > .btn-ghost,#assistant-view-back,#assistant-jump-latest,#assistant-scope-clear,.assistant-space-entry) > svg,
+#assistant-panel #assistant-overflow-list svg {
+  flex:none; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round;
+  pointer-events:none;
+}
+#assistant-panel :is(#assistant-jump-latest,#assistant-scope-clear,.assistant-space-entry) > svg {
+  width:16px; height:16px;
+}
 html[data-theme] body #assistant-panel .assistant-head :is(#companion-growth-launch,#assistant-history,#assistant-layout,#assistant-float,#assistant-view-back[hidden]) {
   display:none!important;
 }
 html[data-theme] body #assistant-panel #assistant-view-back {
   display:grid; place-items:center; width:var(--assistant-tool-size); height:var(--assistant-tool-size);
   background:transparent; color:var(--desk-ink); cursor:pointer; padding:0; border:0; border-radius:10px; flex:none;
-}
-#assistant-panel #assistant-view-back svg {
-  width:18px; height:18px; stroke:currentColor; stroke-width:1.6; fill:none; stroke-linejoin:round; stroke-linecap:round;
 }
 html[data-theme] body #assistant-panel #assistant-view-back:is(:hover,:focus-visible) { background:var(--desk-hover); }
 /* Keep the three dots optically centered inside the full toolbar target. */
@@ -41,17 +67,10 @@ html[data-theme] body #assistant-panel #assistant-overflow-list button[aria-pres
 html[data-theme] body #assistant-panel #assistant-overflow-list button:is(:hover,:focus-visible) {
   background:var(--desk-hover)!important;
 }
-#assistant-panel #assistant-overflow-list svg { flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 @media (pointer:coarse) {
   html[data-theme] body #assistant-panel #assistant-overflow-list button { min-height:var(--assistant-tool-size)!important; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  #assistant-overflow circle { --toolbar-icon-peak:translateY(-3px); --toolbar-icon-duration:280ms; }
-  #assistant-overflow circle:nth-child(2) { --toolbar-icon-delay:55ms; }
-  #assistant-overflow circle:nth-child(3) { --toolbar-icon-delay:110ms; }
-  #assistant-overflow:focus-visible:not([aria-expanded=true]) circle {
-    animation:toolbarIconNudge var(--toolbar-icon-duration) ease-in-out var(--toolbar-icon-delay,0ms);
-  }
   #assistant-panel #assistant-overflow-list button {
     transition:background-color 110ms ease,color 110ms ease;
   }
@@ -71,17 +90,8 @@ html[data-theme] body #assistant-panel #assistant-overflow-list button:is(:hover
   }
 }
 #assistant-panel .assistant-examples { width:100%; margin:12px auto 0; min-width:0; }
-#assistant-panel .assistant-examples summary {
-  cursor:pointer; width:fit-content; max-width:100%; margin:auto; padding:7px 12px;
-  font-size:13px; line-height:1.55; font-weight:550; color:var(--desk-accent); border-radius:10px;
-}
-#assistant-panel .assistant-examples summary:is(:hover,:focus-visible) { background:var(--desk-hover); }
-#assistant-panel .assistant-conversation-guide .assistant-examples > :is(summary,.assistant-context-hud) { display:none!important; }
-#assistant-panel .assistant-examples .assistant-context-hud { margin:14px 0 0; }
-#assistant-panel .assistant-examples .assistant-quick { margin:10px auto 0; }
 @media (pointer:coarse) {
   html[data-theme] body #assistant-panel #assistant-view-back { width:40px; height:40px; }
-  #assistant-panel .assistant-examples summary { padding-block:12px; }
 }
 html[data-theme] body #assistant-panel #assistant-skill-trigger { display:none; }
 html[data-theme] body #assistant-panel .assistant-context-row .run-context {
@@ -90,6 +100,14 @@ html[data-theme] body #assistant-panel .assistant-context-row .run-context {
 }
 #assistant-panel .assistant-context-row .run-context .mail-tools-label { display:inline-flex; align-items:center; }
 #assistant-panel .assistant-context-row .run-context > svg { display:none; }
+#assistant-panel :is(#assistant-add-image,#assistant-quote) svg,
+#assistant-panel #assistant-send svg path,
+#assistant-panel .assistant-scope-picker .scope-symbol { stroke-width:1.8; }
+#assistant-panel .assistant-scope-picker .scope-chevron { stroke-width:1.55; }
+@container assistant-pane (min-width:390px) {
+  #assistant-panel #assistant-form .run-context { gap:5px; }
+  #assistant-panel #assistant-form .run-context > svg { display:block; stroke-width:1.55; }
+}
 @container assistant-pane (max-width:340px) {
   html[data-theme] body #assistant-panel .assistant-title #assistant-view-back:not([hidden]) + .assistant-mini { display:none!important; }
 }
@@ -124,66 +142,7 @@ html[data-theme] body #assistant-panel .assistant-welcome.assistant-conversation
   background:var(--desk-hover)!important; color:var(--desk-accent)!important;
 }
 #assistant-panel .assistant-welcome.assistant-conversation-guide .assistant-welcome-stage .organize-hint { display:none!important; }
-/* A single hit target for the daily reminder, even when the counts wrap. */
-#assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage:has(> .desk-hint) { gap:8px; }
-html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > details.desk-hint {
-  min-width:0; width:fit-content; max-width:min(410px,100%); padding:0;
-  border-radius:21px; text-align:start; animation:none;
-  border-color:color-mix(in srgb,var(--desk-accent) 16%,transparent)!important;
-  background:color-mix(in srgb,var(--desk-accent) 6%,var(--desk-surface))!important;
-  box-shadow:0 3px 12px -7px color-mix(in srgb,var(--desk-ink) 14%,transparent)!important;
-}
-html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > details.desk-hint[open] {
-  border-radius:17px; padding-bottom:8px; max-width:min(300px,100%);
-}
-#assistant-panel .desk-hint > summary {
-  display:flex; align-items:center; gap:8px; list-style:none; padding:9px 12px 9px 14px;
-  min-height:40px; box-sizing:border-box; cursor:pointer; border-radius:inherit;
-  color:var(--desk-accent); outline-offset:3px;
-}
-#assistant-panel .desk-hint > summary::-webkit-details-marker { display:none; }
-#assistant-panel .desk-hint > summary:focus-visible { outline:2px solid var(--desk-accent); }
-#assistant-panel .desk-hint > summary:is(:hover,:focus-visible) {
-  background:color-mix(in srgb,var(--desk-accent) 7%,transparent);
-}
-html[data-theme] body #assistant-panel .assistant-welcome .desk-hint > summary strong {
-  display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:3px 14px; min-width:0;
-  font-size:13px; font-weight:550; line-height:1.5; overflow-wrap:anywhere;
-}
-#assistant-panel .desk-hint > summary strong > span { min-width:0; text-wrap:balance; }
-#assistant-panel .desk-hint > summary svg { flex:none; width:16px; height:16px; }
-#assistant-panel .desk-hint > summary .desk-chevron { color:var(--desk-muted); }
-#assistant-panel .desk-hint > summary:is(:hover,:focus-visible) .desk-chevron { color:var(--desk-accent); }
-#assistant-panel .desk-hint[open] > summary .desk-chevron { transform:rotate(180deg); }
-html[data-theme] body #assistant-panel .assistant-welcome .desk-hint > :is(p,.assistant-action-buttons) {
-  margin:4px 12px 0; padding:0;
-}
-html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons button {
-  max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.45; padding-block:5px;
-}
-#assistant-panel .desk-hint .assistant-action-buttons > button { flex:1 1 auto; }
-#assistant-panel .desk-reminder-options {
-  display:flex; flex:1 0 100%; flex-wrap:wrap; align-items:center; gap:3px;
-}
-#assistant-panel .desk-reminder-options button { flex:1 1 auto; }
-@container assistant-pane (max-width:520px) {
-  #assistant-panel .assistant-welcome-stage:has(> .desk-hint[open]) .assistant-welcome-portrait {
-    width:min(130px,80%); height:104px; margin-bottom:0;
-  }
-  #assistant-panel .assistant-welcome:has(.desk-hint[open]) > .assistant-examples { margin-top:0; }
-}
-@media (pointer:coarse) {
-  #assistant-panel .desk-hint > summary { min-height:44px; }
-  html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons button { min-height:40px; }
-}
-@media (prefers-reduced-motion:no-preference) {
-  body:not(.companion-still,.companion-paused) #assistant-panel .desk-hint > summary .desk-chevron { transition:transform 160ms ease; }
-}
-#assistant-panel .assistant-examples > summary { list-style:none; display:flex; align-items:center; gap:8px; }
-#assistant-panel .assistant-examples > summary::-webkit-details-marker { display:none; }
-#assistant-panel .assistant-examples > summary::after { content:""; width:6px; height:6px; border-inline-end:1.5px solid currentColor; border-bottom:1.5px solid currentColor; rotate:45deg; }
-#assistant-panel .assistant-examples[open] > summary::after { rotate:225deg; }
-#assistant-panel .assistant-conversation-guide .assistant-examples > summary { display:none; }
+#assistant-panel .assistant-conversation-guide .assistant-context-hud { display:none; }
 
 /* The task editor and its receipt share the same heading, spacing and action order. */
 #agent-tasks:has(.watch-delegation) { max-width:min(750px,96vw); }

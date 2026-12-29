@@ -33,7 +33,8 @@ async function polling() {
       window.mount=(html)=>{
         const frame=document.createElement('iframe');
         frame.style.cssText='width:600px;border:0';frame.sandbox='allow-same-origin';
-        frame.srcdoc=`<style>html,body{margin:0;padding:0;overflow:hidden}body{padding:18px}</style>${html}`;
+        // The reader waits for the themed document before attaching its resize observer.
+        frame.srcdoc=`<!doctype html><html data-mailai-theme="light"><head><style>html,body{margin:0;padding:0;overflow:hidden}body{padding:18px}</style></head><body>${html}</body></html>`;
         autoSizeRichEmailFrame(frame);document.getElementById('host').replaceChildren(frame);
         return new Promise(resolve=>frame.addEventListener('load',()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)),{once:true}));
       };

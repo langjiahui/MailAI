@@ -1,0 +1,73 @@
+/* Keep each set of actions in the reading order of its own answer. */
+#assistant-panel .assistant-turn-footer {
+  display:inline-flex;
+  vertical-align:middle;
+  max-width:100%;
+  margin:10px 0 0;
+  gap:2px;
+}
+#assistant-panel .assistant-turn-footer .assistant-turn-btn {
+  position:relative;
+  flex:none;
+  color:var(--desk-ink);
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  border-radius:9px;
+  padding:0;
+}
+#assistant-panel .assistant-turn-btn > svg {
+  width:19px;
+  height:19px;
+  stroke-width:1.55;
+  pointer-events:none;
+}
+#assistant-citation-popover .assistant-inline-icon,
+#assistant-panel .assistant-inline-icon {
+  width:14px; height:14px; flex:none; vertical-align:middle; pointer-events:none;
+  stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; fill:none;
+}
+#assistant-panel :is(.assistant-plan-check,.assistant-harness-mark) > .assistant-inline-icon {
+  width:100%; height:100%;
+}
+#assistant-panel .assistant-harness-step-link > .assistant-inline-icon { margin-inline-start:2px; }
+#assistant-panel .assistant-turn-btn[hidden],
+#assistant-panel .assistant-turn-btn > span { display:none; }
+html[data-theme] body #assistant-panel .assistant-turn-btn:is(:hover,:focus-visible,[aria-expanded="true"]):enabled {
+  background:var(--desk-hover)!important;
+  color:var(--desk-accent);
+}
+#assistant-panel .assistant-turn-btn:focus-visible {
+  outline:2px solid var(--desk-accent);
+  outline-offset:-1px;
+}
+#assistant-panel .assistant-turn-btn:disabled { cursor:default; color:var(--desk-muted); }
+#assistant-panel .assistant-turn-btn.is-done { color:var(--desk-accent); }
+#assistant-panel [data-turn-save].is-done svg { fill:currentColor; }
+#assistant-panel [data-turn-copy]:not(.is-done) .turn-check,
+#assistant-panel [data-turn-copy].is-done svg > :not(.turn-check) { display:none; }
+
+/* Let the native summary flow beside the buttons on both open and close.
+   Overflow clip preserves the float during the measured height animation. */
+#assistant-panel .assistant-bubble > .assistant-turn-footer:has(+ details.assistant-sources) {
+  float:inline-start;
+  margin-inline-end:8px;
+  position:relative;
+}
+html[data-theme] body #assistant-panel .assistant-bubble > .assistant-turn-footer + details.assistant-sources {
+  display:block;
+  width:100%;
+  margin:10px 0 0;
+  overflow:clip!important;
+  overflow-clip-margin:4px;
+}
+html body dialog.turn-options-menu {
+  width:fit-content;
+  min-width:min(184px,calc(100vw / var(--fz,1) - 16px));
+  box-shadow:0 4px 10px #0000000a,0 14px 36px #0000001a;
+  overscroll-behavior:contain;
+}
+html body dialog.turn-options-menu button:focus-visible {
+  outline:2px solid var(--desk-accent);
+  outline-offset:-2px;
+}

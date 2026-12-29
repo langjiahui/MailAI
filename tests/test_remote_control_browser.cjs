@@ -29,7 +29,7 @@ const {chromium} = require('playwright');
     }
     await route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
    });
-   await page.goto('http://127.0.0.1:18795/?shell='+shell);
+   await page.goto((process.env.MAILAI_FIXTURE_URL||'http://127.0.0.1:18795')+'/?shell='+shell);
    await page.locator('#app-preloader').waitFor({state:'hidden'});
    await page.evaluate(theme=>{applyTheme(theme);showSystemView('remote');},theme);
    await page.locator('#weixin-retry').waitFor({state:'visible'});
@@ -45,13 +45,22 @@ const {chromium} = require('playwright');
    assert.equal(polls,1);
    assert.equal(await page.locator('#weixin-ai-enabled').isChecked(),true,'QR must retain AI choice');
    assert.equal(await page.locator('#weixin-account-options input').first().isChecked(),true,'QR confirmation must preserve chosen accounts');
+   const privacy=page.locator('.remote-wechat-note');
+   assert.equal(await privacy.getAttribute('open'),null);
+   await privacy.locator('summary').press('Enter');
+   assert.equal(await privacy.locator('p').count(),3);
+   for (const paragraph of await privacy.locator('p').all()) assert(await paragraph.isVisible());
+   await privacy.locator('summary').press('Space');
+   assert(await privacy.locator('p').first().isHidden());
    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.fixtureCopied=text}}));
    await page.locator('[data-remote-copy="最新邮件"]').click();
    assert.equal(await page.evaluate(()=>window.fixtureCopied),'最新邮件');
    for(const command of ['有什么新邮件？','今天有什么重要的？','今天下午两点之后的邮件','更多新邮件','梳理重要邮件','看看今天待办','查看第一项待办','查看原邮件','返回待办','查看第一封的附件','把第二个附件发给我','预览第一个附件']) {
     if(await page.locator('[data-remote-copy="'+command+'"]').count()) {
      const button=page.locator('[data-remote-copy="'+command+'"]').first();
-     await button.evaluate(el=>{const details=el.closest('details');if(details) details.open=true;});
+     const group=button.locator('xpath=ancestor::details[1]');
+     if(await group.count() && await group.getAttribute('open')===null) await group.locator('summary').click();
+     assert(await button.isVisible(),'command should be visible after opening its group: '+command);
      await button.click();
      assert.equal(await page.evaluate(()=>window.fixtureCopied),command);
     } else assert.fail('Missing discoverable phone command: '+command);
@@ -64,11 +73,24 @@ const {chromium} = require('playwright');
    await page.getByText('模拟保存失败，请重试',{exact:true}).waitFor();
    assert.equal(await page.locator('#weixin-enabled').isChecked(),true,'retain unsaved state on failure');
    await page.locator('#weixin-save').click();
-   await page.locator('#weixin-login[disabled]').waitFor();
+   const login=page.locator('#weixin-login'), reconnect=page.locator('#weixin-reconnect');
+   await page.locator('#weixin-connection-state[data-phase="connected"]').waitFor();
+   assert(await login.isDisabled(),'a connected account must not allow another login');
+   assert(await login.isHidden(),'QR login should disappear after connection');
+   assert(await reconnect.isVisible() && await reconnect.isEnabled());
+   const [response]=await Promise.all([
+    page.waitForResponse(r=>r.url().endsWith('/api/system/remote-control/weixin/reconnect') && r.request().method()==='POST'),
+    reconnect.click()
+   ]);
+   assert(response.ok());
+   await page.locator('#weixin-config-feedback').filter({hasText:/正在重新连接/}).waitFor();
+   assert(await login.isHidden() && await login.isDisabled());
+   assert(await reconnect.isVisible() && await reconnect.isEnabled());
    assert.deepEqual(selected,['fixture-a']);assert(enabled);
    await page.locator('#weixin-account-options input').nth(1).check();
    await page.locator('#weixin-disable').click();
    await page.locator('#weixin-login:not([disabled])').waitFor();assert(!enabled);
+   assert(await reconnect.isHidden() && await reconnect.isDisabled());
    assert.deepEqual(selected,['fixture-a'],'closing connection must retain saved permissions, not apply unsaved edits');
    await page.locator('.remote-dingtalk-details summary').click();
    await page.locator('#remote-client-id').fill('my-app');

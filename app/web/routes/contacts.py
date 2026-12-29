@@ -63,7 +63,8 @@ def api_save_contact(payload: ContactRequest):
         return db.save_contact(email,payload.name,payload.company,payload.note,payload.favorite,
                                profile=profile,group_name=payload.group_name,
                                expected_directory_revision=payload.directory_revision,
-                               comm_profile=comm_profile)
+                               comm_profile=comm_profile,
+                               tag_changes=payload.tag_changes.model_dump() if payload.tag_changes else None)
     except ValueError as exc:
         raise HTTPException(409,str(exc))
 

@@ -11,6 +11,17 @@ const periodicBriefing = fs.readFileSync(path.join(base, 'periodic-briefing.css'
 const digestPolish = fs.readFileSync(path.join(base, 'digest-polish.css'), 'utf8');
 const workspace = fs.readFileSync(path.join(base, 'workspace.css'), 'utf8');
 const index = fs.readFileSync(path.join(base, 'index.html'), 'utf8');
+const { desktopIcon, xiaoyouIcon } = require('./helpers/i18n.cjs')();
+const staticIcons = new Set([...index.matchAll(/<svg [^>]*data-icon="([^"]+)"/g)].map(m => m[1]));
+for (const name of ['close', 'bookmark', 'star', 'attach', 'search', 'settings']) {
+  assert.ok(staticIcons.has(name), `Missing shared control icon ${name}`);
+}
+for (const name of staticIcons) {
+  assert.match(desktopIcon(name), /aria-hidden="true".*stroke="currentColor".*<path d="[^"]+"/, name);
+}
+assert.equal(desktopIcon('constructor'), '');
+assert.equal(desktopIcon('unknown'), '');
+assert.equal(desktopIcon('close').split('<path')[1], xiaoyouIcon('close').split('<path')[1]);
 const refined = theme.slice(theme.indexOf('/* Product-wide refinement:'));
 
 assert.ok(refined.length > 0, 'missing product-wide refinement layer');

@@ -4,7 +4,6 @@
 #compose-modal .compose-toolbar-status { display:flex!important; padding-inline:0 20px; }
 #compose-modal .compose-toolbar-status #draft-state { white-space:normal; text-align:start; line-height:1.45; min-height:28px; }
 #compose-modal .compose-format-tools { grid-column:1/-1; }
-#compose-modal .compose-editor { min-height:75px; }
 #compose-modal .compose-card>footer { position:sticky; bottom:0; }
 #compose-persona-strip {
   display:block; min-width:0; padding-block:0 4px; flex:none; border:0;
@@ -49,7 +48,7 @@
   #compose-modal .compose-card .compose-fields { padding:2px 12px 0; min-height:158px; }
   #compose-modal .compose-fields .compose-from-picker { padding-block:4px; min-width:0; overflow-x:clip; }
   #compose-modal .compose-fields :is(input,summary) { padding-block:7px; }
-  #compose-modal .compose-card .compose-editor { padding:12px; min-height:120px; }
+  #compose-modal .compose-card .compose-editor { padding:12px; }
   #compose-modal .compose-toolbar { grid-template-columns:minmax(0,1fr); }
   #compose-modal .compose-toolbar-actions { flex-wrap:nowrap; overflow-x:auto; padding:4px 10px; gap:4px; }
   #compose-modal .compose-toolbar-actions>* { flex:none; }
@@ -74,8 +73,74 @@
   #compose-ai-panel .compose-ai-identity { min-width:0; }
   #compose-ai-panel .compose-ai-panel-head .compose-ai-avatar { display:none; }
 }
-@media(max-width:610px) {
+@container compose-ledge (width < 435px) {
   #compose-modal .compose-card>footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   #compose-modal .compose-card>footer>div { display:contents; }
   #compose-modal .compose-card>footer button { width:100%; align-self:stretch; }
+}
+
+/* An empty message should fit the editor even when zoom leaves only a few lines. */
+#compose-body > #compose-message { min-height: min(150px, 100%); }
+#compose-modal .compose-card > .compose-editor {
+  min-height: clamp(50px, 20dvh / var(--fz, 1) - 36px, 75px);
+  padding-block: clamp(10px, 8dvh / var(--fz, 1) - 36px, 24px);
+}
+#compose-modal .compose-card > :is(header, footer) {
+  padding-block: clamp(5px, 5dvh / var(--fz, 1) - 23px, 14px);
+}
+@container compose-ledge (min-width: 435px) and (max-width: 610px) {
+  #compose-modal .compose-card > footer { display: flex; flex-wrap: wrap; }
+  #compose-modal .compose-card > footer > div { display: flex; flex-wrap: wrap; }
+  #compose-modal .compose-toolbar-actions { flex-wrap: wrap; gap: 3px; padding: 4px 8px; }
+  #compose-modal .compose-toolbar .compose-toolbar-actions > button {
+    min-width: max(36px, 44px / var(--fz, 1)) !important;
+    padding-inline: 5px;
+  }
+  #compose-modal .compose-signature-tools :is(button, select) { height: auto; }
+  #compose-modal .compose-signature-tools { height: auto; min-height: 35px; align-items: stretch; }
+}
+
+@media (max-width: 760px) {
+  @container compose-ledge (min-width: 435px) {
+    #compose-modal .compose-card :is(header, footer, .compose-toolbar-actions) button {
+      min-height: max(36px, 44px / var(--fz, 1)) !important;
+    }
+    #compose-modal .compose-card .compose-fields { min-height: 166px; }
+    #compose-modal .compose-fields .compose-from-picker { padding-block: 2px; }
+    #compose-modal .compose-toolbar { grid-template-columns: minmax(0, 1fr) minmax(64px, 18%); }
+    #compose-modal .compose-toolbar-status { grid-column: 2; padding: 0 8px 0 0; }
+    #compose-modal .compose-toolbar-status #draft-state { max-width: 100%; }
+  }
+  @container compose-ledge (min-width: 435px) and (max-width: 488px) {
+    #compose-modal .compose-card .compose-fields { min-height: 147px; }
+    #compose-modal .compose-extra-recipients > summary, #compose-modal #btn-compose-ai {
+      min-height: 40px !important;
+      height: 40px;
+      padding-block: 4px;
+    }
+    #compose-modal .compose-addresses > .compose-recipient-field { min-height: 36px; }
+    #compose-modal .compose-recipient-field .recipient-book-button { min-height: 36px !important; height: 36px; }
+    #compose-modal .compose-fields > label:last-of-type { margin-bottom: 4px; }
+    #compose-modal .compose-card > :is(header, footer) { padding-block: 3px; }
+    #compose-modal .compose-card > footer button { padding-block: 3px; }
+  }
+}
+#compose-modal .compose-toolbar-actions { padding-block: clamp(4px, 4dvh / var(--fz, 1) - 18px, 10px); }
+
+/* Preserve room for the writing controls in a short standalone window. */
+@media (max-height: 560px) {
+  #compose-modal #compose-ai-panel .compose-ai-scroll { gap: 7px; padding-block: 8px; }
+  #compose-modal #compose-ai-panel .compose-ai-controls { gap: 6px; }
+  #compose-modal #compose-ai-panel .compose-ai-request textarea { min-height: 56px; padding-block: 7px; }
+}
+
+.compose-extra-recipients > summary { list-style:none; }
+.compose-extra-recipients > summary::-webkit-details-marker { display:none; }
+.compose-extra-recipients > summary .desktop-icon {
+  width:14px; height:14px; margin-inline-end:4px; vertical-align:-.18em;
+}
+.compose-extra-recipients[open] > summary .desktop-icon { transform:rotate(90deg); }
+.compose-extra-recipients > summary:is(:hover,:focus-visible) .desktop-icon { color:var(--desk-accent); }
+@media (prefers-reduced-motion:no-preference) {
+  .compose-extra-recipients > summary .desktop-icon { transition:transform 160ms ease; }
 }

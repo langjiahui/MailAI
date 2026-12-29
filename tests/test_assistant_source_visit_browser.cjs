@@ -44,6 +44,36 @@ const assert=require('node:assert/strict');
   await p.setViewportSize({width:1440,height:920});
   await p.evaluate(()=>{
     resetAssistantConversation();
+    const rows=Array.from({length:12},(_,i)=>({id:i+1,subject:'项目邮件 '+(i+1),
+      from_name:'项目同事',from_addr:'colleague@example.test',date:'2026-12-29'}));
+    appendAssistantMessage('assistant','请核对项目安排。\n\n'.repeat(12)+'交付安排 [email_id:1]',rows);
+  });
+  const fold=p.locator('details.assistant-sources');
+  await fold.locator('summary').click();
+  await fold.locator('.assistant-source-list').waitFor();
+  await p.waitForFunction(()=>{
+    const viewport=document.getElementById('assistant-messages').getBoundingClientRect();
+    const fold=document.querySelector('details.assistant-sources');
+    return fold.querySelector('summary').getBoundingClientRect().top>=viewport.top &&
+      fold.querySelector('.assistant-source-list > :nth-child(3)').getBoundingClientRect().bottom<=viewport.bottom;
+  });
+  assert(await fold.evaluate(n=>{
+    const list=n.querySelector('.assistant-source-list');
+    const label=getComputedStyle(n.querySelector('summary [data-i18n]'));
+    return list.childElementCount===12 && list.scrollHeight<=list.clientHeight+1 &&
+      getComputedStyle(list).overflowY==='visible' && label.userSelect==='none' &&
+      (!CSS.supports('-webkit-user-select:none') || label.webkitUserSelect==='none');
+  }),'Sources share the conversation scroll and a drag on their control cannot select the gap');
+  assert(await p.locator('.assistant-answer p').first().evaluate(n=>{
+    const range=document.createRange();range.selectNodeContents(n);
+    const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+    const text=selection.toString();selection.removeAllRanges();return text.includes('请核对项目安排');
+  }),'Answer text remains selectable');
+  await fold.locator('.assistant-source-list button').last().scrollIntoViewIfNeeded();
+  await fold.locator('summary').click();
+  await p.waitForFunction(()=>!document.querySelector('details.assistant-sources').open);
+  await p.evaluate(()=>{
+    resetAssistantConversation();
     appendAssistantMessage('assistant','核对项目。\n\n'.repeat(45)+'交付安排 [email_id:1]\n\n'+'后续。\n\n'.repeat(45),[{id:1,subject:'合同'}]);
   });
   await p.waitForTimeout(400);

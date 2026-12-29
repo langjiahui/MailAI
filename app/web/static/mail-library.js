@@ -25,8 +25,8 @@ function initializeContactGroups() {
   document.getElementById('contact-group-filter').onchange = () => { loadContactCenter(); updateContactGroupControls(); };
   document.getElementById('group-select-all').onclick = () => {
     const group = document.getElementById('contact-group-filter').value;
-    contactCenterItems.filter(item => !group || (group === '__ungrouped__' ? !item.group_name : item.group_name === group)).forEach(item => selectedContactEmails.add(item.email));
-    renderContactCenter();
+    const listed = contactCenterItems.filter(item => !group || (group === '__ungrouped__' ? !item.group_name : item.group_name === group));
+    updateContactRecipients(listed);
   };
   document.body.insertAdjacentHTML('beforeend', `<dialog id="group-dialog" class="library-dialog"><form id="group-dialog-form"><header class="dialog-dismiss-heading"><h2 id="group-dialog-title" data-i18n="contact.groupCreate">新增分组</h2><button type="button" data-library-close="group-dialog" aria-label="关闭" data-i18n-aria="dlg.close" data-dialog-close><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg></button></header><label><span data-i18n="contact.groupName">分组名称</span><input autofocus id="group-dialog-name" maxlength="80" required autocomplete="off"></label><p id="group-dialog-error" role="alert"></p><footer><button type="button" data-library-close="group-dialog" data-i18n="common.cancel">取消</button><button type="submit" data-i18n="contact.groupSave">保存分组</button></footer></form></dialog>`);
   const open = rename => {
@@ -92,7 +92,13 @@ document.getElementById('backup-restore-form').onsubmit = async event => {
   const start = document.getElementById('restore-start').value, end = document.getElementById('restore-end').value;
   const errorBox = document.getElementById('restore-error'); errorBox.textContent = '';
   if (ranged && (!start || !end || start > end)) { mailaiBindUI(errorBox, "textContent", () => (mailaiText('请选择有效日期，开始日期不能晚于结束日期'))); return; }
-  if (!ranged && !confirm(mailaiText('完整恢复将替换当前邮件、通讯录及备份内的其他数据，确认继续？'))) return;
+  if (!ranged) {
+    const {filename, accountId} = dialog.dataset;
+    if (!await mailaiAsk({title:mailaiText('恢复邮件备份'), danger:true,
+      message:mailaiText('完整恢复将替换当前邮件、通讯录及备份内的其他数据，确认继续？')})) return;
+    if (!dialog.open || filename !== dialog.dataset.filename || accountId !== dialog.dataset.accountId ||
+        accountId !== (activeMailAccount()?.id || '')) return;
+  }
   const button = document.getElementById('restore-submit'); setLoading(button, true, mailaiText('恢复中…'));
   const dismissButtons = dialog.querySelectorAll('[data-library-close]');
   dismissButtons.forEach(button => button.disabled = true);

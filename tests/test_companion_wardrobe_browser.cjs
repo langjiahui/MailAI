@@ -22,6 +22,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    page.on('request',r=>{if(/\/api\/companion\/(purchase|equip|style)$/.test(r.url()))mutations.push(r.url());});
    const dialog=page.locator('#companion-growth-dialog'),preview=dialog.locator('.pet-live-preview'),art=dialog.locator('.pet-center-companion .pet-live-art');
    assert.equal(await dialog.locator('.pet-primary-nav button').count(),3);
+   assert.deepEqual(await dialog.locator('.pet-primary-nav button > svg[aria-hidden="true"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.xyIcon)),['home','dress','growth']);
    assert.equal(await dialog.locator('.pet-secondary-nav button').count(),0);
    assert.equal(await dialog.locator('.pet-tabs button').count(),3);
    assert.equal(await dialog.locator('.pet-tabs details').count(),0,'Three space sections stay directly visible');
@@ -95,6 +96,9 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
    await selectTab(dialog,'today');
    await hoverFeedback(dialog.locator('[data-pet-enabled]'));
    assert.equal(await dialog.locator('.pet-quest progress').evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length>0).length),before.quests.length,'Every daily goal shows its own progress');
+   const goalIcons=await dialog.locator('.pet-quest-check > svg[aria-hidden="true"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.xyIcon));
+   const iconsByGoal={reader:'mail',finisher:'task',focus:'pending',helper:'spark',student:'book'};
+   assert.deepEqual(goalIcons,before.quests.map(q=>q.complete?'complete':iconsByGoal[q.id]),'Daily goals identify the task or its completed state');
    await selectTab(dialog,'wardrobe');
 
    assert.equal(await dialog.locator('.pet-backpack-companion').count(),1,'Saved portrait stays beside the shelf');
@@ -358,6 +362,7 @@ const port=Number(process.env.MAILAI_WARDROBE_FIXTURE_PORT||18863);
     fitted.equipped=equipped;
     await page.evaluate(()=>mailaiPet.refresh());
     await revealItem(dialog,'scarf');
+    assert.equal(await dialog.locator('[data-pet-item="scarf"] [data-xy-icon="check"]').count(),1,'The worn item shows one check mark');
     const scarfFill=selector=>dialog.locator(selector+' .growth-scarf>path').first().evaluate(path=>getComputedStyle(path).fill);
     assert.equal(await scarfFill('[data-pet-item="scarf"]'),await scarfFill('.pet-backpack-companion'),'Scarf thumbnail matches the worn fabric');
    }

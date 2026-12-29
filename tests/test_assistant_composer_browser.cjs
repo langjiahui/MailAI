@@ -16,11 +16,38 @@ const checkComposer=require('./helpers/assistant-composer.cjs');
     assert.ok(await page.locator('.topbar .logo').isVisible(),'Browser header shows the brand mark without native traffic lights');
     await page.locator('#email-list .email-item').first().click();
     await page.locator('#assistant-orb').click();
-    await page.locator('.assistant-welcome').waitFor();
-    assert.equal(await page.locator('#assistant-quick button').count(),4);
-    assert(await page.locator('#assistant-quick').isHidden());
-    await page.locator('.assistant-examples summary').click();
-    assert(await page.locator('#assistant-quick').isVisible());
+    const checkWelcome=async()=>{
+      const welcome=page.locator('#assistant-panel.layout-stable .assistant-welcome');
+      await welcome.waitFor();
+      assert.equal(await welcome.locator('details.assistant-examples,.assistant-examples > summary').count(),0);
+      const quick=welcome.locator('.assistant-examples #assistant-quick');
+      assert(await quick.isVisible(),'Examples are visible before any interaction');
+      assert.equal(await quick.locator('button').count(),4);
+      const layout=await quick.evaluate(list=>{
+        const messages=list.closest('#assistant-messages'),box=messages.getBoundingClientRect();
+        const composer=document.querySelector('.assistant-composer').getBoundingClientRect();
+        const stage=messages.querySelector('.assistant-welcome-stage').getBoundingClientRect();
+        const buttons=[...list.querySelectorAll('button')];
+        const rects=buttons.map(button=>button.getBoundingClientRect());
+        return {
+          visible:buttons.every((button,i)=>{
+            const r=rects[i];
+            return button.dataset.assistantQuestion && button.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) &&
+              r.left>=box.left-1 && r.right<=box.right+1 && r.top>=Math.max(stage.bottom,box.top)-1 && r.bottom<=box.bottom+1 &&
+              button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+          }),
+          left:Math.min(...rects.map(r=>r.left))-composer.left,
+          gap:composer.top-Math.max(...rects.map(r=>r.bottom)),
+          overflow:[messages,list,...buttons].some(n=>n.scrollWidth>n.clientWidth+1 || n.scrollHeight>n.clientHeight+1)
+        };
+      });
+      assert(layout.visible && !layout.overflow && Math.abs(layout.left)<=20 && layout.gap>=0 && layout.gap<=72,
+        'Examples fit below the portrait, near the lower left of the chat: '+JSON.stringify(layout));
+    };
+    await checkWelcome();
+    const chatBackground=()=>page.locator('#assistant-panel').evaluate(n=>getComputedStyle(n).backgroundImage);
+    const welcomeBackground=await chatBackground();
+    assert.match(welcomeBackground,/radial-gradient\(/);
     assert(await page.locator('#assistant-quick button').evaluateAll(nodes=>nodes.every(n=>{
       const css=getComputedStyle(n);
       return parseFloat(css.borderTopWidth)>0 && css.borderTopColor!=='transparent' && css.borderTopColor!==css.backgroundColor;
@@ -39,6 +66,7 @@ const checkComposer=require('./helpers/assistant-composer.cjs');
     assert.equal(sentQuestion,'总结最近的重要邮件','Send the question, not the icon/card description');
     assert.equal(await page.locator('#assistant-quick').count(),0);
     assert.equal(await page.locator('.assistant-welcome').count(),0);
+    assert.equal(await chatBackground(),welcomeBackground,'Sending the first question keeps the theme gradient');
     await page.locator('#assistant-close').click();await page.locator('#assistant-orb').click();
     await page.waitForFunction(()=>document.getElementById('assistant-panel').classList.contains('layout-stable'));
     assert.equal(await page.locator('#assistant-panel').evaluate(n=>getComputedStyle(n,'::before').content),'none');
@@ -72,10 +100,11 @@ const checkComposer=require('./helpers/assistant-composer.cjs');
     await page.setViewportSize({width:1440,height:1000});
     await page.locator('#assistant-input').fill('');
     await page.locator('#assistant-new').click();
-    assert.equal(await page.locator('#assistant-quick button').count(),4);
+    await checkWelcome();
     await page.route('**/api/assistant/conversations/17',route=>route.fulfill({json:{messages:[{role:'user',content:'之前的问题'},{role:'assistant',content:'之前的回复'}]}}));
     await page.evaluate(()=>loadAssistantConversation(17));
     assert.equal(await page.locator('#assistant-quick').count(),0,'History replaces the welcome');
+    assert.equal(await chatBackground(),welcomeBackground,'Restored conversations retain their gradient');
     await page.locator('#assistant-overflow').click();await page.locator('[data-secretary-view="briefing"]').click();
     assert.equal(await card.isVisible(),false);
     await page.locator('#assistant-overflow').click();await page.locator('[data-secretary-view="chat"]').click();

@@ -1,12 +1,12 @@
 /* Large-file cloud share links and COS storage dialog for Compose. */
 function closeShareLinkDialog() {
-  document.getElementById('share-link-dialog').classList.add('hidden');
+  setComposeExtension('share-link-dialog', false);
 }
 
 async function openShareLinkDialog() {
   const session = draftSession, accountId = composeAccountId;
   const current = () => session === draftSession && accountId === composeAccountId && !session.canceled;
-  document.getElementById('share-link-dialog').classList.remove('hidden');
+  if (!setComposeExtension('share-link-dialog', true)) return;
   document.getElementById('share-cos-file').focus();
   try {
     const state = await api('/api/share-storage/config', {accountId});

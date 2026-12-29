@@ -132,12 +132,12 @@ async function openSignatureManager() {
   try { await loadSignatures(); } catch (err) { return toast(mailaiText('加载签名失败：') + mailaiSystemMessage(err.message), 'error'); }
   renderSignatureManager();
   document.getElementById('signature-ai-options').classList.add('hidden');
-  document.getElementById('signature-manager').classList.remove('hidden');
+  if (setComposeExtension('signature-manager', true)) document.getElementById('signature-name').focus({preventScroll:true});
 }
 
 function closeSignatureManager() {
   clearSignatureImageSelection();
-  document.getElementById('signature-manager').classList.add('hidden');
+  setComposeExtension('signature-manager', false);
 }
 
 async function saveSignature() {
@@ -175,8 +175,11 @@ document.getElementById('btn-new-signature').addEventListener('click', () => edi
 document.getElementById('signature-list').addEventListener('click', event => { const button = event.target.closest('[data-signature-id]'); if (button) editSignature(button.dataset.signatureId); });
 document.getElementById('btn-save-signature').addEventListener('click', () => saveSignature().catch(err => toast(mailaiText('保存签名失败：') + mailaiSystemMessage(err.message), 'error')));
 document.getElementById('btn-delete-signature').addEventListener('click', async () => {
-  if (!editingSignatureId || !window.confirm(mailaiText('确定删除这套签名？'))) return;
   const removed = editingSignatureId;
+  const account = composeAccountId;
+  if (!removed || !await mailaiAsk({title:mailaiText('确定删除这套签名？'), danger:true,
+    confirmText:mailaiText('删除'), host:document.querySelector('#signature-manager .signature-manager-card')})) return;
+  if (account !== composeAccountId || removed !== editingSignatureId || document.getElementById('signature-manager').classList.contains('hidden')) return;
   signatureState = await api(`/api/mail/signatures/${encodeURIComponent(removed)}`, {method:'DELETE'});
   editingSignatureId = '';
   if (currentSignatureId === removed) renderComposeSignature('');

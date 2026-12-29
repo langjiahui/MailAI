@@ -1,0 +1,229 @@
+/* Compose and the live address book share one work area and one backdrop. */
+#contact-center:not(.compose-contacts) .contact-picker-targets,
+.compose-contacts > .attachment-center-backdrop,
+.compose-contacts .contact-editor-backdrop,
+.compose-contacts .contact-center-tools :is(.productivity-panel-entry, #btn-role-presets),
+.productivity-compose-minimized #compose-modal > .compose-contacts,
+#compose-modal:has(> .compose-subdialog:not(.hidden)) > .compose-contacts { display: none !important; }
+
+html[data-theme] body #compose-modal:has(> .compose-contacts):not(:has(> .compose-subdialog:not(.hidden))) {
+  container: compose-picker / inline-size;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  gap: 0;
+  --book-width: clamp(326px, 27%, 392px);
+  --book-space: calc(var(--book-width) + 14px);
+  --book-height: min(780px, 100%, 90dvh / var(--fz, 1));
+}
+#compose-modal:has(> .compose-contacts) > .compose-card,
+#compose-modal > .compose-contacts {
+  grid-area: 1 / 1;
+  height: var(--book-height);
+  min-height: 0;
+}
+#compose-modal > .compose-contacts {
+  position: relative;
+  width: min(100%, 600px);
+  min-width: 0;
+}
+#compose-modal:has(> .productivity-expanded) > .compose-contacts {
+  --book-height: 100%;
+}
+@container compose-picker (width >= 940px) {
+  /* Centre both columns together while letting the draft shrink first. */
+  #compose-modal:has(> .compose-contacts) > .compose-card {
+    width: min(1080px, 100% - var(--book-space));
+    margin-inline-end: var(--book-space);
+  }
+  #compose-modal > .compose-contacts {
+    justify-self: end;
+    width: var(--book-width);
+    margin-inline-end: max(0px, 50% - (1080px + var(--book-space)) / 2);
+  }
+  #compose-modal:has(> .compose-contacts) > .compose-card.productivity-expanded {
+    width: calc(100% - var(--book-space));
+    height: 100%;
+  }
+  #compose-modal:has(> .productivity-expanded) > .compose-contacts { margin-inline-end: 0; }
+}
+@container compose-picker (width < 940px) {
+  #compose-modal:has(> .compose-contacts) > .compose-card { visibility: hidden; }
+  #compose-modal > .compose-contacts { height: min(100%, 780px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-ui-motion-paused], [data-perf-tier="low"], .windows-performance)
+  #compose-modal:has(> .compose-contacts) > .compose-card {
+    transition: margin-inline-end var(--motion-med) var(--mailai-ease), width var(--motion-med) var(--mailai-ease);
+  }
+}
+
+#compose-modal .recipient-book-button:is(:hover, :focus-visible, [aria-expanded=true]) {
+  color: var(--desk-accent) !important;
+  background: var(--desk-selected) !important;
+}
+#compose-modal .recipient-book-button:focus-visible {
+  outline: 2px solid var(--desk-accent);
+  outline-offset: 1px;
+}
+#compose-modal .recipient-book-button .desktop-icon { width: 16px; height: 16px; stroke-width: 1.8; }
+#compose-modal:has(> .compose-contacts) .productivity-recipient-list:not(:empty) {
+  max-height: min(120px, 15dvh / var(--fz, 1));
+  overflow-y: auto;
+  padding-block: 3px;
+}
+
+#compose-modal #contact-center .contact-center-card {
+  --book-inset: 16px;
+  --book-gap: clamp(6px, 3dvh / var(--fz, 1) - 11px, 12px);
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container: picker / size;
+}
+#compose-modal #contact-center .contact-center-card > header {
+  padding: var(--book-gap) var(--book-inset);
+  gap: 8px;
+  flex: none;
+}
+#compose-modal #contact-center-title { font-size: 18px; }
+#compose-modal #contact-center-description { margin: 3px 0 0; overflow-wrap: anywhere; }
+#compose-modal #contact-center .contact-picker-targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-inline: var(--book-inset);
+  padding: 3px;
+  background: var(--desk-muted-surface);
+  border-radius: 10px;
+}
+#compose-modal .contact-picker-targets button {
+  min-height: 32px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--desk-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+#compose-modal .contact-picker-targets button:is(:hover, :focus-visible) {
+  color: var(--desk-ink);
+  background: var(--desk-hover);
+}
+#compose-modal .contact-picker-targets button[aria-pressed=true] {
+  color: var(--desk-accent);
+  background: var(--desk-surface);
+  box-shadow: 0 1px 4px #0002, inset 0 0 0 1px color-mix(in srgb, var(--desk-accent) 35%, transparent);
+  font-weight: 650;
+}
+#compose-modal #contact-center .contact-center-tools {
+  padding: var(--book-gap) var(--book-inset);
+  gap: var(--book-gap) 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+#compose-modal #contact-center .attachment-search-box { flex: 1 0 100%; min-width: 0; }
+#compose-modal #contact-center .attachment-search-box input { min-width: 0; }
+#compose-modal #contact-center .contact-center-filters { flex: 0 1 168px; min-width: 0; }
+#compose-modal #contact-center .contact-center-filters button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 4px;
+}
+#compose-modal #contact-center .contact-new-button {
+  padding-inline: 8px;
+  color: var(--desk-accent) !important;
+  background: var(--desk-selected) !important;
+}
+#compose-modal #contact-center .contact-new-button:is(:hover, :focus-visible) {
+  border-color: var(--desk-accent) !important;
+}
+#compose-modal #contact-center .contact-filter-bar,
+#compose-modal #contact-center .contact-filter-chips {
+  gap: 6px;
+  padding: 0 var(--book-inset) var(--book-gap);
+}
+#compose-modal .contact-filter-menu { position: static; }
+#compose-modal .contact-filter-menu > summary { min-height: 32px; padding: 5px 6px; gap: 3px; }
+#compose-modal .contact-filter-menu .contact-filter-popover {
+  width: auto;
+  inset-inline: var(--book-inset);
+  top: calc(100% - var(--book-gap) + 4px);
+  padding: 12px;
+  max-height: max(140px, 100cqh - 275px);
+}
+#compose-modal .contact-filter-chips { max-height: 90px; overflow: auto; }
+#compose-modal .contact-filter-chips button { max-width: 100%; overflow-wrap: anywhere; }
+#compose-modal [data-contact-results] { display: none; }
+#compose-modal #group-select-all {
+  flex: 1 0 min-content;
+  justify-content: end;
+  text-align: end;
+  white-space: normal;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 5px 3px;
+  color: var(--desk-accent);
+  border-color: transparent;
+  background: transparent;
+}
+#compose-modal #group-select-all:disabled { opacity: .5; cursor: default; }
+#compose-modal #group-select-all:enabled:is(:hover, :focus-visible) { background: var(--desk-selected); }
+#compose-modal #contact-center-list {
+  padding: 4px 10px var(--book-gap);
+  min-height: 104px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
+}
+#compose-modal #contact-center-list[aria-busy=true] { opacity: .55; }
+#compose-modal #contact-center .contact-center-item {
+  grid-template-columns: 30px minmax(0, 1fr) 34px;
+  padding: 8px 6px;
+  gap: 8px;
+  min-height: 60px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+#compose-modal .contact-center-item :is(.contact-frequency, .contact-row-actions, .contact-center-avatar) { display: none; }
+#compose-modal .contact-center-main :is(b, small, em, span) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  max-width: 100%;
+}
+#compose-modal .contact-center-main small { margin-top: 2px; }
+#compose-modal .contact-pick-check[aria-pressed=false] svg { visibility: hidden; }
+#compose-modal #contact-center .contact-pick-check > span { border-color: var(--desk-muted) !important; }
+#compose-modal #contact-center .selected .contact-pick-check > span {
+  border-color: var(--desk-accent) !important;
+  background: var(--desk-accent) !important;
+  color: var(--desk-surface) !important;
+}
+#compose-modal #contact-center .contact-center-item:has(.contact-pick-check:focus-visible) {
+  outline: 2px solid var(--desk-accent);
+  outline-offset: -2px;
+}
+#compose-modal #contact-center .contact-pick-check:focus-visible { outline: 0; }
+#compose-modal .contact-empty { padding: 18px 8px; }
+#compose-modal #contact-picker-footer {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  padding: var(--book-gap) var(--book-inset);
+  gap: 8px;
+}
+#compose-modal #contact-picker-count { font-size: 12px; color: var(--desk-muted); }
+#compose-modal #btn-apply-contacts { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+#compose-modal #contact-center #contact-editor { padding: 0; }
+#compose-modal #contact-center #contact-form { width: 100%; max-height: 100%; height: 100%; box-shadow: none !important; }
+#compose-modal #contact-center #contact-tags-dialog { width: 100%; border: 0; }

@@ -9,7 +9,7 @@ html[data-theme] body #system-view:not(.hidden) {
 html[data-theme] body #system-view>.system-header { padding-bottom:14px; }
 html[data-theme] body #system-view>.system-header h2 { font-size:22px; }
 html[data-theme] body #system-view>#system-tabs button { min-height:44px; padding-block:9px; border-radius:10px; }
-html[data-theme] body #system-view>#system-tabs button[aria-current=page]::before { color:var(--desk-accent); }
+html[data-theme] body #system-view>#system-tabs button[aria-current=page] > .desktop-icon { color:var(--desk-accent); }
 html[data-theme] body #system-view .settings-page-intro { margin-bottom:16px; min-height:0; }
 #system-view .settings-page-intro h3 { font-size:18px; }
 html[data-theme] body #system-view .preference-card { padding:20px; border-radius:14px; }
@@ -81,14 +81,19 @@ html[data-theme] body #attachment-center .attachment-type-filters button:focus-v
 html[data-theme] body #attachment-center .attachment-view-switch { grid-template-columns:repeat(2,1fr); flex:none; }
 html[data-theme] body #attachment-center .attachment-view-switch>button { padding-inline:10px; min-height:30px; white-space:nowrap; }
 #attachment-center[data-file-view=list] .attachment-list-columns { margin-inline:var(--file-gutter); font-size:12px; }
-#attachment-center .attachment-grid { gap:8px; scroll-padding-block:6px; }
+#attachment-center .attachment-grid {
+  gap:8px; scroll-padding-block:6px;
+  padding-bottom:clamp(8px,calc(10dvh / var(--fz,1) - 46px),24px);
+}
 #attachment-center[data-file-view=list] .attachment-grid { gap:2px; }
 html[data-theme] body #attachment-center .attachment-card-main>b { font-size:14px; font-weight:600; }
 html[data-theme] body #attachment-center :is(.attachment-facts small,.attachment-sender,.attachment-source) { font-size:12px; }
 html[data-theme] body #attachment-center .attachment-open:focus-visible .attachment-card-main>b {
   display:block; white-space:normal; overflow-wrap:anywhere;
 }
-html[data-theme] body #attachment-center[data-file-view=list] .attachment-card { padding-block:8px; }
+html[data-theme] body #attachment-center[data-file-view=list] .attachment-card {
+  padding-block:clamp(6px,calc(4dvh / var(--fz,1) - 15px),8px);
+}
 html[data-theme] body #attachment-center .attachment-card:is(:hover,:focus-within) { background:var(--desk-hover)!important; }
 #attachment-center[data-file-view=list] .attachment-card-side { flex-wrap:wrap; gap:6px; }
 html[data-theme] body #attachment-center .attachment-card-side :is(button,a) {

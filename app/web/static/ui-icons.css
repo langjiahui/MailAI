@@ -1,0 +1,39 @@
+/* Keep hit testing on the stationary control. In WebKit a moving SVG path
+   passing under the pointer can drop :active or leave :hover stuck. */
+:where(button,summary,a[href],[role="button"]) > svg[aria-hidden="true"],
+:where(button,summary) > :is(.assistant-quick-icon,.rail-account-avatar,.top-menu-icon,.icon,
+                             .dashboard-attention-action,.correspondence-side) > svg,
+.attachment-open > .attachment-file-icon, [data-feedback-reason] > span:first-child,
+.command-icon, .mail-login-mark, .contact-pick-check > span, .compose-color-tool > span,
+.compose-format-tools [data-command] > :is(b,i,u,s) {
+  pointer-events:none;
+}
+.compose-format-tools [data-command] > :is(b,i,u,s) { display:inline-block; }
+:is(.contact-new-button,.signature-new) {
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+}
+:is(.contact-new-button,.signature-new,#btn-create-backup,#allowlist-form) [data-icon="plus"] {
+  width:14px; height:14px;
+}
+.contact-pick-check:is(:hover,:focus-visible):enabled > span {
+  border-color:var(--desk-accent);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-accent) 14%,transparent);
+}
+/* Shared defaults are intentionally weaker than a control's own size and colour. */
+:where(svg.desktop-icon) {
+  width:16px; height:16px; display:inline-block; flex:none; vertical-align:middle;
+  fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+  pointer-events:none;
+}
+.desktop-icon[data-icon="more"] {stroke-width:3.4}
+:is(.contact-favorite-mark,.contact-star.active,.mail-state-icons) .desktop-icon {fill:currentColor}
+.contact-star .desktop-icon {width:17px;height:17px}
+:is(.contact-favorite-mark,.mail-state-star,.filter-chip-close,.compose-attachment-chip button,.contact-pick-check) .desktop-icon {
+  width:14px;height:14px;vertical-align:-.15em;
+}
+:is(.filter-chip-close,.compose-attachment-chip button,.contact-pick-check,[data-mail-security-icon],.model-data-notice-icon) .desktop-icon {
+  stroke-width:2.4;
+}
+:is(.scenario-card-head,.dashboard-empty-state) > span > .desktop-icon {width:18px;height:18px}
+.attachment-download-action > .desktop-icon {width:17px;height:17px}
+:is(.help-start,.help-feature-section,.help-faq-section,.help-quick-links) button .desktop-icon {width:14px;height:14px}

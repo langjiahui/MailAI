@@ -95,6 +95,26 @@ fixture.stderr.on('data', chunk => { log += chunk; });
     await page.fill('#timeline-create-start', `${tDate}T14:00`);
     await page.fill('#timeline-create-end', `${tDate}T15:00`);
     await page.fill('#timeline-create-location', 'A302 会议室');
+    // Keep complete date/time values and the sync actions visible while editing in a small desktop window.
+    await page.setViewportSize({ width: 900, height: 640 });
+    const scaleUI = scale => page.evaluate(value => {
+      document.body.style.zoom = value;
+      document.documentElement.style.setProperty('--fz', value);
+    }, scale);
+    await scaleUI(1.25);
+    const dialog = page.locator('#calendar-timeline-modal .timeline-dialog');
+    assert(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1));
+    const dates = dialog.locator('.timeline-form-grid .datetime-trigger span');
+    assert.equal(await dates.count(), 2);
+    assert(await dates.evaluateAll(labels => labels.every(el => el.scrollWidth <= el.clientWidth + 1)));
+    assert(await page.locator('#timeline-list').evaluate(list => list.clientHeight >= 80));
+    assert(await page.locator('#timeline-btn-system-add').evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    }));
+    await scaleUI(1);
+    await page.setViewportSize({ width: 1440, height: 960 });
+    assert.equal(await page.inputValue('#timeline-create-title'), '项目季度评审会');
     await page.click('#timeline-create-submit');
     await page.waitForFunction(() => document.querySelector('#timeline-list')?.textContent.includes('项目季度评审会'));
 

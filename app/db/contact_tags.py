@@ -53,23 +53,38 @@ def exists(c, name):
     return c.execute('SELECT name FROM contact_tags WHERE name=? UNION SELECT name FROM contact_groups WHERE name=?', (name,name)).fetchone()
 
 
+def _save(c, name, previous):
+    if previous is not None and not exists(c, previous):
+        raise ValueError('标签已不存在，请刷新后重试')
+    if exists(c, name) and (previous is None or name.casefold() != previous.casefold()):
+        raise ValueError('标签名称已存在')
+    if previous is None:
+        c.execute('INSERT INTO contact_tags(name) VALUES(?)', (name,))
+    elif name != previous:
+        c.execute('DELETE FROM contact_tags WHERE name=?', (previous,))
+        c.execute('INSERT INTO contact_tags(name) VALUES(?)', (name,))
+        c.execute('UPDATE contact_tag_members SET tag=? WHERE tag=?', (name, previous))
+        c.execute('UPDATE contact_groups SET name=? WHERE name=?', (name, previous))
+        c.execute('UPDATE contacts SET group_name=? WHERE group_name=?', (name, previous))
+
+
 def save(name, previous=None):
     name = valid_name(name)
     with conn() as c:
         c.execute('BEGIN IMMEDIATE')
-        if previous is not None and not exists(c,previous):
-            raise ValueError('标签已不存在，请刷新后重试')
-        if exists(c,name) and (previous is None or name.casefold() != previous.casefold()):
-            raise ValueError('标签名称已存在')
-        if previous is None:
-            c.execute('INSERT INTO contact_tags(name) VALUES(?)', (name,))
-        elif name != previous:
-            c.execute('DELETE FROM contact_tags WHERE name=?', (previous,))
-            c.execute('INSERT INTO contact_tags(name) VALUES(?)', (name,))
-            c.execute('UPDATE contact_tag_members SET tag=? WHERE tag=?', (name,previous))
-            c.execute('UPDATE contact_groups SET name=? WHERE name=?', (name,previous))
-            c.execute('UPDATE contacts SET group_name=? WHERE group_name=?', (name,previous))
+        _save(c, name, previous)
     return {'ok':True,'name':name}
+
+
+def apply_changes(c, email, *, rename=(), create=(), add=(), remove=()):
+    """Use the contact's transaction and touch only the memberships actually edited."""
+    for previous, name in rename:
+        _save(c, valid_name(name), valid_name(previous))
+    for name in create:
+        _save(c, valid_name(name), None)
+    for names, deleting in ((remove, True), (add, False)):
+        for name in names:
+            _set_member(c, _existing_name(c, valid_name(name)), email, deleting)
 
 
 def delete(name):
@@ -82,6 +97,21 @@ def delete(name):
     return {'ok':True}
 
 
+def _existing_name(c, name):
+    existing = exists(c, name)
+    if not existing:
+        raise ValueError('标签已不存在，请刷新后重试')
+    return existing['name']
+
+
+def _set_member(c, name, email, remove):
+    if remove:
+        c.execute('DELETE FROM contact_tag_members WHERE email=? AND tag=?', (email, name))
+        c.execute("UPDATE contacts SET group_name='' WHERE email=? AND group_name=?", (email, name))
+    else:
+        c.execute('INSERT OR IGNORE INTO contact_tag_members(email,tag) VALUES(?,?)', (email, name))
+
+
 def update_members(name, emails, remove=False):
     from .contacts import search_contacts
     addresses = list(dict.fromkeys(str(email).strip().casefold() for email in emails))
@@ -92,14 +122,7 @@ def update_members(name, emails, remove=False):
         raise ValueError('所选联系人已不存在，请刷新后重新选择')
     with conn() as c:
         c.execute('BEGIN IMMEDIATE')
-        existing = exists(c,name)
-        if not existing:
-            raise ValueError('标签已不存在，请刷新后重试')
-        name = existing['name']
+        name = _existing_name(c, name)
         for email in addresses:
-            if remove:
-                c.execute('DELETE FROM contact_tag_members WHERE email=? AND tag=?', (email,name))
-                c.execute("UPDATE contacts SET group_name='' WHERE email=? AND group_name=?", (email,name))
-            else:
-                c.execute('INSERT OR IGNORE INTO contact_tag_members(email,tag) VALUES(?,?)', (email,name))
+            _set_member(c, name, email, remove)
     return {'ok':True,'count':len(addresses)}

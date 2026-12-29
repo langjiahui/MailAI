@@ -110,6 +110,7 @@ const mailaiReplyGuard = (() => {
     to.value = resolved.to_addr;
     cc.value = resolved.cc_addr;
     if (cc.value) extra.open = true;
+    syncContactPicker();
     for (const field of [to, cc]) {
       // A field can have rendered provisional chips simply by losing focus.
       if (field.closest('.compose-recipient-field').querySelector('.productivity-recipient-list button')) {

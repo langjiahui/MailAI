@@ -154,7 +154,7 @@ function renderUrlChains(chains) {
   }
   if (!Array.isArray(chains) || !chains.length) return '';
 
-  // 节点流程图：短链 → 中间跳 → 最终落地。只有连接失败/阻断才标红；
+  // 节点流程图：短链 → 中间跳 最终落地。只有连接失败/阻断才标红；
   // 过去只要存在最终域名就标红，会把正常解析出的 IP 错画成风险 IP。
   const host = u => { try { return new URL(u).hostname; } catch { return u || '-'; } };
   return `
@@ -183,7 +183,7 @@ function renderUrlChains(chains) {
         return `
         <div class="chain-box">
           <div class="chain-final ${trusted ? 'trusted' : (failed ? 'danger' : '')}">
-            ${trusted ? mailaiText('✓ 可信域名') : (failed ? mailaiText('⚠ 链路异常') : mailaiText('→ 最终落地'))}：${esc(c.final_domain || '-')}${c.final_ip ? mailaiTemplate`（解析 IP: ${esc(c.final_ip)}）` : ''}
+            ${desktopIcon(trusted ? 'complete' : failed ? 'warning' : 'forward')} ${trusted ? mailaiText('可信域名') : (failed ? mailaiText('链路异常') : mailaiText('最终落地'))}：${esc(c.final_domain || '-')}${c.final_ip ? mailaiTemplate`（解析 IP: ${esc(c.final_ip)}）` : ''}
             ${steps.length > 1 ? `<span class="chain-hops"><span data-i18n="ui.a9754731401a">共 ${steps.length} 次跳转</span></span>` : ''}
           </div>
           <div class="chain-flow">${nodes}</div>
