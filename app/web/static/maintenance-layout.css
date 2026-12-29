@@ -1,54 +1,58 @@
 /* Maintenance follows the available panel width, including desktop font zoom. */
 #system-view > [data-system-panel="maintenance"] { container-type:inline-size; }
 #system-view [data-system-panel="maintenance"] .maintenance-grid {
-  grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start;
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--settings-gap); align-items:start;
 }
 #system-view [data-system-panel="maintenance"] .diagnostic-card {
-  min-height:0; padding:22px; border-radius:14px; box-shadow:none;
+  min-height:0; padding:var(--settings-pad); border-radius:15px; box-shadow:none;
 }
 #system-view [data-system-panel="maintenance"] :is(.client-import-card,.maintenance-diagnostics) {
   grid-column:auto; display:flex; flex-direction:column; align-self:stretch;
 }
 #system-view [data-system-panel="maintenance"] :is(.backup-card,.server-cleanup-card) { grid-column:1/-1; }
-#system-view [data-system-panel="maintenance"] .maintenance-card-head { gap:12px; align-items:flex-start!important; }
-#system-view [data-system-panel="maintenance"] .maintenance-card-copy h3 { font-size:15px; line-height:1.4; }
-#system-view [data-system-panel="maintenance"] .maintenance-card-copy p { margin-top:5px; line-height:1.65; }
-#system-view [data-system-panel="maintenance"] .maintenance-badge { display:inline-flex; margin-left:auto; }
+#system-view [data-system-panel="maintenance"] .maintenance-card-head { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:flex-start!important; }
+#system-view [data-system-panel="maintenance"] .maintenance-card-copy h3 { font-size:18px; line-height:1.5; margin:0; }
+#system-view [data-system-panel="maintenance"] .maintenance-card-copy p { font-size:14px; margin:5px 0 0; line-height:1.65; }
+#system-view [data-system-panel="maintenance"] .maintenance-badge { display:inline-flex; white-space:normal; margin-left:auto; max-width:160px; line-height:1.5; font-size:12px; overflow-wrap:anywhere; }
 #system-view [data-system-panel="maintenance"] .maintenance-card-actions { gap:10px; margin:18px 0 0; padding:0; }
-#system-view [data-system-panel="maintenance"] .client-import-card .maintenance-card-actions { align-items:center; }
+#system-view [data-system-panel="maintenance"] .client-import-card .maintenance-card-actions { flex-direction:row; align-items:center; }
 #system-view [data-system-panel="maintenance"] .maintenance-head-actions { margin-top:18px; width:auto; }
-#system-view [data-system-panel="maintenance"] .maintenance-card-actions>span { line-height:1.65; color:var(--desk-muted); }
+#system-view [data-system-panel="maintenance"] .maintenance-card-actions>span { min-width:0; font-size:13px; line-height:1.65; color:var(--desk-muted); }
 #system-view [data-system-panel="maintenance"] .action-secondary { border:1px solid var(--desk-line); background:var(--desk-muted-surface); color:var(--desk-ink); }
 #system-view [data-system-panel="maintenance"] .action-secondary:hover { background:var(--desk-hover); border-color:var(--desk-accent); }
 #system-view [data-system-panel="maintenance"] .maintenance-backup-body {
-  display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:24px;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:24px;
   margin-top:20px; padding-top:20px; border-top:1px solid var(--desk-line);
 }
 #system-view [data-system-panel="maintenance"] :is(.maintenance-local-backups,.maintenance-migration) { min-width:0; }
-#system-view [data-system-panel="maintenance"] .maintenance-migration { padding-left:24px; border-left:1px solid var(--desk-line); }
-#system-view [data-system-panel="maintenance"] .maintenance-subsection-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-#system-view [data-system-panel="maintenance"] .maintenance-subsection-head h4 { margin:0; color:var(--desk-ink); font-size:13px; font-weight:600; }
-#system-view [data-system-panel="maintenance"] .maintenance-subsection-head p { margin:5px 0 0; font-size:11px; color:var(--desk-muted); }
+#system-view [data-system-panel="maintenance"] .maintenance-migration { padding-top:22px; border-top:1px solid var(--desk-line); }
+#system-view [data-system-panel="maintenance"] .maintenance-subsection-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+#system-view [data-system-panel="maintenance"] .maintenance-subsection-head h4 { margin:0; color:var(--desk-ink); font-size:16px; font-weight:600; }
+#system-view [data-system-panel="maintenance"] .maintenance-subsection-head p { margin:5px 0 0; font-size:13px; line-height:1.65; color:var(--desk-muted); }
 #system-view [data-system-panel="maintenance"] .maintenance-subsection-head button { flex:none; }
 #system-view [data-system-panel="maintenance"] .portable-export-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:18px 0 0; }
-#system-view [data-system-panel="maintenance"] .portable-export-range label { min-width:0; display:grid; gap:7px; color:var(--desk-muted); }
-#system-view [data-system-panel="maintenance"] .portable-export-range input { width:100%; min-width:0; box-sizing:border-box; min-height:36px; padding:7px 9px; background:var(--desk-muted-surface); color:var(--desk-ink); border-color:var(--desk-line); font:inherit; }
-#system-view [data-system-panel="maintenance"] .portable-export-range>span { grid-column:1/-1; font-size:11px; line-height:1.6; color:var(--desk-muted); }
-#system-view [data-system-panel="maintenance"] p.maintenance-migration-note { margin:12px 0 0; font-size:11px; line-height:1.7; color:var(--desk-muted); }
+#system-view [data-system-panel="maintenance"] .portable-export-range label { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); font-size:14px; gap:7px; color:var(--desk-ink); }
+#system-view [data-system-panel="maintenance"] .portable-export-range input { width:100%; min-width:0; box-sizing:border-box; min-height:42px; padding:8px 12px; background:var(--desk-muted-surface); color:var(--desk-ink); border-color:var(--desk-line); font:inherit; }
+#system-view [data-system-panel="maintenance"] .portable-export-range>span { grid-column:1/-1; font-size:13px; line-height:1.65; color:var(--desk-muted); }
+#system-view [data-system-panel="maintenance"] p.maintenance-migration-note { margin:12px 0 0; font-size:13px; line-height:1.7; color:var(--desk-muted); }
 #system-view [data-system-panel="maintenance"] .backup-list { margin-top:10px; }
-#system-view [data-system-panel="maintenance"] .backup-item { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px 12px; padding:14px 0; }
-#system-view [data-system-panel="maintenance"] .backup-record-copy b { flex-wrap:wrap; gap:6px; line-height:1.5; font-variant-numeric:tabular-nums; }
-#system-view [data-system-panel="maintenance"] .backup-record-size { grid-column:2; grid-row:1; align-self:start; padding-top:3px; }
+#system-view [data-system-panel="maintenance"] .backup-item { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px 22px; padding:16px 0; align-items:center; }
+#system-view [data-system-panel="maintenance"] .backup-record-copy b { font-size:15px; flex-wrap:wrap; gap:6px; line-height:1.5; font-variant-numeric:tabular-nums; }
+#system-view [data-system-panel="maintenance"] .backup-record-size { grid-column:2; grid-row:1; font-size:13px; font-variant-numeric:tabular-nums; }
 #system-view [data-system-panel="maintenance"] .backup-record-actions { grid-column:3; grid-row:1; flex-wrap:wrap; gap:6px; }
-#system-view [data-system-panel="maintenance"] .backup-record-actions :is(button,a) { min-height:28px; padding:4px 10px; }
+#system-view [data-system-panel="maintenance"] .backup-record-actions :is(button,a) { min-height:36px; font-size:13px; padding:6px 12px; }
 #system-view [data-system-panel="maintenance"] .backup-empty { padding:34px 8px; }
 #system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps { grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; margin:22px 0; }
 #system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps li { min-width:0; gap:10px; }
 #system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps li+li { border-left:1px solid var(--desk-line); padding-left:22px; }
-#system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps small { margin-top:5px; color:var(--desk-muted); }
-#system-view [data-system-panel="maintenance"] .maintenance-cleanup-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; border-top:1px solid var(--desk-line); padding-top:16px; }
-#system-view [data-system-panel="maintenance"] .maintenance-cleanup-note { flex:1; margin:0; padding:9px 12px; }
-#system-view [data-system-panel="maintenance"] .maintenance-cleanup-footer .maintenance-card-actions { flex:none; margin:0; }
+#system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps small { font-size:13px; margin-top:5px; line-height:1.65; color:var(--desk-muted); }
+#system-view [data-system-panel="maintenance"] .maintenance-cleanup-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; border-top:1px solid var(--desk-line); padding:16px 0 0; }
+html[data-theme] body #system-view .maintenance-cleanup-note {
+  display:flex; align-items:baseline; gap:9px; flex:1 0 min(100%,300px); margin:0; padding:0;
+  color:var(--desk-ink)!important; background:transparent!important; font-size:14px; line-height:1.65;
+}
+#system-view .maintenance-cleanup-note svg { flex:none; align-self:flex-start; margin-top:3px; color:var(--desk-accent); }
+#system-view [data-system-panel="maintenance"] .maintenance-cleanup-footer .maintenance-card-actions { max-width:100%; margin:0; }
 #cleanup-auto-dialog { max-height:calc(100dvh / var(--fz,1) - 32px); overflow-y:auto; }
 #cleanup-auto-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 #cleanup-auto-options > label:first-child { grid-column:1/-1; }
@@ -64,7 +68,7 @@
 /* Maintenance surfaces use paired palette tokens. Legacy green gradients map
  * to a light accent in redeemed dark themes, washing out the entire card. */
 html[data-theme] body #system-view [data-system-panel="maintenance"] .diagnostic-card {
-  background:var(--desk-surface)!important;
+  background:var(--settings-paper)!important;
   color:var(--desk-ink)!important;
   border-color:var(--desk-line)!important;
   box-shadow:none!important;
@@ -73,7 +77,7 @@ html[data-theme] body #system-view [data-system-panel="maintenance"] :is(.mainte
   color:var(--desk-ink)!important;
 }
 html[data-theme] body #system-view [data-system-panel="maintenance"] :is(.maintenance-card-copy p,.maintenance-subsection-head p,.maintenance-card-actions>span,.backup-record-copy small,.backup-record-size,.older-backups>summary,.portable-export-range,.maintenance-migration-note,.maintenance-cleanup-steps small,.backup-empty small) {
-  color:var(--desk-muted)!important;
+  color:var(--settings-muted)!important;
 }
 html[data-theme] body #system-view [data-system-panel="maintenance"] .connection-icon {
   background:var(--desk-selected)!important;
@@ -86,7 +90,7 @@ html[data-theme] body #system-view [data-system-panel="maintenance"] .connection
 }
 html[data-theme] body #system-view [data-system-panel="maintenance"] :is(.maintenance-badge:not(.caution):not([data-state]),.backup-record-copy em,.maintenance-cleanup-steps li>span) {
   background:var(--desk-muted-surface)!important;
-  color:var(--desk-muted)!important;
+  color:var(--settings-muted)!important;
   border-color:var(--desk-line)!important;
 }
 html[data-theme] body #system-view [data-system-panel="maintenance"] .backup-item {
@@ -102,9 +106,9 @@ html[data-theme] body #system-view [data-system-panel="maintenance"] :is(.action
   border:1px solid var(--desk-line)!important;
   box-shadow:none!important;
   transform:none!important;
-  transition:background-color .14s ease,border-color .14s ease;
+  transition:background-color var(--icon-settle),border-color var(--icon-settle);
 }
-html[data-theme] body #system-view [data-system-panel="maintenance"] :is(.action-secondary,.backup-record-actions button,.backup-record-actions a):hover:not(:disabled) {
+html[data-theme] body #system-view [data-system-panel="maintenance"] :is(.action-secondary,.backup-record-actions button,.backup-record-actions a):is(:hover,:focus-visible):not(:disabled) {
   background:var(--desk-hover)!important;
   color:var(--desk-ink)!important;
   border-color:var(--desk-accent)!important;
@@ -117,7 +121,7 @@ html[data-theme] body #system-view [data-system-panel="maintenance"] :is(button,
 #system-view [data-system-panel="maintenance"] .maintenance-card-copy { min-width:0; flex:1; }
 #system-view [data-system-panel="maintenance"] .backup-record-copy { min-width:0; }
 #system-view [data-system-panel="maintenance"] .backup-record-copy small {
-  display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  display:block; white-space:normal; overflow-wrap:anywhere; margin-top:4px; font-size:13px; line-height:1.6;
 }
 #system-view [data-system-panel="maintenance"] .maintenance-card-actions { flex-wrap:wrap; }
 
@@ -127,7 +131,7 @@ html[data-theme] body #system-view [data-system-panel="maintenance"] :is(button,
 
 /* Results live outside the maintenance grid so card heights stay aligned. */
 #system-view [data-system-panel="maintenance"] :is(.client-import-card,.maintenance-diagnostics) .maintenance-card-actions { margin-top:auto; padding-top:18px; }
-#system-view #diagnostic-card-status { font-size:10px; white-space:nowrap; }
+#system-view #diagnostic-card-status { font-size:12px; white-space:normal; }
 #system-view #diagnostic-card-status[data-state="fail"] { color:var(--ui-danger,#b45249); background:color-mix(in srgb,var(--ui-danger,#b45249) 10%,transparent); }
 #system-view #diagnostic-card-status:is([data-state="warning"],[data-state="interrupted"]) { color:var(--ui-warning,#a77938); background:color-mix(in srgb,var(--ui-warning,#a77938) 10%,transparent); }
 #diagnostics-drawer {
@@ -213,134 +217,31 @@ html[data-theme="dark"] #diagnostic-results .diagnostic-overall[data-state="fail
   #diagnostic-results .diagnostic-passed > summary::before { transition:none; }
 }
 
-@container (max-width:1000px) {
+#system-view [data-system-panel="maintenance"] .backup-create-actions { justify-content:flex-start; gap:14px; }
+#system-view [data-system-panel="maintenance"] .backup-create-actions label { font-size:14px; gap:8px; }
+#system-view #backup-incremental { width:16px; height:16px; accent-color:var(--desk-accent); }
+#system-view [data-system-panel="maintenance"] .backup-record-copy em { font-size:12px; padding:3px 8px; border-radius:6px; }
+#system-view [data-system-panel="maintenance"] :is(.backup-empty small,.older-backups>summary) { font-size:13px; line-height:1.65; }
+#system-view .maintenance-cleanup-info { margin:14px 0; }
+#system-view .maintenance-cleanup-info > summary {
+  width:fit-content; padding:5px 0; cursor:pointer;
+  color:var(--settings-muted); font-size:14px; line-height:1.65;
+}
+#system-view .maintenance-cleanup-info > summary:is(:hover,:focus-visible) { color:var(--desk-accent); }
+#system-view .maintenance-cleanup-steps b { font-size:14px; line-height:1.5; }
+#system-view .maintenance-cleanup-steps li>span { flex:none; font-size:13px; }
+
+@container settings-content (max-width:880px) {
+  #system-view [data-system-panel="maintenance"] .maintenance-grid { grid-template-columns:minmax(0,1fr); }
+}
+@container settings-content (max-width:720px) {
   #system-view [data-system-panel="maintenance"] .backup-item { grid-template-columns:minmax(0,1fr) auto; }
   #system-view [data-system-panel="maintenance"] .backup-record-actions { grid-column:1/-1; grid-row:auto; }
-}
-@container (max-width:900px) {
-  #system-view [data-system-panel="maintenance"] .maintenance-backup-body { grid-template-columns:minmax(0,1fr); gap:20px; }
-  #system-view [data-system-panel="maintenance"] .maintenance-migration { padding:20px 0 0; border-left:0; border-top:1px solid var(--desk-line); }
-  #system-view [data-system-panel="maintenance"] .client-import-card .maintenance-badge { display:none; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-footer { flex-wrap:wrap; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-note { flex-basis:100%; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-footer .maintenance-card-actions { margin-left:auto; }
-}
-@container (max-width:620px) {
-  #system-view [data-system-panel="maintenance"] .maintenance-grid { grid-template-columns:minmax(0,1fr); }
-  #system-view [data-system-panel="maintenance"] .diagnostic-card { padding:18px; }
-  #system-view [data-system-panel="maintenance"] .client-import-card .maintenance-card-actions { flex-direction:row; align-items:center; }
   #system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps { grid-template-columns:minmax(0,1fr); gap:18px; }
   #system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps li+li { padding-left:0; border:0; }
 }
-@container (max-width:380px) {
-  #system-view [data-system-panel="maintenance"] .maintenance-card-head { flex-wrap:wrap; }
-  #system-view [data-system-panel="maintenance"] .maintenance-badge { margin:0 0 0 47px; }
+@container settings-content (max-width:490px) {
+  #system-view [data-system-panel="maintenance"] .maintenance-card-head { grid-template-columns:auto minmax(0,1fr); }
+  #system-view [data-system-panel="maintenance"] .maintenance-badge { grid-column:2; margin:0; justify-self:start; max-width:100%; }
   #system-view [data-system-panel="maintenance"] .portable-export-range { grid-template-columns:minmax(0,1fr); }
-  #system-view [data-system-panel="maintenance"] .maintenance-subsection-head { flex-wrap:wrap; }
-}
-
-/* Let the dates and transfer controls use the full height next to local backups.
-   Extra backup records grow the page normally, without a nested scrolling list. */
-html[data-theme] body #system-view > .system-panel[data-system-panel="maintenance"] {
-  padding-bottom: 6px;
-  --maintenance-space: clamp(8px, 5dvh / var(--fz, 1) - 27px, 18px);
-}
-#system-view .maintenance-cleanup-info > summary {
-  width: fit-content;
-  padding: 5px 0;
-  cursor: pointer;
-  color: var(--desk-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-#system-view .maintenance-cleanup-info > summary:is(:hover,:focus-visible) { color: var(--desk-accent); }
-@container settings-content (min-width: 660px) {
-  html[data-theme] body #system-view [data-system-panel="maintenance"] .diagnostic-card {
-    padding: var(--maintenance-space) 16px;
-  }
-  #system-view [data-system-panel="maintenance"] .maintenance-grid { gap: min(12px, var(--maintenance-space)); }
-  #system-view [data-system-panel="maintenance"] .settings-page-intro h3 { margin-bottom: 0; }
-  #system-view [data-system-panel="maintenance"] .maintenance-diagnostics .maintenance-card-head { gap: 8px; }
-  #system-view [data-system-panel="maintenance"] :is(.client-import-card, .maintenance-diagnostics) .maintenance-card-actions {
-    padding-top: var(--maintenance-space);
-    gap: 8px;
-  }
-  #system-view [data-system-panel="maintenance"] .backup-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-    gap: 8px 12px;
-  }
-  #system-view [data-system-panel="maintenance"] .maintenance-backup-body { display: contents; }
-  #system-view [data-system-panel="maintenance"] .maintenance-local-backups {
-    grid-column: 1;
-    border-top: 1px solid var(--desk-line);
-    padding-top: 8px;
-  }
-  #system-view [data-system-panel="maintenance"] .backup-create-actions { flex: none; max-width: 50%; }
-  #system-view [data-system-panel="maintenance"] .backup-empty {
-    padding: 6px 0;
-    flex-direction: row;
-    align-items: baseline;
-    flex-wrap: wrap;
-    text-align: start;
-  }
-  #system-view [data-system-panel="maintenance"] .backup-card .maintenance-card-head {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 4px 8px;
-  }
-  #system-view [data-system-panel="maintenance"] .backup-card .connection-icon { grid-row: 1 / span 2; }
-  #system-view [data-system-panel="maintenance"] .backup-card .maintenance-card-copy { display: contents; }
-  #system-view [data-system-panel="maintenance"] .backup-card .maintenance-card-copy p { grid-area: 2 / 2 / auto / -1; margin: 0; }
-  #system-view [data-system-panel="maintenance"] .maintenance-migration {
-    grid-area: 1 / 2 / span 2;
-    border: 0;
-    border-left: 1px solid var(--desk-line);
-    padding: 0 0 0 12px;
-  }
-  #system-view [data-system-panel="maintenance"] .maintenance-migration .maintenance-subsection-head > div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 12px;
-  }
-  #system-view [data-system-panel="maintenance"] .maintenance-migration .maintenance-subsection-head p { margin: 0; }
-  #system-view [data-system-panel="maintenance"] .portable-export-range { margin-top: 10px; gap: 8px; }
-  #system-view [data-system-panel="maintenance"] .maintenance-migration .maintenance-card-actions,
-  #system-view [data-system-panel="maintenance"] .maintenance-migration p.maintenance-migration-note { margin-top: 8px; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps { margin-block: var(--maintenance-space); gap: 12px; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-steps li+li { padding-left: 12px; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-footer { padding-top: 10px; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-note { flex-basis: 260px; }
-}
-@container settings-content (min-width: 830px) {
-  #system-view [data-system-panel="maintenance"] .maintenance-diagnostics .maintenance-card-actions {
-    flex-wrap: nowrap;
-    align-items: stretch;
-  }
-  #system-view [data-system-panel="maintenance"] .maintenance-diagnostics .maintenance-card-actions button {
-    min-width: 0;
-    white-space: normal;
-    padding: 6px 10px;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-  #system-view [data-system-panel="maintenance"] .portable-export-range label { grid-template-columns: auto minmax(0, 1fr); }
-}
-@container settings-content (min-width: 800px) {
-  html[data-theme] body #system-view [data-system-panel="maintenance"] .server-cleanup-card:has(.maintenance-cleanup-info:not([open])) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
-    column-gap: 10px;
-    padding-inline-end: 64px;
-    align-items: center;
-  }
-  #system-view [data-system-panel="maintenance"] .server-cleanup-card:has(.maintenance-cleanup-info:not([open])) .maintenance-cleanup-footer { display: contents; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-info { grid-column: 1; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-note { grid-area: 1 / 2 / span 2; }
-  #system-view [data-system-panel="maintenance"] .maintenance-cleanup-footer .maintenance-card-actions {
-    grid-area: 1 / 3 / span 2;
-    max-width: 300px;
-  }
-  #system-view :is(#cleanup-auto-summary, #server-cleanup-history) { grid-column: 1 / -1; }
 }

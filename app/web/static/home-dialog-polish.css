@@ -131,10 +131,10 @@ html[data-theme] body .compose-card>footer { flex-shrink:0; }
   html[data-theme] body .attachment-type-filters { flex-wrap:wrap; overflow:visible; }
   html[data-theme] body .attachment-type-filters button { flex:none; }
 }
-/* A compact, two-row toolbar keeps every original action reachable on a narrow
-   window. Settings uses its own compact header and return action. */
+/* The two-row toolbar stays at the same height while settings slides over
+   the mailbox in a narrow window. Both views keep all toolbar actions. */
 @media(max-width:760px) {
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar {
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar {
     --narrow-count:5;
     --narrow-action-gap:max(clamp(2px,calc((100vw - 320px) / 35),4px),calc((100vw - 24px - var(--narrow-count) * 78px) / (var(--narrow-count) - 1)));
     --narrow-action-width:calc(min(78px,(100vw - 24px + var(--narrow-action-gap)) / var(--narrow-count) - var(--narrow-action-gap)) / var(--fz,1));
@@ -145,33 +145,33 @@ html[data-theme] body .compose-card>footer { flex-shrink:0; }
     padding:calc(8px / var(--fz,1)) calc(12px / var(--fz,1)); align-content:center;
     gap:calc(4px / var(--fz,1)) calc(var(--narrow-action-gap) / var(--fz,1));
   }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar:has(.has-task-alert) { --narrow-count:6; }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .brand { display:none!important; }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-search {
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar:has(.has-task-alert) { --narrow-count:6; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar .brand { display:none!important; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar .global-search {
     grid-column:1/-1; grid-row:1; width:100%; min-width:0; max-width:none; margin:0; height:calc(32px / var(--fz,1));
   }
-  html.macos-native-window:not(.macos-native-fullscreen)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-search { margin-left:calc(104px / var(--fz,1)); width:calc(100% - 104px / var(--fz,1)); }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar #btn-mobile-nav {
+  html.macos-native-window:not(.macos-native-fullscreen)[data-theme] body #app .topbar .global-search { margin-left:calc(104px / var(--fz,1)); width:calc(100% - 104px / var(--fz,1)); }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar #btn-mobile-nav {
     grid-column:1; grid-row:2; margin:0;
     color:var(--desk-ink)!important; background:var(--desk-muted-surface)!important; border-color:var(--desk-line)!important;
   }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar #btn-mobile-nav:is(:hover,[aria-expanded="true"]) { background:var(--desk-selected)!important; }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-actions {
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar #btn-mobile-nav:is(:hover,[aria-expanded="true"]) { background:var(--desk-selected)!important; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar .global-actions {
     grid-column:2; grid-row:2; width:100%; min-width:0; justify-content:space-between; margin:0;
   }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(.global-actions,.nav-cluster) { gap:calc(var(--narrow-action-gap) / var(--fz,1)); }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .nav-cluster { margin:0; padding:0; flex:none; }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(#btn-mobile-nav,#btn-compose,#btn-mobile-more,.nav-cluster .nav-action) {
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar :is(.global-actions,.nav-cluster) { gap:calc(var(--narrow-action-gap) / var(--fz,1)); }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar .nav-cluster { margin:0; padding:0; flex:none; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar :is(#btn-mobile-nav,#btn-compose,#btn-mobile-more,.nav-cluster .nav-action) {
     flex:none; box-sizing:border-box; place-content:center; padding:0!important; gap:0;
     transition-property:border-color,box-shadow!important;
     width:var(--narrow-action-width)!important; min-width:var(--narrow-action-width)!important;
     height:var(--narrow-action-height)!important; min-height:var(--narrow-action-height)!important;
     border-radius:calc(9px / var(--fz,1));
   }
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar :is(#btn-mobile-nav>svg,.nav-action>.nav-icon) {
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar :is(#btn-mobile-nav>svg,.nav-action>.nav-icon) {
     width:calc(18px / var(--fz,1)); height:calc(18px / var(--fz,1)); flex:none;
   }
-  html[data-theme][data-theme][data-theme] body:not(:has(#system-view:not(.hidden))) #app .nav-security-menu .top-menu-popover {
+  html[data-theme][data-theme][data-theme] body #app .nav-security-menu .top-menu-popover {
     position:fixed; top:calc(100px / var(--fz,1)); right:calc(12px / var(--fz,1));
     max-height:calc((100dvh - 116px) / var(--fz,1)); overflow:auto;
   }
@@ -179,12 +179,12 @@ html[data-theme] body .compose-card>footer { flex-shrink:0; }
 @media(prefers-reduced-motion:reduce) { .email-item,.compose-card,.attachment-center-card { transition:none!important; } }
 
 @media(max-width:760px) {
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar .global-search #global-search { height:calc(32px / var(--fz,1))!important; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar .global-search #global-search { height:calc(32px / var(--fz,1))!important; }
   .compose-card .compose-format-tools::-webkit-scrollbar { height:5px; }
   .compose-card .compose-format-tools::-webkit-scrollbar-thumb { background:var(--desk-line); border-radius:8px; }
 }
 @media(max-width:760px) {
-  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body:not(:has(#system-view:not(.hidden))) .topbar { z-index:950; }
+  html:is(.desktop-native-window,.integrated-workspace)[data-theme] body #app .topbar { z-index:950; }
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body .reading-pane.show { inset:calc(96px / var(--fz,1)) 0 0!important; }
   html:is(.desktop-native-window,.integrated-workspace)[data-theme] body .layout>.sidebar { top:calc(104px / var(--fz,1)); }
 }

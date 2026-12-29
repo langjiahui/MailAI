@@ -3,8 +3,9 @@
   const running = new WeakMap(), pending = new WeakMap(), bound = new WeakSet();
   // WebKit can retain the old MediaQueryList value until the next frame.
   // Read the preference at the interaction, including the first click after a change.
-  const reduce = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ||
-    document.documentElement.matches('[data-ui-motion-paused],[data-perf-tier="low"],.windows-performance');
+  const motionOff = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.matches('[data-ui-motion-paused],[data-perf-tier="low"]');
+  const reduce = () => motionOff() || document.documentElement.classList.contains('windows-performance');
   const easing = 'cubic-bezier(.22,.75,.25,1)';
   const effects = new WeakMap(), lastChange = new WeakMap();
   // Replace only our own effect. Never cancel a panel transition or wait for
@@ -85,6 +86,100 @@
   function reveal(node) {
     return play(node, 'reveal', [{opacity:.55},{opacity:1}], 180);
   }
+  // Fit the page into the selected menu row. Only the outer edges are
+  // cropped while the aspect ratios meet. Labels and icons scale uniformly.
+  function securityFrames(view, source) {
+    const box = view.getBoundingClientRect();
+    const w = Math.min(1, source.width / box.width);
+    const h = Math.min(1, source.height / box.height);
+    const scale = Math.max(w, h);
+    const x = (source.left + source.width / 2 - box.left) / box.width;
+    const y = (source.top + source.height / 2 - box.top) / box.height;
+    // The toolbar itself sits just above the workspace when returning.
+    const tx = Math.min(1 - w/2, Math.max(w/2, x)) - scale/2;
+    const ty = Math.min(1 - h/2, Math.max(h/2, y)) - scale/2;
+    const crop = (size) => (1 - size / scale) * 50 + '%';
+    const start = {
+      transform:'translate3d('+tx*100+'%,'+ty*100+'%,0) scale('+scale+')',
+      clipPath:'inset('+crop(h)+' '+crop(w)+' round '+10/scale+'px)',
+      opacity:.74,
+    };
+    return [
+      start,
+      {offset:.36, clipPath:'inset(-4% -4% round 20px)', opacity:1},
+      {transform:'translate3d(0%,0%,0) scale(1)', clipPath:'inset(-5% -5% round 20px)', opacity:1},
+    ];
+  }
+
+  // Keep the outgoing workspace in the same grid cell until the new one
+  // covers it. A switch between security pages must never flash the inbox.
+  let transition;
+  function workspaceMotion(view, below, open, kind, source) {
+    const host = view.parentElement;
+    const key = kind + 'Motion';
+    if (motionOff() || !view.animate || (source && (!source.width || !source.height))) {
+      transition?.finish();
+      return;
+    }
+    if (transition?.view === view) {
+      transition.place(below, open);
+      transition.animation.reverse();
+      return;
+    }
+    transition?.finish();
+    let back;
+    function place(node, opening) {
+      if (back && back !== node) {
+        delete back.dataset.workspaceLayer;
+        back.inert = false;
+      }
+      back = node;
+      host.dataset[key] = opening ? 'opening' : 'closing';
+      view.dataset.workspaceLayer = 'front';
+      back.dataset.workspaceLayer = 'back';
+      view.inert = !opening;
+      back.inert = opening;
+    }
+    place(below, open);
+    const frames = source ? securityFrames(view, source) :
+      [{transform:'translate3d(0,100%,0)'},{transform:'translate3d(0,0,0)'}];
+    const token = source ? '--motion-security-' : '--motion-drawer-';
+    const duration = parseFloat(getComputedStyle(host).getPropertyValue(token + (open ? 'open' : 'close')));
+    const animation = view.animate(frames, {
+      id:source ? 'mailai-security-expand' : 'mailai-settings-drawer',
+      duration, fill:'both', direction:open ? 'normal' : 'reverse',
+      // Reversed playback mirrors the easing as well as the keyframes.
+      easing:!open ? 'cubic-bezier(.32,.73,.62,1)' :
+        source ? 'cubic-bezier(.30,.48,.19,1)' : 'cubic-bezier(.22,.76,.24,1)',
+    });
+    const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    const pause = () => { if (motionOff()) finish(); };
+    const observer = new MutationObserver(pause);
+    function finish() {
+      if (transition?.animation !== animation) return;
+      transition = null;
+      observer.disconnect();
+      preference.removeEventListener('change', pause);
+      document.removeEventListener('visibilitychange', pause);
+      delete host.dataset[key];
+      delete view.dataset.workspaceLayer;
+      delete back.dataset.workspaceLayer;
+      back.inert = view.inert = false;
+      animation.cancel();
+    }
+    transition = {view, animation, finish, place};
+    animation.onfinish = animation.oncancel = finish;
+    observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-ui-motion-paused','data-perf-tier','class']});
+    preference.addEventListener('change', pause);
+    document.addEventListener('visibilitychange', pause);
+  }
+  function settingsDrawer(view, below, open, immediate) {
+    if (!immediate) return workspaceMotion(view, below, open, 'settings');
+    if (transition?.view === view) transition.finish();
+  }
+  function securityView(view, below, open, source) {
+    workspaceMotion(view, below, open, 'security', source);
+  }
   function leave(node) {
     if (!node?.isConnected || reduce() || !node.animate || document.hidden) return Promise.resolve();
     const height = node.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.body).zoom) || 1);
@@ -114,7 +209,7 @@
   }
   window.mailaiMotion = {
     reduce, play, change, origin, check, chipChange, removing, savedFile,
-    reveal,
+    reveal, settingsDrawer, securityView,
     leave,
     completeTodo,
     settleComposeDraft,

@@ -1,65 +1,5 @@
-/* Secondary workspaces share the same quiet navigation and control hierarchy. */
-html[data-theme] body #system-view:not(.hidden) {
- display:grid; grid-template-columns:160px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
- gap:20px 28px; padding:20px 8px 16px 28px; overflow:hidden;
-}
-html[data-theme] body #system-view>.system-header {
- grid-column:1/-1; grid-row:1; margin:0; padding:0 20px 0 0; align-items:center;
- display:grid; grid-template-columns:minmax(0,1fr) auto; gap:28px;
-}
-html[data-theme] body #system-view>.system-header>div { grid-column:1; grid-row:1; min-width:0; }
-html[data-theme] body #system-view>.system-header h2 { font-size:24px; line-height:1.3; margin:0 0 6px; }
-html[data-theme] body #system-view>.system-header p { margin:0; font-size:12px; color:var(--desk-muted); }
-html[data-theme] body #system-view>.system-tabs {
- position:static; grid-column:1; grid-row:2; display:flex; flex-direction:column; align-self:start; gap:4px;
- margin:0; padding:0; border:0!important; background:transparent!important; box-shadow:none!important; backdrop-filter:none;
-}
-html[data-theme] body #system-view>.system-tabs button {
- min-height:40px; padding:10px 14px; font-size:13px; text-align:left; border-radius:9px;
- background:transparent!important; color:var(--desk-muted)!important; box-shadow:none!important;
-}
-html[data-theme] body #system-view>.system-tabs button:hover { background:var(--desk-hover)!important; }
-html[data-theme] body #system-view>.system-tabs button.active { color:var(--desk-accent)!important; background:var(--desk-selected)!important; font-weight:650; }
-html[data-theme] body #system-view>.system-panel { grid-column:2; grid-row:2; margin:0; padding:0 20px 24px 0; min-height:0; }
-html[data-theme] body #system-view .settings-page-intro { margin:0 0 18px; padding:0; }
-#system-view .settings-page-intro h3 { font-size:18px; margin:0 0 6px; }
-#system-view .settings-page-intro p { font-size:12px; line-height:1.6; color:var(--desk-muted); }
-#system-view .preference-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:20px; align-items:start; }
-#system-view .preference-col { width:100%; }
-html[data-theme] body #system-view .preference-card { padding:20px; border-radius:14px; box-shadow:none!important; }
-#system-view .preference-card-head { margin-bottom:16px; padding-bottom:14px; }
-#system-view .preference-card-head h3 { font-size:16px; }
-html[data-theme] body #system-view .preference-card :is(p,small) { font-size:12px; line-height:1.65; }
-#system-view .preference-card legend { font-size:13px; font-weight:600; }
-html[data-theme] body #system-view :is(.theme-options,.density-options,.font-size-options) label { padding:10px 12px; min-height:0; border-radius:10px; box-shadow:none!important; }
-#system-view :is(.theme-options,.density-options,.font-size-options) small { display:none; }
-#system-view :is(.theme-options,.density-options,.font-size-options) b { font-size:12px; }
-#system-view .notification-choice { padding:10px 12px; border-radius:10px; }
-#system-view .notification-choice b { font-size:13px; }
-#system-view .account-workspace { gap:20px; }
-/* Wide windows use the display card's interior as a two-column form rather
-   than stretching four short setting groups into one very tall column. */
-@container (min-width:1700px) {
- #system-view .device-preferences { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px 24px; align-items:start; }
- #system-view .device-preferences>.preference-card-head { grid-column:1/-1; margin:0; }
- #system-view .device-preferences>fieldset { padding:0; }
- #system-view .device-preferences .theme-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
- #system-view .device-preferences .font-size-options { grid-template-columns:repeat(4,minmax(0,1fr)); }
- #system-view .device-preferences .language-options { max-width:none; }
- #system-view .device-preferences>.preference-row { grid-column:1/-1; padding:0; }
- #system-view .device-preferences>.preference-note { grid-column:1/-1; margin:-18px 0 0; }
-}
-html[data-theme] body #system-view :is(button,select,input):focus-visible { outline:2px solid var(--desk-accent); outline-offset:3px; }
 /* The learning prompt resumes when returning to mail, without changing progress. */
 body:has(#system-view:not(.hidden)) .start-card { display:none!important; }
-@media(max-width:1100px) {
- html[data-theme] body #system-view:not(.hidden) { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); gap:16px; padding:16px 8px 16px 20px; }
- html[data-theme] body #system-view>.system-header { grid-template-columns:auto minmax(0,1fr); gap:20px; }
- #system-view .preference-grid { grid-template-columns:minmax(0,1fr); }
- html[data-theme] body #system-view>.system-tabs { grid-row:2; grid-column:1; flex-direction:row; overflow-x:auto; flex-wrap:nowrap; }
- html[data-theme] body #system-view>.system-tabs button { flex:0 0 auto; padding:8px 12px; }
- html[data-theme] body #system-view>.system-panel { grid-row:3; grid-column:1; }
-}
 /* Contacts: search first, group actions only when a group can be managed. */
 html[data-theme] body #contact-center .contact-center-card {
  width:min(940px,calc(96vw / var(--fz,1)));
@@ -475,7 +415,15 @@ html[data-theme="dark"] body #rules-view {
 }
 #rules-view button:not(:disabled):not([aria-disabled="true"]) { cursor:pointer; }
 #rules-view .switch:has(input:not(:disabled)) { cursor:pointer; }
-#rules-view .switch i { transition:background-color 150ms ease,box-shadow 150ms ease; }
+/* The thumb must stay distinct from both the track and a monochrome card. */
+html[data-theme] body #rules-view .switch i {
+ background:var(--desk-muted-surface)!important;
+ outline:1px solid var(--desk-muted); outline-offset:-1px;
+ transition:background-color var(--icon-enter) ease,box-shadow var(--icon-enter) ease;
+}
+html[data-theme] body #rules-view .switch i::after { background:var(--desk-muted)!important; }
+html[data-theme] body #rules-view .switch input:checked+i { background:var(--desk-accent)!important; outline-color:transparent; }
+html[data-theme] body #rules-view .switch input:checked+i::after { background:var(--reward-on-accent,var(--desk-surface))!important; }
 @media (hover:hover) {
  html[data-theme] body #rules-view :is(.btn-ghost,.btn-save-rule,.rule-help,.advanced-rules-toggle,.rule-tab):not(:disabled):not([aria-disabled="true"]):hover {
   background:var(--rules-hover)!important; border-color:var(--rules-hover-line)!important;
@@ -493,10 +441,10 @@ html[data-theme="dark"] body #rules-view {
  html[data-theme] body #rules-view :is(input:not([type="checkbox"]),select):not(:disabled):hover { border-color:var(--rules-hover-line)!important; }
 }
 html[data-theme] body #rules-view button:not(:disabled):not([aria-disabled="true"]):active { box-shadow:none!important; }
-#rules-view .switch input:focus-visible+i { outline:2px solid var(--desk-accent); outline-offset:4px; }
+#rules-view .switch:has(input:focus-visible) { outline:2px solid var(--desk-accent); outline-offset:4px; border-radius:999px; }
 html[data-theme] body #rules-view button:is(:disabled,[aria-disabled="true"]) { cursor:not-allowed; transform:none; box-shadow:none!important; }
 @media (prefers-reduced-motion:reduce) {
- #rules-view button,#rules-view .switch i { transition:none!important; }
+ #rules-view button,#rules-view .switch i,#rules-view .switch i::after { transition:none!important; }
  html[data-theme] body #rules-view button:hover,html[data-theme] body #rules-view button:active { transform:none!important; }
 }
 
@@ -646,7 +594,7 @@ html[data-theme] body .file-preview .file-reader-tools select:not(.hidden):not([
  #rules-view .allowlist-panel { grid-template-columns:minmax(0,2fr) minmax(560px,3fr); }
 }
 /* Share the last row with advanced settings until the details are expanded. */
-#rules-view:not(.hidden) { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; }
+#rules-view:is(:not(.hidden),[data-workspace-layer]) { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; }
 #rules-view>:is(.rules-header,.allowlist-panel,.rule-scenario-panel,.threshold-panel,.advanced-rules-panel) {
  grid-column:1/-1; margin-inline:0;
 }

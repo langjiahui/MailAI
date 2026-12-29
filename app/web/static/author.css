@@ -24,7 +24,7 @@ html[data-theme] body #system-view .author-hero {
 }
 .author-logo canvas { position:absolute; inset:0; display:block; width:100%; height:100%; opacity:0; }
 .author-logo[data-logo-state="ready"] canvas { opacity:1; }
-.author-logo[data-logo-state="ready"] .author-avatar { visibility:hidden; }
+.author-logo:is([data-logo-state="loading"],[data-logo-state="ready"]) .author-avatar { visibility:hidden; }
 .author-copy { min-width:0; max-width:58ch; }
 .author-eyebrow,.author-card-label { color:var(--author-muted); font-size:11px; font-weight:700; letter-spacing:.055em; }
 .author-copy h3 { margin:6px 0 4px; color:var(--desk-ink); font-size:26px; line-height:1.2; font-weight:650; letter-spacing:-.025em; overflow-wrap:anywhere; }
@@ -60,10 +60,6 @@ html[data-theme] body #system-view .author-copy .author-eyebrow { color:var(--de
 .app-update-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; min-width:0; }
 .app-update-actions #btn-check-update { grid-column:1 / -1; }
 #system-view .app-update-actions .action-btn { width:100%; min-height:41px; justify-content:center; border:0!important; border-radius:10px; box-shadow:none!important; text-decoration:none; }
-#system-view .app-update-actions .action-primary { color:#fff!important; background:#347b5d!important; }
-#system-view .app-update-actions .action-primary:hover { background:#286a4e!important; }
-#system-view .app-update-actions .action-secondary { color:#375b48!important; background:rgba(255,255,255,.7)!important; }
-#system-view .app-update-actions .action-secondary:hover { background:#fff!important; }
 
 html[data-theme="dark"] #system-view > .author-page {
   --author-ink:#e3e8e5; --author-muted:#aebeb3; --author-bg:#252e28;
@@ -75,8 +71,6 @@ html[data-theme="dark"] .author-trust-card .author-card-label { color:#bfdfca; }
 html[data-theme="dark"] .author-boundary { background:#34372c; }
 html[data-theme="dark"] .author-note-icon { color:#dbd5aa; background:#4a4934; }
 html[data-theme="dark"] #system-view .app-release-summary { background:rgba(255,255,255,.055)!important; }
-html[data-theme="dark"] #system-view .app-update-actions .action-secondary { color:#d2e7d9!important; background:#35483a!important; }
-html[data-theme="dark"] #system-view .app-update-actions .action-secondary:hover { background:#426049!important; }
 
 @media(max-width:1000px) { #system-view .app-update-card { grid-template-columns:1fr; gap:22px; } .app-update-actions { width:100%; max-width:430px; } }
 @media(max-width:800px) { .author-trust-grid { grid-template-columns:1fr; } .author-trust-card { min-height:0; } }

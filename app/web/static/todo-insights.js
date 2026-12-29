@@ -548,7 +548,12 @@
   document.addEventListener('pointercancel',endPress,true);
   window.addEventListener('blur',endPress);
   document.getElementById('email-list').addEventListener('scroll',readingResults,{passive:true});
-  new ResizeObserver(()=>{if(shown?.kind==='daily')syncBubble();}).observe(reader);
+  // The companion also observes the bubble. Resize it after the reader's
+  // layout pass so a narrow window can fold the notice into the toolbar.
+  new ResizeObserver(()=>{
+    const notice=shown;
+    if(notice?.kind==='daily') requestAnimationFrame(()=>{if(shown===notice)syncBubble();});
+  }).observe(reader);
   document.addEventListener('focusin',syncBubble);
   document.addEventListener('focusout',()=>{if(shown)queueMicrotask(syncBubble);});
   // Remember the entry point only when the user actually enters the notification.

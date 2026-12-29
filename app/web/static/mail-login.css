@@ -87,7 +87,7 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 .mail-login-password-toggle:focus-visible,.mail-login-credential-guide :is(button,a):focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
 .account-detail:has(#mail-add-panel[data-login-provider]:not(.hidden)) .account-detail-top { display:none; }
 /* Keep the connection card and its form in proportion on wide settings pages. */
-html[data-theme] body #system-view>.system-panel[data-system-panel="account"]:has(#mail-add-panel[data-login-provider]:not(.hidden)) { width:100%; max-width:1340px!important; justify-self:center; }
+#system-view .account-workspace:has(#mail-add-panel[data-login-provider]:not(.hidden)) { max-width:1340px; margin-inline:auto; }
 .account-detail:has(#mail-add-panel[data-login-provider]:not(.hidden)) { min-height:0; padding:clamp(22px,2vw,32px); border-radius:16px; }
 .account-detail #mail-add-panel[data-login-provider] { width:min(820px,100%); margin-inline:auto; padding:0; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 18px; align-content:start; }
 .account-detail #mail-add-panel[data-login-provider]>:not(label) { grid-column:1 / -1; }

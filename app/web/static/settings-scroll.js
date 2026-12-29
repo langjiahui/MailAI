@@ -35,7 +35,21 @@
       panels.forEach(measure);
     }, 0);
   };
-  const resize = new ResizeObserver(scheduleMeasure);
+  // A zoom or a window resize can switch the navigation between axes.
+  const tabs = view.querySelector('.system-tabs');
+  const resize = new ResizeObserver(entries => {
+    scheduleMeasure();
+    if (tabs?.clientHeight && entries.some(entry => entry.target === tabs)) {
+      const selected = tabs.querySelector('[aria-current="page"]');
+      selected?.scrollIntoView({block:'nearest', inline:'nearest'});
+    }
+    const focus = document.activeElement;
+    const panel = panelFor(focus);
+    if (panel?.clientHeight && entries.some(entry => entry.target === panel)) {
+      focus.scrollIntoView({block:'nearest', inline:'nearest'});
+    }
+  });
+  if (tabs) resize.observe(tabs);
   panels.forEach(panel => resize.observe(panel));
   resize.observe(probe);
   const atEdge = (panel, event) => {

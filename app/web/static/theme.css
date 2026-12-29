@@ -9,20 +9,6 @@
 .theme-options input { position:absolute; top:12px; right:10px; width:14px; height:14px; margin:0; accent-color:#36845f; }
 .theme-options b { margin:9px 0 4px; color:#385846; font-size:12px; font-weight:600; }
 .theme-options small { color:#819287; font-size:9.5px; line-height:1.45; }
-.theme-preview { display:grid; grid-template-columns:21% 1fr; grid-template-rows:8px 1fr; width:58px; height:37px; overflow:hidden; border:1px solid #d8e2dc; border-radius:7px; background:#edf5f1; }
-.theme-preview i { display:block; }
-.theme-preview i:first-child { grid-column:1/-1; background:#fbfdfc; }
-.theme-preview i:nth-child(2) { grid-row:2; background:#dbe9e2; }
-.theme-preview i:nth-child(3) { grid-row:2; margin:5px; border-radius:3px; background:#fff; }
-.theme-preview.dark { border-color:#303a34; background:#0d1210; }
-.theme-preview.dark i:first-child { background:#141b17; }
-.theme-preview.dark i:nth-child(2) { background:#19231d; }
-.theme-preview.dark i:nth-child(3) { background:#181f1b; }
-.theme-preview.system { background:linear-gradient(90deg,#edf5f1 50%,#0d1210 50%); }
-.theme-preview.system i:first-child { background:linear-gradient(90deg,#fbfdfc 50%,#141b17 50%); }
-.theme-preview.system i:nth-child(2) { background:linear-gradient(90deg,#dbe9e2 50%,#19231d 50%); }
-.theme-preview.system i:nth-child(3) { background:linear-gradient(90deg,#fff 50%,#181f1b 50%); }
-
 html[data-theme="dark"] {
   color-scheme:dark;
   --bg:#111916;
@@ -1580,9 +1566,6 @@ html[data-theme="dark"] #correspondence-drawer .correspondence-item.selected { b
 html[data-theme="dark"] #correspondence-drawer .correspondence-item.in-trash { opacity:1; background:#1b2e24!important; }
 html[data-theme="dark"] #correspondence-drawer .correspondence-copy>small { color:#b8cfc1!important; }
 html[data-theme="dark"] #correspondence-drawer .correspondence-copy>p { color:#adc3b6!important; }
-html[data-theme="dark"] #correspondence-drawer .correspondence-check span { border-color:#86ab96!important; background:#13271d!important; }
-html[data-theme="dark"] #correspondence-drawer .correspondence-check input:checked+span { border-color:#9de1b9!important; background:#9de1b9!important; box-shadow:inset 0 0 0 3px #24432f!important; }
-html[data-theme="dark"] #correspondence-drawer .correspondence-check input:focus-visible+span { outline:2px solid #a9ecc5!important; outline-offset:3px; }
 html[data-theme="dark"] #correspondence-drawer :is(.correspondence-open,.correspondence-toolbar button,.correspondence-empty button):focus-visible { outline:2px solid #a9ecc5; outline-offset:3px; border-radius:7px; }
 html[data-theme="dark"] #correspondence-drawer :is(.correspondence-direction.sent,.correspondence-risk.security-muted) { color:#bfd0c6!important; background:#35493e!important; }
 html[data-theme="dark"] #correspondence-drawer .correspondence-risk.security-warn { color:#f1cc8a!important; background:#51422a!important; }
@@ -1802,17 +1785,6 @@ html[data-theme="dark"] .app-release-summary small { color:#94ad9f!important; }
 html[data-theme="dark"] .update-download-progress { border-color:rgba(126,218,168,.2)!important; background:rgba(20,52,37,.72)!important; }
 html[data-theme="dark"] .update-download-progress > small { color:#a9c0b3!important; }
 html[data-theme="dark"] .update-progress-track { background:rgba(210,239,222,.12)!important; }
-html[data-theme="dark"] .app-update-actions .action-secondary {
-  color:#dcece3!important;
-  border-color:rgba(184,224,202,.2)!important;
-  background:rgba(49,78,63,.72)!important;
-  box-shadow:inset 0 1px rgba(255,255,255,.05)!important;
-}
-html[data-theme="dark"] .app-update-actions .action-secondary:hover {
-  color:#f5fff9!important;
-  border-color:rgba(126,218,168,.4)!important;
-  background:rgba(67,112,88,.78)!important;
-}
 html[data-theme="dark"] .reading-header .reading-reply-group{background:transparent;border:0;box-shadow:none}
 html[data-theme="dark"] .reading-header .reading-work-actions,html[data-theme="dark"] .reading-header .reading-decision-actions{border-color:rgba(178,214,190,.2)}
 html[data-theme="dark"] .reading-header .reading-actions :is(.reading-icon-action,.reading-work-actions button,.reading-decision-actions button){background:#263c30!important;border-color:#44614e!important;color:#dfede3!important}

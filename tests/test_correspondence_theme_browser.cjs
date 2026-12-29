@@ -23,17 +23,32 @@ await page.evaluate(async()=>{for(const item of ['theme_monochrome','theme_baowu
      const rgb=c=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=c;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3)};
      const lum=c=>rgb(c).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
      const bg=lum(getComputedStyle(row).backgroundColor);
-     return [...row.querySelectorAll('strong,.correspondence-meta small,time,.correspondence-copy>p')].map(n=>{
+     const ratios=[...row.querySelectorAll('strong,.correspondence-meta small,time,.correspondence-copy>p')].map(n=>{
       const fg=lum(getComputedStyle(n).color);return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
      });
+     const box=row.querySelector('.correspondence-check span'),icon=box.querySelector('[data-icon="check"]');
+     const selected=row.querySelector('input[type=checkbox]').checked;
+     const contrast=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+     const fill=lum(getComputedStyle(box).backgroundColor);
+     const ring=lum(getComputedStyle(box).borderTopColor);
+     return {ratios,selected,mark:getComputedStyle(icon).visibility==='visible',
+      control:contrast(selected?fill:ring,bg),glyph:contrast(lum(getComputedStyle(icon).stroke),fill)};
     });
-    assert(ratios.length>=4);assert(ratios.every(n=>n>=4.5),`${theme}/${mode}: ${ratios}`);
+    const message=JSON.stringify({theme,mode,...ratios});
+    assert(ratios.ratios.length>=4 && ratios.ratios.every(n=>n>=4.5),message);
+    assert.equal(ratios.mark,ratios.selected,message);
+    assert(ratios.control>=3 && (!ratios.selected || ratios.glyph>=4.5),message);
    }
    await page.mouse.move(10,500);await check(current);await check(row);
    await current.hover();await check(current);
    await row.hover();await check(row);
-   await row.locator('input[type=checkbox]').check({force:true});await check(row);
-   await row.locator('input[type=checkbox]').uncheck({force:true});
+   await row.locator('.correspondence-check').click();await check(row);
+   assert(await row.locator('input').isChecked());
+   await current.locator('input').press('Space');await check(current);
+   assert(await current.locator('input').isChecked());
+   await current.locator('input').press('Space');await check(current);
+   await row.locator('.correspondence-check').click();await check(row);
+   assert(!await row.locator('input').isChecked());
    if(theme==='theme_monochrome'&&mode==='dark')await page.screenshot({path:'/tmp/mailai-correspondence-fixed.png'});
   }
   await page.evaluate(async()=>{await api('/api/companion/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:'theme',item:''})});await mailaiPet.refresh();});

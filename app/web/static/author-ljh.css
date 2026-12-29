@@ -1,74 +1,13 @@
 /* Scoped to About. Only requested the first time the panel is opened. */
 #system-view .author-page {
-  --ljh-ground: color-mix(in srgb, var(--desk-surface, var(--surface)) 34%, white);
   --ljh-shadow: rgb(12 20 24 / 19%);
   --ljh-cast: rgb(9 19 26 / 23%);
   --ljh-light: color-mix(in srgb, var(--desk-accent) 12%, transparent);
 }
 html[data-theme='dark'] #system-view .author-page {
-  --ljh-ground: color-mix(in srgb, var(--desk-surface, var(--surface)) 54%, black);
   --ljh-shadow: rgb(0 0 0 / 85%);
   --ljh-cast: rgb(0 0 0 / 78%);
   --ljh-light: color-mix(in srgb, var(--desk-accent) 20%, transparent);
-}
-html:root body #system-view .author-page .about-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(355px, 1fr);
-  grid-template-rows: auto auto auto;
-  gap: 16px 25px;
-  align-items: center;
-  padding: 8px clamp(23px, 3vw, 50px) 8px;
-  border-radius: 17px;
-  background: var(--ljh-ground) !important;
-  box-shadow: none !important;
-  border: 0 !important;
-}
-html:root body #system-view .author-page .about-overview .app-update-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 0;
-  grid-template-rows: none;
-  grid-column: 1;
-  grid-row: 1;
-  align-self: end;
-  gap: 21px;
-  padding: 20px 0 0 4px;
-}
-#system-view .author-page .about-overview #app-release-summary {
-  grid-column: 1;
-  grid-row: 2;
-  padding-left: 4px;
-  align-self: start;
-}
-html:root body #system-view .author-page .about-overview .app-update-policy {
-  grid-column: 1;
-  grid-row: 3;
-  align-self: start;
-  padding: 0 6px 18px 4px;
-  margin: 0;
-}
-html:root body #system-view .author-page .about-overview .author-hero {
-  --signature-ink: var(--desk-ink);
-  --signature-dim: var(--desk-muted);
-  --signature-edge: var(--desk-hover);
-  position: relative;
-  align-self: stretch;
-  display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto auto auto;
-  grid-row: 1 / 4;
-  grid-column: 2;
-  justify-items: center;
-  align-content: start;
-  gap: 10px;
-  overflow: visible;
-  border-radius: 0;
-  isolation: isolate;
-  padding: 0 0 18px;
-  border: 0 !important;
-  background: transparent !important;
 }
 @container settings-content (width > 920px) {
   #system-view .author-page .about-overview .author-hero::before {
@@ -89,11 +28,11 @@ html:root body #system-view .author-page .about-overview .author-hero {
   grid-column: 1;
   grid-row: 1;
   /* Only the sculpture is a button. The envelope trails can fly beyond it. */
-  --ljh-overhang-limit: 65px;
-  width: min(56%, 330px);
+  --ljh-overhang-limit: 44px;
+  width: min(56%, 265px);
   height: auto;
   aspect-ratio: 1.67;
-  margin: max(-12.6%, calc(-1 * var(--ljh-overhang-limit))) 0 12px;
+  margin: max(-12.6%, calc(-1 * var(--ljh-overhang-limit))) 0 10px;
   min-width: 0;
   overflow: visible;
   border-radius: 14px;
@@ -216,126 +155,13 @@ html:root body #system-view .author-hero .author-logo:disabled {
     stroke: Canvas !important;
   }
 }
-#system-view .author-page .about-overview .author-hero .author-copy {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: center;
-  text-align: center;
-  max-width: 100%;
-}
-html:root body #system-view .about-overview .author-hero .author-copy .author-eyebrow {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-html:root body #system-view .about-overview .author-hero .author-copy h3 {
-  color: var(--signature-ink) !important;
-  font-size: clamp(21px, 2.2cqi, 26px);
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  margin: 0 0 3px;
-}
-html:root body #system-view .about-overview .author-hero .author-copy .author-role {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--signature-dim) !important;
-}
-html:root body #system-view .about-overview .author-hero .author-motto {
-  grid-row: 3;
-  grid-column: 1;
-  margin: 2px 0 3px;
-  text-align: center;
-  text-wrap: balance;
-  color: var(--signature-dim) !important;
-  font-size: 13px;
-  line-height: 1.65;
-}
-#system-view .author-page .about-overview .author-hero .author-links {
-  grid-row: 4;
-  grid-column: 1;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-html:root body #system-view .about-overview .author-hero .author-links :is(.action-btn, .author-guide) {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--signature-ink) !important;
-  background: transparent !important;
-  border: 0 !important;
-  border-radius: 8px;
-  min-height: 36px;
-  line-height: 1.45;
-  padding: 6px 13px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: center;
-  cursor: pointer;
-}
-
-html:root
-  body
-  #system-view
-  .about-overview
-  .author-hero
-  :is(.author-links button, .author-links a):is(:hover, :focus-visible) {
-  background: var(--signature-edge) !important;
-}
-
 @container settings-content (max-width:920px) {
-  html:root body #system-view .author-page .about-overview {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  html:root body #system-view .author-page .about-overview .app-update-card {
-    padding-top: 0;
-    gap: 15px;
-  }
-  html:root body #system-view .author-page .about-overview .app-update-policy {
-    padding-bottom: 2px;
-  }
-  html:root body #system-view .author-page .about-overview .author-hero {
-    grid-row: 4;
-    grid-column: 1;
-    padding: 15px 0 0;
-    overflow-x: clip;
-  }
   #system-view .author-page .about-overview .author-hero .author-logo {
     margin-top: 0;
     width: min(56%, 222px);
   }
-  #system-view .author-logo .ljh-receiver {
-    clip-path: none;
-  }
+  #system-view .author-logo .ljh-receiver { clip-path: none; }
 }
-@media (pointer: coarse) {
-  html:root body #system-view .about-overview .author-hero .author-links :is(.action-btn, .author-guide) {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-html[data-theme='light'] body #system-view .author-page .about-overview {
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06) !important;
-}
-@container settings-content (max-width:920px) {
-  html:root body #system-view .author-page .about-overview {
-    padding: 20px clamp(12px, 3vw, 24px);
-  }
-}
-@container settings-content (max-width:450px) {
-  html:root body #system-view .author-page .about-overview {
-    padding: 0;
-    background: none !important;
-    box-shadow: none !important;
-  }
-}
-
 html:root body #system-view .author-hero .author-logo.is-rotating {
   cursor: grabbing;
 }
@@ -358,153 +184,5 @@ html:root body #system-view .author-hero .author-logo.is-rotating {
   }
   #system-view .author-logo.ljh-live .ljh-shadow {
     transition-duration: 0.85s;
-  }
-}
-
-/* Fit About to the panel left after navigation and the user's interface zoom. */
-@media (min-width: 900px) {
-  @container settings-content (min-width: 630px) {
-    #system-view .author-page > :is(.settings-page-intro, .about-overview, .about-data) {
-      --about-gap: clamp(7px, calc(3.5dvh / var(--fz, 1) - 18px), 16px);
-      --about-inset: clamp(10px, calc(4dvh / var(--fz, 1) - 19px), 20px);
-    }
-    html:root body #system-view .author-page > .settings-page-intro {
-      margin-bottom: var(--about-gap);
-    }
-    #system-view .author-page .settings-page-intro > div,
-    #system-view .author-page .about-data .author-section-heading {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 4px 14px;
-    }
-    html:root body #system-view .author-page .settings-page-intro h3,
-    #system-view .author-page .settings-page-intro p,
-    html:root body #system-view .author-page .about-data .author-section-heading h3 {
-      margin: 0;
-    }
-    html:root body #system-view .author-page .about-overview {
-      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-      gap: 6px var(--about-inset);
-      padding: 8px clamp(12px, 2.2cqi, 30px);
-      margin-bottom: var(--about-inset);
-    }
-    html:root body #system-view .author-page .about-overview .app-update-card {
-      padding: var(--about-gap) 0 0;
-      gap: var(--about-gap);
-    }
-    #system-view .author-page .app-update-summary {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: 4px 12px;
-      align-items: center;
-    }
-    #system-view .author-page .app-version-heading {
-      grid-column: 1/-1;
-      grid-row: 2;
-      margin: 0;
-    }
-    #system-view .author-page .app-version-heading #app-update-status {
-      flex: 1 1 150px;
-    }
-    #system-view .author-page .app-version-tagline {
-      grid-row: 1;
-      grid-column: 2;
-      padding-left: 12px;
-      border-left: 1px solid var(--desk-line);
-    }
-    #system-view .author-page .app-update-meta { gap: 6px 15px; }
-    html:root body #system-view .author-page .about-overview .app-update-actions .action-btn {
-      padding-inline: 8px;
-    }
-    html:root body #system-view .author-page .about-data :is(.author-trust-card, .author-boundary) p {
-      line-height: 1.6;
-    }
-    html:root body #system-view .author-page .about-overview .app-update-policy {
-      padding: 0 0 var(--about-gap);
-    }
-    html:root body #system-view .author-page .about-overview .author-hero {
-      grid-column: 2;
-      grid-row: 1/4;
-      padding: 0 0 4px;
-      overflow: visible;
-      gap: calc(var(--about-gap) * .5);
-    }
-    #system-view .author-page .about-overview .author-hero .author-logo {
-      width: min(56%, clamp(144px, calc(32dvh / var(--fz, 1) - 48px), 260px));
-      margin: -32px 0 6px;
-    }
-    #system-view .author-page .about-data .author-section-heading {
-      margin-bottom: 7px;
-      padding-inline: var(--about-inset);
-    }
-    #system-view .author-page .about-data .author-trust-grid {
-      grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.2fr);
-      gap: var(--about-gap);
-    }
-    html:root body #system-view .author-page .about-data .author-trust-card {
-      padding: var(--about-inset);
-      gap: 2px 9px;
-    }
-    #system-view .author-page .about-data .author-trust-card p { margin-top: 5px; }
-    html:root body #system-view .author-page .about-data .author-boundary {
-      margin-top: var(--about-gap);
-      /* The floating assistant occupies the bottom-right corner. */
-      padding: var(--about-gap) 66px var(--about-gap) var(--about-inset);
-      gap: 10px;
-    }
-  }
-}
-
-@container settings-content (min-width: 730px) and (max-height: 530px) {
-  #system-view .author-page > :is(.settings-page-intro, .about-overview, .about-data) {
-    --about-gap: 5px;
-    --about-inset: 8px;
-  }
-  /* Share one row for the closed release notes and policy. Expanded notes keep the full update column. */
-  html:root body #system-view .author-page .about-overview:has(#app-release-summary:not(.hidden, [open])) {
-    grid-template-columns: auto minmax(0, 1fr) 39%;
-    grid-template-rows: auto auto;
-    & .app-update-card { grid-column: 1 / 3; }
-    & .author-hero { grid-column: 3; grid-row: 1 / 3; }
-    & .app-update-policy { grid-column: 2; grid-row: 2; padding-bottom: 2px; }
-  }
-  html:root body #system-view .author-page .about-overview {
-    padding-block: 4px;
-    row-gap: 4px;
-  }
-  html:root body #system-view .author-page .about-overview .app-update-card {
-    gap: 6px;
-    padding-top: 4px;
-  }
-  #system-view .author-page .about-overview .author-hero .author-copy {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px 8px;
-  }
-  #system-view .author-page .about-overview .author-hero .author-logo {
-    margin: -30px 0 2px;
-    width: min(46%, 156px);
-  }
-  html:root body #system-view .author-page .about-data .author-trust-card {
-    grid-template-columns: 24px auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0 7px;
-  }
-  #system-view .author-page .about-data .author-trust-icon {
-    grid-row: 1;
-    width: 24px;
-    height: 24px;
-  }
-  #system-view .author-page .about-data .author-section-heading { margin-bottom: 4px; }
-  #system-view .author-page .about-data .author-trust-card p { margin-top: 3px; }
-  html:root body #system-view .author-page .about-data .author-trust-card p,
-  html:root body #system-view .author-page .about-data .author-boundary p { line-height: 1.55; }
-  #system-view .author-page .about-data .author-boundary > div {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 10px;
   }
 }

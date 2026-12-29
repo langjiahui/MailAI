@@ -42,10 +42,6 @@ html[data-theme] body[data-mail-list-view="table"] #email-list .mail-table-item:
 html[data-theme] body[data-mail-list-view="table"] #email-list .group-header { position:static; display:flex; align-items:center; justify-content:flex-start; gap:7px; min-height:28px; margin:0; padding:6px 18px; backdrop-filter:none; border:0!important; border-radius:0; box-shadow:none!important; font-size:10px; background:transparent!important; }
 body[data-mail-list-view="table"] #email-list .email-group { margin:0; border:0; }
 body[data-mail-list-view="table"] #email-list .email-group + .email-group { padding-top:8px; }
-.mail-view-preview { display:block; width:calc(100% - 24px); max-width:150px; height:46px; margin-right:20px; border:1px solid var(--desk-line,var(--border)); border-radius:5px; overflow:hidden; background:var(--desk-panel,var(--surface)); }
-.mail-view-preview i { display:block; height:14px; margin:5px 8px; border-bottom:3px solid var(--desk-line,var(--border)); }
-.mail-view-preview.table i { height:9px; margin:0; border-bottom:1px solid var(--desk-line,var(--border)); background:linear-gradient(90deg,transparent 15%,var(--desk-line,var(--border)) 15%,var(--desk-line,var(--border)) 16%,transparent 16%,transparent 40%,var(--desk-line,var(--border)) 40%,var(--desk-line,var(--border)) 41%,transparent 41%); }
-.mail-view-preview.table i:first-child { background:var(--desk-selected,var(--primary-soft)); }
 @media (prefers-reduced-motion:reduce) { body[data-mail-list-view="table"] #email-list .mail-table-item { transition:none; } }
 
 

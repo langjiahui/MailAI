@@ -5,6 +5,49 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const {reducedMotion}=require('./helpers/media.cjs');
 const root = path.resolve(__dirname, '../app/web/static');
+// Seek the real worker via its resume path. A full mark fading in behind
+// the mail would fill the outer uprights as soon as the centre appears.
+async function checkAssembly(page) {
+  const samples = await page.evaluate(async () => {
+    const read = async (offset,level) => {
+      const worker = new Worker(window.logoSrc,{type:'module'});
+      try {
+        const {bmp,forming}=await new Promise((resolve,reject)=>{
+          worker.onmessage=({data})=>resolve(data);
+          worker.onerror=reject;
+          worker.postMessage({paint:window.logoPaint,offset,level,width:560});
+        });
+        const canvas=new OffscreenCanvas(bmp.width,bmp.height);
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(bmp,0,0);
+        bmp.close();
+        const {width,height}=canvas, pixels=ctx.getImageData(0,0,width,height).data;
+        let outside=0,centre=0,tips=0,solid=0;
+        for(let i=0;i<width*height;i++) {
+          if(pixels[4*i+3]<180)continue;
+          const x=Math.abs(i%width-width/2), y=Math.floor(i/width)-height/2;
+          solid++;
+          if(x>width*.25) outside++;
+          if(x<12&&y>=-42&&y<=17) centre++;
+          if(x>=78&&x<=99&&y>=-42&&y<=-10) tips++;
+        }
+        return {offset,forming,outside,centre,tips,solid};
+      } finally { worker.terminate(); }
+    };
+    const snapshots=[];
+    for(const offset of [.23,1.43,2.33]) snapshots.push(await read(offset,2));
+    snapshots.push(await read(2.33,0));
+    return {snapshots,paint:window.logoPaint};
+  });
+  const [envelopes,joining,filled,low]=samples.snapshots;
+  const evidence=JSON.stringify(samples);
+  assert.notDeepEqual(samples.paint.ink,samples.paint.background,'Folds need the real surface colour');
+  assert(envelopes.forming && envelopes.outside>envelopes.solid*.3 && envelopes.centre<10,evidence);
+  assert(joining.forming && joining.centre>filled.centre*.7 && joining.tips<filled.tips*.55,evidence);
+  assert(!filled.forming && filled.outside===0 && filled.tips>800 && filled.centre>1000,evidence);
+  assert.equal(low.solid,filled.solid,'Lower detail must still assemble every piece');
+}
+
 (async () => {
   const browser = await chromium.launch({headless:true, ...(process.env.MAILAI_TEST_BROWSER_CHANNEL ? {channel:process.env.MAILAI_TEST_BROWSER_CHANNEL} : {})});
   try {
@@ -33,12 +76,14 @@ const root = path.resolve(__dirname, '../app/web/static');
       window.Worker = class extends Worker {
         constructor(...args) {
           super(...args);
+          window.logoSrc=String(args[0]);
           window.activeLogoWorkers++;
           this.addEventListener('message', ({data})=>{
             if (data.bmp && window.logoLevels.at(-1)!==data.level) window.logoLevels.push(data.level);
           });
         }
         postMessage(data, ...args) {
+          if (data?.paint) window.logoPaint=data.paint;
           if (window.slowLogo && data === 'ok') {
             setTimeout(()=>super.postMessage(data, ...args),95);
           } else {
@@ -70,8 +115,16 @@ const root = path.resolve(__dirname, '../app/web/static');
       document.querySelector('.layout').classList.add('hidden');
       document.getElementById('system-view').classList.remove('hidden');
     });
+    let showMark;
+    const firstLoad=new Promise(resolve=>{showMark=resolve;});
+    await page.route('**/author-logo-mark.js*',async route=>{
+      await firstLoad;
+      await route.fallback();
+    },{times:1});
     await page.locator('[data-system-tab="about"]').click();
     assert(await page.locator('.author-page').isVisible());
+    assert(!await page.locator('.author-avatar').isVisible(),'The completed fallback must not flash before assembly');
+    showMark();
     const logo = page.locator('[data-author-logo]');
     await page.waitForFunction(()=>document.querySelector('[data-author-logo]').dataset.logoState==='ready');
     await page.waitForFunction(()=>window.authorDraws>0);
@@ -105,6 +158,7 @@ const root = path.resolve(__dirname, '../app/web/static');
     await page.waitForFunction(()=>window.activeLogoWorkers===0);
     assert(await logo.locator('.ljh-sheet').isVisible(),'finishing leaves the vector mark');
     assert.equal(await logo.locator('canvas').evaluate(c=>c.width),1,'release the drawing buffer');
+    await checkAssembly(page);
     const edge=logo.locator('.ljh-sides polygon').first();
     const front=await edge.getAttribute('points');
     const bevel=logo.locator('.ljh-sheet > g > polygon').last();
@@ -160,10 +214,11 @@ const root = path.resolve(__dirname, '../app/web/static');
       await page.waitForTimeout(200);
       const layout = await page.evaluate(()=>{
         const view=document.getElementById('system-view'),panel=document.querySelector('.author-page');
-        const bounds=view.getBoundingClientRect(),content=panel.getBoundingClientRect();
+        const bounds=view.getBoundingClientRect(),content=panel.querySelector('.about-overview').getBoundingClientRect();
         const tabs=view.querySelector('.system-tabs').getBoundingClientRect();
-        return {edgeGap:bounds.right-content.right,contentWidth:content.width,navGap:content.left-tabs.right,overflow:panel.scrollWidth-panel.clientWidth};
+        return {edgeGap:bounds.right-content.right,railGap:bounds.right-panel.getBoundingClientRect().right,contentWidth:content.width,navGap:content.left-tabs.right,overflow:panel.scrollWidth-panel.clientWidth};
       });
+      assert(layout.railGap>=0 && layout.railGap<=8,`${width}px: scrollbar stays at the workspace edge`);
       assert(layout.edgeGap>=0 && layout.contentWidth>=800 && layout.contentWidth<=1808,`${width}px: content stays inside the workspace at a bounded reading width`);
       assert(layout.navGap<=32,`${width}px: content must use available width`);
       assert(layout.overflow<=1,`${width}px: no horizontal overflow`);
@@ -185,8 +240,17 @@ const root = path.resolve(__dirname, '../app/web/static');
         document.body.style.zoom=scale;
         document.documentElement.style.setProperty('--fz',scale);
       },zoom);
-      assert(await panel.evaluate(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1),
-        `About and privacy should fit at ${width}×${height} with ${zoom*100}% UI scale`);
+      const reachable=await panel.evaluate(el=>{
+        const bounds=el.getBoundingClientRect();
+        el.scrollTop=0;
+        const check=el.querySelector('#btn-check-update').getBoundingClientRect();
+        el.scrollTop=el.scrollHeight;
+        const end=el.querySelector('.author-boundary').getBoundingClientRect();
+        el.scrollTop=0;
+        return el.scrollWidth<=el.clientWidth+1 && check.top>=bounds.top && check.bottom<=bounds.bottom
+          && end.top>=bounds.top && end.bottom<=bounds.bottom+1 && !document.scrollingElement.scrollTop;
+      });
+      assert(reachable,`About keeps update controls visible and the full privacy text reachable at ${width}×${height} with ${zoom*100}% UI scale`);
     }
     // Long release notes should still scroll inside the panel, leaving the header fixed.
     await page.locator('#app-release-summary').evaluate(details=>{
@@ -214,6 +278,13 @@ const root = path.resolve(__dirname, '../app/web/static');
     await page.locator('[data-system-tab="about"]').click();
     const waitForPlayback = () => page.waitForFunction(() =>
       window.activeLogoWorkers === 1 && document.querySelector('[data-author-logo].ljh-live[aria-pressed="true"]'));
+    await waitForPlayback();
+    await page.evaluate(()=>document.documentElement.setAttribute('data-ui-motion-paused',''));
+    await page.waitForFunction(()=>window.activeLogoWorkers===0);
+    assert(await logo.isDisabled());
+    assert(await logo.locator('.ljh-sheet').isVisible(),'Paused client shows the complete vector mark');
+    await page.evaluate(()=>document.documentElement.removeAttribute('data-ui-motion-paused'));
+    await logo.press('Enter');
     await waitForPlayback();
     await page.locator('[data-about-target="guide"]').click();
     assert(await page.locator('[data-system-panel="guide"]').isVisible());
@@ -291,6 +362,6 @@ const root = path.resolve(__dirname, '../app/web/static');
     assert(await page.locator('.author-avatar').isVisible(),'lost canvas context must restore the static logo');
     assert(await logo.isDisabled());
     await page.screenshot({path:path.resolve(__dirname,'../build/author-fallback.png'),fullPage:true});
-    console.log('Author: local assets, lazy load, particle assembly, pause, reduced motion, context fallback, worker cleanup, navigation, 1920/2560/3440px layout, short-window scrolling, mobile, light/dark contrast passed');
+    console.log('Author: local assets, lazy load, envelope-to-fold assembly, pause, reduced motion, context fallback, worker cleanup, navigation, 1920/2560/3440px layout, short-window scrolling, mobile, light/dark contrast passed');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});

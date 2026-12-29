@@ -192,8 +192,13 @@
     } catch (_) {mailaiBindUI(node, "textContent", () => (mailaiText('无法自动复制，请手动复制指令：')+text));}
   });
   function watch() {
+    // Scrollbar visibility also changes the panel's class. Only entering or
+    // leaving this page should start or stop connection polling.
+    const active = visible();
+    if (active === Boolean(timer)) return;
     clearInterval(timer);
-    if (!visible()) {
+    timer = 0;
+    if (!active) {
       clearQR();field(channels[1],'client-secret').type='password';mailaiBindUI(field(channels[1],'show-secret'), "textContent", () => (mailaiText('显示')));field(channels[1],'show-secret').setAttribute('aria-pressed','false');return;
     }
     channels.forEach(c=>{c.reload=true;refresh(c);});
@@ -201,5 +206,5 @@
   }
   new MutationObserver(watch).observe(panel,{attributes:true,attributeFilter:['class']});
   new MutationObserver(watch).observe(byId('system-view'),{attributes:true,attributeFilter:['class']});
-  byId('system-tabs').addEventListener('click',e => {if (e.target.closest('[data-system-tab="remote"]')) watch();});
+  watch();
 })();

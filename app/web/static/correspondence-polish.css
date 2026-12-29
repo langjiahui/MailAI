@@ -58,22 +58,28 @@ html[data-theme] body #correspondence-drawer .correspondence-item {
   border-color:var(--desk-line)!important; box-shadow:none!important; transform:none;
   transition:background .16s,border-color .16s;
 }
-html[data-theme] body #correspondence-drawer .correspondence-item:hover {
+html[data-theme] body #correspondence-drawer .correspondence-item:is(:hover,:focus-within,.current) {
   background:var(--desk-hover)!important; border-color:color-mix(in srgb,var(--desk-accent) 45%,var(--desk-line))!important;
 }
-html[data-theme] body #correspondence-drawer .correspondence-item:is(.current,.selected) {
+html[data-theme] body #correspondence-drawer .correspondence-item.selected {
   background:var(--desk-selected)!important; border-color:var(--desk-accent)!important;
 }
 #correspondence-drawer .correspondence-check { width:28px; height:44px; position:relative; }
 html[data-theme] body #correspondence-drawer .correspondence-check span {
-  position:relative; width:17px; height:17px; border-color:var(--desk-muted)!important; background:var(--desk-surface)!important;
+  display:grid; place-content:center; width:18px; height:18px;
+  border-color:var(--desk-muted)!important; background:var(--desk-surface)!important;
 }
+html[data-theme] body #correspondence-drawer .correspondence-check:hover input:enabled+span { border-color:var(--desk-accent)!important; }
 html[data-theme] body #correspondence-drawer .correspondence-check input:checked+span {
   background:var(--desk-accent)!important; border-color:var(--desk-accent)!important; box-shadow:none!important;
+  color:var(--reward-on-accent,var(--desk-surface))!important;
 }
-#correspondence-drawer .correspondence-check input:checked+span::after {
-  content:""; position:absolute; left:5px; top:2px; width:4px; height:8px;
-  border:solid var(--desk-surface); border-width:0 2px 2px 0; transform:rotate(45deg);
+#correspondence-drawer .correspondence-check .desktop-icon { visibility:hidden; color:inherit; }
+#correspondence-drawer .correspondence-check input:checked+span .desktop-icon { visibility:visible; }
+@media (forced-colors:active) {
+  html[data-theme] body #correspondence-drawer .correspondence-check input:checked+span {
+    forced-color-adjust:none; color:HighlightText!important; background:Highlight!important; border-color:Highlight!important;
+  }
 }
 #correspondence-drawer .correspondence-open { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding:2px 0; }
 #correspondence-drawer .correspondence-item-head { display:block; }

@@ -89,6 +89,14 @@
   form.addEventListener('submit',event=>{event.preventDefault();run('validate-save');});
   document.getElementById('btn-test-model').addEventListener('click',()=>run('test'));
   document.getElementById('btn-save-model-only').addEventListener('click',()=>run('save'));
+  // The actions open above their trigger inside the settings scroller.
+  // Reveal the full menu after keyboard activation or a window resize.
+  const menu=more.querySelector('.model-action-menu');
+  const revealMenu=()=>{
+    if (more.open && menu.getClientRects().length) menu.scrollIntoView({block:'nearest',inline:'nearest'});
+  };
+  more.addEventListener('toggle',revealMenu);
+  new ResizeObserver(revealMenu).observe(form.closest('.system-panel'));
   more.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();more.open=false;more.querySelector('summary').focus();}});
   document.addEventListener('click',event=>{if(!more.contains(event.target))more.open=false;});
 })();

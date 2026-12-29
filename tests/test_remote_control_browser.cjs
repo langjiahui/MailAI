@@ -7,11 +7,12 @@ const {chromium} = require('playwright');
   for(const shell of ['macos','windows']) for(const theme of ['light','dark']) {
    const page=await browser.newPage({viewport:{width:1280,height:900}});
    const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-   let bound=false, enabled=false, aiEnabled=false, selected=[], saveFail=false, polls=0, readFail=true;
+   let bound=false, enabled=false, aiEnabled=false, selected=[], saveFail=false, polls=0, readFail=true, reads=0;
    const accounts=[{id:'fixture-a',user:'a@example.test'},{id:'fixture-b',user:'b@example.test'}];
    await page.route('**/api/system/remote-control**',async route=>{
     const path=new URL(route.request().url()).pathname;
     const isWX=path.includes('/weixin');
+    if(path.endsWith('/weixin') && route.request().method()==='GET') reads++;
     if(isWX && route.request().method()==='GET' && readFail) {readFail=false;await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'offline'})});return;}
     if(route.request().method()==='POST') assert.match(route.request().headers()['content-type'],/application\/json/);
     let data;
@@ -33,6 +34,13 @@ const {chromium} = require('playwright');
    await page.locator('#app-preloader').waitFor({state:'hidden'});
    await page.evaluate(theme=>{applyTheme(theme);showSystemView('remote');},theme);
    await page.locator('#weixin-retry').waitFor({state:'visible'});
+   await page.locator('[data-system-panel="remote"]').evaluate(async panel=>{
+    panel.scrollTop=panel.scrollHeight;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    panel.scrollTop=0;
+   });
+   await page.waitForFunction(()=>!document.querySelector('#app[data-settings-motion], [data-system-panel="remote"].scrollbar-visible'));
+   assert.equal(reads,1,'Showing and hiding the scrollbar must not reload the connection or replace Retry');
    await page.locator('#weixin-retry').click();
    await page.locator('#weixin-login:not([disabled])').waitFor();
    assert.equal(await page.locator('#weixin-enabled').isDisabled(),true);
@@ -107,7 +115,8 @@ const {chromium} = require('playwright');
     assert(!overflow,shell+' '+theme+' '+width+' overflow');
     const layout=await page.evaluate(()=>{
      const box=selector=>document.querySelector(selector).getBoundingClientRect();
-     const panel=box('[data-system-panel="remote"]'),grid=box('.remote-settings-grid'),left=box('.remote-channel-stack'),right=box('.remote-setup-guide');
+     // The scrollport extends through the outer margin. The heading spans the usable content width.
+     const panel=box('[data-system-panel="remote"] .settings-page-intro'),grid=box('.remote-settings-grid'),left=box('.remote-channel-stack'),right=box('.remote-setup-guide');
      return {panel:panel.width,grid:grid.width,left:left.width,right:right.width,leftY:left.y,rightY:right.y,
       commandColumns:getComputedStyle(document.querySelector('.remote-command-examples')).gridTemplateColumns.split(' ').length};
     });
