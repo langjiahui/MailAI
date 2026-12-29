@@ -43461,7 +43461,8 @@ function startSearchInAssistant() {
     if(!node)return null;
     const rect=node.getBoundingClientRect();
     const x=rect.left+rect.width/2, y=rect.top+rect.height/2;
-    return rect.width && rect.height && node.contains(document.elementFromPoint(x,y))?{x,y}:null;
+    const hit=document.elementFromPoint(x,y);
+    return rect.width && rect.height && hit && (node.contains(hit) || hit.contains(node))?{x,y}:null;
   }
   function motionEnabled(){
     return !document.hidden && !(document.body.classList.contains('companion-still') || matchMedia('(prefers-reduced-motion: reduce)').matches) &&

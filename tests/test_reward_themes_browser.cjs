@@ -508,6 +508,12 @@ const {chromium,webkit} = require('playwright');
     await dialog.locator('[data-pet-slot="pointer"][data-pet-equip=""]:enabled').waitFor();
     assert.equal(await page.locator('html').getAttribute('data-pointer'), 'ink_ripple');
     assert.equal(await dialog.locator('[data-pet-press-sample]').count(), 1);
+    for (const slot of ['frame', 'typeface', 'pointer']) {
+      await page.evaluate(async slot => {
+        await api('/api/companion/equip', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot,item:''})});
+      }, slot);
+    }
+    await page.evaluate(() => mailaiPet.refresh());
     await other.close();
     assert.deepEqual(errors,[]);
     console.log('Reward themes: purchases/retry, persistence, light/dark, both pet routes, palette priority, contrast, reset, mobile, i18n and client-wide sharing passed');
