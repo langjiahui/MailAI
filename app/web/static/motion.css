@@ -2,6 +2,8 @@
    from the current position when the pointer crosses a toolbar quickly. */
 :root {
   --motion-fast:120ms; --motion-med:180ms; --motion-slow:220ms;
+  --motion-drawer-open:360ms; --motion-drawer-close:270ms;
+  --motion-security-open:380ms; --motion-security-close:270ms;
   --icon-enter:200ms;
   --icon-enter-ease:cubic-bezier(.28,.18,.24,1);
   --icon-settle:160ms;
@@ -106,6 +108,11 @@
   [data-icon="tag"] { --glyph-hover:var(--icon-tag); }
   :is([data-icon="refresh"],[data-icon="pending"]) { --glyph-hover:var(--icon-turn); }
   [data-icon="settings"] { --glyph-hover:rotate(22deg); }
+  #btn-close-system { --icon-hover:var(--icon-down); }
+  #btn-close-system > .desktop-icon[data-icon="down"] {
+    transform:var(--icon-press-pose,var(--icon-pose,none));
+    transition:transform var(--icon-time,var(--icon-settle)) var(--icon-curve,var(--icon-ease));
+  }
   :is([data-icon="history"],[data-menu-icon="restore"]) { --glyph-hover:rotate(-22deg); }
   :is([data-icon="bell"],[data-icon="trash"],[data-xy-icon="trash"],[data-menu-icon="delete"]) { --glyph-hover:rotate(-11deg); }
   :is([data-icon="spark"],[data-xy-icon="spark"],[data-xy-icon="growth"]) { --glyph-hover:var(--icon-spark); }
@@ -267,9 +274,36 @@ dialog[open] { animation:menuReveal 180ms ease-out; }
   }
 }
 
-/* Smooth entrance for settings panels without altering top-level view stacking contexts. */
-#system-view [data-system-panel]:not(.hidden) {
-  animation:stateReveal 160ms ease-out;
+/* Leave the toolbar in its own row while two live workspaces share the
+   area below it. Hidden still records the logical state during the return. */
+#app:is([data-settings-motion],[data-security-motion]) {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
+  overflow:clip;
+}
+#app > [data-workspace-layer] {
+  grid-area:2/1; min-width:0; min-height:0;
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+#app > .layout[data-workspace-layer] { display:flex!important; }
+#app > :is(#system-view,#rules-view)[data-workspace-layer] { display:grid!important; }
+#app > #dashboard-view[data-workspace-layer] { display:block!important; }
+#app > [data-workspace-layer="back"] { z-index:0; pointer-events:none; }
+#app > [data-workspace-layer="front"] {
+  z-index:1; box-shadow:0 -10px 34px rgba(15,29,47,.14)!important;
+}
+#app[data-security-motion] > [data-workspace-layer="front"] {
+  transform-origin:0 0;
+  box-shadow:0 12px 48px rgba(15,29,47,.2)!important;
+}
+html[data-theme="dark"] #app > [data-workspace-layer="front"] {
+  box-shadow:0 0 40px rgba(0,0,0,.48)!important;
+}
+html.windows-performance #app > [data-workspace-layer="front"] { box-shadow:none!important; }
+/* Keep return and the toolbar accessible, but never toggle a rule or open
+   an email accidentally while its hit area is moving under the pointer. */
+#app > [data-workspace-layer="front"] > :is(.system-panel,.system-tabs),
+#app[data-security-motion] > [data-workspace-layer="front"] > :not(.dashboard-header,.rules-header) {
+  pointer-events:none;
 }
 
 dialog[open][data-dialog-exit], dialog[open][data-dialog-exit]::backdrop {

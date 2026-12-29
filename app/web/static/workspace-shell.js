@@ -3,28 +3,91 @@
   const header = document.querySelector('.topbar');
   const layout = document.querySelector('.layout');
   const list = layout?.querySelector(':scope > .list-pane');
-  if (!list || !header) return;
+  const listHeader = list?.querySelector('.list-header');
+  if (!listHeader || !header) return;
   let frame = 0;
-  function update() {
-    if (frame || layout.classList.contains('pane-resize-preview')) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (layout.classList.contains('pane-resize-preview')) return;
-      const width = parseFloat(getComputedStyle(list).width);
-      if (!list.getBoundingClientRect().width || !Number.isFinite(width)) return;
-      const inset = getComputedStyle(list.querySelector('.list-header')).paddingLeft;
-      // Only the toolbar consumes these values. Don't invalidate the mailbox.
-      header.style.setProperty('--workspace-list-inset', inset);
-      header.style.setProperty('--workspace-list-width', `${width}px`);
-    });
+  function align() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (layout.classList.contains('pane-resize-preview') || !list.getBoundingClientRect().width) return;
+    const width = getComputedStyle(list).width;
+    if (!Number.isFinite(parseFloat(width))) return;
+    const inset = getComputedStyle(listHeader).paddingLeft;
+    // Only the toolbar consumes these values. Don't invalidate the mailbox.
+    header.style.setProperty('--workspace-list-inset', inset);
+    header.style.setProperty('--workspace-list-width', width);
   }
+  function update() {
+    if (!frame && !layout.classList.contains('pane-resize-preview')) frame = requestAnimationFrame(align);
+  }
+  // Toolbar items are themselves observed by the native title bar. Avoid
+  // resizing them inside a ResizeObserver delivery at the same DOM depth.
   const sizes = new ResizeObserver(update);
   sizes.observe(layout);
   sizes.observe(list);
-  // A committed column width changes the header padding via a container
-  // query. Schedule the alignment before that frame, not one paint later.
-  new MutationObserver(update).observe(list, {attributes:true, attributeFilter:['style']});
+  sizes.observe(listHeader);
+  // Once a pane width is committed, read its new container-query padding
+  // in this microtask, including the last refit after an interface zoom.
+  new MutationObserver(align).observe(list, {attributes:true, attributeFilter:['style']});
   window.addEventListener('resize', update);
   window.addEventListener('mailai:pane-resize-end', update);
   update();
 })();
+
+// All primary workspaces live below the same toolbar. Keep logical visibility
+// synchronous, even when the outgoing surface is still being drawn.
+function currentWorkspace() {
+  return document.querySelector('#app > :is(#system-view,#rules-view,#dashboard-view):not(.hidden)') ||
+    document.querySelector('.layout');
+}
+
+function securityTrigger() {
+  const trigger = document.getElementById('btn-security-menu');
+  return trigger.getClientRects().length ? trigger : document.getElementById('btn-mobile-more');
+}
+
+function openSecurityView(name, source) {
+  const view = document.getElementById(name + '-view');
+  const below = currentWorkspace();
+  hideSystemView(true);
+  if (name === 'dashboard') hideRulesView(false);
+  else hideDashboard(false);
+  document.querySelector('.layout').classList.add('hidden');
+  view.classList.remove('hidden');
+  globalThis.MailAIState?.set('ui', {view:name});
+  if (below !== view) {
+    const origin = source?.width ? source : securityTrigger().getBoundingClientRect();
+    window.mailaiMotion?.securityView(view, below, true, origin);
+  }
+}
+
+function closeSecurityView(name, showLayout) {
+  const view = document.getElementById(name + '-view');
+  if (view.classList.contains('hidden')) return;
+  view.classList.add('hidden');
+  if (!showLayout) return;
+  const layout = document.querySelector('.layout');
+  layout.classList.remove('hidden');
+  globalThis.MailAIState?.set('ui', {view:'mailbox'});
+  const trigger = securityTrigger();
+  trigger.focus({preventScroll:true});
+  window.mailaiMotion?.securityView(view, layout, false, trigger.getBoundingClientRect());
+}
+
+function setSystemViewVisible(open, immediate = false, below) {
+  const view = document.getElementById('system-view');
+  const layout = document.querySelector('.layout');
+  const toggle = document.getElementById('btn-preferences');
+  const changed = view.classList.contains('hidden') === open;
+  if (!open && !immediate && view.contains(document.activeElement)) {
+    const trigger = toggle.getClientRects().length ? toggle : document.getElementById('btn-mobile-more');
+    trigger?.focus({preventScroll:true});
+  }
+  view.classList.toggle('hidden', !open);
+  toggle.setAttribute('aria-expanded', String(open));
+  if (open || (document.getElementById('dashboard-view').classList.contains('hidden') &&
+      document.getElementById('rules-view').classList.contains('hidden'))) {
+    layout.classList.toggle('hidden', open);
+  }
+  if (changed || immediate) window.mailaiMotion?.settingsDrawer(view, below || layout, open, immediate);
+}

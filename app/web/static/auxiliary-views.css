@@ -1,20 +1,3 @@
-/* Match the reading pane's hierarchy. Keep status, focus and selection
-   distinguishable in the monochrome and high-contrast palettes as well. */
-html[data-theme] body #system-view:not(.hidden) {
-  --settings-nav-selected:var(--desk-selected);
-  --settings-nav-on-selected:var(--desk-ink);
-  --settings-nav-edge:color-mix(in srgb,var(--desk-accent) 35%,var(--desk-selected));
-  row-gap:16px; padding-block-start:18px;
-}
-html[data-theme] body #system-view>.system-header { padding-bottom:14px; }
-html[data-theme] body #system-view>.system-header h2 { font-size:22px; }
-html[data-theme] body #system-view>#system-tabs button { min-height:44px; padding-block:9px; border-radius:10px; }
-html[data-theme] body #system-view>#system-tabs button[aria-current=page] > .desktop-icon { color:var(--desk-accent); }
-html[data-theme] body #system-view .settings-page-intro { margin-bottom:16px; min-height:0; }
-#system-view .settings-page-intro h3 { font-size:18px; }
-html[data-theme] body #system-view .preference-card { padding:20px; border-radius:14px; }
-#system-view .preference-card-head { padding-bottom:12px; margin-bottom:16px; }
-html[data-theme] body #system-view :is(.preference-note,.language-options small) { font-size:12px; }
 #system-view .device-save-feedback:not([hidden]), #todo-center .todo-save-state[data-state=error] {
   display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px;
   margin-top:6px; font-size:12px; line-height:1.5; overflow-wrap:anywhere;
@@ -25,32 +8,6 @@ html[data-theme] body :is(#system-view .device-save-feedback,#todo-center .todo-
   min-height:34px; padding:4px 12px; border:1px solid var(--desk-line); border-radius:8px;
   color:var(--desk-ink); background:var(--desk-muted-surface); font:inherit; cursor:pointer;
 }
-@container settings-content (max-width:440px) {
-  html[data-theme] body #system-view :is(.preference-card,.connection-card,.diagnostic-card,.remote-setup-guide,.account-detail) { padding:14px; }
-  #system-view .preference-row:has(>button) { flex-wrap:wrap; gap:8px; }
-  #system-view .preference-row>button { max-width:100%; min-height:44px; overflow-wrap:anywhere; }
-  #system-view .device-preferences :is(.density-preview,.mail-view-preview) { max-width:calc(100% - 16px); }
-  #system-view #model-config-form #model-more-actions { width:100%; }
-  #system-view #model-more-actions .model-action-menu { max-width:100%; }
-}
-@media(max-width:720px) {
-  /* Keep the native macOS window controls and draggable title area. */
-  html:not(.macos-native-window) #app:has(>#system-view:not(.hidden))>.topbar { display:none!important; }
-}
-@container settings-content (max-width:290px) {
-  #system-view .device-preferences :is(.language-options,.density-options) { grid-template-columns:minmax(0,1fr); }
-  #system-view :is(h3,h4,legend,b,small,button) { overflow-wrap:anywhere; }
-}
-@media(max-width:720px),(max-height:600px) {
-  html[data-theme] body #system-view:not(.hidden) { row-gap:8px; padding-block-start:8px; }
-  html[data-theme] body #system-view>.system-header { padding-bottom:8px; }
-  html[data-theme] body #system-view>.system-header p { display:none; }
-  html[data-theme] body #system-view>.system-header #btn-close-system { max-width:100%; min-height:44px; padding:6px 10px; }
-  html[data-theme] body #system-view>#system-tabs { gap:2px; padding-bottom:4px; }
-  html[data-theme] body #system-view>#system-tabs button { padding-inline:10px; }
-  html[data-theme] body #system-view .settings-page-intro { margin-bottom:12px; }
-}
-
 /* Attachment Center. The file type rail can scroll independently of the
    view switch and spam filter. Size columns against the zoomed dialog. */
 #attachment-center .attachment-center-card {

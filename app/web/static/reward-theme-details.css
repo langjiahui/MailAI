@@ -91,10 +91,11 @@ html[data-theme][data-reward-theme]:is([data-reward-theme="theme_monochrome"],[d
   border-color:var(--reward-line)!important;
   box-shadow:none!important;
 }
-html[data-theme][data-reward-theme]:is([data-reward-theme="theme_monochrome"],[data-reward-theme="theme_baowu"]) body #correspondence-drawer .correspondence-item:hover {
+html[data-theme][data-reward-theme]:is([data-reward-theme="theme_monochrome"],[data-reward-theme="theme_baowu"]) body #correspondence-drawer .correspondence-item:is(:hover,:focus-within,.current) {
   background:var(--reward-hover)!important;
+  border-color:color-mix(in srgb,var(--reward-accent) 45%,var(--reward-line))!important;
 }
-html[data-theme][data-reward-theme]:is([data-reward-theme="theme_monochrome"],[data-reward-theme="theme_baowu"]) body #correspondence-drawer .correspondence-item:is(.current,.selected) {
+html[data-theme][data-reward-theme]:is([data-reward-theme="theme_monochrome"],[data-reward-theme="theme_baowu"]) body #correspondence-drawer .correspondence-item.selected {
   background:var(--reward-selected)!important;
   border-color:var(--reward-accent)!important;
 }

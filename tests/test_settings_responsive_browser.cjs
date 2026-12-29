@@ -21,44 +21,77 @@ const {chromium, webkit} = require('playwright');
     for(const tab of tabs) await page.evaluate(tab=>showSystemView(tab),tab);
     // Check content bounds, independently of the idle scrollbar's visibility.
     await page.evaluate(()=>setI18nLanguage('zh-CN'));
-    const oneScreen=tabs.filter(tab=>tab!=='guide');
-    for (const [width,height,scale,panels] of [
-      [900,640,1,oneScreen],
-      [1280,720,1.25,oneScreen],
-      [1280,720,1,oneScreen],
-      [1366,768,1,oneScreen],
-      [1440,900,1.25,oneScreen],
-      [1920,1050,1,oneScreen],
+    // Each category owns its scrolling. Verify actual hit targets at all
+    // supported zoom levels, including split, low and ultrawide windows.
+    for (const [width,height,scale] of [
+      [900,640,1], [900,640,1.25], [1280,720,1.25], [1280,720,1],
+      [1366,768,1], [1440,900,1.25], [1920,1050,1], [1152,540,1.12],
+      [720,900,1.25], [1024,768,1.12], [2560,1080,.92], [3440,1440,1.25], [1512,875,1],
     ]) {
       await page.setViewportSize({width,height});
       await page.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale);},scale);
-      for (const tab of panels) {
-        const overflow=await page.evaluate(tab=>{
+      for (const tab of tabs) {
+        const issues = await page.evaluate(tab=>{
           selectSystemTab(tab);
           const panel=document.querySelector(`[data-system-panel="${tab}"]`);
           panel.scrollTop=0;
-          const bottom=panel.getBoundingClientRect().bottom;
-          // Closed details may still report rectangles for their inactive children.
-          const controls=[...panel.querySelectorAll('input,select,button,summary')].filter(el=>
+          const bounds=panel.getBoundingClientRect(), header=document.querySelector('.system-header');
+          const top=header.getBoundingClientRect().top, issues=[];
+          const content=panel.querySelector('.settings-page-intro').getBoundingClientRect();
+          const orb=document.querySelector('#assistant-orb').getBoundingClientRect();
+          const edge=innerWidth-bounds.right, gap=bounds.right-content.right;
+          if (edge<0 || edge>8 || gap<40 || content.right>header.getBoundingClientRect().right+1)
+            issues.push({message:'Scrollbar must be outside the cards at the window edge',edge,gap});
+          if (orb.width && (orb.left<content.right || orb.right>bounds.right-10))
+            issues.push({message:'Launcher must fit between the cards and scrollbar',left:orb.left,right:orb.right});
+          const controls=[...panel.querySelectorAll('input,select,textarea,button,summary,a[href]')].filter(el=>
             el.getClientRects().length && !el.closest('details:not([open]) > :not(summary)'));
-          return Math.max(panel.scrollHeight-panel.clientHeight,...controls.map(el=>el.getBoundingClientRect().bottom-bottom));
+          if (!controls.length || bounds.bottom>innerHeight+2 || bounds.top<header.getBoundingClientRect().bottom-2
+              || panel.scrollWidth>panel.clientWidth+2) issues.push('panel bounds');
+          for (const el of controls) {
+            el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+            const r=el.getBoundingClientRect(), target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+            if (r.left<bounds.left-2 || r.right>content.right+2 || r.top<bounds.top-2 || r.bottom>bounds.bottom+2
+                || (!el.matches(':disabled') && !el.contains(target) && !el.closest('label')?.contains(target))) {
+              issues.push({id:el.id||el.className||el.name,hit:target?.id||target?.className,top:r.top,bottom:r.bottom});
+            }
+          }
+          panel.scrollTop=panel.scrollHeight;
+          const end=panel.lastElementChild.getBoundingClientRect().bottom;
+          if (end>bounds.bottom+2 || top!==header.getBoundingClientRect().top || document.scrollingElement.scrollTop) issues.push('panel end or header');
+          panel.scrollTop=0;
+          return issues;
         },tab);
-        assert(overflow<=2,JSON.stringify({width,height,scale,tab,overflow}));
+        assert.deepEqual(issues,[],JSON.stringify({width,height,scale,tab,issues}));
       }
     }
     await page.setViewportSize({width:1280,height:720});
-    await page.evaluate(()=>selectSystemTab('preferences'));
+    await page.evaluate(()=>{
+      document.body.style.zoom=1;document.documentElement.style.setProperty('--fz',1);selectSystemTab('preferences');
+    });
     const help=page.locator('.preferences-help input');
     const example=page.locator('[data-i18n="semantic.cardDesc"]');
+    assert(await help.isChecked() && await example.isVisible(),'Descriptions are shown by default');
+    await help.press('Space');
     assert(await example.isHidden());
     assert(await page.locator('[data-i18n="semantic.enableHint"]').isVisible(),'Download size and scope remain visible');
     await help.press('Space');
     assert(await example.isVisible());
     assert(await page.locator('[data-i18n="semantic.note"]').isVisible());
     assert(await page.locator('.preference-help-text').evaluateAll(nodes=>nodes.every(n=>n.getClientRects().length)));
-    await help.press('Space');
-    assert(await example.isHidden());
-    assert(await page.locator('[data-system-panel="preferences"]').evaluate(n=>n.scrollHeight<=n.clientHeight+2));
+    // Use the real radio buttons as well as the layout matrix. Changing
+    // the zoom must not leave the newly selected control behind the header.
+    await page.setViewportSize({width:900,height:640});
+    for (const value of ['1.12','1.25','0.92','1']) {
+      const choice=page.locator(`[name="font-size-choice"][value="${value}"]`);
+      await choice.check();
+      await page.waitForFunction(value=>Number(getComputedStyle(document.documentElement).getPropertyValue('--fz'))===Number(value),value);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert(await choice.evaluate(n=>{
+        const r=n.getBoundingClientRect(),bounds=n.closest('.system-panel').getBoundingClientRect();
+        return n.checked && r.top>=bounds.top-1 && r.bottom<=bounds.bottom+1 && n===document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      }),`Selected font size ${value} stays visible after reflow`);
+    }
     const out = 'build/settings-preview'; fs.mkdirSync(out,{recursive:true});
     let cases = 0;
     for(const theme of ['', 'theme_monochrome', 'theme_baowu']) {
@@ -85,13 +118,17 @@ const {chromium, webkit} = require('playwright');
             if(tab==='preferences'){
               const layout=await page.locator('.preference-grid').evaluate(grid=>{
                 const rect=selector=>{const r=grid.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};};
+                const previews=[...grid.querySelectorAll('.theme-preview,.mail-view-preview,.density-preview,.font-size-preview')];
                 return {
+                  previewCount:previews.filter(n=>n.getBoundingClientRect().width>0 && n.getBoundingClientRect().height>0).length,
                   display:rect('.device-preferences'),sync:rect('.sync-preferences'),semantic:rect('.semantic-preferences'),notifications:rect('.notification-preferences'),
                   theme:rect('.theme-settings'),font:rect('.font-size-settings'),language:rect('.language-settings'),
                   view:rect('.mail-list-view-settings'),density:rect('.density-settings:not(.mail-list-view-settings)'),
                   avatars:rect('label[for="show-mail-list-avatars"]'),
+                  cards:rect('.mail-list-view-settings label:first-child'),table:rect('.mail-list-view-settings label:last-child'),
                 };
               });
+              assert.equal(layout.previewCount,3+2+2+4,JSON.stringify({context,message:'All appearance, mail, density and font previews stay visible'}));
               assert(Math.abs(layout.semantic.left-layout.sync.left)<2&&layout.semantic.top>=layout.sync.bottom-2,'Search follows sync without leaving an empty left column');
               assert(layout.display.width>=layout.notifications.width-2,'Display settings retain the main content width');
               const groups = [[layout.theme,layout.font,layout.language],[layout.view,layout.density,layout.avatars]];
@@ -99,16 +136,17 @@ const {chromium, webkit} = require('playwright');
                 assert(group.every((item,i)=>i===0 || Math.abs(item.left-group[0].left)<2 && item.top>=group[i-1].bottom-2),
                   JSON.stringify({context,message:'Related preferences share a column in reading order',group}));
               }
-              if (width===390) assert(layout.view.top>=layout.language.bottom,'On narrow screens the groups stack in reading order');
-              if (width>=1512) assert(layout.view.left>=layout.theme.right && Math.abs(layout.view.top-layout.theme.top)<2,'On wide screens the two groups sit side by side');
+              assert(layout.view.top>=layout.language.bottom && Math.abs(layout.theme.left-layout.view.left)<2,'Mail layout follows the full display section');
+              if (width===390) assert(layout.table.top>=layout.cards.bottom-2,'Narrow panels stack complete mail previews');
+              if (width>=1512) assert(layout.table.left>=layout.cards.right && Math.abs(layout.cards.top-layout.table.top)<2,'Wide panels compare both mail previews side by side');
             }
             assert(geometry.close.top>=0 && geometry.close.bottom<=1000 && geometry.close.right<=width+1,JSON.stringify({context,geometry}));
             assert.equal(await page.locator('#system-tabs [aria-current="page"]').getAttribute('data-system-tab'),tab);
             const navVisible=await page.locator('#system-tabs [aria-current="page"]').evaluate(button=>{
               const nav=button.parentElement.getBoundingClientRect(),r=button.getBoundingClientRect();
-              return r.left>=nav.left-2 && r.right<=nav.right+2;
+              return r.left>=nav.left-2 && r.right<=nav.right+2 && r.top>=nav.top-2 && r.bottom<=nav.bottom+2;
             });
-            assert(navVisible,JSON.stringify({context,message:'Selected category must remain visible in the horizontal navigation'}));
+            assert(navVisible,JSON.stringify({context,message:'Selected category must remain visible in both navigation layouts'}));
             if((width===1512 && mode==='light' && language==='zh-CN' && theme==='') || (width===2560 && mode==='dark' && language==='en' && theme==='theme_baowu') || (width===390 && mode==='dark' && language==='en' && theme==='theme_monochrome')) {
               await page.screenshot({path:`${out}/${tab}-${theme||'default'}-${mode}-${language}-${width}-${process.env.MAILAI_BROWSER||'chromium'}.png`});
             }
@@ -171,14 +209,18 @@ const {chromium, webkit} = require('playwright');
     await feedback.getByRole('button',{name:'Retry'}).click();
     await feedback.getByRole('status').filter({hasText:/Saved/i}).waitFor();
     assert.equal(await avatars.isChecked(),!originalAvatars);
+    assert.equal(await page.locator('.sample-avatar').first().isVisible(),!originalAvatars,'Summary preview reflects the saved avatar setting');
     assert.equal(await page.evaluate(()=>localStorage.getItem('mailai-mail-list-avatars')),String(!originalAvatars));
     await page.locator('label[for="show-mail-list-avatars"]').click();
     assert.equal(await avatars.isChecked(),originalAvatars);
+    assert.equal(await page.locator('.sample-avatar').first().isVisible(),originalAvatars);
     await page.locator('label[for="show-mail-list-avatars"]').click();
     assert.equal(await avatars.isChecked(),!originalAvatars);
     await page.locator('label[for="show-mail-list-avatars"]').click();
     await page.locator('input[name="workspace-density-choice"][value="compact"]').check();
     assert.equal(await page.locator('#workspace-density').inputValue(),'compact');
+    assert(await page.locator('.sample-body').first().isHidden(),'Compact preview removes only the sample body');
+    assert.equal(await page.locator('.mail-view-preview.table .sample-message:visible').count(),3);
     await page.locator('input[name="interface-language-choice"][value="zh-CN"]').check();
     await page.locator('input[name="interface-language-choice"][value="en"]').check();
     assert.equal(await page.locator('[data-i18n="settings.syncTitle"]').textContent(),'Sync and folders');
@@ -200,6 +242,7 @@ const {chromium, webkit} = require('playwright');
     assert.equal(await page.locator('#workspace-density').inputValue(),'compact');
     assert.equal(await page.locator('#show-server-folders').isChecked(),original);
     await page.locator('input[name="workspace-density-choice"][value="comfortable"]').check();
+    assert(await page.locator('.sample-body').first().isVisible(),'Comfortable preview restores the sample body');
     // Keyboard navigation keeps the selected category reachable and marked.
     await page.locator('[data-system-tab="preferences"]').focus();await page.keyboard.press('End');
     assert.equal(await page.locator('#system-tabs [aria-current="page"]').getAttribute('data-system-tab'),'about');

@@ -97,6 +97,30 @@ const fs=require('node:fs');
    assert(bounds.x>=0&&bounds.x+bounds.width<=width+1&&bounds.y>=0,JSON.stringify({width,scale,bounds}));
    await more.locator('summary').press('Escape');assert.equal(await more.getAttribute('open'),null);cases++;
   }
+  // On a short screen the menu must clear the fixed settings header as
+  // well as the window itself, even with the longer English descriptions.
+  for(const [width,height] of [[1152,540],[900,640],[720,690]]){
+   await page.setViewportSize({width,height});
+   await page.evaluate(()=>{
+    document.body.style.zoom=1.25;document.documentElement.style.setProperty('--fz',1.25);
+    setI18nLanguage('en');
+    const panel=document.querySelector('[data-system-panel="ai"]');panel.scrollTop=panel.scrollHeight;
+   });
+   const trigger=more.locator('summary');
+   await trigger.press('Enter');
+   await page.waitForFunction(()=>{
+    const menu=document.querySelector('#model-more-actions[open] .model-action-menu');
+    if(!menu)return false;
+    const panel=menu.closest('.system-panel').getBoundingClientRect(),bounds=menu.getBoundingClientRect();
+    return bounds.top>=panel.top-1 && bounds.bottom<=panel.bottom+1 && bounds.left>=panel.left-1 && bounds.right<=panel.right+1;
+   },null,{timeout:3000});
+   assert(await more.locator('button').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>{
+    const r=n.getBoundingClientRect();
+    return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   })),`Optional actions must be reachable at ${width}×${height}`);
+   await page.keyboard.press('Escape');
+   assert(await trigger.evaluate(el=>!el.parentNode.open&&document.activeElement===el));
+  }
   await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>{document.documentElement.removeAttribute('data-reward-theme');applyTheme('dark');setI18nLanguage('zh-CN');document.body.style.zoom=1;document.documentElement.style.setProperty('--fz',1);});
   await primary.scrollIntoViewIfNeeded();fs.mkdirSync('output/model-service',{recursive:true});await page.screenshot({path:`output/model-service/actions-${engine.name()}.png`});
   assert.deepEqual(errors,[]);console.log(`PASS ${engine.name()}: validate/save order, failures, retained draft, duplicate/late requests, profile switching, optional actions and ${cases} footer/menu layouts`);

@@ -4711,7 +4711,7 @@ body.pane-resizing iframe { pointer-events: none; }
 }
 
 /* Decision-oriented security operations dashboard. */
-.dashboard-view { padding:24px 28px 48px; background:linear-gradient(145deg,rgba(247,244,237,.72),rgba(235,246,243,.74) 48%,rgba(239,240,248,.76)); }
+.dashboard-view { padding:24px 28px 48px; background:linear-gradient(145deg,rgba(247,244,237,.72),rgba(235,246,243,.74) 48%,rgba(239,240,248,.76)),var(--desk-canvas,var(--bg)); }
 .dashboard-header { align-items:flex-start; margin-bottom:16px; }
 .dashboard-heading { flex:1; display:flex; align-items:center; gap:11px; min-width:0; }
 .dashboard-heading .dashboard-title-icon { flex:0 0 38px; width:38px; height:38px; margin:0; border-radius:12px; }
@@ -5455,14 +5455,6 @@ dialog[open] {
 .skeleton-bar.w85 { width: 85%; }
 .skeleton-bar.w40 { width: 40%; }
 
-/* 页签/视图切换：交叉淡入代替硬切 */
-@keyframes panelFadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-[data-system-panel]:not(.hidden),
-#dashboard-view:not(.hidden),
-#rules-view:not(.hidden) {
-  animation: panelFadeIn var(--motion-med) var(--ease-out-soft) both;
-}
-
 /* 安全结论徽章：打开邮件时弹入，强化"刚判完"的感知 */
 @keyframes badgePopIn { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
 #reading-content .security-result-trigger { animation: badgePopIn .32s var(--ease-spring) both; }
@@ -5481,7 +5473,7 @@ input, select, textarea, [contenteditable] {
   transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
 
-/* 看板：卡片悬浮微浮 + KPI 错峰入场 */
+/* 看板卡片的悬停反馈 */
 .dashboard-panel {
   transition: transform var(--motion-med) var(--ease-out-soft), box-shadow var(--motion-med) var(--ease-out-soft), border-color var(--motion-med) ease;
 }
@@ -5490,11 +5482,6 @@ input, select, textarea, [contenteditable] {
   border-color: rgba(50,106,86,.18);
   box-shadow: 0 16px 36px rgba(47,78,65,.09), inset 0 1px white;
 }
-#dashboard-view:not(.hidden) .dashboard-metric { animation: readPaneIn .4s var(--ease-out-soft) both; }
-#dashboard-view:not(.hidden) .dashboard-metric:nth-child(2) { animation-delay: .05s; }
-#dashboard-view:not(.hidden) .dashboard-metric:nth-child(3) { animation-delay: .1s; }
-#dashboard-view:not(.hidden) .dashboard-metric:nth-child(4) { animation-delay: .15s; }
-
 /* 子弹窗（签名管理等）与主弹窗同一套开合语言 */
 .compose-subdialog:not(.hidden) .compose-subdialog-backdrop { animation: modalBackdropIn var(--motion-med) ease-out both; }
 .compose-subdialog:not(.hidden) > section { animation: modalPopIn .3s var(--ease-spring) both; }

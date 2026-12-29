@@ -1,6 +1,24 @@
 // Temporary mailbox fixture only; all update checks are mocked, no install runs.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {chromium,webkit}=require('playwright');
+
+async function checkActionContrast(button,context) {
+ const result=await button.evaluate(el=>{
+  const ctx=document.createElement('canvas').getContext('2d');
+  const lum=color=>{
+   ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
+   return [...ctx.getImageData(0,0,1,1).data].slice(0,3).map(v=>{
+    v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+   }).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+  };
+  const background=lum(getComputedStyle(el).backgroundColor);
+  return [el,...el.querySelectorAll('span,svg')].map(n=>{
+   const s=getComputedStyle(n),fg=lum(n instanceof SVGElement?s.stroke:s.color);
+   return {element:n.tagName,ratio:(Math.max(fg,background)+.05)/(Math.min(fg,background)+.05)};
+  });
+ });
+ assert(result.every(n=>n.ratio>=4.5),JSON.stringify({context,result}));
+}
 (async()=>{
  const browser=await(process.env.MAILAI_BROWSER==='webkit'?webkit:chromium).launch({headless:true});
  try{
@@ -8,7 +26,7 @@ const {chromium,webkit}=require('playwright');
  const notes='优化设置与邮件交互。\nResponsive layouts, theme palettes and bilingual controls.';
  p.on('pageerror',e=>errors.push(e.message));
  await p.route(/\/api\/system\/update(?:\?.*)?$/,r=>{if(r.request().url().includes('force=true'))forced++;return r.fulfill({json:{current_version:'2.8.15',latest_version:available?'2.8.16':'2.8.15',device:'macos-arm64',supported:true,available,installable:false,notes,published_at:published,release_url:'https://github.com/langjiahui/MailAI/releases/tag/v2.8.15'}})});
- await p.goto('http://127.0.0.1:18795/?shell=macos');await p.locator('#app-preloader').waitFor({state:'detached'});await p.evaluate(()=>initialLoad);
+ await p.goto(process.env.MAILAI_TEST_URL||'http://127.0.0.1:18795/?shell=macos');await p.locator('#app-preloader').waitFor({state:'detached'});await p.evaluate(()=>initialLoad);
  assert(await p.evaluate(()=>_systemConfig.accounts.every(a=>a.user.endsWith('@example.test'))));
  await p.evaluate(async()=>{for(const item of ['theme_monochrome','theme_baowu'])await api('/api/companion/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item,token:crypto.randomUUID()})});await mailaiPet.refresh();showSystemView('about');});
  await p.waitForFunction(()=>document.getElementById('app-version-label').textContent==='MailAI 2.8.15');
@@ -28,6 +46,19 @@ const {chromium,webkit}=require('playwright');
   assert.equal(await p.locator('#app-release-date').getAttribute('datetime'),published.replace('Z','.000Z'));
   assert.match(await p.locator('#app-release-date').textContent(),language==='en'?/Oct/:/10月/);
   assert.equal(await p.locator('.author-links a').getAttribute('href'),'https://github.com/langjiahui/MailAI/issues');
+  if(width===1512 && language==='zh-CN'){
+   for(const action of await p.locator('.about-overview :is(.action-btn,.author-guide):visible').all()){
+    await action.hover();
+    await checkActionContrast(action,{...context,action:await action.textContent(),state:'hover'});
+   }
+   await p.mouse.move(5,5);
+   await p.locator('#btn-check-update').focus();await p.keyboard.press('Tab');
+   const release=p.locator('#app-release-link');
+   // WebKit can skip links in the tab order depending on keyboard preferences.
+   await release.focus();
+   assert(await release.evaluate(el=>el.matches(':focus-visible') && getComputedStyle(el).outlineStyle!=='none'));
+   await checkActionContrast(release,{...context,state:'keyboard'});
+  }
   assert((await p.locator('[data-i18n="about.t3Copy"]').textContent()).includes(language==='en'?'Automatic analysis':'自动分析'));
   assert(!(await p.locator('#app-release-summary').evaluate(n=>n.open)));
   if((['','theme_monochrome'].includes(theme)&&mode==='light'&&language==='zh-CN'&&width===1512)||(theme==='theme_baowu'&&mode==='dark'&&language==='en'&&[390,2560].includes(width)))await p.screenshot({path:`${out}/${theme}-${mode}-${language}-${width}-${process.env.MAILAI_BROWSER||'chromium'}.png`});checked++;

@@ -12,16 +12,20 @@ function installLogo(button) {
     revision = 0;
 
   function resources() {
+    // Avoid flashing the finished fallback image while loading the first
+    // animated entrance. Keep a single live preference through playback.
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    if (!reduced.matches) button.dataset.logoState = 'loading';
     const css = new Promise((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
       link.onload = resolve;
       link.onerror = reject;
-      link.href = new URL('./author-ljh.css?v=9', import.meta.url);
+      link.href = new URL('./author-ljh.css?v=10', import.meta.url);
       document.head.append(link);
     });
     return Promise.all([import('./author-logo-mark.js?v=8'), css]).then(([geometry]) =>
-      createLogo(button, open, geometry)
+      createLogo(button, open, geometry, reduced)
     );
   }
   async function sync() {
@@ -47,10 +51,9 @@ function installLogo(button) {
   sync();
 }
 
-function createLogo(button, open, { palette, model, resting, rgb, clamp }) {
+function createLogo(button, open, { palette, model, resting, rgb, clamp }, reduced) {
   const root = document.documentElement;
   const canvas = button.querySelector('canvas');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const forced = matchMedia('(forced-colors: active)');
   const active = () => open() && !document.hidden && (window.mailaiEnergy?.active() ?? document.hasFocus());
   const probe = document.createElement('span');
@@ -59,7 +62,7 @@ function createLogo(button, open, { palette, model, resting, rgb, clamp }) {
 
   // Resolve CSS variables once per theme change. The worker has no access to the DOM.
   function color(variable, fallback) {
-    probe.style.setProperty('color', 'var(' + variable + ')', 'important');
+    probe.style.setProperty('color', 'var(' + variable + ',' + rgb(fallback) + ')', 'important');
     const value = getComputedStyle(probe).color;
     const parts = value.match(/[\d.]+/g);
     if (!parts || parts.length < 3) return fallback;
@@ -76,7 +79,7 @@ function createLogo(button, open, { palette, model, resting, rgb, clamp }) {
       mono: root.dataset.rewardTheme === 'theme_monochrome',
       blue: root.dataset.rewardTheme === 'theme_baowu',
       accent: color('--desk-accent', ink),
-      background: color('--ljh-ground', dark ? [13, 13, 13] : [251, 251, 251]),
+      background: color('--desk-surface', dark ? [13, 13, 13] : [251, 251, 251]),
     };
   }
   const svg = (tag, attrs) => {
@@ -158,6 +161,7 @@ function createLogo(button, open, { palette, model, resting, rgb, clamp }) {
     if (
       failed ||
       lost ||
+      root.hasAttribute('data-ui-motion-paused') ||
       reduced.matches ||
       forced.matches ||
       navigator.connection?.saveData ||
@@ -284,7 +288,7 @@ function createLogo(button, open, { palette, model, resting, rgb, clamp }) {
         fail();
         return;
       }
-      const job = (worker = new Worker(new URL('./author-logo-scene.js?v=8', import.meta.url), {
+      const job = (worker = new Worker(new URL('./author-logo-scene.js?v=9', import.meta.url), {
         type: 'module',
         name: 'LJH',
       }));
@@ -292,7 +296,7 @@ function createLogo(button, open, { palette, model, resting, rgb, clamp }) {
         event.preventDefault();
         if (worker === job) fail();
       };
-      job.onmessage = ({ data: { bmp, end, level, elapsed: time } }) => {
+      job.onmessage = ({ data: { bmp, end, level, forming, elapsed: time } }) => {
         if (worker !== job || syncMotion() < 0) {
           bmp?.close();
           return;
@@ -313,7 +317,7 @@ function createLogo(button, open, { palette, model, resting, rgb, clamp }) {
           elapsed = time;
           if (level === 0) button.classList.add('ljh-economy');
           button.classList.add('ljh-live');
-          button.classList.toggle('ljh-forming', time < 1.7);
+          button.classList.toggle('ljh-forming', forming);
           button.classList.remove('ljh-pending');
           // No queue of images when the renderer is occupied with mail UI.
           job.postMessage('ok');
@@ -459,7 +463,7 @@ function createLogo(button, open, { palette, model, resting, rgb, clamp }) {
     appearance.observe(root, {
       attributes: true,
       attributeOldValue: true,
-      attributeFilter: ['data-theme', 'data-reward-theme'],
+      attributeFilter: ['data-theme', 'data-reward-theme', 'data-ui-motion-paused'],
     });
     observer.observe(button);
     played = false;

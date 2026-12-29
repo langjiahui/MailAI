@@ -316,8 +316,7 @@ document.getElementById('btn-confirm-logout').addEventListener('click', async ()
       resetReadingPane(); updateSidebar(); applyFilters();
     }
     selectSystemTab('account');
-    document.querySelector('.layout').classList.add('hidden');
-    document.getElementById('system-view').classList.remove('hidden');
+    setSystemViewVisible(true);
     toast(clearHistory ? mailaiText('已删除邮箱并清空本地邮件历史') : mailaiText('已删除邮箱，本地邮件历史已保留'), 'success');
   } catch (err) { toast(mailaiText('删除失败：') + mailaiSystemMessage(err.message), 'error'); }
   finally { setLoading(button, false); }

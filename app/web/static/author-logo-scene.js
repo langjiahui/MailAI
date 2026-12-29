@@ -1,400 +1,270 @@
-// Purely decorative. Only the author panel starts this module worker.
+// Only the visible author panel starts this module worker.
 import { clamp, mix, rgb, palette, model, resting } from './author-logo-mark.js?v=8';
+
 const sm = (a, b, x) => {
   const t = clamp((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const wave = (x, w) => Math.exp((-x * x) / w / w);
-function trace(g, p) {
+const duration = 3.93;
+const sheet = model(0, 0, 0);
+const middle = ([x, y], [u, v]) => [(x + u) / 2, (y + v) / 2];
+function trace(g, points) {
   g.beginPath();
-  g.moveTo(...p[0]);
-  for (let k = 1; k < p.length; k++) g.lineTo(...p[k]);
+  g.moveTo(...points[0]);
+  for (let i = 1; i < points.length; i++) g.lineTo(...points[i]);
   g.closePath();
 }
-function paperLogo(g, p, shine, time) {
-  const lift = sm(1.72, 2.95, time);
-  const { sides, planes, outline } = lift === 1 ? resting : model(0, 0, lift);
-  g.save();
-  g.translate(0, -7 + (1 - lift) * 17);
-  if (time > 1.7) {
-    g.globalAlpha = sm(1.7, 2.78, time);
-    g.lineWidth = 1.1;
-    g.strokeStyle = rgb(p.edge, 0.39);
-    for (const { points, axis, colors } of sides) {
-      if (!points.length) continue;
-      const grad = g.createLinearGradient(...axis);
-      for (const [t, l, c] of colors) grad.addColorStop(t, rgb(p.alloy(l, c)));
-      g.fillStyle = grad;
-      trace(g, points);
-      g.fill();
-      g.stroke();
-    }
-  }
-  for (let j = 0; j < planes.length; j++) {
-    const { points, axis, colors } = planes[j];
-    const roll = [0.08, 0.13, 0.15, 0.06, 0.125, 0.035, 0.075, 0][j];
-    const a = sm(0.57 + roll, 1.69 + roll, time),
-      gl = sm(1.23 + roll, 2.6 + roll, time);
-    const grad = g.createLinearGradient(...axis);
-    for (const [t, l, c] of colors) grad.addColorStop(t, rgb(p.tone(l, c)));
-    g.fillStyle = grad;
-    trace(g, points);
-    g.globalAlpha = 0.29 * a + 0.71 * gl;
-    g.fill();
-    if (time < 2.66) {
-      g.globalAlpha = sm(0.54 + roll, 1.56 + roll, time) * (1 - sm(1.75 + roll, 2.59, time));
-      g.save();
-      g.lineWidth = 1.13;
-      const ll = g.createLinearGradient(...axis);
-      ll.addColorStop(0, rgb(p.key, 0.35));
-      ll.addColorStop(0.46, rgb(p.fg, 0.91));
-      ll.addColorStop(1, rgb(p.key, 0.65));
-      g.strokeStyle = ll;
-      g.setLineDash([880, 900]);
-      g.lineDashOffset = 880 * (1 - sm(0.49 + roll, 1.64 + roll, time));
-      g.stroke();
-      g.restore();
-      g.globalAlpha = 0.29 * a + 0.71 * gl;
-    }
+function paintFace(g, face, tone) {
+  const fill = g.createLinearGradient(...face.axis);
+  for (const [stop, light, tint] of face.colors) fill.addColorStop(stop, rgb(tone(light, tint)));
+  return fill;
+}
 
-    g.save();
-    g.clip();
-    if (shine > -1.5 && shine < 1.5) {
-      const x = shine * 310,
-        gl = g.createLinearGradient(x - 80, -33, x + 80, 33);
-      for (const [t, k] of [
-        [0, 0],
-        [0.36, 0.15],
-        [0.52, 0.61],
-        [0.54, 0.44],
-        [1, 0],
-      ])
-        gl.addColorStop(t, rgb(p.edge, k * (p.dark ? 0.87 : 0.59)));
-      g.fillStyle = gl;
-      g.fillRect(-250, -170, 500, 340);
-    }
-    g.lineWidth = 1.48;
-    g.strokeStyle = rgb(p.edge, 0.4);
-    g.stroke();
-    g.restore();
-  }
-  if (lift > 0) {
-    trace(g, outline);
-    g.globalAlpha = lift;
-    g.lineWidth = 1.65;
-    g.strokeStyle = rgb(p.edge, 0.69);
-    g.stroke();
-  }
-  g.restore();
+// One envelope per fold. The centre joint catches first, then the two runs
+// of paper join outwards to the tips. Coordinates are in the SVG viewBox.
+// x, y, width, roll, bend x/y, first contact, start vertex of the join
+const routes = {
+  'J hook':    [-187,  152, 116,  .28,   78,  17,  .95, 1],
+  'J upright': [ 120, -145, 120,  .24,  -79, -12,  .98, 3],
+  'J return':  [-403,   84, 104, -.28,   35,  61, 1.14, 2],
+  'H fold':    [ 206,  153,  87, -.26,   72, -28, 1.16, 0],
+  'L foot':    [-175, -150,  88, -.21,  -88,  43, 1.39, 2],
+  'H front':   [ 443,   57, 119,  .22,   -4, -72, 1.41, 3],
+  'L front':   [-436,  -77, 119,  .21,   28, -55, 1.68, 3],
+  'H spine':   [ 382, -107, 103, -.28,  -38, -31, 1.71, 3],
+};
+function divide(a, b, c) {
+  const ab = middle(a, b), bc = middle(b, c), ca = middle(c, a);
+  return [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]];
 }
-const duration = 3.93;
-function noise(seed) {
-  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+function triangle(points) {
+  const [a, b, c] = points;
+  const x = (a[0] + b[0] + c[0]) / 3, y = (a[1] + b[1] + c[1]) / 3;
+  return { x, y, local: points.map(([u, v]) => [u - x, v - y]) };
 }
-const layers = [
-  // flight start, initial size, roll, arch, onset, dissolve, target, orbit handedness
-  [-0.806, -0.31, 113, -0.31, -129, 0.01, 2.19, -188, -49, 1],
-  [0.763, 0.37, 123, -0.36, 113, 0.04, 2.34, 183, 23, 1],
-  [-0.74, 0.53, 86, 0.26, 115, 0.16, 2.04, -113, 64, -1],
-  [0.81, -0.46, 92, 0.27, -89, 0.17, 2.02, 174, -48, -1],
-  [-0.3, 0.76, 46, -0.43, 60, 0.14, 1.48, -62, 88, 1],
-  [0.29, -0.78, 52, -0.26, -50, 0.07, 1.57, 28, -66, 1],
-  [0.92, 0.07, 57, -0.05, -91, 0.31, 1.74, 128, -4, -1],
-  [-0.9, 0.16, 61, 0.15, -82, 0.25, 1.79, -184, 0, 1],
-  [-0.45, -0.73, 45, 0.24, 43, 0.53, 1.79, -8, -56, -1],
-  [0.54, 0.77, 46, 0.28, -62, 0.4, 1.8, 111, 21, 1],
-];
-function envelopeState(f, t) {
-  const [xx, yy, size, roll, arch, start, end, x, y, spin] = f;
-  const u = clamp((t - start) / (end - start)),
-    v = sm(0, 1, u);
-  const ext = (1 - sm(0, 0.23, u)) * 0.17;
-  const k = 0.33 * v + 0.16 * u - ext;
-  return [
-    mix(xx * 549, x, k) - spin * 18 * Math.sin(Math.PI * u),
-    // Keep the upper envelopes inside the scrollport, above the card lip.
-    mix(yy * 185, y, k) + arch * 1.52 * (0.42 * v + 0.22 * u) * (1 - k),
-    size * (0.68 + 0.32 * sm(-0.14, 0.21, u)) * (1 - 0.27 * v - 0.73 * sm(0.724, 1, u)),
-    roll + spin * (0.21 * Math.sin(3.2 * u) - 0.28 * v),
-    sm(-0.09, 0.19, u) * (1 - sm(0.77, 0.999, u)),
-    u,
-  ];
-}
-function drawEnvelope(g, f, t, p) {
-  const [x, y, size, roll, alpha, u] = envelopeState(f, t);
-  if (alpha < 0.008 || size < 1 || t < f[5]) return;
-  const spin = f[9],
-    pitch = 0.28 * spin + 0.47 * Math.sin(4 * u + spin),
-    yaw = spin * (0.52 - 0.8 * u) + 0.25 * Math.cos(u * 3 + f[1] * 2);
-  const tiltX = Math.sin(pitch),
-    tiltY = Math.sin(yaw),
-    cy = Math.cos(yaw),
-    cx = Math.cos(pitch);
-  function vertex(a, b, z) {
-    const Y = b * cx - z * tiltX,
-      Z = b * tiltX + z * cx,
-      X = cy * a + tiltY * Z;
-    const proj = 1 / (1 - (Z * cy - a * tiltY) * 0.0038);
-    return [X * proj, Y * proj];
-  }
-  const a = vertex(-50, -33, 0),
-    b = vertex(50, -33, 0),
-    c = vertex(50, 33, 0),
-    d = vertex(-50, 33, 0);
-  const m = vertex(0, -6, 4),
-    r = vertex(0, 9, 7),
-    q = vertex(0, 12, 5);
-  g.save();
-  g.translate(x, y);
-  g.rotate(roll);
-  g.scale(size / 100, size / 100);
-  g.globalAlpha = alpha;
-  const facet = (pts, start, end, l, h, c) => {
-    const gr = g.createLinearGradient(...start, ...end);
-    gr.addColorStop(0, rgb(p.tone(l, c)));
-    gr.addColorStop(1, rgb(p.tone(h, 0.68 * c)));
-    trace(g, pts);
-    g.fillStyle = gr;
-    g.fill();
-    g.lineWidth = 0.55;
-    g.strokeStyle = rgb(p.edge, 0.48);
-    g.stroke();
-  };
-  facet([a, b, c, d], a, c, 0.94, 0.49, 0.36);
-  facet([a, d, m], a, m, 0.88, 0.41, 0.69);
-  facet([b, c, m], c, m, 0.69, 0.32, 0.89);
-  facet([d, m, c], m, c, 0.69, 0.91, 0.25);
-  trace(g, [a, b, q]);
-  g.fillStyle = rgb(p.bg, 0.38);
-  g.fill();
-  facet([a, b, r], a, r, 0.98, 0.82, 0.18);
-  g.restore();
-}
-function sampleTarget(rng, plane) {
-  const pts = plane.points;
-  const a = pts[0],
-    b = pts[1],
-    c = pts[2],
-    d = pts[3];
-  let u = rng(),
-    v = rng();
-  if (rng() < 0.18) {
-    if (rng() < 0.5) u = +(rng() < 0.5);
-    else v = +(rng() < 0.5);
-  }
-  return [mix(mix(a[0], b[0], u), mix(d[0], c[0], u), v), mix(mix(a[1], b[1], u), mix(d[1], c[1], u), v) - 7];
-}
-// Precompute a deterministic flight for each particle. Targets lie on the final SVG folds.
-function bake(count) {
-  const random = noise(416),
-    out = [];
-  const order = [
-    [6, 7, 6, 6, 7],
-    [2, 2, 4, 4, 3],
-    [0, 1, 0, 1, 7],
-    [2, 4, 3, 2],
-    [0, 1, 1, 5],
-    [5, 5, 3, 5],
-    [2, 3, 4, 3],
-    [6, 7, 7],
-    [5, 5, 6],
-    [4, 2, 1],
-  ];
-  for (let i = 0; i < count; i++) {
-    const fi = i % layers.length,
-      f = layers[fi],
-      ids = order[fi],
-      id = ids[Math.floor(random() * ids.length)];
-    const [x, y] = sampleTarget(random, resting.planes[id]);
-    const t0 = f[5] + (f[6] - f[5]) * (0.035 + 0.912 * Math.pow(random(), 0.93));
-    const [x0, y0, w, roll] = envelopeState(f, t0);
-    const offx = (random() - 0.5) * w,
-      offy = (random() - 0.5) * w * 0.64;
-    const a = x0 + offx * Math.cos(roll) - offy * Math.sin(roll),
-      b = y0 + offy * Math.cos(roll) + offx * Math.sin(roll);
-    const end = Math.max(t0 + 0.61, 0.94 + 0.76 * t0 + 0.29 * random() + 0.37 * random() + (0.095 * x) / 220);
-    const arc = f[4] * (0.71 + random() * 0.46),
-      whirl = random() ** 4 * 36 + 3;
-    const h = fi === 4 || fi === 5 || fi >= 8 ? 1 : 0;
-    const xx = mix(a, f[7], 0.6) + Math.sign(a) * (h ? 109 : 30) + whirl * (random() - 0.5);
-    const yy = mix(b, f[8], 0.5) + arc + whirl * (random() - 0.5);
-    const size = 0.55 + Math.pow(random(), 3) * 2.46;
-    out.push({
-      x,
-      y,
-      a,
-      b,
-      c: xx,
-      d: yy,
-      ex: mix(f[7], x, 0.22) - Math.sign(a) * 55,
-      ey: mix(f[8], y, 0.31) + 0.14 * arc,
-      from: t0,
-      to: end,
-      size,
-      whirl,
-      angle: 6.28 * random(),
-      tint: Math.floor(random() * 4),
-      z: random(),
+
+// Subdivide the flaps and the destination panel in the same order. Every
+// moving triangle owns one patch of the finished surface, even on low tiers.
+function envelope({ name, points }) {
+  const [x, y, width, roll, bendX, bendY, contact, corner] = routes[name];
+  const paper = [[-.5, -.32], [.5, -.32], [.5, .32], [-.5, .32]];
+  const centre = middle(middle(points[0], points[2]), middle(points[1], points[3]));
+  const distance = (u, v) => Math.hypot(u - points[corner][0], v - points[corner][1]);
+  const length = Math.max(...points.map(pt => distance(...pt)));
+  const pieces = [];
+  let last = 0;
+  for (let flap = 0; flap < 4; flap++) {
+    const next = (flap + 1) % 4;
+    const from = divide(paper[flap], paper[next], [0, flap === 0 ? .12 : -.055]);
+    const to = divide(points[flap], points[next], centre);
+    to.forEach((target, i) => {
+      const end = triangle(target);
+      const order = distance(end.x, end.y) / length;
+      const land = contact + .64 * order;
+      const launch = .16 + (contact - .95) * .84 + .39 * order;
+      last = Math.max(last, land);
+      const angle = i * 2.4 + flap * 1.57 + roll * 5;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      pieces.push({
+        from: triangle(from[i]), end, target, flap, launch, land,
+        dx: bendX + 34 * cos, dy: bendY + 24 * sin,
+        spin: .68 * sin, yaw: 1.42 * cos, pitch: 1.1 * sin, depth: 48 + 68 * cos,
+      });
     });
   }
-  return out;
+  return { x, y, width, roll, pieces, last, delay: (contact - .95) * .22 };
 }
-function texture(p) {
-  const c = new OffscreenCanvas(256, 64);
-  const g = c.getContext('2d');
-  const hues = [p.key, p.fg, p.edge, p.tone(0.72, 0.7)];
-  if (!p.dark) hues[2] = p.high;
-  hues.forEach((h, i) => {
-    const x = 32 + 64 * i;
-    const grad = g.createRadialGradient(x, 32, 0, x, 32, 32);
-    for (const [t, k] of [
-      [0, 1],
-      [0.115, 1],
-      [0.156, 0.58],
-      [0.23, 0.19],
-      [0.51, 0.05],
-      [1, 0],
-    ])
-      grad.addColorStop(t, rgb(h, k));
-    g.fillStyle = grad;
-    g.fillRect(i * 64, 0, 64, 64);
+const letters = sheet.planes.map(envelope);
+const joined = Math.max(...letters.map(letter => letter.last));
+
+// A shared drift keeps each envelope closed until its first flap peels off.
+// Rotation is around each fragment's own centre, with perspective in flight.
+function flight(piece, letter, t) {
+  const { from, end, launch, land } = piece;
+  const u = sm(launch, land, t);
+  const air = 4 * u * (1 - u);
+  const drift = sm(letter.delay - .15, 1.35, t);
+  const roll = letter.roll * (1.24 - .94 * drift);
+  const width = letter.width * (.86 + .14 * sm(letter.delay, letter.delay + .4, t));
+  const sx = letter.x * (1.04 - .21 * drift) + width * (from.x * Math.cos(roll) - from.y * Math.sin(roll));
+  const sy = letter.y * (1 - .21 * drift) + width * (from.x * Math.sin(roll) + from.y * Math.cos(roll));
+  const x = mix(sx, end.x, u) + piece.dx * air, y = mix(sy, end.y, u) + piece.dy * air;
+  const z = piece.depth * air + (piece.flap === 0 ? 2 : 0) * (1 - u);
+  const spin = roll * (1 - u) + piece.spin * air;
+  const cr = Math.cos(spin), sr = Math.sin(spin);
+  const cy = Math.cos(piece.yaw * air), syaw = Math.sin(piece.yaw * air);
+  const cp = Math.cos(piece.pitch * air), sp = Math.sin(piece.pitch * air);
+  const points = from.local.map(([a, b], i) => {
+    const dx = mix(a * width, end.local[i][0], u), dy = mix(b * width, end.local[i][1], u);
+    const ax = dx * cy + dy * sp * syaw, ay = dy * cp;
+    const k = (1 - .15 * air) * 720 / (720 - z + dx * syaw - dy * sp * cy);
+    return [x + (ax * cr - ay * sr) * k, y + (ax * sr + ay * cr) * k];
   });
-  return c;
+  return { piece, points, x, y, z, u, air, alpha: sm(letter.delay - .06, letter.delay + .26, t) };
 }
-function tracks(g, t, p) {
-  for (const [i, f] of layers.entries()) {
-    if (t <= f[5] + 0.05 || t > 3.22) continue;
-    const u = sm(f[5], f[6] + 0.48, t),
-      alpha = sm(0.0, 0.42, u) * (1 - sm(0.57, 1, u));
-    if (alpha < 0.01) continue;
-    for (let j = 0; j < 3; j++) {
-      const [sx, sy] = envelopeState(f, t * 0.67 - j * 0.03),
-        ex = f[7],
-        ey = f[8],
-        h = f[4] * (0.96 + j * 0.15);
-      const speed = clamp((t - f[5] - 0.08) * 1.08);
-      const line = g.createLinearGradient(sx, sy, ex, ey);
-      line.addColorStop(0, rgb(p.key, 0));
-      line.addColorStop(clamp(speed * 0.86, 0.01, 0.96), rgb(p.key, (1 - j * 0.25) * alpha * 0.54));
-      line.addColorStop(clamp(speed, 0.02, 1), rgb(p.key, 0));
-      g.lineWidth = j === 0 ? 1.04 : 0.58;
-      g.strokeStyle = line;
-      g.beginPath();
-      g.moveTo(sx, sy);
-      g.bezierCurveTo(
-        mix(sx, ex, 0.56) + Math.sign(sx) * 40,
-        mix(sy, ey, 0.5) + h,
-        ex - Math.sign(sx) * 55,
-        ey + h * 0.14,
-        ex,
-        ey
-      );
-      g.stroke();
-    }
-  }
+
+// A short taper follows the leading corner, disappearing before contact.
+function trail(g, { piece, x, y, air, u }, ink) {
+  const dx = piece.end.x - x, dy = piece.end.y - y;
+  const length = Math.hypot(dx, dy);
+  if (length < 24 || air < .12) return;
+  const tail = Math.min(60, length * .29) * air;
+  const tx = dx / length, ty = dy / length;
+  const w = 1.7 * air;
+  trace(g, [[x + ty * w, y - tx * w], [x - tx * tail, y - ty * tail], [x - ty * w, y + tx * w]]);
+  g.fillStyle = ink;
+  g.globalAlpha = air * (.14 + .28 * u);
+  g.fill();
 }
-// Draw motion streaks on light paper, using a cached sprite for dark-mode highlights.
-function stream(g, t, p, pts, atlas, unit) {
-  tracks(g, t, p);
-  const scale = Math.max(0.95, Math.min(2.1, Math.sqrt(1 / unit) * 1.15));
-  const base = [rgb(p.key), rgb(p.fg), rgb(p.dark ? p.edge : p.high), rgb(p.tone(0.73, 0.75))];
-  let last;
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
-    if (t < a.from || t > a.to + 0.7) continue;
-    const r = clamp((t - a.from) / (a.to - a.from)),
-      v = (r + r * r * (3 - 2 * r)) * 0.5,
-      m = 1 - v;
-    const alpha =
-      (0.5 + 0.5 * a.z) *
-      sm(a.from, a.from + 0.095, t) *
-      (1 - sm(Math.max(a.to, 1.86) + 0.03, Math.max(a.to, 1.86) + 0.62, t));
-    if (alpha < 0.018) continue;
-    const travel = (1 - Math.abs(2 * v - 1) ** 2) * a.whirl;
-    const x =
-      m * m * m * a.a +
-      3 * v * m * m * a.c +
-      3 * v * v * m * a.ex +
-      v * v * v * a.x +
-      travel * Math.cos(v * 7 + a.angle);
-    const y =
-      m * m * m * a.b +
-      3 * v * m * m * a.d +
-      3 * v * v * m * a.ey +
-      v * v * v * a.y +
-      travel * Math.sin(v * 7 + a.angle);
-    const size =
-      a.size * scale * (p.dark ? 1 : 0.92) * (1 + 0.21 * Math.cos(6 * v + a.angle) + 0.23 * sm(0.9, 0.99, v));
-    g.globalAlpha = alpha * (p.dark ? 1 : 0.83) * (1 - 0.77 * sm(1.69, 2.28, t) * sm(0.65, 1, r));
-    if (p.dark && (a.z > 0.8 || a.size > 2.16)) {
-      const d = 7.2 * size;
-      g.drawImage(atlas, 64 * a.tint, 0, 64, 64, x - d * 0.5, y - d * 0.5, d, d);
-    } else {
-      if (last !== a.tint) {
-        last = a.tint;
-        g.fillStyle = base[a.tint];
-      }
-      if (r < 0.9 && a.z > 0.25) {
-        const dx = m * m * (a.c - a.a) + 2 * m * v * (a.ex - a.c) + v * v * (a.x - a.ex),
-          dy = m * m * (a.d - a.b) + 2 * m * v * (a.ey - a.d) + v * v * (a.y - a.ey);
-        const distance = 0.025 + 0.042 * a.z;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x - dx * distance, y - dy * distance);
-        g.strokeStyle = base[a.tint];
-        g.lineWidth = size * 0.71;
-        g.stroke();
-      } else if (size > 1.75) {
-        g.beginPath();
-        g.moveTo(x - size * 0.75, y);
-        g.lineTo(x + size * 0.55, y - size * 0.56);
-        g.lineTo(x + size * 0.21, y + size * 0.59);
-        g.fill();
-      } else g.fillRect(x - 0.5 * size, y - 0.5 * size, size, size);
-    }
+
+function drawFlight(g, p, shard, detail) {
+  const { piece, points, u, air, alpha, surface } = shard;
+  const paper = [.97, .46, .78, .58][piece.flap];
+  const bounce = .65 + .32 * Math.sin(piece.spin * 3 + u * 5);
+  const light = mix(paper, bounce, air);
+  const fuse = sm(.82, 1, u);
+  trace(g, points);
+  g.globalAlpha = alpha;
+  if (detail && air > .03) {
+    const grad = g.createLinearGradient(...points[0], ...points[2]);
+    grad.addColorStop(0, rgb(p.tone(clamp(light + .22 * air), .27)));
+    grad.addColorStop(1, rgb(p.tone(clamp(light - .14 * air), .82)));
+    g.fillStyle = grad;
+  } else g.fillStyle = rgb(p.tone(light, .52));
+  g.fill();
+  // Match the precise destination gradient as the paper turns face-on.
+  if (fuse) {
+    g.globalAlpha = fuse;
+    g.fillStyle = surface;
+    g.fill();
   }
+  g.globalAlpha = alpha;
+  g.lineWidth = 1.1;
+  g.strokeStyle = air < .04 ? g.fillStyle : rgb(p.edge, .35 + .46 * air);
+  g.stroke();
   g.globalAlpha = 1;
 }
+
+function assembling(g, p, t, detail) {
+  const moving = [];
+  for (let i = 0; i < letters.length; i++) {
+    const letter = letters[i], face = sheet.planes[i];
+    const surface = paintFace(g, face, p.tone);
+    if (t >= letter.last) {
+      trace(g, face.points);
+      g.fillStyle = surface;
+      g.fill();
+      g.lineWidth = .75;
+      g.strokeStyle = rgb(p.edge, .35);
+      g.stroke();
+    }
+    for (const piece of letter.pieces) {
+      if (t < piece.land) {
+        const shard = flight(piece, letter, t);
+        shard.surface = surface;
+        moving.push(shard);
+        continue;
+      }
+      // Fill only the tiles that have physically arrived. At the last join
+      // the same gradient can cover the entire fold without a visible swap.
+      const age = t - piece.land;
+      if (age > .27 && t >= letter.last) continue;
+      trace(g, piece.target);
+      if (t < letter.last) {
+        g.strokeStyle = g.fillStyle = surface;
+        g.lineWidth = 1.2;
+        g.stroke();
+        g.fill();
+      }
+      if (age < .27) {
+        const weld = 1 - sm(0, .27, age);
+        g.fillStyle = rgb(p.bg, weld * .26);
+        g.fill();
+        g.lineWidth = 1.7;
+        g.strokeStyle = rgb(p.dark ? p.edge : p.key, weld * .9);
+        g.stroke();
+      }
+    }
+  }
+  if (detail) {
+    const ink = rgb(p.key);
+    for (const shard of moving) {
+      if (detail === 2 || shard.piece.flap === 0) trail(g, shard, ink);
+    }
+    g.globalAlpha = 1;
+  }
+  moving.sort((a, b) => a.z - b.z);
+  for (const shard of moving) drawFlight(g, p, shard, detail);
+}
+
+// The joined sheet takes on thickness with the same camera and lighting
+// used by the draggable SVG. A dark reflection precedes the travelling
+// highlight so that even the white monochrome finish catches the light.
+function sculpture(g, p, t, lift) {
+  const mesh = lift === 1 ? resting : model(0, 0, lift);
+  const beam = mix(-395, 395, sm(2.72, 3.86, t));
+  let reflection;
+  if (Math.abs(beam) < 390) {
+    reflection = g.createLinearGradient(beam - 82, 26, beam + 82, -26);
+    reflection.addColorStop(0, rgb(p.bg, 0));
+    reflection.addColorStop(.30, rgb(p.bg, .18));
+    reflection.addColorStop(.49, rgb(p.edge, .22));
+    reflection.addColorStop(.57, rgb(p.edge, .78));
+    reflection.addColorStop(.62, rgb(p.edge, .37));
+    reflection.addColorStop(1, rgb(p.edge, 0));
+  }
+  function draw(face, side) {
+    if (!face.points.length) return;
+    trace(g, face.points);
+    g.fillStyle = paintFace(g, face, side ? p.alloy : p.tone);
+    g.fill();
+    g.lineWidth = side ? 1.1 : .75;
+    g.strokeStyle = rgb(p.edge, .35);
+    g.stroke();
+    if (reflection) {
+      g.fillStyle = reflection;
+      g.fill();
+    }
+  }
+  g.globalAlpha = lift;
+  for (const side of mesh.sides) draw(side, true);
+  g.globalAlpha = 1;
+  for (const face of mesh.planes) draw(face, false);
+  trace(g, mesh.outline);
+  g.lineWidth = 1.65;
+  g.strokeStyle = rgb(p.edge, .69 * lift);
+  g.stroke();
+}
+
 class Signature {
-  constructor(canvas, amount, p) {
+  constructor(canvas, level, p) {
     this.surface = canvas;
     this.g = canvas.getContext('2d');
-    this.pts = bake(amount);
+    this.level = level;
     this.p = p;
-    this.atlas = p.dark ? texture(p) : null;
   }
   frame(t) {
-    const { surface: c, g, p } = this,
-      w = c.width,
-      h = c.height;
-    const unit = Math.min(w / 1120, h / 540);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.save();
-    g.translate(w / 2, h / 2);
-    g.scale(unit, unit);
-
-    const show = 0.92 + 0.187 * sm(1.95, 2.96, t) + 0.075 * wave(t - 2.91, 0.255);
-    g.scale(show, show);
-    if (t < 3.66) {
+    const { surface: c, g, p } = this;
+    const lift = sm(joined + .22, 3.15, t);
+    const unit = Math.min(c.width / 1120, c.height / 540) * mix(.94, 1.107, lift);
+    g.resetTransform();
+    g.clearRect(0, 0, c.width, c.height);
+    g.setTransform(unit, 0, 0, unit, c.width / 2, c.height / 2);
+    g.translate(0, -7 * lift);
+    g.lineJoin = 'round';
+    if (lift < 1) {
       const light = g.createRadialGradient(0, 0, 8, 0, 0, 301);
-      light.addColorStop(0, rgb(p.key, (p.dark ? 0.14 : 0.07) * wave(t - 2.09, 0.73)));
-      light.addColorStop(1, rgb(p.bg, 0));
+      const strength = sm(.55, joined, t) * (1 - lift);
+      light.addColorStop(0, rgb(p.key, (p.dark ? .115 : .06) * strength));
+      light.addColorStop(1, rgb(p.key, 0));
       g.fillStyle = light;
       g.fillRect(-310, -310, 620, 620);
     }
-    if (t > 0.51) {
-      const shine = mix(-1.55, 1.55, sm(2.64, 3.88, t));
-      paperLogo(g, p, shine, t);
-      g.globalAlpha = 1;
-    }
-    if (t < 3.7) {
-      stream(g, t, p, this.pts, this.atlas, unit);
-      if (t < 2.4) for (let i = layers.length - 1; i >= 0; i--) drawEnvelope(g, layers[i], t, p);
-    }
-    g.restore();
+    if (lift === 0) assembling(g, p, t, this.level);
+    else sculpture(g, p, t, lift);
   }
 }
+
 // Worker owns the animation sampler and drawing context. Only a single image can be in flight.
 let job = null,
   began = 0,
@@ -403,16 +273,16 @@ let job = null,
   sent = 0,
   waiting = false;
 const budgets = [
-  { count: 350, width: 560, hz: 20 },
-  { count: 840, width: 850, hz: 30 },
-  { count: 1760, width: 1240, hz: 36 },
+  { width: 560, hz: 20 },
+  { width: 850, hz: 30 },
+  { width: 1240, hz: 36 },
 ];
 function tune() {
   const b = budgets[job.level],
     w = Math.round(Math.min(b.width, job.width)),
     h = Math.max(1, Math.round((w * 540) / 1120));
   job.gap = 1000 / b.hz;
-  job.fx = new Signature(new OffscreenCanvas(w, h), b.count, palette(job.paint));
+  job.fx = new Signature(new OffscreenCanvas(w, h), job.level, palette(job.paint));
 }
 function paint() {
   if (waiting || !job) return;
@@ -425,7 +295,8 @@ function paint() {
   }
   previous = now;
   const fx = job.fx;
-  fx.frame(0.12 + elapsed);
+  const time = elapsed + .1;
+  fx.frame(time);
   const bmp = fx.surface.transferToImageBitmap(),
     cost = performance.now() - now;
   if (cost > job.gap * 0.62 || delta > Math.max(68, job.gap * 1.7)) throttle += 1;
@@ -443,7 +314,7 @@ function paint() {
   }
   sent = performance.now();
   waiting = true;
-  postMessage({ bmp, level: job.level, elapsed }, [bmp]);
+  postMessage({ bmp, level: job.level, elapsed, forming: time < joined }, [bmp]);
 }
 self.onmessage = (e) => {
   if (e.data === 'ok') {

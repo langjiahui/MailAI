@@ -60,6 +60,7 @@ def main():
           const p=document.getElementById(''' + json.dumps(panel) + '''),s=getComputedStyle(p),child=p.firstElementChild.getBoundingClientRect();
           return {visible:p.classList.contains('scrollbar-visible'),width:s.scrollbarWidth||'',display:getComputedStyle(p,'::-webkit-scrollbar').display,
             gutter:p.offsetWidth-p.clientWidth,contentWidth:child.width,left:child.left,
+            edge:innerWidth-p.getBoundingClientRect().right,clearance:p.getBoundingClientRect().right-child.right,
             reserved:parseFloat(s.getPropertyValue('--settings-scrollbar-size'))};
         })())'''))
 
@@ -68,6 +69,7 @@ def main():
         state = metrics(panel)
         assert state['width'] == 'none' or state['display'] == 'none', state
         assert state['gutter'] == 0, state
+        assert 0 <= state['edge'] <= 8 and state['clearance'] >= 40, state
         return state
 
     wait(lambda: not view.isLoading())
@@ -78,6 +80,7 @@ def main():
     wait(lambda: metrics()['visible'])
     active = metrics()
     assert active['width'] == 'thin' or active['display'] == 'block', active
+    assert active['edge'] == before['edge'] and active['clearance'] >= 40, active
     assert abs(active['contentWidth'] - before['contentWidth']) <= 1, (before, active)
     after = idle()
     assert abs(after['contentWidth'] - before['contentWidth']) <= 1, (before, after)

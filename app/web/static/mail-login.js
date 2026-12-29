@@ -406,6 +406,21 @@
     }
   });
   // Returning to the ordinary editor must not retain a previous provider restriction.
+  // Keep credentials and submit together after a resize. Expanded server
+  // settings scroll like the other fields.
+  const accountPanel = el('mail-add-panel')?.closest('.system-panel');
+  if (accountPanel) new ResizeObserver(() => {
+    if (!accountPanel.clientHeight || !document.activeElement.matches('#mail-user,#mail-password')) return;
+    if (accountPanel.querySelector('.mail-advanced[open]')) return;
+    const submit = el('btn-connect-mail');
+    const top = el('mail-user').closest('label').getBoundingClientRect().top;
+    const bounds = accountPanel.getBoundingClientRect();
+    const bottom = submit.getBoundingClientRect().bottom;
+    const scale = bounds.height / accountPanel.offsetHeight;
+    if (bottom > bounds.bottom && bottom - top + 32 * scale <= bounds.height) {
+      accountPanel.scrollTop += (bottom - bounds.bottom) / scale + 16;
+    }
+  }).observe(accountPanel);
   const cancel = el('btn-cancel-add-mail');
   cancel.addEventListener('click', () => { selection.mail = ''; el('mail-user').setCustomValidity(''); });
   const addHint = el('btn-add-mail').querySelector('small'); addHint.removeAttribute('data-i18n');

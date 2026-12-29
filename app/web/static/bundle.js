@@ -4413,6 +4413,19 @@ const MAILAI_UI_COPY = {
   "mailView.cardsHint": ["保留现有布局，显示摘要与标签", "Current layout with summaries and tags"],
   "mailView.table": ["经典表格", "Classic table"],
   "mailView.tableHint": ["字段按列对齐，右侧阅读，可拖动调整列宽", "Aligned columns with adjustable widths and reading on the right"],
+  "mailView.sample.initial1": ["林", "L"],
+  "mailView.sample.initial2": ["陈", "C"],
+  "mailView.sample.from1": ["林晓", "Lin"],
+  "mailView.sample.from2": ["陈远", "Chen"],
+  "mailView.sample.from3": ["苏然", "Su"],
+  "mailView.sample.subject1": ["项目进度确认", "Project update"],
+  "mailView.sample.subject2": ["设计评审邀请", "Design review"],
+  "mailView.sample.subject3": ["会议纪要", "Meeting notes"],
+  "mailView.sample.text1": ["请确认本周的进度安排。", "Please confirm this week’s schedule."],
+  "mailView.sample.text2": ["周五下午进行评审，请查收邀请。", "Join us on Friday afternoon."],
+  "mailView.sample.tag1": ["项目", "Project"],
+  "mailView.sample.tag2": ["评审", "Review"],
+  "mailView.sample.yesterday": ["昨天", "Yesterday"],
   "mailView.state": ["状态", "Status"],
   "mailView.attachment": ["附件", "Files"],
   "mailView.sender": ["发件人", "Sender"],
@@ -22091,6 +22104,9 @@ const {desktopIcon, xiaoyouIcon} = (() => {
     activity: 'M2 12h5l3-9 4 18 3-9h5',
     blocked: ring+'M5.7 5.7l12.6 12.6',
     alert: 'M12 5v9m0 4v.4',
+    sourceCode: 'M8 7l-5 5 5 5m8-10 5 5-5 5m-3-14-2 18',
+    cloud: 'M7 19a5 5 0 1 1 1-10 6 6 0 0 1 11 2 4 4 0 0 1-1 8H7Z',
+    processor: 'M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm2 4h4v4h-4ZM10 3v3m4-3v3m-4 12v3m4-3v3M3 10h3m-3 4h3m12-4h3m-3 4h3',
     monitor: 'M5 3.5h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3ZM12 17.5V21m-5 0h10',
     phone: 'M8 2.5h8a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 19V5A2.5 2.5 0 0 1 8 2.5ZM11 18h2',
     importMail: 'M12 2v10m-4-4 4 4 4-4M6 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1M3 12h4l3 3h4l3-3h4',
@@ -26753,22 +26769,16 @@ function setTopMenuLabel(id, label) {
   else if (button) mailaiBindUI(button, 'textContent', () => mailaiText(source));
 }
 
-function showDashboard() {
+function showDashboard(source) {
   closeAssistant();
-  hideSystemView(true);
-  hideRulesView(false);
-  document.querySelector('.layout').classList.add('hidden');
-  document.getElementById('dashboard-view').classList.remove('hidden');
-  globalThis.MailAIState?.set('ui', {view:'dashboard'});
+  openSecurityView('dashboard', source);
   setTopMenuLabel('btn-dashboard', mailaiT('nav.backToMailList') || '返回邮件列表');
   mailaiBindUI(document.getElementById('btn-dashboard'), "title", () => (mailaiT('dash.backTitle') || '返回邮件列表'));
   loadDashboard(_dashboardDays);
 }
 
-function hideDashboard() {
-  document.getElementById('dashboard-view').classList.add('hidden');
-  document.querySelector('.layout').classList.remove('hidden');
-  globalThis.MailAIState?.set('ui', {view:'mailbox'});
+function hideDashboard(showLayout = true) {
+  closeSecurityView('dashboard', showLayout);
   setTopMenuLabel('btn-dashboard', mailaiT('security.dashboard') || '安全看板');
   mailaiBindUI(document.getElementById('btn-dashboard'), "title", () => (mailaiT('dash.openTitle') || '查看安全看板'));
 }
@@ -27938,26 +27948,16 @@ async function saveRuleCard(card) {
   toast(mailaiTemplate`${code} 已保存`, 'success');
 }
 
-function showRulesView() {
+function showRulesView(source) {
   closeAssistant();
-  hideSystemView(true);
-  hideDashboard();
-  document.querySelector('.layout').classList.add('hidden');
-  document.getElementById('rules-view').classList.remove('hidden');
-  globalThis.MailAIState?.set('ui', {view:'rules'});
+  openSecurityView('rules', source);
   setTopMenuLabel('btn-rules', mailaiT('nav.backToMailList') || '返回邮件列表');
   loadRules().catch(e => toast(mailaiText('加载规则失败：') + mailaiSystemMessage(e.message), 'error'));
 }
 
 function hideRulesView(showLayout = true) {
-  const view = document.getElementById('rules-view');
-  if (!view) return;
-  view.classList.add('hidden');
+  closeSecurityView('rules', showLayout);
   setTopMenuLabel('btn-rules', mailaiT('security.rules') || '规则中心');
-  if (showLayout && document.getElementById('dashboard-view').classList.contains('hidden')) {
-    document.querySelector('.layout').classList.remove('hidden');
-    globalThis.MailAIState?.set('ui', {view:'mailbox'});
-  }
 }
 
 // ===== 后台收信后的列表自动刷新 =====
@@ -28566,12 +28566,17 @@ async function openUnifiedInbox({unread} = {}) {
 }
 
 function selectSystemTab(name) {
+  const changed = _systemTab !== name;
   _systemTab = name;
   document.querySelectorAll('[data-system-tab]').forEach(b => { const active = b.dataset.systemTab === name; b.classList.toggle('active', active); if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   document.querySelectorAll('[data-system-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.systemPanel !== name));
   const selected = document.querySelector('#system-tabs [aria-current="page"]');
-  if (selected && selected.parentElement.scrollWidth > selected.parentElement.clientWidth) {
+  const nav = selected?.parentElement;
+  if (nav && (nav.scrollWidth > nav.clientWidth || nav.scrollHeight > nav.clientHeight)) {
     selected.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+  if (changed && !document.getElementById('app').hasAttribute('data-settings-motion')) {
+    window.mailaiMotion?.change(document.querySelector('#system-view:not(.hidden) [data-system-panel]:not(.hidden)'), 'settings-category');
   }
 }
 
@@ -29211,11 +29216,11 @@ function closeMailAddPanel() {
 }
 
 function showSystemView(tab = 'preferences') {
+  const below = currentWorkspace();
   closeAssistant();
-  hideDashboard();
+  hideDashboard(false);
   hideRulesView(false);
-  document.querySelector('.layout').classList.add('hidden');
-  document.getElementById('system-view').classList.remove('hidden');
+  setSystemViewVisible(true, false, below);
   selectSystemTab(tab);
   if (typeof loadWorkspacePreferences === 'function') loadWorkspacePreferences();
   loadSystemConfig().catch(e => toast(mailaiText('加载系统配置失败：') + mailaiSystemMessage(e.message), 'error'));
@@ -29228,11 +29233,7 @@ function hideSystemView(force = false) {
     toast(mailaiText('请先登录邮箱账号'), 'error');
     return;
   }
-  document.getElementById('system-view').classList.add('hidden');
-  if (document.getElementById('dashboard-view').classList.contains('hidden') &&
-      document.getElementById('rules-view').classList.contains('hidden')) {
-    document.querySelector('.layout').classList.remove('hidden');
-  }
+  setSystemViewVisible(false, force);
 }
 
 function messageRecipientCount(n) {
@@ -30286,7 +30287,7 @@ function renderCorrespondence(data, currentId) {
       const sender = item.from_name || item.from_addr || mailaiText('未知联系人');
       const checked = correspondenceSelectedIds.has(Number(item.id));
       return `<div class="correspondence-item${isCurrent ? ' current' : ''}${checked ? ' selected' : ''}${inTrash ? ' in-trash' : ''}" role="listitem">
-        <label class="correspondence-check" title="${inTrash ? mailaiText('该邮件已在垃圾箱') : mailaiText('选择这封邮件')}"><input type="checkbox" data-correspondence-select="${Number(item.id)}" ${checked ? 'checked' : ''} ${inTrash || correspondenceBusy ? 'disabled' : ''} aria-label="选择邮件：${esc(item.subject || mailaiText('无主题'))}" data-i18n-aria="ui.d94d700f68e7"><span aria-hidden="true"></span></label>
+        <label class="correspondence-check" title="${inTrash ? mailaiText('该邮件已在垃圾箱') : mailaiText('选择这封邮件')}"><input type="checkbox" data-correspondence-select="${Number(item.id)}" ${checked ? 'checked' : ''} ${inTrash || correspondenceBusy ? 'disabled' : ''} aria-label="选择邮件：${esc(item.subject || mailaiText('无主题'))}" data-i18n-aria="ui.d94d700f68e7"><span aria-hidden="true">${desktopIcon('check')}</span></label>
         <button type="button" class="correspondence-open" data-correspondence-email="${Number(item.id)}" ${isCurrent ? 'disabled aria-current="true"' : ''}>
           <span class="correspondence-copy"><span class="correspondence-item-head"><strong title="${esc(item.subject || mailaiText('（无主题）'))}">${esc(item.subject || mailaiText('（无主题）'))}</strong></span><span class="correspondence-meta"><span class="correspondence-direction ${item.direction === 'sent' ? 'sent' : 'received'}">${direction}</span><small title="${esc(item.from_addr || sender)}">${esc(sender)}</small><time>${esc(fmtDate(item.date))}</time></span><p>${esc(item.snippet || mailaiText('暂无内容预览'))}</p></span>
           <span class="correspondence-side">${inTrash ? "<em><span data-i18n=\"ui.82d7aeef8087\">已在垃圾箱</span></em>" : isCurrent ? "<em><span data-i18n=\"ui.a209eb061752\">当前邮件</span></em>" : correspondenceRisk(item)}${isCurrent ? '' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg>'}</span>
@@ -30874,14 +30875,28 @@ document.querySelectorAll('.nav-menu-trigger').forEach(trigger => {
     trigger.setAttribute('aria-expanded', String(willOpen));
   });
 });
-document.querySelectorAll('.top-menu-popover button').forEach(button => {
-  button.addEventListener('click', () => closeTopMenus());
-});
+// Measure before either the desktop or compact menu collapses. Keyboard
+// activation has no pointer coordinates but uses the very same menu row.
+document.querySelector('.topbar').addEventListener('click', event => {
+  const item = event.target.closest('#btn-dashboard,#btn-rules');
+  if (!item) return;
+  const source = item.getBoundingClientRect();
+  const dashboard = item.id === 'btn-dashboard';
+  const view = document.getElementById(dashboard ? 'dashboard-view' : 'rules-view');
+  closeTopMenus();
+  if (!view.classList.contains('hidden')) return dashboard ? hideDashboard() : hideRulesView();
+  if (dashboard) showDashboard(source);
+  else showRulesView(source);
+  if (!event.detail) view.querySelector('h2')?.focus({preventScroll:true});
+}, true);
 document.addEventListener('click', event => {
   if (!event.target.closest('.top-menu')) closeTopMenus();
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeTopMenus();
+  if (event.key !== 'Escape' || !document.querySelector('.top-menu-popover:not(.hidden)')) return;
+  event.preventDefault();
+  closeTopMenus();
+  securityTrigger().focus({preventScroll:true});
 });
 
 // 顶栏工作区高亮：观察各中心/视图的显隐，点亮对应的导航按钮
@@ -30922,15 +30937,6 @@ document.getElementById('auto-sync-paused').addEventListener('change', async eve
 });
 
 document.getElementById('btn-digest').addEventListener('click', openDigestModal);
-
-document.getElementById('btn-dashboard').addEventListener('click', () => {
-  const dashboard = document.getElementById('dashboard-view');
-  if (dashboard.classList.contains('hidden')) {
-    showDashboard();
-  } else {
-    hideDashboard();
-  }
-});
 
 document.getElementById('bulk-toolbar').addEventListener('click', event => {
   const action = event.target.closest('[data-bulk-action]')?.dataset.bulkAction;
@@ -31982,7 +31988,11 @@ new MutationObserver(()=>{
   document.getElementById('todo-source-return').classList.toggle('hidden',!valid);
   if(!valid)todoSourceReturn=null;
 }).observe(document.getElementById('reading-content'),{childList:true});
-document.getElementById('btn-preferences').addEventListener('click', () => showSystemView('preferences'));
+document.getElementById('btn-preferences').addEventListener('click', event => {
+  if (!document.getElementById('system-view').classList.contains('hidden')) return hideSystemView();
+  showSystemView('preferences');
+  if (event.detail === 0) document.querySelector('#system-tabs [aria-current="page"]')?.focus({preventScroll:true});
+});
 document.getElementById('btn-close-system').addEventListener('click', () => hideSystemView());
 document.getElementById('system-tabs').addEventListener('click', e => {
   const button = e.target.closest('[data-system-tab]');
@@ -32264,11 +32274,6 @@ document.getElementById('btn-manage-mail').addEventListener('click', async () =>
   }
   if (account) openMailAddPanel(account);
 });
-document.getElementById('btn-rules').addEventListener('click', () => {
-  const view = document.getElementById('rules-view');
-  if (view.classList.contains('hidden')) showRulesView();
-  else hideRulesView();
-});
 document.getElementById('btn-close-rules').addEventListener('click', () => hideRulesView());
 document.getElementById('rule-search').addEventListener('input', renderRules);
 document.getElementById('rule-category-tabs').addEventListener('click', e => {
@@ -32366,7 +32371,7 @@ document.getElementById('btn-reset-rules').addEventListener('click', async () =>
     toast(mailaiText('已恢复默认规则配置'), 'success');
   } catch (e) { toast(mailaiText('恢复默认失败：') + mailaiSystemMessage(e.message), 'error'); }
 });
-document.getElementById('btn-close-dashboard').addEventListener('click', hideDashboard);
+document.getElementById('btn-close-dashboard').addEventListener('click', () => hideDashboard());
 document.getElementById('dashboard-days').addEventListener('change', (e) => {
   loadDashboard(parseInt(e.target.value));
 });
@@ -59007,6 +59012,14 @@ window.mailaiDrafts=(()=>{
   form.addEventListener('submit',event=>{event.preventDefault();run('validate-save');});
   document.getElementById('btn-test-model').addEventListener('click',()=>run('test'));
   document.getElementById('btn-save-model-only').addEventListener('click',()=>run('save'));
+  // The actions open above their trigger inside the settings scroller.
+  // Reveal the full menu after keyboard activation or a window resize.
+  const menu=more.querySelector('.model-action-menu');
+  const revealMenu=()=>{
+    if (more.open && menu.getClientRects().length) menu.scrollIntoView({block:'nearest',inline:'nearest'});
+  };
+  more.addEventListener('toggle',revealMenu);
+  new ResizeObserver(revealMenu).observe(form.closest('.system-panel'));
   more.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();more.open=false;more.querySelector('summary').focus();}});
   document.addEventListener('click',event=>{if(!more.contains(event.target))more.open=false;});
 })();
@@ -59018,8 +59031,9 @@ window.mailaiDrafts=(()=>{
   const running = new WeakMap(), pending = new WeakMap(), bound = new WeakSet();
   // WebKit can retain the old MediaQueryList value until the next frame.
   // Read the preference at the interaction, including the first click after a change.
-  const reduce = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ||
-    document.documentElement.matches('[data-ui-motion-paused],[data-perf-tier="low"],.windows-performance');
+  const motionOff = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.matches('[data-ui-motion-paused],[data-perf-tier="low"]');
+  const reduce = () => motionOff() || document.documentElement.classList.contains('windows-performance');
   const easing = 'cubic-bezier(.22,.75,.25,1)';
   const effects = new WeakMap(), lastChange = new WeakMap();
   // Replace only our own effect. Never cancel a panel transition or wait for
@@ -59100,6 +59114,100 @@ window.mailaiDrafts=(()=>{
   function reveal(node) {
     return play(node, 'reveal', [{opacity:.55},{opacity:1}], 180);
   }
+  // Fit the page into the selected menu row. Only the outer edges are
+  // cropped while the aspect ratios meet. Labels and icons scale uniformly.
+  function securityFrames(view, source) {
+    const box = view.getBoundingClientRect();
+    const w = Math.min(1, source.width / box.width);
+    const h = Math.min(1, source.height / box.height);
+    const scale = Math.max(w, h);
+    const x = (source.left + source.width / 2 - box.left) / box.width;
+    const y = (source.top + source.height / 2 - box.top) / box.height;
+    // The toolbar itself sits just above the workspace when returning.
+    const tx = Math.min(1 - w/2, Math.max(w/2, x)) - scale/2;
+    const ty = Math.min(1 - h/2, Math.max(h/2, y)) - scale/2;
+    const crop = (size) => (1 - size / scale) * 50 + '%';
+    const start = {
+      transform:'translate3d('+tx*100+'%,'+ty*100+'%,0) scale('+scale+')',
+      clipPath:'inset('+crop(h)+' '+crop(w)+' round '+10/scale+'px)',
+      opacity:.74,
+    };
+    return [
+      start,
+      {offset:.36, clipPath:'inset(-4% -4% round 20px)', opacity:1},
+      {transform:'translate3d(0%,0%,0) scale(1)', clipPath:'inset(-5% -5% round 20px)', opacity:1},
+    ];
+  }
+
+  // Keep the outgoing workspace in the same grid cell until the new one
+  // covers it. A switch between security pages must never flash the inbox.
+  let transition;
+  function workspaceMotion(view, below, open, kind, source) {
+    const host = view.parentElement;
+    const key = kind + 'Motion';
+    if (motionOff() || !view.animate || (source && (!source.width || !source.height))) {
+      transition?.finish();
+      return;
+    }
+    if (transition?.view === view) {
+      transition.place(below, open);
+      transition.animation.reverse();
+      return;
+    }
+    transition?.finish();
+    let back;
+    function place(node, opening) {
+      if (back && back !== node) {
+        delete back.dataset.workspaceLayer;
+        back.inert = false;
+      }
+      back = node;
+      host.dataset[key] = opening ? 'opening' : 'closing';
+      view.dataset.workspaceLayer = 'front';
+      back.dataset.workspaceLayer = 'back';
+      view.inert = !opening;
+      back.inert = opening;
+    }
+    place(below, open);
+    const frames = source ? securityFrames(view, source) :
+      [{transform:'translate3d(0,100%,0)'},{transform:'translate3d(0,0,0)'}];
+    const token = source ? '--motion-security-' : '--motion-drawer-';
+    const duration = parseFloat(getComputedStyle(host).getPropertyValue(token + (open ? 'open' : 'close')));
+    const animation = view.animate(frames, {
+      id:source ? 'mailai-security-expand' : 'mailai-settings-drawer',
+      duration, fill:'both', direction:open ? 'normal' : 'reverse',
+      // Reversed playback mirrors the easing as well as the keyframes.
+      easing:!open ? 'cubic-bezier(.32,.73,.62,1)' :
+        source ? 'cubic-bezier(.30,.48,.19,1)' : 'cubic-bezier(.22,.76,.24,1)',
+    });
+    const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    const pause = () => { if (motionOff()) finish(); };
+    const observer = new MutationObserver(pause);
+    function finish() {
+      if (transition?.animation !== animation) return;
+      transition = null;
+      observer.disconnect();
+      preference.removeEventListener('change', pause);
+      document.removeEventListener('visibilitychange', pause);
+      delete host.dataset[key];
+      delete view.dataset.workspaceLayer;
+      delete back.dataset.workspaceLayer;
+      back.inert = view.inert = false;
+      animation.cancel();
+    }
+    transition = {view, animation, finish, place};
+    animation.onfinish = animation.oncancel = finish;
+    observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-ui-motion-paused','data-perf-tier','class']});
+    preference.addEventListener('change', pause);
+    document.addEventListener('visibilitychange', pause);
+  }
+  function settingsDrawer(view, below, open, immediate) {
+    if (!immediate) return workspaceMotion(view, below, open, 'settings');
+    if (transition?.view === view) transition.finish();
+  }
+  function securityView(view, below, open, source) {
+    workspaceMotion(view, below, open, 'security', source);
+  }
   function leave(node) {
     if (!node?.isConnected || reduce() || !node.animate || document.hidden) return Promise.resolve();
     const height = node.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.body).zoom) || 1);
@@ -59129,7 +59237,7 @@ window.mailaiDrafts=(()=>{
   }
   window.mailaiMotion = {
     reduce, play, change, origin, check, chipChange, removing, savedFile,
-    reveal,
+    reveal, settingsDrawer, securityView,
     leave,
     completeTodo,
     settleComposeDraft,
@@ -59205,31 +59313,94 @@ window.mailaiDrafts=(()=>{
   const header = document.querySelector('.topbar');
   const layout = document.querySelector('.layout');
   const list = layout?.querySelector(':scope > .list-pane');
-  if (!list || !header) return;
+  const listHeader = list?.querySelector('.list-header');
+  if (!listHeader || !header) return;
   let frame = 0;
-  function update() {
-    if (frame || layout.classList.contains('pane-resize-preview')) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (layout.classList.contains('pane-resize-preview')) return;
-      const width = parseFloat(getComputedStyle(list).width);
-      if (!list.getBoundingClientRect().width || !Number.isFinite(width)) return;
-      const inset = getComputedStyle(list.querySelector('.list-header')).paddingLeft;
-      // Only the toolbar consumes these values. Don't invalidate the mailbox.
-      header.style.setProperty('--workspace-list-inset', inset);
-      header.style.setProperty('--workspace-list-width', `${width}px`);
-    });
+  function align() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (layout.classList.contains('pane-resize-preview') || !list.getBoundingClientRect().width) return;
+    const width = getComputedStyle(list).width;
+    if (!Number.isFinite(parseFloat(width))) return;
+    const inset = getComputedStyle(listHeader).paddingLeft;
+    // Only the toolbar consumes these values. Don't invalidate the mailbox.
+    header.style.setProperty('--workspace-list-inset', inset);
+    header.style.setProperty('--workspace-list-width', width);
   }
+  function update() {
+    if (!frame && !layout.classList.contains('pane-resize-preview')) frame = requestAnimationFrame(align);
+  }
+  // Toolbar items are themselves observed by the native title bar. Avoid
+  // resizing them inside a ResizeObserver delivery at the same DOM depth.
   const sizes = new ResizeObserver(update);
   sizes.observe(layout);
   sizes.observe(list);
-  // A committed column width changes the header padding via a container
-  // query. Schedule the alignment before that frame, not one paint later.
-  new MutationObserver(update).observe(list, {attributes:true, attributeFilter:['style']});
+  sizes.observe(listHeader);
+  // Once a pane width is committed, read its new container-query padding
+  // in this microtask, including the last refit after an interface zoom.
+  new MutationObserver(align).observe(list, {attributes:true, attributeFilter:['style']});
   window.addEventListener('resize', update);
   window.addEventListener('mailai:pane-resize-end', update);
   update();
 })();
+
+// All primary workspaces live below the same toolbar. Keep logical visibility
+// synchronous, even when the outgoing surface is still being drawn.
+function currentWorkspace() {
+  return document.querySelector('#app > :is(#system-view,#rules-view,#dashboard-view):not(.hidden)') ||
+    document.querySelector('.layout');
+}
+
+function securityTrigger() {
+  const trigger = document.getElementById('btn-security-menu');
+  return trigger.getClientRects().length ? trigger : document.getElementById('btn-mobile-more');
+}
+
+function openSecurityView(name, source) {
+  const view = document.getElementById(name + '-view');
+  const below = currentWorkspace();
+  hideSystemView(true);
+  if (name === 'dashboard') hideRulesView(false);
+  else hideDashboard(false);
+  document.querySelector('.layout').classList.add('hidden');
+  view.classList.remove('hidden');
+  globalThis.MailAIState?.set('ui', {view:name});
+  if (below !== view) {
+    const origin = source?.width ? source : securityTrigger().getBoundingClientRect();
+    window.mailaiMotion?.securityView(view, below, true, origin);
+  }
+}
+
+function closeSecurityView(name, showLayout) {
+  const view = document.getElementById(name + '-view');
+  if (view.classList.contains('hidden')) return;
+  view.classList.add('hidden');
+  if (!showLayout) return;
+  const layout = document.querySelector('.layout');
+  layout.classList.remove('hidden');
+  globalThis.MailAIState?.set('ui', {view:'mailbox'});
+  const trigger = securityTrigger();
+  trigger.focus({preventScroll:true});
+  window.mailaiMotion?.securityView(view, layout, false, trigger.getBoundingClientRect());
+}
+
+function setSystemViewVisible(open, immediate = false, below) {
+  const view = document.getElementById('system-view');
+  const layout = document.querySelector('.layout');
+  const toggle = document.getElementById('btn-preferences');
+  const changed = view.classList.contains('hidden') === open;
+  if (!open && !immediate && view.contains(document.activeElement)) {
+    const trigger = toggle.getClientRects().length ? toggle : document.getElementById('btn-mobile-more');
+    trigger?.focus({preventScroll:true});
+  }
+  view.classList.toggle('hidden', !open);
+  toggle.setAttribute('aria-expanded', String(open));
+  if (open || (document.getElementById('dashboard-view').classList.contains('hidden') &&
+      document.getElementById('rules-view').classList.contains('hidden'))) {
+    layout.classList.toggle('hidden', open);
+  }
+  if (changed || immediate) window.mailaiMotion?.settingsDrawer(view, below || layout, open, immediate);
+}
 
 ;
 /* ---- macos-window.js ---- */
@@ -59649,8 +59820,13 @@ window.mailaiDrafts=(()=>{
     } catch (_) {mailaiBindUI(node, "textContent", () => (mailaiText('无法自动复制，请手动复制指令：')+text));}
   });
   function watch() {
+    // Scrollbar visibility also changes the panel's class. Only entering or
+    // leaving this page should start or stop connection polling.
+    const active = visible();
+    if (active === Boolean(timer)) return;
     clearInterval(timer);
-    if (!visible()) {
+    timer = 0;
+    if (!active) {
       clearQR();field(channels[1],'client-secret').type='password';mailaiBindUI(field(channels[1],'show-secret'), "textContent", () => (mailaiText('显示')));field(channels[1],'show-secret').setAttribute('aria-pressed','false');return;
     }
     channels.forEach(c=>{c.reload=true;refresh(c);});
@@ -59658,7 +59834,7 @@ window.mailaiDrafts=(()=>{
   }
   new MutationObserver(watch).observe(panel,{attributes:true,attributeFilter:['class']});
   new MutationObserver(watch).observe(byId('system-view'),{attributes:true,attributeFilter:['class']});
-  byId('system-tabs').addEventListener('click',e => {if (e.target.closest('[data-system-tab="remote"]')) watch();});
+  watch();
 })();
 
 ;
@@ -63475,6 +63651,21 @@ window.mailaiDrafts=(()=>{
     }
   });
   // Returning to the ordinary editor must not retain a previous provider restriction.
+  // Keep credentials and submit together after a resize. Expanded server
+  // settings scroll like the other fields.
+  const accountPanel = el('mail-add-panel')?.closest('.system-panel');
+  if (accountPanel) new ResizeObserver(() => {
+    if (!accountPanel.clientHeight || !document.activeElement.matches('#mail-user,#mail-password')) return;
+    if (accountPanel.querySelector('.mail-advanced[open]')) return;
+    const submit = el('btn-connect-mail');
+    const top = el('mail-user').closest('label').getBoundingClientRect().top;
+    const bounds = accountPanel.getBoundingClientRect();
+    const bottom = submit.getBoundingClientRect().bottom;
+    const scale = bounds.height / accountPanel.offsetHeight;
+    if (bottom > bounds.bottom && bottom - top + 32 * scale <= bounds.height) {
+      accountPanel.scrollTop += (bottom - bounds.bottom) / scale + 16;
+    }
+  }).observe(accountPanel);
   const cancel = el('btn-cancel-add-mail');
   cancel.addEventListener('click', () => { selection.mail = ''; el('mail-user').setCustomValidity(''); });
   const addHint = el('btn-add-mail').querySelector('small'); addHint.removeAttribute('data-i18n');
@@ -68840,7 +69031,12 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   document.addEventListener('pointercancel',endPress,true);
   window.addEventListener('blur',endPress);
   document.getElementById('email-list').addEventListener('scroll',readingResults,{passive:true});
-  new ResizeObserver(()=>{if(shown?.kind==='daily')syncBubble();}).observe(reader);
+  // The companion also observes the bubble. Resize it after the reader's
+  // layout pass so a narrow window can fold the notice into the toolbar.
+  new ResizeObserver(()=>{
+    const notice=shown;
+    if(notice?.kind==='daily') requestAnimationFrame(()=>{if(shown===notice)syncBubble();});
+  }).observe(reader);
   document.addEventListener('focusin',syncBubble);
   document.addEventListener('focusout',()=>{if(shown)queueMicrotask(syncBubble);});
   // Remember the entry point only when the user actually enters the notification.
@@ -71711,8 +71907,7 @@ document.getElementById('btn-confirm-logout').addEventListener('click', async ()
       resetReadingPane(); updateSidebar(); applyFilters();
     }
     selectSystemTab('account');
-    document.querySelector('.layout').classList.add('hidden');
-    document.getElementById('system-view').classList.remove('hidden');
+    setSystemViewVisible(true);
     toast(clearHistory ? mailaiText('已删除邮箱并清空本地邮件历史') : mailaiText('已删除邮箱，本地邮件历史已保留'), 'success');
   } catch (err) { toast(mailaiText('删除失败：') + mailaiSystemMessage(err.message), 'error'); }
   finally { setLoading(button, false); }

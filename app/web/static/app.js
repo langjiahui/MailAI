@@ -3668,22 +3668,16 @@ function setTopMenuLabel(id, label) {
   else if (button) mailaiBindUI(button, 'textContent', () => mailaiText(source));
 }
 
-function showDashboard() {
+function showDashboard(source) {
   closeAssistant();
-  hideSystemView(true);
-  hideRulesView(false);
-  document.querySelector('.layout').classList.add('hidden');
-  document.getElementById('dashboard-view').classList.remove('hidden');
-  globalThis.MailAIState?.set('ui', {view:'dashboard'});
+  openSecurityView('dashboard', source);
   setTopMenuLabel('btn-dashboard', mailaiT('nav.backToMailList') || '返回邮件列表');
   mailaiBindUI(document.getElementById('btn-dashboard'), "title", () => (mailaiT('dash.backTitle') || '返回邮件列表'));
   loadDashboard(_dashboardDays);
 }
 
-function hideDashboard() {
-  document.getElementById('dashboard-view').classList.add('hidden');
-  document.querySelector('.layout').classList.remove('hidden');
-  globalThis.MailAIState?.set('ui', {view:'mailbox'});
+function hideDashboard(showLayout = true) {
+  closeSecurityView('dashboard', showLayout);
   setTopMenuLabel('btn-dashboard', mailaiT('security.dashboard') || '安全看板');
   mailaiBindUI(document.getElementById('btn-dashboard'), "title", () => (mailaiT('dash.openTitle') || '查看安全看板'));
 }
@@ -4853,26 +4847,16 @@ async function saveRuleCard(card) {
   toast(mailaiTemplate`${code} 已保存`, 'success');
 }
 
-function showRulesView() {
+function showRulesView(source) {
   closeAssistant();
-  hideSystemView(true);
-  hideDashboard();
-  document.querySelector('.layout').classList.add('hidden');
-  document.getElementById('rules-view').classList.remove('hidden');
-  globalThis.MailAIState?.set('ui', {view:'rules'});
+  openSecurityView('rules', source);
   setTopMenuLabel('btn-rules', mailaiT('nav.backToMailList') || '返回邮件列表');
   loadRules().catch(e => toast(mailaiText('加载规则失败：') + mailaiSystemMessage(e.message), 'error'));
 }
 
 function hideRulesView(showLayout = true) {
-  const view = document.getElementById('rules-view');
-  if (!view) return;
-  view.classList.add('hidden');
+  closeSecurityView('rules', showLayout);
   setTopMenuLabel('btn-rules', mailaiT('security.rules') || '规则中心');
-  if (showLayout && document.getElementById('dashboard-view').classList.contains('hidden')) {
-    document.querySelector('.layout').classList.remove('hidden');
-    globalThis.MailAIState?.set('ui', {view:'mailbox'});
-  }
 }
 
 // ===== 后台收信后的列表自动刷新 =====
@@ -5481,12 +5465,17 @@ async function openUnifiedInbox({unread} = {}) {
 }
 
 function selectSystemTab(name) {
+  const changed = _systemTab !== name;
   _systemTab = name;
   document.querySelectorAll('[data-system-tab]').forEach(b => { const active = b.dataset.systemTab === name; b.classList.toggle('active', active); if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   document.querySelectorAll('[data-system-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.systemPanel !== name));
   const selected = document.querySelector('#system-tabs [aria-current="page"]');
-  if (selected && selected.parentElement.scrollWidth > selected.parentElement.clientWidth) {
+  const nav = selected?.parentElement;
+  if (nav && (nav.scrollWidth > nav.clientWidth || nav.scrollHeight > nav.clientHeight)) {
     selected.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+  if (changed && !document.getElementById('app').hasAttribute('data-settings-motion')) {
+    window.mailaiMotion?.change(document.querySelector('#system-view:not(.hidden) [data-system-panel]:not(.hidden)'), 'settings-category');
   }
 }
 
@@ -6126,11 +6115,11 @@ function closeMailAddPanel() {
 }
 
 function showSystemView(tab = 'preferences') {
+  const below = currentWorkspace();
   closeAssistant();
-  hideDashboard();
+  hideDashboard(false);
   hideRulesView(false);
-  document.querySelector('.layout').classList.add('hidden');
-  document.getElementById('system-view').classList.remove('hidden');
+  setSystemViewVisible(true, false, below);
   selectSystemTab(tab);
   if (typeof loadWorkspacePreferences === 'function') loadWorkspacePreferences();
   loadSystemConfig().catch(e => toast(mailaiText('加载系统配置失败：') + mailaiSystemMessage(e.message), 'error'));
@@ -6143,11 +6132,7 @@ function hideSystemView(force = false) {
     toast(mailaiText('请先登录邮箱账号'), 'error');
     return;
   }
-  document.getElementById('system-view').classList.add('hidden');
-  if (document.getElementById('dashboard-view').classList.contains('hidden') &&
-      document.getElementById('rules-view').classList.contains('hidden')) {
-    document.querySelector('.layout').classList.remove('hidden');
-  }
+  setSystemViewVisible(false, force);
 }
 
 function messageRecipientCount(n) {
@@ -7201,7 +7186,7 @@ function renderCorrespondence(data, currentId) {
       const sender = item.from_name || item.from_addr || mailaiText('未知联系人');
       const checked = correspondenceSelectedIds.has(Number(item.id));
       return `<div class="correspondence-item${isCurrent ? ' current' : ''}${checked ? ' selected' : ''}${inTrash ? ' in-trash' : ''}" role="listitem">
-        <label class="correspondence-check" title="${inTrash ? mailaiText('该邮件已在垃圾箱') : mailaiText('选择这封邮件')}"><input type="checkbox" data-correspondence-select="${Number(item.id)}" ${checked ? 'checked' : ''} ${inTrash || correspondenceBusy ? 'disabled' : ''} aria-label="选择邮件：${esc(item.subject || mailaiText('无主题'))}" data-i18n-aria="ui.d94d700f68e7"><span aria-hidden="true"></span></label>
+        <label class="correspondence-check" title="${inTrash ? mailaiText('该邮件已在垃圾箱') : mailaiText('选择这封邮件')}"><input type="checkbox" data-correspondence-select="${Number(item.id)}" ${checked ? 'checked' : ''} ${inTrash || correspondenceBusy ? 'disabled' : ''} aria-label="选择邮件：${esc(item.subject || mailaiText('无主题'))}" data-i18n-aria="ui.d94d700f68e7"><span aria-hidden="true">${desktopIcon('check')}</span></label>
         <button type="button" class="correspondence-open" data-correspondence-email="${Number(item.id)}" ${isCurrent ? 'disabled aria-current="true"' : ''}>
           <span class="correspondence-copy"><span class="correspondence-item-head"><strong title="${esc(item.subject || mailaiText('（无主题）'))}">${esc(item.subject || mailaiText('（无主题）'))}</strong></span><span class="correspondence-meta"><span class="correspondence-direction ${item.direction === 'sent' ? 'sent' : 'received'}">${direction}</span><small title="${esc(item.from_addr || sender)}">${esc(sender)}</small><time>${esc(fmtDate(item.date))}</time></span><p>${esc(item.snippet || mailaiText('暂无内容预览'))}</p></span>
           <span class="correspondence-side">${inTrash ? "<em><span data-i18n=\"ui.82d7aeef8087\">已在垃圾箱</span></em>" : isCurrent ? "<em><span data-i18n=\"ui.a209eb061752\">当前邮件</span></em>" : correspondenceRisk(item)}${isCurrent ? '' : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg>'}</span>
@@ -7789,14 +7774,28 @@ document.querySelectorAll('.nav-menu-trigger').forEach(trigger => {
     trigger.setAttribute('aria-expanded', String(willOpen));
   });
 });
-document.querySelectorAll('.top-menu-popover button').forEach(button => {
-  button.addEventListener('click', () => closeTopMenus());
-});
+// Measure before either the desktop or compact menu collapses. Keyboard
+// activation has no pointer coordinates but uses the very same menu row.
+document.querySelector('.topbar').addEventListener('click', event => {
+  const item = event.target.closest('#btn-dashboard,#btn-rules');
+  if (!item) return;
+  const source = item.getBoundingClientRect();
+  const dashboard = item.id === 'btn-dashboard';
+  const view = document.getElementById(dashboard ? 'dashboard-view' : 'rules-view');
+  closeTopMenus();
+  if (!view.classList.contains('hidden')) return dashboard ? hideDashboard() : hideRulesView();
+  if (dashboard) showDashboard(source);
+  else showRulesView(source);
+  if (!event.detail) view.querySelector('h2')?.focus({preventScroll:true});
+}, true);
 document.addEventListener('click', event => {
   if (!event.target.closest('.top-menu')) closeTopMenus();
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeTopMenus();
+  if (event.key !== 'Escape' || !document.querySelector('.top-menu-popover:not(.hidden)')) return;
+  event.preventDefault();
+  closeTopMenus();
+  securityTrigger().focus({preventScroll:true});
 });
 
 // 顶栏工作区高亮：观察各中心/视图的显隐，点亮对应的导航按钮
@@ -7837,15 +7836,6 @@ document.getElementById('auto-sync-paused').addEventListener('change', async eve
 });
 
 document.getElementById('btn-digest').addEventListener('click', openDigestModal);
-
-document.getElementById('btn-dashboard').addEventListener('click', () => {
-  const dashboard = document.getElementById('dashboard-view');
-  if (dashboard.classList.contains('hidden')) {
-    showDashboard();
-  } else {
-    hideDashboard();
-  }
-});
 
 document.getElementById('bulk-toolbar').addEventListener('click', event => {
   const action = event.target.closest('[data-bulk-action]')?.dataset.bulkAction;
@@ -8897,7 +8887,11 @@ new MutationObserver(()=>{
   document.getElementById('todo-source-return').classList.toggle('hidden',!valid);
   if(!valid)todoSourceReturn=null;
 }).observe(document.getElementById('reading-content'),{childList:true});
-document.getElementById('btn-preferences').addEventListener('click', () => showSystemView('preferences'));
+document.getElementById('btn-preferences').addEventListener('click', event => {
+  if (!document.getElementById('system-view').classList.contains('hidden')) return hideSystemView();
+  showSystemView('preferences');
+  if (event.detail === 0) document.querySelector('#system-tabs [aria-current="page"]')?.focus({preventScroll:true});
+});
 document.getElementById('btn-close-system').addEventListener('click', () => hideSystemView());
 document.getElementById('system-tabs').addEventListener('click', e => {
   const button = e.target.closest('[data-system-tab]');
@@ -9179,11 +9173,6 @@ document.getElementById('btn-manage-mail').addEventListener('click', async () =>
   }
   if (account) openMailAddPanel(account);
 });
-document.getElementById('btn-rules').addEventListener('click', () => {
-  const view = document.getElementById('rules-view');
-  if (view.classList.contains('hidden')) showRulesView();
-  else hideRulesView();
-});
 document.getElementById('btn-close-rules').addEventListener('click', () => hideRulesView());
 document.getElementById('rule-search').addEventListener('input', renderRules);
 document.getElementById('rule-category-tabs').addEventListener('click', e => {
@@ -9281,7 +9270,7 @@ document.getElementById('btn-reset-rules').addEventListener('click', async () =>
     toast(mailaiText('已恢复默认规则配置'), 'success');
   } catch (e) { toast(mailaiText('恢复默认失败：') + mailaiSystemMessage(e.message), 'error'); }
 });
-document.getElementById('btn-close-dashboard').addEventListener('click', hideDashboard);
+document.getElementById('btn-close-dashboard').addEventListener('click', () => hideDashboard());
 document.getElementById('dashboard-days').addEventListener('change', (e) => {
   loadDashboard(parseInt(e.target.value));
 });
