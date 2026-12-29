@@ -17639,9 +17639,12 @@ html[data-theme] body #assistant-panel .assistant-welcome .organize-hint button.
 html[data-theme] body #assistant-panel .assistant-welcome .organize-hint button.assistant-hint-quiet:is(:hover,:focus-visible) {
  background:var(--desk-hover)!important; color:var(--desk-ink)!important; border-color:transparent!important;
 }
-/* Avoid overlapping the docked Xiaoyou composer with bottom-right status toasts. */
+/* Avoid overlapping the docked Xiaoyou composer with bottom status notices. */
 html[data-theme] body.assistant-visible:not(.assistant-floating) #toast:not(.error) {
  top:64px; bottom:auto; left:50%; right:auto; transform:translateX(-50%);
+}
+html[data-theme] body.assistant-visible:not(.assistant-floating) #workspace-notice {
+ top:64px; bottom:auto; left:50%; right:auto; translate:-50% 0;
 }
 
 @container assistant-pane (max-width:520px) {
