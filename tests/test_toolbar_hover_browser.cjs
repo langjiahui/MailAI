@@ -15,6 +15,14 @@ async function verifyIconFeedback(page) {
     const button = page.locator(selector).first();
     const glyph = button.locator(part);
     await button.scrollIntoViewIfNeeded();
+    // The attachment dialog and settings drawer can still be entering when
+    // the link becomes visible. Measure hover against the settled surface.
+    await page.waitForFunction(node => {
+      for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+        if (parent.getAnimations().some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)) return false;
+      }
+      return true;
+    }, await button.elementHandle());
     const bounds = await button.boundingBox();
     await button.hover();
     await settle(await glyph.first().elementHandle());
