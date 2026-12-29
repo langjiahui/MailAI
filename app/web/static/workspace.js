@@ -171,6 +171,7 @@ function taskNotice(message, actionText = '', action = null, dismissAfter = 0) {
   const close = document.createElement('button'); close.textContent = '×'; mailaiBindUI(close, "@aria-label", () => (mailaiText('关闭提示'))); close.onclick = () => hideTaskNotice(host); host.append(close);
   host.classList.remove('is-fading');
   host.classList.remove('hidden');
+  window.mailaiMotion?.change(copy, 'receipt');
   if(hadFocus)host.querySelector('button')?.focus({preventScroll:true});
   host.onpointerenter=()=>pauseTaskNotice(host);
   host.onpointerleave=()=>scheduleTaskNotice(host);
@@ -679,8 +680,10 @@ function updateFilterChips() {
   const focusedIndex = focusedChip ? [...chipHost.children].indexOf(focusedChip) : -1;
   const markup = Object.entries(labels).filter(([,value]) => value).map(([key,value]) => `<button type="button" data-remove-filter="${key}" title="${esc(value)}" aria-label="${esc((mailaiT('filter.remove') || '移除筛选：{value}').replace('{value}', value))}"><span class="filter-chip-label">${esc(value)}</span><span class="filter-chip-close" aria-hidden="true">×</span></button>`).join('') + conditions;
   if(chipHost._renderedChips !== markup){
+    const settle = chipHost._renderedChips !== undefined && !chipHost.closest('.hidden') && window.mailaiMotion?.chipChange(chipHost);
     chipHost.innerHTML=markup;
     chipHost._renderedChips=markup;
+    if (settle) settle();
   }
   const count = chipHost.childElementCount;
   if (focusedIndex >= 0) (chipHost.children[Math.min(focusedIndex, count - 1)] || document.getElementById('btn-filter-panel'))?.focus({preventScroll:true});
@@ -933,7 +936,7 @@ function addReadingActions() {
           const undoCollector = [];
           const req = api('/api/emails/bulk', {accountId, undoCollector, method:'POST',
             headers:{'Content-Type':'application/json'}, body:JSON.stringify({ids:[Number(row.id)], action:'trash'})});
-          if (listItem) await window.mailaiMotion?.leave(listItem);
+          window.mailaiMotion?.removing(listItem);
           const result = await req;
           if (result.failed?.length) throw new Error(result.failed[0].error || mailaiText('删除失败，请重试'));
           window.mailaiDetailCache?.invalidate(accountId, row.id);
@@ -964,6 +967,8 @@ function addReadingActions() {
           mailaiBindUI(button.querySelector('[data-action-label]'), "textContent", () => (val ? mailaiText('已收藏') : mailaiText('收藏')));
           button.setAttribute('aria-pressed', String(val));
           applyFilters({silent:true});
+          window.mailaiMotion?.check(button.querySelector('svg'));
+          if (val) window.mailaiMotion?.check(mailListItem(row.id, unifiedMailbox ? accountId : '')?.querySelector('.mail-state-bookmark'));
         };
         applyFav(nextFav);
         try {
@@ -1295,7 +1300,31 @@ function initializeWorkspace() {
       return;
     }
     const id = event.target.closest('[data-account-collapse]')?.dataset.accountCollapse;
-    if (id) { localStorage.setItem('collapsed:' + id, localStorage.getItem('collapsed:' + id) === '1' ? '0' : '1'); renderSidebarAccounts(); [...document.querySelectorAll('[data-account-collapse]')].find(button => button.dataset.accountCollapse === id)?.focus(); }
+    if (id) {
+      const section = event.target.closest('.sidebar-account');
+      const start = window.mailaiMotion?.reduce() ? 0 : section?.offsetHeight;
+      const closing = localStorage.getItem('collapsed:' + id) !== '1';
+      localStorage.setItem('collapsed:' + id, closing ? '1' : '0');
+      renderSidebarAccounts();
+      const toggle = [...document.querySelectorAll('[data-account-collapse]')].find(button => button.dataset.accountCollapse === id);
+      const account = toggle?.closest('.sidebar-account');
+      if (start && account) {
+        const end = account.offsetHeight;
+        const folders = account.querySelector('.sidebar-account-folders');
+        if (closing && folders) folders.inert = true;
+        const duration = closing ? 155 : 210;
+        window.mailaiMotion?.play(account, 'account', [
+          {height:start+'px', overflow:'clip'}, {height:end+'px', overflow:'clip'}
+        ], duration);
+        window.mailaiMotion?.play(folders, 'folders', [
+          {opacity:closing ? 1 : 0, display:'flex'}, {opacity:closing ? 0 : 1, display:'flex'}
+        ], duration);
+        window.mailaiMotion?.play(toggle.querySelector('svg'), 'chevron', [
+          {transform:closing ? 'rotate(90deg)' : 'rotate(0deg)'}, {transform:closing ? 'rotate(0deg)' : 'rotate(90deg)'}
+        ], duration);
+      }
+      toggle?.focus({preventScroll:true});
+    }
     const managedId = event.target.closest('[data-account-manage]')?.dataset.accountManage;
     if (managedId) { showSystemView('account'); selectedManagedAccountId = managedId; renderAccountSelection(); }
     const aliasId = event.target.closest('[data-account-alias]')?.dataset.accountAlias;
@@ -1470,13 +1499,14 @@ function initializeWorkspace() {
   };
   fontSize.value = localStorage.getItem('mailai-font-scale') || '1';
   applyFontScale(fontSize.value);
-  fontSize.onchange = () => { applyFontScale(fontSize.value); localStorage.setItem('mailai-font-scale', fontSize.value); syncPreferenceChoices(); };
+  fontSize.onchange = () => { applyFontScale(fontSize.value); window.mailaiMotion?.change(fontSize.closest('[data-system-panel]'), 'font'); localStorage.setItem('mailai-font-scale', fontSize.value); syncPreferenceChoices(); };
   const themeMode = document.getElementById('theme-mode');
   themeMode.value = savedThemeMode();
   themeMode.onchange = () => {
     const mode = themeMode.value;
     try { localStorage.setItem(THEME_MODE_KEY, mode); } catch (_) {}
     applyTheme(mode);
+    window.mailaiMotion?.change(document.querySelector('#system-view [data-system-panel]:not(.hidden)'), 'theme');
     toast(mode === 'system' ? mailaiText('已改为跟随系统主题') : mailaiTemplate`已切换为${mode === 'dark' ? mailaiText('暗色') : mailaiText('浅色')}主题`, 'success');
   };
   for (const [name,id] of [['theme-mode-choice','theme-mode'],['workspace-density-choice','workspace-density'],['mail-list-view-choice','mail-list-view'],['font-size-choice','font-size'],['notification-mode','notification-preference'],['interface-language-choice','interface-language']]) {

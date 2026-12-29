@@ -34,7 +34,17 @@ const{chromium,webkit}=require('playwright');
  // Real clicks remain available above the mobile reading layer, including its menu.
  await p.evaluate(()=>{document.body.style.zoom='1';document.documentElement.style.setProperty('--fz','1')});await p.setViewportSize({width:1512,height:1000});
  await p.locator('.email-item').first().click();await p.waitForFunction(()=>!!selectedEmailDetail);
- await p.evaluate(()=>{setI18nLanguage('zh-CN');window.mailBodyBeforeLanguage=document.querySelector('.email-body');document.querySelector('.message-recipients details').open=true;setI18nLanguage('en')});
+ await p.evaluate(()=>{setI18nLanguage('zh-CN');window.mailBodyBeforeLanguage=document.querySelector('.email-body')});
+ const recipients=p.locator('#reading-content .message-recipients'), disclosure=recipients.locator('details'), toggle=disclosure.locator('summary');
+ const firstLine=async()=>assert(await disclosure.evaluate(d=>{
+  const button=d.querySelector('summary').getBoundingClientRect();
+  const row=d.querySelector('.meta-recipient-row').getBoundingClientRect();
+  return d.open && Math.abs(button.top-row.top)<2 && row.right<=button.left+1 && d.scrollWidth<=d.clientWidth+1;
+ }), 'Collapse must share the first recipient line without covering addresses');
+ await toggle.press('Enter');
+ await firstLine();
+ assert.equal(await disclosure.evaluate(d=>d.getAnimations({subtree:true}).length),0,'Reduced motion opens immediately');
+ await p.evaluate(()=>setI18nLanguage('en'));
  assert.equal(await p.locator('.reading-header .meta-sender-row>.meta-label').textContent(),'From: ');
  assert.equal(await p.locator('.body-section>.section-title>span').textContent(),'Mail body');
  assert.equal(await p.locator('.message-recipients .meta-recipient-row>.meta-label').first().textContent(),'To: ');
@@ -44,8 +54,37 @@ const{chromium,webkit}=require('playwright');
  await p.evaluate(()=>setI18nLanguage('en'));
  assert.equal(await p.locator('.unified-inbox-button>span:not(.icon):not(.count)').textContent(),'All inboxes');
  assert(await p.evaluate(()=>document.querySelector('.email-body')===mailBodyBeforeLanguage&&document.querySelector('.message-recipients details').open),'Language switching must preserve the body and expanded recipients');
+ assert.equal(await recipients.locator('.recipient-count').first().textContent(),'1 person');
+ assert.deepEqual(await p.evaluate(()=>{
+  const host=document.createElement('div'), mail={to_addr:'one@example.test'};
+  host.innerHTML=renderMessageRecipients(mail,{trailing:'<span class="mail-priority">High</span>'});
+  const single=[host.querySelector('[data-compose-recipient]').dataset.composeRecipient,!!host.querySelector('details,.recipient-count'),!!host.querySelector('.mail-priority')];
+  host.innerHTML=renderMessageRecipients({...mail,cc_addr:'two@example.test'});
+  return [...single,host.querySelectorAll('details .meta-recipient-row').length];
+ }),['one@example.test',false,true,2]);
+ await p.emulateMedia({reducedMotion:'no-preference'});
+ await toggle.press('Space');
+ await p.waitForFunction(()=>!document.querySelector('#reading-content .message-recipients details').open);
+ assert(await toggle.evaluate(s=>s===document.activeElement));
+ assert(await toggle.evaluate(s=>{
+  const details=s.parentElement, collapsed=details.offsetHeight;
+  s.click();
+  const opening=details.getAnimations()[0];
+  opening.pause();opening.currentTime=opening.effect.getTiming().duration/2;
+  s.click();
+  const closing=details.getAnimations()[0];
+  closing.pause();closing.currentTime=closing.effect.getTiming().duration;
+  // The finish callback has not run yet. Do not flash the expanded height.
+  const endpoint=details.offsetHeight;
+  s.click();
+  return endpoint===collapsed;
+ }), 'A rapid reversal holds the collapsed height until the native state settles');
+ await p.waitForFunction(()=>{const d=document.querySelector('#reading-content .message-recipients details');return d.open&&!d.style.overflow});
+ await firstLine();
+ await p.emulateMedia({reducedMotion:'reduce'});
  for(const[width,scale]of[[390,1],[390,1.25],[720,1.25],[900,1.25]]){
   await p.setViewportSize({width,height:844});await p.evaluate(scale=>{document.body.style.zoom=scale;document.documentElement.style.setProperty('--fz',scale)},scale);
+  await firstLine();
   const more=p.locator('#btn-mobile-more');
   if(width<=760) await more.click();
   await p.locator('#btn-security-menu').click();const menu=await p.locator('#security-menu-popover').boundingBox();

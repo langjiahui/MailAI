@@ -299,16 +299,23 @@
 .productivity-recipient-list button {
   font: inherit;
   font-size: 12px;
-  border: 1px solid #d3e3db;
-  background: #edf5f1;
-  color: #28644e;
+  border: 1px solid var(--desk-line);
+  background: var(--desk-selected);
+  color: var(--desk-ink);
   border-radius: 7px;
   padding: 4px 8px;
 }
 .productivity-recipient-list .external {
-  border-color: #d6b67b;
-  color: #805c1e;
-  background: #fff5df;
+  border-color: color-mix(in srgb,#d69839 45%,var(--desk-line));
+  color: color-mix(in srgb,var(--desk-ink) 76%,#d69839);
+  background: color-mix(in srgb,#d69839 12%,var(--desk-surface));
+}
+.productivity-recipient-list button:is(:hover,:focus-visible) {
+  border-color: currentColor;
+}
+.compose-recipient-field:has(.productivity-recipient-list:not(:empty)) .recipient-book-button {
+  top: 4px;
+  transform: none;
 }
 .productivity-source-quote {
   padding: 4px 0;

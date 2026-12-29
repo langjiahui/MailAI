@@ -663,15 +663,16 @@ html[data-theme="light"]:not([data-reward-theme]) .reading-pane:has(#reading-con
   min-width:0; overflow-wrap:anywhere;
 }
 #reading-content .reading-header .message-recipients {
-  display:flex; align-items:baseline; gap:10px; font-size:12px;
+  display:flex; align-items:flex-start; gap:10px; font-size:12px;
 }
-#reading-content .reading-header .message-recipients details { min-width:0; flex:1; }
-#reading-content .reading-header .message-recipients:has(details[open]) { flex-direction:column; gap:4px; }
-#reading-content .reading-header .message-recipients details[open] summary { position:static; justify-content:flex-end; }
-#reading-content .reading-header .recipient-details { padding-inline-end:0; }
-#reading-content .reading-header .recipient-details .tag { margin-inline-end:6px; }
+#reading-content .reading-header .message-recipients > :is(details,.meta-recipient-row) { min-width:0; flex:1; }
+@container message-header (max-width:400px) {
+  #reading-content .reading-header .message-recipients { flex-wrap:wrap; row-gap:4px; }
+  #reading-content .reading-header .message-recipients > :is(details,.meta-recipient-row) { flex-basis:100%; }
+}
+#reading-content .reading-header .recipient-count { padding-inline:5px; }
 #reading-content .reading-header .message-recipients>.mail-priority {
-  flex:none; margin:0; padding:0; background:transparent!important; border:0; font-size:12px;
+  flex:none; margin:0; padding:0; background:transparent!important; border:0; font-size:12px; line-height:var(--recipient-height);
   color:#865017!important;
 }
 html[data-theme="dark"] #reading-content .reading-header .message-recipients>.mail-priority { color:#f2d08a!important; }
@@ -878,7 +879,7 @@ html[data-theme="dark"] #reading-content .reading-header .message-recipients>.ma
 /* Analysis feedback stays with the message through its complete lifecycle. */
 .reading-analysis-status { margin:10px 0 0; color:var(--desk-muted); font-size:12px; line-height:1.6; }
 .reading-analysis-status[data-state="complete"] { color:var(--desk-accent); }
-.reading-analysis-status[data-state="failed"] { color:var(--status-danger,#b85050); }
+.reading-analysis-status[data-state="failed"] { color:var(--status-danger,var(--danger-deep)); }
 .reading-analysis-status button { margin-inline-start:8px; }
 
 .security-result-trigger .security-analysis-action {

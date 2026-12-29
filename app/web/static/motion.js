@@ -3,10 +3,87 @@
   const running = new WeakMap(), pending = new WeakMap(), bound = new WeakSet();
   // WebKit can retain the old MediaQueryList value until the next frame.
   // Read the preference at the interaction, including the first click after a change.
-  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.perfTier === 'low' || document.documentElement.classList.contains('windows-performance');
+  const reduce = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.matches('[data-ui-motion-paused],[data-perf-tier="low"],.windows-performance');
+  const easing = 'cubic-bezier(.22,.75,.25,1)';
+  const effects = new WeakMap(), lastChange = new WeakMap();
+  // Replace only our own effect. Never cancel a panel transition or wait for
+  // an animation to resolve before updating data, focus or user controls.
+  function play(node, name, frames, duration = 160) {
+    if (!node?.isConnected || !node.animate) return;
+    effects.get(node)?.cancel();
+    if (reduce()) return;
+    const animation = node.animate(frames, {duration, easing, id:'mailai-' + name});
+    effects.set(node, animation);
+    const done = () => { if (effects.get(node) === animation) effects.delete(node); };
+    animation.onfinish = animation.oncancel = done;
+    return animation;
+  }
+  function change(node, name, direction = 0) {
+    if (!node?.isConnected) return;
+    const now = performance.now(), previous = lastChange.get(node);
+    lastChange.set(node, now);
+    if (now - previous < 145) { effects.get(node)?.cancel(); return; }
+    // Never transform the reading surface or its embedded documents.
+    const frames = direction
+      ? [{opacity:.58, translate:Math.sign(direction)*8+'px 0'}, {opacity:1, translate:'0 0'}]
+      : [{opacity:.72}, {opacity:1}];
+    return play(node, name, frames, direction ? 175 : 135);
+  }
+  // Scale around the source without stretching text or moving the hit target
+  // across the screen. Coordinates stay relative across zoom and window sizes.
+  function origin(surface, source) {
+    if (!surface) return;
+    surface.style.removeProperty('--motion-origin');
+    if (!source?.isConnected || reduce()) return;
+    const r = source.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return;
+    const percent = value => Math.max(0, Math.min(100, value * 100)).toFixed(1) + '%';
+    surface.style.setProperty('--motion-origin', percent((r.left+r.width/2)/innerWidth)+' '+percent((r.top+r.height/2)/innerHeight));
+  }
+  // An explicit removal starts immediately. List reconciliation owns the
+  // final layout, so slow networks never show a collapsed row popping back.
+  function removing(row) {
+    return play(row, 'removing', [{opacity:1}, {opacity:.55, offset:.72}, {opacity:.78}], 190);
+  }
+  function check(node) {
+    play(node, 'mark', [{scale:'.84', opacity:.62}, {scale:'1.10', offset:.58}, {scale:'1', opacity:1}], 190);
+  }
+  function savedFile(link) {
+    const svg = link.querySelector('svg');
+    if (!svg?.isConnected || reduce()) return;
+    const tick = document.createElementNS(svg.namespaceURI, 'path');
+    tick.setAttribute('d', 'M4 10l4 4 8-9');
+    tick.setAttribute('class', 'file-saved');
+    svg.prepend(tick);
+    const animation = play(tick, 'download', [{opacity:1}, {opacity:1, offset:.72}, {opacity:0}], 650);
+    if (animation) animation.finished.then(() => tick.remove(), () => tick.remove());
+    else tick.remove();
+  }
+  function chipChange(host, items) {
+    const key = (child, i) => items ? items[i] :
+      child.dataset.removeFilter || child.dataset.removeSearchToken || child.textContent;
+    if (!host || reduce() || host.childElementCount > 24) return;
+    const positions = new Map();
+    Array.from(host.children).forEach((child, i) => positions.set(key(child, i), child.getBoundingClientRect()));
+    return () => {
+      if (host.childElementCount > 24 || !host.childElementCount) return;
+      const children = Array.from(host.children);
+      const rects = children.map(child => child.getBoundingClientRect());
+      const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      children.forEach((child, index) => {
+        const old = positions.get(key(child, index)), rect = rects[index];
+        // Keep labels and their hit areas full-size from the first frame.
+        if (!old) return play(child, 'chip-in', [{opacity:0}, {opacity:1}], 175);
+        const dx = (old.x-rect.x)/zoom, dy = (old.y-rect.y)/zoom;
+        // A wrapped chip should not travel across the entire field.
+        if (Math.abs(dx) > 240 || Math.abs(dy) > 64) return change(child, 'chip-wrap');
+        if (dx || dy) play(child, 'chip-move', [{translate:dx+'px '+dy+'px'}, {translate:'0 0'}], 185);
+      });
+    };
+  }
   function reveal(node) {
-    if (!node?.isConnected || reduce() || !node.animate || document.hidden) return;
-    return node.animate([{opacity:.55},{opacity:1}], {duration:180, easing:'ease-out'});
+    return play(node, 'reveal', [{opacity:.55},{opacity:1}], 180);
   }
   function leave(node) {
     if (!node?.isConnected || reduce() || !node.animate || document.hidden) return Promise.resolve();
@@ -36,11 +113,12 @@
     setTimeout(() => editor.classList.remove('compose-draft-settled'), 700);
   }
   window.mailaiMotion = {
+    reduce, play, change, origin, check, chipChange, removing, savedFile,
     reveal,
     leave,
     completeTodo,
     settleComposeDraft,
-    pending(node) {
+    pending(node, {fade = true} = {}) {
       if (!node) return () => {};
       const previous = pending.get(node);
       const state = {busy:previous ? previous.busy : node.getAttribute('aria-busy')};
@@ -53,7 +131,7 @@
         node.removeAttribute('data-motion-pending');
         if (state.busy === null) node.removeAttribute('aria-busy');
         else node.setAttribute('aria-busy', state.busy);
-        reveal(node);
+        if (fade) reveal(node);
       };
     },
     bindDisclosures,
@@ -85,8 +163,10 @@
       const end = details.offsetHeight;
       details.open = true;
       details.style.overflow = 'hidden';
+      // Hold the measured endpoint until finish() commits the native open
+      // state and cancels the effect, even when the finish event is delayed.
       const animation = details.animate([{height:`${start}px`},{height:`${end}px`}], {
-        duration:opening ? 240 : 180, easing:'cubic-bezier(.2,.8,.2,1)'
+        duration:opening ? 240 : 180, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards'
       });
       const finish = (value = opening) => {
         animation.onfinish = null;

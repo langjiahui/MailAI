@@ -484,6 +484,7 @@ function openContactEditor(item = null) {
   document.getElementById('contact-favorite').checked = Boolean(item?.favorite);
   window.mailaiDirectoryEdit?.(item);
   document.getElementById('contact-editor').classList.remove('hidden');
+  window.mailaiMotion?.change(document.getElementById('contact-editor'), 'contact');
   (item ? document.getElementById('contact-name') : document.getElementById('contact-email')).focus();
 }
 
@@ -814,7 +815,7 @@ function closeAssistant() {
     updateAssistantPlacement();
     return true;
   };
-  const immediate = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-ui-motion-paused') || !panel.animate;
+  const immediate = window.mailaiMotion?.reduce() || !panel.animate;
   const {opacity, transform} = immediate ? {} : getComputedStyle(panel);
   panel.style.removeProperty('animation-play-state');
   panel.inert = true;
@@ -1521,6 +1522,10 @@ async function openCompose(seed = {}) {
     if (!await closeCompose()) return false;
   }
   composeReturnFocus = document.activeElement;
+  const composer = document.getElementById('compose-modal');
+  composer.removeAttribute('data-queued');
+  window.mailaiMotion?.origin(composer, composeReturnFocus?.closest('button,a') ||
+    document.querySelector(seed.mode === 'forward' ? '.reading-forward' : seed.mode?.startsWith('reply') ? '.reading-reply-left' : '#btn-compose'));
   closeAssistant();
   hideContactSuggestions();
   composeAccountId = seed.account_id || activeMailAccount()?.id || '';
@@ -1875,9 +1880,10 @@ async function addComposeAttachments(files) {
       batch.push(Object.freeze({sha256, filename:file.name, content_type:file.type || 'application/octet-stream', size:file.size, data_base64:data}));
     }
     if (!current()) return;
+    const settle = globalThis.mailaiMotion?.chipChange(document.getElementById('compose-attachments'), composeAttachments);
     composeAttachments.push(...batch);
     added = batch.length;
-    clearComposePreflight(); renderComposeAttachments(); queueDraftSave();
+    clearComposePreflight(); renderComposeAttachments(); settle?.(); queueDraftSave();
   } catch (error) {
     if (current()) toast(mailaiText('附件读取失败，请重新选择文件'), 'error');
   } finally {
@@ -2725,7 +2731,9 @@ async function openDigestEmailDrawer(emailId) {
   document.getElementById('digest-email-body').innerHTML = "<div class=\"reading-loading\"><span data-i18n=\"ui.29195a6a9070\">加载邮件详情…</span></div>";
   try {
     const e = await api('/api/emails/' + emailId);
-    document.getElementById('digest-email-body').innerHTML = renderDigestEmailDetail(e);
+    const body = document.getElementById('digest-email-body');
+    body.innerHTML = renderDigestEmailDetail(e);
+    bindMessageRecipientLabels(body);
     if (e.has_rich_body && e.body_html) mountDigestRichEmailBody(e);
   } catch (err) {
     document.getElementById('digest-email-body').innerHTML = `<div class="reading-error"><span data-i18n="ui.e86014babc04">加载失败：${esc(mailaiSystemMessage(err.message))}</span></div>`;
@@ -3813,6 +3821,7 @@ function renderEmailList(emails, {silent = false, retainedRead = null, preserveS
     }
     updateBulkToolbar();
     if (preserveScroll) container.scrollTop = scrollTop;
+    if (lastMailView?.keys.length) paintMailChange(container, snapshot);
     return;
   }
 
@@ -3841,6 +3850,7 @@ function renderEmailList(emails, {silent = false, retainedRead = null, preserveS
     if (focusedId) container.querySelector(`.email-item[data-id="${CSS.escape(focusedId)}"][data-account-id="${CSS.escape(focusedAccountId)}"]`)?.focus({preventScroll:true});
   }
   syncBulkSelectionVisuals();
+  paintMailChange(container, snapshot);
 }
 
 function shouldShowMailDirection() {
@@ -4354,7 +4364,7 @@ function setLocalEmailReadState(id, accountId, isRead) {
   globalThis.mailaiDetailCache?.patch(id, accountId, {is_read: value});
   updateUnreadReadingState(id, accountId, isRead);
   if (!unifiedMailbox && !stillInAccount) return;
-  paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead);
+  paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead, true);
   if (inboxChanged && _systemConfig?.accounts) {
     const account = _systemConfig.accounts.find(item => item.id === accountId) ||
       (stillInAccount ? _systemConfig.accounts.find(item => item.active) : null);
@@ -4508,7 +4518,10 @@ async function selectEmail(id, options = {}) {
       document.getElementById('reading-empty').classList.add('hidden'); readingPane.scrollTop = 0;
     }
     // The companion measures visibility. Share the layout just committed by the reader.
-    if (animateArrival) window.mailaiCompanionMotion?.wake();
+    if (animateArrival) {
+      window.mailaiMotion?.change(document.getElementById('reading-content'), 'reading');
+      window.mailaiCompanionMotion?.wake();
+    }
     if (!e.is_read && !(readOverride && !readOverride.value)) queueEmailReadSync(id, requestAccountId);
     window.mailaiDetailCache?.prefetchAdjacent(id, requestAccountId);
   };
@@ -6006,23 +6019,54 @@ function hideSystemView(force = false) {
   }
 }
 
+function messageRecipientCount(n) {
+  if (n === 1) return mailaiT('read.onePerson') || '共 1 人';
+  return (mailaiT('read.peopleCount') || '共 {n} 人').replace('{n}', n);
+}
+
+function bindMessageRecipientLabels(root) {
+  root.querySelectorAll('.message-recipients .meta-recipient-row').forEach((row, index) => {
+    const label = row.querySelector('.meta-label'), count = row.querySelector('.recipient-count');
+    if (label) mailaiBindUI(label, 'textContent', () => mailaiT(index ? 'read.cc' : 'read.to') || (index ? '抄送：' : '收件人：'));
+    if (count) {
+      const total = row.querySelectorAll('[data-compose-recipient]').length;
+      mailaiBindUI(count, 'textContent', () => messageRecipientCount(total));
+    }
+  });
+}
+
 function renderMessageRecipients(e, {detail = '', trailing = ''} = {}) {
   const to = recipientEmails(e.to_addr);
   const cc = recipientEmails(e.cc_addr);
-  const row = (label, addresses) => `<div class="meta-recipient-row"><span class="meta-label">${label}</span><span class="recipient-full-line">${renderRecipients(addresses.join(', '), e.recipient_names, true)}<span class="recipient-count">${(mailaiT('read.peopleCount') || '共 {n} 人').replace('{n}', addresses.length)}</span></span></div>`;
+  const simple = to.length === 1 && !cc.length && !detail;
+  const row = (label, addresses) => {
+    const count = simple ? '' : `<span class="recipient-count">${messageRecipientCount(addresses.length)}</span>`;
+    const chips = renderRecipients(addresses.join(', '), e.recipient_names, true, count);
+    return `<div class="meta-recipient-row"><span class="meta-label">${label}</span><span class="recipient-full-line">${chips}</span></div>`;
+  };
+  const recipients = row(mailaiT('read.to') || '收件人：', to);
+  if (simple) return `<div class="message-recipients">${recipients}${trailing}</div>`;
   const preview = to.map(address => esc(e.recipient_names?.[address.toLowerCase()] || address)).join('、');
-  return `<div class="message-recipients"><details><summary><span class="recipient-collapsed-copy"><span class="meta-label" data-i18n="read.to">${mailaiT('read.to') || '收件人：'}</span>${preview || '—'}</span><span class="recipient-expand-label" data-i18n="common.expand">${mailaiT('common.expand') || '展开'}</span><span class="recipient-collapse-label" data-i18n="common.collapse">${mailaiT('common.collapse') || '收起'}</span></summary><div class="recipient-details">${row(mailaiT('read.to') || '收件人：', to)}${cc.length ? row(mailaiT('read.cc') || '抄送：', cc) : ''}${detail}</div></details>${trailing}</div>`;
+  return `<div class="message-recipients"><details>
+    <summary><span class="recipient-collapsed-copy"><span class="meta-label" data-i18n="read.to">${mailaiT('read.to') || '收件人：'}</span>${preview || '—'}</span><span class="recipient-expand-label" data-i18n="common.expand">${mailaiT('common.expand') || '展开'}</span><span class="recipient-collapse-label" data-i18n="common.collapse">${mailaiT('common.collapse') || '收起'}</span></summary>
+    <div class="recipient-details">${recipients}${cc.length ? row(mailaiT('read.cc') || '抄送：', cc) : ''}${detail}</div>
+  </details>${trailing}</div>`;
 }
 
-function renderRecipients(raw, names = {}, full = false) {
+function renderRecipients(raw, names = {}, full = false, count = '') {
   const recipients = recipientEmails(raw);
-  if (!recipients.length) return '<span class="recipient-empty">-</span>';
+  if (!recipients.length) return '<span class="recipient-empty">-</span>' + count;
   const button = address => {
     const name = names?.[address.toLowerCase()] || '';
     const label = name ? `${name}，${address}` : address;
     return `<button type="button" class="recipient-chip ${name ? 'has-name' : ''}" data-compose-recipient="${esc(address)}" title="给 ${esc(label)} 写邮件" aria-label="给 ${esc(label)} 写邮件" data-i18n-title="ui.79e46af7e779" data-i18n-aria="ui.4bf3d5bf7b65"><span>${esc(name || address)}</span>${name ? `<small>${esc(address)}</small>` : ''}</button>`;
   };
-  if (full || recipients.length <= 3) return `<span class="recipient-simple recipient-compact-list">${recipients.map(button).join('')}</span>`;
+  if (full || recipients.length <= 3) {
+    const chips = recipients.map(button);
+    // Keep the count with the last address when wrapping a group.
+    if (count) chips[chips.length - 1] = `<span class="recipient-last">${chips[chips.length - 1]}${count}</span>`;
+    return `<span class="recipient-simple recipient-compact-list">${chips.join('')}</span>`;
+  }
 
   return `
     <span class="recipient-field">
@@ -6667,6 +6711,7 @@ async function refreshMailAnalysisResult(id, accountId, task) {
     const detailsOpen = document.body.classList.contains('security-flyout-open');
     selectedEmailDetail = updated;
     renderReadingPane(updated);
+    window.mailaiMotion?.change(document.querySelector('#reading-content .security-result-trigger'), 'analysis');
     if (detailsOpen) toggleSecurityAnalysis(true);
   }
   if (activeMailAccount()?.id !== accountId && !unifiedMailbox) return;
@@ -6909,12 +6954,7 @@ function renderReadingPane(e) {
     const node = readingContent.querySelector(selector);
     if (node) mailaiBindUI(node, 'textContent', reader);
   }
-  readingContent.querySelectorAll('.message-recipients .meta-recipient-row').forEach((row, index) => {
-    const label = row.querySelector('.meta-label'), count = row.querySelector('.recipient-count');
-    const total = recipientEmails(index ? e.cc_addr : e.to_addr).length;
-    if (label) mailaiBindUI(label, 'textContent', () => mailaiT(index ? 'read.cc' : 'read.to') || (index ? '抄送：' : '收件人：'));
-    if (count) mailaiBindUI(count, 'textContent', () => (mailaiT('read.peopleCount') || '共 {n} 人').replace('{n}', total));
-  });
+  bindMessageRecipientLabels(readingContent);
   securityAnalysisEmail = e;
   document.body.append(readingContent.querySelector('.security-flyout'));
   mountRichEmailBody(e);
@@ -7900,7 +7940,11 @@ function renderAttachmentCenter() {
   const countKey = attachmentCenterHasMore ? 'att.countShown' : 'att.countLine';
   mailaiBindUI(document.getElementById('attachment-count'), "textContent", () => ((mailaiT(countKey) || (attachmentCenterHasMore ? '已显示 {n} 个附件 · 来自 {m} 封邮件' : '{n} 个附件 · 来自 {m} 封邮件')).replace('{n}', rows.length).replace('{m}', sourceCount)));
   updateAttachmentTypeFilters();
-  document.getElementById('attachment-grid').innerHTML = rows.length ? rows.map(item => `
+  const grid = document.getElementById('attachment-grid');
+  const filter = JSON.stringify([query, hide, attachmentTypeFilter]);
+  if (grid._filter !== undefined && grid._filter !== filter) window.mailaiMotion?.change(grid, 'attachment-filter');
+  grid._filter = filter;
+  grid.innerHTML = rows.length ? rows.map(item => `
     <article class="attachment-card type-${attachmentType(item)}">
     <a class="attachment-open" href="${mailboxResourceUrl(`/api/emails/${item.email_id}/attachments/${item.index}`, attachmentCenterAccountId)}" download="${esc(item.name)}" title="${esc(mailaiText('用默认应用打开'))}">
       ${attachmentFileIcon(item)}
@@ -8039,13 +8083,16 @@ async function downloadAttachmentInDesktop(event) {
   event.preventDefault();
   event.stopPropagation();
   const filename = link.getAttribute('download') || link.querySelector('b')?.textContent || link.textContent.trim() || mailaiText('附件');
+  const sourceUrl = link.href;
+  const done = window.mailaiMotion?.pending(link, {fade:false});
   try {
     const result = await window.pywebview.api.download_attachment(reference.id, reference.index, filename, accountId, reference.source);
+    if (result?.ok && link.href === sourceUrl) window.mailaiMotion?.savedFile(link);
     if (result?.ok) toast(mailaiTemplate`附件已保存：${result.filename || filename}`, 'success');
     else if (!result?.canceled) throw new Error(result?.message || mailaiText('附件下载失败'));
   } catch (err) {
     toast(mailaiText('附件下载失败：') + (mailaiSystemMessage(err?.message) || err), 'error');
-  }
+  } finally { done?.(); }
 }
 
 document.addEventListener('click', downloadAttachmentInDesktop, true);
@@ -9727,6 +9774,7 @@ document.getElementById('compose-attachments').addEventListener('click', async e
   if (action) {
     const session = draftSession, accountId = composeAccountId;
     const preview = action.hasAttribute('data-preview-compose-attachment');
+    const gallery = preview && document.querySelector('.file-preview[open]');
     const index = Number(action.dataset.previewComposeAttachment ?? action.dataset.openComposeAttachment), item = composeAttachments[index];
     if (!item || action.disabled) return;
     if (session.busy || session.attachmentReads) return toast(mailaiText('请等待附件读取完成'), 'warn');
@@ -9734,10 +9782,11 @@ document.getElementById('compose-attachments').addEventListener('click', async e
       action.disabled = true;
       await saveCurrentDraft({force:true});
       if (session !== draftSession || session.canceled || composeAttachments[index] !== item) return;
+      if (gallery && (!gallery.open || gallery.hasAttribute('data-dialog-exit'))) return;
       const link = document.createElement('a');
       link.href = mailboxResourceUrl(`/api/drafts/${session.id}/attachments/${index}`, accountId);
       link.download = item.filename || mailaiText('附件');
-      if (preview) window.openAttachmentPreview(link);
+      if (preview) window.openAttachmentPreview(link, {source:action});
       else await openAttachmentWithApplication(link);
     } catch (error) { toast((preview ? mailaiText('预览失败：') : mailaiText('附件打开失败：')) + mailaiSystemMessage(error.message), 'error'); }
     finally { action.disabled = false; }
@@ -9745,8 +9794,9 @@ document.getElementById('compose-attachments').addEventListener('click', async e
   }
   const button = event.target.closest('[data-remove-attachment]');
   if (!button) return;
+  const settle = window.mailaiMotion?.chipChange(document.getElementById('compose-attachments'), composeAttachments);
   composeAttachments.splice(Number(button.dataset.removeAttachment), 1);
-  renderComposeAttachments(); queueDraftSave();
+  renderComposeAttachments(); settle?.(); queueDraftSave();
 });
 document.getElementById('btn-discard-draft').addEventListener('click', async () => {
   const session = draftSession;
@@ -9799,7 +9849,12 @@ async function submitComposeMail(payload, preflightConfirmed = false) {
     const result = await api('/api/mail/outbox', {accountId, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...envelope, request_token:session.sendToken})});
     sent = true;
     session.canceled = true;
-    if (session === draftSession) { currentDraftId = null; clearComposePreflight(); hideCompose(); }
+    if (session === draftSession) {
+      currentDraftId = null;
+      clearComposePreflight();
+      document.getElementById('compose-modal').setAttribute('data-queued', '');
+      hideCompose();
+    }
     showQueuedMail(result, accountId);
     if (accountId === activeMailAccount()?.id) globalThis.mailaiCases?.updateBadge(accountId);
     void refreshSentMailboxView(accountId);

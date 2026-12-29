@@ -10,6 +10,17 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('http://127.0.0.1:18795/');
     await page.locator('#app-preloader').waitFor({state:'detached'});
+    // Fast selection is latest-wins. Never queue reveals or cancel an unrelated animation.
+    assert.deepEqual(await page.evaluate(() => {
+      const el = document.createElement('div'); document.body.append(el);
+      const unrelated = el.animate([{color:'red'}, {color:'blue'}], 5000);
+      mailaiMotion.change(el, 'reading');
+      const started = el.getAnimations().some(a => a.id === 'mailai-reading');
+      mailaiMotion.change(el, 'reading');
+      const remaining = el.getAnimations();
+      unrelated.cancel(); el.remove();
+      return [started, remaining.length, remaining[0] === unrelated];
+    }), [true,1,true]);
     let getGate = deferred(), postGate = deferred();
     await page.route('**/api/productivity/templates', async route => {
       const post = route.request().method() === 'POST';
@@ -87,6 +98,11 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
     await fold.locator('summary').click();
     assert.equal(await fold.evaluate(n => n.open), false);
     assert.equal(await fold.evaluate(n => n.getAnimations().length), 0);
+    assert.equal(await fold.evaluate(n => {
+      mailaiMotion.change(n, 'reading');
+      mailaiMotion.check(n.querySelector('summary'));
+      return n.getAnimations({subtree:true}).length;
+    }), 0);
     await fold.evaluate(n => n.remove());
 
     await page.evaluate(() => { void mailaiProductivity.templates(); });

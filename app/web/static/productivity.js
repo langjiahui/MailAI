@@ -2348,24 +2348,34 @@
       field.closest("label").after(chips);
       const render = () => {
         const addresses = recipientEmails(field.value);
-        chips.innerHTML = addresses
+        const markup = addresses
           .map(
             (address, i) =>
               `<button type="button" data-recipient-index="${i}" class="${getDomain(address) !== getDomain(_systemConfig?.accounts?.find((a) => a.id === composeAccountId)?.user || "") ? "external" : ""}" title="移除 ${esc(address)}" data-i18n-title="ui.761b55d45ed0">${esc(address)} ×</button>`,
           )
           .join("");
+        // change and blur often fire back-to-back. Keep a focused chip alive
+        // and only animate additions or a real change in position.
+        if (chips._markup === markup) return;
+        const settle = window.mailaiMotion?.chipChange(chips);
+        chips._markup = markup;
+        chips.innerHTML = markup;
+        settle?.();
         chips.querySelectorAll("button").forEach(
           (n) =>
             (n.onclick = () => {
+              const wasFocused = document.activeElement === n;
+              const index = Number(n.dataset.recipientIndex);
               const remaining = splitRecipientTokens(field.value).filter(
                 (token) =>
                   !recipientEmails(token).includes(
-                    addresses[Number(n.dataset.recipientIndex)],
+                    addresses[index],
                   ),
               );
               field.value = remaining.join(", ");
               field.dispatchEvent(new Event("input", { bubbles: true }));
               render();
+              if (wasFocused) (chips.children[index] || chips.lastElementChild || field).focus({preventScroll:true});
             }),
         );
       };
@@ -2373,8 +2383,10 @@
       field.addEventListener("blur", render);
       field.addEventListener("input", () => { if (/[,;，；\s]$/.test(field.value) || !field.value.trim()) render(); });
       new MutationObserver(() => {
-        if (!document.body.classList.contains("compose-open"))
+        if (!document.body.classList.contains("compose-open")) {
           chips.replaceChildren();
+          chips._markup = '';
+        }
       }).observe(document.body, {
         attributes: true,
         attributeFilter: ["class"],
@@ -2640,6 +2652,7 @@
       syncLocalMailRow(ctx.id,ctx.accountId,{is_starred:val});
       window.mailaiDetailCache?.patch(ctx.id,ctx.accountId,{is_starred:val});
       applyFilters?.({silent:true});
+      if (val) window.mailaiMotion?.check(mailListItem(ctx.id,unifiedMailbox?ctx.accountId:'')?.querySelector('.mail-state-star'));
     };
     applyStar(nextStar);
     try {
@@ -2658,7 +2671,7 @@
     const listItem=typeof mailListItem==='function'?mailListItem(ctx.id,unifiedMailbox?ctx.accountId:''):null;
     const undoCollector=[];
     const req=api('/api/emails/bulk',{accountId:ctx.accountId,undoCollector,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:[ctx.id],action:'trash'})});
-    if(listItem)await window.mailaiMotion?.leave(listItem);
+    window.mailaiMotion?.removing(listItem);
     const result=await req;
     if(result.failed?.length)throw new Error(result.failed[0].error||mailaiText('删除失败，请重试'));
     window.mailaiDetailCache?.invalidate(ctx.accountId,ctx.id);

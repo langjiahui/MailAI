@@ -66,6 +66,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {
     }
   }
   readingTransition?.cancel();
+  const changingMail = globalThis.mailaiMotion && selectedEmailId !== id;
   selectedEmailId = id;
   selectedEmailAccountId = '';
   selectedEmailDetail = null;
@@ -76,6 +77,7 @@ async function selectSpecialMessage(id, suppliedRow = null) {
   document.getElementById('reading-empty').classList.add('hidden');
   const pane = document.getElementById('reading-content');
   pane.classList.remove('hidden');
+  if (changingMail) window.mailaiMotion?.change(pane, 'reading');
   const displayRecipientField = value => {
     const addresses = recipientEmails(value);
     if (!addresses.length) return value || '';

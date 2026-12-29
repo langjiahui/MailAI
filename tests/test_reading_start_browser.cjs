@@ -140,8 +140,36 @@ const {chromium,webkit}=require('playwright');
    await p.locator('#reading-back').click();
    await p.locator('#assistant-panel').waitFor({state:'hidden'});
    assert(await withAttachment.evaluate(n=>n===document.activeElement));
+
+   // Sample the painted tile, including gradients and inset shadows. A transparent
+   // computed backgroundColor alone missed the white tile in the dark archive.
+   await p.setViewportSize({width:1512,height:800});
+   await p.evaluate(()=>openAccountMailbox(activeMailAccount().id,'local_archive'));
+   const icon=p.locator('#email-list .empty-mail-icon');
+   await icon.waitFor({state:'visible'});
+   for(reward of ['', 'theme_monochrome','theme_baowu']){
+    await syncDecor();
+    for(const mode of ['light','dark']){
+     await p.evaluate(mode=>applyTheme(mode),mode);
+     const png=await icon.screenshot({animations:'disabled',scale:'css'});
+     const result=await icon.evaluate(async(n,src)=>{
+      const img=new Image();img.src='data:image/png;base64,'+src;await img.decode();
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.drawImage(img,0,0);
+      const lum=(x,y)=>[...ctx.getImageData(x,y,1,1).data].slice(0,3)
+       .map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4})
+       .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+      const tile=lum(img.width/2,img.height/6);
+      ctx.fillStyle=getComputedStyle(n.querySelector('svg')).stroke;ctx.fillRect(0,0,1,1);
+      const stroke=lum(0,0);
+      return {tile,contrast:(Math.max(tile,stroke)+.05)/(Math.min(tile,stroke)+.05)};
+     },png.toString('base64'));
+     assert((mode==='dark'?result.tile<.2:result.tile>.6)&&result.contrast>=3,
+      JSON.stringify({mode,reward,result}));
+    }
+   }
    assert.deepEqual(errors,[]);
-   console.log(`PASS ${engine.name()}: reading start across themes and widths; compact list, keyboard, attachment preview and draft round trip`);
+   console.log(`PASS ${engine.name()}: reading start, archive icon contrast across six palettes, compact list, keyboard, attachment preview and draft round trip`);
   }finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

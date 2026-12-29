@@ -19187,6 +19187,7 @@ const MAILAI_I18N_CHINESE = {
   "acct.lastSync": "最近同步：",
   "acct.noSync": "尚无成功同步记录",
   "acct.autoHost": "自动识别",
+  "read.onePerson": "共 1 人",
   "read.peopleCount": "共 {n} 人",
   "read.to": "收件人：",
   "read.cc": "抄送：",

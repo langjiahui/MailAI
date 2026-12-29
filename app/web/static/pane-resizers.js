@@ -373,7 +373,9 @@ function initPaneResizers() {
     }
     if (preferred.sidebar !== preferredSizes.sidebar || preferred.list !== preferredSizes.list)
       pendingPanePreferences.set(preferenceKey, JSON.stringify(preferred));
+    const changed = layout.classList.contains('sidebar-compact') !== compact;
     renderCompact(compact);
+    if (changed) window.mailaiMotion?.change(compact ? rail : sidebar, 'sidebar');
     preferredSizes = preferred;
     sizes = applyPaneSizes(preferredSizes);
     schedulePanePreferenceSave();

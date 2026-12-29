@@ -171,6 +171,7 @@
       ? rendered.join('')
       : `<div class="timeline-empty">${esc(mailaiText('当前范围暂无日程安排，可点击「+ 新建日程」添加，或先同步包含待办与会议邀请的邮件。'))}</div>`;
 
+    window.mailaiMotion?.change(listEl, 'calendar');
     updateSelectionUi();
   }
 

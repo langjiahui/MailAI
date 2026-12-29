@@ -48,7 +48,7 @@
   }
 
   function animateMove(plate, from, to, kind, scale) {
-    if (reducedMotion.matches || !plate.animate) return;
+    if (reducedMotion.matches || window.mailaiMotion?.reduce() || !plate.animate) return;
     const dx = (from.left - to.left) / scale;
     const dy = (from.top - to.top) / scale;
     const vertical = Math.abs(dy) >= Math.abs(dx);

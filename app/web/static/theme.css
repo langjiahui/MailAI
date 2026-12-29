@@ -784,7 +784,7 @@ html[data-theme="dark"] :is(.attachment-search-box,.contact-center-filters) {
   box-shadow:inset 0 1px rgba(255,255,255,.035)!important;
 }
 html[data-theme="dark"] .attachment-search-box input { color:#eefaf3!important; }
-html[data-theme="dark"] .attachment-search-box input::placeholder { color:#81988b!important; }
+html[data-theme="dark"] .attachment-search-box input::placeholder { color:var(--desk-muted)!important; }
 html[data-theme="dark"] :is(.attachment-type-filters button,.contact-center-filters button,.contact-picker-footer button,.contact-row-actions button) {
   color:#c9dfd2!important; border-color:var(--dark-stroke)!important; background:rgba(43,70,56,.56)!important;
 }
@@ -1919,7 +1919,7 @@ html[data-theme="dark"] #model-config-form :is(input:not([type="checkbox"]),sele
   border-color:rgba(180,210,194,.14)!important;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.2)!important;
 }
-html[data-theme="dark"] :is(input,textarea,[contenteditable="true"])::placeholder { color:#718078!important; }
+html[data-theme="dark"] :is(input,textarea,[contenteditable="true"])::placeholder { color:var(--desk-muted)!important; opacity:1; }
 html[data-theme="dark"] :is(input,textarea,select,button,[contenteditable="true"]):focus-visible,
 html[data-theme="dark"] #model-config-form :is(input,select,textarea):focus-visible {
   outline:1px solid #72b995!important;

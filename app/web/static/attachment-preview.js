@@ -27,13 +27,13 @@
     else dialog.close();
   }
   function collectGallery(link) {
-    const scope = link.closest?.('.reading-attachments, #attachment-grid, #compose-attachments');
+    const scope = link.closest?.('.reading-attachments, .special-mail-attachments, #attachment-grid, #compose-attachments');
     if (!scope) return [];
     const selector = scope.matches('#attachment-grid')
       ? 'a[data-preview-attachment], button[data-preview-attachment], a.attachment-card'
       : scope.matches('#compose-attachments')
         ? 'button[data-preview-compose-attachment]'
-        : '.attachment-row > a.attachment';
+        : '.attachment-row > [data-preview-attachment]';
     return [...scope.querySelectorAll(selector)].filter(el => el.isConnected && el.getClientRects().length);
   }
   function updateGalleryNav() {
@@ -50,7 +50,6 @@
     const target = galleryLinks[next];
     if (!target?.isConnected) return;
     if (target.matches('button[data-preview-compose-attachment]')) {
-      galleryIndex = next;
       target.click();
     } else {
       void window.openAttachmentPreview(target, {gallery: galleryLinks, index: next});
@@ -64,7 +63,12 @@
     const bounds = dialog.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close();
   });
-  dialog.addEventListener('close', () => { cleanup(); galleryLinks = []; galleryIndex = -1; navBar.hidden = true; previousFocus?.focus?.(); });
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return; // close events are queued, a newer preview may already own the dialog
+    cleanup(); galleryLinks = []; galleryIndex = -1; navBar.hidden = true;
+    previousFocus?.focus?.({preventScroll:true});
+    previousFocus = null;
+  });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   document.addEventListener('keydown', event => {
     if (!dialog.open) return;
@@ -199,13 +203,22 @@
   window.openAttachmentPreview = async (link, opts = {}) => {
     cleanup();
     const current = generation;
-    if (!dialog.open) previousFocus = document.activeElement;
+    const opening = !dialog.open;
+    const previousIndex = galleryIndex;
+    const source = opts.source || link;
+    if (opening) {
+      // WebKit does not always focus a link on a pointer click.
+      previousFocus = source.isConnected ? source : document.activeElement;
+      window.mailaiMotion?.origin(dialog, source.closest?.('.attachment-row,.attachment-card,.compose-attachment-chip') || source);
+    } else if (dialog.hasAttribute('data-dialog-exit') && typeof mailaiKeepDialogOpen === 'function') mailaiKeepDialogOpen(dialog);
     if (Array.isArray(opts.gallery)) {
       galleryLinks = opts.gallery;
       galleryIndex = opts.index ?? opts.gallery.indexOf(link);
     } else {
-      galleryLinks = collectGallery(link);
-      galleryIndex = galleryLinks.indexOf(link);
+      galleryLinks = collectGallery(source);
+      // The eye button and the filename are different links to the same file.
+      const row = source.closest?.('.attachment-row');
+      galleryIndex = galleryLinks.indexOf(row?.querySelector('[data-preview-attachment]') || source);
     }
     updateGalleryNav();
     const url = new URL(link.href, location.origin);
@@ -227,6 +240,7 @@
       const data = await response.json();
       if (current !== generation || !dialog.open) return;
       note.textContent = mailaiSystemMessage(data.message) || '';
+      const direction = !opening && previousIndex >= 0 && galleryIndex >= 0 ? galleryIndex - previousIndex : 0;
       if (data.kind === 'spreadsheet') {
         showWorkbook(data.sheets || []);
       } else if (data.kind === 'image') {
@@ -240,6 +254,8 @@
       } else {
         showText(mailaiSystemMessage(data.message) || mailaiText('暂不支持此格式，请下载原文件查看。'));
       }
+      // Keep the scrollport and the page/zoom controls fixed even mid-swipe.
+      window.mailaiMotion?.change(content.lastElementChild, 'preview', direction);
     } catch (error) {
       if (current !== generation || !dialog.open) return;
       mailaiBindUI(note, "textContent", () => (error.name === 'AbortError' ? mailaiText('预览加载超时，请重试或下载原文件') : mailaiSystemMessage(error.message)));

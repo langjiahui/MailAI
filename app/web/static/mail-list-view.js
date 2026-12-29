@@ -7,7 +7,7 @@ function mailListItem(id, accountId = '') {
   return document.querySelector(`#email-list .email-item[data-id="${CSS.escape(String(id))}"]${owner}`);
 }
 
-function paintEmailReadState(listItem, isRead) {
+function paintEmailReadState(listItem, isRead, interactive = false) {
   if (!listItem || listItem.dataset.readState === 'not-applicable') return;
   const state = isRead ? 'read' : 'unread';
   if (listItem.dataset.readState === state) return;
@@ -19,6 +19,13 @@ function paintEmailReadState(listItem, isRead) {
     listItem.querySelector('.email-sender')?.insertAdjacentHTML(
       'afterbegin', "<span class=\"unread-marker\" title=\"未读邮件\" aria-label=\"未读\" data-i18n-title=\"ui.ef3356ba548c\" data-i18n-aria=\"ui.4d0680f9efae\"></span>"
     );
+  }
+  if (interactive && !window.mailaiMotion?.reduce()) {
+    const sender = listItem.querySelector('.sender-name');
+    window.mailaiMotion?.play(sender, 'read', [
+      {translate:(isRead ? 10 : -10)+'px 0', opacity:.74}, {translate:'0 0', opacity:1}
+    ]);
+    if (!isRead) window.mailaiMotion?.check(listItem.querySelector('.unread-marker'));
   }
 }
 
@@ -160,6 +167,44 @@ function mailListSnapshot(emails, visible) {
   const signature = JSON.stringify([context, mailRenderLimit, emails.length, [...selectedMailIds].sort((a,b)=>a-b)]) +
     [...rows.values()].join('');
   return {context, rows, signature};
+}
+
+// Compare a bounded set of identities only on a real repaint. Keep scrolling,
+// infinite paging, background refresh and bulk operations free of per-row effects.
+let lastMailView;
+function paintMailChange(container, snapshot) {
+  const view = JSON.stringify([snapshot.context, currentFilter, window.mailaiProductivityQuery?.()?.workflow]);
+  const previous = lastMailView;
+  const keys = [];
+  for (const item of snapshot.rows.keys()) {
+    if (keys.length === 240) break;
+    keys.push([item._account_id || '', String(item.id)]);
+  }
+  lastMailView = {view, keys};
+  const motion = window.mailaiMotion;
+  if (!previous || !motion || motion.reduce()) return;
+  if (view !== previous.view) {
+    motion.change(container, 'mailbox');
+    return;
+  }
+  if (Math.abs(keys.length - previous.keys.length) > 1 || !keys.length || !previous.keys.length) return;
+  const same = (a,b) => a && b && a[0] === b[0] && a[1] === b[1];
+  const i = keys.findIndex((key,index) => !same(key, previous.keys[index]));
+  if (i < 0) return;
+  const inserted = same(keys[i+1], previous.keys[i]) || !previous.keys[i];
+  if (!inserted && !same(keys[i], previous.keys[i+1])) return;
+  if (container.scrollTop > 0 && i === 0) return;
+  const [account,id] = keys[i];
+  const row = mailListItem(id, account);
+  if (!row) return;
+  if (inserted) motion.play(row, 'insert', [{opacity:.35}, {opacity:1}], 190);
+  // Limit movement to nearby rows. Leave the selected glass plate in place.
+  let next = inserted ? row.nextElementSibling : row;
+  for (let n = 0; n < 8 && next?.matches('.email-item'); n++, next = next.nextElementSibling) {
+    if (!next.matches('.selected,.bulk-selected') && !next.contains(document.activeElement)) {
+      motion.play(next, 'settle', [{translate:'0 '+(inserted ? -8 : 8)+'px', opacity:.8}, {translate:'0 0', opacity:1}], 160);
+    }
+  }
 }
 
 // Keep unchanged rows attached. Insert each contiguous run of new rows in

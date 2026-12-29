@@ -137,7 +137,11 @@
       if (!validate()) return;
       input.value=candidate();emit();close(true);
     }
-    function moveMonth(amount) {view.setMonth(view.getMonth()+amount);renderCalendar();}
+    function moveMonth(amount) {
+      view.setMonth(view.getMonth()+amount);
+      renderCalendar();
+      window.mailaiMotion?.change(calendar, 'month', amount);
+    }
     function renderCalendar(focusDate) {
       const bounded=localDate(clampDate(dateValue(view)));
       if(bounded)view=new Date(bounded.getFullYear(),bounded.getMonth(),1);

@@ -103,6 +103,7 @@ function setDraftStatus(session, state) {
   const status = document.getElementById('draft-state');
   const labels = {get idle() { return mailaiText('草稿自动保存'); }, get pending() { return mailaiText('有修改 · 等待保存'); }, get saving() { return mailaiText('正在保存…'); }, get saved() { return mailaiText('已存至本地草稿'); }, get error() { return mailaiText('保存失败 · 点击重试'); }};
   mailaiBindUI(status, "textContent", () => labels[state]);
+  if (state === 'saved' && status.dataset.state === 'saving') window.mailaiMotion?.change(status, 'saved');
   status.dataset.state = state;
   status.disabled = state !== 'error';
   mailaiBindUI(status, "title", () => (state === 'error' ? mailaiText('内容仍在当前窗口，请重试保存') : mailaiText('草稿仅保存在本机，不会同步到邮箱服务器')));

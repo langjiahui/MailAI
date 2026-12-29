@@ -784,9 +784,7 @@ function turnPhase(bubble, state, title = '', detail = '', counts = null, action
   const headline = state === 'answered' && flow.dataset.skills ? flow.dataset.skills + ' · ' + label : label;
   if (summary.textContent !== headline) {
     summary.textContent = headline;
-    summary.classList.remove('is-step-swap');
-    void summary.offsetWidth;
-    summary.classList.add('is-step-swap');
+    if (!document.body.matches('.companion-still,.companion-paused')) window.mailaiMotion?.change(summary, 'phase');
   }
   if (!action) window.mailaiLifecycle?.stage(flow,state,counts);
   const stage = label.replace(/^正在/, '').replace(/…$/, '');
@@ -863,7 +861,13 @@ function updateHarnessPlan(node, items) {
   const active = items.find(item => item.status === 'running');
   if (active) {
     const flow = ensureTurnFlow(bubble);
-    flow.querySelector('.assistant-harness-summary').textContent = (isEn && active.title_en || active.title) + ' · ' + doneCount + '/' + items.length;
+    const summary = flow.querySelector('.assistant-harness-summary');
+    const title = isEn && active.title_en || active.title;
+    if (summary.dataset.planStep !== title && !document.body.matches('.companion-still,.companion-paused')) {
+      summary.dataset.planStep = title;
+      window.mailaiMotion?.change(summary, 'plan');
+    }
+    summary.textContent = title + ' · ' + doneCount + '/' + items.length;
   }
   if (countEl) countEl.textContent = `${doneCount} / ${items.length}`;
   const list = card.querySelector('.assistant-plan-list');

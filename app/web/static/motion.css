@@ -336,3 +336,64 @@ button.motion-working::after {
   .task-center-backdrop,#compose-ai-panel,.contact-editor,.start-model,.drawer,.history-sync-confirm,.compose-preflight) {
   transition:none;
 }
+
+/* Spatial continuity for the source card, editor and native preview dialog.
+ * Only the surfaces move. Their contents retain the final available width. */
+@keyframes mailaiSurfaceOpen {
+  from { opacity:.12; scale:.952; }
+  to { opacity:1; scale:1; }
+}
+@keyframes mailaiSurfaceReturn { to { scale:.965; } }
+@keyframes mailaiDrop {
+  from { outline-color:transparent; outline-offset:-9px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance) {
+    --mailai-ease:cubic-bezier(.22,.75,.25,1);
+  }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  :is(dialog.file-preview,#compose-modal > .compose-card) {
+    transform-origin:var(--motion-origin,50% 50%);
+  }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  :is(dialog.file-preview[open]:not([data-dialog-exit]),#compose-modal:not(.hidden) > .compose-card:not(.productivity-minimized)) {
+    animation:mailaiSurfaceOpen 225ms var(--mailai-ease) backwards;
+  }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  dialog.file-preview[open][data-dialog-exit] {
+    animation:mailaiDialogExit 150ms ease-in both,mailaiSurfaceReturn 150ms ease-in both!important;
+  }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  dialog.file-preview[open]:not([data-dialog-exit])::backdrop { animation:stateReveal 165ms ease-out; }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  #compose-modal.hidden > .compose-card { transform:scale(.965); }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  #compose-modal.hidden[data-queued] > .compose-card { transform-origin:bottom center; transform:translateY(10px) scale(.97); }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  #compose-modal .compose-card.attachment-drag-over { animation:mailaiDrop 155ms var(--mailai-ease); }
+
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  :is(.global-search,#assistant-panel .assistant-composer,#system-view .switch i,.datetime-day,.mail-sender-avatar) {
+    transition:background-color 160ms ease,color 140ms ease,border-color 150ms ease,box-shadow 160ms ease;
+  }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  #system-view .switch i::after {
+    transition:transform 185ms var(--mailai-ease),background-color 150ms ease;
+  }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  .list-sort-control::before { transition:rotate 190ms var(--mailai-ease); }
+  .list-sort-control:has(option[value="date-asc"]:checked)::before { rotate:180deg; }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance)
+  :is(.message-recipients details,.compose-extra-recipients,.assistant-sources)[open] > :not(summary) {
+    animation:stateReveal 160ms ease-out;
+  }
+}
+/* A pending native save replaces the glyph without shifting adjacent actions. */
+a[data-preview-download][data-motion-pending] > svg { display:none; }
+a[data-preview-download][data-motion-pending]::before {
+  box-sizing:border-box; flex:none; width:14px; height:14px; margin:0;
+}
+/* Restrict invalidation to the two paths in this icon. A generic SVG
+ * ancestor query would make unrelated mail rows expensive to restyle. */
+a[data-preview-download] path.file-saved + path { opacity:0; }
+a[data-preview-download] .file-saved { fill:none; stroke:currentColor; stroke-width:2; }
