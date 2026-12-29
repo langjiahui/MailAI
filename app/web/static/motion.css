@@ -98,9 +98,9 @@
   .assistant-quick-todo { --toolbar-icon-peak:translateY(-1px); }
   .assistant-quick-risk { --toolbar-icon-peak:scale(1.17); }
   .assistant-quick-about { --toolbar-icon-peak:rotate(16deg) scale(1.23); }
-  #assistant-send { --toolbar-icon-peak:translate(2px,-2px) rotate(5deg); }
+  #assistant-send { --toolbar-icon-peak:translateY(-1px); }
   #assistant-form:has(#assistant-input:is([data-has-question],:optional)) > #assistant-send {
-    --toolbar-icon-peak:translate(2.8px,-2.8px) rotate(8deg);
+    --toolbar-icon-peak:translateY(-2px);
   }
 
   #system-tabs [data-system-tab="preferences"] { --toolbar-icon-peak:translateX(2.5px) scaleX(.88); }

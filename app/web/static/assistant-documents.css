@@ -45,6 +45,9 @@ html[data-theme] body #assistant-panel .assistant-context-row #assistant-attachm
   max-height:none; overflow:visible; margin:0 0 0 auto; padding:0; border:0!important; background:transparent!important;
 }
 #assistant-attachment-stage[hidden] { display:none!important; }
+/* Saved context is also available inside the scope picker. Leave the file
+   name and the selected scope readable when they share the same row. */
+#assistant-panel .assistant-context-row:has(#assistant-attachment-stage:not([hidden])) #assistant-work-context-pill { display:none!important; }
 #assistant-panel .assistant-context-row .assistant-scope-picker { flex:1; min-width:0; max-width:none; }
 #assistant-panel .assistant-context-row .assistant-scope-picker summary { overflow:hidden; }
 html[data-theme] body #assistant-attachment-stage button { border:0; background:transparent!important; color:var(--desk-muted)!important; box-shadow:none; border-radius:6px; font:inherit; cursor:pointer; }
@@ -83,27 +86,11 @@ html[data-theme] body dialog#assistant-attachment-picker>header,
 html[data-theme] body dialog#assistant-attachment-picker>footer { background:transparent!important; border:0!important; box-shadow:none!important; }
 @media(pointer:coarse) { #assistant-attachment-picker>header button,#assistant-attachment-stage .assistant-file-card button { min-width:40px; min-height:40px; } html[data-theme] body #assistant-attachment-stage :is(.assistant-file-chip,.assistant-file-add) { min-height:36px; } }
 
-/* A pinned email uses one row for scope and materials. Other commands are
-   still available in the scope picker and the tools menu beside Send. */
-#assistant-panel .assistant-next-label,
-#assistant-panel .assistant-context-row .mail-tools-label { display:none; }
-html[data-theme] body #assistant-panel .assistant-composer.has-mail-context {
-  container:mail-composer / inline-size;
-  padding:7px 8px 8px;
-  border-color:var(--desk-line)!important;
-  background:var(--desk-surface)!important;
-  box-shadow:0 3px 8px #0000000a!important;
-}
-html[data-theme="light"] body #assistant-panel .assistant-composer.has-mail-context { background:#fff!important; }
-html[data-theme] body #assistant-panel .assistant-composer.has-mail-context:focus-within { border-color:var(--desk-accent)!important; }
+/* Mail scope and material choices share the same header as ordinary chat. */
+#assistant-panel .assistant-composer.has-mail-context { container:mail-composer / inline-size; }
 html[data-theme] body #assistant-panel .has-mail-context :is(#assistant-work-context-pill,#assistant-scope-clear,#assistant-skill-trigger) { display:none!important; }
-#assistant-panel .has-mail-context .assistant-next-label { display:inline; flex:none; font-size:12px; color:var(--desk-muted); }
-html[data-theme] body #assistant-panel .has-mail-context #assistant-scope-picker>summary {
-  font-size:12px; font-weight:600; color:var(--desk-ink)!important; padding-inline:4px;
-}
-html[data-theme] body #assistant-panel .has-mail-context #assistant-scope-picker>summary:is(:hover,:focus-visible) { background:var(--desk-hover)!important; }
 html[data-theme] body #assistant-panel #assistant-form .run-context {
-  display:inline-flex; align-items:center; justify-content:center; width:auto; min-height:32px; padding:4px 6px; margin-bottom:6px;
+  display:inline-flex; align-items:center; justify-content:center; width:auto; min-height:var(--composer-action); padding:4px 8px;
   color:var(--desk-muted); font-size:12px; font-weight:550; letter-spacing:normal; white-space:nowrap;
 }
 #assistant-panel #assistant-form .run-context>svg { display:none; }
@@ -111,7 +98,45 @@ html[data-theme] body #assistant-panel #assistant-form .run-context {
   content:''; display:inline-block; width:5px; height:5px; margin:0 2px 3px 8px;
   border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
 }
-html[data-theme] body #assistant-panel #assistant-form .run-context:is(:hover,:focus-visible,[aria-expanded=true]) { background:var(--desk-hover); color:var(--desk-accent); }
+html[data-theme] body #assistant-panel #assistant-form .run-context:is(:hover,:focus-visible,[aria-expanded=true]) { background:var(--desk-hover); color:var(--desk-ink); }
+
+/* The quote is optional context. It never takes width from the editable line. */
+#assistant-quote:not([hidden]) { display:flex; align-items:flex-start; gap:3px; min-width:0; margin-block:2px 4px; }
+#assistant-quote button {
+  display:inline-flex; align-items:center; gap:7px; min-height:28px;
+  padding:4px 5px; margin:0; border:0; border-radius:8px; box-shadow:none;
+  background:transparent; color:var(--desk-muted); cursor:pointer;
+  font:inherit; font-size:12px; line-height:1.55; text-align:start;
+}
+#assistant-quote [data-quote-toggle] { min-width:0; }
+#assistant-quote [data-quote-remove] { flex:none; width:28px; justify-content:center; }
+#assistant-quote button:is(:hover,:focus-visible) { background:var(--desk-hover); color:var(--desk-ink); }
+#assistant-panel :is(#assistant-quote button,#assistant-form .run-context,#assistant-stop):focus-visible {
+  outline:2px solid var(--desk-accent); outline-offset:1px;
+}
+#assistant-quote svg {
+  flex:none; width:15px; height:15px; fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+#assistant-quote [data-quote-toggle] svg:first-child { color:var(--desk-accent); }
+#assistant-quote svg:last-child { width:13px; height:13px; }
+#assistant-quote span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#assistant-quote [aria-expanded=true] { align-items:flex-start; }
+#assistant-quote [aria-expanded=true] span {
+  max-height:3lh; overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain;
+  white-space:pre-wrap; overflow-wrap:anywhere; text-overflow:clip;
+}
+#assistant-quote [aria-expanded=true] svg { margin-block-start:3px; }
+#assistant-quote [aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+@media(max-height:670px) {
+  #assistant-quote [aria-expanded=true] span { max-height:2lh; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance) body:not(.companion-still)
+  :is(#assistant-quote button,#assistant-quote [data-quote-toggle] svg:last-child,#assistant-form .run-context) {
+    transition:transform .16s ease,background-color .15s ease,color .15s ease;
+  }
+}
 html[data-theme] body #assistant-mail-context { position:relative; display:flex; align-items:center; flex:0 1 auto; min-width:0; max-width:52%; margin-left:auto; }
 #assistant-mail-context[hidden] { display:none!important; }
 html[data-theme] body #assistant-mail-context button { display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:3px 5px; border:0; border-radius:6px; background:transparent; color:var(--desk-accent); font:inherit; font-size:12px; font-weight:550; white-space:nowrap; cursor:pointer; }
@@ -135,20 +160,18 @@ html[data-theme="light"] body #assistant-mail-context .assistant-mail-materials 
 html[data-theme="light"]:not([data-reward-theme]) #assistant-mail-context input:not(:checked)+span [data-mail-choice] { color:#934300; }
 html[data-theme="dark"]:not([data-reward-theme]) #assistant-mail-context input:not(:checked)+span [data-mail-choice] { color:#f5c48a; }
 html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { outline:2px solid var(--desk-accent); outline-offset:2px; }
-@container mail-composer (max-width:330px) {
-  #assistant-panel .has-mail-context .assistant-next-label { display:none; }
-  html[data-theme] body #assistant-panel .has-mail-context #assistant-form { gap:4px; }
-  #assistant-panel #assistant-form .mail-tools-label::after { display:none; }
+@container assistant-pane (max-width:340px) {
+  html[data-theme] body #assistant-panel #assistant-form { column-gap:3px; }
+  html[data-theme] body #assistant-panel #assistant-form .run-context { padding-inline:4px; }
+  #assistant-panel.run-queueing #assistant-form .mail-tools-label::after { display:none; }
 }
 @container mail-composer (max-width:278px) {
   #assistant-mail-context [data-mail-materials]>.material-title { display:none; }
   #assistant-mail-context [data-mail-materials]>:is(small,.material-clip) { display:block; }
-  html[data-theme] body #assistant-panel .has-mail-context #assistant-form { flex-wrap:wrap; row-gap:0; }
-  html[data-theme] body #assistant-panel .has-mail-context #assistant-input { order:-1; flex:1 0 100%; }
-  html[data-theme] body #assistant-panel .has-mail-context #assistant-add-image { margin-right:auto; }
 }
 @media(pointer:coarse) {
-  html[data-theme] body #assistant-mail-context button { min-height:36px; }
+  html[data-theme] body #assistant-mail-context button,#assistant-quote button { min-height:36px; }
+  #assistant-quote [data-quote-remove] { width:36px; }
   #assistant-mail-context .assistant-mail-material { min-height:44px; }
 }
 
@@ -158,7 +181,6 @@ html[data-theme] body #assistant-mail-context:has(>[data-mail-switch]) { max-wid
 @container mail-composer (max-width:470px) {
   #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>.material-title { display:none; }
   #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>:is(small,.material-clip) { display:block; }
-  #assistant-panel .has-mail-context:has(#assistant-mail-context>[data-mail-switch]) .assistant-next-label { display:none; }
 }
 @container mail-composer (max-width:312px) {
   #assistant-panel .assistant-context-row:has(#assistant-mail-context>[data-mail-switch]) { flex-wrap:wrap; row-gap:0; }

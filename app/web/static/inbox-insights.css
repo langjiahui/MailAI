@@ -34,13 +34,26 @@ html[data-theme] body #email-list .email-item .inbox-group {margin-inline-start:
 
 #reading-content .inbox-answer {
   display:flex; align-items:flex-start; gap:12px; min-width:0;
+  box-sizing:border-box; inline-size:fit-content; max-inline-size:min(100%,46em);
   margin:22px 0 12px; padding:8px 0 16px; font-size:15px; line-height:1.8;
   color:var(--desk-ink); overflow-wrap:anywhere;
 }
-#reading-content .inbox-answer .companion-art { flex:0 0 54px; width:54px; height:54px; min-width:0; margin-top:-5px; }
-.inbox-answer-body { min-width:0; flex:1; }
+#reading-content .inbox-answer-icon {
+  flex:none; width:2.9em; height:2.9em; box-sizing:border-box; padding:.2em .75em 1.3em;
+  color:var(--desk-accent); fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+#reading-content .inbox-answer-icon[data-occupied],#reading-content .inbox-answer[inert] .inbox-answer-icon { visibility:hidden; }
+#mail-assistant[data-inline-visit] { pointer-events:none; }
+#mail-assistant[data-inline-visit] > :is(#assistant-orb,#mail-action-bubble,#reading-assistant-tip,#assistant-nudge,#companion-update) { pointer-events:auto; }
+#mail-assistant[data-inline-visit] #companion-caption { visibility:hidden; opacity:0; }
+#reading-content .inbox-answer:has(.inbox-reference) { inline-size:100%; }
+.inbox-answer-body { min-width:0; flex:1 1 auto; }
 #reading-content .inbox-answer p { margin:0; color:var(--desk-ink); font-weight:540; }
 #reading-content .inbox-answer small { display:block; color:var(--desk-muted); font-size:12px; }
+#reading-content .inbox-answer small:empty { display:none; }
+#reading-content .inbox-points ul { margin:5px 0 0; padding-inline-start:1.25em; }
+#reading-content .inbox-points li::marker { color:var(--desk-accent); }
 #reading-content .inbox-reference {
   display:block; inline-size:100%; box-sizing:border-box; min-inline-size:0;
   margin:12px 0 4px; resize:vertical; padding:10px; font:inherit; line-height:1.6;
@@ -61,18 +74,26 @@ html[data-theme] body #email-list .email-item .inbox-group {margin-inline-start:
 }
 :is(#reading-content,#compose-modal) .inbox-checks div { padding-block:3px; }
 #reading-content .inbox-draft:not(:empty) { white-space:pre-wrap; margin-top:16px; user-select:text; }
-#reading-content .inbox-choices { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:12px 0 5px -6px; }
+#reading-content .inbox-choices { display:flex; align-items:center; flex-wrap:wrap; gap:2px 6px; margin:8px 0 4px -6px; }
+#reading-content .inbox-choices button { gap:5px; min-width:0; max-width:100%; }
+#reading-content .inbox-choices button svg {
+  flex:none; width:1.16em; height:1.16em; fill:none; stroke:currentColor;
+  stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round;
+}
 html[data-theme] body #reading-content .inbox-answer button,html[data-theme] body #start-assistant button {
   display:inline-flex; align-items:center; justify-content:center; color:var(--desk-accent);
   font:inherit; font-size:13px; font-weight:560; padding:6px; min-height:34px; border:0;
   border-radius:8px; background:none; box-shadow:none; overflow-wrap:anywhere;
 }
-html[data-theme] body #reading-content .inbox-answer button[data-inline=close] { font-size:20px; padding:0; width:32px; color:var(--desk-muted); }
+html[data-theme] body #reading-content .inbox-answer button[data-inline=close] { font-size:20px; padding:0; width:32px; flex:none; margin-top:-4px; color:var(--desk-muted); }
+html[data-theme] body #reading-content .inbox-choices button:is([aria-pressed=true],[aria-expanded=true]) { background:var(--desk-selected); color:var(--desk-ink); }
+html[data-theme] body #reading-content .inbox-answer button:focus-visible { outline:2px solid var(--desk-accent); outline-offset:1px; }
+html[data-theme] body #reading-content .inbox-choices button:disabled { opacity:.58; cursor:wait; }
 html[data-theme] body #reading-content .inbox-answer button[data-inline=apply] { background:var(--desk-selected); padding:6px 14px; }
 html[data-theme] body :is(#reading-content .inbox-answer,#start-assistant) button:is(:hover,:focus-visible),
 html[data-theme] body #email-list .inbox-group:is(:hover,:focus-visible),
 html[data-theme] body #background-import:not([hidden]):is(:hover,:focus-visible) { background:var(--desk-hover); }
-#reading-content .inbox-source { color:inherit; background:linear-gradient(transparent 50%,color-mix(in srgb,var(--desk-accent) 24%,transparent) 50%); }
+::highlight(mailai-inline) { background-color:#ffda79; color:#302810; }
 #assistant-panel #start-assistant:not(.hidden) { display:flex; gap:6px; align-items:center; width:100%; min-width:0; padding:4px; }
 #assistant-panel.local-assistant:has(.assistant-welcome:not(.assistant-conversation-guide)) .assistant-privacy { display:none; }
 html[data-theme] body #assistant-panel #start-assistant input {
@@ -134,11 +155,14 @@ html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-
   html[data-theme] body #reading-content .inbox-answer button,html[data-theme] body #start-assistant button { min-height:42px; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  body:not(.companion-still) .inbox-answer { animation:mailai-answer-in .26s cubic-bezier(.2,.65,.28,1) both; }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance) #reading-content .inbox-answer button {
+    transition:background-color .15s ease,color .15s ease,opacity .15s ease;
+  }
 }
-@keyframes mailai-answer-in { from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none} }
 @media(prefers-reduced-motion:reduce){ #email-list .inbox-group svg { transition:none } }
 @media(max-width:540px) {
-  #reading-content .inbox-answer {gap:6px;font-size:14px}
-  #reading-content .inbox-answer .companion-art { flex-basis:36px; width:36px; height:36px; margin-top:-2px; }
+  #reading-content .inbox-answer {gap:6px;font-size:14px;inline-size:100%}
+  #reading-content .inbox-answer p { min-block-size:2.9em; }
+  /* Below the first line the touch actions can use both icon columns. */
+  #reading-content .inbox-answer-body > :is(.inbox-choices,small) { margin-inline:-46px -38px; }
 }

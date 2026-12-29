@@ -256,7 +256,18 @@ window.mailaiInbox = (() => {
     openAssistantForEmail(row);
     const field=document.getElementById('assistant-input');
     if (!field || (!draft && !cue) || assistantController || window.mailaiSkillPicker?.draft()) return;
-    const context=draft ? text('revise')+'\n'+draft : text('follow')+'\n'+cue.raw;
+    if (!draft && cue && ready()) {
+      window.mailaiDrafts.cite(row.id,cue);
+      if (!field.value) {
+        field.value=text('follow');
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      field.focus({preventScroll:true});
+      return;
+    }
+    if (!draft) return;
+    window.mailaiDrafts?.clearQuote();
+    const context=text('revise')+'\n'+draft;
     const existing=field.value;
     const next=existing ? existing+'\n\n'+context : context;
     // Preserve an existing question, and never issue a model call on navigation.
@@ -268,39 +279,104 @@ window.mailaiInbox = (() => {
     field.focus({preventScroll:true});
   }
 
-  // The full assistant remains the entry for open conversations, non-text mail
-  // and open-ended questions. A local excerpt never calls a model by itself.
+  // Show literal sentences, not a generated summary. Keep their original order
+  // and avoid turning a retracted request or a quoted reply into a new task.
+  function keyPoints(source) {
+    if (source.length > maxReference) return [];
+    const content=own(source);
+    if (withdrawn.test(content)) return [];
+    const lines = content.split(/[\r\n]+|(?<=[。！？；])|(?<=[.!?])\s+/u)
+      .map(s=>s.trim()).filter(s=>s.length>=6 && s.length<=240);
+    if (lines.length<2) return [];
+    const start=lines.findLastIndex(s=>revision.test(s));
+    const candidates=lines.slice(Math.max(0,start));
+    const important=candidates.filter(s=>action.test(s) || /\d[%:年月日点元]|[¥￥$]\d/.test(s));
+    return [...new Set(important.length ? important : candidates)].slice(0,3);
+  }
+
+  // Read the existing sandbox only after an explicit click. The plain MIME part
+  // may describe a different message. Never reparse HTML or reload its images.
+  function visibleText(area) {
+    if (!area?.getClientRects().length) return '';
+    let value=area.innerText;
+    const history=area.querySelector('[data-mailai-history-thread] > summary');
+    const label=history?.innerText.trim();
+    if (label && value.includes(label)) value=value.slice(0,value.indexOf(label));
+    return value.trim();
+  }
+
+  const icons = {
+    draft:'M14 5l5 5M4 20l5-1L21 7l-5-5L4 14z',
+    source:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    points:'M4 6h16M4 12h12M4 18h8',
+    remind:'M5 16h14l-2-3V9a5 5 0 0 0-10 0v4zM10 20q2 2 4 0M12 2v2',
+    more:'M4 4h16v12H9l-5 4zM8 9h8M8 12h5',
+  };
+  const waiting = new WeakSet();
+  function revealAnswer(block) {
+    block.scrollIntoView({block:'nearest',behavior:'instant'});
+    // A tall reply can extend behind the sticky navigation at large text sizes.
+    const pane=block.closest('.reading-pane');
+    const nav=pane?.querySelector('.reading-narrow-nav');
+    if(!nav?.offsetHeight)return;
+    const covered=nav.getBoundingClientRect().bottom-block.getBoundingClientRect().top;
+    if(covered>0)pane.scrollTop-=covered/(parseFloat(getComputedStyle(document.body).zoom)||1);
+  }
   function inline(row, accountId, opener) {
     const main = document.querySelector('#reading-content .reading-main');
-    const source = String(row.body_text || '').trim();
+    if (!main || !safe(row) || !accountId || accountId !== activeMailAccount()?.id ||
+        document.body.classList.contains('assistant-visible')) return false;
+    const existing = main.querySelector('.inbox-answer');
+    if (existing && !existing.inert) {
+      revealAnswer(existing);
+      existing.querySelector('textarea:enabled,button:enabled')?.focus({preventScroll:true});
+      return true;
+    }
+    existing?.remove();
+    const {area,frame}=window.mailaiReview.bodyOf(main);
+    if (row.has_rich_body && frame?.style.visibility==='hidden') {
+      // The reader parses srcdoc before remote images finish. Don't wait for
+      // iframe.load or reopen a message that was switched in the meantime.
+      if (!waiting.has(frame)) {
+        waiting.add(frame);
+        frame.addEventListener('mailai-body-ready',()=>requestAnimationFrame(()=>{
+          waiting.delete(frame);
+          if (!frame.isConnected || !opener.isConnected || selectedEmailDetail!==row ||
+              activeMailAccount()?.id!==accountId || document.body.classList.contains('assistant-visible')) return;
+          if (!inline(row,accountId,opener)) openAssistantForEmail(row);
+        }),{once:true});
+      }
+      return true;
+    }
+    const source = row.has_rich_body ? (frame ? visibleText(area) : '') : String(row.body_text || '').trim();
+    if (!source && !frame) return false;
     const outdated=superseded(row,accountId);
     const cue=outdated || withdrawn.test(row.subject||'') ? null : excerpt(source);
-    if (!main || !source || !safe(row) || !accountId || row.has_rich_body ||
-        accountId !== activeMailAccount()?.id || document.body.classList.contains('assistant-visible') ||
-        (!cue && ready() && !outdated && source.length<=5000)) return false;
-    const existing = main.querySelector('.inbox-answer');
-    if (existing) { existing.querySelector('button')?.focus(); return true; }
+    const points=cue || outdated || withdrawn.test(row.subject||'') ? [] : keyPoints(source);
     const block = document.createElement('section');
     const controller = new AbortController();
     const valid = () => block.isConnected && !controller.signal.aborted && selectedEmailDetail?.id === row.id &&
       activeMailAccount()?.id === accountId && (!selectedEmailAccountId || selectedEmailAccountId === accountId);
-    const control = (id, key) => '<button type="button" data-inline="' + id + '" data-i18n="inboxUx.' +
-      key + '">' + esc(text(key)) + '</button>';
+    const control = (id,key) => '<button type="button" data-inline="'+id+'"'+
+      (id==='source'?' aria-pressed="false"':id==='points'?' aria-expanded="false"':'')+'>'+
+      (icons[id]?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[id]+'"/></svg>':'')+
+      '<span data-i18n="inboxUx.'+key+'">'+esc(text(key))+'</span></button>';
     block.className = 'inbox-answer';
     block.setAttribute('aria-label',opener.textContent.trim() || mailaiText('问小邮'));
-    block.innerHTML = '<span class="companion-art" aria-hidden="true"></span><div class="inbox-answer-body">' +
+    // Reserve the landing spot before scrolling. The letter is the static
+    // alternative when motion is disabled or the companion has gone home.
+    block.innerHTML = '<svg class="inbox-answer-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M12 6H5a2.5 2.5 0 0 0-2.5 2.5v9A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V12M3 8l8 5.5q1 .7 2 0l3.5-2.4"/>' +
+      '<path fill="currentColor" stroke="none" d="M18 1q.7 4.3 5 5-4.3.7-5 5-.7-4.3-5-5 4.3-.7 5-5Z"/></svg>' +
+      '<div class="inbox-answer-body">' +
       '<p dir="auto" data-user-content></p><div class="inbox-draft" role="status" data-user-content></div><div class="inbox-choices"></div>' +
       '<small></small></div><button type="button" data-inline="close" data-i18n-aria="dlg.close" aria-label="' +
       esc(mailaiT('dlg.close') || mailaiText('关闭')) + '">×</button>';
     const lead=block.querySelector('p'), result=block.querySelector('[role=status]'), actions=block.querySelector('.inbox-choices');
     const note=block.querySelector('small');
-    const portrait=block.querySelector('.companion-art');
-    if (window.mailaiCompanionArt) {
-      portrait.classList.add('companion-avatar');
-      portrait.innerHTML=window.mailaiCompanionArt;
-    } else portrait.remove();
     let generated='', checks=[], editor;
     if (outdated) { lead.dataset.i18n='inboxUx.changed'; lead.textContent=text('changed'); }
+    else if (!source) { lead.dataset.i18n='inboxUx.noText'; lead.textContent=text('noText'); }
     else if (cue) lead.innerHTML = highlight(cue);
     else { lead.dataset.i18n='inboxUx.local'; lead.textContent = text('local'); }
     function explain(key) {
@@ -331,17 +407,31 @@ window.mailaiInbox = (() => {
       editor.focus();
       explain(source.length>maxReference?'large':'selected');
     }
+    function hidePoints() {
+      block.querySelector('.inbox-points')?.remove();
+      lead.hidden=false;
+      const toggle=actions.querySelector('[data-inline=points]');
+      if (toggle) {
+        toggle.setAttribute('aria-expanded','false');
+        const label=toggle.querySelector('span');
+        label.dataset.i18n='inboxUx.points'; label.textContent=text('points');
+      }
+    }
     const choices = () => {
       if (outdated) {
-        actions.innerHTML=control('newer','newer')+control('reply','plain');
+        actions.innerHTML=control('newer','newer')+control('reply','plain')+control('more','more');
         explain('');
         return;
       }
+      if (!source) {
+        actions.innerHTML=control('reply','plain')+control('remind','remind')+control('more','more');
+        return;
+      }
       actions.innerHTML = (ready() ? control('draft','compose') : control('reply','plain')) +
-        (cue ? control('source','original') : '') + control('remind','remind') +
-        (ready() ? control('more','more') : control('draft','compose'));
+        (cue ? control('source','original') : points.length ? control('points','points') : '') + control('remind','remind') +
+        (ready() ? '' : control('draft','compose')) + control('more','more');
       if (ready() && source.length>5000 && source.length<=maxReference) actions.innerHTML+=control('range','range');
-      explain(ready() ? (source.length>maxReference?'large':'sendInfo') : '');
+      explain(ready() ? (source.length>maxReference?'large':row.has_rich_body?'richInfo':'sendInfo') : '');
     };
     choices();
     main.append(block);
@@ -350,47 +440,71 @@ window.mailaiInbox = (() => {
     let mark;
     const clearMark = () => {
       if (!mark) return;
-      const parent = mark.parentElement;
-      mark.replaceWith(document.createTextNode(mark.textContent));
-      parent?.normalize(); mark = null;
+      mark();
+      mark=null;
+      actions.querySelector('[data-inline=source]')?.setAttribute('aria-pressed','false');
     };
-    function close() {
+    function close(animate=false) {
       controller.abort();
       clearMark();
-      block.remove();
       opener.setAttribute('aria-expanded','false');
+      block.inert=true;
+      sendHome?.(animate);
       if (opener.isConnected) opener.focus({preventScroll:true});
+      const exit=animate && !document.body.matches('.companion-still,.companion-paused') && window.mailaiMotion?.play(block,'answer-close',
+        [{opacity:1,translate:'0 0'},{opacity:0,translate:'0 3px'}],125);
+      if (exit) exit.finished.then(()=>block.remove(),()=>block.remove());
+      else block.remove();
     }
     function showSource() {
-      const body = main.querySelector('.plain-email-body');
-      if (!body) return;
-      clearMark();
-      const walk = document.createTreeWalker(body,NodeFilter.SHOW_TEXT);
-      for (let node=walk.nextNode();node;node=walk.nextNode()) {
-        const start=node.data.indexOf(cue.raw);
-        if (start < 0) continue;
-        const range=document.createRange();
-        range.setStart(node,start);range.setEnd(node,start+cue.raw.length);
-        mark=document.createElement('mark');mark.className='inbox-source';
-        range.surroundContents(mark);
-        break;
+      const {area}=window.mailaiReview.bodyOf(main);
+      const range=area && window.mailaiReview.literalRange(area,cue.raw);
+      if (!range || !range.getBoundingClientRect().height) {
+        toast(text('noMatch'),'warn');
+        return;
       }
-      (mark || body).scrollIntoView({block:'nearest'});
+      // Use the reader's own document. A Range can cross links, table cells and
+      // emphasis without rewriting the original mail or destroying listeners.
+      const doc=area.ownerDocument, win=doc.defaultView;
+      if (win.Highlight && win.CSS?.highlights) {
+        const highlights=win.CSS.highlights;
+        highlights.set('mailai-inline',new win.Highlight(range));
+        mark=()=>highlights.delete('mailai-inline');
+      } else {
+        const selection=doc.getSelection();
+        selection.removeAllRanges();selection.addRange(range);
+        mark=()=>{
+          if (selection.rangeCount && selection.getRangeAt(0)===range) selection.removeAllRanges();
+        };
+      }
+      // A document-wide Highlight otherwise retains the old selection after a mail switch.
+      const cleanup=mark;
+      const observer=new MutationObserver(()=>{ if (!block.isConnected) clearMark(); });
+      observer.observe(document.getElementById('reading-content'),{childList:true});
+      mark=()=>{ observer.disconnect(); cleanup(); };
+      range.startContainer.parentElement.scrollIntoView({block:'nearest',inline:'nearest'});
+      const pane=main.closest('.reading-pane');
+      if (pane) {
+        const frame=win.frameElement;
+        const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
+        const y=frame ? frame.getBoundingClientRect().top + range.getBoundingClientRect().top * zoom :
+          range.getBoundingClientRect().top;
+        const viewport=pane.getBoundingClientRect();
+        if (y<viewport.top+32 || y>viewport.bottom-40) pane.scrollTop+=(y-viewport.top-viewport.height*.4)/zoom;
+      }
     }
     block.addEventListener('keydown',event=>{
       if (event.key==='Escape') {
         event.preventDefault();event.stopPropagation();
-        if (mark) {
-          clearMark();
-          actions.querySelector('[data-inline=source]')?.setAttribute('aria-pressed','false');
-        } else close();
+        if (mark) clearMark();
+        else close(true);
       }
     });
     block.addEventListener('click',async event=>{
       const button = event.target.closest('[data-inline]');
       if (!button || !valid()) return;
       switch(button.dataset.inline) {
-        case 'close': close();return;
+        case 'close': close(true);return;
         case 'more': close();continueInChat(row,generated,cue);return;
         case 'newer': {
           const latest=changes.get(threadKey(row,accountId));
@@ -401,7 +515,22 @@ window.mailaiInbox = (() => {
           }
           return;
         }
-        case 'range': editReference();return;
+        case 'points': {
+          if (button.getAttribute('aria-expanded')==='true') { hidePoints();return; }
+          const group=document.createElement('div');
+          group.className='inbox-points';
+          group.innerHTML='<small data-i18n="inboxUx.excerpts">'+esc(text('excerpts'))+'</small>'+
+            '<ul data-user-content>'+points.map(s=>'<li dir="auto">'+esc(s)+'</li>').join('')+'</ul>';
+          lead.hidden=true;
+          lead.after(group);
+          button.setAttribute('aria-expanded','true');
+          const label=button.querySelector('span');
+          label.dataset.i18n='inboxUx.hidePoints';label.textContent=text('hidePoints');
+          window.mailaiMotion?.reveal(group);
+          group.scrollIntoView({block:'nearest'});
+          return;
+        }
+        case 'range': hidePoints();editReference();return;
         case 'source':
           // WebKit does not focus a button on pointer activation. Keep Escape local.
           button.focus({preventScroll:true});
@@ -425,7 +554,7 @@ window.mailaiInbox = (() => {
           }
           return;
         }
-        case 'draft': break;
+        case 'draft': hidePoints();clearMark();break;
         default:return;
       }
       if (!ready()) {
@@ -438,6 +567,8 @@ window.mailaiInbox = (() => {
       if (!reference || reference.length>maxReference) return;
       if (editor) editor.disabled=true;
       if (editor) explain('');
+      const pointsButton=actions.querySelector('[data-inline=points]');
+      if (pointsButton) pointsButton.disabled=true;
       const range=actions.querySelector('[data-inline=range]');
       if (range) range.disabled=true;
       result.tabIndex=-1;
@@ -459,7 +590,9 @@ window.mailaiInbox = (() => {
         if (!draft?.content?.trim()) throw Error(mailaiText('没有生成可用建议，请重试'));
         delete result.dataset.i18n;
         generated=draft.content.trim();
+        clearMark();
         result.textContent=generated;
+        window.mailaiMotion?.reveal(result);
         if (!cue) lead.hidden=true;
         checks=draft.checks;
         const detail=factChecks(checks);
@@ -475,13 +608,19 @@ window.mailaiInbox = (() => {
         if (editor) { editor.disabled=false; explain('selected'); }
         if (range) range.disabled=false;
         else if (!editor) actions.insertAdjacentHTML('beforeend',control('range','range'));
+        if (pointsButton) pointsButton.disabled=false;
         button.disabled=false;
         if (document.activeElement===result) button.focus({preventScroll:true});
       } finally {
         watch.disconnect();
       }
     });
-    block.scrollIntoView({block:'nearest'});
+    revealAnswer(block);
+    const sendHome=window.mailaiVisitAnswer?.(block.querySelector('.inbox-answer-icon'));
+    if (!document.body.matches('.companion-still,.companion-paused')) {
+      window.mailaiMotion?.play(block.querySelector('.inbox-answer-body'),'answer-open',
+        [{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],210);
+    }
     actions.firstElementChild.focus({preventScroll:true});
     return true;
   }

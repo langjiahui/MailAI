@@ -31,6 +31,11 @@ let log=''; fixture.stdout.on('data',chunk=>log+=chunk); fixture.stderr.on('data
     assert(!requests.some(url=>url.includes('/api/work/')||url.includes('/api/assistant/ask')),'Reading does not load memory or call AI');
     const firstId=await page.evaluate(()=>Number(selectedEmailDetail.id));
     await page.locator('[data-reading-action="ask"]').click();
+    const inline=page.locator('#reading-content .inbox-answer');
+    await inline.waitFor({state:'visible'});
+    assert.equal(await page.locator('#assistant-panel').isVisible(),false);
+    assert(!requests.some(url=>url.includes('/api/work/')||url.includes('/api/assistant/ask')||url.includes('/api/mail/compose/assist')));
+    await inline.locator('[data-inline="more"]').click();
     const panel=page.locator('#assistant-panel');await panel.waitFor({state:'visible'});
     const guide=panel.locator('.assistant-welcome .assistant-quick');
     assert.equal(await guide.locator('[data-assistant-question]').count(),2,'Offer conversational starters, not a tool dashboard');

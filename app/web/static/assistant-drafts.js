@@ -12,7 +12,65 @@ window.mailaiDrafts=(()=>{
   const saved=new Map(),returning=new Map();
   const drafts=()=>saved.get(owner())||[];
   let restoring=null,warning='',filtered=null;
-  const hasInput=()=>Boolean(input.value||window.mailaiSkillPicker?.draft()||window.assistantImages?.snapshot().length);
+  const hasInput=()=>Boolean(input.value||quote||window.mailaiSkillPicker?.draft()||window.assistantImages?.snapshot().length);
+  // The selected sentence lives only with this unsent draft. The reader may
+  // navigate to a different message while the conversation stays pinned.
+  const source=document.getElementById('assistant-quote');
+  const toggle=source.querySelector('[data-quote-toggle]'),line=toggle.querySelector('span');
+  let quote=null;
+  function showQuote(expanded=false){
+    toggle.setAttribute('aria-expanded',String(expanded));
+    if(!quote){
+      source.hidden=true;line.textContent='';
+      toggle.removeAttribute('aria-label');toggle.removeAttribute('title');
+      return;
+    }
+    const {text,key}=quote;
+    const at=text.indexOf(key);
+    // Prefer the deadline over a long introduction, even at narrow widths.
+    const start=at>5?text.slice(0,at).search(/(?:请在|请于|请|by |before )$/i):-1;
+    const offset=start>=0?start:at>5?at:0;
+    line.textContent=expanded||!offset?text:'…'+text.slice(offset);
+    line.scrollTop=0;
+    toggle.title=mailaiInbox.text(expanded?'collapseQuote':'expandQuote');
+    toggle.setAttribute('aria-label',toggle.title+' · '+text);
+    source.hidden=false;
+  }
+  function setQuote(value){
+    if(!quote&&!value)return;
+    quote=value;
+    showQuote();
+    if(quote)window.mailaiMotion?.reveal(source);
+    render();
+  }
+  function syncQuote(){
+    if(quote && (quote.account!==owner() || quote.email_id!==window.assistantMail?.id() ||
+       !window.assistantMail.snapshot()?.pinned))setQuote(null);
+  }
+  function cite(emailId,cue){
+    if(!window.assistantMail?.snapshot()?.pinned || window.assistantMail.id()!==Number(emailId))return;
+    const next={account:owner(),email_id:Number(emailId),text:cue.raw,key:cue.key};
+    if(restoring)restoring.draft.quote=next;
+    else setQuote(next);
+  }
+  toggle.onclick=()=>{
+    showQuote(toggle.getAttribute('aria-expanded')!=='true');
+    window.mailaiMotion?.reveal(line);
+  };
+  toggle.onkeydown=event=>{
+    if(toggle.getAttribute('aria-expanded')!=='true')return;
+    if(event.key==='Escape')toggle.click();
+    else if(event.key==='ArrowDown'||event.key==='ArrowUp')line.scrollBy(0,event.key==='ArrowDown'?24:-24);
+    else return;
+    event.preventDefault();event.stopPropagation();
+  };
+  source.querySelector('[data-quote-remove]').onclick=()=>{
+    setQuote(null);
+    input.focus({preventScroll:true});
+  };
+  document.addEventListener('mailai:language-changed',()=>{
+    if(quote)showQuote(toggle.getAttribute('aria-expanded')==='true');
+  });
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const catalog=items=>items.map(file=>[file.index,file.name,file.size]);
   function render(){
@@ -65,7 +123,7 @@ window.mailaiDrafts=(()=>{
       const ids=assistantPinnedScope?.slice()||(mail?[mail.email_id]:null);
       const draft=restoring?.draft||{
         account,cid:assistantConversationId,mode:scope.value,ids,
-        mail,items:catalog(window.assistantMail?.items()||[]),
+        mail,quote,items:catalog(window.assistantMail?.items()||[]),
         files:(window.assistantAttachments?.snapshot()||[]).map(({email_id,index,digest})=>({email_id,index,digest})),
         filesOnly:window.assistantMail?.include()===false,
         filter:scope.value==='filtered'?filtered||assistantFilteredMailIds():null,
@@ -78,6 +136,7 @@ window.mailaiDrafts=(()=>{
       if(leavingAccount)returning.set(account,draft);
     }
     input.value='';
+    setQuote(null);
     window.mailaiSkillPicker?.reset();
     resizeAssistantInput();
     scopeChosen();
@@ -124,6 +183,7 @@ window.mailaiDrafts=(()=>{
       else if(draft.filesOnly)window.assistantMail.filesOnly();
       else window.assistantMail.clear();
       window.assistantAttachments.restore(verified);
+      if(context&&draft.quote?.email_id===context.email_id&&draft.mail.pinned)setQuote(draft.quote);
       warning=draft.warning||'';
     }catch{
       if(!current())return;
@@ -148,7 +208,8 @@ window.mailaiDrafts=(()=>{
     render();
   });
   document.addEventListener('mailai:language-changed',render);
-  return {park,scopeChosen,blocked,hasInput,render,
+  return {park,scopeChosen,blocked,hasInput,render,cite,syncQuote,
+    quote:()=>quote,clearQuote:()=>setQuote(null),
     forMail:id=>resume(drafts().findLast(d=>!d.cid&&d.mail?.email_id===id)),
     forHistory:id=>resume(drafts().findLast(d=>d.cid===id),true),
     forAccount(){

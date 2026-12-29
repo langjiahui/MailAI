@@ -6956,7 +6956,6 @@ body.assistant-docked #assistant-panel { top:var(--assistant-dock-top,116px)!imp
 .assistant-scope-options { bottom:calc(100% + 7px); border-color:#e0e9e3; box-shadow:0 14px 34px rgba(35,60,49,.15); }
 .assistant-panel .assistant-form { min-height:52px; align-items:flex-end; gap:8px; margin:3px 16px 8px; padding:5px 6px 5px 12px; border-color:#dce7e0; border-radius:13px; box-shadow:0 4px 14px rgba(35,60,49,.055); transition:min-height .16s ease,border-color .2s,box-shadow .2s; }
 .assistant-panel .assistant-form textarea { min-width:0; min-height:36px; max-height:128px; margin:0; padding:8px 2px; line-height:20px; overflow-y:hidden; scrollbar-gutter:stable; transition:height .12s ease; }
-.assistant-panel .assistant-form.assistant-form-expanded { min-height:68px; }
 .assistant-panel .assistant-form .assistant-send-button {
   width:36px; height:36px; min-width:36px; min-height:36px; flex:0 0 36px; aspect-ratio:1;
   align-self:flex-end; margin:0; padding:0; border:0; border-radius:11px; box-sizing:border-box;
@@ -12421,22 +12420,46 @@ html[data-theme] body .compose-toolbar .compose-format-group:last-child { border
 @media(prefers-contrast:more) {
   html[data-theme] body #compose-message:focus-visible,html[data-theme] body #assistant-input:focus-visible { outline-width:2px!important; }
 }
-/* One composer shell: compact scope, unframed text area, one send/stop slot. */
-html[data-theme] body #assistant-panel .assistant-composer { margin:8px 14px; padding:10px 12px; border:1px solid var(--desk-line)!important; border-radius:16px; background:var(--desk-muted-surface)!important; box-shadow:none!important; }
-html[data-theme] body #assistant-panel .assistant-context-row { padding:0 2px 5px; margin:0; min-height:26px; gap:4px; border:0!important; }
+/* Scope, question and actions keep their own rows as the text grows. */
+html[data-theme] body #assistant-panel .assistant-context-row { padding:0; margin:0; min-height:26px; gap:4px; border:0!important; }
 html[data-theme] body #assistant-panel .assistant-scope-picker { max-width:calc(100% - 30px); }
-html[data-theme] body #assistant-panel .assistant-scope-picker>summary { min-height:26px; padding:3px 6px; border:0!important; background:transparent!important; box-shadow:none!important; border-radius:6px; color:var(--desk-muted)!important; }
-#assistant-panel .scope-symbol { display:none; }
-html[data-theme] body #assistant-panel #assistant-form { margin:0; padding:0; gap:8px; align-items:flex-end; border:0!important; border-radius:0; background:transparent!important; box-shadow:none!important; }
-html[data-theme] body #assistant-panel #assistant-input { min-height:44px; padding:10px 2px; border:0!important; outline:none!important; box-shadow:none!important; }
-/* Centre the image glyph against the input's final text line. */
-html[data-theme] body #assistant-panel #assistant-add-image { align-self:flex-end; margin-bottom:6px; }
-html[data-theme] body #assistant-panel .assistant-composer:focus-within { border-color:var(--desk-accent)!important; }
-html[data-theme] body #assistant-panel #assistant-stop { display:grid; place-items:center; flex:none; width:36px; height:36px; min-height:36px; padding:8px; margin-bottom:4px; border:0; border-radius:10px; background:var(--desk-accent); color:var(--desk-surface); cursor:pointer; }
+html[data-theme] body #assistant-panel .assistant-scope-picker>summary {
+  min-height:26px; padding:3px 5px; border:0!important; border-radius:6px; box-shadow:none!important;
+  font-size:12px; font-weight:550; color:var(--desk-muted)!important; background:transparent!important;
+}
+#assistant-panel .assistant-scope-picker .scope-symbol { width:15px; height:15px; color:currentColor; }
+html[data-theme] body #assistant-panel #assistant-form {
+  --composer-action:32px;
+  min-width:0; margin:0; padding:0; gap:2px 6px; align-items:center; flex-wrap:wrap;
+  border:0!important; border-radius:0; background:transparent!important; box-shadow:none!important;
+}
+html[data-theme] body #assistant-panel #assistant-input {
+  /* Keep vertical breathing room outside the scrollport so clipped lines
+     don't peek through the padding while typing at the bottom. */
+  flex:0 0 100%; width:100%; min-width:0; box-sizing:border-box; margin:5px 0;
+  min-height:26px; max-height:min(5lh,128px); padding:0 5px; line-height:1.62;
+  overflow-wrap:anywhere; scrollbar-width:thin;
+  border:0!important; outline:none!important; box-shadow:none!important;
+}
+html[data-theme] body #assistant-panel #assistant-form :is(#assistant-add-image,#assistant-send,#assistant-stop) {
+  flex:none; align-self:center; width:var(--composer-action); height:var(--composer-action);
+  min-width:var(--composer-action); min-height:var(--composer-action); padding:0; margin:0;
+}
+html[data-theme] body #assistant-panel #assistant-form :is(#assistant-send,#assistant-stop) {
+  margin-inline-start:auto; border:0; border-radius:50%;
+}
+html[data-theme] body #assistant-panel #assistant-stop { display:grid; place-items:center; cursor:pointer; }
+#assistant-send svg,#assistant-add-image svg { width:18px; height:18px; }
 #assistant-stop svg { width:20px; height:20px; fill:currentColor; }
 html[data-theme] body #assistant-panel #assistant-stop.hidden { display:none; }
 #assistant-form:has(#assistant-stop:not(.hidden)) #assistant-send { display:none!important; }
-html[data-theme] body #assistant-panel #assistant-send { flex:none; width:36px; height:36px; min-height:36px; margin-bottom:4px; border-radius:10px; }
+@media(max-height:670px) {
+  html[data-theme] body #assistant-panel #assistant-input { max-height:3lh; }
+}
+@media(pointer:coarse) {
+  html[data-theme] body #assistant-panel #assistant-form { --composer-action:40px; }
+  html[data-theme] body #assistant-panel .assistant-scope-picker>summary { min-height:36px; }
+}
 .assistant-run-actions:not(:has(button:not(.hidden))) { display:none; }
 html[data-theme] body #assistant-panel .assistant-scope-options { background:var(--desk-surface)!important; border-color:var(--desk-line)!important; }
 html[data-theme] body #assistant-panel .assistant-scope-options button { color:var(--desk-ink)!important; background:transparent!important; }
@@ -13051,9 +13074,9 @@ mailai-sheet[data-s="motion.css"]{--s:0}
   .assistant-quick-todo { --toolbar-icon-peak:translateY(-1px); }
   .assistant-quick-risk { --toolbar-icon-peak:scale(1.17); }
   .assistant-quick-about { --toolbar-icon-peak:rotate(16deg) scale(1.23); }
-  #assistant-send { --toolbar-icon-peak:translate(2px,-2px) rotate(5deg); }
+  #assistant-send { --toolbar-icon-peak:translateY(-1px); }
   #assistant-form:has(#assistant-input:is([data-has-question],:optional)) > #assistant-send {
-    --toolbar-icon-peak:translate(2.8px,-2.8px) rotate(8deg);
+    --toolbar-icon-peak:translateY(-2px);
   }
 
   #system-tabs [data-system-tab="preferences"] { --toolbar-icon-peak:translateX(2.5px) scaleX(.88); }
@@ -14631,6 +14654,9 @@ html[data-theme] body #assistant-panel .assistant-context-row #assistant-attachm
   max-height:none; overflow:visible; margin:0 0 0 auto; padding:0; border:0!important; background:transparent!important;
 }
 #assistant-attachment-stage[hidden] { display:none!important; }
+/* Saved context is also available inside the scope picker. Leave the file
+   name and the selected scope readable when they share the same row. */
+#assistant-panel .assistant-context-row:has(#assistant-attachment-stage:not([hidden])) #assistant-work-context-pill { display:none!important; }
 #assistant-panel .assistant-context-row .assistant-scope-picker { flex:1; min-width:0; max-width:none; }
 #assistant-panel .assistant-context-row .assistant-scope-picker summary { overflow:hidden; }
 html[data-theme] body #assistant-attachment-stage button { border:0; background:transparent!important; color:var(--desk-muted)!important; box-shadow:none; border-radius:6px; font:inherit; cursor:pointer; }
@@ -14669,27 +14695,11 @@ html[data-theme] body dialog#assistant-attachment-picker>header,
 html[data-theme] body dialog#assistant-attachment-picker>footer { background:transparent!important; border:0!important; box-shadow:none!important; }
 @media(pointer:coarse) { #assistant-attachment-picker>header button,#assistant-attachment-stage .assistant-file-card button { min-width:40px; min-height:40px; } html[data-theme] body #assistant-attachment-stage :is(.assistant-file-chip,.assistant-file-add) { min-height:36px; } }
 
-/* A pinned email uses one row for scope and materials. Other commands are
-   still available in the scope picker and the tools menu beside Send. */
-#assistant-panel .assistant-next-label,
-#assistant-panel .assistant-context-row .mail-tools-label { display:none; }
-html[data-theme] body #assistant-panel .assistant-composer.has-mail-context {
-  container:mail-composer / inline-size;
-  padding:7px 8px 8px;
-  border-color:var(--desk-line)!important;
-  background:var(--desk-surface)!important;
-  box-shadow:0 3px 8px #0000000a!important;
-}
-html[data-theme="light"] body #assistant-panel .assistant-composer.has-mail-context { background:#fff!important; }
-html[data-theme] body #assistant-panel .assistant-composer.has-mail-context:focus-within { border-color:var(--desk-accent)!important; }
+/* Mail scope and material choices share the same header as ordinary chat. */
+#assistant-panel .assistant-composer.has-mail-context { container:mail-composer / inline-size; }
 html[data-theme] body #assistant-panel .has-mail-context :is(#assistant-work-context-pill,#assistant-scope-clear,#assistant-skill-trigger) { display:none!important; }
-#assistant-panel .has-mail-context .assistant-next-label { display:inline; flex:none; font-size:12px; color:var(--desk-muted); }
-html[data-theme] body #assistant-panel .has-mail-context #assistant-scope-picker>summary {
-  font-size:12px; font-weight:600; color:var(--desk-ink)!important; padding-inline:4px;
-}
-html[data-theme] body #assistant-panel .has-mail-context #assistant-scope-picker>summary:is(:hover,:focus-visible) { background:var(--desk-hover)!important; }
 html[data-theme] body #assistant-panel #assistant-form .run-context {
-  display:inline-flex; align-items:center; justify-content:center; width:auto; min-height:32px; padding:4px 6px; margin-bottom:6px;
+  display:inline-flex; align-items:center; justify-content:center; width:auto; min-height:var(--composer-action); padding:4px 8px;
   color:var(--desk-muted); font-size:12px; font-weight:550; letter-spacing:normal; white-space:nowrap;
 }
 #assistant-panel #assistant-form .run-context>svg { display:none; }
@@ -14697,7 +14707,45 @@ html[data-theme] body #assistant-panel #assistant-form .run-context {
   content:''; display:inline-block; width:5px; height:5px; margin:0 2px 3px 8px;
   border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
 }
-html[data-theme] body #assistant-panel #assistant-form .run-context:is(:hover,:focus-visible,[aria-expanded=true]) { background:var(--desk-hover); color:var(--desk-accent); }
+html[data-theme] body #assistant-panel #assistant-form .run-context:is(:hover,:focus-visible,[aria-expanded=true]) { background:var(--desk-hover); color:var(--desk-ink); }
+
+/* The quote is optional context. It never takes width from the editable line. */
+#assistant-quote:not([hidden]) { display:flex; align-items:flex-start; gap:3px; min-width:0; margin-block:2px 4px; }
+#assistant-quote button {
+  display:inline-flex; align-items:center; gap:7px; min-height:28px;
+  padding:4px 5px; margin:0; border:0; border-radius:8px; box-shadow:none;
+  background:transparent; color:var(--desk-muted); cursor:pointer;
+  font:inherit; font-size:12px; line-height:1.55; text-align:start;
+}
+#assistant-quote [data-quote-toggle] { min-width:0; }
+#assistant-quote [data-quote-remove] { flex:none; width:28px; justify-content:center; }
+#assistant-quote button:is(:hover,:focus-visible) { background:var(--desk-hover); color:var(--desk-ink); }
+#assistant-panel :is(#assistant-quote button,#assistant-form .run-context,#assistant-stop):focus-visible {
+  outline:2px solid var(--desk-accent); outline-offset:1px;
+}
+#assistant-quote svg {
+  flex:none; width:15px; height:15px; fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+#assistant-quote [data-quote-toggle] svg:first-child { color:var(--desk-accent); }
+#assistant-quote svg:last-child { width:13px; height:13px; }
+#assistant-quote span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#assistant-quote [aria-expanded=true] { align-items:flex-start; }
+#assistant-quote [aria-expanded=true] span {
+  max-height:3lh; overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain;
+  white-space:pre-wrap; overflow-wrap:anywhere; text-overflow:clip;
+}
+#assistant-quote [aria-expanded=true] svg { margin-block-start:3px; }
+#assistant-quote [aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+@media(max-height:670px) {
+  #assistant-quote [aria-expanded=true] span { max-height:2lh; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance) body:not(.companion-still)
+  :is(#assistant-quote button,#assistant-quote [data-quote-toggle] svg:last-child,#assistant-form .run-context) {
+    transition:transform .16s ease,background-color .15s ease,color .15s ease;
+  }
+}
 html[data-theme] body #assistant-mail-context { position:relative; display:flex; align-items:center; flex:0 1 auto; min-width:0; max-width:52%; margin-left:auto; }
 #assistant-mail-context[hidden] { display:none!important; }
 html[data-theme] body #assistant-mail-context button { display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:3px 5px; border:0; border-radius:6px; background:transparent; color:var(--desk-accent); font:inherit; font-size:12px; font-weight:550; white-space:nowrap; cursor:pointer; }
@@ -14721,20 +14769,18 @@ html[data-theme="light"] body #assistant-mail-context .assistant-mail-materials 
 html[data-theme="light"]:not([data-reward-theme]) #assistant-mail-context input:not(:checked)+span [data-mail-choice] { color:#934300; }
 html[data-theme="dark"]:not([data-reward-theme]) #assistant-mail-context input:not(:checked)+span [data-mail-choice] { color:#f5c48a; }
 html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { outline:2px solid var(--desk-accent); outline-offset:2px; }
-@container mail-composer (max-width:330px) {
-  #assistant-panel .has-mail-context .assistant-next-label { display:none; }
-  html[data-theme] body #assistant-panel .has-mail-context #assistant-form { gap:4px; }
-  #assistant-panel #assistant-form .mail-tools-label::after { display:none; }
+@container assistant-pane (max-width:340px) {
+  html[data-theme] body #assistant-panel #assistant-form { column-gap:3px; }
+  html[data-theme] body #assistant-panel #assistant-form .run-context { padding-inline:4px; }
+  #assistant-panel.run-queueing #assistant-form .mail-tools-label::after { display:none; }
 }
 @container mail-composer (max-width:278px) {
   #assistant-mail-context [data-mail-materials]>.material-title { display:none; }
   #assistant-mail-context [data-mail-materials]>:is(small,.material-clip) { display:block; }
-  html[data-theme] body #assistant-panel .has-mail-context #assistant-form { flex-wrap:wrap; row-gap:0; }
-  html[data-theme] body #assistant-panel .has-mail-context #assistant-input { order:-1; flex:1 0 100%; }
-  html[data-theme] body #assistant-panel .has-mail-context #assistant-add-image { margin-right:auto; }
 }
 @media(pointer:coarse) {
-  html[data-theme] body #assistant-mail-context button { min-height:36px; }
+  html[data-theme] body #assistant-mail-context button,#assistant-quote button { min-height:36px; }
+  #assistant-quote [data-quote-remove] { width:36px; }
   #assistant-mail-context .assistant-mail-material { min-height:44px; }
 }
 
@@ -14744,7 +14790,6 @@ html[data-theme] body #assistant-mail-context:has(>[data-mail-switch]) { max-wid
 @container mail-composer (max-width:470px) {
   #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>.material-title { display:none; }
   #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>:is(small,.material-clip) { display:block; }
-  #assistant-panel .has-mail-context:has(#assistant-mail-context>[data-mail-switch]) .assistant-next-label { display:none; }
 }
 @container mail-composer (max-width:312px) {
   #assistant-panel .assistant-context-row:has(#assistant-mail-context>[data-mail-switch]) { flex-wrap:wrap; row-gap:0; }
@@ -16294,17 +16339,18 @@ html[data-theme="dark"] #assistant-panel .assistant-welcome .assistant-quick .as
  }
 }
 html[data-theme] body #assistant-panel .assistant-composer {
- margin:4px 14px 6px; padding:6px 8px; border-radius:13px;
- background:var(--desk-muted-surface)!important; border:1px solid transparent!important;
- box-shadow:none!important;
+ margin:4px 14px 6px; padding:6px 10px; border-radius:18px;
+ background:color-mix(in srgb,var(--desk-surface) 94%,var(--desk-ink))!important;
+ border:1px solid color-mix(in srgb,var(--desk-muted) 25%,transparent)!important;
+ box-shadow:0 3px 16px #00000009!important;
 }
+html[data-theme="light"] body #assistant-panel .assistant-composer { background:var(--desk-surface)!important; }
 html[data-theme] body #assistant-panel .assistant-composer:focus-within {
- border-color:color-mix(in srgb,var(--desk-accent) 38%,var(--desk-line))!important;
- box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-accent) 8%,transparent)!important;
+ border-color:color-mix(in srgb,var(--desk-accent) 50%,var(--desk-line))!important;
+ box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-accent) 6%,transparent),0 4px 16px #0000000a!important;
 }
-html[data-theme] body #assistant-panel .assistant-scope-picker>summary { background:transparent!important; }
-html[data-theme] body #assistant-panel .assistant-composer .assistant-form {
- border:0!important; border-radius:0; background:transparent!important; box-shadow:none!important;
+@media(prefers-contrast:more) {
+ html[data-theme] body #assistant-panel .assistant-composer:focus-within { outline:2px solid var(--desk-accent); }
 }
 #assistant-panel .assistant-privacy { background:transparent!important; padding-bottom:10px; }
 html.integrated-workspace body:is(.assistant-split,.assistant-docked,.assistant-home) #assistant-panel {
@@ -17393,10 +17439,10 @@ html[data-theme] body #assistant-panel .assistant-bubble button.turn-sources[dat
 }
 
 #assistant-panel #assistant-scope-picker > summary {
- width:fit-content;max-width:100%;box-sizing:border-box;gap:4px;
+ width:fit-content;max-width:100%;box-sizing:border-box;gap:6px;
 }
 #assistant-panel #assistant-scope-picker .scope-chevron {margin-inline-start:0}
-#assistant-panel #assistant-scope-picker > summary:is(:hover,:focus-visible) {color:var(--desk-accent)}
+#assistant-panel #assistant-scope-picker > summary:is(:hover,:focus-visible) {background:var(--desk-hover)!important;color:var(--desk-ink)!important}
 @media(prefers-reduced-motion:reduce){
  #assistant-panel #assistant-scope-picker .scope-chevron {transition:none}
 }
@@ -22870,33 +22916,33 @@ html[data-theme][data-theme][data-theme] body .special-mail-actions #btn-edit-sp
   outline:2px solid var(--control-accent)!important; outline-offset:3px;
 }
 html[data-theme][data-theme][data-theme] body .special-mail-actions #btn-edit-special svg { stroke:currentColor!important; }
-/* A staged image or attachment already makes the question field optional. */
-#assistant-form:has(#assistant-input:is([data-has-question],:optional)) {
-  --assistant-send-ink:var(--control-accent);
-  --assistant-send-stroke:2.1;
-  --assistant-send-hover-ink:color-mix(in srgb,var(--control-accent) 76%,var(--desk-ink));
-  --assistant-send-hover-stroke:2.45;
+/* Send and stop share the same high-contrast primary surface. A staged image
+ * or attachment already makes the question field optional. */
+#assistant-panel #assistant-form:has(#assistant-input:required:not([data-has-question])) #assistant-send {
+  --send-background:var(--desk-selected);
+  --send-color:var(--desk-muted);
 }
-html[data-theme][data-theme][data-theme] body #assistant-send {
-  background:transparent!important;
+#assistant-panel :is(#assistant-send,#assistant-stop) {
+  background:var(--send-background,var(--control-accent))!important;
   border-color:transparent!important;
   box-shadow:none!important;
-  color:var(--assistant-send-ink,color-mix(in srgb,var(--desk-muted) 78%,var(--desk-muted-surface)))!important;
+  color:var(--send-color,var(--control-on-accent))!important;
   transform:none;
   filter:none;
-  transition:color 140ms ease;
 }
-html[data-theme][data-theme][data-theme] body #assistant-send svg path {
+#assistant-panel #assistant-send svg path {
+  fill:none;
   stroke:currentColor!important;
-  stroke-width:var(--assistant-send-stroke,1.65);
-  transition:stroke-width 140ms ease;
+  stroke-width:2.2;
 }
-@media (hover:hover) and (pointer:fine) {
-  #assistant-send:hover:not(:disabled,[aria-disabled="true"]) {
-    --assistant-send-ink:var(--assistant-send-hover-ink,var(--desk-muted));
-    --assistant-send-stroke:var(--assistant-send-hover-stroke,1.95);
-    cursor:pointer;
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance) body:not(.companion-still)
+  #assistant-panel :is(#assistant-send,#assistant-stop) {
+    transition:background-color .15s ease,color .15s ease,box-shadow .15s ease;
   }
+}
+#assistant-panel :is(#assistant-send,#assistant-stop):is(:hover,:focus-visible):not(:disabled,[aria-disabled="true"]) {
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--control-accent) 14%,transparent)!important;
 }
 /* Secondary toolbar actions use surface ink in every state. The legacy color
  * bridge can mistake a green hover fill for a primary action and assign dark
@@ -32325,13 +32371,26 @@ html[data-theme] body #email-list .email-item .inbox-group {margin-inline-start:
 
 #reading-content .inbox-answer {
   display:flex; align-items:flex-start; gap:12px; min-width:0;
+  box-sizing:border-box; inline-size:fit-content; max-inline-size:min(100%,46em);
   margin:22px 0 12px; padding:8px 0 16px; font-size:15px; line-height:1.8;
   color:var(--desk-ink); overflow-wrap:anywhere;
 }
-#reading-content .inbox-answer .companion-art { flex:0 0 54px; width:54px; height:54px; min-width:0; margin-top:-5px; }
-.inbox-answer-body { min-width:0; flex:1; }
+#reading-content .inbox-answer-icon {
+  flex:none; width:2.9em; height:2.9em; box-sizing:border-box; padding:.2em .75em 1.3em;
+  color:var(--desk-accent); fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+#reading-content .inbox-answer-icon[data-occupied],#reading-content .inbox-answer[inert] .inbox-answer-icon { visibility:hidden; }
+#mail-assistant[data-inline-visit] { pointer-events:none; }
+#mail-assistant[data-inline-visit] > :is(#assistant-orb,#mail-action-bubble,#reading-assistant-tip,#assistant-nudge,#companion-update) { pointer-events:auto; }
+#mail-assistant[data-inline-visit] #companion-caption { visibility:hidden; opacity:0; }
+#reading-content .inbox-answer:has(.inbox-reference) { inline-size:100%; }
+.inbox-answer-body { min-width:0; flex:1 1 auto; }
 #reading-content .inbox-answer p { margin:0; color:var(--desk-ink); font-weight:540; }
 #reading-content .inbox-answer small { display:block; color:var(--desk-muted); font-size:12px; }
+#reading-content .inbox-answer small:empty { display:none; }
+#reading-content .inbox-points ul { margin:5px 0 0; padding-inline-start:1.25em; }
+#reading-content .inbox-points li::marker { color:var(--desk-accent); }
 #reading-content .inbox-reference {
   display:block; inline-size:100%; box-sizing:border-box; min-inline-size:0;
   margin:12px 0 4px; resize:vertical; padding:10px; font:inherit; line-height:1.6;
@@ -32352,18 +32411,26 @@ html[data-theme] body #email-list .email-item .inbox-group {margin-inline-start:
 }
 :is(#reading-content,#compose-modal) .inbox-checks div { padding-block:3px; }
 #reading-content .inbox-draft:not(:empty) { white-space:pre-wrap; margin-top:16px; user-select:text; }
-#reading-content .inbox-choices { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:12px 0 5px -6px; }
+#reading-content .inbox-choices { display:flex; align-items:center; flex-wrap:wrap; gap:2px 6px; margin:8px 0 4px -6px; }
+#reading-content .inbox-choices button { gap:5px; min-width:0; max-width:100%; }
+#reading-content .inbox-choices button svg {
+  flex:none; width:1.16em; height:1.16em; fill:none; stroke:currentColor;
+  stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round;
+}
 html[data-theme] body #reading-content .inbox-answer button,html[data-theme] body #start-assistant button {
   display:inline-flex; align-items:center; justify-content:center; color:var(--desk-accent);
   font:inherit; font-size:13px; font-weight:560; padding:6px; min-height:34px; border:0;
   border-radius:8px; background:none; box-shadow:none; overflow-wrap:anywhere;
 }
-html[data-theme] body #reading-content .inbox-answer button[data-inline=close] { font-size:20px; padding:0; width:32px; color:var(--desk-muted); }
+html[data-theme] body #reading-content .inbox-answer button[data-inline=close] { font-size:20px; padding:0; width:32px; flex:none; margin-top:-4px; color:var(--desk-muted); }
+html[data-theme] body #reading-content .inbox-choices button:is([aria-pressed=true],[aria-expanded=true]) { background:var(--desk-selected); color:var(--desk-ink); }
+html[data-theme] body #reading-content .inbox-answer button:focus-visible { outline:2px solid var(--desk-accent); outline-offset:1px; }
+html[data-theme] body #reading-content .inbox-choices button:disabled { opacity:.58; cursor:wait; }
 html[data-theme] body #reading-content .inbox-answer button[data-inline=apply] { background:var(--desk-selected); padding:6px 14px; }
 html[data-theme] body :is(#reading-content .inbox-answer,#start-assistant) button:is(:hover,:focus-visible),
 html[data-theme] body #email-list .inbox-group:is(:hover,:focus-visible),
 html[data-theme] body #background-import:not([hidden]):is(:hover,:focus-visible) { background:var(--desk-hover); }
-#reading-content .inbox-source { color:inherit; background:linear-gradient(transparent 50%,color-mix(in srgb,var(--desk-accent) 24%,transparent) 50%); }
+::highlight(mailai-inline) { background-color:#ffda79; color:#302810; }
 #assistant-panel #start-assistant:not(.hidden) { display:flex; gap:6px; align-items:center; width:100%; min-width:0; padding:4px; }
 #assistant-panel.local-assistant:has(.assistant-welcome:not(.assistant-conversation-guide)) .assistant-privacy { display:none; }
 html[data-theme] body #assistant-panel #start-assistant input {
@@ -32425,12 +32492,15 @@ html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-
   html[data-theme] body #reading-content .inbox-answer button,html[data-theme] body #start-assistant button { min-height:42px; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  body:not(.companion-still) .inbox-answer { animation:mailai-answer-in .26s cubic-bezier(.2,.65,.28,1) both; }
+  :root:not([data-ui-motion-paused],[data-perf-tier="low"],.windows-performance) #reading-content .inbox-answer button {
+    transition:background-color .15s ease,color .15s ease,opacity .15s ease;
+  }
 }
-@keyframes mailai-answer-in { from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:none} }
 @media(prefers-reduced-motion:reduce){ #email-list .inbox-group svg { transition:none } }
 @media(max-width:540px) {
-  #reading-content .inbox-answer {gap:6px;font-size:14px}
-  #reading-content .inbox-answer .companion-art { flex-basis:36px; width:36px; height:36px; margin-top:-2px; }
+  #reading-content .inbox-answer {gap:6px;font-size:14px;inline-size:100%}
+  #reading-content .inbox-answer p { min-block-size:2.9em; }
+  /* Below the first line the touch actions can use both icon columns. */
+  #reading-content .inbox-answer-body > :is(.inbox-choices,small) { margin-inline:-46px -38px; }
 }
 

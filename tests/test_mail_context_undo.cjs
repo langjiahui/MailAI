@@ -170,6 +170,7 @@ function assistantCases() {
   const start = app.indexOf("  let mode = document.getElementById('assistant-scope').value;", app.indexOf('async function askAssistant('));
   const end = app.indexOf('  let inlineImageCount', start);
   context.searchMode = false; context.explicitIds = null; context.images = []; context.account = {id:'b'};
+  context.options = {}; context.alertContext = false; context.attachments = [];
   context.question = '截止日期是什么'; context.assistantQuestionReferencesOpenEmail = () => false;
   context.assistantQuestionRequestsDocumentReply = () => false;
   context.assistantPinnedScope = null; context.selectedEmailId = 22;
@@ -177,6 +178,13 @@ function assistantCases() {
   assert.deepEqual(plain(vm.runInContext(select, context)), [22]);
   context.selectedEmailId = 11;
   assert.deepEqual(plain(vm.runInContext(select, context)), [22], 'An ordinary follow-up retains the pinned mail');
+  context.window.assistantMail={snapshot:()=>({email_id:22,pinned:true})};
+  context.options.quote={email_id:22,account:'b'};
+  assert.deepEqual(plain(vm.runInContext(select, context)), [22], 'The quote follows the pinned mail while reading another');
+  context.mailaiInbox={text:key=>key};context.toast=key=>key;
+  context.options.quote.account='a';
+  assert.equal(vm.runInContext(select, context),'quoteScope','A matching ID in a different account cannot supply a quote');
+  context.options={};delete context.window.assistantMail;
   context.assistantPinnedScope = null;
   context.specialMailbox = 'sent';
   context.currentFilter = {};

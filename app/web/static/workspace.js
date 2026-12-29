@@ -1577,7 +1577,7 @@ function initializeWorkspace() {
   document.getElementById('assistant-stop').onclick = () => assistantController?.abort();
   document.getElementById('assistant-retry').onclick = () => {
     if (assistantController || !assistantLastQuestion) return;
-    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill,taskRef:assistantLastTask});
+    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,quote:assistantLastQuote,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill,taskRef:assistantLastTask});
   };
   document.body.classList.toggle('assistant-floating', localStorage.getItem('mailai-assistant-floating') === 'true');
   initializeAssistantPolish();

@@ -5,7 +5,7 @@ async function loadAssistantConversation(id, targetMessage=null, resuming=false)
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
   assistantSearchMode = false;
   window.mailaiRuns?.leave(); assistantController?.abort(); assistantController = null; window.mailaiLifecycle?.reset();
-  assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
+  assistantLastQuestion = ''; assistantLastQuote = null; assistantLastScope = null; assistantLastAlertContext = false;
   setAssistantState(assistantNotificationState(assistantAlerts));
   document.getElementById('assistant-send').disabled = false;
   document.getElementById('assistant-stop').classList.add('hidden');

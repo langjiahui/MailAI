@@ -627,7 +627,6 @@ body.assistant-docked #assistant-panel { top:var(--assistant-dock-top,116px)!imp
 .assistant-scope-options { bottom:calc(100% + 7px); border-color:#e0e9e3; box-shadow:0 14px 34px rgba(35,60,49,.15); }
 .assistant-panel .assistant-form { min-height:52px; align-items:flex-end; gap:8px; margin:3px 16px 8px; padding:5px 6px 5px 12px; border-color:#dce7e0; border-radius:13px; box-shadow:0 4px 14px rgba(35,60,49,.055); transition:min-height .16s ease,border-color .2s,box-shadow .2s; }
 .assistant-panel .assistant-form textarea { min-width:0; min-height:36px; max-height:128px; margin:0; padding:8px 2px; line-height:20px; overflow-y:hidden; scrollbar-gutter:stable; transition:height .12s ease; }
-.assistant-panel .assistant-form.assistant-form-expanded { min-height:68px; }
 .assistant-panel .assistant-form .assistant-send-button {
   width:36px; height:36px; min-width:36px; min-height:36px; flex:0 0 36px; aspect-ratio:1;
   align-self:flex-end; margin:0; padding:0; border:0; border-radius:11px; box-sizing:border-box;

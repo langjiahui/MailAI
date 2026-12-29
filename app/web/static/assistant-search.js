@@ -66,7 +66,7 @@ function mailaiMenuIcon(action,original){
 }
 
 // Keep the three composer surfaces aligned in visual viewport coordinates.
-function anchorComposerSurface(box,trigger,start=false){
+function anchorComposerSurface(box,trigger,start=trigger.matches('#assistant-form .run-context')){
   const modal=box.tagName==='DIALOG';
   const controller=new AbortController();
   const panel=trigger.closest('#assistant-panel');
@@ -462,10 +462,11 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const turnRetry = event.target.closest('[data-turn-retry]');
     if (turnRetry) {
       if (assistantController) return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
-      let prev = turnRetry.closest('.assistant-message.bot')?.previousElementSibling;
+      const response = turnRetry.closest('.assistant-message.bot');
+      let prev = response?.previousElementSibling;
       while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
       const q = prev?.querySelector('.assistant-bubble')?.textContent?.trim() || assistantLastQuestion;
-      if (q) askAssistant(q);
+      if (q) askAssistant(q,null,[],[],false,{quote:response?._mailQuote});
     }
   });
   let pop = null, hideTimer = null;

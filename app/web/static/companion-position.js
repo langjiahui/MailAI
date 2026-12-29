@@ -11,6 +11,7 @@
   visitArea.setAttribute('aria-hidden','true');
   orb.prepend(visitArea);
   let visitTimer=0;
+  let answerVisit=null, flight=null;
   const contact=document.createElement('span');contact.className='companion-edge-contact';contact.setAttribute('aria-hidden','true');root.append(contact);
   const poseNodes=[...orb.querySelectorAll('.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail')];
   let noticeFrame = 0;
@@ -79,6 +80,7 @@
     const resize = new ResizeObserver(scheduleNotices);
     const visibility = new MutationObserver(()=>{
       if(document.body.classList.contains('assistant-visible'))resetVisit();
+      if(answerVisit && !canVisitAnswer()) answerVisit.leave(false);
       scheduleNotices();
     });
     for (const selector of ['#mail-action-bubble', '#assistant-nudge', '#companion-update', '#reading-assistant-tip',
@@ -221,6 +223,9 @@
     return {version:1,x:g.spanX?Math.max(0,Math.min(1,(x-g.minX)/g.spanX)):0,y:g.spanY?Math.max(0,Math.min(1,(y-g.minY)/g.spanY)):0};
   };
   const restore=(animate=false)=>{
+    // Placement and docking measure the unscaled button at its home position.
+    if(answerVisit) return answerVisit.align();
+    flight?.cancel();
     delete root.dataset.snapPreview;
     resetVisit();
     // Only a drag-to-dock animation needs both sets of pose measurements.
@@ -281,6 +286,95 @@
       settleTimer=setTimeout(stopSnap,460);
     }
   };
+  // Move the live button, including its current outfit, without changing its
+  // saved position. Only the button travels, never the panel or the reader.
+  const canVisitAnswer=()=>canAnimate() && !window.mailaiMotion?.reduce() &&
+    !document.body.matches('.assistant-visible,.companion-quiet,.companion-paused,.compose-open');
+  function hop(from, to, arriving) {
+    flight?.cancel();
+    const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
+    const dx=(from.x+from.width/2-to.x-to.width/2)/zoom;
+    const dy=(from.y+from.height/2-to.y-to.height/2)/zoom;
+    const distance=Math.hypot(dx,dy);
+    if(!canVisitAnswer() || distance<10 || !to.width) return;
+    const height=Math.min(72,distance*.14,Math.max(0,Math.min(from.y,to.y)/zoom-8));
+    const lean=Math.sign(dx)*-6;
+    const end=getComputedStyle(orb);
+    const scale=parseFloat(end.scale)||1;
+    // Start from the current on-screen pose, even if a close interrupts takeoff.
+    const [left=0,top=0]=end.translate.split(' ').map(n=>parseFloat(n)||0);
+    const pose=(t,lift,angle,size)=>({
+      translate:`${left+dx*(1-t)}px ${top+dy*(1-t)-height*lift}px`,
+      rotate:angle+'deg',scale:String(scale*size)
+    });
+    const start=from.width/to.width;
+    // Sample a continuous arc once. No frame loop or pause at the apex.
+    const arc=Array.from({length:13},(_,i)=>{
+      const u=i/12,t=u*u*(3-2*u);
+      return {...pose(t,4*t*(1-t),lean*Math.sin(Math.PI*u*1.1),start+(1-start)*t),offset:u*.86};
+    });
+    arc.push({...pose(1,0,0,.965),offset:.91},pose(1,0,0,1));
+    const animation=flight=orb.animate(arc,{id:'mailai-answer-hop',duration:Math.min(arriving?460:340,255+distance*.23)});
+    const done=()=>{if(flight===animation)flight=null;};
+    animation.oncancel=done;
+    animation.onfinish=()=>{
+      if(flight!==animation)return;
+      done();scheduleNotices();
+      if(arriving && answerVisit) window.mailaiCompanionMotion?.react('nod',orb);
+    };
+  }
+  window.mailaiVisitAnswer=seat=>{
+    const pane=seat.closest('.reading-pane');
+    const nav=pane?.querySelector('.reading-narrow-nav');
+    if(!pane || drag || !canVisitAnswer() || !orb.offsetWidth || getComputedStyle(orb).visibility!=='visible') return;
+    answerVisit?.leave(false);
+    const from=orb.getBoundingClientRect();
+    flight?.cancel();resetVisit();stopSnap();stopRelease();
+    delete root.dataset.petDock;
+    root.dataset.inlineVisit='';
+    seat.dataset.occupied='';
+    const resize=new ResizeObserver(align);
+    const removed=new MutationObserver(()=>{if(!seat.isConnected)leave();});
+    let lastX,lastY,lastSize;
+    function align() {
+      if(answerVisit?.leave!==leave)return;
+      const box=seat.getBoundingClientRect(),view=pane.getBoundingClientRect();
+      const top=Math.max(view.top,nav?.getBoundingClientRect().bottom||0);
+      if(!box.width || box.top<top || box.bottom>view.bottom || box.x<view.x || box.right>view.right) {
+        leave();return;
+      }
+      const home=root.getBoundingClientRect(),zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
+      const x=(box.x+box.width/2-home.x-home.width/2)/zoom;
+      const y=(box.y+box.height/2-home.y-home.height/2)/zoom;
+      const size=box.width/home.width;
+      if(Math.abs(x-lastX)<.5 && Math.abs(y-lastY)<.5 && size===lastSize)return;
+      flight?.cancel();
+      orb.style.translate=x+'px '+y+'px';
+      orb.style.scale=String(size);
+      lastX=x;lastY=y;lastSize=size;
+      scheduleNotices();
+    }
+    function leave(animate=true) {
+      if(answerVisit?.leave!==leave)return;
+      answerVisit=null;
+      resize.disconnect();removed.disconnect();
+      pane.removeEventListener('scroll',align);
+      const before=animate && orb.getBoundingClientRect();
+      delete seat.dataset.occupied;
+      delete root.dataset.inlineVisit;
+      orb.style.removeProperty('translate');
+      orb.style.removeProperty('scale');
+      restore();
+      if(before)hop(before,orb.getBoundingClientRect(),false);
+    }
+    answerVisit={align,leave};
+    pane.addEventListener('scroll',align,{passive:true});
+    for(const node of [pane,seat,seat.closest('.reading-main')])resize.observe(node);
+    removed.observe(document.getElementById('reading-content'),{childList:true});
+    align();
+    if(answerVisit)hop(from,orb.getBoundingClientRect(),true);
+    return leave;
+  };
   const finish=commit=>{
     if(!drag)return;
     const previous=drag;drag=null;
@@ -323,6 +417,12 @@
     if(!drag.moved && Math.hypot(dx,dy)<5)return;
     event.preventDefault();
     if(!drag.moved) {
+      if(answerVisit || flight) {
+        answerVisit?.leave(false);
+        flight?.cancel();
+        drag.left=drag.x-orb.getBoundingClientRect().width/2;
+        drag.top=drag.y-orb.getBoundingClientRect().height/2;
+      }
       drag.moved=true;undock();
     }
     const g=geometry();
@@ -368,6 +468,10 @@
   }).observe(orb);
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['style']});
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['data-pet-style','data-pet-stage']});
-  reduced.addEventListener('change',()=>{if(reduced.matches && (snapAnimations.length || releaseAnimations.length))restore();});
+  reduced.addEventListener('change',()=>{
+    if(!reduced.matches)return;
+    answerVisit?.leave(false);flight?.cancel();
+    if(snapAnimations.length || releaseAnimations.length)restore();
+  });
   restore();
 })();

@@ -112,10 +112,37 @@ def _skip_mail_reading(payload):
                 (not payload.images and assistant_actions.is_mail_command(payload.question)))
 
 
+def _quote_args(payload):
+    """Only a single explicitly pinned message can carry a one-turn excerpt."""
+    quote = getattr(payload, 'mail_quote', None)
+    if not quote:
+        return {}
+    from ... import assistant_context
+    context = payload.mail_context
+    if (not context or not context.pinned or context.email_id != quote.email_id
+            or payload.email_ids != [quote.email_id] or payload.open_email_id not in (None, quote.email_id)
+            or payload.search_mode or payload.search_action or payload.search_run_id or payload.alert_context
+            or payload.task_ref or payload.report_message_id or payload.attachments or not payload.include_mail_attachments
+            or assistant_context.conflicts_with_quote(payload.question)):
+        raise assistant_runs.quote_scope_error()
+    return {'mail_quote': quote}
+
+
 def _materials(payload, images, defer=False):
     from ... import assistant_mail_context
+    # Natural language routing may have changed the scope after validation.
+    quote = getattr(payload, 'mail_quote', None)
+    if quote and (payload.search_mode or payload.email_ids != [quote.email_id]):
+        raise assistant_runs.quote_scope_error()
     try:
         context = assistant_mail_context.resolve(payload)
+    except ValueError as exc:
+        if quote:
+            raise assistant_runs.quote_scope_error() from exc
+        raise HTTPException(400, str(exc)) from exc
+    if quote and (not context or not context['pinned'] or context['email_id'] != quote.email_id):
+        raise assistant_runs.quote_scope_error()
+    try:
         skip_reading = _skip_mail_reading(payload)
         return ([] if defer or skip_reading else assistant_mail_context.prepare(context, images), context) if context else (prepare_assistant_materials(payload, images), None)
     except ValueError as exc:
@@ -132,6 +159,7 @@ def _report_link(context):
 @router.post("/api/assistant/ask")
 def api_assistant_ask(payload: AssistantRequest):
     from ... import assistant_vision, assistant_attachments, assistant_context
+    quote_args = _quote_args(payload)
     if payload.task_ref:
         raise HTTPException(400, "请从持续任务打开分析")
     reply = skill_chat.respond(payload)
@@ -153,7 +181,7 @@ def api_assistant_ask(payload: AssistantRequest):
         report_meta = _report_link(context)
         db.add_assistant_message(conversation_id, "user", assistant_attachments.history_text(assistant_vision.history_text(payload.question, images),materials), images=images, harness_meta=report_meta)
         db.set_assistant_alert_context(conversation_id, payload.email_ids if payload.alert_context else [])
-        result = mail_assistant.ask(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':materials} if materials else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
+        result = mail_assistant.ask(payload.question, payload.history, payload.email_ids, **quote_args, **({'images': images} if images else {}), **({'materials':materials} if materials else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
         if result.get('action'):
             result['action'] = assistant_plans.attach(result['action'])
             plan = result['action'].get('plan')
@@ -230,6 +258,7 @@ def _prepare_stream(payload, run):
         return StreamingResponse(source, media_type='application/x-ndjson')
 
     from ... import assistant_vision, assistant_attachments, assistant_context
+    quote_args = _quote_args(payload)
     ref = payload.task_ref
     if ref and (not payload.email_ids or payload.skill_ref or payload.images or payload.attachments
                 or payload.mail_context or payload.search_mode or payload.alert_context or payload.search_action):
@@ -311,9 +340,10 @@ def _prepare_stream(payload, run):
                         include_files=payload.include_mail_attachments,
                         **({"control":run} if run and run.editable else {}),
                         excluded={mail_context["email_id"]:mail_context["excluded"]} if mail_context else {},
+                        **quote_args,
                     )
                     first_event = next(harness_events)
-                    if len(payload.email_ids or [])==1 and cross_mail(payload.question):
+                    if not quote_args and len(payload.email_ids or [])==1 and cross_mail(payload.question):
                         yield json.dumps(dict(type="scope", expanded=True, label="当前账号 · 已扩展至历史邮件进行比较"),ensure_ascii=False)+"\n"
                     def _chain_harness(first, rest):
                         yield first
@@ -325,7 +355,7 @@ def _prepare_stream(payload, run):
                 if investigate:
                     from ... import assistant_mail_context
                     prepared = assistant_mail_context.prepare(mail_context, images)
-                stream_iter = mail_assistant.ask_stream(payload.question, payload.history, payload.email_ids, **({'images': images} if images else {}), **({'materials':prepared} if prepared else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
+                stream_iter = mail_assistant.ask_stream(payload.question, payload.history, payload.email_ids, **quote_args, **({'images': images} if images else {}), **({'materials':prepared} if prepared else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
             for event, value in stream_iter:
                 if point and not run.amendment and not run.stop.is_set():
                     point.observe(event,value)

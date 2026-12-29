@@ -10,20 +10,22 @@ window.mailaiRuns = (() => {
   const input = document.getElementById('assistant-input');
   const add = document.createElement('button');
   add.type='submit'; add.className='run-add';
-  input.after(add);
+  document.getElementById('assistant-send').before(add);
   const bar = document.createElement('div');
   bar.className='run-strip';
   panel.querySelector('.assistant-composer').before(bar);
   const context = document.createElement('button');
   context.type='button';context.className='run-context';context.setAttribute('aria-haspopup','dialog');
   context.append(mailaiMenuIcon('context'));
-  panel.querySelector('.assistant-context-row').append(context);
+  add.before(context);
   const toolsLabel = document.createElement('span');
   toolsLabel.className='mail-tools-label';
   context.append(toolsLabel);
-  function setMailTools(enabled){
-    if(enabled && context.parentElement!==input.form)document.getElementById('assistant-send').before(context);
-    if(!enabled && context.parentElement===input.form)document.getElementById('assistant-scope').after(context);
+  function setMailTools(){
+    // Local search replaces the composer when no model is configured.
+    if(input.form.classList.contains('hidden')){
+      if(context.parentElement===input.form)document.getElementById('assistant-scope').after(context);
+    }else if(context.parentElement!==input.form)add.before(context);
     const label=t('tools');
     context.title=label;
     context.setAttribute('aria-label',label);
@@ -76,7 +78,7 @@ window.mailaiRuns = (() => {
     }
     panel.classList.toggle('run-held',!!job?.held);
     panel.classList.toggle('run-editable',!!job?.editable&&live(job));
-    setMailTools(context.parentElement===input.form);
+    setMailTools();
     bar.hidden=!parts.length;
     bar.innerHTML=parts.length?`<button type="button" data-run="list" aria-haspopup="dialog"><i></i>${esc(parts.join(' · '))}  ›</button>`+
       (job?.editable&&live(job)?button(job.held?'unhold':'pause',job.id):'')+
@@ -461,7 +463,7 @@ window.mailaiRuns = (() => {
     if(payload.question)history.push({role:'user',content:payload.question});
     if(job.done&&!job.paused)history.push({role:'assistant',content:job.answer});
     const follow={...payload,question,conversation_id:job.cid,history:history.slice(-6),images:[]};
-    for(const key of ['skill_ref','search_action','search_value','search_run_id'])delete follow[key];
+    for(const key of ['skill_ref','search_action','search_value','search_run_id','mail_quote'])delete follow[key];
     const controller=new AbortController();
     let timeout=false,deadline;
     const reset=()=>{clearTimeout(deadline);deadline=setTimeout(()=>{timeout=true;controller.abort();},360000);};

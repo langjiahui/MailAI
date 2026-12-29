@@ -19,6 +19,11 @@ _lock = threading.RLock()
 _runs = {}
 
 
+def quote_scope_error():
+    return HTTPException(409, '邮件引用与当前范围不一致，请移除引用后重试。',
+                         headers={'X-MailAI-Error': 'quote-scope'})
+
+
 def _owner():
     return (str(config.DB_PATH), (account_context.current.get() or {}).get('ACCOUNT_ID', ''))
 
@@ -139,6 +144,7 @@ class Run:
         self.gate = threading.Event()
         self.gate.set()
         self.editable = False
+        self.quoted = bool(getattr(payload, 'mail_quote', None))
         self.plan = []
         self.amendment = ''
         self.size = len(payload.question)
@@ -345,6 +351,10 @@ def control(key, command):
             text = command.get('text')
             if not isinstance(text,str) or not text.strip() or run.size+len(text)+8>12000 or run.amendment:
                 raise HTTPException(400, '补充要求过长或为空。')
+            if run.quoted:
+                from .assistant_context import conflicts_with_quote
+                if conflicts_with_quote(text):
+                    raise quote_scope_error()
             run.amendment = text.strip()
             run.size += len(text)+8
             run.gate.set()

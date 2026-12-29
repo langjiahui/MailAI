@@ -217,7 +217,7 @@ const assert=require('node:assert/strict');
   const anchored=()=>p.waitForFunction(()=>{
     const a=document.querySelector('.run-context').getBoundingClientRect();
     const b=document.querySelector('.run-sheet').getBoundingClientRect();
-    return Math.abs(a.right-b.right)<3 && Math.abs(a.top-b.bottom-8)<3 && b.left>=0 && b.top>=0;
+    return Math.abs(Math.min(a.left,innerWidth-b.width-8)-b.left)<3 && Math.abs(a.top-b.bottom-8)<3 && b.left>=0 && b.right<=innerWidth && b.top>=0;
   });
   await anchored();
   const originalSize=p.viewportSize();

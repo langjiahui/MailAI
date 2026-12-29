@@ -93,7 +93,7 @@ def history_text(question, images):
     return question
 
 
-def ask_stream(question, history, email_ids, images, materials=None):
+def ask_stream(question, history, email_ids, images, materials=None, *, mail_quote=None):
     from . import mail_assistant as assistant
     from . import assistant_documents
     connection = ((materials or [{}])[0].get('_connection') or assistant_documents.connection_snapshot())
@@ -130,6 +130,8 @@ def ask_stream(question, history, email_ids, images, materials=None):
     context = '\n\n'.join(
         f"[email_id:{e['id']}] 主题:{e.get('subject','')}\n{assistant.risk_context(e)}\n"
         f"摘要:{e.get('summary') or ''}\n正文:{(e.get('body_text') or '')[:max(1800, min(config.LLM_MAX_BODY_CHARS, 20000))]}" for e in sources)
+    if mail_quote:
+        context = assistant.quote_context(mail_quote) + '\n' + context
     if automatic:
         from .work_assistant import saved_context
         from .work_memory import approved_context

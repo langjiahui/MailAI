@@ -213,6 +213,7 @@
     note.classList.toggle('hidden', !local);
     el('assistant-panel').classList.toggle('local-assistant', !enabled);
     el('assistant-form').classList.toggle('hidden', local);
+    window.mailaiRuns?.setMailTools();
     el('assistant-messages').classList.remove('hidden');
     mailaiBindUI(el('assistant-orb'), "title", () => mailaiText('打开小邮'));
   }

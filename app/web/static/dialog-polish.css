@@ -116,22 +116,46 @@ html[data-theme] body .compose-toolbar .compose-format-group:last-child { border
 @media(prefers-contrast:more) {
   html[data-theme] body #compose-message:focus-visible,html[data-theme] body #assistant-input:focus-visible { outline-width:2px!important; }
 }
-/* One composer shell: compact scope, unframed text area, one send/stop slot. */
-html[data-theme] body #assistant-panel .assistant-composer { margin:8px 14px; padding:10px 12px; border:1px solid var(--desk-line)!important; border-radius:16px; background:var(--desk-muted-surface)!important; box-shadow:none!important; }
-html[data-theme] body #assistant-panel .assistant-context-row { padding:0 2px 5px; margin:0; min-height:26px; gap:4px; border:0!important; }
+/* Scope, question and actions keep their own rows as the text grows. */
+html[data-theme] body #assistant-panel .assistant-context-row { padding:0; margin:0; min-height:26px; gap:4px; border:0!important; }
 html[data-theme] body #assistant-panel .assistant-scope-picker { max-width:calc(100% - 30px); }
-html[data-theme] body #assistant-panel .assistant-scope-picker>summary { min-height:26px; padding:3px 6px; border:0!important; background:transparent!important; box-shadow:none!important; border-radius:6px; color:var(--desk-muted)!important; }
-#assistant-panel .scope-symbol { display:none; }
-html[data-theme] body #assistant-panel #assistant-form { margin:0; padding:0; gap:8px; align-items:flex-end; border:0!important; border-radius:0; background:transparent!important; box-shadow:none!important; }
-html[data-theme] body #assistant-panel #assistant-input { min-height:44px; padding:10px 2px; border:0!important; outline:none!important; box-shadow:none!important; }
-/* Centre the image glyph against the input's final text line. */
-html[data-theme] body #assistant-panel #assistant-add-image { align-self:flex-end; margin-bottom:6px; }
-html[data-theme] body #assistant-panel .assistant-composer:focus-within { border-color:var(--desk-accent)!important; }
-html[data-theme] body #assistant-panel #assistant-stop { display:grid; place-items:center; flex:none; width:36px; height:36px; min-height:36px; padding:8px; margin-bottom:4px; border:0; border-radius:10px; background:var(--desk-accent); color:var(--desk-surface); cursor:pointer; }
+html[data-theme] body #assistant-panel .assistant-scope-picker>summary {
+  min-height:26px; padding:3px 5px; border:0!important; border-radius:6px; box-shadow:none!important;
+  font-size:12px; font-weight:550; color:var(--desk-muted)!important; background:transparent!important;
+}
+#assistant-panel .assistant-scope-picker .scope-symbol { width:15px; height:15px; color:currentColor; }
+html[data-theme] body #assistant-panel #assistant-form {
+  --composer-action:32px;
+  min-width:0; margin:0; padding:0; gap:2px 6px; align-items:center; flex-wrap:wrap;
+  border:0!important; border-radius:0; background:transparent!important; box-shadow:none!important;
+}
+html[data-theme] body #assistant-panel #assistant-input {
+  /* Keep vertical breathing room outside the scrollport so clipped lines
+     don't peek through the padding while typing at the bottom. */
+  flex:0 0 100%; width:100%; min-width:0; box-sizing:border-box; margin:5px 0;
+  min-height:26px; max-height:min(5lh,128px); padding:0 5px; line-height:1.62;
+  overflow-wrap:anywhere; scrollbar-width:thin;
+  border:0!important; outline:none!important; box-shadow:none!important;
+}
+html[data-theme] body #assistant-panel #assistant-form :is(#assistant-add-image,#assistant-send,#assistant-stop) {
+  flex:none; align-self:center; width:var(--composer-action); height:var(--composer-action);
+  min-width:var(--composer-action); min-height:var(--composer-action); padding:0; margin:0;
+}
+html[data-theme] body #assistant-panel #assistant-form :is(#assistant-send,#assistant-stop) {
+  margin-inline-start:auto; border:0; border-radius:50%;
+}
+html[data-theme] body #assistant-panel #assistant-stop { display:grid; place-items:center; cursor:pointer; }
+#assistant-send svg,#assistant-add-image svg { width:18px; height:18px; }
 #assistant-stop svg { width:20px; height:20px; fill:currentColor; }
 html[data-theme] body #assistant-panel #assistant-stop.hidden { display:none; }
 #assistant-form:has(#assistant-stop:not(.hidden)) #assistant-send { display:none!important; }
-html[data-theme] body #assistant-panel #assistant-send { flex:none; width:36px; height:36px; min-height:36px; margin-bottom:4px; border-radius:10px; }
+@media(max-height:670px) {
+  html[data-theme] body #assistant-panel #assistant-input { max-height:3lh; }
+}
+@media(pointer:coarse) {
+  html[data-theme] body #assistant-panel #assistant-form { --composer-action:40px; }
+  html[data-theme] body #assistant-panel .assistant-scope-picker>summary { min-height:36px; }
+}
 .assistant-run-actions:not(:has(button:not(.hidden))) { display:none; }
 html[data-theme] body #assistant-panel .assistant-scope-options { background:var(--desk-surface)!important; border-color:var(--desk-line)!important; }
 html[data-theme] body #assistant-panel .assistant-scope-options button { color:var(--desk-ink)!important; background:transparent!important; }

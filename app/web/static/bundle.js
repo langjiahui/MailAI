@@ -1617,7 +1617,12 @@ const MAILAI_UI_COPY = {
   "inboxUx.limit": ["请输入 1 至 24,000 个字符","Use 1 to 24,000 characters"],
   "inboxUx.chars": ["{0} / 24,000 字符","{0} / 24,000 characters"],
   "inboxUx.revise": ["请结合这封邮件，帮我核对和修改下面的回复草稿。请把尚未确认的事实标出来。","Review and revise the draft below against this email. Flag unverified facts."],
-  "inboxUx.follow": ["请帮我核对这封邮件中的要求和时间，尤其是这句话。","Check the request and timing in this email, especially this sentence."],
+  "inboxUx.follow": ["帮我核对具体要求和截止时间。","What do I need to do, and by when?"],
+  "inboxUx.expandQuote": ["展开引用原句","Expand quoted sentence"],
+  "inboxUx.collapseQuote": ["收起引用原句","Collapse quoted sentence"],
+  "inboxUx.removeQuote": ["移除引用","Remove quote"],
+  "inboxUx.quoteScope": ["邮件引用与当前范围不一致，请移除引用后重试。","The quote is outside the current scope. Remove it and try again."],
+  "inboxUx.quoteBusy": ["请等小邮回答后再发送，或移除引用后排队。","Wait for the current answer to send this quote, or remove it to queue your question."],
   "inboxUx.changed": ["后续往来有变更，请先核对最新邮件。","A later message changes this conversation. Check the latest email first."],
   "inboxUx.newer": ["查看更新","View update"],
   "inboxUx.tour": ["先打开一封邮件。时间和需要你处理的事会直接显示在摘要里。","Open a message to start. Look for dates and requests in the preview."],
@@ -1636,13 +1641,19 @@ const MAILAI_UI_COPY = {
   "inboxUx.compose": ["拟一封简短回复","Draft a short reply"],
   "inboxUx.openReply": ["写入回复草稿","Use in reply"],
   "inboxUx.remind": ["设提醒","Remind me"],
-  "inboxUx.sendInfo": ["仅将本封正文发送到已配置的模型","Only this message body will go to your model"],
+  "inboxUx.sendInfo": ["点击拟回复时，才会将本封正文发送给模型。","Only drafting a reply sends this message’s text to your model."],
+  "inboxUx.richInfo": ["拟回复时仅发送当前显示的正文文字，不含图片和附件。","Drafting uses only the visible message text, without images or attachments."],
+  "inboxUx.points": ["提取重点","Key points"],
+  "inboxUx.hidePoints": ["收起重点","Hide key points"],
+  "inboxUx.excerpts": ["原文摘录","From this message"],
+  "inboxUx.noMatch": ["原文排版已变化，无法定位这句话。","The layout changed. This sentence could not be located."],
+  "inboxUx.noText": ["这封邮件没有可提取的正文文字。","There’s no readable text in this message."],
   "inboxUx.connecting": ["正在拟回复…","Drafting a reply…"],
   "inboxUx.model": ["连接 AI 后可拟回复","Connect AI for drafting"],
   "inboxUx.skip": ["暂时不用","Not now"],
   "inboxUx.search": ["搜索当前范围的邮件","Search mail in this view"],
   "inboxUx.now": ["看待办","View to-dos"],
-  "inboxUx.local": ["可以先回复，或设个提醒。","Reply now or set a reminder."],
+  "inboxUx.local": ["这封邮件，你想怎么处理？","What would you like to do with this email?"],
   "inboxUx.plain": ["直接回复","Reply"],
   "inboxUx.sync": ["正在同步邮件","Syncing mail"],
   "inboxUx.loading": ["邮件会陆续出现，收到后就能阅读。","You can read messages as they arrive."],
@@ -2868,7 +2879,7 @@ const MAILAI_UI_COPY = {
   "files.remove": ["移除附件", "Remove attachment"],
   "files.preparing": ["正在准备附件…", "Preparing attachment…"],
   "files.prompt": ["你想了解什么？", "What would you like to know?"],
-  "files.defaultQuestion": ["请总结所选附件的重点，并核对与邮件正文不一致的地方。", "Summarize the selected files and identify differences from the email."],
+  "files.defaultQuestion": ["概括附件要点，核对与邮件正文的差异。", "Summarize the files and flag differences with the email."],
   "files.summary": ["总结重点", "Summarize"],
   "files.table": ["提取表格", "Extract tables"],
   "files.tableQuestion": ["请整理附件中的表格，保留字段、数字和对应关系，标注页码或工作表。", "Extract the tables, preserving fields, numbers and relationships. Cite pages or sheets."],
@@ -22928,6 +22939,7 @@ let assistantHistoryLoaded = false;
 let assistantController = null;
 let assistantRevision = 0;
 let assistantLastQuestion = '';
+let assistantLastQuote = null;
 let assistantLastSkill = null, assistantLastTask = null;
 let assistantLastScope = null;
 let assistantLastImages = [];
@@ -23716,7 +23728,7 @@ function resetAssistantConversation({focus = true} = {}) {
   if (focus) window.showSecretaryChat?.();
   window.mailaiSkillPicker?.reset(); assistantLastSkill=null; assistantLastTask=null;
   assistantController?.abort(); assistantController = null; ++assistantRevision; globalThis.mailaiLifecycle?.reset();
-  assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
+  assistantLastQuestion = ''; assistantLastQuote = null; assistantLastScope = null; assistantLastAlertContext = false;
   setAssistantState(assistantNotificationState(assistantAlerts));
   document.getElementById('assistant-stop').classList.add('hidden');
   document.getElementById('assistant-retry').classList.add('hidden');
@@ -23815,6 +23827,12 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     mode = document.getElementById('assistant-scope').value = 'account';
   }
   const referencedMail = window.assistantMail?.snapshot();
+  const quote=options.quote;
+  if(quote && (quote.account!==account?.id || !referencedMail?.pinned ||
+      referencedMail.email_id!==quote.email_id || mode!=='selected' ||
+      searchMode || alertContext || attachments.length || options.taskRef)){
+    return toast(mailaiInbox.text('quoteScope'),'warn');
+  }
   const conflictsWithExclusions = ids => ids?.length > 1 && referencedMail?.excluded?.length && ids.some(id=>Number(id)===referencedMail.email_id);
   const reviewExclusions = () => toast(mailaiText('多封邮件无法沿用单封附件选择。请先核对附件或清空引用。'), 'warn');
   if (conflictsWithExclusions(explicitIds)) return reviewExclusions();
@@ -23849,10 +23867,15 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     emailIds = assistantFilteredMailIds();
   }
   if (conflictsWithExclusions(emailIds)) return reviewExclusions();
+  if(quote && (emailIds?.length!==1 || emailIds[0]!==quote.email_id))
+    return toast(mailaiInbox.text('quoteScope'),'warn');
   if(images.length && !emailIds) emailIds=[];
   let inlineImageCount = 0;
   if (!images.length && emailIds?.length === 1 && assistantQuestionReferencesEmailImage(question)) {
+    const revision=assistantRevision;
     const emailImages = await currentEmailInlineImages(emailIds[0], account?.id || '');
+    if(revision!==assistantRevision || assistantController || account?.id!==activeMailAccount()?.id ||
+       (options.fromComposer && (window.mailaiDrafts.quote()!==quote || assistantInput.value!==options.inputText)))return;
     if (emailImages.length) { images = emailImages; inlineImageCount = images.length; }
   }
   const imageScope = inlineImageCount ? mailaiTemplate`邮件内嵌图片 ${inlineImageCount} 张 · ` : images.length ? mailaiTemplate`${images.length} 张图片 · ` : '';
@@ -23878,10 +23901,18 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   if(attachments.length)window.assistantAttachments?.retain(attachments);
   else window.assistantAttachments?.clear();
   const mailContext = options.taskRef ? null : window.assistantMail?.request(emailIds,attachments,searchMode||alertContext);
-  if(images.length)window.assistantImages?.clear();
+  assistantLastQuote=quote||null;
+  const restoreImages=images.length?window.assistantImages?.takeForSubmit():null;
+  const draftSkill=options.fromComposer&&options.skill?window.mailaiSkillPicker?.draft():null;
   if (typeof updateAssistantScopeControl === 'function') updateAssistantScopeControl();
   const revision = ++assistantRevision;
   const controller = new AbortController(); assistantController = controller;
+  if(options.fromComposer){
+    assistantInput.value='';
+    window.mailaiDrafts.clearQuote();
+    window.mailaiSkillPicker?.reset();
+    resizeAssistantInput();
+  }
   const historyQuestion=question+(inlineImageCount?mailaiText('\n（本次已传入当前邮件的内嵌图片 ')+inlineImageCount+mailaiText(' 张，仅用于本次识图，后续核对请重新选择邮件图片。）'):'')+(attachments.length?mailaiText('\n（本次参考附件：')+attachments.map((r,i)=>`${i+1}. ${r.name}`).join('；')+mailaiText('。已在本轮重新读取附件，可继续追问。）'):'');
   const retrying = Boolean(options.retry);
   const visibleQuestion = options.displayQuestion || (attachments.length ? question : historyQuestion);
@@ -23890,6 +23921,9 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   if (!retrying) assistantHistory.push({role:'user', content:historyQuestion});
   const previousTurn = retrying && document.querySelector('#assistant-messages .assistant-message.bot:last-child');
   const thinking = appendAssistantMessage('assistant', '');
+  // Regenerating this exact answer in the live chat should use its source.
+  // Keep it off the message text and out of saved history.
+  if(quote)thinking._mailQuote=quote;
   window.mailaiReading?.bindVersion(thinking);
   window.mailaiAssistantSearch?.begin(thinking,searchMode);
   const bubble = thinking.querySelector('.assistant-bubble');
@@ -23924,8 +23958,22 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   };
   try {
     const response = await window.mailaiRuns.begin(controller,account?.id,{question, task_ref:options.taskRef,
+        mail_quote:quote?{email_id:quote.email_id,text:quote.text}:undefined,
         report_message_id:assistantReportScope&&emailIds===assistantReportScope?assistantReportId:undefined, skill_ref:options.skill, skill_only:skillOnly, history:assistantHistory.slice(0, -1).slice(-6), conversation_id:assistantConversationId, email_ids:emailIds, mail_context:mailContext, include_mail_attachments:window.assistantMail?.include()!==false, open_email_id:mailContext?.pinned?mailContext.email_id:(selectedEmailId>0&&(!selectedEmailAccountId||selectedEmailAccountId===account?.id)?Number(selectedEmailId):null), scope_label:scope, images, attachments, alert_context:alertContext, search_mode:searchMode, ...searchRequest});
-    if(response.status===412&&skillOnly&&revision===assistantRevision){thinking.remove();window.mailaiLifecycle?.sync();userMessage?.remove();if(!retrying)assistantHistory.pop();assistantInput.value=question;window.mailOnboarding?.openModel();return;}
+    const scopeConflict=quote && response.status===409 && response.headers.get('X-MailAI-Error')==='quote-scope';
+    if((scopeConflict || (response.status===412&&skillOnly)) && revision===assistantRevision){
+      thinking.remove();window.mailaiLifecycle?.sync();userMessage?.remove();if(!retrying)assistantHistory.pop();
+      // A rejected question is still editable. Never replace a newer draft.
+      if(!window.mailaiDrafts.hasInput()&&!window.assistantImages?.busy()){
+        assistantInput.value=options.inputText??question;
+        restoreImages?.();
+        if(draftSkill)window.mailaiSkillPicker.restoreDraft(draftSkill);
+        if(quote)window.mailaiDrafts.cite(quote.email_id,{raw:quote.text,key:quote.key});
+        resizeAssistantInput();
+      }
+      if(scopeConflict)return toast(mailaiInbox.text('quoteScope'),'warn');
+      window.mailOnboarding?.openModel();return;
+    }
     if (!response.ok || !response.body) {const detail=await response.json().catch(()=>({}));throw new Error(typeof detail.detail==='string'?detail.detail:mailaiTemplate`请求未完成（${response.status}），请检查图片格式、大小和模型连接`);}
     const reader = response.body.getReader(); const decoder = new TextDecoder();
     let pending = '';
@@ -27945,7 +27993,7 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     window.mailaiDrafts?.park(true);
     window.assistantMail?.clear();
     window.assistantAttachments?.clear(); assistantLastAttachments=[];
-    window.assistantImages?.clear(); assistantLastImages = []; assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
+    window.assistantImages?.clear(); assistantLastImages = []; assistantLastQuestion = ''; assistantLastQuote = null; assistantLastScope = null; assistantLastAlertContext = false;
     globalThis.mailaiRuns?.leave(); assistantController?.abort(); assistantController = null; ++assistantRevision; globalThis.mailaiLifecycle?.reset();
     ++mailLoadRevision; ++readingLoadRevision;
     // Opening a unified search hit can switch the sending account without
@@ -29078,6 +29126,7 @@ function richEmailDocument(html, allowRemote = true, composePreview = false) {
       html[data-mailai-theme="dark"] body a{color:var(--mailai-accent)}
       html[data-mailai-theme="dark"] body blockquote{color:var(--mailai-muted)}
       html[data-mailai-theme="dark"] body blockquote blockquote{background:transparent!important;border:0!important}
+      ::highlight(mailai-inline){background-color:#ffda79;color:#302810}
       ${composePreview ? 'html,body{min-height:100%;overflow:auto;background:#fff!important}body{max-width:760px;margin:0 auto;padding:30px 34px 48px;color:#26352d;font:15px/1.8 Arial,"PingFang SC","Microsoft YaHei",sans-serif}blockquote{margin:16px 0 0!important;padding:12px 0 0!important;border:0!important;border-top:1px solid #e5eae7!important;border-radius:0!important;background:transparent!important;opacity:1!important;color:#64766b}' : ''}
     </style></head><body>${content}</body></html>`;
 }
@@ -32370,13 +32419,13 @@ document.getElementById('assistant-history-back').addEventListener('click', () =
 document.getElementById('assistant-history-list').addEventListener('click', event => { const item = event.target.closest('[data-conversation-id]'); if (item) loadAssistantConversation(Number(item.dataset.conversationId)); });
 const assistantInput = document.getElementById('assistant-input');
 function resizeAssistantInput() {
-  const minimum = 36, maximum = Math.min(128, Math.max(88, Math.round(window.innerHeight * .18)));
   assistantInput.toggleAttribute('data-has-question', Boolean(assistantInput.value.trim()));
   assistantInput.style.height = 'auto';
-  const height = Math.max(minimum, Math.min(assistantInput.scrollHeight, maximum));
-  assistantInput.style.height = `${height}px`;
-  assistantInput.style.overflowY = assistantInput.scrollHeight > maximum ? 'auto' : 'hidden';
-  document.getElementById('assistant-form').classList.toggle('assistant-form-expanded', height > 48);
+  // Measure once at full width. A non-overlay scrollbar on the temporary
+  // one-row field would wrap text too early and leave a blank line.
+  assistantInput.style.overflowY = 'hidden';
+  assistantInput.style.height = `${assistantInput.scrollHeight}px`;
+  assistantInput.style.overflowY = 'auto';
 }
 window.resizeAssistantInput = resizeAssistantInput;
 assistantInput.addEventListener('input', resizeAssistantInput);
@@ -32391,11 +32440,19 @@ new ResizeObserver(([entry])=>{
   if(width&&assistantInput.value)requestAnimationFrame(resizeAssistantInput);
 }).observe(assistantInput);
 resizeAssistantInput();
-document.getElementById('assistant-form').addEventListener('submit', event => { event.preventDefault(); if(window.mailaiDrafts?.blocked()||window.mailaiRuns.enqueue(assistantInput.value)||assistantController)return; if(window.assistantImages?.busy())return toast(mailaiText('图片正在读取，请稍候'),'warn'); const input = assistantInput; const value = input.value; const images=window.assistantImages?.snapshot()||[]; const attachments=window.assistantAttachments?.snapshot()||[];
+document.getElementById('assistant-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if(window.mailaiDrafts.blocked())return;
+  const quote=window.mailaiDrafts.quote(),value=assistantInput.value;
+  // The queue persists plain text only. Never put an email excerpt in it.
+  if(quote && window.mailaiRuns.busy())return toast(mailaiInbox.text('quoteBusy'),'warn');
+  if(window.mailaiRuns.enqueue(value)||assistantController)return;
+  if(window.assistantImages?.busy())return toast(mailaiText('图片正在读取，请稍候'),'warn');
+  const images=window.assistantImages?.snapshot()||[],attachments=window.assistantAttachments?.snapshot()||[];
   const skill=window.mailaiSkillPicker?.selection();
   if(skill===false)return;
-  askAssistant(value,null,images,attachments,false,{skill});
-  if(assistantController){window.mailaiSkillPicker?.reset();input.value='';resizeAssistantInput();} });
+  askAssistant(value,null,images,attachments,false,{skill,quote,fromComposer:true,inputText:value});
+});
 assistantInput.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); document.getElementById('assistant-form').requestSubmit(); } });
 renderAssistantWelcome();
 document.getElementById('assistant-messages').addEventListener('click', event => {
@@ -35089,7 +35146,7 @@ window.mailaiReview=(()=>{
   }
 
   // Numbered citations identify a message. Only mark an unambiguous literal passage.
-  function locate(area,quote){
+  function locate(area,quote,literal=false){
     const doc=area.ownerDocument,walker=doc.createTreeWalker(area,NodeFilter.SHOW_TEXT);
     const spans=[],chunks=[];
     let length=0;
@@ -35098,10 +35155,14 @@ window.mailaiReview=(()=>{
       if(node.parentElement.closest('style,script,noscript,[hidden]'))continue;
       const part=node.data.replace(/\s/g,'');
       if(!part)continue;
+      if(literal && (!node.parentElement.getClientRects().length ||
+          doc.defaultView.getComputedStyle(node.parentElement).visibility!=='visible'))continue;
       spans.push({node,start:length});chunks.push(part);length+=part.length;
     }
-    const body=chunks.join(''),pieces=quote.slice(-500).split(/[。！？；，、\n“”《》：]/).reverse();
-    let best='',at=-1;
+    // A local cue is an exact quote, even if the sender split it across tags.
+    // Never substitute a shorter, similar passage in this mode.
+    const body=chunks.join(''),pieces=literal?[]:quote.slice(-500).split(/[。！？；，、\n“”《》：]/).reverse();
+    let best=literal?quote.replace(/\s/g,''):'',at=best?body.indexOf(best):-1;
     for(const piece of pieces){
       const value=piece.replace(/\s/g,'').slice(-120);
       for(let i=0;i+Math.max(6,best.length+1)<=value.length;i++){
@@ -35329,7 +35390,8 @@ window.mailaiReview=(()=>{
       if(k==='attach')document.getElementById('btn-add-attachment').click();
     };
   }
-  return {entry,highlightSource,mount,compose,clear,preflight};
+  return {entry,highlightSource,mount,compose,clear,preflight,bodyOf,
+    literalRange:(area,quote)=>locate(area,quote,true)};
 })();
 
 ;
@@ -38981,7 +39043,7 @@ function initializeWorkspace() {
   document.getElementById('assistant-stop').onclick = () => assistantController?.abort();
   document.getElementById('assistant-retry').onclick = () => {
     if (assistantController || !assistantLastQuestion) return;
-    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill,taskRef:assistantLastTask});
+    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,quote:assistantLastQuote,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill,taskRef:assistantLastTask});
   };
   document.body.classList.toggle('assistant-floating', localStorage.getItem('mailai-assistant-floating') === 'true');
   initializeAssistantPolish();
@@ -39887,7 +39949,18 @@ window.mailaiInbox = (() => {
     openAssistantForEmail(row);
     const field=document.getElementById('assistant-input');
     if (!field || (!draft && !cue) || assistantController || window.mailaiSkillPicker?.draft()) return;
-    const context=draft ? text('revise')+'\n'+draft : text('follow')+'\n'+cue.raw;
+    if (!draft && cue && ready()) {
+      window.mailaiDrafts.cite(row.id,cue);
+      if (!field.value) {
+        field.value=text('follow');
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      field.focus({preventScroll:true});
+      return;
+    }
+    if (!draft) return;
+    window.mailaiDrafts?.clearQuote();
+    const context=text('revise')+'\n'+draft;
     const existing=field.value;
     const next=existing ? existing+'\n\n'+context : context;
     // Preserve an existing question, and never issue a model call on navigation.
@@ -39899,39 +39972,104 @@ window.mailaiInbox = (() => {
     field.focus({preventScroll:true});
   }
 
-  // The full assistant remains the entry for open conversations, non-text mail
-  // and open-ended questions. A local excerpt never calls a model by itself.
+  // Show literal sentences, not a generated summary. Keep their original order
+  // and avoid turning a retracted request or a quoted reply into a new task.
+  function keyPoints(source) {
+    if (source.length > maxReference) return [];
+    const content=own(source);
+    if (withdrawn.test(content)) return [];
+    const lines = content.split(/[\r\n]+|(?<=[。！？；])|(?<=[.!?])\s+/u)
+      .map(s=>s.trim()).filter(s=>s.length>=6 && s.length<=240);
+    if (lines.length<2) return [];
+    const start=lines.findLastIndex(s=>revision.test(s));
+    const candidates=lines.slice(Math.max(0,start));
+    const important=candidates.filter(s=>action.test(s) || /\d[%:年月日点元]|[¥￥$]\d/.test(s));
+    return [...new Set(important.length ? important : candidates)].slice(0,3);
+  }
+
+  // Read the existing sandbox only after an explicit click. The plain MIME part
+  // may describe a different message. Never reparse HTML or reload its images.
+  function visibleText(area) {
+    if (!area?.getClientRects().length) return '';
+    let value=area.innerText;
+    const history=area.querySelector('[data-mailai-history-thread] > summary');
+    const label=history?.innerText.trim();
+    if (label && value.includes(label)) value=value.slice(0,value.indexOf(label));
+    return value.trim();
+  }
+
+  const icons = {
+    draft:'M14 5l5 5M4 20l5-1L21 7l-5-5L4 14z',
+    source:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    points:'M4 6h16M4 12h12M4 18h8',
+    remind:'M5 16h14l-2-3V9a5 5 0 0 0-10 0v4zM10 20q2 2 4 0M12 2v2',
+    more:'M4 4h16v12H9l-5 4zM8 9h8M8 12h5',
+  };
+  const waiting = new WeakSet();
+  function revealAnswer(block) {
+    block.scrollIntoView({block:'nearest',behavior:'instant'});
+    // A tall reply can extend behind the sticky navigation at large text sizes.
+    const pane=block.closest('.reading-pane');
+    const nav=pane?.querySelector('.reading-narrow-nav');
+    if(!nav?.offsetHeight)return;
+    const covered=nav.getBoundingClientRect().bottom-block.getBoundingClientRect().top;
+    if(covered>0)pane.scrollTop-=covered/(parseFloat(getComputedStyle(document.body).zoom)||1);
+  }
   function inline(row, accountId, opener) {
     const main = document.querySelector('#reading-content .reading-main');
-    const source = String(row.body_text || '').trim();
+    if (!main || !safe(row) || !accountId || accountId !== activeMailAccount()?.id ||
+        document.body.classList.contains('assistant-visible')) return false;
+    const existing = main.querySelector('.inbox-answer');
+    if (existing && !existing.inert) {
+      revealAnswer(existing);
+      existing.querySelector('textarea:enabled,button:enabled')?.focus({preventScroll:true});
+      return true;
+    }
+    existing?.remove();
+    const {area,frame}=window.mailaiReview.bodyOf(main);
+    if (row.has_rich_body && frame?.style.visibility==='hidden') {
+      // The reader parses srcdoc before remote images finish. Don't wait for
+      // iframe.load or reopen a message that was switched in the meantime.
+      if (!waiting.has(frame)) {
+        waiting.add(frame);
+        frame.addEventListener('mailai-body-ready',()=>requestAnimationFrame(()=>{
+          waiting.delete(frame);
+          if (!frame.isConnected || !opener.isConnected || selectedEmailDetail!==row ||
+              activeMailAccount()?.id!==accountId || document.body.classList.contains('assistant-visible')) return;
+          if (!inline(row,accountId,opener)) openAssistantForEmail(row);
+        }),{once:true});
+      }
+      return true;
+    }
+    const source = row.has_rich_body ? (frame ? visibleText(area) : '') : String(row.body_text || '').trim();
+    if (!source && !frame) return false;
     const outdated=superseded(row,accountId);
     const cue=outdated || withdrawn.test(row.subject||'') ? null : excerpt(source);
-    if (!main || !source || !safe(row) || !accountId || row.has_rich_body ||
-        accountId !== activeMailAccount()?.id || document.body.classList.contains('assistant-visible') ||
-        (!cue && ready() && !outdated && source.length<=5000)) return false;
-    const existing = main.querySelector('.inbox-answer');
-    if (existing) { existing.querySelector('button')?.focus(); return true; }
+    const points=cue || outdated || withdrawn.test(row.subject||'') ? [] : keyPoints(source);
     const block = document.createElement('section');
     const controller = new AbortController();
     const valid = () => block.isConnected && !controller.signal.aborted && selectedEmailDetail?.id === row.id &&
       activeMailAccount()?.id === accountId && (!selectedEmailAccountId || selectedEmailAccountId === accountId);
-    const control = (id, key) => '<button type="button" data-inline="' + id + '" data-i18n="inboxUx.' +
-      key + '">' + esc(text(key)) + '</button>';
+    const control = (id,key) => '<button type="button" data-inline="'+id+'"'+
+      (id==='source'?' aria-pressed="false"':id==='points'?' aria-expanded="false"':'')+'>'+
+      (icons[id]?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[id]+'"/></svg>':'')+
+      '<span data-i18n="inboxUx.'+key+'">'+esc(text(key))+'</span></button>';
     block.className = 'inbox-answer';
     block.setAttribute('aria-label',opener.textContent.trim() || mailaiText('问小邮'));
-    block.innerHTML = '<span class="companion-art" aria-hidden="true"></span><div class="inbox-answer-body">' +
+    // Reserve the landing spot before scrolling. The letter is the static
+    // alternative when motion is disabled or the companion has gone home.
+    block.innerHTML = '<svg class="inbox-answer-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M12 6H5a2.5 2.5 0 0 0-2.5 2.5v9A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V12M3 8l8 5.5q1 .7 2 0l3.5-2.4"/>' +
+      '<path fill="currentColor" stroke="none" d="M18 1q.7 4.3 5 5-4.3.7-5 5-.7-4.3-5-5 4.3-.7 5-5Z"/></svg>' +
+      '<div class="inbox-answer-body">' +
       '<p dir="auto" data-user-content></p><div class="inbox-draft" role="status" data-user-content></div><div class="inbox-choices"></div>' +
       '<small></small></div><button type="button" data-inline="close" data-i18n-aria="dlg.close" aria-label="' +
       esc(mailaiT('dlg.close') || mailaiText('关闭')) + '">×</button>';
     const lead=block.querySelector('p'), result=block.querySelector('[role=status]'), actions=block.querySelector('.inbox-choices');
     const note=block.querySelector('small');
-    const portrait=block.querySelector('.companion-art');
-    if (window.mailaiCompanionArt) {
-      portrait.classList.add('companion-avatar');
-      portrait.innerHTML=window.mailaiCompanionArt;
-    } else portrait.remove();
     let generated='', checks=[], editor;
     if (outdated) { lead.dataset.i18n='inboxUx.changed'; lead.textContent=text('changed'); }
+    else if (!source) { lead.dataset.i18n='inboxUx.noText'; lead.textContent=text('noText'); }
     else if (cue) lead.innerHTML = highlight(cue);
     else { lead.dataset.i18n='inboxUx.local'; lead.textContent = text('local'); }
     function explain(key) {
@@ -39962,17 +40100,31 @@ window.mailaiInbox = (() => {
       editor.focus();
       explain(source.length>maxReference?'large':'selected');
     }
+    function hidePoints() {
+      block.querySelector('.inbox-points')?.remove();
+      lead.hidden=false;
+      const toggle=actions.querySelector('[data-inline=points]');
+      if (toggle) {
+        toggle.setAttribute('aria-expanded','false');
+        const label=toggle.querySelector('span');
+        label.dataset.i18n='inboxUx.points'; label.textContent=text('points');
+      }
+    }
     const choices = () => {
       if (outdated) {
-        actions.innerHTML=control('newer','newer')+control('reply','plain');
+        actions.innerHTML=control('newer','newer')+control('reply','plain')+control('more','more');
         explain('');
         return;
       }
+      if (!source) {
+        actions.innerHTML=control('reply','plain')+control('remind','remind')+control('more','more');
+        return;
+      }
       actions.innerHTML = (ready() ? control('draft','compose') : control('reply','plain')) +
-        (cue ? control('source','original') : '') + control('remind','remind') +
-        (ready() ? control('more','more') : control('draft','compose'));
+        (cue ? control('source','original') : points.length ? control('points','points') : '') + control('remind','remind') +
+        (ready() ? '' : control('draft','compose')) + control('more','more');
       if (ready() && source.length>5000 && source.length<=maxReference) actions.innerHTML+=control('range','range');
-      explain(ready() ? (source.length>maxReference?'large':'sendInfo') : '');
+      explain(ready() ? (source.length>maxReference?'large':row.has_rich_body?'richInfo':'sendInfo') : '');
     };
     choices();
     main.append(block);
@@ -39981,47 +40133,71 @@ window.mailaiInbox = (() => {
     let mark;
     const clearMark = () => {
       if (!mark) return;
-      const parent = mark.parentElement;
-      mark.replaceWith(document.createTextNode(mark.textContent));
-      parent?.normalize(); mark = null;
+      mark();
+      mark=null;
+      actions.querySelector('[data-inline=source]')?.setAttribute('aria-pressed','false');
     };
-    function close() {
+    function close(animate=false) {
       controller.abort();
       clearMark();
-      block.remove();
       opener.setAttribute('aria-expanded','false');
+      block.inert=true;
+      sendHome?.(animate);
       if (opener.isConnected) opener.focus({preventScroll:true});
+      const exit=animate && !document.body.matches('.companion-still,.companion-paused') && window.mailaiMotion?.play(block,'answer-close',
+        [{opacity:1,translate:'0 0'},{opacity:0,translate:'0 3px'}],125);
+      if (exit) exit.finished.then(()=>block.remove(),()=>block.remove());
+      else block.remove();
     }
     function showSource() {
-      const body = main.querySelector('.plain-email-body');
-      if (!body) return;
-      clearMark();
-      const walk = document.createTreeWalker(body,NodeFilter.SHOW_TEXT);
-      for (let node=walk.nextNode();node;node=walk.nextNode()) {
-        const start=node.data.indexOf(cue.raw);
-        if (start < 0) continue;
-        const range=document.createRange();
-        range.setStart(node,start);range.setEnd(node,start+cue.raw.length);
-        mark=document.createElement('mark');mark.className='inbox-source';
-        range.surroundContents(mark);
-        break;
+      const {area}=window.mailaiReview.bodyOf(main);
+      const range=area && window.mailaiReview.literalRange(area,cue.raw);
+      if (!range || !range.getBoundingClientRect().height) {
+        toast(text('noMatch'),'warn');
+        return;
       }
-      (mark || body).scrollIntoView({block:'nearest'});
+      // Use the reader's own document. A Range can cross links, table cells and
+      // emphasis without rewriting the original mail or destroying listeners.
+      const doc=area.ownerDocument, win=doc.defaultView;
+      if (win.Highlight && win.CSS?.highlights) {
+        const highlights=win.CSS.highlights;
+        highlights.set('mailai-inline',new win.Highlight(range));
+        mark=()=>highlights.delete('mailai-inline');
+      } else {
+        const selection=doc.getSelection();
+        selection.removeAllRanges();selection.addRange(range);
+        mark=()=>{
+          if (selection.rangeCount && selection.getRangeAt(0)===range) selection.removeAllRanges();
+        };
+      }
+      // A document-wide Highlight otherwise retains the old selection after a mail switch.
+      const cleanup=mark;
+      const observer=new MutationObserver(()=>{ if (!block.isConnected) clearMark(); });
+      observer.observe(document.getElementById('reading-content'),{childList:true});
+      mark=()=>{ observer.disconnect(); cleanup(); };
+      range.startContainer.parentElement.scrollIntoView({block:'nearest',inline:'nearest'});
+      const pane=main.closest('.reading-pane');
+      if (pane) {
+        const frame=win.frameElement;
+        const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
+        const y=frame ? frame.getBoundingClientRect().top + range.getBoundingClientRect().top * zoom :
+          range.getBoundingClientRect().top;
+        const viewport=pane.getBoundingClientRect();
+        if (y<viewport.top+32 || y>viewport.bottom-40) pane.scrollTop+=(y-viewport.top-viewport.height*.4)/zoom;
+      }
     }
     block.addEventListener('keydown',event=>{
       if (event.key==='Escape') {
         event.preventDefault();event.stopPropagation();
-        if (mark) {
-          clearMark();
-          actions.querySelector('[data-inline=source]')?.setAttribute('aria-pressed','false');
-        } else close();
+        if (mark) clearMark();
+        else close(true);
       }
     });
     block.addEventListener('click',async event=>{
       const button = event.target.closest('[data-inline]');
       if (!button || !valid()) return;
       switch(button.dataset.inline) {
-        case 'close': close();return;
+        case 'close': close(true);return;
         case 'more': close();continueInChat(row,generated,cue);return;
         case 'newer': {
           const latest=changes.get(threadKey(row,accountId));
@@ -40032,7 +40208,22 @@ window.mailaiInbox = (() => {
           }
           return;
         }
-        case 'range': editReference();return;
+        case 'points': {
+          if (button.getAttribute('aria-expanded')==='true') { hidePoints();return; }
+          const group=document.createElement('div');
+          group.className='inbox-points';
+          group.innerHTML='<small data-i18n="inboxUx.excerpts">'+esc(text('excerpts'))+'</small>'+
+            '<ul data-user-content>'+points.map(s=>'<li dir="auto">'+esc(s)+'</li>').join('')+'</ul>';
+          lead.hidden=true;
+          lead.after(group);
+          button.setAttribute('aria-expanded','true');
+          const label=button.querySelector('span');
+          label.dataset.i18n='inboxUx.hidePoints';label.textContent=text('hidePoints');
+          window.mailaiMotion?.reveal(group);
+          group.scrollIntoView({block:'nearest'});
+          return;
+        }
+        case 'range': hidePoints();editReference();return;
         case 'source':
           // WebKit does not focus a button on pointer activation. Keep Escape local.
           button.focus({preventScroll:true});
@@ -40056,7 +40247,7 @@ window.mailaiInbox = (() => {
           }
           return;
         }
-        case 'draft': break;
+        case 'draft': hidePoints();clearMark();break;
         default:return;
       }
       if (!ready()) {
@@ -40069,6 +40260,8 @@ window.mailaiInbox = (() => {
       if (!reference || reference.length>maxReference) return;
       if (editor) editor.disabled=true;
       if (editor) explain('');
+      const pointsButton=actions.querySelector('[data-inline=points]');
+      if (pointsButton) pointsButton.disabled=true;
       const range=actions.querySelector('[data-inline=range]');
       if (range) range.disabled=true;
       result.tabIndex=-1;
@@ -40090,7 +40283,9 @@ window.mailaiInbox = (() => {
         if (!draft?.content?.trim()) throw Error(mailaiText('没有生成可用建议，请重试'));
         delete result.dataset.i18n;
         generated=draft.content.trim();
+        clearMark();
         result.textContent=generated;
+        window.mailaiMotion?.reveal(result);
         if (!cue) lead.hidden=true;
         checks=draft.checks;
         const detail=factChecks(checks);
@@ -40106,13 +40301,19 @@ window.mailaiInbox = (() => {
         if (editor) { editor.disabled=false; explain('selected'); }
         if (range) range.disabled=false;
         else if (!editor) actions.insertAdjacentHTML('beforeend',control('range','range'));
+        if (pointsButton) pointsButton.disabled=false;
         button.disabled=false;
         if (document.activeElement===result) button.focus({preventScroll:true});
       } finally {
         watch.disconnect();
       }
     });
-    block.scrollIntoView({block:'nearest'});
+    revealAnswer(block);
+    const sendHome=window.mailaiVisitAnswer?.(block.querySelector('.inbox-answer-icon'));
+    if (!document.body.matches('.companion-still,.companion-paused')) {
+      window.mailaiMotion?.play(block.querySelector('.inbox-answer-body'),'answer-open',
+        [{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],210);
+    }
     actions.firstElementChild.focus({preventScroll:true});
     return true;
   }
@@ -41442,7 +41643,7 @@ async function loadAssistantConversation(id, targetMessage=null, resuming=false)
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
   assistantSearchMode = false;
   window.mailaiRuns?.leave(); assistantController?.abort(); assistantController = null; window.mailaiLifecycle?.reset();
-  assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
+  assistantLastQuestion = ''; assistantLastQuote = null; assistantLastScope = null; assistantLastAlertContext = false;
   setAssistantState(assistantNotificationState(assistantAlerts));
   document.getElementById('assistant-send').disabled = false;
   document.getElementById('assistant-stop').classList.add('hidden');
@@ -41702,7 +41903,7 @@ function mailaiMenuIcon(action,original){
 }
 
 // Keep the three composer surfaces aligned in visual viewport coordinates.
-function anchorComposerSurface(box,trigger,start=false){
+function anchorComposerSurface(box,trigger,start=trigger.matches('#assistant-form .run-context')){
   const modal=box.tagName==='DIALOG';
   const controller=new AbortController();
   const panel=trigger.closest('#assistant-panel');
@@ -42098,10 +42299,11 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     const turnRetry = event.target.closest('[data-turn-retry]');
     if (turnRetry) {
       if (assistantController) return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
-      let prev = turnRetry.closest('.assistant-message.bot')?.previousElementSibling;
+      const response = turnRetry.closest('.assistant-message.bot');
+      let prev = response?.previousElementSibling;
       while (prev && !prev.classList.contains('user')) prev = prev.previousElementSibling;
       const q = prev?.querySelector('.assistant-bubble')?.textContent?.trim() || assistantLastQuestion;
-      if (q) askAssistant(q);
+      if (q) askAssistant(q,null,[],[],false,{quote:response?._mailQuote});
     }
   });
   let pop = null, hideTimer = null;
@@ -45154,20 +45356,22 @@ window.mailaiRuns = (() => {
   const input = document.getElementById('assistant-input');
   const add = document.createElement('button');
   add.type='submit'; add.className='run-add';
-  input.after(add);
+  document.getElementById('assistant-send').before(add);
   const bar = document.createElement('div');
   bar.className='run-strip';
   panel.querySelector('.assistant-composer').before(bar);
   const context = document.createElement('button');
   context.type='button';context.className='run-context';context.setAttribute('aria-haspopup','dialog');
   context.append(mailaiMenuIcon('context'));
-  panel.querySelector('.assistant-context-row').append(context);
+  add.before(context);
   const toolsLabel = document.createElement('span');
   toolsLabel.className='mail-tools-label';
   context.append(toolsLabel);
-  function setMailTools(enabled){
-    if(enabled && context.parentElement!==input.form)document.getElementById('assistant-send').before(context);
-    if(!enabled && context.parentElement===input.form)document.getElementById('assistant-scope').after(context);
+  function setMailTools(){
+    // Local search replaces the composer when no model is configured.
+    if(input.form.classList.contains('hidden')){
+      if(context.parentElement===input.form)document.getElementById('assistant-scope').after(context);
+    }else if(context.parentElement!==input.form)add.before(context);
     const label=t('tools');
     context.title=label;
     context.setAttribute('aria-label',label);
@@ -45220,7 +45424,7 @@ window.mailaiRuns = (() => {
     }
     panel.classList.toggle('run-held',!!job?.held);
     panel.classList.toggle('run-editable',!!job?.editable&&live(job));
-    setMailTools(context.parentElement===input.form);
+    setMailTools();
     bar.hidden=!parts.length;
     bar.innerHTML=parts.length?`<button type="button" data-run="list" aria-haspopup="dialog"><i></i>${esc(parts.join(' · '))}  ›</button>`+
       (job?.editable&&live(job)?button(job.held?'unhold':'pause',job.id):'')+
@@ -45605,7 +45809,7 @@ window.mailaiRuns = (() => {
     if(payload.question)history.push({role:'user',content:payload.question});
     if(job.done&&!job.paused)history.push({role:'assistant',content:job.answer});
     const follow={...payload,question,conversation_id:job.cid,history:history.slice(-6),images:[]};
-    for(const key of ['skill_ref','search_action','search_value','search_run_id'])delete follow[key];
+    for(const key of ['skill_ref','search_action','search_value','search_run_id','mail_quote'])delete follow[key];
     const controller=new AbortController();
     let timeout=false,deadline;
     const reset=()=>{clearTimeout(deadline);deadline=setTimeout(()=>{timeout=true;controller.abort();},360000);};
@@ -51220,7 +51424,7 @@ function showPostUpdateWhatsNew(outcome) {
 (() => {
   const form=document.getElementById('assistant-form'), input=document.getElementById('assistant-input');
   form.insertAdjacentHTML('beforebegin', `<section id="assistant-image-stage" hidden aria-label="本次图片" data-i18n-aria="ui.10f091096cc3"><div id="assistant-image-previews"></div><div class="assistant-image-prompts"><button type="button" data-image-prompt="请提炼图片重点，区分事实、待确认信息和建议下一步。"><span data-i18n="ui.f681df1242b3">提炼重点</span></button><button type="button" data-image-prompt="请读取图片中可辨识的表格，整理为清晰的文字表格；看不清的数字请标明。"><span data-i18n="ui.7451a9f6a4b5">整理表格</span></button><button type="button" data-image-compare><span data-i18n="ui.4623ef64cf8a">对照当前邮件</span></button></div><small><span data-i18n="ui.0db907983cb1">发送后图片保存在本机会话中，并交给已配置的模型分析。请先遮挡敏感信息。</span></small></section>`);
-  form.insertAdjacentHTML('afterbegin', `<button type="button" id="assistant-add-image" aria-label="添加图片" title="添加图片，也可粘贴或拖入截图" data-i18n-title="ui.a16b7029b344" data-i18n-aria="ui.9f0d4e4656ee"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg></button><input type="file" id="assistant-image-file" accept="image/png,image/jpeg,image/webp" multiple hidden>`);
+  input.insertAdjacentHTML('afterend', `<button type="button" id="assistant-add-image" aria-label="添加图片" title="添加图片，也可粘贴或拖入截图" data-i18n-title="ui.a16b7029b344" data-i18n-aria="ui.9f0d4e4656ee"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></svg></button><input type="file" id="assistant-image-file" accept="image/png,image/jpeg,image/webp" multiple hidden>`);
   const stage=document.getElementById('assistant-image-stage'), previews=document.getElementById('assistant-image-previews'), picker=document.getElementById('assistant-image-file');
   let items=[], generation=0, busy=false;
   const zoom=document.createElement('dialog');zoom.id='assistant-image-zoom';
@@ -51247,6 +51451,16 @@ function showPostUpdateWhatsNew(outcome) {
     });
   }
   function clear() {++generation;items=[];busy=false;picker.value='';if(zoom.open)zoom.close();render();}
+  function takeForSubmit(){
+    const pending=items;
+    clear();
+    const ticket=generation;
+    return ()=>{
+      if(ticket!==generation||!pending.length)return;
+      items=pending;
+      render();
+    };
+  }
   function fileData(file) {return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error(mailaiText('无法读取图片')));reader.readAsDataURL(file);});}
   function imageSize(dataUrl) {return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve({width:image.naturalWidth,height:image.naturalHeight});image.onerror=()=>reject(new Error(mailaiText('图片无法读取或文件已损坏')));image.src=dataUrl;});}
   async function add(files) {
@@ -51279,7 +51493,7 @@ function showPostUpdateWhatsNew(outcome) {
   panel.addEventListener('dragleave',event=>{if(!panel.contains(event.relatedTarget))form.classList.remove('image-drop-active');});
   panel.addEventListener('drop',event=>{if(event.dataTransfer?.files.length){event.preventDefault();form.classList.remove('image-drop-active');window.showSecretaryChat?.();add(event.dataTransfer.files);}});
   stage.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.hasAttribute('data-image-compare')){if(!selectedEmailId)return toast(mailaiText('请先打开要对照的邮件'),'warn');assistantPinnedScope=null;document.getElementById('assistant-scope').value='selected';updateAssistantScopeControl();input.value=mailaiText('请对比本次图片与所选邮件，列出一致、不同和无法确认的地方，分别引用图片与邮件来源。');}else if(button.dataset.imagePrompt){input.value=button.dataset.imagePrompt;}window.resizeAssistantInput?.();input.focus();});
-  window.assistantImages={clear,snapshot:()=>items.map(({data_url})=>({data_url})),busy:()=>busy,
+  window.assistantImages={clear,takeForSubmit,snapshot:()=>items.map(({data_url})=>({data_url})),busy:()=>busy,
     showSent:(element,images)=>{const wrap=document.createElement('div');wrap.className='assistant-sent-images';const accountId=activeMailAccount()?.id||'';images.forEach((item,index)=>{const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.src=item.data_url||mailboxResourceUrl(item.thumbnail_url,accountId);img.dataset.fullSrc=item.data_url||mailboxResourceUrl(item.url,accountId);mailaiBindUI(img, "alt", () => (mailaiTemplate`图片 ${index+1}，点击预览`));preview(img);wrap.append(img);});element.querySelector('.assistant-bubble').prepend(wrap);}};
 })();
 
@@ -51439,9 +51653,6 @@ function showPostUpdateWhatsNew(outcome) {
 (() => {
   const row=document.querySelector('.assistant-context-row'),stage=document.createElement('section');
   stage.id='assistant-mail-context';stage.hidden=true;row.append(stage);
-  const next=document.createElement('span');
-  next.className='assistant-next-label';
-  document.getElementById('assistant-scope-picker').before(next);
   const t=key=>mailaiT(`mailContext.${key}`)||MAILAI_UI_COPY[`mailContext.${key}`][0];
   let context=null,account='',conversation=null,ticket=0,fileMode=false,lastDifferent=false;
   const active=()=>context&&account===activeMailAccount()?.id;
@@ -51489,8 +51700,7 @@ function showPostUpdateWhatsNew(outcome) {
   function render(){
     stage.hidden=!active();
     row.closest('.assistant-composer').classList.toggle('has-mail-context',!stage.hidden);
-    next.textContent=t('next');
-    window.mailaiRuns.setMailTools(!stage.hidden);
+    window.mailaiDrafts?.syncQuote();
     if(stage.hidden){lastDifferent=false;stage.replaceChildren();return;}
     const different=isDifferent();
     lastDifferent=different;
@@ -51599,7 +51809,65 @@ window.mailaiDrafts=(()=>{
   const saved=new Map(),returning=new Map();
   const drafts=()=>saved.get(owner())||[];
   let restoring=null,warning='',filtered=null;
-  const hasInput=()=>Boolean(input.value||window.mailaiSkillPicker?.draft()||window.assistantImages?.snapshot().length);
+  const hasInput=()=>Boolean(input.value||quote||window.mailaiSkillPicker?.draft()||window.assistantImages?.snapshot().length);
+  // The selected sentence lives only with this unsent draft. The reader may
+  // navigate to a different message while the conversation stays pinned.
+  const source=document.getElementById('assistant-quote');
+  const toggle=source.querySelector('[data-quote-toggle]'),line=toggle.querySelector('span');
+  let quote=null;
+  function showQuote(expanded=false){
+    toggle.setAttribute('aria-expanded',String(expanded));
+    if(!quote){
+      source.hidden=true;line.textContent='';
+      toggle.removeAttribute('aria-label');toggle.removeAttribute('title');
+      return;
+    }
+    const {text,key}=quote;
+    const at=text.indexOf(key);
+    // Prefer the deadline over a long introduction, even at narrow widths.
+    const start=at>5?text.slice(0,at).search(/(?:请在|请于|请|by |before )$/i):-1;
+    const offset=start>=0?start:at>5?at:0;
+    line.textContent=expanded||!offset?text:'…'+text.slice(offset);
+    line.scrollTop=0;
+    toggle.title=mailaiInbox.text(expanded?'collapseQuote':'expandQuote');
+    toggle.setAttribute('aria-label',toggle.title+' · '+text);
+    source.hidden=false;
+  }
+  function setQuote(value){
+    if(!quote&&!value)return;
+    quote=value;
+    showQuote();
+    if(quote)window.mailaiMotion?.reveal(source);
+    render();
+  }
+  function syncQuote(){
+    if(quote && (quote.account!==owner() || quote.email_id!==window.assistantMail?.id() ||
+       !window.assistantMail.snapshot()?.pinned))setQuote(null);
+  }
+  function cite(emailId,cue){
+    if(!window.assistantMail?.snapshot()?.pinned || window.assistantMail.id()!==Number(emailId))return;
+    const next={account:owner(),email_id:Number(emailId),text:cue.raw,key:cue.key};
+    if(restoring)restoring.draft.quote=next;
+    else setQuote(next);
+  }
+  toggle.onclick=()=>{
+    showQuote(toggle.getAttribute('aria-expanded')!=='true');
+    window.mailaiMotion?.reveal(line);
+  };
+  toggle.onkeydown=event=>{
+    if(toggle.getAttribute('aria-expanded')!=='true')return;
+    if(event.key==='Escape')toggle.click();
+    else if(event.key==='ArrowDown'||event.key==='ArrowUp')line.scrollBy(0,event.key==='ArrowDown'?24:-24);
+    else return;
+    event.preventDefault();event.stopPropagation();
+  };
+  source.querySelector('[data-quote-remove]').onclick=()=>{
+    setQuote(null);
+    input.focus({preventScroll:true});
+  };
+  document.addEventListener('mailai:language-changed',()=>{
+    if(quote)showQuote(toggle.getAttribute('aria-expanded')==='true');
+  });
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const catalog=items=>items.map(file=>[file.index,file.name,file.size]);
   function render(){
@@ -51652,7 +51920,7 @@ window.mailaiDrafts=(()=>{
       const ids=assistantPinnedScope?.slice()||(mail?[mail.email_id]:null);
       const draft=restoring?.draft||{
         account,cid:assistantConversationId,mode:scope.value,ids,
-        mail,items:catalog(window.assistantMail?.items()||[]),
+        mail,quote,items:catalog(window.assistantMail?.items()||[]),
         files:(window.assistantAttachments?.snapshot()||[]).map(({email_id,index,digest})=>({email_id,index,digest})),
         filesOnly:window.assistantMail?.include()===false,
         filter:scope.value==='filtered'?filtered||assistantFilteredMailIds():null,
@@ -51665,6 +51933,7 @@ window.mailaiDrafts=(()=>{
       if(leavingAccount)returning.set(account,draft);
     }
     input.value='';
+    setQuote(null);
     window.mailaiSkillPicker?.reset();
     resizeAssistantInput();
     scopeChosen();
@@ -51711,6 +51980,7 @@ window.mailaiDrafts=(()=>{
       else if(draft.filesOnly)window.assistantMail.filesOnly();
       else window.assistantMail.clear();
       window.assistantAttachments.restore(verified);
+      if(context&&draft.quote?.email_id===context.email_id&&draft.mail.pinned)setQuote(draft.quote);
       warning=draft.warning||'';
     }catch{
       if(!current())return;
@@ -51735,7 +52005,8 @@ window.mailaiDrafts=(()=>{
     render();
   });
   document.addEventListener('mailai:language-changed',render);
-  return {park,scopeChosen,blocked,hasInput,render,
+  return {park,scopeChosen,blocked,hasInput,render,cite,syncQuote,
+    quote:()=>quote,clearQuote:()=>setQuote(null),
     forMail:id=>resume(drafts().findLast(d=>!d.cid&&d.mail?.email_id===id)),
     forHistory:id=>resume(drafts().findLast(d=>d.cid===id),true),
     forAccount(){
@@ -53047,6 +53318,7 @@ window.mailaiDrafts=(()=>{
   visitArea.setAttribute('aria-hidden','true');
   orb.prepend(visitArea);
   let visitTimer=0;
+  let answerVisit=null, flight=null;
   const contact=document.createElement('span');contact.className='companion-edge-contact';contact.setAttribute('aria-hidden','true');root.append(contact);
   const poseNodes=[...orb.querySelectorAll('.companion-facing,.companion-dock-free,.companion-dock-carry,.companion-dock-tail')];
   let noticeFrame = 0;
@@ -53115,6 +53387,7 @@ window.mailaiDrafts=(()=>{
     const resize = new ResizeObserver(scheduleNotices);
     const visibility = new MutationObserver(()=>{
       if(document.body.classList.contains('assistant-visible'))resetVisit();
+      if(answerVisit && !canVisitAnswer()) answerVisit.leave(false);
       scheduleNotices();
     });
     for (const selector of ['#mail-action-bubble', '#assistant-nudge', '#companion-update', '#reading-assistant-tip',
@@ -53257,6 +53530,9 @@ window.mailaiDrafts=(()=>{
     return {version:1,x:g.spanX?Math.max(0,Math.min(1,(x-g.minX)/g.spanX)):0,y:g.spanY?Math.max(0,Math.min(1,(y-g.minY)/g.spanY)):0};
   };
   const restore=(animate=false)=>{
+    // Placement and docking measure the unscaled button at its home position.
+    if(answerVisit) return answerVisit.align();
+    flight?.cancel();
     delete root.dataset.snapPreview;
     resetVisit();
     // Only a drag-to-dock animation needs both sets of pose measurements.
@@ -53317,6 +53593,95 @@ window.mailaiDrafts=(()=>{
       settleTimer=setTimeout(stopSnap,460);
     }
   };
+  // Move the live button, including its current outfit, without changing its
+  // saved position. Only the button travels, never the panel or the reader.
+  const canVisitAnswer=()=>canAnimate() && !window.mailaiMotion?.reduce() &&
+    !document.body.matches('.assistant-visible,.companion-quiet,.companion-paused,.compose-open');
+  function hop(from, to, arriving) {
+    flight?.cancel();
+    const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
+    const dx=(from.x+from.width/2-to.x-to.width/2)/zoom;
+    const dy=(from.y+from.height/2-to.y-to.height/2)/zoom;
+    const distance=Math.hypot(dx,dy);
+    if(!canVisitAnswer() || distance<10 || !to.width) return;
+    const height=Math.min(72,distance*.14,Math.max(0,Math.min(from.y,to.y)/zoom-8));
+    const lean=Math.sign(dx)*-6;
+    const end=getComputedStyle(orb);
+    const scale=parseFloat(end.scale)||1;
+    // Start from the current on-screen pose, even if a close interrupts takeoff.
+    const [left=0,top=0]=end.translate.split(' ').map(n=>parseFloat(n)||0);
+    const pose=(t,lift,angle,size)=>({
+      translate:`${left+dx*(1-t)}px ${top+dy*(1-t)-height*lift}px`,
+      rotate:angle+'deg',scale:String(scale*size)
+    });
+    const start=from.width/to.width;
+    // Sample a continuous arc once. No frame loop or pause at the apex.
+    const arc=Array.from({length:13},(_,i)=>{
+      const u=i/12,t=u*u*(3-2*u);
+      return {...pose(t,4*t*(1-t),lean*Math.sin(Math.PI*u*1.1),start+(1-start)*t),offset:u*.86};
+    });
+    arc.push({...pose(1,0,0,.965),offset:.91},pose(1,0,0,1));
+    const animation=flight=orb.animate(arc,{id:'mailai-answer-hop',duration:Math.min(arriving?460:340,255+distance*.23)});
+    const done=()=>{if(flight===animation)flight=null;};
+    animation.oncancel=done;
+    animation.onfinish=()=>{
+      if(flight!==animation)return;
+      done();scheduleNotices();
+      if(arriving && answerVisit) window.mailaiCompanionMotion?.react('nod',orb);
+    };
+  }
+  window.mailaiVisitAnswer=seat=>{
+    const pane=seat.closest('.reading-pane');
+    const nav=pane?.querySelector('.reading-narrow-nav');
+    if(!pane || drag || !canVisitAnswer() || !orb.offsetWidth || getComputedStyle(orb).visibility!=='visible') return;
+    answerVisit?.leave(false);
+    const from=orb.getBoundingClientRect();
+    flight?.cancel();resetVisit();stopSnap();stopRelease();
+    delete root.dataset.petDock;
+    root.dataset.inlineVisit='';
+    seat.dataset.occupied='';
+    const resize=new ResizeObserver(align);
+    const removed=new MutationObserver(()=>{if(!seat.isConnected)leave();});
+    let lastX,lastY,lastSize;
+    function align() {
+      if(answerVisit?.leave!==leave)return;
+      const box=seat.getBoundingClientRect(),view=pane.getBoundingClientRect();
+      const top=Math.max(view.top,nav?.getBoundingClientRect().bottom||0);
+      if(!box.width || box.top<top || box.bottom>view.bottom || box.x<view.x || box.right>view.right) {
+        leave();return;
+      }
+      const home=root.getBoundingClientRect(),zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
+      const x=(box.x+box.width/2-home.x-home.width/2)/zoom;
+      const y=(box.y+box.height/2-home.y-home.height/2)/zoom;
+      const size=box.width/home.width;
+      if(Math.abs(x-lastX)<.5 && Math.abs(y-lastY)<.5 && size===lastSize)return;
+      flight?.cancel();
+      orb.style.translate=x+'px '+y+'px';
+      orb.style.scale=String(size);
+      lastX=x;lastY=y;lastSize=size;
+      scheduleNotices();
+    }
+    function leave(animate=true) {
+      if(answerVisit?.leave!==leave)return;
+      answerVisit=null;
+      resize.disconnect();removed.disconnect();
+      pane.removeEventListener('scroll',align);
+      const before=animate && orb.getBoundingClientRect();
+      delete seat.dataset.occupied;
+      delete root.dataset.inlineVisit;
+      orb.style.removeProperty('translate');
+      orb.style.removeProperty('scale');
+      restore();
+      if(before)hop(before,orb.getBoundingClientRect(),false);
+    }
+    answerVisit={align,leave};
+    pane.addEventListener('scroll',align,{passive:true});
+    for(const node of [pane,seat,seat.closest('.reading-main')])resize.observe(node);
+    removed.observe(document.getElementById('reading-content'),{childList:true});
+    align();
+    if(answerVisit)hop(from,orb.getBoundingClientRect(),true);
+    return leave;
+  };
   const finish=commit=>{
     if(!drag)return;
     const previous=drag;drag=null;
@@ -53359,6 +53724,12 @@ window.mailaiDrafts=(()=>{
     if(!drag.moved && Math.hypot(dx,dy)<5)return;
     event.preventDefault();
     if(!drag.moved) {
+      if(answerVisit || flight) {
+        answerVisit?.leave(false);
+        flight?.cancel();
+        drag.left=drag.x-orb.getBoundingClientRect().width/2;
+        drag.top=drag.y-orb.getBoundingClientRect().height/2;
+      }
       drag.moved=true;undock();
     }
     const g=geometry();
@@ -53404,7 +53775,11 @@ window.mailaiDrafts=(()=>{
   }).observe(orb);
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['style']});
   new MutationObserver(()=>{if(!drag)restore();}).observe(document.body,{attributes:true,attributeFilter:['data-pet-style','data-pet-stage']});
-  reduced.addEventListener('change',()=>{if(reduced.matches && (snapAnimations.length || releaseAnimations.length))restore();});
+  reduced.addEventListener('change',()=>{
+    if(!reduced.matches)return;
+    answerVisit?.leave(false);flight?.cancel();
+    if(snapAnimations.length || releaseAnimations.length)restore();
+  });
   restore();
 })();
 
@@ -57750,6 +58125,7 @@ window.mailaiDrafts=(()=>{
     note.classList.toggle('hidden', !local);
     el('assistant-panel').classList.toggle('local-assistant', !enabled);
     el('assistant-form').classList.toggle('hidden', local);
+    window.mailaiRuns?.setMailTools();
     el('assistant-messages').classList.remove('hidden');
     mailaiBindUI(el('assistant-orb'), "title", () => mailaiText('打开小邮'));
   }

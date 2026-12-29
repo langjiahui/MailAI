@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
+const checkComposer=require('./helpers/assistant-composer.cjs');
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try {
@@ -55,7 +56,9 @@ const path=require('node:path');
     await page.locator('#assistant-scope-picker summary').click();
     await page.locator('[data-assistant-scope="account"]').click();
     assert.equal(await page.locator('#assistant-scope-clear').isVisible(),false);
-    await page.locator('#assistant-input').fill('请继续帮我核对项目安排。'.repeat(150));
+    await checkComposer(page);
+    const question='请继续帮我核对项目安排。'.repeat(150);
+    await page.locator('#assistant-input').fill(question);
     for(const width of [1440,1024,760,390]){
       await page.setViewportSize({width,height:1000});
       await page.waitForTimeout(250);
@@ -63,6 +66,8 @@ const path=require('node:path');
       assert.ok(Math.abs(metrics.width-metrics.height)<1);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       assert.ok(await page.locator('#assistant-input').evaluate(n=>n.scrollHeight>n.clientHeight));
+      await checkComposer(page,{long:true});
+      assert.equal(await page.locator('#assistant-input').inputValue(),question);
     }
     await page.setViewportSize({width:1440,height:1000});
     await page.locator('#assistant-input').fill('');

@@ -60,6 +60,7 @@ let assistantHistoryLoaded = false;
 let assistantController = null;
 let assistantRevision = 0;
 let assistantLastQuestion = '';
+let assistantLastQuote = null;
 let assistantLastSkill = null, assistantLastTask = null;
 let assistantLastScope = null;
 let assistantLastImages = [];
@@ -848,7 +849,7 @@ function resetAssistantConversation({focus = true} = {}) {
   if (focus) window.showSecretaryChat?.();
   window.mailaiSkillPicker?.reset(); assistantLastSkill=null; assistantLastTask=null;
   assistantController?.abort(); assistantController = null; ++assistantRevision; globalThis.mailaiLifecycle?.reset();
-  assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
+  assistantLastQuestion = ''; assistantLastQuote = null; assistantLastScope = null; assistantLastAlertContext = false;
   setAssistantState(assistantNotificationState(assistantAlerts));
   document.getElementById('assistant-stop').classList.add('hidden');
   document.getElementById('assistant-retry').classList.add('hidden');
@@ -947,6 +948,12 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     mode = document.getElementById('assistant-scope').value = 'account';
   }
   const referencedMail = window.assistantMail?.snapshot();
+  const quote=options.quote;
+  if(quote && (quote.account!==account?.id || !referencedMail?.pinned ||
+      referencedMail.email_id!==quote.email_id || mode!=='selected' ||
+      searchMode || alertContext || attachments.length || options.taskRef)){
+    return toast(mailaiInbox.text('quoteScope'),'warn');
+  }
   const conflictsWithExclusions = ids => ids?.length > 1 && referencedMail?.excluded?.length && ids.some(id=>Number(id)===referencedMail.email_id);
   const reviewExclusions = () => toast(mailaiText('多封邮件无法沿用单封附件选择。请先核对附件或清空引用。'), 'warn');
   if (conflictsWithExclusions(explicitIds)) return reviewExclusions();
@@ -981,10 +988,15 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
     emailIds = assistantFilteredMailIds();
   }
   if (conflictsWithExclusions(emailIds)) return reviewExclusions();
+  if(quote && (emailIds?.length!==1 || emailIds[0]!==quote.email_id))
+    return toast(mailaiInbox.text('quoteScope'),'warn');
   if(images.length && !emailIds) emailIds=[];
   let inlineImageCount = 0;
   if (!images.length && emailIds?.length === 1 && assistantQuestionReferencesEmailImage(question)) {
+    const revision=assistantRevision;
     const emailImages = await currentEmailInlineImages(emailIds[0], account?.id || '');
+    if(revision!==assistantRevision || assistantController || account?.id!==activeMailAccount()?.id ||
+       (options.fromComposer && (window.mailaiDrafts.quote()!==quote || assistantInput.value!==options.inputText)))return;
     if (emailImages.length) { images = emailImages; inlineImageCount = images.length; }
   }
   const imageScope = inlineImageCount ? mailaiTemplate`邮件内嵌图片 ${inlineImageCount} 张 · ` : images.length ? mailaiTemplate`${images.length} 张图片 · ` : '';
@@ -1010,10 +1022,18 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   if(attachments.length)window.assistantAttachments?.retain(attachments);
   else window.assistantAttachments?.clear();
   const mailContext = options.taskRef ? null : window.assistantMail?.request(emailIds,attachments,searchMode||alertContext);
-  if(images.length)window.assistantImages?.clear();
+  assistantLastQuote=quote||null;
+  const restoreImages=images.length?window.assistantImages?.takeForSubmit():null;
+  const draftSkill=options.fromComposer&&options.skill?window.mailaiSkillPicker?.draft():null;
   if (typeof updateAssistantScopeControl === 'function') updateAssistantScopeControl();
   const revision = ++assistantRevision;
   const controller = new AbortController(); assistantController = controller;
+  if(options.fromComposer){
+    assistantInput.value='';
+    window.mailaiDrafts.clearQuote();
+    window.mailaiSkillPicker?.reset();
+    resizeAssistantInput();
+  }
   const historyQuestion=question+(inlineImageCount?mailaiText('\n（本次已传入当前邮件的内嵌图片 ')+inlineImageCount+mailaiText(' 张，仅用于本次识图，后续核对请重新选择邮件图片。）'):'')+(attachments.length?mailaiText('\n（本次参考附件：')+attachments.map((r,i)=>`${i+1}. ${r.name}`).join('；')+mailaiText('。已在本轮重新读取附件，可继续追问。）'):'');
   const retrying = Boolean(options.retry);
   const visibleQuestion = options.displayQuestion || (attachments.length ? question : historyQuestion);
@@ -1022,6 +1042,9 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   if (!retrying) assistantHistory.push({role:'user', content:historyQuestion});
   const previousTurn = retrying && document.querySelector('#assistant-messages .assistant-message.bot:last-child');
   const thinking = appendAssistantMessage('assistant', '');
+  // Regenerating this exact answer in the live chat should use its source.
+  // Keep it off the message text and out of saved history.
+  if(quote)thinking._mailQuote=quote;
   window.mailaiReading?.bindVersion(thinking);
   window.mailaiAssistantSearch?.begin(thinking,searchMode);
   const bubble = thinking.querySelector('.assistant-bubble');
@@ -1056,8 +1079,22 @@ async function askAssistant(question, explicitIds = null, images = [], attachmen
   };
   try {
     const response = await window.mailaiRuns.begin(controller,account?.id,{question, task_ref:options.taskRef,
+        mail_quote:quote?{email_id:quote.email_id,text:quote.text}:undefined,
         report_message_id:assistantReportScope&&emailIds===assistantReportScope?assistantReportId:undefined, skill_ref:options.skill, skill_only:skillOnly, history:assistantHistory.slice(0, -1).slice(-6), conversation_id:assistantConversationId, email_ids:emailIds, mail_context:mailContext, include_mail_attachments:window.assistantMail?.include()!==false, open_email_id:mailContext?.pinned?mailContext.email_id:(selectedEmailId>0&&(!selectedEmailAccountId||selectedEmailAccountId===account?.id)?Number(selectedEmailId):null), scope_label:scope, images, attachments, alert_context:alertContext, search_mode:searchMode, ...searchRequest});
-    if(response.status===412&&skillOnly&&revision===assistantRevision){thinking.remove();window.mailaiLifecycle?.sync();userMessage?.remove();if(!retrying)assistantHistory.pop();assistantInput.value=question;window.mailOnboarding?.openModel();return;}
+    const scopeConflict=quote && response.status===409 && response.headers.get('X-MailAI-Error')==='quote-scope';
+    if((scopeConflict || (response.status===412&&skillOnly)) && revision===assistantRevision){
+      thinking.remove();window.mailaiLifecycle?.sync();userMessage?.remove();if(!retrying)assistantHistory.pop();
+      // A rejected question is still editable. Never replace a newer draft.
+      if(!window.mailaiDrafts.hasInput()&&!window.assistantImages?.busy()){
+        assistantInput.value=options.inputText??question;
+        restoreImages?.();
+        if(draftSkill)window.mailaiSkillPicker.restoreDraft(draftSkill);
+        if(quote)window.mailaiDrafts.cite(quote.email_id,{raw:quote.text,key:quote.key});
+        resizeAssistantInput();
+      }
+      if(scopeConflict)return toast(mailaiInbox.text('quoteScope'),'warn');
+      window.mailOnboarding?.openModel();return;
+    }
     if (!response.ok || !response.body) {const detail=await response.json().catch(()=>({}));throw new Error(typeof detail.detail==='string'?detail.detail:mailaiTemplate`请求未完成（${response.status}），请检查图片格式、大小和模型连接`);}
     const reader = response.body.getReader(); const decoder = new TextDecoder();
     let pending = '';
@@ -5077,7 +5114,7 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     window.mailaiDrafts?.park(true);
     window.assistantMail?.clear();
     window.assistantAttachments?.clear(); assistantLastAttachments=[];
-    window.assistantImages?.clear(); assistantLastImages = []; assistantLastQuestion = ''; assistantLastScope = null; assistantLastAlertContext = false;
+    window.assistantImages?.clear(); assistantLastImages = []; assistantLastQuestion = ''; assistantLastQuote = null; assistantLastScope = null; assistantLastAlertContext = false;
     globalThis.mailaiRuns?.leave(); assistantController?.abort(); assistantController = null; ++assistantRevision; globalThis.mailaiLifecycle?.reset();
     ++mailLoadRevision; ++readingLoadRevision;
     // Opening a unified search hit can switch the sending account without
@@ -6210,6 +6247,7 @@ function richEmailDocument(html, allowRemote = true, composePreview = false) {
       html[data-mailai-theme="dark"] body a{color:var(--mailai-accent)}
       html[data-mailai-theme="dark"] body blockquote{color:var(--mailai-muted)}
       html[data-mailai-theme="dark"] body blockquote blockquote{background:transparent!important;border:0!important}
+      ::highlight(mailai-inline){background-color:#ffda79;color:#302810}
       ${composePreview ? 'html,body{min-height:100%;overflow:auto;background:#fff!important}body{max-width:760px;margin:0 auto;padding:30px 34px 48px;color:#26352d;font:15px/1.8 Arial,"PingFang SC","Microsoft YaHei",sans-serif}blockquote{margin:16px 0 0!important;padding:12px 0 0!important;border:0!important;border-top:1px solid #e5eae7!important;border-radius:0!important;background:transparent!important;opacity:1!important;color:#64766b}' : ''}
     </style></head><body>${content}</body></html>`;
 }
@@ -9502,13 +9540,13 @@ document.getElementById('assistant-history-back').addEventListener('click', () =
 document.getElementById('assistant-history-list').addEventListener('click', event => { const item = event.target.closest('[data-conversation-id]'); if (item) loadAssistantConversation(Number(item.dataset.conversationId)); });
 const assistantInput = document.getElementById('assistant-input');
 function resizeAssistantInput() {
-  const minimum = 36, maximum = Math.min(128, Math.max(88, Math.round(window.innerHeight * .18)));
   assistantInput.toggleAttribute('data-has-question', Boolean(assistantInput.value.trim()));
   assistantInput.style.height = 'auto';
-  const height = Math.max(minimum, Math.min(assistantInput.scrollHeight, maximum));
-  assistantInput.style.height = `${height}px`;
-  assistantInput.style.overflowY = assistantInput.scrollHeight > maximum ? 'auto' : 'hidden';
-  document.getElementById('assistant-form').classList.toggle('assistant-form-expanded', height > 48);
+  // Measure once at full width. A non-overlay scrollbar on the temporary
+  // one-row field would wrap text too early and leave a blank line.
+  assistantInput.style.overflowY = 'hidden';
+  assistantInput.style.height = `${assistantInput.scrollHeight}px`;
+  assistantInput.style.overflowY = 'auto';
 }
 window.resizeAssistantInput = resizeAssistantInput;
 assistantInput.addEventListener('input', resizeAssistantInput);
@@ -9523,11 +9561,19 @@ new ResizeObserver(([entry])=>{
   if(width&&assistantInput.value)requestAnimationFrame(resizeAssistantInput);
 }).observe(assistantInput);
 resizeAssistantInput();
-document.getElementById('assistant-form').addEventListener('submit', event => { event.preventDefault(); if(window.mailaiDrafts?.blocked()||window.mailaiRuns.enqueue(assistantInput.value)||assistantController)return; if(window.assistantImages?.busy())return toast(mailaiText('图片正在读取，请稍候'),'warn'); const input = assistantInput; const value = input.value; const images=window.assistantImages?.snapshot()||[]; const attachments=window.assistantAttachments?.snapshot()||[];
+document.getElementById('assistant-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if(window.mailaiDrafts.blocked())return;
+  const quote=window.mailaiDrafts.quote(),value=assistantInput.value;
+  // The queue persists plain text only. Never put an email excerpt in it.
+  if(quote && window.mailaiRuns.busy())return toast(mailaiInbox.text('quoteBusy'),'warn');
+  if(window.mailaiRuns.enqueue(value)||assistantController)return;
+  if(window.assistantImages?.busy())return toast(mailaiText('图片正在读取，请稍候'),'warn');
+  const images=window.assistantImages?.snapshot()||[],attachments=window.assistantAttachments?.snapshot()||[];
   const skill=window.mailaiSkillPicker?.selection();
   if(skill===false)return;
-  askAssistant(value,null,images,attachments,false,{skill});
-  if(assistantController){window.mailaiSkillPicker?.reset();input.value='';resizeAssistantInput();} });
+  askAssistant(value,null,images,attachments,false,{skill,quote,fromComposer:true,inputText:value});
+});
 assistantInput.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); document.getElementById('assistant-form').requestSubmit(); } });
 renderAssistantWelcome();
 document.getElementById('assistant-messages').addEventListener('click', event => {
