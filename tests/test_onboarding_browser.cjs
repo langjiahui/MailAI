@@ -5,7 +5,11 @@ const assert=require('node:assert/strict');
  let page;
  try {
  page=await browser.newPage({viewport:{width:1440,height:1000}}); const errors=[];
- page.on('pageerror',e=>errors.push(e.message));
+ page.on('pageerror',e=>{
+   // WebKit can emit a browser-level observer notification during dense CI resizes.
+   if(process.env.MAILAI_BROWSER==='webkit'&&e.message==='ResizeObserver loop completed with undelivered notifications.')return;
+   errors.push(e.message);
+ });
  // Update behavior has a dedicated end-to-end suite. Isolate onboarding from
  // its delayed startup requests so WebKit cannot race fixture navigation/teardown.
  let updateChecks=0;
