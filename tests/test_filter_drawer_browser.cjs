@@ -19,11 +19,26 @@ const {withRewardThemes} = require('./helpers/reward-themes.cjs');
     await button.click();
     assert.equal(await button.getAttribute('aria-expanded'), 'true');
     assert(await panel.evaluate(node => node.getAnimations().length) > 0, 'drawer opening should animate');
-    await page.waitForTimeout(100);
-    const midTop = (await page.locator('#email-list').boundingBox()).y;
-    await page.waitForTimeout(300);
+    // Sample the live height animation before resuming normal playback.
+    // A wall-clock delay can miss the intermediate frame on a busy runner.
+    const {running, earlyTop, midTop} = await panel.evaluate(node => {
+      const animation = node.getAnimations().find(a => a.effect.getKeyframes().some(frame => 'height' in frame));
+      const list = document.getElementById('email-list');
+      const running = animation.playState === 'running';
+      animation.pause();
+      animation.currentTime = 50;
+      const earlyTop = list.getBoundingClientRect().top;
+      animation.currentTime = 100;
+      const midTop = list.getBoundingClientRect().top;
+      animation.play();
+      return {running, earlyTop, midTop};
+    });
+    assert(running, 'the filter drawer should start playing on click');
+    await page.waitForFunction(() => !document.getElementById('workspace-filters').getAnimations().length);
     const endTop = (await page.locator('#email-list').boundingBox()).y;
-    assert(listTop < midTop && midTop < endTop, 'mail list should follow the opening drawer');
+    const positions = JSON.stringify({listTop,earlyTop,midTop,endTop});
+    assert(listTop < midTop && midTop < endTop, 'mail list should follow the opening drawer ' + positions);
+    assert(listTop < earlyTop && earlyTop < midTop, 'the opening drawer should move progressively ' + positions);
     const geometry = await page.evaluate(() => {
       const panel = document.getElementById('workspace-filters').getBoundingClientRect();
       const clear = document.getElementById('btn-reset-filter').getBoundingClientRect();
