@@ -127,15 +127,19 @@
     center.dataset.contactTool = dialog.id;
     pauseList();
     center.append(dialog);
-    dialog.addEventListener('close', () => {
+    // Native close events are queued until a later frame. Restore the
+    // directory and its focus as soon as the dialog loses its open attribute.
+    const watch = new MutationObserver(() => {
       if (dialog.open) return;
+      watch.disconnect();
       document.body.append(dialog);
       if (center.dataset.contactTool !== dialog.id) return;
       delete center.dataset.contactTool;
       resumeList();
       if (previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
-    }, {once:true});
+    });
     dialog.show();
+    watch.observe(dialog, {attributes:true, attributeFilter:['open']});
   }
 
   function dismissTool() {
