@@ -168,6 +168,18 @@ window.mailaiDesk=(()=>{
     try {return dismissed.has(key)||localStorage.getItem('mailai.desk.'+key);}
     catch {return dismissed.has(key);}
   }
+  // A flattened forward can start with a signature followed by a partial
+  // address. Never use those fragments as evidence for a welcome reminder.
+  function reminderPreview(value, title){
+    const signature=/(?:^|[\s。！？.!?])(?:(?:best |kind |warm )?regards\b|此致|顺颂商祺)|[-_—=]{5,}/i;
+    const history=/(?:^|\s)(?:原始邮件|转发邮件[：:]|发件人\s*[:：]|from:\s|on .{1,150} wrote:|>\s)/i;
+    const text=String(value || '').trim().split(signature,1)[0].split(history,1)[0].trim();
+    const preview=(window.mailaiInbox?.excerpt(text)?.raw || text).replace(/\s+/g,' ');
+    if (!preview || preview===title || !/[\p{L}\p{N}]/u.test(preview))return '';
+    if (preview.length<=86)return preview;
+    const sentence=preview.match(/^.{12,85}?[。！？!?]|^.{12,85}?\.(?=\s)/u);
+    return sentence?.[0] || Array.from(preview).slice(0,85).join('').trimEnd()+'…';
+  }
   async function daily(){
     const owner=activeMailAccount()?.id,host=welcome();
     if(!owner||!host||dailyRequests.get(host)===owner)return;
@@ -182,7 +194,7 @@ window.mailaiDesk=(()=>{
       if(owner!==activeMailAccount()?.id||host!==welcome()||dailyMuted(key)||previous?.matches(':focus-within'))return;
       const {stats}=dayOverview(data);
       const counts=Object.entries(stats).filter(([,n])=>n);
-      const parts=counts.map(([k,n])=>`${t(k)} · ${n}`);
+      const parts=counts.map(([k,n])=>mailaiFormatText(t(k+'Count'),[n]));
       if(!parts.length){previous?.remove();return;}
       const hint=document.createElement('section');
       hint.className='organize-hint desk-hint';
@@ -191,27 +203,27 @@ window.mailaiDesk=(()=>{
       const current=now.getHours()*60+now.getMinutes();
       const next=data.meetings.filter(r=>r.start_at.slice(0,10)===data.today)
         .map(r=>r.start_at.slice(11,16)).sort().find(time=>minutes(time)>=current);
-      const upcoming=next ? `<p>${esc(t('nextMeeting'))} ${esc(next)}</p>` : '';
       const follow=data.follows.find(f=>f.email_id&&f.deadline&&f.deadline.slice(0,10)<=data.today)
         || data.follows.find(f=>f.email_id);
       const target=next && minutes(next)-current<=30?'calendar':stats.due?'todo':
         follow?.deadline && follow.deadline.slice(0,10)<=data.today?'openFollow':
         stats.reply?'openReply':next?'calendar':follow?'openFollow':'';
+      const upcoming=next && target!=='calendar' ? `<p>${esc(t('nextMeeting'))} ${esc(next)}</p>` : '';
       const shortcut=target?button(target):'';
       const focus=({calendar:t('nextMeeting')+' '+next, todo:data.tasks[0]?.title,
         openReply:data.replies[0]?.subject, openFollow:follow?.goal})[target] || parts[0];
       const source=target==='openReply'?data.replies[0]:target==='todo'?data.tasks[0]:null;
-      const raw=source?.quote?.trim();
-      const excerpt=window.mailaiInbox?.excerpt(raw);
-      const quote=excerpt?.raw || raw;
+      const quote=reminderPreview(source?.quote,focus);
       const evidence=quote?'<p dir="auto" data-user-content>'+esc(quote)+'</p>':'';
-      const origin=target==='todo' && quote && source.email_id ? button('openOrigin') : '';
+      const origin=target==='todo' && source.email_id ? button('openOrigin') : '';
       const signature=JSON.stringify([key,parts,focus,quote,source?.email_id,upcoming,shortcut,follow?.email_id,data.replies[0]?.id]);
       if(previous?.dataset.summary===signature)return;
       hint.dataset.summary=signature;
-      const reminders=counts.map(([k,n])=>`<span><span data-i18n="desk.${k}">${esc(t(k))}</span> · ${n}</span>`).join(' ');
-      hint.innerHTML=`<strong dir="auto" data-user-content>${esc(focus)}</strong>
-        ${evidence}<p class="desk-counts">${reminders}</p>${upcoming}
+      const reminders=counts.map(([k],i)=>focus===parts[i] ? '' :
+        `<span data-i18n="desk.${k}Count">${esc(parts[i])}</span>`).join('').trim();
+      const summary=reminders ? `<p class="desk-counts">${reminders}</p>` : '';
+      hint.innerHTML=`${summary}<strong dir="auto" data-user-content>${esc(focus)}</strong>
+        ${evidence}${upcoming}
         <div class="assistant-action-buttons">${origin}${shortcut}${button('dashboard')}${button('later')}</div>`;
       hint.onclick=e=>{
         const k=e.target.closest('[data-desk]')?.dataset.desk;
