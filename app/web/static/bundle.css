@@ -19554,14 +19554,16 @@ html[data-theme] body .attachment-view-switch {
   from { opacity:.65; transform:translateY(4px); }
   to { opacity:1; transform:translateY(0); }
 }
-@keyframes mailai-attachment-list-in {
-  from { opacity:.65; transform:translateY(4px); }
-  to { opacity:1; transform:translateY(0); }
-}
 #assistant-panel #secretary-briefing:not(.hidden),
-#assistant-panel:not(.secretary-show-briefing) .assistant-messages,
-#attachment-center[data-file-view="cards"] .attachment-grid {
+#assistant-panel:not(.secretary-show-briefing) .assistant-messages {
   animation:mailai-tab-content-in .18s ease-out both;
+}
+/* Moving the full-height grid creates a temporary scrollbar in WebKit.
+   Distinct names replay the fade when the same grid changes view. */
+@keyframes mailai-attachment-cards-in { from { opacity:.65; } to { opacity:1; } }
+@keyframes mailai-attachment-list-in { from { opacity:.65; } to { opacity:1; } }
+#attachment-center[data-file-view="cards"] .attachment-grid {
+  animation:mailai-attachment-cards-in .18s ease-out both;
 }
 #attachment-center[data-file-view="list"] .attachment-grid {
   animation:mailai-attachment-list-in .18s ease-out both;
