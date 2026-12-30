@@ -166,6 +166,7 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     const draft = page.locator('#contact-center-list .contact-center-item[data-contact-draft]');
     const assertPreview = async (...values) => {
       await draft.waitFor({state:'visible'});
+      assert(await page.locator('#btn-close-contacts').isHidden(), 'Only the editor close control is available during a draft');
       const text = await draft.locator('.contact-center-main').innerText();
       for (const value of values) assert(text.includes(value), 'Missing from live preview: '+value);
       assert(await draft.evaluate(row=>{

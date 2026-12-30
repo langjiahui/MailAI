@@ -33612,7 +33612,7 @@ html[data-theme] body #contact-center.attachment-center > .contact-center-card {
 /* While editing, leave a scrollable, read-only directory beside the draft.
    Row actions and filters return to the same places when the editor closes. */
 #contact-center.attachment-center:is(:has(> #contact-editor:not(.hidden)), [data-contact-tool]) {
-  & #btn-close-contacts { display: none; }
+  & #btn-close-contacts { display: none !important; }
   & #contact-center-description { text-wrap: pretty; overflow-wrap: anywhere; }
   & :is(.contact-center-tools, .contact-filter-bar, .contact-filter-chips,
         .contact-tag-bulk, .contact-tag-check, .contact-row-actions) { display: none; }

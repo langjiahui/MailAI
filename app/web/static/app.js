@@ -4482,21 +4482,23 @@ function setLocalEmailReadState(id, accountId, isRead) {
   const detail = Number(selectedEmailId) === Number(id) && selectedMatchesAccount ? selectedEmailDetail : null;
   // A notification or source link can open a detail that isn't in the loaded list window.
   const previous = local || searchRows[0] || detail;
-  const account = _systemConfig?.accounts?.find(item => item.id === accountId);
-  const sender = previous?.from_addr?.trim().toLowerCase();
-  const outgoing = previous?.direction === 'outgoing' ||
-    (!previous?.direction && sender && sender === account?.user?.trim().toLowerCase());
-  const inboxChanged = previous?.status === 'inbox' && !previous.remote_missing && !outgoing &&
-    Boolean(previous.is_read) !== isRead;
+  const inboxChanged = previous?.status === 'inbox' && !previous.remote_missing &&
+    previous.direction !== 'outgoing' && Boolean(previous.is_read) !== isRead;
   const value = isRead ? 1 : 0;
   for (const row of [local, detail, ...searchRows]) {
     if (row) row.is_read = value;
   }
   globalThis.mailaiDetailCache?.patch(id, accountId, {is_read: value});
   updateUnreadReadingState(id, accountId, isRead);
-  if (inboxChanged && account) {
-    account.unread = Math.max(0, Number(account.unread || 0) + (isRead ? -1 : 1));
-    renderSidebarAccounts();
+  if (inboxChanged && _systemConfig?.accounts) {
+    const account = _systemConfig.accounts.find(item => item.id === accountId) ||
+      (stillInAccount ? _systemConfig.accounts.find(item => item.active) : null);
+    // Some details opened from notifications lack the list's direction field.
+    const sender = !previous.direction && previous.from_addr?.trim().toLowerCase();
+    if (account && !(sender && sender === account.user?.trim().toLowerCase())) {
+      account.unread = Math.max(0, Number(account.unread || 0) + (isRead ? -1 : 1));
+      renderSidebarAccounts();
+    }
   }
   if (!unifiedMailbox && !stillInAccount) return;
   paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead, true);
