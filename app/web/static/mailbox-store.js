@@ -157,10 +157,11 @@
     } finally {painting=false;}
   }
   async function fetchPage(entry,index,cursor,nav){
-    const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
+    const snapshot=beginSidebarSnapshot(),readSeq=snapshot.readSeq,account=requestAccount(entry);
     const result=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor || '')+'&window_pages=1',
       {accountId:account});
     if(!live(entry.key,nav))return;
+    applyInboxCounts(result,entry,snapshot);
     rememberPage(result,result.snapshots?.[0]);
     window.mailaiPreserveLocalReadState?.(result.items,account,readSeq);
     // Reuse unchanged objects so local read/star state and selection stay stable.
@@ -212,9 +213,10 @@
         const controller=new AbortController();
         entry.controller=controller;activeRequest=entry;
         entry.pending=(async()=>{
-          const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
+          const snapshot=beginSidebarSnapshot(),readSeq=snapshot.readSeq,account=requestAccount(entry);
           const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q))+'&window_pages=1',{accountId:account,signal:controller.signal});
           if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
+          if(live(key,nav))applyInboxCounts(response,entry,snapshot);
           rememberPage(response,response.snapshots?.[0]);
           window.mailaiPreserveLocalReadState?.(response.items,account,readSeq);
           entry.anchor=0;
@@ -294,7 +296,7 @@
       const indices=[...entry.pages.keys()].sort((a,b)=>a-b);
       const first=indices[0];
       const pages=new Map(),cursors=new Map(entry.cursors);
-      const cursor=entry.cursors.get(first) || '',readSeq=window.mailaiReadMutationSeq?.() || 0;
+      const cursor=entry.cursors.get(first) || '',snapshot=beginSidebarSnapshot(),readSeq=snapshot.readSeq;
       const account=requestAccount(entry),priorPages=entry.pages,base=indices.map(i=>snapshots.get(priorPages.get(i)));
       const url='/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+
         '&cursor='+encodeURIComponent(cursor)+'&refresh=true&window_pages='+indices.length+
@@ -320,6 +322,7 @@
       }
       if(pages.size>1 && !document.hidden && typeof requestAnimationFrame==='function')await nextListFrame();
       if(!live(key,nav) || current!==entry || entry.pages!==priorPages)return;
+      applyInboxCounts(response,entry,snapshot);
       for(const page of pages.values())window.mailaiPreserveLocalReadState?.(page.items,account,readSeq);
       const list=document.getElementById('email-list');
       const anchor=list.scrollTop>0 || first>0 || entry.anchor ? captureListAnchor(list) : null;
@@ -398,8 +401,11 @@
       if(!supports() || !current || current.query.unified || current.query.special)return;
       if(rowsOf(current).some(row=>row.id===id))return;
       const entry=current,key=entry.key,nav=mailboxNavigationRevision;
+      const snapshot=beginSidebarSnapshot();
       const data=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&around_id='+id,{accountId:entry.owner});
       if(!live(key,nav))return;
+      applyInboxCounts(data,entry,snapshot);
+      window.mailaiPreserveLocalReadState?.(data.items,entry.owner,snapshot.readSeq);
       entry.anchor=id;entry.pages=new Map([[0,data]]);entry.cursors=new Map([[0,''],[1,data.next]]);entry.data=data;entry.invalid=false;
       paint(entry,{silent:false});trim(entry);
     },
@@ -442,15 +448,51 @@ function preserveSidebarUnreadCounts(data, accountIds = null) {
   }
 }
 
-async function fetchSystemConfig() {
-  const readSeq = mailReadMutationSeq;
-  // A snapshot taken before a local read write settles can contain the old unread count.
-  const touchedAccounts = new Set([...readSyncJobs.values()].map(job => job.accountId));
-  const data = await api('/api/system/config');
-  for (const mutation of localReadMutations.values()) {
-    if (mutation.seq > readSeq) touchedAccounts.add(mutation.accountId);
+// List and config requests can finish out of order. Track accepted snapshots
+// per account, since a unified refresh can overlap a single-mailbox request.
+function beginSidebarSnapshot() {
+  const request = ++sidebarRequest, readSeq = mailReadMutationSeq;
+  const pending = new Set([...readSyncJobs.values()].map(job => job.accountId));
+  return {
+    readSeq,
+    accept(account, counts) {
+      if (request < (sidebarApplied.get(account.id) || 0)) return false;
+      sidebarApplied.set(account.id, request);
+      if (pending.has(account.id) || (readSeq !== mailReadMutationSeq &&
+          [...localReadMutations.values()].some(m => m.seq > readSeq && m.accountId === account.id))) {
+        counts.unread = account.unread;
+      }
+      return true;
+    }
+  };
+}
+
+function applyInboxCounts(data, entry, snapshot) {
+  if (!data.inbox_by_account) return;
+  // Older single-account contexts can use the database revision key instead of the registry ID.
+  const counts = entry.query.unified ? data.inbox_by_account : {[entry.owner]:Object.values(data.inbox_by_account)[0]};
+  let changed = false;
+  for (const account of _systemConfig?.accounts || []) {
+    const value = counts[account.id];
+    if (!value || !snapshot.accept(account, value)) continue;
+    if (account.inbox === value.inbox && account.unread === value.unread) continue;
+    account.inbox = value.inbox;
+    account.unread = value.unread;
+    changed = true;
   }
-  preserveSidebarUnreadCounts(data, touchedAccounts);
+  if (changed) renderSidebarAccounts();
+}
+
+async function fetchSystemConfig() {
+  const snapshot = beginSidebarSnapshot();
+  const data = await api('/api/system/config');
+  for (const account of data.accounts || []) {
+    const current = _systemConfig?.accounts?.find(item => item.id === account.id);
+    if (current && !snapshot.accept(current, account)) {
+      account.inbox = current.inbox;
+      account.unread = current.unread;
+    }
+  }
   return data;
 }
 

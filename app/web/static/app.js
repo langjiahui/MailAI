@@ -109,6 +109,8 @@ let mailboxRevisionToken = null;
 let mailboxRefreshTimer = null;
 let mailboxRefreshInFlight = false;
 let mailboxConfigCheckedAt = 0;
+let sidebarRequest = 0;
+const sidebarApplied = new Map();
 let emailListRenderSignature = '';
 let readingLoadRevision = 0;
 let readingLoadController = null;
@@ -316,6 +318,11 @@ function contactInitial(item) {
   return (item.name || item.email || '?').trim().charAt(0).toUpperCase();
 }
 
+function contactSummaryHTML(item) {
+  return `<span class="contact-center-avatar">${esc(contactInitial(item))}</span>
+        <div class="contact-center-main"><b>${esc(item.name || item.email)}</b><small>${item.name ? `${esc(item.email)}${item.company ? ` · ${esc(item.company)}` : ''}` : (item.company ? esc(item.company) : mailaiText('从邮件往来自动识别'))}</small>${window.mailaiDirectoryContactLabel?.(item) || ''}</div>`;
+}
+
 function renderContactCenter() {
   const list = document.getElementById('contact-center-list');
   const picker = Boolean(contactPickerTarget);
@@ -329,8 +336,7 @@ function renderContactCenter() {
     list.innerHTML = visibleContacts.map(item => {
       return `<article class="contact-center-item" data-contact-email="${esc(item.email)}">
         ${picker ? `<button type="button" class="contact-pick-check" data-contact-pick="${esc(item.email)}" aria-label="${esc(contactRecipientValue(item))}"><span>${desktopIcon('check')}</span></button>` : ''}
-        <span class="contact-center-avatar">${esc(contactInitial(item))}</span>
-        <div class="contact-center-main"><b>${esc(item.name || item.email)}</b><small>${item.name ? `${esc(item.email)}${item.company ? ` · ${esc(item.company)}` : ''}` : (item.company ? esc(item.company) : mailaiText('从邮件往来自动识别'))}</small>${window.mailaiDirectoryContactLabel?.(item) || ''}</div>
+        ${contactSummaryHTML(item)}
         ${picker ? `<div class="contact-frequency"><b>${item.correspondence_count ?? item.count ?? 0}</b><small>${mailaiT('contact.exchanges') || '往来次数'}</small></div>` : `<button type="button" class="contact-frequency contact-correspondence-trigger" data-contact-correspondence="${esc(item.email)}" aria-label="查看与${esc(item.name || item.email)}的往来邮件" data-i18n-aria="ui.005faf59bfff"><b>${item.correspondence_count ?? item.count ?? 0}</b><small>${mailaiT('contact.exchanges') || '往来次数'}</small></button>`}
         <button type="button" class="contact-star ${item.favorite ? 'active' : ''}" data-contact-favorite="${esc(item.email)}" data-favorite="${item.favorite ? '1' : '0'}" aria-pressed="${Boolean(item.favorite)}" aria-label="${item.favorite ? mailaiText('取消常用') : mailaiText('设为常用')}">${desktopIcon('star')}</button>
         <div class="contact-row-actions">${picker ? '' : `<button type="button" data-contact-compose="${esc(item.email)}">${mailaiT('contact.compose') || '写邮件'}</button><button type="button" data-contact-edit="${esc(item.email)}">${mailaiT('contact.edit') || '编辑'}</button>${selectedGroup && selectedGroup !== '__ungrouped__' ? `<button type="button" data-group-remove-member="${esc(item.email)}">${mailaiT('contact.removeFromGroup') || '移出分组'}</button>` : ''}<button type="button" class="danger" data-contact-delete="${esc(item.email)}">${mailaiT('contact.remove') || '移除'}</button>`}</div>
@@ -340,6 +346,7 @@ function renderContactCenter() {
   if (contactCenterHasMore) list.insertAdjacentHTML('beforeend',"<button type=\"button\" class=\"directory-load-more\" data-directory-more><span data-i18n=\"ui.a686781a05b6\">加载更多联系人</span></button>");
   if (picker) syncContactPicker();
   window.mailaiContactFiltersRendered?.();
+  window.mailaiContactEditor?.listRendered();
 }
 
 function contactAccountId() { return contactCenterAccountId || activeMailAccount()?.id || ''; }
@@ -471,6 +478,7 @@ async function openContactCenter(target = '') {
 }
 
 function closeContactCenter() {
+  document.querySelector('#contact-center > dialog[open]')?.close();
   ++contactLoadRevision;
   finishContactFilterTransition(false);
   clearTimeout(contactSearchTimer);
@@ -501,8 +509,8 @@ function openContactEditor(item = null, opener = document.activeElement) {
   document.getElementById('contact-note').value = item?.note || '';
   document.getElementById('contact-favorite').checked = Boolean(item?.favorite);
   window.mailaiDirectoryEdit?.(item);
-  window.mailaiContactEditor?.begin(item);
   document.getElementById('contact-editor').classList.remove('hidden');
+  window.mailaiContactEditor?.begin(item);
   window.mailaiMotion?.change(document.getElementById('contact-editor'), 'contact');
   (item ? document.getElementById('contact-name') : document.getElementById('contact-email')).focus();
 }
@@ -746,7 +754,6 @@ let assistantCloseResult = null;
 let assistantOpener = null;
 let assistantOpenTimer = null;
 let assistantOpenFrame = 0;
-let assistantPollTimer = null;
 const ASSISTANT_LAYOUT_KEY = 'mailai-assistant-layout-v1';
 const ASSISTANT_BREAKPOINT = 760;
 
@@ -4475,24 +4482,26 @@ function setLocalEmailReadState(id, accountId, isRead) {
   const detail = Number(selectedEmailId) === Number(id) && selectedMatchesAccount ? selectedEmailDetail : null;
   // A notification or source link can open a detail that isn't in the loaded list window.
   const previous = local || searchRows[0] || detail;
-  const inboxChanged = previous?.status === 'inbox' && !previous.remote_missing && Boolean(previous.is_read) !== isRead;
+  const inboxChanged = previous?.status === 'inbox' && !previous.remote_missing &&
+    previous.direction !== 'outgoing' && Boolean(previous.is_read) !== isRead;
   const value = isRead ? 1 : 0;
   for (const row of [local, detail, ...searchRows]) {
     if (row) row.is_read = value;
   }
   globalThis.mailaiDetailCache?.patch(id, accountId, {is_read: value});
   updateUnreadReadingState(id, accountId, isRead);
-  if (!unifiedMailbox && !stillInAccount) return;
-  paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead, true);
   if (inboxChanged && _systemConfig?.accounts) {
     const account = _systemConfig.accounts.find(item => item.id === accountId) ||
       (stillInAccount ? _systemConfig.accounts.find(item => item.active) : null);
-    if (account) {
-      const delta = isRead ? -1 : 1;
-      account.unread = Math.max(0, Number(account.unread || 0) + delta);
+    // Some details opened from notifications lack the list's direction field.
+    const sender = !previous.direction && previous.from_addr?.trim().toLowerCase();
+    if (account && !(sender && sender === account.user?.trim().toLowerCase())) {
+      account.unread = Math.max(0, Number(account.unread || 0) + (isRead ? -1 : 1));
       renderSidebarAccounts();
     }
   }
+  if (!unifiedMailbox && !stillInAccount) return;
+  paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead, true);
   if (currentFilter.unread) applyFilters({silent:true});
 }
 
@@ -4944,8 +4953,10 @@ function startMailboxAutoRefresh() {
     mailboxRefreshTimer = 1;
     window.mailaiEnergy.register('mailbox', refreshMailboxIfChanged, revisionInterval,
       () => !document.body.classList.contains('compose-open') && !document.querySelector('.layout')?.classList.contains('hidden'));
+    window.mailaiEnergy.register('assistant-alerts', loadAssistantAlerts, 60000, () => !!activeMailAccount()?.id);
   } else {
     mailboxRefreshTimer = setInterval(() => { if (!document.hidden) refreshMailboxIfChanged(); }, revisionInterval);
+    setInterval(() => { if (!document.hidden && activeMailAccount()?.id) loadAssistantAlerts(); }, 60000);
   }
 }
 
@@ -8595,7 +8606,10 @@ document.getElementById('attachment-type-filters').addEventListener('click', eve
 document.getElementById('btn-todos').addEventListener('click', () => openTodoCenter());
 document.getElementById('btn-contacts').addEventListener('click', () => openContactCenter());
 document.getElementById('btn-close-contacts').addEventListener('click', closeContactCenter);
-document.querySelector('#contact-center > .attachment-center-backdrop').addEventListener('click', closeContactCenter);
+document.querySelector('#contact-center > .attachment-center-backdrop').addEventListener('click', () => {
+  if (contactEditorSession) closeContactEditor();
+  else if (!window.mailaiContactEditor?.dismissTool()) closeContactCenter();
+});
 document.getElementById('btn-new-contact').addEventListener('click', event => openContactEditor(null, event.currentTarget));
 document.querySelectorAll('[data-close-contact-editor]').forEach(button => button.addEventListener('click', closeContactEditor));
 let contactSearchTimer = null;
@@ -10130,7 +10144,6 @@ const initialLoad = loadSystemConfig().then(async cfg => {
   startMailboxAutoRefresh();
   window.mailOnboarding?.connected(false);
   api('/api/mail/send-capability').then(cap => { sendCapability = cap; }).catch(() => {});
-  if (!assistantPollTimer) assistantPollTimer = setInterval(loadAssistantAlerts, 60000);
 }).catch(() => {});
 
 document.getElementById('onboarding-manage-accounts')?.addEventListener('click', () => {
@@ -10169,7 +10182,6 @@ document.getElementById('onboarding-form').addEventListener('submit', async e =>
     void Promise.allSettled([loadMailboxFolders(), loadActionPolicy(), loadAssistantAlerts()]);
     await loadData();
     startMailboxAutoRefresh();
-    if (!assistantPollTimer) assistantPollTimer = setInterval(loadAssistantAlerts, 60000);
     monitorMailboxLogin(connectionResult);
     document.getElementById('onboarding-password').value = '';
     window.mailOnboarding?.connected(true);
@@ -10312,10 +10324,11 @@ function hideAppPreloader() {
     return;
   }
   preloader.dataset.handoff = 'welcome';
-  // On split layouts the greeting has its own space in the empty reader.
-  // Release the mailbox as soon as its first result is mounted.
+  // Only split layouts have room for the greeting next to a usable list.
+  // In a single pane start docking as soon as the first message is mounted.
   const split = parseFloat(preloader.style.getPropertyValue('--startup-reading-left')) > 0;
-  const ready = split && document.querySelector('#email-list .email-item, #email-list .email-empty');
+  const ready = document.querySelector('#email-list .email-item') ||
+    (split && document.querySelector('#email-list .email-empty'));
   if (ready) preloader.classList.add('workspace-ready');
   const readyLabel = preloader.querySelector('.preloader-status span');
   const readyHint = preloader.querySelector('.preloader-status small');
@@ -10368,7 +10381,7 @@ function hideAppPreloader() {
     leaveFrame = requestAnimationFrame(() => preloader.classList.add('leaving'));
   };
   const remaining = Number(preloader.dataset.introUntil || 0) - performance.now();
-  if (remaining > 0) timer = setTimeout(start,remaining + 16);
+  if (remaining > 0 && (split || !ready)) timer = setTimeout(start,remaining + 16);
   else start();
 }
 

@@ -347,30 +347,39 @@ const {chromium, webkit} = require('playwright');
     await preloader.waitFor({state:'detached',timeout:1400});
     assert.equal(await preloader.count(), 0, 'handoff should remove its overlay and animation effects');
 
-    // Hold the welcome pose so a successful click cannot be due to the animation ending.
-    await page.reload();
-    for (const file of ['i18n.js','i18n-catalog.js','i18n-runtime.js','companion.js','brand.js']) {
-      await page.addScriptTag({path:path.join(root,file)});
+    for (const width of [1440,980]) {
+      const split = width === 1440;
+      await page.setViewportSize({width,height:split ? 900 : 720});
+      // Hold the welcome pose so a successful click cannot be due to the animation ending.
+      await page.reload();
+      for (const file of ['i18n.js','i18n-catalog.js','i18n-runtime.js','companion.js','brand.js']) {
+        await page.addScriptTag({path:path.join(root,file)});
+      }
+      await page.addScriptTag({content:hidePreloaderSource});
+      await page.waitForFunction(split=>{
+        const left=parseFloat(document.getElementById('app-preloader').style.getPropertyValue('--startup-reading-left'));
+        return split ? left>0 : left===0;
+      },split);
+      await page.evaluate(()=>{
+        const button=document.createElement('button');
+        button.className='email-item';
+        button.textContent='Open message';
+        window.openCount=0;
+        button.addEventListener('click',()=>window.openCount++);
+        document.getElementById('email-list').replaceChildren(button);
+        document.getElementById('app-preloader').dataset.introUntil=String(performance.now()+5000);
+        hideAppPreloader();
+      });
+      await page.waitForFunction(()=>document.querySelector('#app-preloader.workspace-ready') &&
+        Number(getComputedStyle(document.querySelector('.layout')).opacity)>.9);
+      assert.equal(await preloader.getAttribute('data-handoff'),split?'welcome':'running',
+        'Dock immediately when the list has no separate reading pane for the greeting');
+      assert.equal(await preloader.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+      await page.locator('#email-list .email-item').click({timeout:1200});
+      assert.equal(await page.evaluate(()=>window.openCount),1,'the very first click must activate the message once');
+      assert.equal(await preloader.count(),0,'opening the message releases the reader immediately');
     }
-    await page.addScriptTag({content:hidePreloaderSource});
-    await page.waitForFunction(()=>parseFloat(document.getElementById('app-preloader').style.getPropertyValue('--startup-reading-left'))>0);
-    await page.evaluate(()=>{
-      const button=document.createElement('button');
-      button.className='email-item';
-      button.textContent='Open message';
-      window.openCount=0;
-      button.addEventListener('click',()=>window.openCount++);
-      document.getElementById('email-list').replaceChildren(button);
-      document.getElementById('app-preloader').dataset.introUntil=String(performance.now()+5000);
-      hideAppPreloader();
-    });
-    await page.waitForFunction(()=>document.querySelector('#app-preloader.workspace-ready') &&
-      Number(getComputedStyle(document.querySelector('.layout')).opacity)>.9);
-    assert.equal(await preloader.getAttribute('data-handoff'),'welcome');
-    assert.equal(await preloader.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
-    await page.locator('#email-list .email-item').click({timeout:1200});
-    assert.equal(await page.evaluate(()=>window.openCount),1,'the very first click must activate the message once');
-    assert.equal(await preloader.count(),0,'opening the message releases the reader immediately');
+    await page.setViewportSize({width:1440,height:900});
 
     await page.reload();
     for (const file of ['i18n.js','i18n-catalog.js','i18n-runtime.js']) await page.addScriptTag({path:path.join(root,file)});

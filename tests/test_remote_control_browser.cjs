@@ -49,8 +49,21 @@ const {chromium} = require('playwright');
    await page.locator('#weixin-ai-enabled').check();
    await page.locator('#weixin-login').click();
    await page.locator('#weixin-qr-panel').waitFor({state:'visible'});
+   // Hiding the desktop shell may leave document.hidden false. Defer the
+   // status heartbeat but keep an already-requested QR exchange alive.
+   const beforeHide=reads;
+   await page.evaluate(()=>{
+    mailaiEnergy.nativeVisibility(1,false);
+    mailaiEnergy.reschedule('remote-control',100);
+   });
    await page.locator('#weixin-qr-panel').waitFor({state:'hidden'});
    assert.equal(polls,1);
+   assert.equal(reads,beforeHide,'Connection status waits for the foreground');
+   await Promise.all([
+    page.waitForResponse(r=>r.url().endsWith('/api/system/remote-control/weixin') && r.request().method()==='GET'),
+    page.evaluate(()=>{mailaiEnergy.nativeVisibility(2,true);mailaiEnergy.resume();}),
+   ]);
+   assert.equal(reads,beforeHide+1,'Restoring the window catches up exactly once');
    assert.equal(await page.locator('#weixin-ai-enabled').isChecked(),true,'QR must retain AI choice');
    assert.equal(await page.locator('#weixin-account-options input').first().isChecked(),true,'QR confirmation must preserve chosen accounts');
    const privacy=page.locator('.remote-wechat-note');

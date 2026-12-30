@@ -3,6 +3,8 @@
   const form = document.getElementById('contact-form');
   const fields = form.querySelector('.contact-editor-fields');
   const list = document.querySelector('.contact-center-card');
+  const center = document.getElementById('contact-center');
+  const contacts = document.getElementById('contact-center-list');
   const body = document.createElement('div');
   body.className = 'contact-edit-body';
   fields.before(body);
@@ -97,7 +99,102 @@
     register(key, trigger, details.lastElementChild, () => trigger.querySelector('span').textContent, details);
   }
 
+  // Swap only the edited row. Neither account data nor picker recipients
+  // should see a draft, and cancelling must restore the original focus target.
+  let draft = null;
+  function pauseList() {
+    for (const node of [...list.children, ...contacts.children]) {
+      if (node === contacts || node.inert) continue;
+      node.inert = true;
+      node.dataset.contactPaused = '';
+    }
+  }
+  function resumeList() {
+    list.querySelectorAll('[data-contact-paused]').forEach(node => {
+      node.inert = false;
+      delete node.dataset.contactPaused;
+    });
+  }
+
+  // Directory import and role presets can also be launched outside the
+  // address book. Only dock a tool when the standalone book owns the action.
+  function showTool(dialog, opener) {
+    if (!center.matches('.attachment-center:not(.hidden)')) {
+      dialog.showModal();
+      return;
+    }
+    const previous = opener || document.activeElement;
+    center.dataset.contactTool = dialog.id;
+    pauseList();
+    center.append(dialog);
+    // Native close events are queued until a later frame. Restore the
+    // directory and its focus as soon as the dialog loses its open attribute.
+    const watch = new MutationObserver(() => {
+      if (dialog.open) return;
+      watch.disconnect();
+      document.body.append(dialog);
+      if (center.dataset.contactTool !== dialog.id) return;
+      delete center.dataset.contactTool;
+      resumeList();
+      if (previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
+    });
+    dialog.show();
+    watch.observe(dialog, {attributes:true, attributeFilter:['open']});
+  }
+
+  function dismissTool() {
+    const dialog = center.querySelector(':scope > dialog[open]');
+    if (!dialog) return false;
+    if (dialog.dispatchEvent(new Event('cancel', {cancelable:true}))) dialog.close();
+    return true;
+  }
+  center.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented && dismissTool()) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+  function updatePreview() {
+    if (!draft) return;
+    const {row, item} = draft;
+    const value = id => document.getElementById(id).value.trim();
+    const role = value('contact-persona-role');
+    const favorite = document.getElementById('contact-favorite').checked;
+    const contact = {
+      name:value('contact-name'), email:value('contact-email'), company:value('contact-company'),
+      profile:{department:value('directory-department')},
+      tags:[...rows.filter(tag => tag.checked), ...imported],
+      persona:role ? {role_key:role, role_source:'explicit'} :
+        (item?.persona?.role_source === 'inferred' ? item.persona : null)
+    };
+    if (!contact.name && !contact.email) contact.name = mailaiText('新建联系人');
+    row.innerHTML = contactSummaryHTML(contact) +
+      `<div class="contact-frequency"><b>${item?.correspondence_count ?? item?.count ?? 0}</b><small>${mailaiT('contact.exchanges') || '往来次数'}</small></div>
+       <span class="contact-star${favorite ? ' active' : ''}">${desktopIcon('star')}</span>`;
+    const label = document.createElement('span');
+    label.className = 'contact-draft-label';
+    label.textContent = mailaiText('未保存');
+    row.querySelector('.contact-center-main').append(label);
+  }
+  function mountDraft() {
+    if (!draft) return;
+    const {item, row} = draft;
+    const original = item ? [...contacts.children].find(node => node.dataset.contactEmail === item.email)
+      : contacts.querySelector('.contact-empty');
+    draft.original = original;
+    if (original) original.replaceWith(row);
+    else contacts.prepend(row);
+    pauseList();
+    updatePreview();
+    row.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+  form.addEventListener('input', event => {
+    if (['contact-name','contact-email','contact-company','contact-favorite',
+         'contact-persona-role','directory-department'].includes(event.target.id)) updatePreview();
+  });
+
   function syncTags() {
+    updatePreview();
     const selected = rows.filter(row => row.checked);
     const chips = [...selected, ...imported].map(tag =>
       `<em title="${esc(tag.source === 'directory' ? mailaiText('导入标签') : mailaiText('个人标签'))}">${esc(tag.name)}</em>`);
@@ -172,14 +269,27 @@
 
   window.mailaiContactEditor = {
     collapse,
+    showTool, dismissTool,
+    listRendered() {
+      if (center.hasAttribute('data-contact-tool')) pauseList();
+      else mountDraft();
+    },
     reset() {
       collapse(false);
+      if (draft) {
+        const {original, row, top} = draft;
+        draft = null;
+        if (original) row.replaceWith(original);
+        else row.remove();
+        resumeList();
+        contacts.scrollTop = top;
+      }
       list.inert = false;
       rows = []; renames = []; imported = [];
       editing = null;
     },
     begin(item) {
-      list.inert = true;
+      list.inert = center.classList.contains('compose-contacts');
       fields.scrollTop = 0;
       fields.querySelector('.persona-editor-details').open = false;
       const original = item?.tags || [];
@@ -190,6 +300,13 @@
       search.value = '';
       editName(null);
       syncTags();
+      if (!list.inert) {
+        const row = document.createElement('article');
+        row.className = 'contact-center-item';
+        row.dataset.contactDraft = '';
+        draft = {item, row, top:contacts.scrollTop};
+        mountDraft();
+      }
     },
     changes() {
       const changes = {rename:renames, create:[], add:[], remove:[]};

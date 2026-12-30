@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import update_mirror as mirror, update_resume as resume, update_trust as trust, update_transport as transport
 from app import release_update as updater
-from scripts import sync_atomgit_release as syncer
+from scripts import create_release_manifest as creator, sync_atomgit_release as syncer
 
 DATA = b'one complete official package for resume testing'
 SHA = hashlib.sha256(DATA).hexdigest()
@@ -44,6 +44,80 @@ class Response(io.BytesIO):
 
 
 class MirrorTest(unittest.TestCase):
+    def test_last_appimage_release_remains_bound_to_its_historical_tag(self):
+        tag = 'v2026.12.44'
+        names = mirror.release_assets(tag)
+        self.assertEqual(names['linux-x64'], 'MailAI-Linux-x64.AppImage')
+        manifest = {'version': tag[1:], 'release_url': f'{mirror.GITHUB_RELEASES}/tag/{tag}',
+                    'assets': {device: dict(url=f'{mirror.GITHUB_RELEASES}/download/{tag}/{name}',
+                                            sha256=SHA, size=len(DATA)) for device, name in names.items()}}
+        envelope = signed(manifest)
+        with tempfile.TemporaryDirectory() as folder, patch.object(trust, 'PUBLIC_KEY', PUBLIC), \
+                patch.object(mirror, 'read_json', return_value=envelope):
+            root = Path(folder)
+            for name in names.values():
+                (root / name).write_bytes(DATA)
+            (root / 'latest.json').write_text(json.dumps(manifest))
+            (root / 'latest.signed.json').write_text(json.dumps(envelope))
+            with patch.object(syncer, 'api', return_value={'tag_name': tag}), \
+                    patch.object(syncer, 'upload_verified_attachment') as upload, patch.object(syncer, 'publish_channel'):
+                syncer.sync(tag, root, 'fixture', 'notes')
+                upload.assert_any_call(tag, root / names['linux-x64'], 'fixture')
+            asset = mirror.discover()['assets']['linux-x64']
+            self.assertTrue(mirror.valid_mirror(asset['mirror_url'], asset['url']))
+            self.assertFalse(mirror.valid_mirror(asset['mirror_url'].replace(tag, 'v2026.12.45'),
+                                                 asset['url'].replace(tag, 'v2026.12.45')))
+
+    def test_signed_windows_and_mac_release_round_trip(self):
+        tag = 'v2026.12.45'
+        names = {**mirror.INSTALLERS, mirror.MAC_APP_DEVICE: mirror.MAC_APP_NAME}
+        private = base64.b64encode(KEY.private_bytes_raw()).decode()
+        with tempfile.TemporaryDirectory() as folder, patch.object(trust, 'PUBLIC_KEY', PUBLIC), \
+                patch.dict(os.environ, {'UPDATE_SIGNING_KEY': private}):
+            root = Path(folder) / 'assets'
+            root.mkdir()
+            for name in names.values():
+                (root / name).write_bytes(name.encode())
+            notes = root.parent / 'notes.md'
+            args = ['create_release_manifest.py', '--version', tag, '--repository', 'langjiahui/MailAI',
+                    '--assets', str(root), '--output', str(root / 'latest.json'), '--docs', str(root.parent),
+                    '--notes', 'Desktop test', '--notes-output', str(notes)]
+            with patch.object(sys, 'argv', args), patch.object(sys, 'path', sys.path.copy()):
+                creator.main()
+            self.assertNotIn('Linux', notes.read_text(encoding='utf-8'))
+            envelope = json.loads((root / 'latest.signed.json').read_text(encoding='utf-8'))
+            self.assertEqual(set(trust.verify(envelope)['assets']), set(names))
+            with patch.object(syncer, 'api', return_value={'tag_name': tag}), \
+                    patch.object(syncer, 'upload_verified_attachment') as upload, \
+                    patch.object(syncer, 'publish_channel') as channel:
+                syncer.sync(tag, root, 'fixture', 'notes')
+                self.assertCountEqual([call.args[1] for call in upload.call_args_list], root.iterdir())
+                channel.assert_called_once_with(root / 'latest.signed.json', 'fixture')
+            with patch.object(mirror, 'read_json', return_value=envelope), \
+                    patch.object(updater, 'current_version', return_value='2026.12.44'):
+                discovered = mirror.discover()
+                for platform, name in mirror.INSTALLERS.items():
+                    state = updater.evaluate_manifest(discovered, device=platform)
+                    self.assertTrue(state['available'])
+                    self.assertEqual(state['asset']['mirror_url'], mirror.attachment(tag, name))
+                self.assertFalse(updater.evaluate_manifest(discovered, device='linux-x64')['supported'])
+
+            with patch.object(syncer, 'api', side_effect=AssertionError('Must reject before connecting')), \
+                    patch.object(sys, 'argv', args), patch.object(sys, 'path', sys.path.copy()):
+                stale = root / 'MailAI-Linux-x64.AppImage'
+                stale.write_bytes(DATA)
+                with self.assertRaisesRegex(SystemExit, 'AppImage'):
+                    creator.main()
+                with self.assertRaises(ValueError):
+                    syncer.sync(tag, root, 'fixture', 'notes')
+                stale.unlink()
+                for name in names.values():
+                    path = root / name
+                    path.unlink()
+                    with self.subTest(missing=name), self.assertRaisesRegex(SystemExit, 'Missing release asset'):
+                        creator.main()
+                    path.write_bytes(name.encode())
+
     def test_intel_manifest_requires_and_validates_the_exact_pkg(self):
         manifest = copy.deepcopy(MANIFEST)
         self.assertNotIn(mirror.INTEL_DEVICE, manifest['assets'])

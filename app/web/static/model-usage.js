@@ -11,14 +11,13 @@
     <div class="usage-filters"><label><span data-i18n="ui.8b6ff498515b">时间</span> <select id="usage-period"><option value="all" data-i18n="ui.5c55a67935af">全部</option><option value="today" data-i18n="ui.5c9cf5e0dd47">今日</option><option value="month" data-i18n="ui.0eeecd26f2ba">本月</option></select></label><label><span data-i18n="ui.73075237fd0f">邮箱</span> <select id="usage-account"><option value="" data-i18n="ui.9179a1b086c0">全部邮箱</option></select></label></div>
     <div id="usage-body" aria-live="polite"></div><footer><span data-i18n="ui.9a6703ae6ba8">调用结束后更新 · 仅保存用量元数据，不保存正文或密钥 · 启用前的历史用量无法补算</span></footer></div>`;
   document.body.append(dialog);
-  let busy = false, generation = 0, lastMarkup = '';
+  const energy = window.mailaiEnergy;
+  const visible = () => dialog.open || !trigger.closest('#system-view.hidden, .system-panel.hidden');
+  let generation = 0, lastMarkup = '';
   const format = value => Number(value || 0).toLocaleString(currentI18nLanguage());
   const compact = value => Intl.NumberFormat('en', {notation:'compact',maximumFractionDigits:1}).format(value || 0);
   async function refresh() {
-    if (busy || document.hidden || (!dialog.open && trigger.closest('#system-view.hidden, .system-panel.hidden'))) return;
-    const visible = dialog.open || trigger.getClientRects().length;
-    if (!visible) return;
-    busy = true;
+    if (!dialog.open && !trigger.getClientRects().length) return;
     const gen = generation;
     const period = dialog.querySelector('#usage-period').value;
     const account = dialog.querySelector('#usage-account').value;
@@ -26,9 +25,13 @@
       const total = await api('/api/system/model-usage');
       document.getElementById('model-usage-total').textContent = compact(total.total);
       mailaiBindUI(trigger, "title", () => (mailaiTemplate`已记录 ${format(total.total)} Tokens；${format(total.unreported)} 次调用未报告用量`));
-      if (!dialog.open) return;
+      if (!dialog.open || gen !== generation) return;
+      if (!energy.active()) {
+        energy.run('model-usage', true);
+        return;
+      }
       const data = period === 'all' && !account ? total : await api(`/api/system/model-usage?period=${period}&account=${encodeURIComponent(account)}`);
-      if (gen !== generation) return;
+      if (!dialog.open || gen !== generation) return;
       const picker = dialog.querySelector('#usage-account');
       picker.innerHTML = "<option value=\"\" data-i18n=\"ui.9179a1b086c0\">全部邮箱</option>" + total.accounts.filter(Boolean).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
       picker.value = account;
@@ -51,21 +54,28 @@
         lastMarkup = '';
         mailaiBindUI(dialog.querySelector('#usage-body'), "textContent", () => (mailaiText('用量暂时无法读取，稍后会自动重试；不影响邮件使用。')));
       }
-    } finally {
-      busy = false;
-      if (gen !== generation) refresh();
     }
   }
-  trigger.onclick = event => { event.preventDefault(); event.stopPropagation(); dialog.showModal(); generation++; refresh(); };
+  energy.register('model-usage', refresh, 3000, visible);
+  function requestUsage() {
+    generation++;
+    energy.run('model-usage', true);
+  }
+  trigger.onclick = event => { event.preventDefault(); event.stopPropagation(); dialog.showModal(); requestUsage(); };
   dialog.querySelector('[data-close-model-usage]').onclick = () => mailaiDismissDialog(dialog);
   dialog.addEventListener('close', () => trigger.focus());
-  dialog.querySelectorAll('select').forEach(select => select.onchange = () => { generation++; refresh(); });
-  document.addEventListener('visibilitychange', refresh);
-  document.addEventListener('mailai:language-changed', () => { generation++; refresh(); });
-  document.getElementById('btn-preferences')?.addEventListener('click', () => setTimeout(refresh, 0));
-  document.getElementById('system-tabs')?.addEventListener('click', event => {
-    if (event.target.closest('[data-system-tab="ai"]')) setTimeout(refresh, 0);
+  dialog.querySelectorAll('select').forEach(select => select.onchange = requestUsage);
+  document.addEventListener('mailai:language-changed', requestUsage);
+  // Direct navigation can also open AI settings. Ignore scrollbar class changes.
+  let shown = visible();
+  const watch = new MutationObserver(() => {
+    if (shown === visible()) return;
+    shown = visible();
+    if (shown) requestUsage();
+    else energy.refresh();
   });
-  setInterval(refresh, 3000);
-  refresh();
+  for (const node of [trigger.closest('.system-panel'), trigger.closest('#system-view'), dialog]) {
+    if (node) watch.observe(node, {attributes:true, attributeFilter:['class','open']});
+  }
+  if (shown) requestUsage();
 })();

@@ -22723,6 +22723,15 @@ document.addEventListener('submit', event => {
 /* One foreground heartbeat for optional UI work. Sending and reminder delivery
  * stay in the backend and do not depend on the window being visible. */
 (() => {
+  // Only switch off expensive effects on constrained desktop shells. WebKit
+  // commonly omits deviceMemory, so an unknown value is not a low-memory hint.
+  const root = document.documentElement;
+  if (root.classList?.contains('desktop-native-window') && !root.dataset.perfTier) {
+    const {hardwareConcurrency: threads, deviceMemory: memory} = navigator;
+    if ((memory > 0 && memory <= 2) || (threads > 0 && threads <= 2 && !(memory > 4))) {
+      root.dataset.perfTier = 'low';
+    }
+  }
   const jobs = new Map();
   let timer = 0, paused = false, nativeHidden = false, nativeRevision = -1;
   const active = () => !paused && !nativeHidden && !document.hidden && (!document.hasFocus || document.hasFocus());
@@ -23210,6 +23219,8 @@ let mailboxRevisionToken = null;
 let mailboxRefreshTimer = null;
 let mailboxRefreshInFlight = false;
 let mailboxConfigCheckedAt = 0;
+let sidebarRequest = 0;
+const sidebarApplied = new Map();
 let emailListRenderSignature = '';
 let readingLoadRevision = 0;
 let readingLoadController = null;
@@ -23417,6 +23428,11 @@ function contactInitial(item) {
   return (item.name || item.email || '?').trim().charAt(0).toUpperCase();
 }
 
+function contactSummaryHTML(item) {
+  return `<span class="contact-center-avatar">${esc(contactInitial(item))}</span>
+        <div class="contact-center-main"><b>${esc(item.name || item.email)}</b><small>${item.name ? `${esc(item.email)}${item.company ? ` · ${esc(item.company)}` : ''}` : (item.company ? esc(item.company) : mailaiText('从邮件往来自动识别'))}</small>${window.mailaiDirectoryContactLabel?.(item) || ''}</div>`;
+}
+
 function renderContactCenter() {
   const list = document.getElementById('contact-center-list');
   const picker = Boolean(contactPickerTarget);
@@ -23430,8 +23446,7 @@ function renderContactCenter() {
     list.innerHTML = visibleContacts.map(item => {
       return `<article class="contact-center-item" data-contact-email="${esc(item.email)}">
         ${picker ? `<button type="button" class="contact-pick-check" data-contact-pick="${esc(item.email)}" aria-label="${esc(contactRecipientValue(item))}"><span>${desktopIcon('check')}</span></button>` : ''}
-        <span class="contact-center-avatar">${esc(contactInitial(item))}</span>
-        <div class="contact-center-main"><b>${esc(item.name || item.email)}</b><small>${item.name ? `${esc(item.email)}${item.company ? ` · ${esc(item.company)}` : ''}` : (item.company ? esc(item.company) : mailaiText('从邮件往来自动识别'))}</small>${window.mailaiDirectoryContactLabel?.(item) || ''}</div>
+        ${contactSummaryHTML(item)}
         ${picker ? `<div class="contact-frequency"><b>${item.correspondence_count ?? item.count ?? 0}</b><small>${mailaiT('contact.exchanges') || '往来次数'}</small></div>` : `<button type="button" class="contact-frequency contact-correspondence-trigger" data-contact-correspondence="${esc(item.email)}" aria-label="查看与${esc(item.name || item.email)}的往来邮件" data-i18n-aria="ui.005faf59bfff"><b>${item.correspondence_count ?? item.count ?? 0}</b><small>${mailaiT('contact.exchanges') || '往来次数'}</small></button>`}
         <button type="button" class="contact-star ${item.favorite ? 'active' : ''}" data-contact-favorite="${esc(item.email)}" data-favorite="${item.favorite ? '1' : '0'}" aria-pressed="${Boolean(item.favorite)}" aria-label="${item.favorite ? mailaiText('取消常用') : mailaiText('设为常用')}">${desktopIcon('star')}</button>
         <div class="contact-row-actions">${picker ? '' : `<button type="button" data-contact-compose="${esc(item.email)}">${mailaiT('contact.compose') || '写邮件'}</button><button type="button" data-contact-edit="${esc(item.email)}">${mailaiT('contact.edit') || '编辑'}</button>${selectedGroup && selectedGroup !== '__ungrouped__' ? `<button type="button" data-group-remove-member="${esc(item.email)}">${mailaiT('contact.removeFromGroup') || '移出分组'}</button>` : ''}<button type="button" class="danger" data-contact-delete="${esc(item.email)}">${mailaiT('contact.remove') || '移除'}</button>`}</div>
@@ -23441,6 +23456,7 @@ function renderContactCenter() {
   if (contactCenterHasMore) list.insertAdjacentHTML('beforeend',"<button type=\"button\" class=\"directory-load-more\" data-directory-more><span data-i18n=\"ui.a686781a05b6\">加载更多联系人</span></button>");
   if (picker) syncContactPicker();
   window.mailaiContactFiltersRendered?.();
+  window.mailaiContactEditor?.listRendered();
 }
 
 function contactAccountId() { return contactCenterAccountId || activeMailAccount()?.id || ''; }
@@ -23572,6 +23588,7 @@ async function openContactCenter(target = '') {
 }
 
 function closeContactCenter() {
+  document.querySelector('#contact-center > dialog[open]')?.close();
   ++contactLoadRevision;
   finishContactFilterTransition(false);
   clearTimeout(contactSearchTimer);
@@ -23602,8 +23619,8 @@ function openContactEditor(item = null, opener = document.activeElement) {
   document.getElementById('contact-note').value = item?.note || '';
   document.getElementById('contact-favorite').checked = Boolean(item?.favorite);
   window.mailaiDirectoryEdit?.(item);
-  window.mailaiContactEditor?.begin(item);
   document.getElementById('contact-editor').classList.remove('hidden');
+  window.mailaiContactEditor?.begin(item);
   window.mailaiMotion?.change(document.getElementById('contact-editor'), 'contact');
   (item ? document.getElementById('contact-name') : document.getElementById('contact-email')).focus();
 }
@@ -23847,7 +23864,6 @@ let assistantCloseResult = null;
 let assistantOpener = null;
 let assistantOpenTimer = null;
 let assistantOpenFrame = 0;
-let assistantPollTimer = null;
 const ASSISTANT_LAYOUT_KEY = 'mailai-assistant-layout-v1';
 const ASSISTANT_BREAKPOINT = 760;
 
@@ -27576,24 +27592,26 @@ function setLocalEmailReadState(id, accountId, isRead) {
   const detail = Number(selectedEmailId) === Number(id) && selectedMatchesAccount ? selectedEmailDetail : null;
   // A notification or source link can open a detail that isn't in the loaded list window.
   const previous = local || searchRows[0] || detail;
-  const inboxChanged = previous?.status === 'inbox' && !previous.remote_missing && Boolean(previous.is_read) !== isRead;
+  const inboxChanged = previous?.status === 'inbox' && !previous.remote_missing &&
+    previous.direction !== 'outgoing' && Boolean(previous.is_read) !== isRead;
   const value = isRead ? 1 : 0;
   for (const row of [local, detail, ...searchRows]) {
     if (row) row.is_read = value;
   }
   globalThis.mailaiDetailCache?.patch(id, accountId, {is_read: value});
   updateUnreadReadingState(id, accountId, isRead);
-  if (!unifiedMailbox && !stillInAccount) return;
-  paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead, true);
   if (inboxChanged && _systemConfig?.accounts) {
     const account = _systemConfig.accounts.find(item => item.id === accountId) ||
       (stillInAccount ? _systemConfig.accounts.find(item => item.active) : null);
-    if (account) {
-      const delta = isRead ? -1 : 1;
-      account.unread = Math.max(0, Number(account.unread || 0) + delta);
+    // Some details opened from notifications lack the list's direction field.
+    const sender = !previous.direction && previous.from_addr?.trim().toLowerCase();
+    if (account && !(sender && sender === account.user?.trim().toLowerCase())) {
+      account.unread = Math.max(0, Number(account.unread || 0) + (isRead ? -1 : 1));
       renderSidebarAccounts();
     }
   }
+  if (!unifiedMailbox && !stillInAccount) return;
+  paintEmailReadState(mailListItem(id, unifiedMailbox ? accountId : ''), isRead, true);
   if (currentFilter.unread) applyFilters({silent:true});
 }
 
@@ -28045,8 +28063,10 @@ function startMailboxAutoRefresh() {
     mailboxRefreshTimer = 1;
     window.mailaiEnergy.register('mailbox', refreshMailboxIfChanged, revisionInterval,
       () => !document.body.classList.contains('compose-open') && !document.querySelector('.layout')?.classList.contains('hidden'));
+    window.mailaiEnergy.register('assistant-alerts', loadAssistantAlerts, 60000, () => !!activeMailAccount()?.id);
   } else {
     mailboxRefreshTimer = setInterval(() => { if (!document.hidden) refreshMailboxIfChanged(); }, revisionInterval);
+    setInterval(() => { if (!document.hidden && activeMailAccount()?.id) loadAssistantAlerts(); }, 60000);
   }
 }
 
@@ -31696,7 +31716,10 @@ document.getElementById('attachment-type-filters').addEventListener('click', eve
 document.getElementById('btn-todos').addEventListener('click', () => openTodoCenter());
 document.getElementById('btn-contacts').addEventListener('click', () => openContactCenter());
 document.getElementById('btn-close-contacts').addEventListener('click', closeContactCenter);
-document.querySelector('#contact-center > .attachment-center-backdrop').addEventListener('click', closeContactCenter);
+document.querySelector('#contact-center > .attachment-center-backdrop').addEventListener('click', () => {
+  if (contactEditorSession) closeContactEditor();
+  else if (!window.mailaiContactEditor?.dismissTool()) closeContactCenter();
+});
 document.getElementById('btn-new-contact').addEventListener('click', event => openContactEditor(null, event.currentTarget));
 document.querySelectorAll('[data-close-contact-editor]').forEach(button => button.addEventListener('click', closeContactEditor));
 let contactSearchTimer = null;
@@ -33231,7 +33254,6 @@ const initialLoad = loadSystemConfig().then(async cfg => {
   startMailboxAutoRefresh();
   window.mailOnboarding?.connected(false);
   api('/api/mail/send-capability').then(cap => { sendCapability = cap; }).catch(() => {});
-  if (!assistantPollTimer) assistantPollTimer = setInterval(loadAssistantAlerts, 60000);
 }).catch(() => {});
 
 document.getElementById('onboarding-manage-accounts')?.addEventListener('click', () => {
@@ -33270,7 +33292,6 @@ document.getElementById('onboarding-form').addEventListener('submit', async e =>
     void Promise.allSettled([loadMailboxFolders(), loadActionPolicy(), loadAssistantAlerts()]);
     await loadData();
     startMailboxAutoRefresh();
-    if (!assistantPollTimer) assistantPollTimer = setInterval(loadAssistantAlerts, 60000);
     monitorMailboxLogin(connectionResult);
     document.getElementById('onboarding-password').value = '';
     window.mailOnboarding?.connected(true);
@@ -33413,10 +33434,11 @@ function hideAppPreloader() {
     return;
   }
   preloader.dataset.handoff = 'welcome';
-  // On split layouts the greeting has its own space in the empty reader.
-  // Release the mailbox as soon as its first result is mounted.
+  // Only split layouts have room for the greeting next to a usable list.
+  // In a single pane start docking as soon as the first message is mounted.
   const split = parseFloat(preloader.style.getPropertyValue('--startup-reading-left')) > 0;
-  const ready = split && document.querySelector('#email-list .email-item, #email-list .email-empty');
+  const ready = document.querySelector('#email-list .email-item') ||
+    (split && document.querySelector('#email-list .email-empty'));
   if (ready) preloader.classList.add('workspace-ready');
   const readyLabel = preloader.querySelector('.preloader-status span');
   const readyHint = preloader.querySelector('.preloader-status small');
@@ -33469,7 +33491,7 @@ function hideAppPreloader() {
     leaveFrame = requestAnimationFrame(() => preloader.classList.add('leaving'));
   };
   const remaining = Number(preloader.dataset.introUntil || 0) - performance.now();
-  if (remaining > 0) timer = setTimeout(start,remaining + 16);
+  if (remaining > 0 && (split || !ready)) timer = setTimeout(start,remaining + 16);
   else start();
 }
 
@@ -36758,10 +36780,11 @@ function saveContactExport(accountId,kind,active,notify) {
     } finally {painting=false;}
   }
   async function fetchPage(entry,index,cursor,nav){
-    const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
+    const snapshot=beginSidebarSnapshot(),readSeq=snapshot.readSeq,account=requestAccount(entry);
     const result=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&cursor='+encodeURIComponent(cursor || '')+'&window_pages=1',
       {accountId:account});
     if(!live(entry.key,nav))return;
+    applyInboxCounts(result,entry,snapshot);
     rememberPage(result,result.snapshots?.[0]);
     window.mailaiPreserveLocalReadState?.(result.items,account,readSeq);
     // Reuse unchanged objects so local read/star state and selection stay stable.
@@ -36813,9 +36836,10 @@ function saveContactExport(accountId,kind,active,notify) {
         const controller=new AbortController();
         entry.controller=controller;activeRequest=entry;
         entry.pending=(async()=>{
-          const readSeq=window.mailaiReadMutationSeq?.() || 0,account=requestAccount(entry);
+          const snapshot=beginSidebarSnapshot(),readSeq=snapshot.readSeq,account=requestAccount(entry);
           const response=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(q))+'&window_pages=1',{accountId:account,signal:controller.signal});
           if(controller.signal.aborted)throw new DOMException('Aborted','AbortError');
+          if(live(key,nav))applyInboxCounts(response,entry,snapshot);
           rememberPage(response,response.snapshots?.[0]);
           window.mailaiPreserveLocalReadState?.(response.items,account,readSeq);
           entry.anchor=0;
@@ -36895,7 +36919,7 @@ function saveContactExport(accountId,kind,active,notify) {
       const indices=[...entry.pages.keys()].sort((a,b)=>a-b);
       const first=indices[0];
       const pages=new Map(),cursors=new Map(entry.cursors);
-      const cursor=entry.cursors.get(first) || '',readSeq=window.mailaiReadMutationSeq?.() || 0;
+      const cursor=entry.cursors.get(first) || '',snapshot=beginSidebarSnapshot(),readSeq=snapshot.readSeq;
       const account=requestAccount(entry),priorPages=entry.pages,base=indices.map(i=>snapshots.get(priorPages.get(i)));
       const url='/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+
         '&cursor='+encodeURIComponent(cursor)+'&refresh=true&window_pages='+indices.length+
@@ -36921,6 +36945,7 @@ function saveContactExport(accountId,kind,active,notify) {
       }
       if(pages.size>1 && !document.hidden && typeof requestAnimationFrame==='function')await nextListFrame();
       if(!live(key,nav) || current!==entry || entry.pages!==priorPages)return;
+      applyInboxCounts(response,entry,snapshot);
       for(const page of pages.values())window.mailaiPreserveLocalReadState?.(page.items,account,readSeq);
       const list=document.getElementById('email-list');
       const anchor=list.scrollTop>0 || first>0 || entry.anchor ? captureListAnchor(list) : null;
@@ -36999,8 +37024,11 @@ function saveContactExport(accountId,kind,active,notify) {
       if(!supports() || !current || current.query.unified || current.query.special)return;
       if(rowsOf(current).some(row=>row.id===id))return;
       const entry=current,key=entry.key,nav=mailboxNavigationRevision;
+      const snapshot=beginSidebarSnapshot();
       const data=await api('/api/mailbox/list?filters='+encodeURIComponent(JSON.stringify(entry.query))+'&around_id='+id,{accountId:entry.owner});
       if(!live(key,nav))return;
+      applyInboxCounts(data,entry,snapshot);
+      window.mailaiPreserveLocalReadState?.(data.items,entry.owner,snapshot.readSeq);
       entry.anchor=id;entry.pages=new Map([[0,data]]);entry.cursors=new Map([[0,''],[1,data.next]]);entry.data=data;entry.invalid=false;
       paint(entry,{silent:false});trim(entry);
     },
@@ -37043,15 +37071,51 @@ function preserveSidebarUnreadCounts(data, accountIds = null) {
   }
 }
 
-async function fetchSystemConfig() {
-  const readSeq = mailReadMutationSeq;
-  // A snapshot taken before a local read write settles can contain the old unread count.
-  const touchedAccounts = new Set([...readSyncJobs.values()].map(job => job.accountId));
-  const data = await api('/api/system/config');
-  for (const mutation of localReadMutations.values()) {
-    if (mutation.seq > readSeq) touchedAccounts.add(mutation.accountId);
+// List and config requests can finish out of order. Track accepted snapshots
+// per account, since a unified refresh can overlap a single-mailbox request.
+function beginSidebarSnapshot() {
+  const request = ++sidebarRequest, readSeq = mailReadMutationSeq;
+  const pending = new Set([...readSyncJobs.values()].map(job => job.accountId));
+  return {
+    readSeq,
+    accept(account, counts) {
+      if (request < (sidebarApplied.get(account.id) || 0)) return false;
+      sidebarApplied.set(account.id, request);
+      if (pending.has(account.id) || (readSeq !== mailReadMutationSeq &&
+          [...localReadMutations.values()].some(m => m.seq > readSeq && m.accountId === account.id))) {
+        counts.unread = account.unread;
+      }
+      return true;
+    }
+  };
+}
+
+function applyInboxCounts(data, entry, snapshot) {
+  if (!data.inbox_by_account) return;
+  // Older single-account contexts can use the database revision key instead of the registry ID.
+  const counts = entry.query.unified ? data.inbox_by_account : {[entry.owner]:Object.values(data.inbox_by_account)[0]};
+  let changed = false;
+  for (const account of _systemConfig?.accounts || []) {
+    const value = counts[account.id];
+    if (!value || !snapshot.accept(account, value)) continue;
+    if (account.inbox === value.inbox && account.unread === value.unread) continue;
+    account.inbox = value.inbox;
+    account.unread = value.unread;
+    changed = true;
   }
-  preserveSidebarUnreadCounts(data, touchedAccounts);
+  if (changed) renderSidebarAccounts();
+}
+
+async function fetchSystemConfig() {
+  const snapshot = beginSidebarSnapshot();
+  const data = await api('/api/system/config');
+  for (const account of data.accounts || []) {
+    const current = _systemConfig?.accounts?.find(item => item.id === account.id);
+    if (current && !snapshot.accept(current, account)) {
+      account.inbox = current.inbox;
+      account.unread = current.unread;
+    }
+  }
   return data;
 }
 
@@ -58860,14 +58924,13 @@ window.mailaiDrafts=(()=>{
     <div class="usage-filters"><label><span data-i18n="ui.8b6ff498515b">时间</span> <select id="usage-period"><option value="all" data-i18n="ui.5c55a67935af">全部</option><option value="today" data-i18n="ui.5c9cf5e0dd47">今日</option><option value="month" data-i18n="ui.0eeecd26f2ba">本月</option></select></label><label><span data-i18n="ui.73075237fd0f">邮箱</span> <select id="usage-account"><option value="" data-i18n="ui.9179a1b086c0">全部邮箱</option></select></label></div>
     <div id="usage-body" aria-live="polite"></div><footer><span data-i18n="ui.9a6703ae6ba8">调用结束后更新 · 仅保存用量元数据，不保存正文或密钥 · 启用前的历史用量无法补算</span></footer></div>`;
   document.body.append(dialog);
-  let busy = false, generation = 0, lastMarkup = '';
+  const energy = window.mailaiEnergy;
+  const visible = () => dialog.open || !trigger.closest('#system-view.hidden, .system-panel.hidden');
+  let generation = 0, lastMarkup = '';
   const format = value => Number(value || 0).toLocaleString(currentI18nLanguage());
   const compact = value => Intl.NumberFormat('en', {notation:'compact',maximumFractionDigits:1}).format(value || 0);
   async function refresh() {
-    if (busy || document.hidden || (!dialog.open && trigger.closest('#system-view.hidden, .system-panel.hidden'))) return;
-    const visible = dialog.open || trigger.getClientRects().length;
-    if (!visible) return;
-    busy = true;
+    if (!dialog.open && !trigger.getClientRects().length) return;
     const gen = generation;
     const period = dialog.querySelector('#usage-period').value;
     const account = dialog.querySelector('#usage-account').value;
@@ -58875,9 +58938,13 @@ window.mailaiDrafts=(()=>{
       const total = await api('/api/system/model-usage');
       document.getElementById('model-usage-total').textContent = compact(total.total);
       mailaiBindUI(trigger, "title", () => (mailaiTemplate`已记录 ${format(total.total)} Tokens；${format(total.unreported)} 次调用未报告用量`));
-      if (!dialog.open) return;
+      if (!dialog.open || gen !== generation) return;
+      if (!energy.active()) {
+        energy.run('model-usage', true);
+        return;
+      }
       const data = period === 'all' && !account ? total : await api(`/api/system/model-usage?period=${period}&account=${encodeURIComponent(account)}`);
-      if (gen !== generation) return;
+      if (!dialog.open || gen !== generation) return;
       const picker = dialog.querySelector('#usage-account');
       picker.innerHTML = "<option value=\"\" data-i18n=\"ui.9179a1b086c0\">全部邮箱</option>" + total.accounts.filter(Boolean).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
       picker.value = account;
@@ -58900,23 +58967,30 @@ window.mailaiDrafts=(()=>{
         lastMarkup = '';
         mailaiBindUI(dialog.querySelector('#usage-body'), "textContent", () => (mailaiText('用量暂时无法读取，稍后会自动重试；不影响邮件使用。')));
       }
-    } finally {
-      busy = false;
-      if (gen !== generation) refresh();
     }
   }
-  trigger.onclick = event => { event.preventDefault(); event.stopPropagation(); dialog.showModal(); generation++; refresh(); };
+  energy.register('model-usage', refresh, 3000, visible);
+  function requestUsage() {
+    generation++;
+    energy.run('model-usage', true);
+  }
+  trigger.onclick = event => { event.preventDefault(); event.stopPropagation(); dialog.showModal(); requestUsage(); };
   dialog.querySelector('[data-close-model-usage]').onclick = () => mailaiDismissDialog(dialog);
   dialog.addEventListener('close', () => trigger.focus());
-  dialog.querySelectorAll('select').forEach(select => select.onchange = () => { generation++; refresh(); });
-  document.addEventListener('visibilitychange', refresh);
-  document.addEventListener('mailai:language-changed', () => { generation++; refresh(); });
-  document.getElementById('btn-preferences')?.addEventListener('click', () => setTimeout(refresh, 0));
-  document.getElementById('system-tabs')?.addEventListener('click', event => {
-    if (event.target.closest('[data-system-tab="ai"]')) setTimeout(refresh, 0);
+  dialog.querySelectorAll('select').forEach(select => select.onchange = requestUsage);
+  document.addEventListener('mailai:language-changed', requestUsage);
+  // Direct navigation can also open AI settings. Ignore scrollbar class changes.
+  let shown = visible();
+  const watch = new MutationObserver(() => {
+    if (shown === visible()) return;
+    shown = visible();
+    if (shown) requestUsage();
+    else energy.refresh();
   });
-  setInterval(refresh, 3000);
-  refresh();
+  for (const node of [trigger.closest('.system-panel'), trigger.closest('#system-view'), dialog]) {
+    if (node) watch.observe(node, {attributes:true, attributeFilter:['class','open']});
+  }
+  if (shown) requestUsage();
 })();
 
 ;
@@ -59359,29 +59433,30 @@ function securityTrigger() {
 function openSecurityView(name, source) {
   const view = document.getElementById(name + '-view');
   const below = currentWorkspace();
+  const origin = source?.width ? source : securityTrigger().getBoundingClientRect();
   hideSystemView(true);
   if (name === 'dashboard') hideRulesView(false);
   else hideDashboard(false);
   document.querySelector('.layout').classList.add('hidden');
   view.classList.remove('hidden');
   globalThis.MailAIState?.set('ui', {view:name});
-  if (below !== view) {
-    const origin = source?.width ? source : securityTrigger().getBoundingClientRect();
-    window.mailaiMotion?.securityView(view, below, true, origin);
-  }
+  if (below !== view) window.mailaiMotion?.securityView(view, below, true, origin);
 }
 
 function closeSecurityView(name, showLayout) {
   const view = document.getElementById(name + '-view');
   if (view.classList.contains('hidden')) return;
+  // The toolbar stays put. Read its geometry and restore focus before showing
+  // the inbox so WebKit doesn't lay out the full mail list twice in one click.
+  const trigger = showLayout && securityTrigger();
+  const origin = trigger && trigger.getBoundingClientRect();
+  if (trigger) trigger.focus({preventScroll:true});
   view.classList.add('hidden');
   if (!showLayout) return;
   const layout = document.querySelector('.layout');
   layout.classList.remove('hidden');
   globalThis.MailAIState?.set('ui', {view:'mailbox'});
-  const trigger = securityTrigger();
-  trigger.focus({preventScroll:true});
-  window.mailaiMotion?.securityView(view, layout, false, trigger.getBoundingClientRect());
+  window.mailaiMotion?.securityView(view, layout, false, origin);
 }
 
 function setSystemViewVisible(open, immediate = false, below) {
@@ -59636,7 +59711,7 @@ function setSystemViewVisible(open, immediate = false, below) {
     {prefix:'weixin', form:byId('weixin-control-form'), url:'/api/system/remote-control/weixin'},
     {prefix:'remote', form:byId('remote-control-form'), url:'/api/system/remote-control'}
   ];
-  let timer = 0, qrTimer = 0, login = null, pairing = false, qrPolling = null;
+  let watching = false, qrTimer = 0, login = null, pairing = false, qrPolling = null;
   const field = (c, id) => byId(c.prefix + '-' + id);
   function feedback(c, text, error=false) {
     const node = field(c, 'config-feedback'); node.textContent = text; node.dataset.error = String(error);
@@ -59819,18 +59894,22 @@ function setSystemViewVisible(open, immediate = false, below) {
       mailaiBindUI(node, "textContent", () => (mailaiText('已复制。请在机器人单聊中使用这条指令。')));
     } catch (_) {mailaiBindUI(node, "textContent", () => (mailaiText('无法自动复制，请手动复制指令：')+text));}
   });
+  // Idle connection status can wait for the foreground. The user's time-limited
+  // QR login keeps its separate polling cycle until completed or cancelled.
+  const energy = window.mailaiEnergy;
+  energy.register('remote-control', () => Promise.all(channels.map(refresh)), 5000, visible);
   function watch() {
     // Scrollbar visibility also changes the panel's class. Only entering or
     // leaving this page should start or stop connection polling.
     const active = visible();
-    if (active === Boolean(timer)) return;
-    clearInterval(timer);
-    timer = 0;
+    if (active === watching) return;
+    watching = active;
     if (!active) {
+      energy.refresh();
       clearQR();field(channels[1],'client-secret').type='password';mailaiBindUI(field(channels[1],'show-secret'), "textContent", () => (mailaiText('显示')));field(channels[1],'show-secret').setAttribute('aria-pressed','false');return;
     }
-    channels.forEach(c=>{c.reload=true;refresh(c);});
-    timer = setInterval(() => {if (!document.hidden) channels.forEach(refresh);},5000);
+    channels.forEach(c=>{c.reload=true;});
+    energy.run('remote-control', true);
   }
   new MutationObserver(watch).observe(panel,{attributes:true,attributeFilter:['class']});
   new MutationObserver(watch).observe(byId('system-view'),{attributes:true,attributeFilter:['class']});
@@ -60091,7 +60170,7 @@ function setSystemViewVisible(open, immediate = false, below) {
       if (live(rev)) status.textContent = "";
     }
   }
-  function open(title, body, account = owner()) {
+  function open(title, body, account = owner(), contactTool = false) {
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.id = "productivity-dialog";
@@ -60143,7 +60222,8 @@ function setSystemViewVisible(open, immediate = false, below) {
         const settled = () => { if (dialog.open) return;dialog.removeEventListener('close',settled);resolve(); };
         dialog.addEventListener('close',settled);
       });
-      dialog.showModal();
+      if (contactTool) window.mailaiContactEditor.showTool(dialog, document.querySelector('.contact-import-entry'));
+      else dialog.showModal();
     }
     (
       dialog.querySelector(
@@ -60998,7 +61078,7 @@ function setSystemViewVisible(open, immediate = false, below) {
     if (!basic && window.mailaiDirectoryImport) return window.mailaiDirectoryImport(accountId,()=>contacts(accountId,true));
     const rev = open(mailaiText("通讯录导入与导出"), `<div class="productivity-tabs" role="tablist" aria-label="通讯录操作" data-i18n-aria="ui.0804ad5e9332"><button role="tab" aria-selected="true" aria-controls="contact-import-panel" id="contact-import-tab"><span data-i18n="ui.aef933c95b79">导入联系人</span></button><button role="tab" aria-selected="false" aria-controls="contact-export-panel" id="contact-export-tab"><span data-i18n="ui.5470c147426c">导出联系人</span></button></div>
       <section id="contact-import-panel" role="tabpanel" aria-labelledby="contact-import-tab"><p class="productivity-lead"><span data-i18n="ui.f7fae66168bb">从其他邮箱迁移联系人</span></p><p class="productivity-hint"><span data-i18n="ui.7e75cf3d2d8b">选择 CSV 或 vCard 文件，先核对名单，再确认导入。</span></p><label class="productivity-file-picker"><input id="productivity-contact-file" type="file" accept=".csv,.vcf,text/csv,text/vcard"><strong><span data-i18n="ui.8016b845abb9">选择通讯录文件</span></strong><span data-file-name><span data-i18n="ui.479a650926da">支持 .csv、.vcf · 最大 2 MB</span></span></label><label class="productivity-check-row"><input id="productivity-overwrite" type="checkbox"><span><span data-i18n="ui.2d99b5103742">更新重复联系人的资料</span><small><span data-i18n="ui.e7a1b1b8fe44">默认保留已有资料；勾选后更新姓名、公司和分组。</span></small></span></label><div id="productivity-contact-preview"></div><div class="productivity-actions productivity-dialog-footer">${button(mailaiText("预览名单"), "preview-contacts", 'disabled')}${button(mailaiText("确认导入"), "import-contacts", 'disabled class="primary-action"')}</div><details class="productivity-help"><summary><span data-i18n="ui.c11331fc6484">CSV 格式与导入范围</span></summary><p><span data-i18n="ui.e9374c71a1b6">列名可用“邮箱、姓名、公司、分组”，或 email、name、company、group_name。每次最多 2000 人。导入只保存联系人，不会发送邮件。</span></p></details></section>
-      <section id="contact-export-panel" role="tabpanel" aria-labelledby="contact-export-tab" hidden><p class="productivity-lead"><span data-i18n="ui.2176b52f524d">导出当前邮箱的联系人</span></p><p class="productivity-hint"><span data-i18n="ui.c1ef262fb7e4">下载到电脑后，可导入其他邮箱或保留备份。</span></p><div class="productivity-choice-cards"><button type="button" data-productivity-action="export-csv"><strong><span data-i18n="ui.b03159187c77">CSV 表格</span></strong><span><span data-i18n="ui.6c59b955165c">适合 Excel 和多数邮箱通讯录</span></span><small><span data-i18n="ui.055d92a5c2b1">下载 .csv</span></small></button><button type="button" data-productivity-action="export-vcard"><strong><span data-i18n="ui.9204269040bc">vCard 通讯录</span></strong><span><span data-i18n="ui.462a85b768a7">适合系统通讯录及支持 vCard 的邮箱</span></span><small><span data-i18n="ui.5983badacad1">下载 .vcf</span></small></button></div></section>`, accountId);
+      <section id="contact-export-panel" role="tabpanel" aria-labelledby="contact-export-tab" hidden><p class="productivity-lead"><span data-i18n="ui.2176b52f524d">导出当前邮箱的联系人</span></p><p class="productivity-hint"><span data-i18n="ui.c1ef262fb7e4">下载到电脑后，可导入其他邮箱或保留备份。</span></p><div class="productivity-choice-cards"><button type="button" data-productivity-action="export-csv"><strong><span data-i18n="ui.b03159187c77">CSV 表格</span></strong><span><span data-i18n="ui.6c59b955165c">适合 Excel 和多数邮箱通讯录</span></span><small><span data-i18n="ui.055d92a5c2b1">下载 .csv</span></small></button><button type="button" data-productivity-action="export-vcard"><strong><span data-i18n="ui.9204269040bc">vCard 通讯录</span></strong><span><span data-i18n="ui.462a85b768a7">适合系统通讯录及支持 vCard 的邮箱</span></span><small><span data-i18n="ui.5983badacad1">下载 .vcf</span></small></button></div></section>`, accountId, true);
     dialog.dataset.panel = 'contacts';
     const account = dialogAccount, preview = dialog.querySelector('[data-productivity-action="preview-contacts"]'), apply = dialog.querySelector('[data-productivity-action="import-contacts"]');
     let text = '', format = 'csv', fileRevision = 0, canImport = false, imported = false;
@@ -62596,9 +62676,8 @@ function setSystemViewVisible(open, immediate = false, below) {
     if(!ctx)return toast(mailaiText('请先选择一封邮件'),'warn');
     const prevRead=Boolean(ctx.email.is_read), nextRead=!prevRead;
     const applyRead=val=>{
-      syncLocalMailRow(ctx.id,ctx.accountId,{is_read:val});
-      window.mailaiDetailCache?.patch(ctx.id,ctx.accountId,{is_read:val?1:0});
-      if(typeof setLocalEmailReadState==='function')setLocalEmailReadState(ctx.id,ctx.accountId,val);
+      // The badge delta depends on the previous value of the displayed row.
+      setLocalEmailReadState(ctx.id,ctx.accountId,val);
       updateSidebar?.();
       applyFilters?.({silent:true});
     };
@@ -64443,6 +64522,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       modal.addEventListener('close',()=>{if(modal.open)return;++revision;modal.removeAttribute('aria-busy');focusReturn?.isConnected && focusReturn.focus({preventScroll:true});});
       modal.addEventListener('cancel',event=>{if(modal.getAttribute('aria-busy')==='true') event.preventDefault();});
     }
+    mailaiKeepDialogOpen(modal);
     if (!modal.open) focusReturn=document.activeElement;
     const rev=++revision;
     const owner=_systemConfig?.accounts?.find(row=>row.id===account)?.user || mailaiText('当前邮箱');
@@ -64450,7 +64530,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     modal.innerHTML=`<header><div><h2 id="directory-dialog-title">${mailaiLabelHTML(title)}</h2><p>${esc(owner)}</p></div><button type="button" data-directory-close aria-label="关闭${esc(title)}" data-i18n-aria="ui.e79b0795daff" data-dialog-close>${desktopIcon('close')}</button></header><div class="directory-dialog-body">${body}<p data-directory-message role="status" aria-live="polite"></p></div>`;
     const footer=modal.querySelector('.directory-dialog-body>footer');if(footer)modal.append(footer);
     modal.querySelector('[data-directory-close]').onclick=()=>mailaiDismissDialog(modal);
-    if (!modal.open) modal.showModal();
+    if (!modal.open) window.mailaiContactEditor.showTool(modal, document.querySelector('.contact-import-entry'));
     const first=modal.querySelector('input:not([type=checkbox]),textarea') || modal.querySelector('select') || modal.querySelector('.primary-action') || modal.querySelector('[data-directory-close]');
     first?.focus({preventScroll:true});
     return rev;
@@ -65031,6 +65111,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       rolePresetsDialog.setAttribute('aria-labelledby', 'role-presets-title');
       document.body.append(rolePresetsDialog);
     }
+    mailaiKeepDialogOpen(rolePresetsDialog);
     const rev = ++roleDialogRev;
     const targetAccount = accountId || (document.body.classList.contains('compose-open') ? composeAccountId : '') || activeMailAccount()?.id || '';
     rolePresetsDialog.innerHTML = `
@@ -65046,7 +65127,7 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     if (!rolePresetsDialog.open) {
       // WebKit doesn't focus clicked buttons. Give the native dialog a return target.
       opener.focus({ preventScroll: true });
-      rolePresetsDialog.showModal();
+      window.mailaiContactEditor.showTool(rolePresetsDialog, opener);
     }
     try {
       const data = await api('/api/mail/contacts/role-presets', { accountId: targetAccount });
@@ -65533,6 +65614,8 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
   const form = document.getElementById('contact-form');
   const fields = form.querySelector('.contact-editor-fields');
   const list = document.querySelector('.contact-center-card');
+  const center = document.getElementById('contact-center');
+  const contacts = document.getElementById('contact-center-list');
   const body = document.createElement('div');
   body.className = 'contact-edit-body';
   fields.before(body);
@@ -65627,7 +65710,102 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
     register(key, trigger, details.lastElementChild, () => trigger.querySelector('span').textContent, details);
   }
 
+  // Swap only the edited row. Neither account data nor picker recipients
+  // should see a draft, and cancelling must restore the original focus target.
+  let draft = null;
+  function pauseList() {
+    for (const node of [...list.children, ...contacts.children]) {
+      if (node === contacts || node.inert) continue;
+      node.inert = true;
+      node.dataset.contactPaused = '';
+    }
+  }
+  function resumeList() {
+    list.querySelectorAll('[data-contact-paused]').forEach(node => {
+      node.inert = false;
+      delete node.dataset.contactPaused;
+    });
+  }
+
+  // Directory import and role presets can also be launched outside the
+  // address book. Only dock a tool when the standalone book owns the action.
+  function showTool(dialog, opener) {
+    if (!center.matches('.attachment-center:not(.hidden)')) {
+      dialog.showModal();
+      return;
+    }
+    const previous = opener || document.activeElement;
+    center.dataset.contactTool = dialog.id;
+    pauseList();
+    center.append(dialog);
+    // Native close events are queued until a later frame. Restore the
+    // directory and its focus as soon as the dialog loses its open attribute.
+    const watch = new MutationObserver(() => {
+      if (dialog.open) return;
+      watch.disconnect();
+      document.body.append(dialog);
+      if (center.dataset.contactTool !== dialog.id) return;
+      delete center.dataset.contactTool;
+      resumeList();
+      if (previous?.isConnected && previous.getClientRects().length) previous.focus({preventScroll:true});
+    });
+    dialog.show();
+    watch.observe(dialog, {attributes:true, attributeFilter:['open']});
+  }
+
+  function dismissTool() {
+    const dialog = center.querySelector(':scope > dialog[open]');
+    if (!dialog) return false;
+    if (dialog.dispatchEvent(new Event('cancel', {cancelable:true}))) dialog.close();
+    return true;
+  }
+  center.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented && dismissTool()) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+  function updatePreview() {
+    if (!draft) return;
+    const {row, item} = draft;
+    const value = id => document.getElementById(id).value.trim();
+    const role = value('contact-persona-role');
+    const favorite = document.getElementById('contact-favorite').checked;
+    const contact = {
+      name:value('contact-name'), email:value('contact-email'), company:value('contact-company'),
+      profile:{department:value('directory-department')},
+      tags:[...rows.filter(tag => tag.checked), ...imported],
+      persona:role ? {role_key:role, role_source:'explicit'} :
+        (item?.persona?.role_source === 'inferred' ? item.persona : null)
+    };
+    if (!contact.name && !contact.email) contact.name = mailaiText('新建联系人');
+    row.innerHTML = contactSummaryHTML(contact) +
+      `<div class="contact-frequency"><b>${item?.correspondence_count ?? item?.count ?? 0}</b><small>${mailaiT('contact.exchanges') || '往来次数'}</small></div>
+       <span class="contact-star${favorite ? ' active' : ''}">${desktopIcon('star')}</span>`;
+    const label = document.createElement('span');
+    label.className = 'contact-draft-label';
+    label.textContent = mailaiText('未保存');
+    row.querySelector('.contact-center-main').append(label);
+  }
+  function mountDraft() {
+    if (!draft) return;
+    const {item, row} = draft;
+    const original = item ? [...contacts.children].find(node => node.dataset.contactEmail === item.email)
+      : contacts.querySelector('.contact-empty');
+    draft.original = original;
+    if (original) original.replaceWith(row);
+    else contacts.prepend(row);
+    pauseList();
+    updatePreview();
+    row.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+  form.addEventListener('input', event => {
+    if (['contact-name','contact-email','contact-company','contact-favorite',
+         'contact-persona-role','directory-department'].includes(event.target.id)) updatePreview();
+  });
+
   function syncTags() {
+    updatePreview();
     const selected = rows.filter(row => row.checked);
     const chips = [...selected, ...imported].map(tag =>
       `<em title="${esc(tag.source === 'directory' ? mailaiText('导入标签') : mailaiText('个人标签'))}">${esc(tag.name)}</em>`);
@@ -65702,14 +65880,27 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
 
   window.mailaiContactEditor = {
     collapse,
+    showTool, dismissTool,
+    listRendered() {
+      if (center.hasAttribute('data-contact-tool')) pauseList();
+      else mountDraft();
+    },
     reset() {
       collapse(false);
+      if (draft) {
+        const {original, row, top} = draft;
+        draft = null;
+        if (original) row.replaceWith(original);
+        else row.remove();
+        resumeList();
+        contacts.scrollTop = top;
+      }
       list.inert = false;
       rows = []; renames = []; imported = [];
       editing = null;
     },
     begin(item) {
-      list.inert = true;
+      list.inert = center.classList.contains('compose-contacts');
       fields.scrollTop = 0;
       fields.querySelector('.persona-editor-details').open = false;
       const original = item?.tags || [];
@@ -65720,6 +65911,13 @@ window.mailaiMeltLightEmailPatches = (doc, parseColor, override) => {
       search.value = '';
       editName(null);
       syncTags();
+      if (!list.inert) {
+        const row = document.createElement('article');
+        row.className = 'contact-center-item';
+        row.dataset.contactDraft = '';
+        draft = {item, row, top:contacts.scrollTop};
+        mountDraft();
+      }
     },
     changes() {
       const changes = {rename:renames, create:[], add:[], remove:[]};

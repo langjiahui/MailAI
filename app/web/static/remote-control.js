@@ -8,7 +8,7 @@
     {prefix:'weixin', form:byId('weixin-control-form'), url:'/api/system/remote-control/weixin'},
     {prefix:'remote', form:byId('remote-control-form'), url:'/api/system/remote-control'}
   ];
-  let timer = 0, qrTimer = 0, login = null, pairing = false, qrPolling = null;
+  let watching = false, qrTimer = 0, login = null, pairing = false, qrPolling = null;
   const field = (c, id) => byId(c.prefix + '-' + id);
   function feedback(c, text, error=false) {
     const node = field(c, 'config-feedback'); node.textContent = text; node.dataset.error = String(error);
@@ -191,18 +191,22 @@
       mailaiBindUI(node, "textContent", () => (mailaiText('已复制。请在机器人单聊中使用这条指令。')));
     } catch (_) {mailaiBindUI(node, "textContent", () => (mailaiText('无法自动复制，请手动复制指令：')+text));}
   });
+  // Idle connection status can wait for the foreground. The user's time-limited
+  // QR login keeps its separate polling cycle until completed or cancelled.
+  const energy = window.mailaiEnergy;
+  energy.register('remote-control', () => Promise.all(channels.map(refresh)), 5000, visible);
   function watch() {
     // Scrollbar visibility also changes the panel's class. Only entering or
     // leaving this page should start or stop connection polling.
     const active = visible();
-    if (active === Boolean(timer)) return;
-    clearInterval(timer);
-    timer = 0;
+    if (active === watching) return;
+    watching = active;
     if (!active) {
+      energy.refresh();
       clearQR();field(channels[1],'client-secret').type='password';mailaiBindUI(field(channels[1],'show-secret'), "textContent", () => (mailaiText('显示')));field(channels[1],'show-secret').setAttribute('aria-pressed','false');return;
     }
-    channels.forEach(c=>{c.reload=true;refresh(c);});
-    timer = setInterval(() => {if (!document.hidden) channels.forEach(refresh);},5000);
+    channels.forEach(c=>{c.reload=true;});
+    energy.run('remote-control', true);
   }
   new MutationObserver(watch).observe(panel,{attributes:true,attributeFilter:['class']});
   new MutationObserver(watch).observe(byId('system-view'),{attributes:true,attributeFilter:['class']});

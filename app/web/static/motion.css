@@ -30,8 +30,7 @@
   ) {
     /* The command input keeps focus. aria-selected follows both the keyboard
        and pointer, so only the current row should respond. */
-    &:where(:hover:not(.command-option),:focus-visible,.command-option[aria-selected="true"],
-            .compose-color-tool:has(input:focus-visible)):is(:not([aria-expanded="true"]),.reading-summary-control) {
+    &:where(:hover:not(.command-option),:focus-visible,.command-option[aria-selected="true"]):is(:not([aria-expanded="true"]),.reading-summary-control) {
       /* Resolve on the glyph so a shared icon can supply the default.
          An explicit action on its button still takes precedence. */
       &, & > svg, & > :is(span,small,strong) > svg {
@@ -43,6 +42,13 @@
       &.search-filter-button > svg > g:nth-child(2) {
         --icon-pose:translateX(1.75px);
       }
+    }
+    /* The colour label's span inherits its pose. Keep :has() out of the
+       nested SVG rules to avoid invalidating unrelated icons in Blink. */
+    &:where(.compose-color-tool:has(input:focus-visible)):not([aria-expanded="true"]) {
+      --icon-pose:var(--icon-hover,var(--glyph-hover,var(--icon-lift)));
+      --icon-time:var(--icon-enter);
+      --icon-curve:var(--icon-enter-ease);
     }
     /* The optional paper press decoration already owns pointer feedback. */
     &:is(:active,.is-command-pressed):not([data-paper-press]) {

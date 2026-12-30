@@ -86,6 +86,7 @@ assert.match(src, /sidebar-account-identity[\s\S]{0,400}account\.user\.split\('@
   const refresh = vm.createContext(i18nContext({document:{getElementById:()=>({}),querySelector:()=>null},Date,
     mailboxRefreshInFlight:false,mailboxNavigationRevision:0,mailboxRevisionToken:'old',mailboxConfigCheckedAt:Date.now(),
     mailReadMutationSeq:0,readSyncJobs:new Map(),localReadMutations:new Map(),
+    sidebarRequest:0,sidebarApplied:new Map(),
     api:async()=>({revision:'new'}),loadData:async()=>false}));
   const store = fs.readFileSync('app/web/static/mailbox-store.js', 'utf8');
   vm.runInContext(store.slice(store.indexOf('function preserveSidebarUnreadCounts(')), refresh);
@@ -114,5 +115,19 @@ assert.match(src, /sidebar-account-identity[\s\S]{0,400}account\.user\.split\('@
   await pendingRefresh;
   assert.equal(refresh._systemConfig.accounts[0].unread, 2, 'A config request started during a read write preserves its optimistic count');
   assert.equal(refresh._systemConfig.accounts[1].unread, 5, 'The same response still updates accounts without pending writes');
+  const older = refresh.refreshMailboxAccountSummaries();
+  const fresh = refresh.beginSidebarSnapshot();
+  refresh.applyInboxCounts({inbox_by_account:{dbKey:{inbox:10,unread:0}}}, {owner:'work',query:{}}, fresh);
+  finishConfig({accounts:[{id:'work',inbox:13,unread:3}, {id:'personal',inbox:6,unread:6}]});
+  await older;
+  assert.equal(refresh._systemConfig.accounts[0].unread, 0, 'An old config must not undo a deletion');
+  assert.equal(refresh._systemConfig.accounts[0].inbox, 10);
+  assert.equal(refresh._systemConfig.accounts[1].unread, 6);
+  const pendingList = refresh.beginSidebarSnapshot();
+  refresh.localReadMutations.set('personal:1', {seq:++refresh.mailReadMutationSeq,accountId:'personal'});
+  refresh.applyInboxCounts({inbox_by_account:{work:{inbox:12,unread:2},personal:{inbox:7,unread:7}}},
+    {query:{unified:true}}, pendingList);
+  assert.equal(refresh._systemConfig.accounts[0].unread, 2);
+  assert.equal(refresh._systemConfig.accounts[1].unread, 6, 'Protect local reads made in flight');
   console.log('Sidebar labels, notification rendering, stale polls and acknowledgment passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

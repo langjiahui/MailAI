@@ -42,12 +42,75 @@ async function checkUnifiedReader(page, accounts) {
   console.log('PASS unified same-ID mail, failed switches, retry, late response, reply sender');
 }
 
+async function checkUnreadBadges(page, accounts) {
+  const [a,b] = accounts.map(account=>account.id);
+  const headers = {'X-MailAI-Account':b};
+  const endpoint = path=>new URL(path,page.url()).href;
+  // Write through the isolated service as another client. The active page
+  // must discover the change without help from its own mutation handlers.
+  async function markRead(ids,value=true) {
+    const response = await page.request.post(endpoint('/api/emails/bulk'), {headers,data:{ids,action:'read',value}});
+    assert.equal((await response.json()).completed,ids.length);
+  }
+  await markRead([1,2,3,4,5,6,7,8,9]);
+  await markRead([10,11,12],false);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.reload();
+  await page.locator('#app-preloader').waitFor({state:'detached'});
+  await page.waitForFunction(()=>!mailboxRefreshInFlight);
+  const openUnread = id=>page.evaluate(id=>openAccountMailbox(id,'inbox',{unread:true,fromStart:true}),id);
+  const badge = id=>page.locator(`.sidebar-account-folders [data-account-id="${id}"][data-account-action="inbox"] em`);
+  const rows = page.locator('#email-list .email-item');
+  await openUnread(b);
+  assert.equal(await rows.count(),3);
+  assert.equal(await badge(b).textContent(),'3');
+  await openUnread(a);
+  const otherUnread = await badge(a).textContent();
+  await markRead([10]);
+  await openUnread(b);
+  await page.waitForFunction(()=>allEmails.length===2);
+  assert.equal(await badge(b).textContent(),'2','Opening a cached inbox must reconcile its unread badge');
+  await markRead([11]);
+  await page.evaluate(()=>openUnifiedInbox({unread:true}));
+  await page.waitForFunction(id=>allEmails.filter(row=>row._account_id===id).length===1,b);
+  assert.equal(await badge(b).textContent(),'1','Unified refresh must update each account separately');
+  assert.equal(await badge(a).textContent(),otherUnread);
+  await openUnread(b);
+  await page.locator('#filter-attachments').evaluate(input=>input.click());
+  await rows.first().waitFor({state:'detached'});
+  assert.equal(await badge(b).textContent(),'1','Empty filtered results do not mean the inbox is read');
+  await page.locator('#filter-attachments').evaluate(input=>input.click());
+  await rows.first().waitFor();
+  assert.equal(await rows.count(),1);
+
+  // Delete the last unread row directly, without opening the reader. The
+  // list should reconcile its own badge even if the settings refresh fails.
+  await page.route('**/api/system/config',route=>route.fulfill({status:503,json:{detail:'Fixture offline'}}));
+  let undo;
+  try {
+    await rows.click({button:'right'});
+    const pending = page.waitForResponse('**/api/emails/bulk');
+    await page.locator('#mail-context-menu [data-context-action="trash"]').click();
+    const result = await (await pending).json();
+    undo = result.undo_token;
+    assert.equal(result.completed,1);
+    await page.waitForFunction(()=>!bulkOperationActive && !allEmails.length);
+    assert.equal(await page.evaluate(()=>selectedEmailDetail),null);
+    assert.equal(await rows.count(),0);
+    assert.equal(await badge(b).count(),0,'Deleting the last unopened message must clear its badge with the list');
+    assert.equal(await badge(a).textContent(),otherUnread);
+  } finally {
+    await page.unroute('**/api/system/config');
+    if(undo) await page.request.post(endpoint('/api/mail/undo/'+undo),{headers});
+  }
+}
+
 (async () => {
   const engine=process.env.MAILAI_BROWSER==='webkit'?webkit:chromium;
   const browser = await engine.launch({...(!process.env.CI && engine===chromium ? {channel:'chrome'} : {})});
   try {
     const page = await browser.newPage();
-    await page.goto('http://127.0.0.1:18795/?shell=macos');
+    await page.goto(new URL('/?shell=macos',process.env.MAILAI_TEST_URL || 'http://127.0.0.1:18795/').href);
     await page.locator('#app-preloader').waitFor({state:'detached'});
     await page.evaluate(()=>setI18nLanguage('zh-CN'));
     const accounts = await page.evaluate(() => _systemConfig.accounts.map(({id,user}) => ({id,user})));
@@ -130,6 +193,8 @@ async function checkUnifiedReader(page, accounts) {
     assert.equal(await page.locator('.list-pane').getAttribute('aria-busy'), 'true');
     await overlay.waitFor({state:'hidden',timeout:15000});
     assert.equal(await page.locator('#email-list .email-item').count(), 12, 'single-account Inbox must reload after Trash');
+    await page.unroute(/\/api\/mailbox\/list\?/);
+    await checkUnreadBadges(page,accounts);
     console.log('PASS mailbox transition, rapid account switching, light/dark themes');
   } finally { await browser.close(); }
 })().catch(error => {console.error(error);process.exit(1);});

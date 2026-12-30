@@ -185,12 +185,12 @@ def release_history_from_docs(docs_dir: Path, target_version: str, *, current_no
 
 
 def release_body(version: str, notes: str) -> str:
-    return f"## MailAI {version} 更新内容\n\n{notes}\n\n安装包会根据 Windows x64、macOS（Apple Silicon 或 Intel）或 Linux x64 自动匹配。\n"
+    return f"## MailAI {version} 更新内容\n\n{notes}\n\n安装包会根据 Windows x64 或 macOS（Apple 芯片或 Intel）自动匹配。\n"
 
 
 def main():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from app.update_mirror import installer_names, MAC_APP_DEVICE, MAC_APP_NAME
+    from app.update_mirror import INSTALLERS, MAC_APP_DEVICE, MAC_APP_NAME
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
@@ -202,13 +202,15 @@ def main():
     parser.add_argument("--notes-output", type=Path)
     parser.add_argument("--notes")
     args = parser.parse_args()
+    if any(args.assets.glob('*.AppImage*')):
+        raise SystemExit('Unexpected Linux AppImage in desktop release assets')
     version = args.version.lstrip("v")
     tag = args.version if args.version.startswith("v") else f"v{version}"
     notes = args.notes.strip() if args.notes else release_notes_from_readme(args.readme)
     docs_dir = args.docs or (args.readme.resolve().parent / "docs")
     history = release_history_from_docs(docs_dir, version, current_notes=notes)
-    names = installer_names(version)
-    if (args.assets / MAC_APP_NAME).is_file():
+    names = dict(INSTALLERS)
+    if offers_macos_app_update(version):
         names[MAC_APP_DEVICE] = MAC_APP_NAME
     assets = {}
     for device, name in names.items():

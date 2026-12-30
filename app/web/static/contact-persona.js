@@ -176,6 +176,7 @@
       rolePresetsDialog.setAttribute('aria-labelledby', 'role-presets-title');
       document.body.append(rolePresetsDialog);
     }
+    mailaiKeepDialogOpen(rolePresetsDialog);
     const rev = ++roleDialogRev;
     const targetAccount = accountId || (document.body.classList.contains('compose-open') ? composeAccountId : '') || activeMailAccount()?.id || '';
     rolePresetsDialog.innerHTML = `
@@ -191,7 +192,7 @@
     if (!rolePresetsDialog.open) {
       // WebKit doesn't focus clicked buttons. Give the native dialog a return target.
       opener.focus({ preventScroll: true });
-      rolePresetsDialog.showModal();
+      window.mailaiContactEditor.showTool(rolePresetsDialog, opener);
     }
     try {
       const data = await api('/api/mail/contacts/role-presets', { accountId: targetAccount });

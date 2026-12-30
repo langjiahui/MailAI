@@ -1,6 +1,15 @@
 /* One foreground heartbeat for optional UI work. Sending and reminder delivery
  * stay in the backend and do not depend on the window being visible. */
 (() => {
+  // Only switch off expensive effects on constrained desktop shells. WebKit
+  // commonly omits deviceMemory, so an unknown value is not a low-memory hint.
+  const root = document.documentElement;
+  if (root.classList?.contains('desktop-native-window') && !root.dataset.perfTier) {
+    const {hardwareConcurrency: threads, deviceMemory: memory} = navigator;
+    if ((memory > 0 && memory <= 2) || (threads > 0 && threads <= 2 && !(memory > 4))) {
+      root.dataset.perfTier = 'low';
+    }
+  }
   const jobs = new Map();
   let timer = 0, paused = false, nativeHidden = false, nativeRevision = -1;
   const active = () => !paused && !nativeHidden && !document.hidden && (!document.hasFocus || document.hasFocus());

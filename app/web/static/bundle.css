@@ -12994,8 +12994,7 @@ mailai-sheet[data-s="motion.css"]{--s:0}
   ) {
     /* The command input keeps focus. aria-selected follows both the keyboard
        and pointer, so only the current row should respond. */
-    &:where(:hover:not(.command-option),:focus-visible,.command-option[aria-selected="true"],
-            .compose-color-tool:has(input:focus-visible)):is(:not([aria-expanded="true"]),.reading-summary-control) {
+    &:where(:hover:not(.command-option),:focus-visible,.command-option[aria-selected="true"]):is(:not([aria-expanded="true"]),.reading-summary-control) {
       /* Resolve on the glyph so a shared icon can supply the default.
          An explicit action on its button still takes precedence. */
       &, & > svg, & > :is(span,small,strong) > svg {
@@ -13007,6 +13006,13 @@ mailai-sheet[data-s="motion.css"]{--s:0}
       &.search-filter-button > svg > g:nth-child(2) {
         --icon-pose:translateX(1.75px);
       }
+    }
+    /* The colour label's span inherits its pose. Keep :has() out of the
+       nested SVG rules to avoid invalidating unrelated icons in Blink. */
+    &:where(.compose-color-tool:has(input:focus-visible)):not([aria-expanded="true"]) {
+      --icon-pose:var(--icon-hover,var(--glyph-hover,var(--icon-lift)));
+      --icon-time:var(--icon-enter);
+      --icon-curve:var(--icon-enter-ease);
     }
     /* The optional paper press decoration already owns pointer feedback. */
     &:is(:active,.is-command-pressed):not([data-paper-press]) {
@@ -19548,14 +19554,16 @@ html[data-theme] body .attachment-view-switch {
   from { opacity:.65; transform:translateY(4px); }
   to { opacity:1; transform:translateY(0); }
 }
-@keyframes mailai-attachment-list-in {
-  from { opacity:.65; transform:translateY(4px); }
-  to { opacity:1; transform:translateY(0); }
-}
 #assistant-panel #secretary-briefing:not(.hidden),
-#assistant-panel:not(.secretary-show-briefing) .assistant-messages,
-#attachment-center[data-file-view="cards"] .attachment-grid {
+#assistant-panel:not(.secretary-show-briefing) .assistant-messages {
   animation:mailai-tab-content-in .18s ease-out both;
+}
+/* Moving the full-height grid creates a temporary scrollbar in WebKit.
+   Distinct names replay the fade when the same grid changes view. */
+@keyframes mailai-attachment-cards-in { from { opacity:.65; } to { opacity:1; } }
+@keyframes mailai-attachment-list-in { from { opacity:.65; } to { opacity:1; } }
+#attachment-center[data-file-view="cards"] .attachment-grid {
+  animation:mailai-attachment-cards-in .18s ease-out both;
 }
 #attachment-center[data-file-view="list"] .attachment-grid {
   animation:mailai-attachment-list-in .18s ease-out both;
@@ -20136,6 +20144,11 @@ html[data-theme][data-theme] body #contact-center .contact-center-filters[data-f
 html[data-theme][data-theme] body #contact-center .contact-center-filters button {
   position:relative;
   z-index:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  line-height:1.3;
   min-width:64px;
   min-height:34px;
   background:transparent!important;
@@ -26092,7 +26105,9 @@ html[data-theme=dark] .pet-hero .portrait-seam {opacity:.85}
   #companion-growth-dialog .pet-home-preferences .pet-focus:has(.pet-habits:not([open])) {
     display:contents;
   }
-  #companion-growth-dialog .pet-home-preferences .pet-focus:has(.pet-habits:not([open]))>div {
+  /* Match the controls beside the collapsed details without making every
+     div in the inbox a descendant target of :has() invalidation. */
+  #companion-growth-dialog .pet-home-preferences .pet-focus>div:has(~ .pet-habits:not([open])) {
     grid-row:1/3;align-self:center;
   }
   #companion-growth-dialog .pet-home-preferences .pet-habits:not([open]) {grid-area:2/1}
@@ -26267,7 +26282,7 @@ html[data-theme] body #system-view>.system-panel {
 }
 /* Make room for the default launcher while scrolling. A user-dragged or
    docked companion keeps its own placement and dimensions. */
-body:has(#system-view:not(.hidden),#app[data-settings-motion]) { --settings-corner:clamp(46px,calc(4vw / var(--fz,1)),64px); }
+#system-view, #mail-assistant { --settings-corner:clamp(46px,calc(4vw / var(--fz,1)),64px); }
 body:has(#system-view:not(.hidden),#app[data-settings-motion]) #mail-assistant:not([data-pet-edge-x]) { right:17px; }
 body:has(#system-view:not(.hidden),#app[data-settings-motion]) #mail-assistant:not([data-pet-edge-x]) :is(#assistant-orb,#assistant-orb>.companion-art) {
   width:calc(var(--settings-corner) - 6px); height:calc(var(--settings-corner) - 6px);
@@ -32913,15 +32928,21 @@ html[data-theme] body #assistant-panel #assistant-history-panel { top:var(--assi
 html[data-theme] body #assistant-panel .assistant-title h2 {
   min-width:0; font-weight:580; line-height:1.4; letter-spacing:normal;
 }
-/* Keep the chat label while a secondary view temporarily takes its place. */
+/* Keep the chat label while a secondary view temporarily takes its place.
+   Scope the :has() result to the heading. A trailing generic span would
+   invalidate unrelated mail-row spans on every visibility change in Blink. */
+#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 {
+  --assistant-chat-title-display:block;
+  --assistant-default-title-display:none;
+}
 #assistant-panel #assistant-conversation-title {
   display:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 #assistant-conversation-title:not(:empty) {
-  display:block;
+#assistant-panel #assistant-conversation-title:not(:empty) {
+  display:var(--assistant-chat-title-display,none);
 }
-#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 #assistant-conversation-title:not(:empty) + span {
-  display:none;
+#assistant-panel #assistant-conversation-title:not(:empty) + span {
+  display:var(--assistant-default-title-display,inline);
 }
 #assistant-panel :is(#assistant-new,#assistant-close,#assistant-view-back) > svg { width:18px; height:18px; }
 #assistant-panel :is(.assistant-head-actions > .btn-ghost,#assistant-view-back,#assistant-jump-latest,#assistant-scope-clear,.assistant-space-entry) > svg,
@@ -33490,9 +33511,139 @@ body:has(#contact-center.attachment-center:not(.hidden)) #compose-modal,
 body:has(:is(#contact-tags-dialog, #contact-directory-dialog, #group-members-dialog, #group-dialog, #role-presets-dialog):modal) #contact-center > .contact-center-card,
 body:has(:is(#compose-persona-dialog, #productivity-dialog):modal) #compose-modal { visibility: hidden; }
 #contact-editor .contact-editor-backdrop {
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  display: none;
+}
+/* The standalone address book and the editor share one grid track. Keep the
+   editor's query container at workspace width so opening a detail panel never
+   switches the fields to the stacked layout midway through its transition. */
+#contact-center.attachment-center {
+  container: address-book / inline-size;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 16px;
+  --contact-work-height: min(100%, max(696px, 86dvh / var(--fz, 1)));
+  --contact-gap: 14px;
+  --contact-panel-width: 496px;
+}
+#contact-center.attachment-center:has(#contact-form[data-extension]) {
+  --contact-panel-width: 944px;
+}
+#contact-center.attachment-center > :is(.contact-center-card, #contact-editor) {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  height: var(--contact-work-height);
+}
+html[data-theme] body #contact-center.attachment-center > .contact-center-card { width: min(940px, 100%); }
+#contact-center.attachment-center > #contact-editor {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  padding: 0;
+  pointer-events: none;
+}
+#contact-center.attachment-center #contact-form {
+  height: 100%;
+  pointer-events: auto;
+}
+#contact-center.attachment-center:has(> #contact-editor:not(.hidden)) > .contact-center-card {
+  visibility: hidden;
+}
+@container address-book (width >= 930px) {
+  #contact-center.attachment-center:has(> #contact-editor:not(.hidden)) > .contact-center-card {
+    visibility: visible;
+    width: min(940px, 100% - var(--contact-panel-width) - var(--contact-gap));
+    margin-inline-end: calc(var(--contact-panel-width) + var(--contact-gap));
+  }
+  #contact-center #contact-editor #contact-form {
+    margin-inline-start: min(940px + var(--contact-gap), 100% - var(--contact-panel-width));
+  }
+}
+@container address-book (width < 1360px) {
+  #contact-center.attachment-center:has(#contact-form[data-extension]) > .contact-center-card {
+    visibility: hidden;
+  }
+  #contact-center #contact-editor #contact-form[data-extension] { margin-inline-start: 0; }
+}
+
+/* Import and writing presets share the directory grid. Each tool keeps
+   enough width for its own fields before the directory becomes visible. */
+#contact-center[data-contact-tool] {
+  --tool-size: 900px;
+  --tool-list: min(620px, 100% - var(--tool-size) - var(--contact-gap));
+}
+#contact-center[data-contact-tool="role-presets-dialog"] { --tool-size: 970px; }
+@media (min-aspect-ratio: 2/1) {
+  #contact-center[data-contact-tool="role-presets-dialog"] { --tool-size: 1528px; }
+}
+#contact-center.attachment-center[data-contact-tool] > .contact-center-card {
+  visibility: hidden;
+}
+#contact-center.attachment-center[data-contact-tool] > dialog[open] {
+  position: relative;
+  inset: auto;
+  grid-area: 1 / 1;
+  margin: 0;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  width: min(100%, var(--tool-size));
+  height: var(--contact-work-height);
+  max-height: 100%;
+  max-width: 100%;
+  border-radius: 16px;
+}
+#contact-center[data-contact-tool] > #role-presets-dialog > header { border-radius: 16px 16px 0 0; }
+#contact-center[data-contact-tool] > #role-presets-dialog footer { margin-top: auto; }
+@container address-book (min-width: 1320px) {
+  html[data-theme] body #contact-center.attachment-center[data-contact-tool] > .contact-center-card {
+    visibility: visible;
+    width: var(--tool-list);
+    margin-inline-end: calc(var(--tool-size) + var(--contact-gap));
+  }
+  #contact-center.attachment-center[data-contact-tool] > dialog[open] {
+    margin-inline-start: calc(var(--tool-list) + var(--contact-gap));
+  }
+}
+@media (min-aspect-ratio: 2/1) {
+  @container address-book (width < 1870px) {
+    #contact-center.attachment-center[data-contact-tool="role-presets-dialog"] > .contact-center-card { visibility: hidden; }
+    #contact-center.attachment-center[data-contact-tool="role-presets-dialog"] > dialog[open] { margin-inline-start: 0; }
+  }
+}
+
+/* While editing, leave a scrollable, read-only directory beside the draft.
+   Row actions and filters return to the same places when the editor closes. */
+#contact-center.attachment-center:is(:has(> #contact-editor:not(.hidden)), [data-contact-tool]) {
+  & #btn-close-contacts { visibility: hidden; position: absolute; }
+  & #contact-center-description { text-wrap: pretty; overflow-wrap: anywhere; }
+  & :is(.contact-center-tools, .contact-filter-bar, .contact-filter-chips,
+        .contact-tag-bulk, .contact-tag-check, .contact-row-actions) { display: none; }
+  & .contact-center-card > header { padding: 16px 20px; }
+  & #contact-center-list {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 12px;
+    overscroll-behavior: contain;
+    scroll-padding-block: 10px;
+  }
+  & .contact-center-item {
+    grid-template-columns: 42px minmax(0, 1fr) 66px 34px;
+    column-gap: 10px;
+    transition: none;
+  }
+  & .contact-star { display: grid; place-items: center; }
+  & .contact-labels { overflow-wrap: anywhere; }
+}
+#contact-center #contact-center-list .contact-center-item[data-contact-draft] {
+  background: var(--desk-selected) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--desk-accent) 48%, var(--desk-line)) !important;
+  border-radius: 12px;
+}
+#contact-center #contact-center-list .contact-draft-label {
+  display: block;
+  margin-top: 5px;
+  color: var(--desk-accent) !important;
+  font-size: 12px;
+  font-weight: 600;
 }
 #contact-editor {
   container: contact-edit / size;
@@ -33585,6 +33736,8 @@ body:has(:is(#compose-persona-dialog, #productivity-dialog):modal) #compose-moda
 #contact-extension h4 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
 #contact-extension [data-panel-done] { flex: none; }
 .contact-extension-fields {
+  min-width: 0;
+  scrollbar-width: thin;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 4px var(--edit-inset) var(--edit-space);
@@ -33651,9 +33804,6 @@ body:has(:is(#compose-persona-dialog, #productivity-dialog):modal) #compose-moda
 @container contact-edit (min-width: 760px) {
   #contact-center #contact-editor #contact-form[data-extension] {
     width: min(944px, 100%);
-    /* Keep the main fields in place when there is room to their right. */
-    /* Percentages are relative to the grid area. WebKit counts zoom twice for cqi. */
-    left: clamp(0px, 50% - 540px, 224px);
   }
   #contact-form[data-extension] .contact-edit-body {
     grid-template-columns: minmax(0, 31fr) minmax(0, 28fr);
@@ -33707,9 +33857,17 @@ body:has(:is(#compose-persona-dialog, #productivity-dialog):modal) #compose-moda
   #contact-extension :is(.directory-profile-fields, .persona-editor-grid) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: no-preference) {
+  html:not([data-ui-motion-paused], [data-perf-tier="low"], .windows-performance)
+  #contact-center.attachment-center > .contact-center-card {
+    transition: width var(--motion-slow) var(--mailai-ease), margin-inline-end var(--motion-slow) var(--mailai-ease);
+  }
+  html:not([data-ui-motion-paused], [data-perf-tier="low"], .windows-performance)
+  #contact-center.attachment-center > #contact-editor:not(.hidden) {
+    animation: sidecarArrive var(--motion-slow) var(--mailai-ease);
+  }
   @container contact-edit (min-width: 944px) {
     html:not([data-ui-motion-paused], [data-perf-tier="low"], .windows-performance) #contact-form {
-      transition: width 210ms cubic-bezier(.2,.75,.25,1), left 210ms cubic-bezier(.2,.75,.25,1);
+      transition: width var(--motion-slow) var(--mailai-ease), margin-inline-start var(--motion-slow) var(--mailai-ease);
     }
   }
   html:not([data-perf-tier="low"], .windows-performance) #contact-extension:not([hidden]) .contact-extension-fields > * {

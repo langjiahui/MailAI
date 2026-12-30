@@ -6,6 +6,22 @@ const attributes=new Set();
 const document={documentElement:{toggleAttribute(name,on){if(on)attributes.add(name);else attributes.delete(name);}},body:{},hidden:false,hasFocus:()=>focus,querySelectorAll:()=>[],getElementById:()=>null,addEventListener:(name,fn)=>docEvents[name]=fn,dispatchEvent:event=>docEvents[event.type]?.(event)};
 const motionPaused=()=>attributes.has('data-ui-motion-paused');
 const window={addEventListener:(name,fn)=>windowEvents[name]=fn};
+function desktopTier(hardwareConcurrency,deviceMemory,{native=true,initial}={}) {
+  const root={...document.documentElement,dataset:{perfTier:initial},classList:{contains:name=>native && name==='desktop-native-window'}};
+  vm.runInNewContext(code,{
+    document:{...document,documentElement:root,addEventListener(){}},window:{addEventListener(){}},
+    MutationObserver:class{observe(){}},navigator:{hardwareConcurrency,deviceMemory}
+  });
+  return root.dataset.perfTier;
+}
+assert.equal(desktopTier(2,4),'low');
+assert.equal(desktopTier(4,2),'low');
+assert.equal(desktopTier(2,undefined),'low');
+assert.equal(desktopTier(8,undefined),undefined,'WebKit may omit the memory hint');
+assert.equal(desktopTier(undefined,undefined),undefined);
+assert.equal(desktopTier(8,8),undefined);
+assert.equal(desktopTier(2,4,{native:false}),undefined);
+assert.equal(desktopTier(2,4,{initial:'high'}),'high');
 const context=vm.createContext(i18nContext({document,window,CustomEvent:class {constructor(type,options){this.type=type;this.detail=options.detail;}},MutationObserver:class{observe(){}},Date:{now:()=>now},setTimeout:(fn,ms)=>{const key=++id;timers.set(key,{fn,at:now+ms});return key},clearTimeout:key=>timers.delete(key),console}));
 vm.runInContext(code,context);
 const advance=async(ms)=>{const target=now+ms;while(true){const next=[...timers.entries()].filter(([,t])=>t.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;now=next[1].at;timers.delete(next[0]);next[1].fn();await Promise.resolve();await Promise.resolve();}now=target;};
@@ -71,6 +87,20 @@ const advance=async(ms)=>{const target=now+ms;while(true){const next=[...timers.
  context.appUpdateLastCheck={development:true};
  await advance(hour);assert.equal(checks,dailyStart+24,'Source runs do not keep polling for a desktop release');
  assert.equal(timers.size,1);
+ const app=fs.readFileSync('app/web/static/app.js','utf8');
+ let alerts=0;
+ Object.assign(context,{mailboxRefreshTimer:0,refreshMailboxIfChanged(){},loadAssistantAlerts(){alerts++;},
+   activeMailAccount:()=>({id:'test'})});
+ document.body.classList={contains:()=>false};
+ document.querySelector=()=>null;
+ vm.runInContext(app.slice(app.indexOf('function startMailboxAutoRefresh()'),app.indexOf('window.mailaiMailboxUpdated =')),context);
+ context.startMailboxAutoRefresh();context.startMailboxAutoRefresh();
+ await advance(60000);assert.equal(alerts,1,'Mailbox startup registers a single alert refresh');
+ window.mailaiEnergy.nativeVisibility(6,false);
+ await advance(180000);assert.equal(alerts,1,'Hidden window does not poll alerts');
+ window.mailaiEnergy.nativeVisibility(7,true);
+ await advance(100);assert.equal(alerts,2,'Resume catches up once');
+ assert.equal(timers.size,1,'Mailbox and assistant alerts share the foreground timer');
  const workspace=fs.readFileSync('app/web/static/workspace.js','utf8');
  const slice=workspace.slice(workspace.indexOf('async function refreshTaskCenter('),workspace.indexOf('function updateFilterChips('));
  let requests=0;

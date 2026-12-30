@@ -9,15 +9,21 @@ html[data-theme] body #assistant-panel #assistant-history-panel { top:var(--assi
 html[data-theme] body #assistant-panel .assistant-title h2 {
   min-width:0; font-weight:580; line-height:1.4; letter-spacing:normal;
 }
-/* Keep the chat label while a secondary view temporarily takes its place. */
+/* Keep the chat label while a secondary view temporarily takes its place.
+   Scope the :has() result to the heading. A trailing generic span would
+   invalidate unrelated mail-row spans on every visibility change in Blink. */
+#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 {
+  --assistant-chat-title-display:block;
+  --assistant-default-title-display:none;
+}
 #assistant-panel #assistant-conversation-title {
   display:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 #assistant-conversation-title:not(:empty) {
-  display:block;
+#assistant-panel #assistant-conversation-title:not(:empty) {
+  display:var(--assistant-chat-title-display,none);
 }
-#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 #assistant-conversation-title:not(:empty) + span {
-  display:none;
+#assistant-panel #assistant-conversation-title:not(:empty) + span {
+  display:var(--assistant-default-title-display,inline);
 }
 #assistant-panel :is(#assistant-new,#assistant-close,#assistant-view-back) > svg { width:18px; height:18px; }
 #assistant-panel :is(.assistant-head-actions > .btn-ghost,#assistant-view-back,#assistant-jump-latest,#assistant-scope-clear,.assistant-space-entry) > svg,
