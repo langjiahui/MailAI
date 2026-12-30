@@ -12,6 +12,7 @@ energy-ui.js
 mailai-state.js
 reply-guard.js
 app.js
+scroll-indicators.js
 energy-updates.js
 compose-draft.js
 compose-contacts.js
