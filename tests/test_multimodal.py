@@ -7,7 +7,8 @@ from email.message import EmailMessage
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app import parser
+from unittest.mock import patch
+from app import config, parser
 from app.llm import client, multimodal
 
 
@@ -45,7 +46,12 @@ def main():
                 return {"choices": [{"message": {"content": json.dumps(payload)}}]}
 
             client.chat_completion = fake_completion
-            review = multimodal.analyze_images(email)
+            target = dict(provider='custom', base_url='https://vision.test', api_key='vision-only',
+                          verify_ssl=True, extra_params={})
+            with patch.object(config,'MULTIMODAL_ENABLED',True), patch.object(multimodal.vision_service,'snapshot',return_value=target):
+                review = multimodal.analyze_images(email)
+                assert captured['kwargs']['base_url']=='https://vision.test'
+                assert captured['kwargs']['api_key']=='vision-only'
             findings = multimodal.to_findings(review)
         finally:
             client.available = old_available

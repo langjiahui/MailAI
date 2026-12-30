@@ -15,7 +15,7 @@ def main():
     config = WebKit.WKWebViewConfiguration.alloc().init()
     config.setWebsiteDataStore_(WebKit.WKWebsiteDataStore.nonPersistentDataStore())
     view = WebKit.WKWebView.alloc().initWithFrame_configuration_(((0, 0), (1280, 800)), config)
-    source = (ROOT / 'app/web/static/app.js').read_text()
+    source = (ROOT / 'app/web/static/scroll-indicators.js').read_text()
     start = source.index('const MAIN_SCROLL_SELECTOR =')
     script = source[start:source.index('initMainScrollIndicators();', start) + len('initMainScrollIndicators();')]
     css = (ROOT / 'app/web/static/style.css').read_text()

@@ -70,8 +70,7 @@
   html[data-theme] body #compose-modal #compose-ai-panel .compose-ai-panel-head { gap:8px; padding:10px 12px; }
   #compose-ai-panel .compose-ai-panel-head :is(.compose-ai-kicker,#compose-ai-scene-title) { display:none; }
   #compose-ai-panel .compose-ai-panel-head .compose-ai-expanded-title { display:block; margin:0; }
-  #compose-ai-panel .compose-ai-identity { min-width:0; }
-  #compose-ai-panel .compose-ai-panel-head .compose-ai-avatar { display:none; }
+  #compose-ai-panel .compose-ai-identity { min-width:0; gap:8px; }
 }
 @container compose-ledge (width < 435px) {
   #compose-modal .compose-card>footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }

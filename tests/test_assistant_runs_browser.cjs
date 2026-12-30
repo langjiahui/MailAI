@@ -119,8 +119,32 @@ const assert=require('node:assert/strict');
   assert.equal(await p.locator('.assistant-turn-footer summary,.assistant-followup-bar summary').count(),0);
   await dots.click();await popup.waitFor();
   assert((await popup.innerText()).includes('汇总'));
+  // WebKit can match :focus-visible on both the initial dialog button and
+  // the restored opener after a mouse click. Check paint, not just DOM focus.
+  const firstAction=popup.locator('button').first();
+  const neutral=async locator=>locator.evaluate(async n=>{
+    await Promise.allSettled(n.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished));
+    const style=getComputedStyle(n);
+    return !n.matches(':hover') && style.outlineStyle==='none' && style.boxShadow==='none' &&
+      style.backgroundColor==='rgba(0, 0, 0, 0)';
+  });
+  const keyboardFocus=async locator=>locator.evaluate(n=>n===document.activeElement &&
+    getComputedStyle(n).outlineStyle!=='none');
+  await firstAction.hover();
+  assert(await firstAction.evaluate(n=>getComputedStyle(n).backgroundColor!=='rgba(0, 0, 0, 0)'));
+  await p.mouse.move(4,4);
+  assert(await neutral(firstAction),'Pointer exit clears first-item hover and ring');
+  assert.equal(await dots.getAttribute('aria-expanded'),'true');
+  await p.mouse.click(4,4);await popup.waitFor({state:'detached'});
+  assert(await neutral(dots),'Pointer dismissal leaves no opener highlight');
+  assert(await dots.evaluate(b=>b===document.activeElement));
+  await p.keyboard.press('Enter');await popup.waitFor();
+  assert(await keyboardFocus(firstAction),'Opening from the keyboard shows the initial focus');
+  await p.keyboard.press('ArrowDown');
+  assert(await keyboardFocus(popup.locator('button').nth(1)));
   await p.keyboard.press('Escape');await popup.waitFor({state:'detached'});
   assert(await dots.evaluate(b=>b===document.activeElement));
+  assert(await keyboardFocus(dots),'Escape restores visible keyboard focus');
   await p.setViewportSize({width:390,height:800});
   await dots.click();await popup.waitFor();
   assert(await popup.evaluate(d=>{const r=d.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;}));
@@ -384,7 +408,7 @@ const assert=require('node:assert/strict');
   await transcript.locator('[data-turn-save]').click();
   assert((await saveAnswer).request().postDataJSON().markdown.includes('最后一列'));
   await transcript.locator('[data-turn-save].is-done').waitFor();
-  await p.locator('#assistant-overflow').click();await p.locator('#assistant-outcomes').click();
+  await p.locator('#assistant-overflow').click();await p.locator('#assistant-tasks').click();await p.locator('[data-task-reports]').click();
   await p.locator('.result-title').filter({hasText:'第七轮表格回归'}).first().click();
   const reader=p.locator('.result-reader');
   await checkTable(reader);
@@ -410,7 +434,7 @@ const assert=require('node:assert/strict');
   const saveOnly=transcript.locator('[data-table-save-outcome]').last();
   await saveOnly.click();
   await transcript.locator('[data-table-save-outcome][data-saved="1"]').waitFor();
-  await p.locator('#assistant-overflow').click();await p.locator('#assistant-outcomes').click();
+  await p.locator('#assistant-overflow').click();await p.locator('#assistant-tasks').click();await p.locator('[data-task-reports]').click();
   await p.locator('.result-title').filter({hasText:'单独保存矩阵'}).first().click();
   await reader.locator('tbody tr').nth(79).waitFor({state:'attached'});
   assert.equal(await reader.locator('tbody tr').last().locator('td').last().textContent(),'列12行80');
@@ -438,6 +462,7 @@ const assert=require('node:assert/strict');
   await tools.click();
   await sheet.locator('[data-file-index="0"]').uncheck();
   await sheet.locator('[data-run=close]').click();
+  await p.locator('[data-mail-pin]').click();
   await p.evaluate(()=>selectEmail(2));
   await p.waitForFunction(()=>selectedEmailDetail?.id===2);
   await tools.click();

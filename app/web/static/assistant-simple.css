@@ -61,7 +61,7 @@ html[data-theme] body #assistant-panel #assistant-overflow-list :is(.secretary-t
 html[data-theme] body #assistant-panel #assistant-overflow-list button {
   color:var(--desk-ink)!important; min-width:0; border:0; box-shadow:none!important;
   justify-content:flex-start; white-space:normal; overflow-wrap:anywhere; line-height:1.4;
-  padding:5px 9px!important; min-height:30px; gap:9px; border-radius:8px;
+  padding:5px 9px!important; min-height:29px; gap:9px; border-radius:8px;
 }
 html[data-theme] body #assistant-panel #assistant-overflow-list button[aria-pressed=true] {
   color:var(--desk-accent)!important; font-weight:600;

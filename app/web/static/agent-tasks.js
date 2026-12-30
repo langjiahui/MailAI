@@ -80,6 +80,7 @@
       host.innerHTML = `<div class="task-lib-body">
         <header class="task-lib-head">
           <div><h2>${esc(mailaiText('持续任务'))}</h2><small>${esc(activeMailAccount()?.user || '')}</small></div>
+          <button type="button" data-task-reports>${esc(mailaiText('历史报告'))}</button>
           <button type="button" class="task-lib-primary" data-task-new>+ ${esc(mailaiText('新建任务'))}</button>
         </header>
         ${list.length ? `
@@ -117,6 +118,7 @@
   taskPanel()?.addEventListener('click', event => {
     const btn = event.target.closest('button');
     if (!btn) return;
+    if (btn.hasAttribute('data-task-reports')) return window.showSecretaryOutcomes();
     if (btn.hasAttribute('data-task-new')) return open('new');
     if (btn.hasAttribute('data-task-retry')) return showPanel();
     if (btn.dataset.taskTemplate) return open('new', {skill: btn.dataset.taskTemplate});
@@ -132,7 +134,7 @@
   dialog.addEventListener('close',()=>{ if (!dialog.open) { reset(); window.reloadSecretaryWatches?.(); window.mailaiTaskLinks?.refresh(); } });
   function shell(heading, body) {
     dialog.innerHTML = `<header><div><small>${esc(activeMailAccount()?.user || '')}</small><h2 id="watch-title">${esc(heading)}</h2></div>
-      <nav>${button('outcomes',mailaiText('成果中心'))}${button('home',mailaiText('全部任务'))}${button('new',mailaiText('新建任务'))}${button('close',mailaiT('dlg.close')||mailaiText('关闭'))}</nav></header>
+      <nav>${button('outcomes',mailaiText('历史报告'))}${button('home',mailaiText('全部任务'))}${button('new',mailaiText('新建任务'))}${button('close',mailaiT('dlg.close')||mailaiText('关闭'))}</nav></header>
       <p role="alert" hidden></p><main>${body}</main>`;
     if (!dialog.open) dialog.showModal();
   }
@@ -220,7 +222,7 @@
         <small>${esc(mailaiTemplate`结束于 ${r.finished.replace('T',' ')} · 耗时 ${r.seconds} 秒`)}
           ${r.scanned==null?'':' · '+esc(mailaiTemplate`核对 ${r.scanned} 封`)}</small>
         ${r.reason?`<small>${esc(reasons[r.reason])}</small>`:''}</span>
-        ${r.run_id||r.mid?button('run-result',mailaiText('查看成果'),i):''}</div>`).join('')}</details>`;
+        ${r.run_id||r.mid?button('run-result',mailaiText('查看报告'),i):''}</div>`).join('')}</details>`;
   }
   function planStatus(s,plan,runs){
     if(!s.schedule)return '';
@@ -230,7 +232,7 @@
     return `<section class="watch-plan"><b>${esc(timing(s))} · ${esc(mode)}</b>
       ${plan?`<small>${esc(states[plan.state])} · ${esc(plan.wake_at?mailaiText('下次检查')+' '+plan.wake_at.replace('T',' ').slice(0,16):mailaiText('计划已结束'))}</small>
       ${plan.state==='failed'&&plan.last_slot?button('retry',mailaiText('重试本期')):''}
-      ${latest>=0?button('run-result',mailaiText('查看成果'),latest):plan.conversation_id&&!runs?.length?button('conversation',mailaiText('查看成果'),plan.conversation_id):''}`:''}</section>`;
+      ${latest>=0?button('run-result',mailaiText('查看报告'),latest):plan.conversation_id&&!runs?.length?button('conversation',mailaiText('查看报告'),plan.conversation_id):''}`:''}</section>`;
   }
   async function openResult(cid,mid){
     if(assistantController)throw Error(mailaiText('请等待当前对话完成后再分析。'));
@@ -251,7 +253,7 @@
     const previews=await Promise.all(items.map(item=>request('/outcomes/preview?key='+encodeURIComponent(resultKey(item)))));
     const lines=previews.map(p=>(p.text||'').split('\n').filter(Boolean));
     const sets=lines.map(list=>new Set(list));
-    shell(mailaiText('对比成果'),`<p>${esc(mailaiText('以下是两份已保存成果的节选。高亮显示仅在其中一份中出现的行。'))}</p>
+    shell(mailaiText('对比报告'),`<p>${esc(mailaiText('以下是两份已保存报告的节选。高亮显示仅在其中一份中出现的行。'))}</p>
       <div class="watch-comparison">${items.map((item,i)=>`<section><b>${esc(item.title)}</b>
         <small>${esc(item.at.replace('T',' '))}</small>
         <div class="watch-compare-lines">${lines[i].map(line=>sets[1-i].has(line)?`<p>${esc(line)}</p>`:`<p class="result-diff">${esc(line)}</p>`).join('')||`<p>${esc(mailaiText('待补充材料'))}</p>`}</div>
@@ -264,27 +266,27 @@
     if(items.length===2&&items.every(Boolean)&&resultKey(items[0])!==resultKey(items[1]))return compare(items);
     await outcomes();
     const note=dialog.querySelector('[role=alert]');
-    note.textContent=mailaiText('未找到两份不同的成果，请手动选择。');note.hidden=false;
+    note.textContent=mailaiText('未找到两份不同的报告，请手动选择。');note.hidden=false;
   }
   async function outcomes(keyword='',offset=0,latest=false,chosen=new Map()){
     clearTimeout(timer);
     const result=await request('/outcomes?q='+encodeURIComponent(keyword)+'&offset='+offset+'&latest='+latest);
     task=null;
     if(latest&&result.items.length)return visitResult(result.items[0]);
-    shell(mailaiText('成果中心'),`<form class="watch-find"><input type="search" name="keyword" maxlength="120" placeholder="${esc(mailaiText('搜索报告标题'))}" aria-label="${esc(mailaiText('搜索报告标题'))}" value="${esc(keyword)}"><button type="submit">${esc(mailaiText('搜索'))}</button></form>
+    shell(mailaiText('历史报告'),`<form class="watch-find"><input type="search" name="keyword" maxlength="120" placeholder="${esc(mailaiText('搜索报告标题'))}" aria-label="${esc(mailaiText('搜索报告标题'))}" value="${esc(keyword)}"><button type="submit">${esc(mailaiText('搜索'))}</button></form>
       <p>${esc(mailaiText('打开原对话，查看来源、下载文件或继续追问。'))}</p>
-      <div class="watch-pick"><small></small><button type="button" data-compare disabled>${esc(mailaiText('对比成果'))}</button></div>
+      <div class="watch-pick"><small></small><button type="button" data-compare disabled>${esc(mailaiText('对比报告'))}</button></div>
       <div class="watch-list">${result.items.map((item,i)=>`<div class="watch-choice">
         <input type="checkbox" data-pick="${i}" aria-label="${esc(mailaiText('选择对比')+' '+item.title)}">
         <button type="button" data-result="${i}"><span>${esc(item.title)}<small>${esc(item.at.replace('T',' ').slice(0,16))} · ${esc(item.kind==='weekly'?mailaiText('营销周报'):mailaiText('分析报告'))}</small></span>
-        <b>${esc(item.pinned?mailaiText('已固定'):item.state==='waiting'?mailaiText('待补充材料'):mailaiText('打开'))}</b></button></div>`).join('')||esc(mailaiText('暂无匹配的成果'))}</div>
+        <b>${esc(item.pinned?mailaiText('已固定'):item.state==='waiting'?mailaiText('待补充材料'):mailaiText('打开'))}</b></button></div>`).join('')||esc(mailaiText('暂无匹配的报告'))}</div>
       <nav>${offset?button('results-prev',mailaiText('上一页')):''}${result.more?button('results-next',mailaiText('下一页')):''}</nav>`);
     const form=dialog.querySelector('form');
     const submit=dialog.querySelector('[data-compare]');
     const picks=dialog.querySelectorAll('[data-pick]');
     function syncSelection(){
       submit.disabled=chosen.size!==2;
-      dialog.querySelector('.watch-pick small').textContent=mailaiTemplate`选择两份成果对比 · 已选 ${chosen.size}/2`;
+      dialog.querySelector('.watch-pick small').textContent=mailaiTemplate`选择两份报告对比 · 已选 ${chosen.size}/2`;
       for(const el of picks){
         el.checked=chosen.has(resultKey(result.items[Number(el.dataset.pick)]));
         el.disabled=!el.checked&&chosen.size===2;
@@ -491,7 +493,7 @@
       ${canAnalyze&&s.skill!=='cleanup'&&eligible.length>20?`<small>${esc(mailaiTemplate`分 ${Math.ceil(eligible.length/20)} 批分析后再合并结论，将多次调用模型。`)}</small>`:''}
       ${report?`<section class="watch-report"><b>${esc(mailaiText('分析报告'))} · v${report.revision} · ${report.used}/${eligible.length} ${esc(mailaiText('封邮件'))}</b>
         <small>${esc(report.at.replace('T',' '))} · ${esc(mailaiText('根据节选生成，请打开原信核实。'))}</small>
-        ${report.conversation_id?button('conversation',mailaiText('查看成果'),report.conversation_id):''}
+        ${report.conversation_id?button('conversation',mailaiText('查看报告'),report.conversation_id):''}
         ${report.points.map(p=>`<p>${esc(p.text)} ${p.ids.map(id=>button('source','#'+id,id)).join(' ')}</p>`).join('')}
         </section>`:''}
       ${s.skill==='unread'? `<p>${esc(mailaiTemplate`范围内未读邮件共 ${r.total||0} 封`)}</p>`:''}
@@ -640,7 +642,7 @@
   function command(question) {
     const q=String(question||'').trim();
     if(window.mailaiDelegation.command(q))return true;
-    if(/^(?:请|帮我)?(?:打开|查看)?(?:我的)?成果中心[。！!]?$/u.test(q)){openAssistant();window.showSecretaryOutcomes();return true;}
+    if(/^(?:请|帮我)?(?:打开|查看)?(?:我的)?(?:历史报告|成果中心)[。！!]?$/u.test(q)){openAssistant();window.showSecretaryOutcomes();return true;}
     const pair=q.match(/^(?:请|帮我)?(?:对比|比较)(?:一下)?[「“"]([^」”"]{1,120})[」”"](?:和|与|、)[「“"]([^」”"]{1,120})[」”"](?:的)?(?:报告|成果)[。！!]?$/u);
     if(pair){open('compare',{queries:pair.slice(1)});return true;}
     const recent=q.match(/^(?:请|帮我)?(?:对比|比较)(?:一下)?(?:最近|上)(?:两|2)(?:份|次|期)(?:的)?(?:[「“"]([^」”"]{1,120})[」”"]|(营销周报|工作周报|项目进展|报价对比|报告|成果))[。！!]?$/u);

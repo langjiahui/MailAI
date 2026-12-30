@@ -17,6 +17,7 @@ module.exports=async function checkUnsentQuestions(p,sent){
     return {...mail,pinned:true,excluded:[0]};
   });
   await input.fill('帮我回复交期');
+  await p.locator('[data-mail-pin]').click();
   await p.evaluate(()=>selectEmail(2));
   const change=p.locator('#assistant-mail-context > [data-mail-switch]');
   await change.waitFor();

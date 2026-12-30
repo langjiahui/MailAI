@@ -23,7 +23,8 @@ from .mail_providers import discover
 from .mail_time import LOCAL_DAY
 from .mail_connection import issue_kind
 from .llm import client as llm_client
-from .llm.providers import KEYLESS_PLACEHOLDER, KEYLESS_PROVIDERS, PRESETS, completion_url, validate_extra
+from .llm import vision_service
+from .llm.providers import KEYLESS_PLACEHOLDER, KEYLESS_PROVIDERS, PRESETS, completion_url, stored_vision_model, validate_extra
 
 ENV_PATH = config.CONFIG_PATH
 ACCOUNTS_DIR = os.path.join(config.DATA_DIR, "accounts")
@@ -32,6 +33,7 @@ LEGACY_DB_PATH = os.path.join(config.DATA_DIR, "mailai.db")
 LEGACY_RAW_DIR = os.path.join(config.DATA_DIR, "raw")
 _session_credentials = {}
 _verified_model_fingerprints = set()
+_vision_checks = {}
 SESSION_CREDENTIAL_NOTICE = "系统凭据库保存失败，授权码仅在本次运行中使用；退出软件后需要重新登录。"
 
 
@@ -277,9 +279,20 @@ def public_config() -> dict:
         except (OSError, sqlite3.Error):
             return {"inbox": 0, "unread": 0}
     profiles = _model_profiles()
+    active_profile = profiles.get(config.LLM_PROVIDER, {})
+    vision_status = active_profile.get('vision_status') if all((
+        active_profile.get('base_url') == config.LLM_BASE_URL,
+        active_profile.get('model') == config.LLM_MODEL,
+        active_profile.get('multimodal_model') == config.MULTIMODAL_MODEL,
+        active_profile.get('vision_service') == config.MULTIMODAL_SERVICE,
+        active_profile.get('multimodal_enabled') == config.MULTIMODAL_ENABLED,
+    )) else None
     public_profiles = {provider: {key: value for key, value in values.items()
                                   if key not in ('verification_status', 'verified_fingerprint', 'api_key')}
                        for provider, values in profiles.items()}
+    for profile in public_profiles.values():
+        if profile.get('vision_service'):
+            profile['vision_service'] = vision_service.public(profile['vision_service'])
     return {
         "mail": {
             "logged_in": bool(config.IMAP_USER and config.IMAP_PASSWORD),
@@ -294,6 +307,8 @@ def public_config() -> dict:
             "extra_params": config.LLM_EXTRA_PARAMS, "multimodal_enabled": config.MULTIMODAL_ENABLED,
             "base_url": config.LLM_BASE_URL, "model": config.LLM_MODEL,
             "multimodal_model": config.MULTIMODAL_MODEL,
+            "vision_service": vision_service.public(config.MULTIMODAL_SERVICE),
+            "vision_status": vision_status,
             "document_input_mode": getattr(config, "DOCUMENT_INPUT_MODE", "auto"),
             "api_key_masked": _mask(config.LLM_API_KEY),
             "verify_ssl": config.LLM_VERIFY_SSL,
@@ -735,7 +750,12 @@ def logout_mail(clear_history: bool = False, account_id: str = "") -> dict:
 
 def _model_profiles():
     try:
-        return json.loads(Path(config.DATA_DIR, 'model_profiles.json').read_text(encoding='utf-8'))
+        profiles = json.loads(Path(config.DATA_DIR, 'model_profiles.json').read_text(encoding='utf-8'))
+        for profile in profiles.values():
+            profile['multimodal_model'] = stored_vision_model(
+                profile.get('base_url', ''), profile.get('model', ''),
+                profile.get('multimodal_model'), profile.get('vision_service'))
+        return profiles
     except (OSError, ValueError):
         return {}
 
@@ -743,6 +763,9 @@ def _model_profiles():
 def _model_fingerprint(resolved: dict) -> str:
     fields = {key: resolved.get(key) for key in (
         'provider', 'base_url', 'model', 'api_key', 'verify_ssl', 'extra_params')}
+    if resolved.get('vision_service'):
+        fields.update(vision_service=resolved.get('vision_service'), visual=resolved.get('multimodal_model'),
+                      enabled=resolved.get('multimodal_enabled'))
     if resolved.get('document_input_mode', 'auto') != 'auto':
         fields['document_input_mode'] = resolved['document_input_mode']
         if resolved['document_input_mode'] == 'native_pdf':
@@ -771,14 +794,20 @@ def _current_model_verified(profiles=None) -> bool:
     return True
 
 
-def _remember_model(resolved):
+def _remember_model(resolved, *, vision_status=None):
     profiles = _model_profiles()
     provider = resolved['provider']
+    service = resolved.get('vision_service')
+    if service and not credential_store.save(vision_service.vault_id(provider, service), service['api_key']):
+        raise ValueError('系统凭据库无法保存视觉服务密钥，请检查系统凭据库后重试')
     if not credential_store.save('model-profile:' + provider, resolved['api_key']):
         raise ValueError('系统凭据库无法保存模型密钥，请检查系统凭据库后重试')
     fingerprint = _model_fingerprint(resolved)
     previous = profiles.get(provider, {})
     profile = {key: value for key, value in resolved.items() if key != 'api_key'}
+    profile['vision_service'] = vision_service.public(service)
+    if vision_status:
+        profile['vision_status'] = vision_status
     previous_is_legacy = bool(previous) and not {
         'verification_status', 'verified_fingerprint'
     }.intersection(previous)
@@ -790,7 +819,7 @@ def _remember_model(resolved):
             current_is_legacy = False
     if (fingerprint in _verified_model_fingerprints
             or previous.get('verified_fingerprint') == fingerprint
-            or previous_is_legacy or current_is_legacy):
+            or (not service and (previous_is_legacy or current_is_legacy))):
         profile['verification_status'] = 'verified'
         profile['verified_fingerprint'] = fingerprint
     else:
@@ -838,14 +867,20 @@ def _model_values(values):
     document_mode = values.get('document_input_mode', getattr(config, 'DOCUMENT_INPUT_MODE', 'auto') if not changed else 'auto')
     if document_mode not in ('auto','text','native_pdf'):
         raise ValueError('请选择支持的文档读取方式')
+    service = values.get('vision_service', config.MULTIMODAL_SERVICE if not values else None)
+    visual_model = (values.get('multimodal_model', config.MULTIMODAL_MODEL if not values else '') or '').strip()
+    if service is not None and not visual_model:
+        raise ValueError('请填写独立视觉服务的模型名称')
+    visual = vision_service.resolve(provider, service, _model_profiles() if service and service.get('use_saved') else None)
     return dict(base_url=base_url, model=model, api_key=api_key, provider=provider, document_input_mode=document_mode,
                 extra_params=validate_extra(extra), verify_ssl=bool(values.get("verify_ssl", config.LLM_VERIFY_SSL)),
-                multimodal_enabled=bool(values.get("multimodal_enabled", config.MULTIMODAL_ENABLED)),
-                multimodal_model=(values.get("multimodal_model") or "").strip() or model)
+                multimodal_enabled=bool(values.get("multimodal_enabled", True if values else config.MULTIMODAL_ENABLED)),
+                multimodal_model=visual_model or model, vision_service=visual)
 
 
 def save_model(values: dict):
-    if set(values) == {'provider'}:
+    switching = set(values) == {'provider'}
+    if switching:
         saved = _model_profiles().get(values['provider'])
         if not saved:
             raise ValueError('此服务商尚未保存配置')
@@ -853,17 +888,27 @@ def save_model(values: dict):
     resolved = _model_values(values)
     # Preserve the previously active configuration before replacing it.
     if config.LLM_API_KEY and config.LLM_PROVIDER != resolved['provider']:
-        _remember_model(_model_values({}))
-    _remember_model(resolved)
+        current = _model_profiles().get(config.LLM_PROVIDER, {})
+        _remember_model(_model_values({}), vision_status=current.get('vision_status'))
+    # Only a check of this exact draft can affect the saved image capability.
+    status = values.get('vision_status') if switching else None
+    if not switching and resolved['multimodal_enabled']:
+        status = _vision_checks.get((_model_fingerprint(resolved), resolved['multimodal_model']))
+        if status == 'text_only':
+            resolved['multimodal_enabled'] = False
+    _remember_model(resolved, vision_status=status)
+    service = vision_service.public(resolved['vision_service'])
     updates = {"LLM_BASE_URL": resolved['base_url'], "LLM_MODEL": resolved['model'],
+               "MULTIMODAL_SERVICE": json.dumps(service, ensure_ascii=False),
                "LLM_PROVIDER": resolved['provider'], "LLM_API_KEY": resolved['api_key'],
                "LLM_VERIFY_SSL": resolved['verify_ssl'], "MULTIMODAL_MODEL": resolved['multimodal_model'],
                "MULTIMODAL_ENABLED": resolved['multimodal_enabled'],
                "DOCUMENT_INPUT_MODE": resolved['document_input_mode'],
                "LLM_EXTRA_PARAMS": json.dumps(resolved['extra_params'], ensure_ascii=False)}
     _persist(updates)
+    updates.update(LLM_EXTRA_PARAMS=resolved['extra_params'], MULTIMODAL_SERVICE=service)
     for key, value in updates.items():
-        setattr(config, key, resolved['extra_params'] if key == 'LLM_EXTRA_PARAMS' else value)
+        setattr(config, key, value)
     db.add_audit_log(None, action="model_config_change", actor="user",
                      reason=f"更新模型连接：{config.LLM_MODEL}",
                      meta={"base_url": config.LLM_BASE_URL, "model": config.LLM_MODEL})
@@ -873,6 +918,8 @@ def test_model(values: dict | None = None) -> dict:
     """Test text and, when requested, vision input without persisting the draft."""
     try:
         resolved = _model_values(values or {})
+        fingerprint = _model_fingerprint(resolved)
+        independent = resolved.pop('vision_service')
         document_mode = resolved.pop('document_input_mode')
         multimodal_enabled = resolved.pop('multimodal_enabled')
         multimodal_model = resolved.pop('multimodal_model')
@@ -885,41 +932,35 @@ def test_model(values: dict | None = None) -> dict:
         content = message.get('content') if isinstance(message, dict) else None
         if not isinstance(content, str) or not content.strip() or choice.get('finish_reason') == 'length':
             return {"ok": False, "message": "接口未返回完整文本，请检查模型名称、参数或推理长度限制"}
+        visual = independent if independent is not None else resolved
         if document_mode == 'native_pdf':
             from .assistant_documents import test_native_pdf
-            test_native_pdf(resolved, multimodal_model)
-        _verified_model_fingerprints.add(_model_fingerprint(_model_values(values or {})))
+            test_native_pdf(vision_service.validate(visual, multimodal_model), multimodal_model)
         if not multimodal_enabled:
+            _verified_model_fingerprints.add(fingerprint)
             return {"ok": True, "message": "文本连接成功：" + content[:80],
                     "multimodal": {"checked": False, "supported": False}}
 
-        # A model-list endpoint rarely gives portable, trustworthy capability metadata.
-        # Probe the exact configured model with a tiny synthetic PNG instead. It is
-        # deliberately small, contains no user data, and works with OpenAI-compatible APIs.
-        # Note: some gateways (e.g. Kimi Code) reject 1×1 probe pixels as "unsupported
-        # image format", so the probe is a real 96×96 drawing; and reasoning models may
-        # spend a few hundred tokens before the visible reply, so max_tokens stays high.
-        vision_request = [{"role": "user", "content": [
-            {"type": "text", "text": "请确认你收到了一张测试图片，只回复 OK。"},
-            {"type": "image_url", "image_url": {"url": (
-                "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABLklEQVR42u3b0Q0BQRQFUDtRhKYkavCpAiWowKcaJJrySaIABSCZnZ2RfTvnfgovnNxnkzWGx+u5kt9JCAABAgQIECBAgAQQoPpZ5zxpez7+7Q3dDicNsmKAAAkgQIAAAQIECBAgAQQIECBAgAABEkCAAAECBAgQIAEECBAgQIDiZ/B/MQ0CBGg183PSM8/9uv98cLO79P4l/dWlulRIoEyaKkypB53iVwVrUPGHnFKl1JVOwRyX+UUA1apPwbTUm87YmVYsOFCL+oyarEGAFgzUbr/y52sQIECAAAEC1CS17itPma9BgJYN1G7LMidrUHygFiXKnxmjQXWNRk2zYksBqlWisXPi/fRcfJOojDjeipV9zuICOt3RwRlF54NcxQABAgRIAAECBAhQtLwBOSlWOS7d9dMAAAAASUVORK5CYII="
-            )}},
-        ]}]
+        shared = independent is None and multimodal_model == resolved['model']
+        check = (fingerprint, multimodal_model)
         try:
-            visual_result = llm_client.chat_completion(
-                vision_request, temperature=0, max_tokens=512, timeout=30,
-                raise_errors=True, **{**resolved, "model": multimodal_model})
-            visual_choices = visual_result.get('choices') if isinstance(visual_result, dict) else None
-            visual_choice = (visual_choices or [{}])[0] if isinstance(visual_choices, list) else {}
-            visual_content = (visual_choice.get('message') or {}).get('content') if isinstance(visual_choice, dict) else None
-            if not isinstance(visual_content, str) or not visual_content.strip() or visual_choice.get('finish_reason') == 'length':
-                raise RuntimeError('图片测试未返回完整结果')
+            if not vision_service.probe(visual, multimodal_model):
+                raise ValueError("模型未读对测试图片中的数字，请重试或单独配置视觉模型。")
         except (ValueError, RuntimeError) as visual_exc:
-            return {"ok": True,
-                    "message": "文本连接成功，但图片识别不可用：" + str(visual_exc),
-                    "multimodal": {"checked": True, "supported": False,
-                                   "model": multimodal_model,
-                                   "message": "请关闭图片识别，或填写支持图片输入的多模态模型后重新测试。"}}
+            # An unavailable image input must not block a working text-only endpoint.
+            # An explicitly chosen alternative, however, needs to pass before activation.
+            if shared:
+                _verified_model_fingerprints.add(fingerprint)
+                _vision_checks[check] = 'text_only'
+            else:
+                _vision_checks.pop(check, None)
+            detail = (str(visual_exc) if isinstance(visual_exc, ValueError)
+                      else "请检查视觉服务地址、密钥与模型是否支持图片输入。")
+            return {"ok": True, "message": "文本连接成功，但图片识别不可用：" + detail,
+                    "multimodal": {"checked": True, "supported": False, "text_only": shared,
+                                   "model": multimodal_model, "message": detail}}
+        _vision_checks[check] = 'supported'
+        _verified_model_fingerprints.add(fingerprint)
         return {"ok": True, "message": "文本与图片识别连接均成功：" + content[:80],
                 "multimodal": {"checked": True, "supported": True, "model": multimodal_model}}
     except (ValueError, RuntimeError) as exc:

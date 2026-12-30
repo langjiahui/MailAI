@@ -4,7 +4,7 @@
 设计约定：
 - 纯 Python 标准库实现，离线可用，输出完全确定（同样输入永远同样字节）；
 - JS 拼接语义与原来的多个 <script> 标签完全一致（共享全局作用域）；
-- CSS 拼接语义与原来的 70 个 <link rel="stylesheet"> 标签完全一致（严格保持层叠顺序），
+- CSS 保持原有层叠顺序和选择器权重，统一处理指针操作触发的焦点样式，
   把首屏 70 次本地样式请求合并为 1 次；
 - 产物 app/web/static/bundle.js 与 app/web/static/bundle.css 需要提交；
   index.html 中的 ?v= 缓存版本号由内容哈希生成，本脚本同时负责回写；
@@ -60,13 +60,26 @@ def build_js() -> tuple[str, str]:
     return bundle, digest
 
 
+# Guard the focused control itself, including inside :is(), :has() and
+# :not(). :where() adds no specificity, so hover, expanded and selected
+# states still cascade normally. Leave strings, comments and :focus-within
+# alone (the latter also controls editor layout and keyboard reachability).
+FOCUS_TOKEN = re.compile(r'''/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(:focus(?:-visible)?)(?![\w-])''', re.S)
+
+
+def scope_focus_styles(css: str) -> str:
+    return FOCUS_TOKEN.sub(
+        lambda match: match[0] + (':where(:not([data-pointer-focus]))' if match[1] else ''), css
+    )
+
+
 def build_css() -> tuple[str, str]:
     parts = [CSS_PROLOGUE]
     for name in read_manifest(CSS_MANIFEST, "frontend/styles.txt"):
         path = STATIC / name
         if not path.is_file():
             raise SystemExit(f"样式清单中的源文件不存在: {name}")
-        text = path.read_text(encoding="utf-8")
+        text = scope_focus_styles(path.read_text(encoding="utf-8"))
         parts.append(f'\n/* ---- {name} ---- */\nmailai-sheet[data-s="{name}"]{{--s:0}}\n{text}\n')
     bundle = "".join(parts)
     digest = hashlib.sha256(bundle.encode("utf-8")).hexdigest()[:12]

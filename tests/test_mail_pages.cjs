@@ -125,7 +125,8 @@ assert.match(styles, /\.reading-pane::-webkit-scrollbar[\s\S]*display:\s*none !i
 assert.match(styles, /\.mailai-scroll-indicator[\s\S]*border-radius:\s*999px/, 'The replacement scroll indicator must have fully rounded ends');
 assert.match(styles, /\.mailai-scroll-indicator\.is-visible\s*\{\s*opacity:\s*1/, 'The replacement indicator must only appear in its active state');
 assert.doesNotMatch(styles, /\.(?:sidebar|email-list|reading-pane):hover::-webkit-scrollbar-thumb/, 'Main panel scrollbars must not remain visible merely because the pointer is hovering');
-assert.match(source, /function showScrollIndicator\(target\)[\s\S]*classList\.add\('is-visible'\)[\s\S]*classList\.remove\('is-visible'\)[\s\S]*}, 520\)/, 'The custom indicator must automatically clear after scroll inactivity');
+const indicators = fs.readFileSync(path.join(__dirname, '../app/web/static/scroll-indicators.js'), 'utf8');
+assert.match(indicators, /function showScrollIndicator\(target\)[\s\S]*classList\.add\('is-visible'\)[\s\S]*classList\.remove\('is-visible'\)[\s\S]*}, 520\)/, 'The custom indicator must automatically clear after scroll inactivity');
 const start = source.indexOf('async function loadMailPages(');
 const end = source.indexOf('// ===== 侧边栏统计', start);
 let release;

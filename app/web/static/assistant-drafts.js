@@ -209,6 +209,7 @@ window.mailaiDrafts=(()=>{
   });
   document.addEventListener('mailai:language-changed',render);
   return {park,scopeChosen,blocked,hasInput,render,cite,syncQuote,
+    hasNewMailDraft:id=>drafts().some(d=>!d.cid&&d.mail?.email_id===Number(id)),
     quote:()=>quote,clearQuote:()=>setQuote(null),
     forMail:id=>resume(drafts().findLast(d=>!d.cid&&d.mail?.email_id===id)),
     forHistory:id=>resume(drafts().findLast(d=>d.cid===id),true),

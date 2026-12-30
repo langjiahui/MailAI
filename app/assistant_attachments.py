@@ -16,10 +16,16 @@ MAX_TOTAL = 20 * 1024 * 1024
 MAX_TEXT = 16000
 MAX_COMBINED_TEXT = 30000
 MAX_LOCAL_LOOKUP_TEXT = 300000
-SUPPORTED = {'png','jpg','jpeg','webp','pdf','docx','xls','xlsx','pptx','txt','csv','md'}
+TEXT_FORMATS = {'txt', 'csv', 'tsv', 'md', 'markdown', 'json', 'jsonl', 'xml', 'html', 'htm',
+                'yaml', 'yml', 'log', 'rst', 'tex', 'ics', 'vcf', 'srt', 'vtt'}
+OFFICE_FORMATS = {'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'}
+ARCHIVE_FORMATS = {'zip', 'rar', '7z', 'tar', 'tgz', 'tar.gz'}
+SUPPORTED = {'png','jpg','jpeg','webp','pdf','xls'} | TEXT_FORMATS | OFFICE_FORMATS | ARCHIVE_FORMATS
 
 
 def kind(name):
+    if str(name).lower().endswith('.tar.gz'):
+        return 'tar.gz'
     return str(name).rsplit('.', 1)[-1].lower()
 
 
@@ -55,6 +61,49 @@ def _xml(archive, path):
     return ET.fromstring(raw)
 
 
+def slide_paths(archive):
+    """Resolve the presentation's display order, including reordered and deleted slides."""
+    paths = {n for n in archive.namelist() if re.fullmatch(r'ppt/slides/slide\d+\.xml', n)}
+    if 'ppt/presentation.xml' not in archive.namelist():
+        return sorted(paths, key=lambda n: int(re.search(r'slide(\d+)', n)[1]))
+    rels = {r.get('Id'): posixpath.normpath(posixpath.join('ppt', r.get('Target', ''))).lstrip('/')
+            for r in _xml(archive, 'ppt/_rels/presentation.xml.rels')
+            if r.get('TargetMode') != 'External' and r.get('Type', '').endswith('/slide')}
+    ordered = [rels.get(node.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'))
+               for node in _xml(archive, 'ppt/presentation.xml').findall('./{*}sldIdLst/{*}sldId')]
+    if not ordered or len(set(ordered)) != len(ordered) or not set(ordered) <= paths:
+        raise ValueError('演示文稿页序不完整，请重新另存为 PPTX')
+    return ordered
+
+
+def _slide_details(archive, path, visited):
+    """Only read local slide notes and chart caches once. Never resolve embedded links."""
+    rels = 'ppt/slides/_rels/' + posixpath.basename(path) + '.rels'
+    if rels not in archive.NameToInfo:
+        return
+    for rel in _xml(archive, rels):
+        if rel.get('TargetMode', '').lower() == 'external':
+            continue
+        target = posixpath.normpath(posixpath.join('ppt/slides', rel.get('Target', ''))).lstrip('/')
+        if target in visited or target not in archive.NameToInfo:
+            continue
+        visited.add(target)
+        if re.fullmatch(r'ppt/notesSlides/notesSlide\d+\.xml', target):
+            for shape in _xml(archive, target).findall('.//{*}sp'):
+                marker = shape.find('.//{*}ph')
+                if marker is not None and marker.get('type') != 'body':
+                    continue
+                note = ''.join(n.text or '' for n in shape.findall('.//{*}t')).strip()
+                if note:
+                    yield '演讲备注 ' + note
+        elif re.fullmatch(r'ppt/charts/chart\d+\.xml', target):
+            for series in _xml(archive, target).findall('.//{*}ser'):
+                for part in ('tx', 'cat', 'val', 'xVal', 'yVal'):
+                    values = [n.text or '' for n in series.findall('./{*}' + part + '//{*}v')]
+                    if values:
+                        yield f'图表缓存 {part} ' + ' | '.join(values)
+
+
 def _office(raw, ext, *, expanded=False):
     chunks, notes = [], []
     char_count = 0
@@ -76,20 +125,32 @@ def _office(raw, ext, *, expanded=False):
             raise ValueError('文档展开后过大，请先拆分')
         if any('vbaproject' in i.filename.lower() for i in infos):
             raise ValueError('暂不分析含宏的附件，请导出为无宏文档或 PDF')
-        if ext == 'docx':
+        if ext in ('odt', 'ods', 'odp'):
+            root = _xml(z, 'content.xml')
+            for node in root.iter():
+                if node.tag.endswith(('}p', '}h')) and not add(''.join(node.itertext())):
+                    break
+            notes.append('提取 OpenDocument 中的段落和表格文字，不运行脚本或公式，不含图片。')
+        elif ext == 'docx':
             root = _xml(z, 'word/document.xml')
             for p in root.iter('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p'):
                 if not add(''.join(n.text or '' for n in p.iter('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t'))):
                     break
             notes.append('提取正文与表格文字；不含图片、批注、页眉页脚或修订语义。')
         elif ext == 'pptx':
-            slides = sorted((n for n in z.namelist() if re.fullmatch(r'ppt/slides/slide\d+\.xml', n)), key=lambda n:int(re.search(r'slide(\d+)',n)[1]))
-            slide_limit = 80 if expanded else 30
-            for number, path in enumerate(slides[:slide_limit], 1):
-                root = _xml(z,path)
-                if not add(f'幻灯片 {number}\n' + '\n'.join(n.text or '' for n in root.iter('{http://schemas.openxmlformats.org/drawingml/2006/main}t'))):
+            slides = slide_paths(z)
+            complete = 0
+            visited = set()
+            for number, path in enumerate(slides, 1):
+                root = _xml(z, path)
+                lines = [n.text or '' for n in root.findall('.//{*}t')]
+                lines.extend(_slide_details(z, path, visited))
+                if not add(f'幻灯片 {number}\n' + ('\n'.join(lines).strip() or '（无可提取文字）')):
                     break
-            notes.append(f'提取前 {min(slide_limit,len(slides))}/{len(slides)} 页文字；不含图片、图表数据、备注和动画。')
+                complete += 1
+            notes.append(f'按页序提取 {complete}/{len(slides)} 页文字，含可读取的演讲备注和图表缓存，不含图片、动画或外部数据。')
+            if complete < len(slides):
+                notes.append('达到 30 万字符上限，后续内容未读取。')
         else:
             ns = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
             strings = []
@@ -229,8 +290,17 @@ def extract(email_id, index, digest=None, *, include_lookup=False):
     fingerprint = hashlib.sha256(raw).hexdigest()
     if digest is not None and fingerprint != digest:
         raise ValueError('附件内容已变化，请重新预览并选择')
+    return extract_content(att, email_id, index, fingerprint, include_lookup=include_lookup)
+
+
+def extract_content(att, email_id, index, fingerprint, *, include_lookup=False):
+    """Decode a validated attachment or a bounded, non-archive member in memory."""
+    raw = att['payload']
     name = str(att.get('name') or '未命名附件')[:240]
     ext = kind(name)
+    if ext in ARCHIVE_FORMATS:
+        from .assistant_archives import extract
+        return extract(name, raw, email_id, index, fingerprint, include_lookup)
     image = None
     try:
         if ext in ('png','jpg','jpeg','webp'):
@@ -239,14 +309,14 @@ def extract(email_id, index, digest=None, *, include_lookup=False):
             text, note = '', '图片将交给多模态模型识别；请核对小字、金额和日期。'
         elif ext == 'pdf':
             text, note = _pdf(raw)
-        elif ext in ('docx','xlsx','pptx'):
+        elif ext in OFFICE_FORMATS:
             text, note = _office(raw,ext)
         elif ext == 'xls':
             security = analyze_attachment(name, att.get('content_type') or '', raw)
             if security.get('has_macro'):
                 raise ValueError('暂不分析含宏的旧版 XLS，请另存为无宏 XLSX 或 PDF')
             text, note = _legacy_xls(raw)
-        elif ext in ('txt','csv','md'):
+        elif ext in TEXT_FORMATS:
             text = None
             for encoding in ('utf-8-sig','utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8','gb18030'):
                 try:text=raw.decode(encoding);break
@@ -261,7 +331,7 @@ def extract(email_id, index, digest=None, *, include_lookup=False):
     except Exception as exc:
         raise ValueError('附件无法解析，可能损坏、加密或格式不匹配，请转换后重试') from exc
     lookup_text, lookup_note = text, note
-    if include_lookup and ext in ('docx', 'xlsx', 'pptx'):
+    if include_lookup and ext == 'xlsx':
         lookup_text, lookup_note = _office(raw, ext, expanded=True)
     elif include_lookup and ext == 'xls':
         lookup_text, lookup_note = _legacy_xls(raw, expanded=True)
@@ -328,4 +398,5 @@ def model_text(question, material):
 
 
 def history_text(question, materials):
+    materials = [m for m in materials if not m.get('body_kind')]
     return question + ('\n（本次参考附件：'+'；'.join(f'{i+1}. {m["name"]}'+('〔节选〕' if m['truncated'] else '') for i,m in enumerate(materials))+'。）' if materials else '')

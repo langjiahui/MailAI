@@ -492,12 +492,12 @@ html[data-theme] body #assistant-panel .assistant-composer {
  border:1px solid color-mix(in srgb,var(--desk-muted) 18%,transparent)!important;
  box-shadow:0 3px 16px #00000009!important;
 }
-html[data-theme] body #assistant-panel .assistant-composer:focus-within {
+html[data-theme] body #assistant-panel .assistant-composer:has(:focus-visible) {
  border-color:color-mix(in srgb,var(--desk-accent) 50%,var(--desk-line))!important;
  box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-accent) 6%,transparent),0 4px 16px #0000000a!important;
 }
 @media(prefers-contrast:more) {
- html[data-theme] body #assistant-panel .assistant-composer:focus-within { outline:2px solid var(--desk-accent); }
+ html[data-theme] body #assistant-panel .assistant-composer:has(:focus-visible) { outline:2px solid var(--desk-accent); }
 }
 #assistant-panel .assistant-privacy {
  background:transparent!important; padding-bottom:10px;
@@ -1263,7 +1263,7 @@ html[data-theme="dark"] .assistant-turn-preview {
 #outcome-library form:hover {
  border-color:color-mix(in srgb,var(--desk-accent) 28%,var(--desk-line))!important;
 }
-#outcome-library form:focus-within {
+#outcome-library form:has(:focus-visible) {
  background:var(--desk-surface)!important;
  border-color:color-mix(in srgb,var(--desk-accent) 55%,var(--desk-line))!important;
  box-shadow:0 0 0 3px color-mix(in srgb,var(--desk-accent) 12%,transparent)!important;
@@ -1363,7 +1363,7 @@ html[data-theme="dark"] #outcome-library .result-diff-pill.is-removed { color:#f
 #assistant-panel :is(.skill-row,.assistant-history-row,.secretary-card,.task-lib-card,.run-sheet,.result-body) :is(button,summary,select):focus-visible,
 #assistant-panel .task-lib-card:focus-visible{outline:2px solid var(--desk-accent);outline-offset:2px}
 #assistant-panel .run-sheet :is(header,nav){flex-wrap:wrap}
-#assistant-panel .assistant-history-row:focus-within .assistant-history-delete{opacity:1!important;visibility:visible}
+#assistant-panel .assistant-history-row:has(:focus-visible) .assistant-history-delete{opacity:1!important;visibility:visible}
 @media(hover:none){
  #assistant-panel .assistant-history-row .assistant-history-delete{opacity:1!important;visibility:visible}
 }
@@ -1738,7 +1738,7 @@ html[data-theme] body #assistant-panel .assistant-welcome .organize-hint {
  transform-origin:left center;
  animation:xiaoyouBubblePop 420ms cubic-bezier(.22,1.12,.36,1) both,xiaoyouBubbleFloat 2.8s ease-in-out 460ms 1;
 }
-html[data-theme] body #assistant-panel .assistant-welcome .organize-hint:is(:hover,:focus-within) {
+html[data-theme] body #assistant-panel .assistant-welcome .organize-hint:is(:hover,:has(:focus-visible)) {
  animation-play-state:running,paused;
 }
 html[data-theme="dark"] body #assistant-panel .assistant-welcome .organize-hint {

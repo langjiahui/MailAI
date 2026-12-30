@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 96 96">
+  <!-- The static cursor and the articulated hand share the same artwork.
+       The middle fingertip rests on (45,87) in this coordinate system. -->
+  <style>svg:has(> g:target) > g:not(:target) { display:none }</style>
+  <defs>
+    <radialGradient id="back" cx=".39" cy=".42" r=".65">
+      <stop stop-color="#fff3db"/><stop offset=".47" stop-color="#ffdbba"/>
+      <stop offset=".8" stop-color="#f6ad8d"/><stop offset="1" stop-color="#c57260"/>
+    </radialGradient>
+    <radialGradient id="knuckle" cx=".35" cy=".27" r=".78">
+      <stop stop-color="#fff5e1"/><stop offset=".45" stop-color="#ffe0bf"/>
+      <stop offset=".79" stop-color="#f6b699"/><stop offset="1" stop-color="#d9806f"/>
+    </radialGradient>
+    <linearGradient id="joint" x2="0" y2="1">
+      <stop stop-color="#ffd2ae" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#ffdbbb" stop-opacity=".96"/>
+      <stop offset="1" stop-color="#ffe2c4"/>
+    </linearGradient>
+    <radialGradient id="wool" cx=".37" cy=".26" r=".71">
+      <stop stop-color="#f9fdff"/><stop offset=".46" stop-color="#cae8fa"/>
+      <stop offset=".75" stop-color="#91badb"/><stop offset="1" stop-color="#5889b0"/>
+    </radialGradient>
+  </defs>
+  <g id="pat-thumb" stroke="#b76d58" stroke-width="1.5">
+    <path fill="url(#back)" d="M58 26Q71 29 76 45C79 54 86 57 85 64C84 71 77 72 72 67Q61 56 55 42Z"/>
+    <path fill="#ffddd0" stroke="none" d="M76 59q4-3 7 3c1 4-2 7-5 4q-5-5-2-7"/>
+  </g>
+  <g id="pat-palm">
+    <path fill="url(#back)" stroke="#b76d58" stroke-width="1.7" d="M32 11C31 26 18 30 18 55Q18 63 27 62L65 60Q75 59 74 47C73 33 63 29 65 15Z"/>
+    <path fill="#af5942" opacity=".22" d="M27 26Q49 38 68 31L64 19 30 17Z"/>
+    <path fill="#fff7e9" opacity=".64" d="M24 44Q26 33 34 30Q30 40 24 44"/>
+  </g>
+  <g id="pat-little">
+    <path fill="url(#knuckle)" stroke="#bd755f" stroke-width="1.5" d="M19 48c-1 6-5 16-3 22 2 7 10 6 12 0l5-19"/>
+    <path fill="#ffe9dd" d="M18 67q5-3 7 1c0 6-7 7-7-1"/>
+  </g>
+  <g id="pat-ring">
+    <path fill="url(#knuckle)" stroke="#bd755f" stroke-width="1.5" d="M29 50C28 58 24 68 26 77C28 86 37 85 39 78L44 55"/>
+    <path fill="#ffeadf" d="M28 75q4-4 9 0c0 8-9 9-9 0"/>
+  </g>
+  <g id="pat-middle">
+    <path fill="url(#knuckle)" stroke="#b96e58" stroke-width="1.5" d="M42 52C41 61 36 72 37 81C38 91 50 93 52 82L57 53"/>
+    <path fill="#ffe9df" d="M40 80q5-4 10 0c0 9-10 9-10 0"/>
+    <path fill="none" stroke="#fff9f2" stroke-width="1.6" stroke-linecap="round" d="M42 81l.5 2"/>
+  </g>
+  <g id="pat-index">
+    <path fill="url(#knuckle)" stroke="#b76d58" stroke-width="1.6" d="M56 50C55 59 51 70 52 78C53 88 64 88 66 79L73 54Q75 48 73 44"/>
+    <path fill="#ffe6db" d="M55 76q5-4 9 0c-1 9-10 9-9 0"/>
+    <path fill="none" stroke="#fff8ef" stroke-linecap="round" stroke-width="1.5" d="M57 77v2"/>
+  </g>
+  <g id="pat-bridge">
+    <path fill="url(#joint)" d="M19 46Q21 38 29 34L67 35 73 46Q74 51 71 55Q64 49 56 55Q50 50 42 55Q35 49 29 53Q24 48 19 51Z"/>
+    <path fill="none" stroke="#fff4df" stroke-width="2.4" stroke-linecap="round" opacity=".77" d="M27 47l-1 1m9 0 2-1m10 1 3-1m12 1 2-1"/>
+  </g>
+  <g id="pat-cuff">
+    <path fill="url(#wool)" stroke="#547e9d" stroke-width="1.7" d="M25 8C25-3 70 0 72 10L71 23C70 33 22 27 23 19Z"/>
+    <path fill="none" stroke="#507b9d" stroke-width="2.1" opacity=".34" stroke-linecap="round" d="M30 11l-1 8m8-6-1 9m8-8-1 9m8-9-1 9m8-9-1 9m8-10-1 8"/>
+    <path fill="none" stroke="#fff" opacity=".86" stroke-linecap="round" stroke-width="2.5" d="M29 8q4-4 19-3"/>
+  </g>
+</svg>

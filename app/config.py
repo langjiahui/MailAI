@@ -7,6 +7,7 @@ import types
 from dotenv import load_dotenv
 from .paths import APP_DIR, CONFIG_PATH, DATA_DIR as USER_DATA_DIR, FROZEN, ensure_dirs
 from .account_context import current as _account_context
+from .llm.providers import stored_vision_model
 
 
 class _AccountConfiguration(types.ModuleType):
@@ -92,7 +93,7 @@ HISTORY_DEEP_SCAN_LIMIT = max(0, _i("HISTORY_DEEP_SCAN_LIMIT", 500))
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "custom")
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.deepseek.com")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
-LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-chat")
+LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-flash")
 LLM_TIMEOUT = _i("LLM_TIMEOUT", 60)
 LLM_DIGEST_TIMEOUT = _i("LLM_DIGEST_TIMEOUT", 45)
 LLM_DIGEST_MAX_TOKENS = _i("LLM_DIGEST_MAX_TOKENS", 1400)
@@ -105,6 +106,17 @@ REDACT_BEFORE_LLM = _b("REDACT_BEFORE_LLM", False)
 MULTIMODAL_ENABLED = _b("MULTIMODAL_ENABLED", True)
 DOCUMENT_INPUT_MODE = os.getenv("DOCUMENT_INPUT_MODE", "auto").strip()
 MULTIMODAL_MODEL = os.getenv("MULTIMODAL_MODEL", "").strip() or LLM_MODEL
+# A malformed independent target must never silently route images to the text endpoint.
+try:
+    MULTIMODAL_SERVICE = json.loads(os.getenv("MULTIMODAL_SERVICE") or "null")
+    if MULTIMODAL_SERVICE is not None:
+        MULTIMODAL_SERVICE = {key: MULTIMODAL_SERVICE[key] for key in ('provider', 'base_url', 'verify_ssl')}
+        if (not all(isinstance(MULTIMODAL_SERVICE[k], str) for k in ('provider', 'base_url'))
+                or not isinstance(MULTIMODAL_SERVICE['verify_ssl'], bool)):
+            raise ValueError
+except (KeyError, TypeError, ValueError):
+    MULTIMODAL_SERVICE = {}
+MULTIMODAL_MODEL = stored_vision_model(LLM_BASE_URL, LLM_MODEL, MULTIMODAL_MODEL, MULTIMODAL_SERVICE)
 MULTIMODAL_MAX_IMAGES = _i("MULTIMODAL_MAX_IMAGES", 2)
 MULTIMODAL_MAX_IMAGE_BYTES = _i("MULTIMODAL_MAX_IMAGE_BYTES", 2 * 1024 * 1024)
 

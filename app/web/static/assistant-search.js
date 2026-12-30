@@ -401,13 +401,14 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
     button.type='button';
     button.className='assistant-turn-btn';
     button.setAttribute('data-turn-'+name,'');
-    button.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true">'+art+'</svg><span aria-hidden="true"></span>';
+    button.innerHTML=(name==='save'?xiaoyouIcon('file'):'<svg viewBox="0 0 20 20" aria-hidden="true">'+art+'</svg>')+'<span aria-hidden="true"></span>';
     labelTurnAction(button,label);
     footer.append(button);
     return button;
   };
   action('copy','harnessUx.copyFull','<rect x="7" y="7" width="10.5" height="10.5" rx="2.5"/><path d="M4.5 13A2.5 2.5 0 0 1 2.5 10.5V5A2.5 2.5 0 0 1 5 2.5h5.5A2.5 2.5 0 0 1 13 4.5"/><path class="turn-check" d="m3.5 10.5 4.2 4.2 8.8-9.4"/>');
-  if(canSave)action('save',saveLabel,'<path d="M6 2.5h8a2 2 0 0 1 2 2v13l-6-4-6 4v-13a2 2 0 0 1 2-2Z"/>');
+  window.mailaiLibrary?.controls(footer);
+  if(canSave)action('save',saveLabel);
   if(trackable)action('task','harnessUx.turnTaskBtn','<circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.8 1.8"/>');
   if(turnQuestion(node))action('retry','harnessUx.regenerate','<path d="M16.5 7a7 7 0 1 0 .3 5.3M16.5 2.8V7h-4.2"/>');
   const more=action('more','runs.more','<g fill="currentColor" stroke="none"><circle cx="4" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="16" cy="10" r="1.4"/></g>');
@@ -490,10 +491,10 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
           turnSave.dataset.savedAccount=accountId;
           turnSave.disabled=false;
         }
-        turnAction(turnSave,'applied',mailaiText('已存入成果'));
+        turnAction(turnSave,'applied',mailaiText('已保存为报告'));
         turnSave.classList.add('is-done');
         labelTurnAction(turnSave,saved.mid?'harnessUx.savedOutcomeView':'harnessUx.savedOutcomeTick');
-        toast(mailaiText('已保存到成果中心'), 'success');
+        toast(mailaiText('已保存为报告'), 'success');
       } catch (err) {
         if(accountId!==activeMailAccount()?.id||!turnSave.isConnected)return;
         turnAction(turnSave,'failed',mailaiSystemMessage(err.message));
@@ -513,7 +514,7 @@ function decorateAssistantBotTurn(node, rawText = '', structuredActions = null) 
       if (assistantController) return toast(mailaiText('请先等待当前回答完成，或停止生成'), 'warn');
       const response = turnRetry.closest('.assistant-message.bot');
       const q = turnQuestion(response);
-      if (q) askAssistant(q,null,[],[],false,{quote:response?._mailQuote});
+      if (q) askAssistant(q,null,[],[],false,{quote:response?._mailQuote,libraryRefs:response?._libraryRefs});
     }
   });
   let pop = null, hideTimer = null;
@@ -2296,12 +2297,12 @@ document.getElementById('assistant-panel')?.addEventListener('click', async even
         body:JSON.stringify({title, headers:data.headers, rows:data.rows, ids}),
       });
       if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
-      turnAction(saveOutcomeBtn,'applied',mailaiText('已存入成果'));
+      turnAction(saveOutcomeBtn,'applied',mailaiText('已保存为报告'));
       saveOutcomeBtn.dataset.saved = '1';
       if(saved.mid)saveOutcomeBtn.dataset.savedMid=saved.mid;
       saveOutcomeBtn.dataset.savedAccount=accountId;
-      saveOutcomeBtn.innerHTML = esc(mailaiText('已存入成果 · 查看')) + assistantInlineIcon('arrow');
-      toast(mailaiText('已保存到「成果」页，可随时检索、固定或对比'), 'success');
+      saveOutcomeBtn.innerHTML = esc(mailaiText('已保存为报告 · 查看')) + assistantInlineIcon('arrow');
+      toast(mailaiText('已保存到历史报告，可随时检索、固定或对比'), 'success');
     } catch (err) {
       if(accountId!==activeMailAccount()?.id||!saveOutcomeBtn.isConnected)return;
       turnAction(saveOutcomeBtn,'failed',mailaiSystemMessage(err.message));

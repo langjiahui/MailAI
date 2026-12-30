@@ -262,7 +262,7 @@ def _report_turn(meta, ids, explicit=False):
     return []
 
 
-def _scoped_history(conversation_id, ids, report_id=None):
+def _scoped_history(conversation_id, ids, report_id=None, *, max_turns=3, since=None):
     """Keep only consecutive, completed turns about exactly this source scope.
 
     Saved source metadata is authoritative. Old assistant prose and client-sent
@@ -290,10 +290,13 @@ def _scoped_history(conversation_id, ids, report_id=None):
                              '$.report_id')=? ORDER BY id DESC LIMIT 12''',
                 (conversation_id, report_id, report_id)).fetchall()
         else:
-            rows = c.execute('SELECT id,role,content,sources,harness_meta FROM assistant_messages WHERE conversation_id=? '
-                             'ORDER BY id DESC LIMIT 12', (conversation_id,)).fetchall()
+            rows = c.execute('SELECT id,role,content,sources,harness_meta,created_at FROM assistant_messages '
+                             'WHERE conversation_id=? ORDER BY id DESC LIMIT ?',
+                             (conversation_id, max(12, 2 * max_turns))).fetchall()
     history, waiting_user = [], False
     for row in rows:
+        if not report_id and since and (row['created_at'] or '') < since:
+            break
         if row['role'] == 'assistant':
             if waiting_user:
                 break
@@ -323,7 +326,7 @@ def _scoped_history(conversation_id, ids, report_id=None):
         else:
             break
         history.append({'role': row['role'], 'content': str(row['content'])[:1000]})
-        if len(history) >= 6 - len(anchor) and not waiting_user:
+        if len(history) >= 2 * max_turns - len(anchor) and not waiting_user:
             break
     if waiting_user:
         history.pop()

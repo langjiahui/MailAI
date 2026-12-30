@@ -3,7 +3,7 @@ import base64
 import logging
 
 from .. import config, parser
-from . import client
+from . import client, vision_service
 
 log = logging.getLogger(__name__)
 
@@ -53,9 +53,15 @@ def analyze_images(email: dict) -> dict | None:
         {"role": "system", "content": _SYSTEM},
         {"role": "user", "content": [{"type": "text", "text": context}, *images]},
     ]
+    target = vision_service.snapshot()
+    try:
+        vision_service.validate({'base_url': config.LLM_BASE_URL} if target is None else target,
+                                config.MULTIMODAL_MODEL)
+    except ValueError:
+        return None
     result = client.chat_completion(
         messages, response_format={"type": "json_object"}, temperature=0.1,
-        max_tokens=600, model=config.MULTIMODAL_MODEL,
+        max_tokens=600, model=config.MULTIMODAL_MODEL, **(target or {}),
     )
     if not result:
         return None

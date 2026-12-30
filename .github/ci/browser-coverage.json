@@ -444,6 +444,9 @@
     "file": "tests/test_interaction_continuity_browser.cjs"
   },
   {
+    "file": "tests/test_assistant_library_browser.cjs"
+  },
+  {
     "file": "tests/test_assistant_divider_browser.cjs"
   },
   {
@@ -481,6 +484,15 @@
   },
   {
     "file": "tests/test_assistant_portrait_browser.cjs"
+  },
+  {
+    "file": "tests/test_companion_pat_browser.cjs"
+  },
+  {
+    "file": "tests/test_companion_pat_browser.cjs",
+    "env": {
+      "MAILAI_BROWSER": "webkit"
+    }
   },
   {
     "file": "tests/test_companion_life_browser.cjs"

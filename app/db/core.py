@@ -457,6 +457,24 @@ CREATE TABLE IF NOT EXISTS assistant_messages (
     harness_meta TEXT DEFAULT '',
     created_at TEXT
 );
+-- Explicitly saved copies outlive the original chat and the generated file cache.
+CREATE TABLE IF NOT EXISTS assistant_saved_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK(kind IN ('favorite','library')),
+    message_id INTEGER,
+    file_id TEXT NOT NULL DEFAULT '',
+    project TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    filename TEXT,
+    mime TEXT,
+    data BLOB,
+    created_at TEXT NOT NULL,
+    UNIQUE(kind,message_id,file_id)
+);
+CREATE INDEX IF NOT EXISTS idx_assistant_saved_created ON assistant_saved_items(created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS idx_assistant_messages_chat ON assistant_messages(conversation_id,id);
+CREATE INDEX IF NOT EXISTS idx_assistant_messages_recent ON assistant_messages(created_at DESC,id DESC);
 CREATE TABLE IF NOT EXISTS assistant_search_runs (
     id TEXT PRIMARY KEY,
     conversation_id INTEGER NOT NULL REFERENCES assistant_conversations(id) ON DELETE CASCADE,

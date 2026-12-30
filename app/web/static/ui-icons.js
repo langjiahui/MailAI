@@ -3,6 +3,7 @@ const {desktopIcon, xiaoyouIcon} = (() => {
   const ring = 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z';
   const bin = 'M3.5 6h17M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M5.5 6l1 13a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2l1-13';
   const paths = {
+    pin:'M14 3l7 7-3 1-4 4-.4 4.6-9.2-9.2L9 10l4-4 1-3ZM9 15l-6 6',
     heart:'M20.6 5.9a5.3 5.3 0 0 0-7.5 0L12 7l-1.1-1.1a5.3 5.3 0 0 0-7.5 7.5L12 22l8.6-8.6a5.3 5.3 0 0 0 0-7.5Z',
     check:'M4 12l5 5L20 6',
     send:'M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3',
@@ -112,3 +113,29 @@ const {desktopIcon, xiaoyouIcon} = (() => {
   }
   return {desktopIcon: name => render(name, false), xiaoyouIcon: name => render(name, true)};
 })();
+
+// The same local SVG supplies the native cursor and the individual joints.
+// Until every layer is ready the native cursor stays on.
+function xiaoyouPatHand() {
+  const hand=document.createElement('span');
+  hand.className='xiaoyou-pat-hand';
+  hand.popover='manual';
+  hand.setAttribute('aria-hidden','true');
+  const wrist=document.createElement('span'),palm=document.createElement('span');
+  wrist.append(palm);
+  hand.append(wrist);
+  // These float in screen space, independent of the angle of the wrist.
+  const hearts=document.createElement('i');
+  hearts.className='pat-hearts';
+  hearts.innerHTML=xiaoyouIcon('heart').repeat(3);
+  for(const heart of hearts.children)heart.classList.add('pat-heart');
+  hand.append(hearts);
+  for(const name of ['thumb','palm','little','ring','middle','index','bridge','cuff']) {
+    const layer=new Image();
+    layer.alt='';
+    layer.className='pat-'+name;
+    layer.src='/static/assets/xiaoyou-pat.svg#pat-'+name;
+    palm.append(layer);
+  }
+  return {hand,wrist,hearts,ready:Promise.all([...palm.children].map(layer=>layer.decode()))};
+}

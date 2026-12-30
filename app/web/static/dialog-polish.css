@@ -174,7 +174,7 @@ html[data-theme] body .compose-card:has(.compose-extra-recipients[open])>footer 
 }
 html[data-theme] body .compose-card .compose-fields :is(input,select) { min-width:0; }
 html[data-theme] body .compose-card .compose-fields label { border:0!important; }
-html[data-theme] body .compose-card .compose-fields label:focus-within { background:var(--desk-muted-surface)!important; border-radius:6px; }
+html[data-theme] body .compose-card .compose-fields label:has(:focus-visible) { background:var(--desk-muted-surface)!important; border-radius:6px; }
 html[data-theme] body .compose-card .compose-fields :is(input,select):focus { outline:none!important; }
 html[data-theme] body .compose-card .compose-toolbar { border:0!important; border-bottom:1px solid var(--desk-line)!important; }
 html[data-theme] body .compose-card :is(.compose-toolbar-actions,.compose-format-tools,.compose-attachment-hint) { border:0!important; }

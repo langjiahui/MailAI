@@ -173,10 +173,10 @@ async function run(engine){
    ['briefing','#secretary-content'],
    ['tasks','.task-lib-body:has(> .task-lib-head)'],
    ['skills','.skill-body:has(.skill-tools)'],
-   ['outcomes','.result-body'],
+   ['library','#assistant-library-results'],
    ['chat','.assistant-welcome'],
   ]){
-   const tab=p.locator('[data-secretary-view="'+view+'"]');
+   const tab=p.locator(view==='library'?'[data-library-open="library"]':'[data-secretary-view="'+view+'"]');
    await p.locator('#assistant-overflow').click();await tab.focus();await tab.click();
    const content=panel.locator(selector);
    await content.waitFor();await settle();
@@ -193,6 +193,7 @@ async function run(engine){
    const message=JSON.stringify({view,box,normal});
    assert(box.width>box.panel*.85&&Math.abs(box.width-normal)<20,message);
    assert(Math.min(box.left,box.right)>=30&&Math.abs(box.left-box.right)<20&&box.overflow<=1,message);
+   if(view==='library')await p.locator('#assistant-history-back').click();
   }
   await toggleReportWidth();assert(await composerWidth()>normal+20);
   await toggleReportWidth();assert.equal(await composerWidth(),normal);

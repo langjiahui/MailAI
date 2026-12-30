@@ -165,8 +165,10 @@
       const options = {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)};
       const result = await api('/api/system/model/test', options);
       if (!result.ok) throw new Error(result.message || mailaiText('连接失败，请检查服务地址、模型名称和 API Key'));
+      const vision = result.multimodal;
+      if (vision?.checked && !vision.supported && !vision.text_only) throw new Error(vision.message || mailaiT('model.visionFailed'));
       await api('/api/system/model', options); await loadSystemConfig();
-      modelResult('success', () => mailaiText('连接成功，小邮已就绪。')); toast(mailaiText('连接成功，小邮已就绪'), 'success');
+      modelResult('success', () => mailaiText('连接成功，小邮已就绪。')); toast(vision?.text_only ? mailaiT('model.visionTextOnly') : mailaiText('连接成功，小邮已就绪'), vision?.text_only ? 'warn' : 'success');
       busy = false; closeModel(); refreshAssistant();
     } catch (error) { modelResult('error', error.message || mailaiText('连接失败，请检查服务地址、模型名称和 API Key')); }
     finally { busy = false; controls.forEach(n => n.disabled = false); el('start-enable').disabled = false; el('start-model-later').disabled = el('start-model-close').disabled = false; }

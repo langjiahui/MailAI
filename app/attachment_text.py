@@ -5,9 +5,11 @@ from pathlib import Path
 from . import db, parser
 
 
-def _worker(output, attachment, _page):
+def _worker(output, attachment, expanded):
     try:
-        from .assistant_attachments import kind, _pdf, _office, _legacy_xls, MAX_TEXT
+        from .assistant_attachments import (
+            kind, _pdf, _office, _legacy_xls, MAX_TEXT, MAX_LOCAL_LOOKUP_TEXT, OFFICE_FORMATS, TEXT_FORMATS,
+        )
         from .security.attachments import analyze_attachment
 
         raw = attachment["payload"]
@@ -15,15 +17,15 @@ def _worker(output, attachment, _page):
         ext = kind(name)
         if ext == "pdf":
             text, note = _pdf(raw)
-        elif ext in ("docx", "xlsx", "pptx"):
-            text, note = _office(raw, ext)
+        elif ext in OFFICE_FORMATS:
+            text, note = _office(raw, ext, expanded=expanded)
         elif ext == "xls":
             if analyze_attachment(name, attachment.get("content_type") or "", raw).get(
                 "has_macro"
             ):
                 raise ValueError("不索引含宏的旧版 XLS，请另存为无宏 XLSX")
-            text, note = _legacy_xls(raw)
-        elif ext in ("txt", "csv", "md"):
+            text, note = _legacy_xls(raw, expanded=expanded)
+        elif ext in TEXT_FORMATS:
             text = None
             for encoding in (
                 "utf-8-sig",
@@ -42,13 +44,14 @@ def _worker(output, attachment, _page):
             raise ValueError("该格式暂不建立文字索引，可继续使用附件预览")
         if not text.strip():
             raise ValueError("没有提取到文字，扫描件可使用图片分析")
+        limit = MAX_LOCAL_LOOKUP_TEXT if expanded or ext in ('pptx', 'odp') else MAX_TEXT
         output.send(
             {
                 "kind": "text",
                 "name": name,
-                "text": text[:MAX_TEXT],
+                "text": text[:limit],
                 "note": note
-                + ("；仅提取前 16000 字符" if len(text) > MAX_TEXT else ""),
+                + (f"；仅提取前 {limit} 字符" if len(text) > limit else ""),
                 "digest": hashlib.sha256(raw).hexdigest(),
             }
         )
@@ -88,10 +91,10 @@ def extract_sent(record_id, index):
     return _extract_text(attachment)
 
 
-def _extract_text(attachment):
+def _extract_text(attachment, *, expanded=False):
     from .preview_worker import preview_isolated
 
-    result = preview_isolated(attachment, worker=_worker)
+    result = preview_isolated(attachment, expanded, worker=_worker)
     if result.get("kind") != "text":
         raise AttachmentReadError(result.get("message") or "文字提取未完成，请稍后重试", attachment["name"])
     return result
@@ -125,7 +128,8 @@ def extract_local(email_id, index, *, cache=False, allow_inactive=False):
                 'SELECT digest,name,body,note FROM attachment_text_index WHERE email_id=? AND attachment_index=?',
                 (email_id, index),
             ).fetchone()
-        if cached and cached['digest'] == digest and cached['name'] == attachment['name']:
+        if (cached and cached['digest'] == digest and cached['name'] == attachment['name']
+                and (not cached['name'].lower().endswith('.pptx') or '按页序提取' in cached['note'])):
             return dict(kind='text', digest=digest, name=cached['name'],
                         text=cached['body'], note=cached['note'])
     result = _extract_text(attachment)

@@ -1,0 +1,49 @@
+#assistant-panel .xy-file-details {margin-top:8px;color:var(--desk-muted);font-size:13px;line-height:1.65}
+#assistant-panel .xy-file-details summary {cursor:pointer;width:fit-content;padding:4px 0}
+#assistant-panel .xy-file-details summary:is(:hover,:focus-visible) {color:var(--desk-accent)}
+#assistant-panel .xy-file-details div {white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;color:var(--desk-ink)}
+/* File name and explicit download stay reachable when zoom changes. */
+html[data-theme] body #assistant-panel #assistant-messages .skill-files-card {
+ background:transparent!important;padding:0!important;border:0!important;box-shadow:none;
+}
+#assistant-panel .skill-file-list:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0 2px}
+html[data-theme] body #assistant-panel .xy-file-entry {
+ display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;
+ padding:10px 12px;border:1px solid var(--desk-line);border-radius:14px;min-width:0;
+ background:var(--desk-surface);color:var(--desk-ink);font-size:13px;
+}
+html[data-theme] body #assistant-panel .xy-file-entry > button {margin:0}
+html[data-theme] body #assistant-panel .xy-file-entry .skill-file-btn {
+ display:flex;min-width:0;align-items:center;text-align:left;gap:12px;border:0;border-radius:9px;cursor:pointer;
+ padding:4px;background:transparent;color:var(--desk-ink);font:inherit;line-height:1.5;
+}
+html[data-theme] body #assistant-panel .xy-file-entry .skill-file-btn:disabled {grid-column:1/-1;cursor:default;opacity:1}
+html[data-theme] body #assistant-panel .xy-file-entry .skill-file-btn:enabled:is(:hover,:focus-visible,[aria-expanded="true"]),
+html[data-theme] body #assistant-panel .xy-file-entry .xy-download {background:var(--desk-selected);color:var(--desk-accent)}
+#assistant-panel .xy-file-entry .xy-download {min-height:34px;font-size:1em}
+#assistant-panel .xy-file-info {min-width:0;overflow-wrap:anywhere;white-space:normal}
+#assistant-panel .xy-file-info small {display:block;font-size:.9em;margin:2px 0 0;color:var(--desk-muted)}
+#assistant-panel .xy-file-icon {flex:none;display:grid;place-items:center;width:38px;height:42px;border-radius:10px;background:var(--desk-selected);color:var(--desk-accent)}
+#assistant-panel .xy-file-icon svg {width:22px;height:22px;stroke-width:1.8}
+#assistant-panel .xy-file-options:not([hidden]),#assistant-panel .xy-preview-tools {
+ display:flex;align-items:center;flex-wrap:wrap;gap:4px;grid-column:1/-1;
+}
+#assistant-panel .xy-file-options[hidden] {display:none!important}
+#assistant-panel .xy-preview {grid-column:1/-1;min-width:0;padding:6px 0}
+html[data-theme] body #assistant-panel .xy-preview-tools button:last-child {margin-inline-start:auto}
+#assistant-panel .xy-preview-tools small {flex:1;min-width:5em;overflow-wrap:anywhere;color:var(--desk-muted)}
+#assistant-panel .xy-preview-tools select {max-width:60%;color:var(--desk-ink);background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:6px;padding:4px}
+#assistant-panel .xy-preview-body {overflow:auto;max-height:min(48vh,580px);overscroll-behavior:contain;user-select:text;line-height:1.7}
+#assistant-panel .xy-preview-body article {font-size:1em;overflow-wrap:anywhere;padding:0 4px}
+#assistant-panel .xy-preview-body article :is(h1,h2,h3,h4,h5,h6) {font-size:1.12em;line-height:1.5;margin:1em 0 .4em}
+#assistant-panel .xy-preview-body article h1 {font-size:1.28em}
+#assistant-panel .xy-preview-body pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+#assistant-panel .xy-preview-body img {display:block;max-width:100%;height:auto;margin-inline:auto}
+#assistant-panel .xy-preview-body table {border-collapse:collapse;width:max-content;min-width:100%;color:var(--desk-ink)}
+#assistant-panel .xy-preview-body :is(th,td) {border:1px solid var(--desk-line);padding:6px 9px;max-width:28em;overflow-wrap:anywhere;text-align:start}
+#assistant-panel .xy-preview-body th {position:sticky;top:0;background:var(--desk-muted-surface)}
+@container assistant-pane (max-width:410px){
+ html[data-theme] body #assistant-panel .xy-file-entry {padding:8px;gap:3px;grid-template-columns:1fr auto}
+ html[data-theme] body #assistant-panel .xy-file-entry .skill-file-btn {grid-column:1/-1}
+ html[data-theme] body #assistant-panel .xy-file-entry .xy-download {justify-self:start}
+}

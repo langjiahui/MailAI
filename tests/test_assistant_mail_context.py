@@ -40,6 +40,50 @@ def check_amended_quote(payload, marker):
     assert point['manual'] and '优先核对地点' in point['question'] and marker not in json.dumps(point)
 
 
+def check_amended_exports(chosen):
+    """An in-flight change can request, replace or cancel an export."""
+    from uuid import uuid4
+    from app import assistant_harness
+    from app.web.routes import agent_skills
+
+    def amend(question, *changes, scope=True):
+        key = uuid4().hex
+        args = dict(email_ids=[chosen['email_id']], mail_context=chosen) if scope else {}
+        payload = AssistantRequest(question=question, open_email_id=chosen['email_id'], run_id=key, **args)
+        stream = assistant.api_assistant_ask_stream(payload)
+        cid = json.loads(next(stream))['conversation_id']
+        for text in changes:
+            assistant_runs.control(key, dict(op='amend', text=text))
+            assert json.loads(next(stream))['type'] == 'amended'
+        events = [json.loads(line) for line in stream]
+        assert events[-1]['type'] == 'done' and not events[-1].get('failed'), events
+        files = [f for e in events if e['type'] == 'artifact' for f in e['artifact']['files']]
+        saved = assistant.api_assistant_conversation(cid)
+        if scope:
+            assert saved['mail_context']['excluded'] == chosen['excluded']
+        assert [f for a in saved['messages'][-1].get('artifacts', []) for f in a['files']] == files
+        return files
+
+    spec = dict(title='交期核对', sections=[dict(heading='交付', headers=['事项', '日期'], rows=[['核对', '明天']])])
+    with patch.dict(assistant_runs._runs, {}, clear=True), \
+            patch.object(assistant_runs.Run, 'response', lambda self, source: source), \
+            patch.object(assistant_harness, 'should_use_harness', return_value=False), \
+            patch.object(assistant.mail_assistant, 'ask_stream', return_value=iter([('delta', '这里只列文字。')])) as chat, \
+            patch.object(assistant_documents, '_answer', return_value=json.dumps(spec)) as model:
+        files = amend('具体交期是什么？', '请生成 Excel', '日期请写清楚')
+        assert len(files) == 1 and files[0]['filename'].endswith('.xlsx')
+        assert agent_skills.download_script_output(files[0]['id']).body.startswith(b'PK')
+        evidence = str(model.call_args.args)
+        assert 'OWNER_0' not in evidence and 'OWNER_5' in evidence and '日期请写清楚' in evidence
+        files = amend('请生成 Excel 清单', '改成 Word 文档', '文字要简洁')
+        assert len(files) == 1 and files[0]['filename'].endswith('.docx')
+        files = amend('请整理交付计划', '根据这封邮件生成 Excel', scope=False)
+        assert len(files) == 1 and 'OWNER_5' in str(model.call_args.args)
+        chat.assert_not_called()
+        assert not amend('生成 Excel 清单', '不要生成文件，只在这里列出来', '文字要简洁')
+        chat.assert_called_once()
+
+
 def check_quotes(chosen):
     question = '请帮我核对这封邮件中的要求和时间。'
     marker = 'HTML_VISIBLE_ONLY'
@@ -130,7 +174,8 @@ def main():
             result=assistant.api_assistant_ask(AssistantRequest(question='总结这封邮件',email_ids=[email_id],open_email_id=email_id))
         parts=calls[-1][-1]['content'];text='\n'.join(p.get('text','') for p in parts)
         assert 'BODY_DELIVERY_2026' in text and all(f'OWNER_{i}' in text for i in range(6))
-        assert 'archive.zip' in text and '暂不支持此格式' in text
+        assert 'archive.zip' in text and '压缩包损坏' in text
+        assert 'archive.zip' in result['answer'] and '压缩包损坏' in result['answer']
         conversation=result['conversation_id']
         saved=assistant.api_assistant_conversation(conversation)
         assert saved['mail_context']['email_id']==email_id and len(saved['mail_context']['items'])==7
@@ -171,6 +216,7 @@ def main():
         text='\n'.join(p.get('text','') for p in calls[-1][-1]['content'])
         assert 'OWNER_2' not in text and 'OWNER_5' in text
         check_quotes(chosen)
+        check_amended_exports(chosen)
         assert whole.resolve(AssistantRequest(question='总结',email_ids=[email_id],include_mail_attachments=False)) is None
         assert whole.resolve(AssistantRequest(question='查找文件',email_ids=[email_id],search_mode=True)) is None
         assert whole.resolve(AssistantRequest(question='风险',email_ids=[email_id],alert_context=True)) is None

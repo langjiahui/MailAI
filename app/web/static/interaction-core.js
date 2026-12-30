@@ -1,4 +1,36 @@
 /* Shared interaction primitives. Loaded before app.js so modal keys are contained. */
+// WebKit can mark both a dialog's initial button and its restored opener
+// :focus-visible after a pointer click. Keep native focus and the tab order.
+(() => {
+  const forcedColors = matchMedia('(forced-colors: active)');
+  const marker = 'data-pointer-focus';
+  const actionInputs = new Set(['button','reset','submit','image','checkbox','radio','range','color','file']);
+  let pointer = false;
+
+  function update(target) {
+    if (!(target instanceof Element) || target === document.body || target === document.documentElement) return;
+    // Text editing always needs a visible insertion target, including after a click.
+    const editing = target.isContentEditable || target.matches('textarea,[role=textbox],[role=searchbox]') ||
+      (target.localName === 'input' && !actionInputs.has(target.type));
+    target.toggleAttribute(marker, pointer && !editing && !forcedColors.matches);
+  }
+
+  function setPointer(value) {
+    if (value === pointer) return;
+    pointer = value;
+    update(document.activeElement);
+  }
+  // Capture before menus intercept keys. A mouse moving past a keyboard user
+  // must never take away their indicator.
+  window.addEventListener('pointerdown', () => setPointer(true), true);
+  window.addEventListener('keydown', event => {
+    if (!['Shift','Alt','Meta','Control'].includes(event.key)) setPointer(false);
+  }, true);
+  document.addEventListener('focusin', event => update(event.target), true);
+  document.addEventListener('focusout', event => event.target.removeAttribute?.(marker), true);
+  forcedColors.addEventListener('change', () => update(document.activeElement));
+})();
+
 const pendingDialogDismissals = new WeakMap();
 function mailaiKeepDialogOpen(dialog) {
   pendingDialogDismissals.get(dialog)?.();
@@ -211,14 +243,19 @@ document.addEventListener('submit', event => {
       // the click handler removes its own target from the document.
       const action = actions.get(next.dataset.patchAction);
       if (action && action.tagName === next.tagName) {
-        for (const attr of [...action.attributes]) if (!next.hasAttribute(attr.name)) action.removeAttribute(attr.name);
+        for (const attr of [...action.attributes]) {
+          if (attr.name !== 'data-pointer-focus' && !next.hasAttribute(attr.name)) action.removeAttribute(attr.name);
+        }
         for (const attr of next.attributes) action.setAttribute(attr.name, attr.value);
         action.replaceChildren(...next.childNodes);
         return action;
       }
       const old = existing.get(next.getAttribute(keyAttribute));
       if (!old) return next;
-      if (old.outerHTML === next.outerHTML || preserve(old)) return old;
+      // A temporary focus marker must not cause a background refresh to
+      // replace an otherwise unchanged row in the middle of a click.
+      const markup = old === focusRow ? old.outerHTML.replace(' data-pointer-focus=""', '') : old.outerHTML;
+      if (markup === next.outerHTML || preserve(old)) return old;
       return next;
     });
     const keep = new Set(desired);

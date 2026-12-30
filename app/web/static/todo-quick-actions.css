@@ -26,7 +26,7 @@
 html[data-theme="dark"] #todo-center .todo-quick-form {
   background: color-mix(in srgb, var(--desk-ink) 5%, var(--desk-surface));
 }
-#todo-center .todo-quick-form:focus-within {
+#todo-center .todo-quick-form:has(:focus-visible) {
   background: var(--desk-muted-surface);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--desk-accent) 26%, transparent);
 }

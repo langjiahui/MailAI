@@ -8,8 +8,9 @@ import hashlib
 import io
 from pathlib import Path
 
-from . import config, db, parser, assistant_attachments as legacy
+from . import config, db, parser, assistant_vision, assistant_attachments as legacy
 from .preview_worker import preview_isolated
+from .llm import vision_service
 
 MAX_PAGES = 100
 MAX_SOURCE_TEXT = 300000
@@ -55,11 +56,18 @@ def connection_snapshot():
             'provider':config.LLM_PROVIDER, 'verify_ssl':config.LLM_VERIFY_SSL,
             'extra_params':deepcopy(config.LLM_EXTRA_PARAMS), 'text_model':config.LLM_MODEL,
             'visual_model':config.MULTIMODAL_MODEL, 'vision':config.MULTIMODAL_ENABLED,
+            'vision_service':vision_service.snapshot(),
+            'batch_size':max(1, min(3, config.MULTIMODAL_MAX_IMAGES)),
             'document_mode':getattr(config,'DOCUMENT_INPUT_MODE','auto')}
 
 
-def transport(context):
-    return {key:context[key] for key in ('base_url','api_key','provider','verify_ssl','extra_params')}
+def transport(context, *, visual=False):
+    target = context
+    if visual:
+        if context.get('vision_service') is not None:
+            target = context['vision_service']
+        vision_service.validate(target, context['visual_model'])
+    return {key:target[key] for key in ('base_url','api_key','provider','verify_ssl','extra_params')}
 
 
 def mode(context=None):
@@ -70,39 +78,44 @@ def mode(context=None):
     return 'pages' if configured == 'auto' and context['vision'] else 'text'
 
 
+def _inspect_pdf(raw, options, *, max_pages=MAX_PAGES):
+    """Bounded parser shared by the PDF and archive workers. Never called on the server thread."""
+    from pypdf import PdfReader, filters
+    for key in ('ZLIB_MAX_OUTPUT_LENGTH', 'LZW_MAX_OUTPUT_LENGTH', 'RUN_LENGTH_MAX_OUTPUT_LENGTH', 'JBIG2_MAX_OUTPUT_LENGTH'):
+        setattr(filters, key, 8 * 1024 * 1024)
+    reader = PdfReader(io.BytesIO(raw), strict=True)
+    if reader.is_encrypted:
+        raise ValueError('加密 PDF 暂不支持，请提供解密后的副本')
+    count = len(reader.pages)
+    if not count:
+        raise ValueError('PDF 没有可读取的页面')
+    result = {'kind':'document', 'page_count':count}
+    if options == 'text' or isinstance(options, list):
+        if count > max_pages:
+            if max_pages < MAX_PAGES:
+                raise ValueError('压缩包内 PDF 合计超过 100 页，请拆分后重试。')
+            raise ValueError('PDF 超过 100 页，请拆分文件或使用支持原文件直读的接口')
+        pages, chars = [], 0
+        indexes = range(count) if options == 'text' else options
+        for index in indexes:
+            text = reader.pages[index].extract_text() or ''
+            chars += len(text)
+            if chars > MAX_SOURCE_TEXT:
+                raise ValueError('PDF 文字超过 30 万字符，请拆分文件')
+            pages.append((index + 1, text))
+        if options == 'text':
+            result.update(text='\n\n'.join(f'第 {page} 页\n{text}' for page, text in pages),
+                          empty_pages=[page for page, text in pages if not text.strip()])
+        else:
+            result['page_text'] = [(page, text) for page, text in pages if text.strip()]
+    return result
+
+
 def _worker(output, item, options):
     try:
-        ext, raw = legacy.kind(item['name']), item['payload']
-        if ext == 'pdf':
-            from pypdf import PdfReader, filters
-            for key in ('ZLIB_MAX_OUTPUT_LENGTH', 'LZW_MAX_OUTPUT_LENGTH', 'RUN_LENGTH_MAX_OUTPUT_LENGTH', 'JBIG2_MAX_OUTPUT_LENGTH'):
-                setattr(filters, key, 8 * 1024 * 1024)
-            reader = PdfReader(io.BytesIO(raw), strict=True)
-            if reader.is_encrypted:
-                raise ValueError('加密 PDF 暂不支持，请提供解密后的副本')
-            count = len(reader.pages)
-            if not count:
-                raise ValueError('PDF 没有可读取的页面')
-            result = {'kind':'document', 'page_count':count}
-            if options == 'text' or isinstance(options, list):
-                if count > MAX_PAGES:
-                    raise ValueError('PDF 超过 100 页，请拆分文件或使用支持原文件直读的接口')
-                pages, chars = [], 0
-                indexes = range(count) if options == 'text' else options
-                for index in indexes:
-                    text = reader.pages[index].extract_text() or ''
-                    chars += len(text)
-                    if chars > MAX_SOURCE_TEXT:
-                        raise ValueError('PDF 文字超过 30 万字符，请拆分文件')
-                    pages.append((index + 1, text))
-                if options == 'text':
-                    result.update(text='\n\n'.join(f'第 {page} 页\n{text}' for page, text in pages),
-                                  empty_pages=[page for page, text in pages if not text.strip()])
-                else:
-                    result['page_text'] = [(page, text) for page, text in pages if text.strip()]
-        else:
+        if legacy.kind(item['name']) != 'pdf':
             raise ValueError('此格式不支持 PDF 阅读')
-        output.send(result)
+        output.send(_inspect_pdf(item['payload'], options))
     except Exception as exc:
         output.send({'kind':'unsupported', 'message':str(exc) if isinstance(exc, ValueError) else '文档无法解析，请核对文件是否损坏或加密'})
     finally:
@@ -135,61 +148,76 @@ def reference(email_id, index, digest=None):
                 model=(config.MULTIMODAL_MODEL if reading in ('native_pdf','pages','image') else config.LLM_MODEL))
 
 
-def prepare(refs, context=None):
+def prepare(refs, context=None, *, allow_partial=False):
     context = context or connection_snapshot()
-    if len(refs) > 3 or len({(r['email_id'], r['index']) for r in refs}) != len(refs):
-        raise ValueError('每次最多选择 3 个不同附件')
-    result, total = [], 0
+    if len(refs) > assistant_vision.MAX_IMAGES or len({(r['email_id'], r['index']) for r in refs}) != len(refs):
+        raise ValueError('每次最多选择 24 个不同附件，非图片最多 3 个')
+    result, total, documents = [], 0, 0
     for ref in refs:
         item, fingerprint = _source(ref['email_id'], ref['index'], ref['digest'])
+        documents += int(legacy.kind(item['name']) not in ('png','jpg','jpeg','webp'))
+        if documents > 3:
+            raise ValueError('每次最多选择 24 个不同附件，非图片最多 3 个')
         total += len(item['payload'])
         if total > legacy.MAX_TOTAL:
             raise ValueError('所选附件合计超过 20 MB，请分批分析')
-        if legacy.kind(item['name']) != 'pdf':
-            value = legacy.extract(ref['email_id'], ref['index'], fingerprint, include_lookup=True)
-            text = value.get('lookup_text') or value['text']
-            value['text'] = text
-            value['chunks'] = [text[i:i+TEXT_CHUNK] for i in range(0, len(text), TEXT_CHUNK)] or ['']
-            ext = legacy.kind(item['name'])
-            value['note'] = value.pop('lookup_note', value['note'])
-            if ext in ('docx','xlsx','pptx','xls'):
-                value['truncated'] = True
-                value['note'] += ' 结构化读取受工作表、行列及 30 万字符范围限制，不保证全文覆盖。'
-            elif not value.get('image'):
-                value['truncated'] = len(text) >= MAX_SOURCE_TEXT
-                value['note'] = (f'已提供全部可解码文字，共 {len(text)} 字符。' if not value['truncated'] else
-                                 '已提供前 30 万字符，后续文字未读取。') + ' 文本和 CSV 不执行公式。'
-            result.append(value)
-            continue
-        reading = mode(context)
-        info = _inspect(item, 'text' if reading == 'text' else 'metadata')
-        count = info['page_count']
-        if reading != 'native_pdf' and count > MAX_PAGES:
-            raise ValueError('PDF 超过 100 页，请拆分文件或使用支持原文件直读的接口')
-        value = dict(email_id=ref['email_id'], index=ref['index'], digest=fingerprint,
-                     name=str(item['name'])[:240], size=len(item['payload']), image=None,
-                     reading=reading, page_count=count, truncated=False, text='')
-        if reading == 'native_pdf':
-            value['file_part'] = {'type':'file', 'file':{'filename':value['name'],
-                'file_data':'data:application/pdf;base64,'+base64.b64encode(item['payload']).decode('ascii')}}
-            value['note'] = f'PDF 原文件已提供，共 {count} 页；请结合页面文字、图表和版式分析，并标注依据页码。'
-        elif reading == 'pages':
-            value['_pdf'] = item
-            value['note'] = f'PDF 图文读取，共 {count} 页；按页分批识别，引用需标注页码。'
-        else:
-            text = info['text']
-            if not text.strip() or len(info['empty_pages']) == count:
-                raise ValueError('此 PDF 没有可提取文字。请为当前模型开启并验证图片识别，或选择支持 PDF 原文件直读的接口')
-            value['text'] = text
-            value['chunks'] = [text[i:i+TEXT_CHUNK] for i in range(0, len(text), TEXT_CHUNK)]
-            value['note'] = f'已提供全部 {count} 页中可提取的文字；不含页面图像、图表和版式。'
-            if info['empty_pages']:
-                value['note'] += ' 以下页没有可提取文字：'+','.join(map(str,info['empty_pages']))+'，这些页未读取内容。'
-                value['truncated'] = True
-        result.append(value)
+        try:
+            result.append(_prepare_one(item, ref, fingerprint, context))
+        except ValueError as exc:
+            # Scope, digest and selection bounds above remain mandatory.
+            if not allow_partial:
+                raise
+            result.append(dict(**ref, name=item['name'], text='', note=str(exc), image=None,
+                               unavailable=True, reading='unavailable', truncated=True))
     for item in result:
         item['_connection'] = context
     return result
+
+
+def _prepare_one(item, ref, fingerprint, context):
+    if legacy.kind(item['name']) != 'pdf':
+        value = legacy.extract_content(item, ref['email_id'], ref['index'], fingerprint, include_lookup=True)
+        text = value.get('lookup_text') or value['text']
+        value['text'] = text
+        value['chunks'] = [text[i:i+TEXT_CHUNK] for i in range(0, len(text), TEXT_CHUNK)] or ['']
+        ext = legacy.kind(item['name'])
+        value['note'] = value.pop('lookup_note', value['note'])
+        if ext in ('docx','xlsx','xls'):
+            value['truncated'] = True
+            value['note'] += ' 结构化读取受工作表、行列及 30 万字符范围限制，不保证全文覆盖。'
+        elif ext in legacy.OFFICE_FORMATS:
+            value['truncated'] = len(text) >= MAX_SOURCE_TEXT or '后续内容未读取' in value['note']
+        elif ext not in legacy.ARCHIVE_FORMATS and not value.get('image'):
+            value['truncated'] = len(text) >= MAX_SOURCE_TEXT
+            value['note'] = (f'已提供全部可解码文字，共 {len(text)} 字符。' if not value['truncated'] else
+                             '已提供前 30 万字符，后续文字未读取。') + ' 文本和 CSV 不执行公式。'
+        return value
+    reading = mode(context)
+    info = _inspect(item, 'text' if reading == 'text' else 'metadata')
+    count = info['page_count']
+    if reading != 'native_pdf' and count > MAX_PAGES:
+        raise ValueError('PDF 超过 100 页，请拆分文件或使用支持原文件直读的接口')
+    value = dict(email_id=ref['email_id'], index=ref['index'], digest=fingerprint,
+                 name=str(item['name'])[:240], size=len(item['payload']), image=None,
+                 reading=reading, page_count=count, truncated=False, text='')
+    if reading == 'native_pdf':
+        value['file_part'] = {'type':'file', 'file':{'filename':value['name'],
+            'file_data':'data:application/pdf;base64,'+base64.b64encode(item['payload']).decode('ascii')}}
+        value['note'] = f'PDF 原文件已提供，共 {count} 页；请结合页面文字、图表和版式分析，并标注依据页码。'
+    elif reading == 'pages':
+        value['_pdf'] = item
+        value['note'] = f'PDF 图文读取，共 {count} 页；按页分批识别，引用需标注页码。'
+    else:
+        text = info['text']
+        if not text.strip() or len(info['empty_pages']) == count:
+            raise ValueError('此 PDF 没有可提取文字。请为当前模型开启并验证图片识别，或选择支持 PDF 原文件直读的接口')
+        value['text'] = text
+        value['chunks'] = [text[i:i+TEXT_CHUNK] for i in range(0, len(text), TEXT_CHUNK)]
+        value['note'] = f'已提供全部 {count} 页中可提取的文字；不含页面图像、图表和版式。'
+        if info['empty_pages']:
+            value['note'] += ' 以下页没有可提取文字：'+','.join(map(str,info['empty_pages']))+'，这些页未读取内容。'
+            value['truncated'] = True
+    return value
 
 
 def _pages_worker(output, item, indexes):
@@ -231,10 +259,15 @@ def _reading_status(number, item, label, english):
 
 def _answer(messages, context, model, tokens=SEGMENT_TOKENS):
     from .llm import client
+    # Model IDs can be identical on two different providers. Route by payload type.
+    visual = any(part.get('type') in ('image_url', 'file') for msg in messages
+                 if isinstance(msg.get('content'), list) for part in msg['content'])
     response = client.chat_completion(messages, model=model, temperature=.1, max_tokens=tokens,
-                                      timeout=90, raise_errors=True, **transport(context))
-    choice = ((response or {}).get('choices') or [{}])[0]
-    content = (choice.get('message') or {}).get('content')
+                                      timeout=90, raise_errors=True, **transport(context, visual=visual))
+    choices = response.get('choices') if isinstance(response, dict) else None
+    choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+    message = choice.get('message')
+    content = message.get('content') if isinstance(message, dict) else None
     if choice.get('finish_reason') == 'length' or not isinstance(content, str) or not content.strip():
         raise IncompleteSegment('文档分段分析未完整返回，请缩小文件范围后重试')
     return content
@@ -265,8 +298,9 @@ def _pdf_page_findings(question, item, number, context):
         return _read_segment(question, item, number, label, parts, context, visual=True,
                              tokens=SINGLE_PAGE_TOKENS if end-first == 1 else SEGMENT_TOKENS)
 
-    for first in range(0, count, PAGE_BATCH):
-        end = min(count, first+PAGE_BATCH)
+    batch_size = min(PAGE_BATCH, context.get('batch_size', PAGE_BATCH))
+    for first in range(0, count, batch_size):
+        end = min(count, first+batch_size)
         try:
             result = preview_isolated(item['_pdf'], list(range(first, end)), worker=_pages_worker)
             if result.get('kind') != 'pages':
@@ -290,7 +324,7 @@ def _pdf_page_findings(question, item, number, context):
                     except RuntimeError:
                         first = page
                         raise
-                if missing[-PAGE_BATCH:] == list(range(first, end)):
+                if missing[-batch_size:] == list(range(first, end)):
                     # A whole batch still failed at single-page size. Use the
                     # local text path for the remaining pages in this document.
                     missing.extend(range(end, count))

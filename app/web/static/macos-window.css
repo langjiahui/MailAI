@@ -73,7 +73,7 @@ html:is(.desktop-native-window,.integrated-workspace)[data-theme] body .topbar .
 html:is(.desktop-native-window,.integrated-workspace)[data-theme] body .topbar .global-search:hover {
  border-color:color-mix(in srgb,var(--desk-accent) 25%,var(--mac-separator))!important;
 }
-html:is(.desktop-native-window,.integrated-workspace)[data-theme] body .topbar .global-search:focus-within {
+html:is(.desktop-native-window,.integrated-workspace)[data-theme] body .topbar .global-search:has(> :focus-visible) {
  border-color:color-mix(in srgb,var(--desk-accent) 65%,var(--mac-separator))!important;
  box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-accent) 9%,transparent)!important;
 }
@@ -310,5 +310,5 @@ html.macos-native-window.macos-native-fullscreen .topbar .logo img { width:24px;
    header repeats the scope, so keep the full edit field while that label is visible. */
 @media (max-width:360px) {
  html.desktop-native-window[data-theme] body:has(#search-progress:not(.hidden) #search-result-scope:not(:empty))
- .topbar .global-search:focus-within #search-scope { display:none; }
+ .topbar .global-search:has(> :focus-visible) #search-scope { display:none; }
 }

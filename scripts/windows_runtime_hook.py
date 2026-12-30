@@ -8,6 +8,12 @@ import traceback
 from pathlib import Path
 
 
+if sys.platform == "win32" and getattr(sys, "frozen", False):
+    # Also runs in the isolated attachment reader process.
+    reader, = (Path(sys._MEIPASS) / "archive").glob("*archive*.dll")
+    os.environ["LIBARCHIVE"] = str(reader)
+
+
 def _open_diagnostic_stream():
     configured = os.environ.get("MAILAI_DIAGNOSTIC_LOG", "").strip()
     if configured:

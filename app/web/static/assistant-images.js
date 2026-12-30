@@ -44,7 +44,7 @@
   async function add(files) {
     if(assistantController || busy)return toast(mailaiText('请等待当前处理完成，再添加图片'),'warn');
     const list=Array.from(files);if(!list.length)return;
-    if(items.length+list.length>3)return toast(mailaiText('每次最多添加 3 张图片'),'warn');
+    if(items.length+list.length>24)return toast(mailaiText('每次最多添加 24 张图片'),'warn');
     const ticket=generation;busy=true;
     try {
       const added=[];let longScreenshots=0,totalPixels=items.reduce((sum,item)=>sum+(item.width||0)*(item.height||0),0);

@@ -58,7 +58,7 @@ html[data-theme] body #correspondence-drawer .correspondence-item {
   border-color:var(--desk-line)!important; box-shadow:none!important; transform:none;
   transition:background .16s,border-color .16s;
 }
-html[data-theme] body #correspondence-drawer .correspondence-item:is(:hover,:focus-within,.current) {
+html[data-theme] body #correspondence-drawer .correspondence-item:is(:hover,:has(:focus-visible),.current) {
   background:var(--desk-hover)!important; border-color:color-mix(in srgb,var(--desk-accent) 45%,var(--desk-line))!important;
 }
 html[data-theme] body #correspondence-drawer .correspondence-item.selected {

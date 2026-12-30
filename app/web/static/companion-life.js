@@ -301,7 +301,8 @@
     void chime(clips[index] === 'signature' ? 'done' : 'hello', true);
     afterLayout(() => {
       if (!portrait?.isConnected || !portrait.closest('dialog[open]')) return;
-      if (!window.mailaiCompanionMotion?.react(clips[index], portrait)) {
+      // Keep the spoken response without interrupting a nuzzle already in progress.
+      if (!portrait.querySelector('[data-pat-side]') && !window.mailaiCompanionMotion?.react(clips[index], portrait)) {
         say(motionAllowed() ? 'busy' : 'still', true);
         return;
       }

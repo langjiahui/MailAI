@@ -141,15 +141,16 @@ def prepare_assistant_images(payload):
         raise HTTPException(400, str(exc))
 
 
-def prepare_assistant_materials(payload, images):
+def prepare_assistant_materials(payload, images, *, allow_partial=False):
     from .. import assistant_attachments, assistant_vision
     try:
         from .. import assistant_documents
-        materials = assistant_documents.prepare([item.model_dump() for item in payload.attachments])
+        materials = assistant_documents.prepare([item.model_dump() for item in payload.attachments],
+                                               allow_partial=allow_partial)
         if materials and not assistant_vision.client.available():
             raise ValueError('尚未配置可用模型，附件未发送。请先检查模型连接。')
-        if len(images)+sum(bool(item.get('image')) for item in materials)>3:
-            raise ValueError('上传图片与图片附件合计最多 3 张，请分批分析')
+        if len(images)+sum(bool(item.get('image')) for item in materials)>assistant_vision.MAX_IMAGES:
+            raise ValueError('上传图片与图片附件合计最多 24 张')
         if materials:
             payload.email_ids = list(dict.fromkeys([m['email_id'] for m in materials]+(payload.email_ids or [])))
             if not payload.question.strip():

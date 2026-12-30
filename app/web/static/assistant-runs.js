@@ -207,6 +207,7 @@ window.mailaiRuns = (() => {
     if(assistantSearchMode||assistantReportScope||JSON.stringify(mailOf(mail))!==JSON.stringify(mailOf(point.mail))||
        mail?.excluded.length && (point.email_ids?.length!==1||point.email_ids[0]!==mail.email_id))
       return toast(t('sourceChanged'),'warn');
+    if(point.library_refs?.length && !window.mailaiLibrary.addRefs(point.library_refs))return;
     const done=point.steps.filter(i=>i.status==='done').map(stepTitle);
     const remaining=point.plan.filter(i=>i.status!=='done').map(stepTitle);
     if(point.email_ids?.length){
@@ -313,7 +314,10 @@ window.mailaiRuns = (() => {
       }
     }
     const y=positions.get(owner()+'/'+cid)??window.mailaiReading.position(cid);
-    if(!target && y!=null)requestAnimationFrame(()=>{if(assistantConversationId===cid)window.mailaiAssistantScroll?.restore(y);});
+    const revision=assistantRevision;
+    if(!target && y!=null)requestAnimationFrame(()=>{
+      if(assistantConversationId===cid && revision===assistantRevision)window.mailaiAssistantScroll?.restore(y);
+    });
     render();
   }
   function begin(controller,account,payload,previous){
@@ -439,6 +443,7 @@ window.mailaiRuns = (() => {
     }
     motion(input,bar);job.queue.push({id:uid(),text:text.trim()});
     input.value='';resizeAssistantInput();render();
+    window.mailaiAssistantScroll?.follow();
     return true;
   }
   async function next(job){
@@ -640,7 +645,7 @@ window.mailaiRuns = (() => {
         }
       }
       else {
-        if(assistantConversationId&&window.assistantMail?.id()===Number(id)){
+        if(assistantConversationId&&window.assistantMail?.savedIn(assistantConversationId)&&window.assistantMail.id()===Number(id)){
           const accountId=owner(),revision=assistantRevision;
           b.disabled=true;
           try{
