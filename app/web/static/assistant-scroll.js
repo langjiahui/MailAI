@@ -3,11 +3,10 @@
   const host=document.getElementById('assistant-messages');
   const jump=document.getElementById('assistant-jump-latest');
   let following=true;
-  let pinnedScrollTop=host.scrollTop;
   let lastScrollTop=host.scrollTop;
-  let holdPosition=false;
   let smoothFollowing=false;
   const maxScroll=()=>Math.max(0,host.scrollHeight-host.clientHeight);
+  let pinnedEnd=maxScroll();
   const atEnd=()=>maxScroll()-host.scrollTop<=24;
   const smoothAllowed=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches &&
     !document.body.classList.contains('companion-still') &&
@@ -20,13 +19,13 @@
   function pinToEnd(){
     const target=maxScroll();
     if(Math.abs(host.scrollTop-target)>0.5)host.scrollTop=target;
-    pinnedScrollTop=host.scrollTop;
+    pinnedEnd=target;
     lastScrollTop=host.scrollTop;
   }
   function changed(){
     if(following && !host.classList.contains('is-welcome')){
       if(smoothFollowing){
-        if(host.querySelector('.assistant-message.is-streaming')){
+        if(maxScroll()!==pinnedEnd || host.querySelector('.assistant-message.is-streaming')){
           smoothFollowing=false;
           pinToEnd();
         }
@@ -46,42 +45,40 @@
   }
   function follow(options){
     following=true;
-    holdPosition=false;
     smoothFollowing=false;
     update();
     const streaming=Boolean(host.querySelector('.assistant-message.is-streaming'));
     if(options?.smooth && !streaming && smoothAllowed() && typeof host.scrollTo==='function' && maxScroll()-host.scrollTop>24){
       smoothFollowing=true;
       lastScrollTop=host.scrollTop;
-      host.scrollTo({top:maxScroll(),behavior:'smooth'});
+      pinnedEnd=maxScroll();
+      host.scrollTo({top:pinnedEnd,behavior:'smooth'});
     }else{
       changed();
     }
   }
   function pause(){
     following=false;
-    holdPosition=true;
+    if(smoothFollowing)host.scrollTop=host.scrollTop;
     smoothFollowing=false;
+    lastScrollTop=host.scrollTop;
     update();
   }
   function restore(top){
     following=false;
-    holdPosition=true;
     smoothFollowing=false;
     host.scrollTop=top;
-    pinnedScrollTop=host.scrollTop;
     lastScrollTop=host.scrollTop;
     update();
   }
   host.addEventListener('scroll',()=>{
     const top=host.scrollTop;
-    const end=atEnd();
+    const max=maxScroll();
+    const end=max-top<=2;
     if(smoothFollowing){
       if(end){
         smoothFollowing=false;
-        following=true;
-        holdPosition=false;
-        pinnedScrollTop=top;
+        pinnedEnd=max;
       }else if(top<lastScrollTop-2){
         smoothFollowing=false;
         following=false;
@@ -91,12 +88,14 @@
       return;
     }
     if(following){
-      if(end)pinnedScrollTop=top;
-      else if(top<pinnedScrollTop-2)following=false;
-    }else if(end && (!holdPosition || top>pinnedScrollTop+2)){
+      // A shrinking progress panel can clamp scrollTop before the file card
+      // expands. That layout change must not be mistaken for scrolling up.
+      if(end)pinnedEnd=max;
+      else if(max!==pinnedEnd)scheduleChanged();
+      else if(top<lastScrollTop-2)following=false;
+    }else if(end && top>lastScrollTop){
       following=true;
-      holdPosition=false;
-      pinnedScrollTop=top;
+      pinnedEnd=max;
     }
     lastScrollTop=top;
     update();
@@ -123,10 +122,29 @@
     });
   });
   // Wheel/touch intent is available before the first scroll event or a new token.
-  host.addEventListener('wheel',event=>{if(event.deltaY<0)pause();else if(event.deltaY>0)holdPosition=false;},{passive:true});
-  host.addEventListener('touchstart',()=>{if(host.querySelector('.assistant-message.is-streaming'))pause();},{passive:true});
+  function readingUp(target){
+    if(!following || host.scrollTop<=0)return;
+    // A wheel inside an independently scrolling preview belongs to the preview.
+    for(let el=target;el && el!==host;el=el.parentElement){
+      if(el.scrollTop>0 && /auto|scroll/.test(getComputedStyle(el).overflowY))return;
+    }
+    pause();
+  }
+  host.addEventListener('wheel',event=>{
+    if(event.ctrlKey)return;
+    if(event.deltaY<0)readingUp(event.target);
+    else if(event.deltaY>0 && !following && atEnd())follow();
+  },{passive:true});
+  let touchY;
+  host.addEventListener('touchstart',event=>{touchY=event.touches[0]?.clientY;},{passive:true});
+  host.addEventListener('touchmove',event=>{
+    const next=event.touches[0]?.clientY;
+    if(next>touchY+1)readingUp(event.target);
+    touchY=next;
+  },{passive:true});
   host.addEventListener('keydown',event=>{
-    if(event.target===host && ['ArrowUp','PageUp','Home'].includes(event.key))pause();
+    if(event.target===host && ['ArrowUp','PageUp','Home'].includes(event.key))readingUp(host);
+    if(event.target===host && event.key==='End'){event.preventDefault();follow();}
     if(event.target===host&&event.key==='Home'&&!event.altKey&&!event.metaKey&&!event.ctrlKey){
       event.preventDefault();restore(0);
     }

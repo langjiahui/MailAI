@@ -2478,7 +2478,7 @@ body { font-size: 13px; background: var(--bg); }
   box-shadow: 0 7px 20px rgba(45,71,60,.07), inset 0 1px white;
   transition: border-color .2s, box-shadow .2s;
 }
-.assistant-form:focus-within { border-color: rgba(67,142,111,.32); box-shadow: 0 9px 24px rgba(45,102,78,.1), 0 0 0 3px rgba(71,146,115,.07), inset 0 1px white; }
+.assistant-form:has(:focus-visible) { border-color: rgba(67,142,111,.32); box-shadow: 0 9px 24px rgba(45,102,78,.1), 0 0 0 3px rgba(71,146,115,.07), inset 0 1px white; }
 .assistant-form textarea { min-height: 40px; padding: 9px 2px; border: 0; border-radius: 0; background: transparent; line-height: 1.45; }
 .assistant-form .assistant-send-button {
   width: 42px;
@@ -4997,26 +4997,6 @@ body.compose-open .mail-assistant {
 .compose-ai-tools .compose-ai-main.active .compose-assistant-face i { background:white; }
 .compose-ai-identity { display:flex; align-items:center; gap:11px; min-width:0; }
 .compose-ai-identity>div:last-child { min-width:0; }
-.compose-ai-avatar { flex:0 0 40px; width:40px; height:40px; border-radius:13px 13px 17px 17px; }
-.compose-ai-panel.is-thinking .compose-ai-avatar { animation:composeAssistantThink .8s ease-in-out infinite alternate; }
-.compose-ai-panel.has-result .compose-ai-avatar::after {
-  content:'✓';
-  position:absolute;
-  right:-4px;
-  bottom:-3px;
-  width:17px;
-  height:17px;
-  display:grid;
-  place-items:center;
-  border:2px solid #f7fbf9;
-  border-radius:50%;
-  color:white;
-  background:#e2a049;
-  font-size:9px;
-  font-style:normal;
-  font-weight:800;
-}
-@keyframes composeAssistantThink { to { transform:translateY(-2px) scale(1.04); box-shadow:0 9px 22px rgba(43,112,85,.28); } }
 .compose-ai-output { white-space:normal; }
 .compose-ai-output p { margin:0 0 10px; }
 .compose-ai-output p:last-child { margin-bottom:0; }

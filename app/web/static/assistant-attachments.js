@@ -80,9 +80,10 @@
   dialog.querySelector('[data-attachment-close]').onclick=()=>mailaiDismissDialog(dialog);
   dialog.addEventListener('close',()=>{++revision;context=null;preview.replaceChildren();});
   dialog.querySelectorAll('[data-file-prompt]').forEach(b=>b.onclick=()=>{question.value=t(b.dataset.filePrompt);question.focus();});
+  const overLimit = rows => rows.length > 24 || rows.filter(item => item.reading !== 'image').length > 3;
   async function join(rows,text,send=false){
     const accountId=activeMailAccount()?.id;
-    if(rows.length>3)return toast(t('limitError'),'warn');
+    if(overLimit(rows))return toast(t('limitError'),'warn');
     if(!assistantHistoryLoaded)await restoreLatestAssistantConversation();
     if(accountId!==activeMailAccount()?.id)return;
     openAssistant();window.showSecretaryChat?.();window.assistantMail?.filesOnly();retain(rows);
@@ -124,13 +125,14 @@
     const box=event.target,c=context,ticket=revision;if(!c||box.type!=='checkbox')return;
     const index=Number(box.value);
     if(!box.checked){c.selected.delete(index);add.disabled=!c.selected.size;return;}
-    if(c.selected.size>=3){box.checked=false;status.textContent=t('limitError');return;}
+    if(c.selected.size>=24){box.checked=false;status.textContent=t('limitError');return;}
     if(c.loading){box.checked=false;return;}
     c.loading=true;add.disabled=true;status.textContent=t('preparing');
     list.querySelectorAll('input:not(:disabled)').forEach(n=>{n.dataset.temporarilyDisabled='true';n.disabled=true;});
     try{
       const item=await api(`/api/emails/${c.emailId}/assistant-attachments/${index}/reference`,{accountId:c.accountId});
       if(ticket!==revision||c.accountId!==activeMailAccount()?.id)return;
+      if(overLimit([...c.selected.values(), item])){box.checked=false;status.textContent=t('limitError');return;}
       c.selected.set(index,item);showPreview(item);status.textContent=t('selected').replace('{count}',c.selected.size);
     }catch(e){if(ticket===revision){box.checked=false;status.textContent=mailaiSystemMessage(e.message);}}
     finally{if(ticket===revision){c.loading=false;list.querySelectorAll('[data-temporarily-disabled]').forEach(n=>{n.disabled=false;delete n.dataset.temporarilyDisabled;});add.disabled=!c.selected.size;}}
@@ -138,7 +140,7 @@
   add.onclick=async()=>{
     const c=context;if(!c||!c.selected.size||c.loading||c.accountId!==activeMailAccount()?.id)return;
     const rows=[...pending.filter(r=>r.email_id!==c.emailId),...c.selected.values()],text=question.value;
-    if(rows.length>3){status.textContent=t('limitError');return;}
+    if(overLimit(rows)){status.textContent=t('limitError');return;}
     dialog.close();await join(rows,text,true);
   };
   document.addEventListener('mailai:language-changed',render);

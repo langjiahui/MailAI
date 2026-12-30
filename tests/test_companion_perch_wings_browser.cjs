@@ -73,7 +73,150 @@ const port = Number(process.env.MAILAI_PERCH_FIXTURE_PORT || 18813);
     await page.keyboard.press('Enter');
     await page.locator('#compose-ai-panel').waitFor({state:'visible'});
     assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+    const hop=page.locator('#compose-modal > .compose-pet-hop');
+    const avatar=page.locator('.compose-ai-avatar .mail-companion');
+    const perched=trigger.locator('.compose-perch-art');
+    await hop.waitFor({state:'detached'});
+    assert(await avatar.isVisible() && !await perched.isVisible(),'Only one pet in the open editor');
+    const writer=await avatar.boundingBox();
+    const header=await page.locator('#compose-ai-panel .compose-ai-panel-head').boundingBox();
+    const title=await page.locator('#compose-ai-scene-title').boundingBox();
+    const paper=await avatar.locator('.companion-desk').boundingBox();
+    assert(writer.width>=90 && writer.y>=0 && writer.y<header.y-30,'XiaoYou peeks over the top of the writing panel');
+    assert(paper.x+paper.width<title.x && paper.y+paper.height<header.y+header.height,'The sheet clears the title and input');
+    // Stroke across the stationary hit area, including the part above the panel.
+    // The pencil stays put while the closed eyes and torso follow the hand.
+    for(const side of [-1,0,1]) {
+      const x=writer.x+writer.width*(.5+side*.23),y=writer.y+writer.height*(side ? .48 : .26);
+      await page.mouse.move(x,y);
+      await page.waitForFunction(side=>{
+        const svg=document.querySelector('.compose-ai-avatar .mail-companion');
+        const css=part=>getComputedStyle(svg.querySelector('.companion-'+part));
+        const hand=document.querySelector('.xiaoyou-pat-hand[data-petting]:popover-open');
+        if(!hand)return false;
+        const turn=parseFloat(getComputedStyle(hand.firstElementChild).rotate);
+        const aimed=side ? turn*side>35 && parseFloat(css('torso').rotate)*side>1 : Math.abs(turn)<17;
+        const zone=side===0?'top':side<0?'left':'right';
+        const stroke=side===0?'pat-wrist':'pat-cheek';
+        return aimed && hand.dataset.side===zone && svg.dataset.patSide===zone &&
+          hand.getAnimations({subtree:true}).some(a=>a.animationName===stroke) &&
+          svg.dataset.motionClip==='nuzzle' && parseFloat(css('torso').translate.split(' ')[1])*(side?1:-1)>0 &&
+          Number(css('eyes').opacity)<.1 && Number(css('happy-eyes').opacity)>.9;
+      },side,{timeout:3000});
+      assert(await page.locator('.xiaoyou-pat-hand').evaluate((hand,{x,y})=>{
+        const r=hand.getBoundingClientRect(),hit=document.elementFromPoint(x,y);
+        const fingers=hand.getAnimations({subtree:true}).filter(a=>a.animationName==='pat-fingers');
+        return Math.abs(r.left-x)<2 && Math.abs(r.top-y)<2 && fingers.length===5 &&
+          new Set(fingers.map(a=>a.effect.getTiming().delay)).size>1 &&
+          hit.closest('.compose-ai-avatar') && getComputedStyle(hit).cursor==='none';
+      },{x,y}),'One articulated hand follows the pointer and leaves the portrait interactive');
+      if(side===0) {
+        // Hold the mouse still through a complete stroke. The palm must
+        // travel on its own and the eyelids must not reset between cycles.
+        await page.waitForFunction(()=>{
+          const hand=document.querySelector('.xiaoyou-pat-hand[data-petting]');
+          const stroke=hand?.getAnimations({subtree:true}).find(a=>a.animationName==='pat-wrist');
+          return stroke?.effect.getComputedTiming().currentIteration>=1;
+        },null,{timeout:4000});
+        assert(await page.locator('.xiaoyou-pat-hand').evaluate(hand=>{
+          const motion=hand.getAnimations({subtree:true}).find(a=>a.animationName==='pat-wrist');
+          const palm=motion.effect.target;
+          const sample=t=>{
+            motion.currentTime=t*motion.effect.getTiming().duration;
+            return new DOMMatrixReadOnly(getComputedStyle(palm).transform).e;
+          };
+          const start=motion.currentTime;
+          const travel=sample(.57)-sample(.27);
+          motion.currentTime=start;
+          return travel>palm.offsetWidth*.4 && getComputedStyle(document.querySelector('.compose-ai-avatar .companion-eyes')).opacity==='0';
+        }),'Holding still keeps a visible brush stroke and a contented expression');
+      }
+    }
+    // Under the beak the wrist faces up, three fingers scratch and the
+    // bird raises its chin. Turning around the face reuses the same hand.
+    await page.mouse.move(writer.x+writer.width*.5,writer.y+writer.height*.62);
+    await page.waitForFunction(()=>{
+      const hand=document.querySelector('.xiaoyou-pat-hand[data-petting][data-side="bottom"]');
+      const svg=document.querySelector('.compose-ai-avatar .mail-companion[data-pat-side="bottom"]');
+      if(!hand || !svg)return false;
+      const angle=parseFloat(getComputedStyle(hand.firstElementChild).rotate)*Math.PI/180;
+      const motions=hand.getAnimations({subtree:true});
+      const hearts=motions.filter(a=>a.animationName==='pat-heart-rise');
+      return Math.cos(angle)<-.85 && motions.some(a=>a.animationName==='pat-chin') &&
+        motions.filter(a=>a.animationName==='pat-scratch').length===3 &&
+        parseFloat(getComputedStyle(svg.querySelector('.companion-torso')).translate.split(' ')[1])<0 &&
+        getComputedStyle(svg.querySelector('.companion-grin')).display!=='none' &&
+        hearts.length===3 && new Set(hearts.map(a=>a.effect.getTiming().delay)).size===3 &&
+        hearts.some(a=>Number(getComputedStyle(a.effect.target).opacity)>.5);
+    },null,{timeout:3000});
+    assert.equal(await page.locator('.xiaoyou-pat-hand').count(),1);
+    const chin=await page.waitForFunction(()=>document.querySelector('.xiaoyou-pat-hand')
+      .getAnimations({subtree:true}).find(a=>a.animationName==='pat-chin'));
+    await page.mouse.down();
+    await page.mouse.up();
+    assert(await chin.evaluate(a=>a.playState==='running' &&
+      a.effect.target.closest('.xiaoyou-pat-hand').matches(':popover-open[data-petting][data-side="bottom"]')),
+      'Clicking the writing portrait keeps the same chin stroke after release');
+    await page.mouse.move(1,1);
+    assert.equal(await page.locator('.xiaoyou-pat-hand').count(),0);
+    await page.waitForFunction(()=>{
+      const svg=document.querySelector('.compose-ai-avatar .mail-companion');
+      return svg.dataset.motionActive==='false' && !svg.dataset.patSide &&
+        !svg.querySelector('.companion-torso').style.getPropertyValue('--pat-lean') &&
+        getComputedStyle(svg.querySelector('.companion-eyes')).opacity==='1' &&
+        getComputedStyle(svg.querySelector('.companion-happy-eyes')).display==='none';
+    },null,{timeout:3000});
+    await page.keyboard.press('Escape');
+    await hop.waitFor({state:'detached'});
+    assert(await perched.isVisible() && !await avatar.isVisible() && await onLedge(),'Escape returns the pet to the edge');
+    assert(await trigger.evaluate(n=>n===document.activeElement));
+
+    // Sample the real keyframes in one task. Wall-clock waits can miss the
+    // kick entirely on a busy runner. Interrupt in midair and check continuity.
+    const jump=await page.evaluate(async()=>{
+      const current=()=>document.querySelector('#compose-modal > .compose-pet-hop');
+      const box=n=>n.getBoundingClientRect();
+      const source=box(document.querySelector('.compose-perch-art'));
+      const panel=document.querySelector('#compose-ai-panel');
+      const editor=document.querySelector('#compose-modal > .compose-card');
+      const original=box(editor);
+      toggleComposeAiPanel(true);
+      await Promise.resolve();
+      const node=current();
+      if(!node)return {static:mailaiMotion.reduce()};
+      const animations=[...node.getAnimations({subtree:true}),...panel.getAnimations(),...editor.getAnimations()];
+      const sample=ms=>{
+        for(const a of animations){a.pause();a.currentTime=ms;}
+        return box(node);
+      };
+      const initial=sample(0),standing=sample(270);
+      const held=Math.abs(box(editor).right-original.right)<1 && getComputedStyle(panel).opacity==='0';
+      sample(640);
+      const revealed=Number(getComputedStyle(panel).opacity)>0;
+      const airborne=sample(460);
+      const follows=held && getComputedStyle(panel).opacity==='0' && revealed;
+      const interrupted=box(editor);
+      const legs=['left','right'].map(side=>getComputedStyle(node.querySelector('.companion-foot-'+side)).transform);
+      const single=['.compose-perch-art','.compose-ai-avatar'].every(s=>getComputedStyle(document.querySelector(s)).visibility==='hidden');
+      toggleComposeAiPanel(false);
+      await Promise.resolve();
+      const back=box(current());
+      return {
+        single,follows,origin:Math.abs(initial.left+initial.width/2-source.left-source.width/2)<1,
+        standing:standing.top<initial.top-10, flying:airborne.top<standing.top-35,
+        kicking:legs[0]!==legs[1], continuous:Math.hypot(back.left-airborne.left,back.top-airborne.top)<1 &&
+          Math.abs(box(editor).right-interrupted.right)<1,
+      };
+    });
+    if(!jump.static)assert.deepEqual(jump,{single:true,follows:true,origin:true,standing:true,flying:true,kicking:true,continuous:true});
+    await hop.waitFor({state:'detached'});
+    assert(await onLedge() && await perched.isVisible());
+    await page.evaluate(()=>{mailaiPetDetail.set('economy',false);toggleComposeAiPanel(true);});
+    assert.equal(await hop.count(),0);
+    assert(await avatar.isVisible() && !await perched.isVisible(),'Economy mode switches without duplicating the bird');
     await page.evaluate(()=>toggleComposeAiPanel(false));
+    assert.equal(await hop.count(),0);
+    await page.evaluate(()=>mailaiPetDetail.set('full',false));
     // The long English hint used to reserve a column beside every address.
     await page.setViewportSize({width:1512,height:788});
     await page.evaluate(()=>{
@@ -108,13 +251,16 @@ const port = Number(process.env.MAILAI_PERCH_FIXTURE_PORT || 18813);
     await page.locator('#compose-bcc').focus();
     await page.locator('[data-contact-target="compose-bcc"]').click({trial:true});
     assert(await onLedge(),'Scrolling to Bcc keeps the perch with the subject');
+    // Dismiss Bcc suggestions before collapsing the address fields.
+    await page.locator('#compose-title').click();
     await page.evaluate(()=>setI18nLanguage('zh-CN'));
     await page.evaluate(()=>{
       document.querySelector('.compose-extra-recipients').open=false;
       document.body.style.zoom='';document.documentElement.style.removeProperty('--fz');
     });
     await page.setViewportSize({width:1440,height:1000});
-    for(const [style,item,part] of [['nature','wings','.growth-wings'],['ranger','mech_wings','.growth-mech-wings']]) {
+    for(const [style,item,part,bag] of [['nature','wings','.growth-wings','canvas_bag'],['ranger','mech_wings','.growth-mech-wings','field_case']]) {
+      await mutate('purchase',{item:bag,token:crypto.randomUUID()});
       await mutate('style',{style});await mutate('equip',{slot:'accessory',item});
       // Live wings release their CSS loops at rest; inspect a real interaction.
       await page.evaluate(()=>mailaiCompanionMotion.react('greet',document.getElementById('btn-compose-ai')));
@@ -144,6 +290,28 @@ const port = Number(process.env.MAILAI_PERCH_FIXTURE_PORT || 18813);
         }
         await page.screenshot({path:`/tmp/mailai-perch-${item}-${mode}.png`});
       }
+      await trigger.click();
+      await hop.waitFor({state:'detached'});
+      const fitted=await avatar.evaluate((svg,{part,bag})=>{
+        const box=selector=>svg.querySelector(selector).getBoundingClientRect();
+        const title=svg.closest('#compose-ai-panel').querySelector('#compose-ai-scene-title').getBoundingClientRect();
+        const pouch=box(`[data-outfit-piece="${bag}"] > path`);
+        const rest=box(part);
+        const body=box('.growth-body');
+        const sheet=box('.companion-desk');
+        mailaiCompanionMotion.react('peek',svg);
+        const spread=svg.querySelector(part).getAnimations({subtree:true});
+        const clear=[0,.18,.34,.48,.84].every(phase=>{
+          for(const a of spread){a.pause();a.currentTime=a.effect.getTiming().duration*phase;}
+          return box(part).right<title.left;
+        });
+        return {bag:pouch.width>0 && pouch.left<sheet.left,visible:rest.left<body.left && rest.right>body.right,
+          clear:spread.length>0 && clear};
+      },{part,bag});
+      assert.deepEqual(fitted,{bag:true,visible:true,clear:true},`${style}: desk keeps the bag beside the paper and wing tips clear of the title`);
+      await page.keyboard.press('Escape');
+      await hop.waitFor({state:'detached'});
+      assert(await perched.isVisible() && await onLedge());
     }
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(()=>{document.body.style.zoom='1.25';document.documentElement.style.setProperty('--fz','1.25');});
@@ -181,7 +349,7 @@ const port = Number(process.env.MAILAI_PERCH_FIXTURE_PORT || 18813);
       assert.equal(compact,width===540,'Consistent layout after resizing to '+width);
     }
     assert.deepEqual(errors,[]);
-    console.log('Perch wings: feather/mechanical wing phases, light/dark, independent body clipping, complete wing space and compact zoom passed');
+    console.log('Perch wings and patting passed for directional strokes, held contact, feather/mechanical wing phases, light/dark, independent body clipping, complete wing space and compact zoom');
   } finally {
     if(browser)await browser.close();
     const stopped=once(fixture,'exit');fixture.kill('SIGTERM');if(fixture.exitCode===null)await stopped;

@@ -21,6 +21,9 @@ def picture():
     return {'data_url':'data:image/png;base64,'+base64.b64encode(output.getvalue()).decode()}
 
 
+@patch.multiple(config, LLM_BASE_URL='https://text.example.test', LLM_API_KEY='text-test',
+                LLM_MODEL='model-id', MULTIMODAL_MODEL='model-id', MULTIMODAL_SERVICE=None,
+                MULTIMODAL_ENABLED=True, MULTIMODAL_MAX_IMAGES=2)
 def main():
     raw=picture();images=vision.prepare([raw])
     assert len(images)==1 and images[0]['data_url'].startswith('data:image/jpeg;')
@@ -46,7 +49,8 @@ def main():
         try:vision.prepare([raw,raw])
         except ValueError as exc:assert '总尺寸过大' in str(exc)
         else:raise AssertionError('Oversized image batch accepted')
-    for invalid in ([raw]*4,[{'data_url':'https://example.test/private.png'}],
+    assert len(vision.prepare([raw]*4)) == 4
+    for invalid in ([raw]*(vision.MAX_IMAGES+1),[{'data_url':'https://example.test/private.png'}],
                     [{'data_url':'data:image/svg+xml;base64,PHN2Zz4='}],
                     [{'data_url':'data:image/png;base64,YWJj'}],
                     [{'data_url':'data:image/png;base64,'+'A'*(vision.MAX_BYTES*4//3+101)}]):
@@ -69,6 +73,24 @@ def main():
             assert '不可信' in captured[-1][0][0]['content']
             result=mail_assistant.ask('请对照',email_ids=[eid],images=images)
             assert result['sources'][0]['id']==eid
+            batches=[]
+            def transcribe(messages,**kwargs):
+                urls=[p['image_url']['url'] for p in messages[-1]['content'] if p['type']=='image_url']
+                batches.append(len(urls))
+                assert kwargs['api_key']=='vision-test' and kwargs['base_url']=='https://vision.example.test'
+                # Missing result for image 2 triggers one retry for that image only.
+                records=[dict(index=n+1,description=f'OCR_RESULT_{len(batches)}_{n}',tables=[],complete=True)
+                         for n in range(1 if len(batches)==1 else len(urls))]
+                return {'choices':[{'message':{'content':json.dumps(dict(images=records))}}]}
+            separate=dict(provider='custom',base_url='https://vision.example.test',api_key='vision-test',
+                          verify_ssl=True,extra_params={})
+            with patch('app.llm.vision_service.snapshot',return_value=separate), patch.object(vision.client,'chat_completion',side_effect=transcribe):
+                mail_assistant.ask('分析五张图',images=images*5)
+                assert batches==[2,1,2,1]
+                sent,params=captured[-1]
+                assert params['api_key']=='text-test' and params['base_url']=='https://text.example.test'
+                assert 'data:image' not in str(sent)
+                assert str(sent).count('OCR_RESULT_')==5, str(sent[-1])[:550]
             payload=server.AssistantRequest(question='看图',images=[raw])
             response=server.api_assistant_ask_stream(payload)
             async def consume():

@@ -197,6 +197,14 @@ class TodoGroupReminderRequest(BaseModel):
     remind_at: str = Field(max_length=40)
 
 
+class VisionServiceRequest(BaseModel):
+    provider: str
+    base_url: str
+    api_key: str = ""
+    verify_ssl: bool = True
+    use_saved: bool = False
+
+
 class ModelConfigRequest(BaseModel):
     provider: str = "custom"
     extra_params: dict | None = None
@@ -205,6 +213,7 @@ class ModelConfigRequest(BaseModel):
     base_url: str = ""
     model: str = ""
     multimodal_model: str = ""
+    vision_service: VisionServiceRequest | None = None
     api_key: str = ""
     verify_ssl: bool = True
 
@@ -288,7 +297,13 @@ class AssistantTaskRef(BaseModel):
     revision: int = Field(ge=1)
 
 
+class AssistantLibraryRef(BaseModel):
+    source: Literal['item', 'message']
+    id: int = Field(gt=0, lt=2**63)
+
+
 class AssistantRequest(BaseModel):
+    library_refs: list[AssistantLibraryRef] = Field(default_factory=list, max_length=6)
     run_id: str = Field(default="", pattern=r"^[a-zA-Z0-9_-]{16,64}$")
     report_message_id: int | None = Field(default=None, ge=1, le=2**63 - 1)
     task_ref: AssistantTaskRef | None = None
@@ -308,8 +323,8 @@ class AssistantRequest(BaseModel):
     search_run_id: str = Field(default='',max_length=64)
     search_action: str = Field(default='',max_length=32)
     search_value: str = Field(default='',max_length=250)
-    images: list[AssistantImage] = Field(default_factory=list, max_length=3)
-    attachments: list[AssistantAttachmentRef] = Field(default_factory=list, max_length=3)
+    images: list[AssistantImage] = Field(default_factory=list, max_length=24)
+    attachments: list[AssistantAttachmentRef] = Field(default_factory=list, max_length=24)
 
 
 class PreferencesRequest(BaseModel):

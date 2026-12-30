@@ -178,6 +178,27 @@ def main():
         mail_assistant.client.available=lambda:True
         mail_assistant.client.chat_completion_stream=search_answer
         mail_assistant.client.chat_completion=lambda messages,**kwargs:{'choices':[{'message':{'content':''.join(search_answer(messages))}}]}
+    if os.environ.get('MAILAI_LIBRARY_FIXTURE') == '1' and not reuse:
+        from app.agent import script_runner
+        from app import assistant_documents
+        from app.llm import client
+        import json
+        key, account = next(iter(registry['accounts'].items()))
+        with use(dict(ACCOUNT_ID=key, DB_PATH=account['db_path'], IMAP_USER=account['user'])):
+            cid = db.create_assistant_conversation('历史项目')
+            db.add_assistant_message(cid, 'user', '第一次核对采购成本')
+            db.add_assistant_message(cid, 'assistant', '准备材料。\n\n' * 40 + '这是**预算**差异，需要复核预算。' + '\n\n后文。' * 42)
+            files = script_runner.store_documents([('交付文档', 'txt', '交付清单'.encode())])
+            db.add_assistant_message(cid, 'assistant', '已生成文档。', harness_meta={
+                'artifacts':[dict(kind='skill_files', skill='小邮文档', files=files)]})
+            with db.conn() as c:
+                c.execute("UPDATE assistant_conversations SET updated_at='2020-01-01' WHERE id=?", (cid,))
+            for i in range(55):
+                cid = db.create_assistant_conversation('其他对话 ' + str(i))
+                db.add_assistant_message(cid, 'user', '查看其他邮件')
+        client.available = lambda: True
+        assistant_documents._answer = lambda *a, **kw: json.dumps(dict(title='测试文件', sections=[
+            dict(heading='汇总', paragraphs=['待核对'])]))
     if os.environ.get('MAILAI_AGENT_FIXTURE') == '1':
         from app.llm import client as agent_client
         import json

@@ -679,23 +679,17 @@
     }, 120);
   };
 
-  // Live rich-text formatting toolbar active state + selection-aware polish action via rAF.
+  // Live rich-text formatting toolbar active state via rAF.
   const STATEFUL_COMPOSE_CMDS = new Set(['bold','italic','underline','strikeThrough','insertUnorderedList','insertOrderedList','justifyLeft','justifyCenter','justifyRight']);
   let toolbarSyncFrame = 0;
   function syncComposeToolbarState() {
     toolbarSyncFrame = 0;
-    const toolbar = document.querySelector('.compose-toolbar');
-    if (!document.body.classList.contains('compose-open')) {
-      toolbar?.classList.remove('has-selection');
-      return;
-    }
+    if (!document.body.classList.contains('compose-open')) return;
     const body = document.getElementById('compose-message');
     const buttons = document.querySelectorAll('.compose-toolbar [data-command]');
     if (!body) return;
     const sel = window.getSelection();
     const inside = Boolean(sel && sel.rangeCount && body.contains(sel.getRangeAt(0).commonAncestorContainer));
-    const hasTextSel = Boolean(inside && !sel.getRangeAt(0).collapsed && sel.toString().trim().length > 0);
-    toolbar?.classList.toggle('has-selection', hasTextSel);
     if (!buttons.length) return;
     buttons.forEach(btn => {
       const cmd = btn.dataset.command;
@@ -908,7 +902,7 @@
     mailaiBindUI(button, 'textContent', () => ct('copilot.undoFill'));
     button.classList.remove('hidden');
   };
-  window.undoComposeAiEdit = () => {
+  window.undoComposeAiEdit = ({silent = false} = {}) => {
     finishComposeAiTyping();
     const edit = draftSession.aiUndo;
     if (!edit || draftSession.canceled || draftSession.busy) return;
@@ -922,7 +916,7 @@
     draftSession.aiUndo = null;
     document.getElementById('compose-ai-undo').classList.add('hidden');
     clearComposePreflight(); queueDraftSave(); refreshComposeAiContext();
-    toast(mailaiText('已撤销上次 AI 修改'), 'success');
+    if (!silent) toast(mailaiText('已撤销上次 AI 修改'), 'success');
   };
 })();
 

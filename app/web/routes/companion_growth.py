@@ -1,15 +1,21 @@
 """Validated endpoints for the client-wide companion journal."""
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from ... import companion_growth as growth
 from ... import companion_gifts as gifts
 
 router = APIRouter()
+EventToken = Annotated[str, Field(min_length=8, max_length=80, pattern=r'^[a-zA-Z0-9-]+$')]
+
+
+class Pat(BaseModel):
+    model_config = {'extra': 'forbid'}
+    token: EventToken
 
 
 class Heartbeat(BaseModel):
-    token: str = Field(min_length=8, max_length=80, pattern=r'^[a-zA-Z0-9-]+$')
+    token: EventToken
     active: int = Field(default=0, ge=0, le=30)
     reading: int = Field(default=0, ge=0, le=30)
     clicks: int = Field(default=0, ge=0, le=10)
@@ -80,6 +86,11 @@ def status():
 @router.post('/api/companion/heartbeat')
 def heartbeat(payload: Heartbeat):
     return growth.heartbeat(**payload.model_dump())
+
+
+@router.post('/api/companion/pat')
+def pat(payload: Pat):
+    return growth.pat(payload.token)
 
 
 @router.post('/api/companion/purchase')

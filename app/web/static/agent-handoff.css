@@ -17,7 +17,7 @@
   width:16px; height:16px; min-height:0; flex:none; margin:0;
   accent-color:var(--desk-accent); cursor:pointer;
 }
-#agent-tasks .watch-form .watch-consent:is(:hover,:focus-within) { color:var(--desk-accent); }
+#agent-tasks .watch-form .watch-consent:is(:hover,:has(:focus-visible)) { color:var(--desk-accent); }
 #agent-tasks .watch-count-only small { margin-top:0; }
 #agent-tasks .watch-timing, #agent-tasks .watch-checked {
   grid-column:1/-1; line-height:1.55; font-weight:400; color:var(--desk-muted); overflow-wrap:anywhere;

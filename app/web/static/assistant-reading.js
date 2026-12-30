@@ -490,7 +490,7 @@ window.mailaiReading=(()=>{
   more.setAttribute('aria-controls',menu.id);more.setAttribute('aria-expanded','false');
   tools.prepend(more);
   menu.addEventListener('click',event=>{
-    if(!menu.hidden&&event.target.closest('[data-secretary-view]'))close(true);
+    if(!menu.hidden&&event.target.closest('[data-secretary-view],[data-library-open]'))close(!event.target.closest('[data-library-open]'));
   });
   document.getElementById('assistant-recovery').onclick=()=>{
     close(true);
@@ -709,8 +709,9 @@ window.mailaiSourceVisit=(()=>{
         renderReadingPane(v.original);
       }
       updateAssistantPlacement();move(rect);
+      const revision=assistantRevision;
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
-        if(visit||owner()!==v.owner)return;
+        if(visit||owner()!==v.owner||revision!==assistantRevision)return;
         pane.scrollTop=pane.classList.contains('bulk-stack-active')?0:v.top;document.getElementById('email-list').scrollTop=v.listTop;
         if(!restoreFocus)return; // Search has its own result focus and scroll anchor.
         if(v.trigger?.isConnected){

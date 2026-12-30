@@ -202,6 +202,45 @@ def _build_env(tmp_dir, skill_dir, input_dir, output_dir, *, allow_network=False
     return env
 
 
+def _save_file(c, owner, digest, filename, data):
+    oid = uuid.uuid4().hex[:16]
+    mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    c.execute(
+        "INSERT INTO skill_script_outputs VALUES(?,?,?,?,?,?,?,?)",
+        (oid, owner, digest, filename, mime, len(data), now, data),
+    )
+    return dict(id=oid, filename=filename, mime=mime, size=len(data))
+
+
+def _prune_outputs(c):
+    c.execute(
+        """DELETE FROM skill_script_outputs WHERE id NOT IN (
+            SELECT id FROM skill_script_outputs ORDER BY rowid DESC LIMIT ?
+        )""",
+        (MAX_STORED_OUTPUTS,),
+    )
+
+
+def store_documents(outputs):
+    """Only local document writers supply bytes. No script, path or skill grant is involved."""
+    from ..document_export import FORMATS
+    if not outputs or sum(len(data) for _, _, data in outputs) > MAX_OUTPUT_BYTES:
+        raise ValueError('文件过大，请分批生成')
+    saved = []
+    with db.conn() as c:
+        c.execute("BEGIN IMMEDIATE")
+        for title, fmt, data in outputs:
+            if fmt not in FORMATS or not data:
+                raise ValueError('文件内容或格式无效')
+            stem = _safe_filename(title, 'Document')[:64].strip('. ') or 'Document'
+            if re.fullmatch(r'CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]', stem.split('.')[0], re.I):
+                stem = '_' + stem
+            saved.append(_save_file(c, ':document', hashlib.sha256(data).hexdigest(), stem + '.' + fmt, data))
+        _prune_outputs(c)
+    return saved
+
+
 def _store_outputs(skill_name, digest, output_dir):
     if output_dir.is_symlink() or output_dir.resolve() != output_dir.parent.resolve() / output_dir.name:
         raise ValueError(skills.INVALID)
@@ -213,7 +252,6 @@ def _store_outputs(skill_name, digest, output_dir):
     )
     stored = []
     total = 0
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with db.conn() as c:
         c.execute("BEGIN IMMEDIATE")
         skills.check(c, skill_name, digest)
@@ -223,21 +261,10 @@ def _store_outputs(skill_name, digest, output_dir):
                 continue
             data = path.read_bytes()
             total += len(data)
-            oid = uuid.uuid4().hex[:16]
-            filename = _safe_filename(path.name, f"output_{oid}.bin")
-            mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-            c.execute(
-                "INSERT INTO skill_script_outputs VALUES(?,?,?,?,?,?,?,?)",
-                (oid, skill_name, digest, filename, mime, len(data), now, data),
-            )
-            stored.append(dict(id=oid, filename=filename, mime=mime, size=len(data)))
+            filename = _safe_filename(path.name, f"output_{uuid.uuid4().hex[:16]}.bin")
+            stored.append(_save_file(c, skill_name, digest, filename, data))
         if stored:
-            c.execute(
-                """DELETE FROM skill_script_outputs WHERE id NOT IN (
-                    SELECT id FROM skill_script_outputs ORDER BY rowid DESC LIMIT ?
-                )""",
-                (MAX_STORED_OUTPUTS,),
-            )
+            _prune_outputs(c)
     return stored
 
 

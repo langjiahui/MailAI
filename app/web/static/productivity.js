@@ -94,7 +94,10 @@
       if (live(rev)) status.textContent = "";
     }
   }
-  function open(title, body, account = owner(), contactTool = false) {
+  let stopAttachmentSearch;
+  function open(title, body, account = owner(), {contactTool, attachmentTool, trigger, file} = {}) {
+    stopAttachmentSearch?.();
+    stopAttachmentSearch = null;
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.id = "productivity-dialog";
@@ -108,6 +111,8 @@
           .querySelector(".search-filter-button")
           ?.setAttribute("aria-expanded", "false");
         ++modalRevision;
+        stopAttachmentSearch?.();
+        stopAttachmentSearch = null;
         returnFocus?.isConnected && returnFocus.focus();
       });
       dialog.addEventListener("click", (event) => {
@@ -135,10 +140,13 @@
     dialogAccount = account;
     if (!dialog.open) returnFocus = document.activeElement;
     dialog.classList.remove("productivity-search-results-ready", "advanced-search-collapsed");
-    dialog.dataset.panel = "";
+    const docked = attachmentTool && !document.getElementById('attachment-center').classList.contains('hidden');
+    dialog.dataset.panel = attachmentTool || "";
     dialog.innerHTML = `<header><h2 id="productivity-title">${mailaiLabelHTML(title)}</h2><button type="button" data-close-productivity aria-label="关闭${esc(title)}" data-i18n-aria="ui.3f92dbe70cb4" data-dialog-close>${desktopIcon('close')}</button></header><div class="productivity-body"><p class="productivity-hint" data-account-label></p>${body}<p data-message role="status" aria-live="polite"></p></div>`;
     const accountRow = _systemConfig?.accounts?.find((a) => a.id === account);
-    mailaiBindUI(dialog.querySelector("[data-account-label]"), "textContent", () => (mailaiTemplate`${accountRow?.user || mailaiText("当前邮箱")} · 数据保存在本机`));
+    mailaiBindUI(dialog.querySelector("[data-account-label]"), "textContent", () => attachmentTool === 'shares'
+      ? accountRow?.user || mailaiText("当前邮箱")
+      : mailaiTemplate`${accountRow?.user || mailaiText("当前邮箱")} · 数据保存在本机`);
     dialog.querySelector("[data-close-productivity]").onclick = () =>
       mailaiDismissDialog(dialog);
     if (!dialog.open) {
@@ -147,7 +155,11 @@
         dialog.addEventListener('close',settled);
       });
       if (contactTool) window.mailaiContactEditor.showTool(dialog, document.querySelector('.contact-import-entry'));
-      else dialog.showModal();
+      else if (!docked) dialog.showModal();
+    }
+    if (docked) {
+      returnFocus = null; // The workspace owns focus across tool and preview switches.
+      window.mailaiAttachmentWorkspace.showTool(dialog, trigger, file);
     }
     (
       dialog.querySelector(
@@ -307,11 +319,15 @@
       const source = mailaiCopySource(label);
       mailaiBindUI(node, "textContent", () => mailaiText(source));
       node.onclick = action;
+      if (host.classList.contains('attachment-center-tools')) {
+        node.setAttribute('aria-controls', 'attachment-panel');
+        node.setAttribute('aria-expanded', 'false');
+      }
       host.append(node);
     };
     entry(document.querySelector(".contact-center-tools"), mailaiText("导入 / 导出"), () => contacts(contactAccountId()));
-    entry(document.querySelector(".attachment-center-tools"), mailaiText("查找文件内容"), () => attachments(attachmentCenterAccountId));
-    entry(document.querySelector(".attachment-center-tools"), mailaiText("已分享文件"), () => shares(attachmentCenterAccountId));
+    entry(document.querySelector(".attachment-center-tools"), mailaiText("查找文件内容"), event => attachments(attachmentCenterAccountId, null, event.currentTarget));
+    entry(document.querySelector(".attachment-center-tools"), mailaiText("已分享文件"), event => shares(attachmentCenterAccountId, event.currentTarget));
     entry(document.querySelector(".task-account-picker"), mailaiText("发信跟进"), () => followups(taskCenterScope()));
     entry(document.getElementById("todo-extra-actions"), mailaiText("日历文件"), () => calendar(todoCenterAccountId));
     const filter = document.getElementById("btn-filter-panel");
@@ -1002,7 +1018,7 @@
     if (!basic && window.mailaiDirectoryImport) return window.mailaiDirectoryImport(accountId,()=>contacts(accountId,true));
     const rev = open(mailaiText("通讯录导入与导出"), `<div class="productivity-tabs" role="tablist" aria-label="通讯录操作" data-i18n-aria="ui.0804ad5e9332"><button role="tab" aria-selected="true" aria-controls="contact-import-panel" id="contact-import-tab"><span data-i18n="ui.aef933c95b79">导入联系人</span></button><button role="tab" aria-selected="false" aria-controls="contact-export-panel" id="contact-export-tab"><span data-i18n="ui.5470c147426c">导出联系人</span></button></div>
       <section id="contact-import-panel" role="tabpanel" aria-labelledby="contact-import-tab"><p class="productivity-lead"><span data-i18n="ui.f7fae66168bb">从其他邮箱迁移联系人</span></p><p class="productivity-hint"><span data-i18n="ui.7e75cf3d2d8b">选择 CSV 或 vCard 文件，先核对名单，再确认导入。</span></p><label class="productivity-file-picker"><input id="productivity-contact-file" type="file" accept=".csv,.vcf,text/csv,text/vcard"><strong><span data-i18n="ui.8016b845abb9">选择通讯录文件</span></strong><span data-file-name><span data-i18n="ui.479a650926da">支持 .csv、.vcf · 最大 2 MB</span></span></label><label class="productivity-check-row"><input id="productivity-overwrite" type="checkbox"><span><span data-i18n="ui.2d99b5103742">更新重复联系人的资料</span><small><span data-i18n="ui.e7a1b1b8fe44">默认保留已有资料；勾选后更新姓名、公司和分组。</span></small></span></label><div id="productivity-contact-preview"></div><div class="productivity-actions productivity-dialog-footer">${button(mailaiText("预览名单"), "preview-contacts", 'disabled')}${button(mailaiText("确认导入"), "import-contacts", 'disabled class="primary-action"')}</div><details class="productivity-help"><summary><span data-i18n="ui.c11331fc6484">CSV 格式与导入范围</span></summary><p><span data-i18n="ui.e9374c71a1b6">列名可用“邮箱、姓名、公司、分组”，或 email、name、company、group_name。每次最多 2000 人。导入只保存联系人，不会发送邮件。</span></p></details></section>
-      <section id="contact-export-panel" role="tabpanel" aria-labelledby="contact-export-tab" hidden><p class="productivity-lead"><span data-i18n="ui.2176b52f524d">导出当前邮箱的联系人</span></p><p class="productivity-hint"><span data-i18n="ui.c1ef262fb7e4">下载到电脑后，可导入其他邮箱或保留备份。</span></p><div class="productivity-choice-cards"><button type="button" data-productivity-action="export-csv"><strong><span data-i18n="ui.b03159187c77">CSV 表格</span></strong><span><span data-i18n="ui.6c59b955165c">适合 Excel 和多数邮箱通讯录</span></span><small><span data-i18n="ui.055d92a5c2b1">下载 .csv</span></small></button><button type="button" data-productivity-action="export-vcard"><strong><span data-i18n="ui.9204269040bc">vCard 通讯录</span></strong><span><span data-i18n="ui.462a85b768a7">适合系统通讯录及支持 vCard 的邮箱</span></span><small><span data-i18n="ui.5983badacad1">下载 .vcf</span></small></button></div></section>`, accountId, true);
+      <section id="contact-export-panel" role="tabpanel" aria-labelledby="contact-export-tab" hidden><p class="productivity-lead"><span data-i18n="ui.2176b52f524d">导出当前邮箱的联系人</span></p><p class="productivity-hint"><span data-i18n="ui.c1ef262fb7e4">下载到电脑后，可导入其他邮箱或保留备份。</span></p><div class="productivity-choice-cards"><button type="button" data-productivity-action="export-csv"><strong><span data-i18n="ui.b03159187c77">CSV 表格</span></strong><span><span data-i18n="ui.6c59b955165c">适合 Excel 和多数邮箱通讯录</span></span><small><span data-i18n="ui.055d92a5c2b1">下载 .csv</span></small></button><button type="button" data-productivity-action="export-vcard"><strong><span data-i18n="ui.9204269040bc">vCard 通讯录</span></strong><span><span data-i18n="ui.462a85b768a7">适合系统通讯录及支持 vCard 的邮箱</span></span><small><span data-i18n="ui.5983badacad1">下载 .vcf</span></small></button></div></section>`, accountId, {contactTool:true});
     dialog.dataset.panel = 'contacts';
     const account = dialogAccount, preview = dialog.querySelector('[data-productivity-action="preview-contacts"]'), apply = dialog.querySelector('[data-productivity-action="import-contacts"]');
     let text = '', format = 'csv', fileRevision = 0, canImport = false, imported = false;
@@ -1070,17 +1086,15 @@
       } catch(error) { toast(mailaiText('来源邮件打开失败：')+mailaiSystemMessage(error.message),'error'); }
     });
   }
-  function attachmentActions(accountId, file) {
-    open(mailaiText('附件操作'), `<div class="attachment-selected-file">${attachmentFileHeading(file)}<p class="attachment-hit-meta">${esc(fmtDate(file.date))}${file.from_addr?' · '+esc(file.from_addr):''}</p>${attachmentLinks(file,accountId)}</div><div class="attachment-action-list"><button type="button" data-file-find><span class="attachment-action-symbol">${desktopIcon('search')}</span><span><strong><span data-i18n="ui.08a51a188bc7">搜索文件内容</span></strong><small><span data-i18n="ui.941e61049cd3">输入关键词，定位这份附件里的文字</span></small></span>${desktopIcon('next')}</button><button type="button" data-file-check><span class="attachment-action-symbol">${desktopIcon('file')}</span><span><strong><span data-i18n="ui.ecdca7b5264f">核对同名附件</span></strong><small><span data-i18n="ui.6441ef459cbe">查看来源，按需比较两份文件的文字</span></small></span>${desktopIcon('next')}</button></div>`,accountId);
-    dialog.dataset.panel='attachment-actions';
+  function attachmentActions(accountId, file, trigger) {
+    open(mailaiText('附件操作'), `<div class="attachment-selected-file">${attachmentFileHeading(file)}<p class="attachment-hit-meta">${esc(fmtDate(file.date))}${file.from_addr?' · '+esc(file.from_addr):''}</p>${attachmentLinks(file,accountId)}</div><div class="attachment-action-list"><button type="button" data-file-find><span class="attachment-action-symbol">${desktopIcon('search')}</span><span><strong><span data-i18n="ui.08a51a188bc7">搜索文件内容</span></strong><small><span data-i18n="ui.941e61049cd3">输入关键词，定位这份附件里的文字</span></small></span>${desktopIcon('next')}</button><button type="button" data-file-check><span class="attachment-action-symbol">${desktopIcon('file')}</span><span><strong><span data-i18n="ui.ecdca7b5264f">核对同名附件</span></strong><small><span data-i18n="ui.6441ef459cbe">查看来源，按需比较两份文件的文字</span></small></span>${desktopIcon('next')}</button></div>`,accountId,{attachmentTool:'attachment-actions', trigger, file});
     bindAttachmentSources(dialog.querySelector('.productivity-body'),accountId);
     dialog.querySelector('[data-file-find]').onclick=()=>attachments(accountId,file);
     dialog.querySelector('[data-file-check]').onclick=()=>compareAttachmentCandidates(accountId,file);
   }
-  async function attachments(accountId = owner(), seed = null) {
-    const rev = open(mailaiText('搜索附件内容'), `<div class="attachment-search-intro"><h3><span data-i18n="ui.c4a8db295bff">凭内容，找到那份附件</span></h3><p><span data-i18n="ui.8396ce912159">输入关键词，直接查看文件里的匹配片段。</span></p><span class="attachment-local-badge"><i aria-hidden="true"></i><span data-i18n="ui.223744415c96">本机搜索 · 不上传 AI</span></span></div><form data-file-search><div class="productivity-search-line attachment-query-bar"><span class="attachment-query-input">${desktopIcon('search')}<input data-file-query maxlength="200" aria-label="文件内容关键词" placeholder="搜索合同编号、项目名称或一段文字" required data-i18n-placeholder="ui.fafe4c89f048" data-i18n-aria="ui.261b9d1ff7ce"></span><button type="submit" class="primary-action" disabled><span data-i18n="ui.cfda3c271079">搜索附件</span></button></div><div class="attachment-search-controls"><label><span data-i18n="ui.4e65d015121f">搜索范围</span><select data-file-scope><option value="all" data-i18n="ui.4f99ac956545">当前邮箱的附件</option><option value="one" data-i18n="ui.0254598078f5">指定一份附件</option></select></label><label data-file-picker hidden><span data-i18n="ui.8d29fb0c5772">选择附件</span><select data-file-choice aria-label="选择邮件附件" data-i18n-aria="ui.27bc8c96e6c0"><option data-i18n="ui.5a2c0bbe70ca" value="正在读取附件…">正在读取附件…</option></select></label></div></form><p class="productivity-hint attachment-scope-hint" data-file-source></p><div class="attachment-search-progress" data-file-progress hidden><div><strong><span data-file-indicator></span><span data-file-status role="status" aria-live="polite"></span></strong><button type="button" data-file-stop><span data-i18n="ui.502494276bd9">停止搜索</span></button></div><progress data-file-meter aria-label="附件搜索进度" max="1" value="0" data-i18n-aria="ui.2c97d687e642"></progress><p class="productivity-hint" data-file-current></p></div><div class="attachment-result-heading" data-file-result-heading hidden><h3><span data-i18n="ui.fbbaa5b431b6">匹配附件</span></h3><span data-file-hitcount></span></div><div data-file-results aria-live="polite"></div><div data-file-unread></div><details class="productivity-help attachment-search-help"><summary><span data-i18n="ui.cca888cce2e8">支持的文件与搜索范围</span></summary><p><span data-i18n="ui.2b6d3320e661">支持 PDF、Word（DOCX）、Excel（XLS/XLSX）、PowerPoint（PPTX）、TXT、CSV、MD，每份附件最大 10 MB。图片和扫描件暂不支持文字识别。较长文件只搜索已提取的部分，结果会标注读取范围。成功提取的文字会缓存在本机，加快后续搜索；附件内容变化后会重新读取。</span></p></details>`,accountId);
-    dialog.dataset.panel='attachments';
-    const currentDialog=dialog, choice=dialog.querySelector('[data-file-choice]'), scope=dialog.querySelector('[data-file-scope]'), queryInput=dialog.querySelector('[data-file-query]'), submit=dialog.querySelector('[type=submit]'), results=dialog.querySelector('[data-file-results]'), unread=dialog.querySelector('[data-file-unread]');
+  async function attachments(accountId = owner(), seed = null, trigger) {
+    const rev = open(mailaiText('搜索附件内容'), `<div class="attachment-search-intro"><h3><span data-i18n="ui.c4a8db295bff">凭内容，找到那份附件</span></h3><p><span data-i18n="ui.8396ce912159">输入关键词，直接查看文件里的匹配片段。</span></p><span class="attachment-local-badge"><i aria-hidden="true"></i><span data-i18n="ui.223744415c96">本机搜索 · 不上传 AI</span></span></div><form data-file-search><div class="productivity-search-line attachment-query-bar"><span class="attachment-query-input">${desktopIcon('search')}<input data-file-query maxlength="200" aria-label="文件内容关键词" placeholder="搜索合同编号、项目名称或一段文字" required data-i18n-placeholder="ui.fafe4c89f048" data-i18n-aria="ui.261b9d1ff7ce"></span><button type="submit" class="primary-action" disabled><span data-i18n="ui.cfda3c271079">搜索附件</span></button></div><div class="attachment-search-controls"><label><span data-i18n="ui.4e65d015121f">搜索范围</span><select data-file-scope><option value="all" data-i18n="ui.4f99ac956545">当前邮箱的附件</option><option value="one" data-i18n="ui.0254598078f5">指定一份附件</option></select></label><label data-file-picker hidden><span data-i18n="ui.8d29fb0c5772">选择附件</span><select data-file-choice aria-label="选择邮件附件" data-i18n-aria="ui.27bc8c96e6c0"><option data-i18n="ui.5a2c0bbe70ca" value="正在读取附件…">正在读取附件…</option></select></label></div></form><p class="productivity-hint attachment-scope-hint" data-file-source></p><div class="attachment-search-progress" data-file-progress hidden><div><strong><span data-file-indicator></span><span data-file-status role="status" aria-live="polite"></span></strong><button type="button" data-file-stop><span data-i18n="ui.502494276bd9">停止搜索</span></button></div><progress data-file-meter aria-label="附件搜索进度" max="1" value="0" data-i18n-aria="ui.2c97d687e642"></progress><p class="productivity-hint" data-file-current></p></div><div class="attachment-result-heading" data-file-result-heading hidden><h3><span data-i18n="ui.fbbaa5b431b6">匹配附件</span></h3><span data-file-hitcount></span></div><div data-file-results aria-live="polite"></div><div data-file-unread></div><details class="productivity-help attachment-search-help"><summary><span data-i18n="ui.cca888cce2e8">支持的文件与搜索范围</span></summary><p><span data-i18n="ui.2b6d3320e661">支持 PDF、Word（DOCX）、Excel（XLS/XLSX）、PowerPoint（PPTX）、TXT、CSV、MD，每份附件最大 10 MB。图片和扫描件暂不支持文字识别。较长文件只搜索已提取的部分，结果会标注读取范围。成功提取的文字会缓存在本机，加快后续搜索；附件内容变化后会重新读取。</span></p></details>`,accountId,{attachmentTool:'attachments', trigger, file:seed});
+    const choice=dialog.querySelector('[data-file-choice]'), scope=dialog.querySelector('[data-file-scope]'), queryInput=dialog.querySelector('[data-file-query]'), submit=dialog.querySelector('[type=submit]'), results=dialog.querySelector('[data-file-results]'), unread=dialog.querySelector('[data-file-unread]');
     const searchEmpty=()=>`<div class="attachment-search-empty"><span>${desktopIcon('search')}</span><strong><span data-i18n="ui.8a18aa905cba">不记得文件名？试试文件里的文字</span></strong><p><span data-i18n="ui.a600c40446ad">例如合同编号、项目名称、客户名称。搜索结果可直接预览，并定位到来源邮件。</span></p><div class="attachment-example-queries"><button type="button" data-file-example="合同编号"><span data-i18n="ui.38f08532f33d">合同编号</span></button><button type="button" data-file-example="交货日期"><span data-i18n="ui.baa39a8e6fc5">交货日期</span></button><button type="button" data-file-example="报销金额"><span data-i18n="ui.7770e45daf1a">报销金额</span></button></div></div>`;
     results.innerHTML=searchEmpty();
     results.addEventListener('click',event=>{
@@ -1090,8 +1104,8 @@
     });
     let files=[], initialOffset=0, hasMore=false, searchRevision=0, run=null;
     const controller=new AbortController();
-    const closeSearch=()=>{ ++searchRevision; controller.abort(); };
-    currentDialog.addEventListener('close',closeSearch,{once:true});
+    // Changing tools can reuse the same dialog without a native close event.
+    stopAttachmentSearch=()=>{ ++searchRevision; controller.abort(); };
     bindAttachmentSources(results,accountId); bindAttachmentSources(unread,accountId);
     const active=epoch=>live(rev) && epoch===searchRevision;
     const updateScope=()=>{
@@ -1160,6 +1174,7 @@
               const card=document.createElement('article'); card.className='attachment-content-hit';
               const quotes=result.excerpts.map(value=>`<blockquote class="productivity-source-quote">${highlighted(value,query)}</blockquote>`);
               card.innerHTML=`${attachmentFileHeading(file,`<span class="attachment-match-badge"><span data-i18n="ui.4cec48854797">${result.excerpts.length}${result.more?' +':''} 处匹配</span></span>`)}<p class="attachment-hit-meta">${esc(fmtDate(file.date))}${file.from_addr?' · '+esc(file.from_addr):''}</p><div class="attachment-hit-excerpts">${quotes.slice(0,2).join('')}${quotes.length>2?`<details class="attachment-more-excerpts"><summary><span data-i18n="ui.d591673bcb55">展开另外 ${quotes.length-2} 处匹配</span></summary>${quotes.slice(2).join('')}</details>`:''}</div><div class="attachment-hit-footer">${attachmentLinks(file,accountId)}<details class="productivity-help attachment-read-scope"><summary>${result.limited?mailaiText('读取范围受限'):mailaiText('读取范围')}</summary><p>${esc(result.note)}</p></details></div>`;
+              if (dialog.closest('#attachment-panel')) window.mailaiAttachmentWorkspace.bindHit(card, file);
               results.append(card); window.mailaiMotion.reveal(card);
             }
           } catch(error) {
@@ -1597,8 +1612,7 @@
   }
 
   async function compareAttachmentCandidates(accountId,file) {
-    const rev=open(mailaiText('核对同名附件'),`<p class="productivity-lead">${esc(file.name)}</p><p class="productivity-hint"><span data-i18n="ui.74e3b3b1b04e">下面是同名文件候选，不一定属于同一材料。请根据来源邮件核对，再选择两份查看文字差异。</span></p><div data-file-versions aria-live="polite"><span data-i18n="ui.0bc74213dba1">正在查找同名附件…</span></div>`,accountId);
-    dialog.dataset.panel='attachment-compare';
+    const rev=open(mailaiText('核对同名附件'),`<p class="productivity-lead">${esc(file.name)}</p><p class="productivity-hint"><span data-i18n="ui.74e3b3b1b04e">下面是同名文件候选，不一定属于同一材料。请根据来源邮件核对，再选择两份查看文字差异。</span></p><div data-file-versions aria-live="polite"><span data-i18n="ui.0bc74213dba1">正在查找同名附件…</span></div>`,accountId,{attachmentTool:'attachment-compare', file});
     const host=dialog.querySelector('[data-file-versions]'), finish=window.mailaiMotion.pending(host);
     bindAttachmentSources(host,accountId);
     const tCmp=(key, params)=>{
@@ -1716,13 +1730,13 @@
     } catch(error) {if(live(rev)) mailaiBindUI(host, "textContent", () => (mailaiText('同名附件读取失败：')+mailaiSystemMessage(error.message)));}
     finally {finish();}
   }
-  async function shares(accountId = owner()) {
+  async function shares(accountId = owner(), trigger) {
     const rev = open(
       mailaiText("已分享文件"),
       `<p class="productivity-lead"><span data-i18n="ui.e1dca25800f9">管理邮件里的大文件下载链接</span></p><p class="productivity-hint"><span data-i18n="ui.cfc2ef87342c">大文件上传到你配置的腾讯云存储，再把下载链接插入邮件。这里只显示已上传文件，普通邮件附件不会自动出现在这里。</span></p><div class="productivity-actions">${button(mailaiText("写邮件并添加大文件"), "new-share")}</div><div data-share-links></div><details class="productivity-help"><summary><span data-i18n="ui.3b3f784aab6a">链接到期后会怎样？</span></summary><p><span data-i18n="ui.a1a70a4996cb">收件人将无法使用已到期的链接。重新生成后，需要把新链接发给收件人；旧邮件不会自动更新。上传的文件仍在你的存储桶内。</span></p></details>`,
       accountId,
+      {attachmentTool:'shares', trigger},
     );
-    dialog.dataset.panel = 'shares';
     const account = dialogAccount;
     dialog.querySelector('[data-productivity-action="new-share"]').onclick = event => busy(event.currentTarget,async()=>{ dialog.close(); closeAttachmentCenter(); const opened=await openCompose({account_id:account}); if (opened !== false && composeAccountId === account) await openShareLinkDialog(); });
     try {
@@ -2280,7 +2294,7 @@
     window.mailaiProductivityComposeReset = (seed = {}) => {
       restore();
       setFormatOpen(false);
-      document.getElementById('productivity-undo-polish')?.setAttribute('hidden','');
+      window.mailaiDismissComposeSelection?.();
       const expand=tools.querySelector('[data-productivity-action=expand]'); mailaiBindUI(expand, "textContent", () => (mailaiText('展开'))); expand.setAttribute('aria-pressed','false');
       followDays.value = String(seed.followup_days || 0);
       followAt.value = seed.followup_at || "";
@@ -2293,7 +2307,7 @@
     };
     window.mailaiProductivityComposeClosed = () => {
       restore();
-      document.getElementById('productivity-undo-polish')?.setAttribute('hidden','');
+      window.mailaiDismissComposeSelection?.();
       const expand=tools.querySelector('[data-productivity-action=expand]'); mailaiBindUI(expand, "textContent", () => (mailaiText('展开'))); expand.setAttribute('aria-pressed','false');
       document
         .querySelector(".compose-card")
@@ -2310,32 +2324,6 @@
           }
         }
       });
-    const polish = document.createElement("button");
-    polish.type = "button";
-    polish.className = "compose-tool-labeled compose-polish-selection";
-    polish.dataset.composePolishSelection = "1";
-    mailaiBindUI(polish, "textContent", () => (mailaiText("润色选中文字")));
-    let selection;
-    polish.onpointerdown = () => {
-      const s = window.getSelection();
-      if (s?.rangeCount) {
-        const range = s.getRangeAt(0);
-        if (
-          composeMessageElement().contains(range.commonAncestorContainer) &&
-          !range.collapsed
-        )
-          selection = range.cloneRange();
-        else selection = null;
-      }
-    };
-    polish.onclick = () => {
-      const range = selection || savedComposeRange;
-      if (range && !range.collapsed && composeMessageElement().contains(range.commonAncestorContainer)) polishSelection(range.cloneRange());
-      else toast(mailaiText('请先在正文中选中文字'),'warn');
-    };
-    toolbar.append(polish);
-    const undoPolish=document.createElement('button'); undoPolish.type='button'; undoPolish.id='productivity-undo-polish'; undoPolish.className='compose-tool-labeled'; mailaiBindUI(undoPolish, "textContent", () => (mailaiText('撤销润色'))); undoPolish.hidden=true;
-    undoPolish.onclick=()=>{ undoComposeAiEdit(); if (!draftSession.aiUndo) undoPolish.hidden=true; }; toolbar.append(undoPolish);
     for (const id of ["compose-to", "compose-cc", "compose-bcc"]) {
       const field = document.getElementById(id),
         chips = document.createElement("div");
@@ -2433,71 +2421,6 @@
       host.append(row);
     }
   };
-  async function polishSelection(range) {
-    const original = range.toString(),
-      account = composeAccountId,
-      session = draftSession,
-      originalHtml = composeMessageElement().innerHTML;
-    const rev = open(
-      mailaiText("润色选中文字"),
-      `<div class="productivity-polish-columns"><section><h3><span data-i18n="ui.bc7d83a76fdd">选中的原文</span></h3><div class="productivity-selection-preview" data-original></div></section><section><h3><span data-i18n="ui.25fadc93aa20">润色建议</span></h3><div class="productivity-selection-preview" data-polished><span data-i18n="ui.a8b8730c9611">正在生成…</span></div></section></div><div class="productivity-actions">${button(mailaiText("应用到选中位置"), "apply-selection", 'disabled class="primary-action"')}</div><p class="productivity-hint"><span data-i18n="ui.43932ad4e13c">只将选中文字发送给已配置模型。原文未改变前可应用；不覆盖其他段落、附件、引用和签名。</span></p>`,
-      account,
-    );
-    dialog.dataset.panel = 'polish';
-    dialog.querySelector("[data-original]").textContent = original;
-    const preview = dialog.querySelector("[data-polished]");
-    preview.setAttribute("role", "status");
-    const finish = window.mailaiMotion.pending(preview);
-    try {
-      const result = await api("/api/mail/compose/assist", {
-        accountId: account,
-        ...json({
-          operation: "polish",
-          body_text: original,
-          has_signature: true,
-        }),
-      });
-      if (!live(rev)) return;
-      if (typeof result.content !== 'string' || !result.content.trim()) throw Error(mailaiText('没有生成可用建议，请重试'));
-      dialog.querySelector("[data-polished]").textContent = result.content;
-      const apply = dialog.querySelector(
-        '[data-productivity-action="apply-selection"]',
-      );
-      apply.disabled = false;
-      apply.onclick = () => {
-        if (
-          session !== draftSession ||
-          account !== composeAccountId ||
-          !document.body.classList.contains("compose-open") ||
-          composeMessageElement().innerHTML !== originalHtml ||
-          range.toString() !== original ||
-          !composeMessageElement().contains(range.commonAncestorContainer)
-        )
-          return msg(mailaiText("正文或发件账号已变化，请重新选择后润色"), true);
-        const body = composeMessageElement(), before = composeAiEditSnapshot();
-        dialog.close(); // A showModal dialog makes the editor inert until it closes.
-        body.focus({preventScroll:true});
-        const selection = window.getSelection();
-        selection.removeAllRanges(); selection.addRange(range);
-        if (!document.execCommand('insertText',false,result.content)) {
-          range.deleteContents(); const node=document.createTextNode(result.content); range.insertNode(node); range.setStartAfter(node); range.collapse(true); selection.removeAllRanges(); selection.addRange(range);
-        }
-        rememberComposeSelection(); clearComposePreflight();
-        rememberComposeAiEdit(before,['body'],mailaiText('局部润色'));
-        document.getElementById('productivity-undo-polish').hidden = false;
-        body.dispatchEvent(new Event('input',{bubbles:true}));
-        queueDraftSave(); refreshComposeAiContext();
-        toast(mailaiText('已应用到选中位置，可撤销本次修改'),'success');
-      };
-    } catch (error) {
-      if (live(rev)) {
-        mailaiBindUI(preview, "textContent", () => (mailaiText("未生成建议，请关闭后重新选择文字重试。")));
-        msg(mailaiText("生成未完成：") + mailaiSystemMessage(error.message), true);
-      }
-    } finally {
-      finish();
-    }
-  }
   let paletteRunning=false;
   let lastWorkflowUndo=null;
   const recentPaletteKey='mailai.palette.recent.v1';
@@ -2830,7 +2753,7 @@
         item('xiaoyou-tasks',mailaiText('小邮 · 持续任务'),()=>{openAssistant();window.showSecretaryTasks?.();},'','xiaoyou tasks watch ongoing chixu renwu dingshi'),
         item('xiaoyou-new-task',mailaiText('小邮 · 新建持续任务'),()=>window.mailaiWatches?.open('new'),'','new ongoing task scheduled xinjian chixu renwu dingshi'),
         item('xiaoyou-skills',mailaiText('小邮 · 技能库'),()=>window.mailaiSkills?.open(),'','xiaoyou skills jineng'),
-        item('xiaoyou-outcomes',mailaiText('小邮 · 成果中心'),()=>{openAssistant();window.showSecretaryOutcomes?.();},'','xiaoyou outcomes reports chengguo baogao'),
+        item('xiaoyou-search',mailaiText('小邮 · 搜索对话'),()=>{openAssistant();window.mailaiLibrary.open();},'','xiaoyou search history sousuo duihua'),
         item('todos',mailaiText('待办'),openTodoCenter,'btn-todos','todo task daiban'),
         item('todo-quick-add',mailaiText('快速新建待办'),async()=>{await openTodoCenter({view:'all'});window.mailaiFocusQuickTodo?.();},'','new todo create manual task xinjian daiban'),
         item('followups',mailaiText('发信跟进（待办中心）'),()=>openTodoCenter({view:'followups'}),'','followup sent cuiban nudge genjin'),
@@ -3149,8 +3072,9 @@
   composeTools();
   document.getElementById('attachment-grid').addEventListener('click',event=>{
     const node=event.target.closest('[data-attachment-tools]'); if (!node) return;
-    const file=attachmentItems.find(r=>r.email_id===Number(node.dataset.emailId) && Number(r.index)===Number(node.dataset.attachmentIndex));
-    if (file) attachmentActions(attachmentCenterAccountId,file);
+    const file=node.closest('[data-attachment-extra]') ? window.mailaiAttachmentWorkspace.selectedFile() :
+      attachmentItems.find(r=>r.email_id===Number(node.dataset.emailId) && Number(r.index)===Number(node.dataset.attachmentIndex));
+    if (file) attachmentActions(attachmentCenterAccountId,file,node);
   });
 
   const reading = document.getElementById("reading-content");

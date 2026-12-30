@@ -19,7 +19,7 @@ RULES = {
     'click': (40, 5, 0, 0), 'read': (20, 1, 5, 3),
     'received': (20, 1, 2, 1), 'sent': (10, 1, 10, 5),
     'tool': (10, 1, 6, 3), 'learn': (5, 1, 5, 3),
-    'task': (10, 1, 12, 6),
+    'task': (10, 1, 12, 6), 'pat': (5, 1, 2, 0),
 }
 QUESTS = {
     'reader': ('read', 3, 15, 8),
@@ -237,7 +237,7 @@ def _merge(c, source, namespace, *, additive=True):
         row['stamps'] = row['stamps'] + source_row['stamps'] if additive else max(row['stamps'], source_row['stamps'])
         _save_day(c, row)
     for row in source.execute('SELECT * FROM companion_events'):
-        key = row['key'] if row['key'].startswith(('tick:', 'learn:')) or not namespace else namespace + ':' + row['key']
+        key = row['key'] if row['key'].startswith(('tick:', 'learn:', 'pat:')) or not namespace else namespace + ':' + row['key']
         c.execute('INSERT OR IGNORE INTO companion_events VALUES(?,?)', (key, row['day']))
         if namespace and row['key'].startswith('tool:'):
             # Legacy tool hashes cannot reveal which ones were daily office tools.
@@ -457,7 +457,7 @@ def _award(c, kind, amount=1, *, key='', now=None, namespace=None):
     now = now or _now()
     day = now.date().isoformat()
     if key:
-        shared = kind == 'learn' or (kind == 'tool' and ':productivity:' in key)
+        shared = kind in ('learn', 'pat') or (kind == 'tool' and ':productivity:' in key)
         namespace = '' if shared else (_namespace() if namespace is None else namespace)
         legacy = kind + ':' + hashlib.sha256(f'{kind}:{key}'.encode()).hexdigest()
         if namespace and c.execute('SELECT 1 FROM companion_events WHERE key=?', (namespace + ':' + legacy,)).fetchone():
@@ -472,8 +472,8 @@ def _award(c, kind, amount=1, *, key='', now=None, namespace=None):
     after = before + max(0, int(amount))
     if after == before:
         return False
-    # Incoming mail grows the pet, but does not claim an active-day streak.
-    if kind != 'received' and profile['last_day'] < day:
+    # Incoming mail and pats grow the pet without claiming a workday streak.
+    if kind not in ('received', 'pat') and profile['last_day'] < day:
         yesterday = (now.date() - timedelta(days=1)).isoformat()
         streak = profile['streak'] + 1 if profile['last_day'] == yesterday else 1
         c.execute('UPDATE companion_profile SET streak=?,last_day=? WHERE id=1', (streak, day))
@@ -484,7 +484,7 @@ def _award(c, kind, amount=1, *, key='', now=None, namespace=None):
     earned_units = min(cap, after) // unit - min(cap, before) // unit
     _credit(c, row, earned_units * xp, earned_units * stamps)
     for quest, (metric, target, bonus_xp, bonus_stamps) in QUESTS.items():
-        if quest not in row['quests'] and counts.get(metric, 0) >= target:
+        if kind != 'pat' and quest not in row['quests'] and counts.get(metric, 0) >= target:
             row['quests'].append(quest)
             _credit(c, row, bonus_xp, bonus_stamps)
     _save_day(c, row)
@@ -583,6 +583,20 @@ def snapshot():
         return _snapshot(c)
 
 
+def pat(token):
+    """Credit one gesture across all windows without resetting the activity clock."""
+    with connection() as c:
+        c.execute('BEGIN IMMEDIATE')
+        now = _now()
+        cap, _, xp, _ = RULES['pat']
+        # Check before inserting the receipt so continued petting after the
+        # daily limit cannot grow the journal. A retry may cross midnight.
+        today = c.execute('SELECT counts FROM companion_days WHERE day=?', (now.date().isoformat(),)).fetchone()
+        available = not today or json.loads(today['counts']).get('pat', 0) < cap
+        credited = available and _award(c, 'pat', key=token, now=now)
+        return {**_snapshot(c, now), 'pat_xp': xp if credited else 0}
+
+
 def heartbeat(token, active=0, reading=0, clicks=0, email_id=None, learn=''):
     """One client batch, safe to retry. Wall time bounds concurrent-tab timers."""
     valid_email = False
@@ -602,7 +616,7 @@ def heartbeat(token, active=0, reading=0, clicks=0, email_id=None, learn=''):
                       ((_now().date()-timedelta(days=2)).isoformat(),))
             cutoff = (_now().date()-timedelta(days=30)).isoformat()
             c.execute('DELETE FROM companion_reading WHERE day<?', (cutoff,))
-            c.execute("DELETE FROM companion_events WHERE day<? AND (key LIKE 'read:%' OR key LIKE 'learn:%')", (cutoff,))
+            c.execute("DELETE FROM companion_events WHERE day<? AND (key LIKE 'read:%' OR key LIKE 'learn:%' OR key LIKE 'pat:%')", (cutoff,))
             c.execute('UPDATE companion_profile SET cleanup_day=? WHERE id=1', (day,))
         tick = time.time()
         # First report is delayed by the frontend's 10s timer; subsequent reports

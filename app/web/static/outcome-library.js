@@ -124,9 +124,9 @@
     const offset=(family||filter).offset;
     const categories={all:mailaiText('全部'),report:mailaiText('分析报告'),weekly:mailaiText('营销周报'),pinned:mailaiText('已固定')};
     const history=esc(planText('history'));
-    const compareButton=!selecting&&(items.length>1||page.more||offset)?btn('select',family?copy('compare'):mailaiText('对比成果')):'';
+    const compareButton=!selecting&&(items.length>1||page.more||offset)?btn('select',family?copy('compare'):mailaiText('对比报告')):'';
     panel.innerHTML=`<div class="result-body ${selecting?'result-selecting':''}">
-      <header>${family?back('back',copy('tab'))+'<small>/　'+esc(copy('timeline'))+'</small>':'<h2>'+esc(mailaiText('成果中心'))+'</h2>'}
+      <header>${family?back('back',copy('tab'))+'<small>/　'+esc(copy('timeline'))+'</small>':'<h2>'+esc(mailaiText('历史报告'))+'</h2>'}
         <small class="result-owner" title="${esc(activeMailAccount()?.user||'')}">${esc(activeMailAccount()?.user||'')}</small>
         <button type="button" data-plan-history title="${history}" aria-label="${history}">${historyIcon}</button></header>
       ${family?`<h3>${esc(family.title)}</h3><div class="result-toolbar"><small>${esc(type(items[0]))} · ${esc(mailaiTemplate`${items[0].total} 个版本`)}</small>${compareButton}</div>`:`<form>
@@ -134,9 +134,9 @@
         <button type="submit">${esc(mailaiText('搜索'))}</button>
       </form>
       <nav>${Object.entries(categories).map(([value,label])=>`<button type="button" data-outcome="filter" data-value="${value}" aria-pressed="${value===filter.category}">${esc(label)}</button>`).join('')}${compareButton}</nav>`}
-      ${items.map(row).join('')||`<p class="result-empty">${esc(mailaiText('暂无匹配的成果'))}</p>`}
+      ${items.map(row).join('')||`<p class="result-empty">${esc(mailaiText('暂无匹配的报告'))}</p>`}
       <footer>${offset?btn('prev',mailaiText('上一页')):''}${page.more?btn('next',mailaiText('下一页')):''}</footer>
-      ${selecting?`<div class="result-picks"><small role="status"></small>${btn('clear',mailaiText('取消'))}${btn('compare',mailaiText('对比成果'))}</div>`:''}
+      ${selecting?`<div class="result-picks"><small role="status"></small>${btn('clear',mailaiText('取消'))}${btn('compare',mailaiText('对比报告'))}</div>`:''}
     </div>`;
     panel.querySelector('[data-plan-history]').onclick=()=>{
       if(panel.hasAttribute('aria-busy'))return;
@@ -149,7 +149,7 @@
   }
   function sync(){
     const picks=panel.querySelector('.result-picks');
-    picks.querySelector('small').textContent=mailaiTemplate`选择两份成果对比 · 已选 ${chosen.size}/2`;
+    picks.querySelector('small').textContent=mailaiTemplate`选择两份报告对比 · 已选 ${chosen.size}/2`;
 
     picks.querySelector('[data-outcome=compare]').disabled=chosen.size!==2;
     for(const input of panel.querySelectorAll('[data-choose]')){
@@ -263,9 +263,9 @@
     const preview=await request(base+'/preview?key='+encodeURIComponent(item.key));
     const plain=value=>String(value||'').replace(/[ \t]*\[email_id:\d+\]/g,'').trim();
     const text=plain(preview?.text);
-    if(!text)throw new Error(mailaiText('这份成果暂无可起草的正文。'));
+    if(!text)throw new Error(mailaiText('这份报告暂无可起草的正文。'));
     if(preview.excerpt && !await mailaiAsk({
-      title:runCopy('composeResult'),message:mailaiText('仅能带入这份成果的节选，请在发送前核对并补全正文。'),
+      title:runCopy('composeResult'),message:mailaiText('仅能带入这份报告的节选，请在发送前核对并补全正文。'),
       confirmText:mailaiText('用节选起草')
     }))return;
     if(!current(ticket)||reader?.item.key!==item.key)return;
@@ -297,7 +297,7 @@
       ${btn('aiDiff',mailaiText('让小邮总结两份差异'))}
     </div>`;
     panel.innerHTML=`<div class="result-body"><div class="result-compare-nav">${back('list',family?copy('timeline'):copy('tab'))}</div>
-      <h2>${esc(mailaiText('对比成果'))}</h2>
+      <h2>${esc(mailaiText('对比报告'))}</h2>
       <p>${esc(copy('diff'))}</p>
       ${diffSummary}
       <div class="result-pair">${pair.map((item,i)=>`<section>
@@ -312,10 +312,10 @@
     if(!lastCompareData)return;
     if(assistantController)return toast(mailaiText('请先等待当前回答完成，或停止生成'),'warn');
     const {pair,parts}=lastCompareData;
-    const header = mailaiText('请对比以下两份成果报告的差异，重点列出：① 较新版本新增的事项/变化；② 已消除或减少的内容；③ 需要我跟进的下一步建议。');
+    const header = mailaiText('请对比以下两份报告的差异，重点列出：① 较新版本新增的事项/变化；② 已消除或减少的内容；③ 需要我跟进的下一步建议。');
     const prompt = `${header}\n\n[${mailaiText('较早版本')}: ${pair[0].title} (${time(pair[0])})]\n${String(parts[0]?.text||'').slice(0,2200)}\n\n[${mailaiText('较新版本')}: ${pair[1].title} (${time(pair[1])})]\n${String(parts[1]?.text||'').slice(0,2200)}`;
     window.showSecretaryChat();
-    askAssistant(prompt,null,[],[],false,{displayQuestion:mailaiText('总结「{0}」两份成果的差异').replace('{0}',pair[1].title)});
+    askAssistant(prompt,null,[],[],false,{displayQuestion:mailaiText('总结「{0}」两份报告的差异').replace('{0}',pair[1].title)});
   }
   panel.addEventListener('submit',event=>{
     event.preventDefault();

@@ -23,6 +23,11 @@ const port=Number(process.env.MAILAI_TRANSPARENT_FIXTURE_PORT||18797);
   await page.goto(`http://127.0.0.1:${port}`);await page.locator('#app-preloader').waitFor({state:'detached'});
   const mutate=async(path,body)=>page.evaluate(async({path,body})=>{await api('/api/companion/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});await mailaiPet.refresh()},{path,body});
   for(const item of ['theme_monochrome','theme_baowu','sky','wings','orbit'])await mutate('purchase',{item,token:crypto.randomUUID()});
+  const cursorAt=selector=>page.locator(selector).evaluate(n=>{
+   const r=n.getBoundingClientRect();
+   const target=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+   return getComputedStyle(target).cursor;
+  });
   const transparent=async selector=>{
    // Theme removal can still be interpolating a previous focus shadow. Measure
    // settled finite transitions, without waiting on the pet's ambient loops.
@@ -51,10 +56,18 @@ const port=Number(process.env.MAILAI_TRANSPARENT_FIXTURE_PORT||18797);
      await transparent('#assistant-panel .assistant-mini');
      await page.screenshot({path:`/tmp/mailai-pet-${reward}-${mode}-chat.png`});
      await page.evaluate(()=>{closeAssistant();openCompose()});
-     await transparent('#btn-compose-ai');await page.locator('#btn-compose-ai').hover();await transparent('#btn-compose-ai');
+     await page.mouse.move(1,1);
+     await transparent('#btn-compose-ai');
+     assert.match(await cursorAt('#btn-compose-ai .compose-perch-art'),/xiaoyou-pat\.svg/);
+     await page.locator('#btn-compose-ai').hover();await transparent('#btn-compose-ai');
      await page.locator('#btn-compose-ai').click();await page.locator('#compose-ai-panel').waitFor({state:'visible'});
+     await page.locator('#compose-modal > .compose-pet-hop').waitFor({state:'detached'});
      await transparent('#btn-compose-ai');await transparent('.compose-ai-avatar');
      assert(await page.locator('.compose-ai-avatar .mail-companion').isVisible(),'Writing avatar is retained');
+     await page.mouse.move(1,1);
+     assert.match(await cursorAt('.compose-ai-avatar'),/xiaoyou-pat\.svg/);
+     for(const control of ['#btn-compose-ai','#btn-close-compose-ai','#compose-ai-instruction'])
+      assert.doesNotMatch(await cursorAt(control),/xiaoyou-pat\.svg/,control);
      const fill=await page.locator('.compose-ai-avatar .growth-body').evaluate(n=>getComputedStyle(n).fill);
      assert.equal(fill,mode==='dark'?'rgb(131, 181, 212)':'rgb(141, 196, 229)','Equipped sky hue remains above workspace theme, with softer night lighting');
      await page.screenshot({path:`/tmp/mailai-pet-${reward}-${mode}-compose.png`});

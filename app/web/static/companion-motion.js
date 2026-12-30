@@ -345,6 +345,16 @@
     perchLook: {duration:680,frames:[
       [0,{}], [.36,{head:pose(-1,-2,-6)}], [.62,{head:pose(-1,-1.5,-5)}], [1,{}],
     ]},
+    // Give under the palm, lift into it, then brush past it twice. The feet
+    // and the writing wing stay planted while the shoulders carry the hat.
+    nuzzle: {duration:1460,frames:[
+      [0,{}],[.10,{torso:pose(0,1.6),head:pose(0,1,-1)}],
+      [.27,{torso:pose(-.8,-3,-3.8),head:pose(-1.4,-1.5,-4)}],
+      [.43,{torso:pose(.2,-2.3,.4),head:pose(.6,-1,1)}],
+      [.57,{torso:pose(1,-3.4,4),head:pose(1.4,-1.5,4)}],
+      [.78,{torso:pose(-.5,-2.2,-2),head:pose(-.8,-1.2,-3)}],
+      [.9,{torso:pose(0,-1.5),head:pose(0,-.8,1)}],[1,{}],
+    ]},
     tilt: {duration:1800,frames:[
       [0,{}], [.35,{head:pose(1.5,-1,8),torso:pose(0,0,3),wave:pose(0,0,-12)}],
       [.65,{head:pose(1.5,-1,8)}], [1,{}],
@@ -361,6 +371,17 @@
       [.47,{head:pose(1,1,4),torso:pose(0,0,2),tail:pose(0,0,-4)}],
       [.72,{head:pose(1,1.5,3),torso:pose(0,1,2)}],
       [.86,{head:pose(0,-1,-2),torso:pose(0,-.5,-1)}],[1,{}],
+    ]},
+    // Read across a line, pause with the pencil raised, return to the margin.
+    deskWrite: {duration:2240,frames:[
+      [0,{}],[.1,{torso:pose(0,1,1),head:pose(-1,1.5,-3)}],
+      [.31,{head:pose(.5,1.5,2)}],[.47,{head:pose(1.5,1,4),torso:pose(.6,.7,1)}],
+      [.66,{head:pose(1,-1,-2),torso:pose(0,-1,-1)}],
+      [.84,{head:pose(-1,-.4,-4)}],[1,{}],
+    ]},
+    draftReady: {duration:860,frames:[
+      [0,{}],[.14,{head:pose(0,1,2)}],[.36,{torso:pose(0,-3,-3),head:pose(0,-1.5,-4)}],
+      [.62,{torso:pose(0,.5,1),head:pose(.5,.7,2)}],[1,{}],
     ]},
     // Read the letter, glance up, adjust the frame, then return to the page.
     work: {duration:4200,frames:[
@@ -542,14 +563,23 @@
     const choices=items.filter(name=>name!==last);
     return choices[Math.floor(Math.random()*choices.length)];
   };
-  const stop = (rig,rest=false) => {
+  const stop = (rig,rest=false,pose) => {
     // Preserve continuous turn progress on interruption, including a partly
     // occluded tail and a face already looking toward the next direction.
-    if(!rest) for(const part of ['heading','look']) {
-      const node=rig.parts[part], value=getComputedStyle(node).transform;
-      node.style.transform=value;
+    if(!rest) {
+      const heading=pose?.heading ?? getComputedStyle(rig.parts.heading).transform;
+      const look=pose?.look ?? getComputedStyle(rig.parts.look).transform;
+      rig.parts.heading.style.transform=heading;
+      rig.parts.look.style.transform=look;
     }
     clearTimeout(rig.timer);
+    if(rig.svg.dataset.motionClip==='nuzzle') {
+      rig.parts.torso.style.removeProperty('--pat-lean');
+      rig.parts.torso.style.removeProperty('--pat-rise');
+      delete rig.svg.dataset.patSide;
+      if(activePat?.svg===rig.svg)handArt?.hand.removeAttribute('data-petting');
+      rig.svg.dispatchEvent(new Event('mailai:pat-end'));
+    }
     rig.finite=false;rig.settling=false;
     rig.animations.forEach(anim=>anim.cancel()); rig.animations=[];
     if(rig.welcomeArt) {
@@ -594,6 +624,7 @@
     const priority=['peek','happy'].includes(rig.mode) ? rig.mode : 'off';
     const outfit=[...rig.svg.querySelectorAll('.pet-reward-motion')].filter(node=>node.getClientRects().length);
     const parts=[...new Set([...Object.values(rig.parts),rig.svg.querySelector('.companion-eyes'),...outfit])].filter(Boolean);
+    if(rig.svg.dataset.expression==='content')parts.push(rig.svg.querySelector('.companion-happy-eyes'));
     const poseOf=node=>{const css=getComputedStyle(node);return {transform:css.transform,opacity:css.opacity};};
     const starts=parts.map(poseOf);
     const expression=rig.svg.dataset.expression;
@@ -604,8 +635,9 @@
     rig.svg.dataset.motionActive='true';rig.svg.dataset.motionKind='reaction';
     rig.svg.dataset.motionClip='settle';
     if(expression)rig.svg.dataset.expression=expression;
+    const targets=parts.map(poseOf);
     parts.forEach((node,index)=>{
-      const target=poseOf(node);
+      const target=targets[index];
       if(starts[index].transform===target.transform && starts[index].opacity===target.opacity)return;
       rig.animations.push(node.animate([starts[index],target],
         {duration:420,easing:'cubic-bezier(.22,.65,.3,1)',fill:'none'}));
@@ -615,24 +647,61 @@
   const play = (rig,name,entrance=false) => {
     // A direct reaction may share a task with a style change; observe its new route now.
     rig.style=style(rig.svg);
-    const start=Object.fromEntries(names.map(part=>[part,getComputedStyle(rig.parts[part]).transform]));
-    stop(rig);
-    if(!enabled() || !visible(rig)) return;
+    // Read all joints before changing expression or animating any of them.
+    // Otherwise the browser can recalculate the whole outfit between joints.
+    const start={},joints=[];
+    for(const part of names) {
+      const css=getComputedStyle(rig.parts[part]);
+      start[part]=css.transform;
+      if(css.display!=='none')joints.push(part);
+    }
+    const ready=enabled() && visible(rig);
+    const smiling=rig.svg.dataset.expression==='joy';
+    stop(rig,false,start);
+    if(!ready) return;
     delete rig.svg.dataset.outfitRest;
     rig.svg.dataset.motionKind = rig.mode === 'ambient' ? 'ambient' : 'reaction';
-    const clipName=profiles[rig.style].reactions[name] || name;
+    const desk = rig.desk || (sidecar.classList.contains('selection-working') && rig.selectionDesk);
+    const clipName=desk && name==='work' ? 'deskWrite' : profiles[rig.style].reactions[name] || name;
     rig.svg.dataset.motionClip = clipName;
     rig.svg.dataset.motionActive = 'true';
     const clip=entrance ? arrival : clips[clipName];
-    rig.finite=name!=='work';
+    // Repeat only for a real, held stroke. A preview or explicit reaction
+    // still plays just once. Pointer release blends directly into settle().
+    const stroking=clipName==='nuzzle' && activePat?.svg===rig.svg;
+    rig.finite=name!=='work' && !stroking;
     if (rig.finite && clip.duration>=620 && rig.mode!=='ambient')
       window.mailaiPetDetail?.sampleGesture(rig.svg);
     const finStage=Math.max(1,Math.min(7,Number(rig.stage || document.body.dataset.petStage || 1)));
-    rig.svg.dataset.expression = entrance ? 'welcome' : ['greet','salute','happy','victory','deliver','glide','star','bow','beacon','finWave','bubbleJoy','phoenix','kunpeng','soar','showFinish'].includes(clipName) ? 'joy' : ['work','rangerWork','think','dispatch','guard'].includes(clipName) ? 'focus' : 'curious';
-    for(const part of names) {
-      if(getComputedStyle(rig.parts[part]).display==='none') continue;
+    rig.svg.dataset.expression = entrance ? 'welcome' : ['draftReady','greet','salute','happy','victory','deliver','glide','star','bow','beacon','finWave','bubbleJoy','phoenix','kunpeng','soar','showFinish'].includes(clipName) ? 'joy' : ['deskWrite','work','rangerWork','think','dispatch','guard'].includes(clipName) ? 'focus' : 'curious';
+    if(clipName==='nuzzle') {
+      // A greeting already has closed eyes. Continue that expression without
+      // flashing the pupils. settle() eases both lids back from any frame.
+      rig.svg.dataset.expression='content';
+      const lids={duration:smiling?0:165,easing:'ease-in-out',fill:'both'};
+      rig.animations.push(
+        rig.svg.querySelector('.companion-eyes').animate([
+          {transform:'scaleY(1)',opacity:1},{offset:.66,transform:'scaleY(.24)',opacity:.85},
+          {transform:'scaleY(.07)',opacity:0}],lids),
+        rig.svg.querySelector('.companion-happy-eyes').animate([
+          {opacity:0},{offset:.45,opacity:0},{opacity:1}],lids));
+    }
+    if(desk && name==='work') {
+      const timing={duration:clip.duration,iterations:Infinity};
+      // Match the nib to the three turns of the ink stroke. Lift it before
+      // moving back, so the return doesn't draw through the finished line.
+      rig.animations.push(desk.querySelector('.desk-grip').animate([
+        [0,0,0,0],[.09,2,-1,2],[.15,4,0,0],[.23,7,-1,2],[.29,7,0,-2],
+        [.46,13,-2,-2],[.56,12,-3,5],[.76,6,-4,9],[.93,0,-2,4],[1,0,0,0],
+      ].map(([offset,x,y,angle])=>({offset,transform:`translate(${x}px,${y}px) rotate(${angle}deg)`})),timing));
+      rig.animations.push(desk.querySelector('.desk-ink').animate([
+        {offset:0,strokeDashoffset:1,opacity:1},{offset:.46,strokeDashoffset:0,opacity:1},
+        {offset:.77,strokeDashoffset:0,opacity:1},{offset:.98,strokeDashoffset:0,opacity:0},
+      ],timing));
+    }
+    for(const part of joints) {
       if(['heading','look'].includes(part) && !clip.directional) continue;
-      if(part.startsWith('flight-') && Number(rig.stage || document.body.dataset.petStage || 1)<4) continue;
+      if(part.startsWith('flight-') && finStage<4) continue;
       // Accessories lag the body's turn and rebound after it settles.
       const cacheKey=`${entrance?"arrival":clipName}:${rig.style}:${finStage}:${part}`;
       let keys=motionKeys.get(cacheKey);
@@ -690,7 +759,10 @@
           }
           return {offset,value};
         });
-        keys=clip.directional ? poses.map(({offset,value})=>({offset,transform:transform(value),easing:'linear'})) : fluidKeys(poses,clip.duration);
+        // Stationary joints need only their original offsets for blending
+        // out of an interrupted gesture, not a dense path of identical poses.
+        const stationary=poses.every(({value})=>value.every((n,i)=>n===neutral[i]));
+        keys=clip.directional || stationary ? poses.map(({offset,value})=>({offset,transform:transform(value),easing:'linear'})) : fluidKeys(poses,clip.duration);
         // Keep the shared cache small when trying many stages and outfits.
         if(motionKeys.size>=96)motionKeys.delete(motionKeys.keys().next().value);
         motionKeys.set(cacheKey,keys);
@@ -706,8 +778,8 @@
       if(clip.directional || (start[part]!=='none' && start[part]!=='matrix(1, 0, 0, 1, 0, 0)')) {
         const initial=new DOMMatrixReadOnly(start[part]);
         let blendKeys=keys,blendEnd=.08;
-        if(name==='work') {
-          // Enter a work loop once. Baking an interrupted pose into its repeating
+        if(!rig.finite) {
+          // Enter a loop once. Baking an interrupted pose into its repeating
           // keys would snap back to that pose at the start of every cycle.
           const end=keys.findIndex(key=>key.offset>=.08);
           blendKeys=keys.slice(0,end+1).map(key=>({...key}));
@@ -723,9 +795,9 @@
         });
         if(entryKeys)entryKeys.forEach(key=>{key.offset/=blendEnd;});
       }
-      if(!entrance && name!=='work')keys[0].transform=start[part];
+      if(!entrance && rig.finite)keys[0].transform=start[part];
       // Save orientation at the end before releasing its browser animation.
-      const anim=rig.parts[part].animate(keys,{duration:clip.duration,fill:['heading','look'].includes(part)?'forwards':'none',iterations:name==='work'?Infinity:1});
+      const anim=rig.parts[part].animate(keys,{duration:clip.duration,fill:['heading','look'].includes(part)?'forwards':'none',iterations:rig.finite?1:Infinity});
       rig.animations.push(anim);
       if(entryKeys)rig.animations.push(rig.parts[part].animate(entryKeys,{duration:entryDuration,fill:'none'}));
     }
@@ -819,7 +891,7 @@
         {offset:1,transform:'scaleY(1)'},
       ],{duration:clip.duration,fill:'none'}));
     }
-    if(name!=='work')rig.timer=setTimeout(()=>{
+    if(rig.finite)rig.timer=setTimeout(()=>{
       if(rig.mode!=='ambient' && rig.mode!=='preview' && enabled() && visible(rig)) {
         settle(rig);return;
       }
@@ -834,13 +906,15 @@
     },clip.duration+25);
   };
   const quiet=()=>document.body.classList.contains('companion-quiet');
+  const detailMotionAllowed=()=>enabled() && !quiet() &&
+    !document.documentElement.matches('[data-ui-motion-paused],[data-perf-tier="low"],[data-pet-render="economy"]');
   let perchBlink;
   const blinkAtLedge=(svg,delay=0)=>{
     const eyes=svg.querySelector('.companion-eyes');
     if(eyes) perchBlink=eyes.animate([{scale:'1 1'},{scale:'1 .12'},{scale:'1 1'}],
       {duration:150,delay,easing:'ease-in-out'});
   };
-  const idleRigs = () => enabled() && !quiet() && !document.body.matches('.companion-no-idle,.companion-reading') ? rigs.filter(rig=>!rig.welcome && !rig.svg.closest('.compose-perch.active') && visible(rig) && rig.mode==='off'
+  const idleRigs = () => enabled() && !quiet() && !document.body.matches('.companion-no-idle,.companion-reading') ? rigs.filter(rig=>!rig.welcome && !rig.fitting && !rig.svg.closest('.compose-perch.active') && visible(rig) && rig.mode==='off'
     && (document.documentElement.dataset.petRender!=='economy' || rig.svg.closest('.pet-showcase'))) : [];
   let scheduledHabitat = null;
   const scheduleAmbient = () => {
@@ -862,7 +936,7 @@
       const rig=habitat || candidates.find(item=>item.svg.closest('.pet-hero-portrait,.compose-perch')) || candidates[0];
       if(!candidates.includes(rig) || previewRig) return;
       const now=performance.now(), route=style(rig.svg);
-      if(rig.svg.closest('.compose-perch')) {
+      if(rig.desk || rig.svg.closest('.compose-perch')) {
         // A quiet blink between edits, never a full-body idle gesture.
         if(now-activityAt>3000) blinkAtLedge(rig.svg);
         scheduleAmbient();return;
@@ -888,7 +962,9 @@
         if (enabled() && visible(rig)) return;
         stopPreview();
       }
-      if((quiet() && !rig.svg.closest('#companion-growth-dialog') && rig.mode!=='posting') ||
+      if((rig.svg.dataset.expression==='content' && !detailMotionAllowed()) ||
+          ((rig.desk || rig.selectionDesk && rig.mode==='work') && !canHop()) ||
+          (quiet() && !rig.svg.closest('#companion-growth-dialog') && rig.mode!=='posting') ||
           (rig.mode==='ambient' && document.body.matches('.companion-no-idle,.companion-reading'))) {
         rig.welcomePending=0;rig.svg.removeAttribute('data-welcome-pending');
         if(rig.mode!=='off'||rig.svg.dataset.motionActive==='true'){rig.mode='off';stop(rig,true);}
@@ -912,8 +988,19 @@
       let mode='off';
       if(!enabled() || !visible(rig)) mode='off';
       else if(rig.mode==='posting' && !changed) mode='posting';
-      else if(rig.welcome) mode=rig.mode==='manual' && !changed ? 'manual' : 'off';
-      else if(document.body.classList.contains('companion-working') || rig.svg.closest('.state-thinking,.compose-ai-panel.is-thinking')) mode='work';
+      else if(rig.welcome || rig.fitting) mode=rig.mode==='manual' && !changed ? 'manual' : 'off';
+      else if((rig.desk || rig.selectionDesk) && sidecar.classList.contains('selection-working') && canHop()) mode='work';
+      else if(rig.desk) {
+        // Other AI tasks don't put a pencil to this draft. A failed retry
+        // can restore an older result, and must not trigger a happy nod.
+        if(sidecar.classList.contains('is-thinking')) mode='work';
+        else if(rig.mode==='work' && sidecar.classList.contains('has-result') &&
+          !sidecar.querySelector('#compose-ai-error:not(.hidden)')) {
+          rig.mode='manual';play(rig,'draftReady');return;
+        } else if(rig.mode==='manual' && !changed) mode='manual';
+        else if(performance.now()<awakeUntil) mode='peek';
+      }
+      else if(document.body.classList.contains('companion-working') || rig.svg.closest('.state-thinking')) mode='work';
       else if(rig.svg.closest('.companion-finished')) mode='happy';
       else if(performance.now() < awakeUntil) mode='peek';
       else if(rig.mode==='manual' && !changed) mode='manual';
@@ -929,6 +1016,7 @@
       if(mode==='off') {stop(rig,true);return;}
       play(rig,mode);
     });
+    if(activePat && !activePat.valid())activePat.release();
     scheduleAmbient();
   };
   const wake = () => {
@@ -946,7 +1034,7 @@
   const react = (name='greet', target) => {
     if(!enabled()) return false;
     const rig=rigs.find(item=>visible(item) && (!target || target.contains(item.svg)) && item.svg.closest('.pet-hero-portrait')) ||
-      rigs.find(item=>visible(item) && (!target || target.contains(item.svg)));
+      rigs.find(item=>visible(item) && (!item.fitting || target===item.svg) && (!target || target.contains(item.svg)));
     if(!rig || (quiet() && !rig.svg.closest('#companion-growth-dialog')) || rig.mode==='work' || rig.mode==='posting' || document.body.classList.contains('companion-working')) return false;
     const clip=name==='signature' ? signature() : name;
     if(!clips[clip]) return false;
@@ -1080,11 +1168,249 @@
     const letter=await gesture?.released;
     if (letter && rig.mode==='posting' && visible(rig)) flyFromWing(rig,letter,side);
   }
-  window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,rehearseCorner,scan:()=>scan()};
+  const composer=document.getElementById('compose-modal');
+  const editor=composer.querySelector('.compose-card');
+  const sidecar=document.getElementById('compose-ai-panel');
+  const ledge=composer.querySelector('#btn-compose-ai .compose-perch-art');
+  const portrait=sidecar.querySelector('.compose-ai-avatar');
+  let hop;
+  const canHop=()=>detailMotionAllowed() && !editor.inert &&
+    document.body.matches('.compose-open:not(.productivity-compose-minimized)');
+  function releaseSidecar() {
+    if(sidecar.hasAttribute('data-hop-exit')) {
+      sidecar.removeAttribute('data-hop-exit');
+      sidecar.inert=editor.inert;
+    }
+  }
+  function finishHop() {
+    if(!hop)return;
+    hop.node.remove();
+    for(const effect of hop.effects)effect.cancel();
+    releaseSidecar();
+    const reaction = hop.reaction;
+    hop=null;
+    refresh();
+    if (reaction) composeSelection(reaction);
+  }
+  // Both portraits use the same 112-unit drawing. The ledge shows just
+  // viewBox="15 6 82 70", with the sill at y=76 and the face centred at x=56.
+  function hopAnchor(node,landing=false) {
+    const rect=node.getBoundingClientRect();
+    if(!rect.width || !rect.height || getComputedStyle(node===ledge?node.parentElement:node).visibility==='hidden')return;
+    const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
+    let x=(rect.left+rect.width/2)/zoom;
+    if(node===ledge) {
+      const unit=rect.height/70/zoom;
+      return {x,y:rect.bottom/zoom-20*unit,size:112*unit};
+    }
+    // At entry the panel is still translating in from the right.
+    if(landing && node===portrait) {
+      const transform=getComputedStyle(sidecar).transform;
+      if(transform!=='none')x-=new DOMMatrixReadOnly(transform).m41;
+    }
+    return {x,y:(rect.top+rect.height/2)/zoom,size:rect.width/zoom};
+  }
+  function composeHop(open) {
+    const art=portrait.querySelector('.mail-companion');
+    if(!art?.animate || !canHop())return finishHop();
+    const reversing=!!hop;
+    const from=hopAnchor(hop?.node || (open?ledge:portrait));
+    const before=editor.getBoundingClientRect();
+    const departing=!open && !reversing && sidecar.getBoundingClientRect();
+    finishHop();
+    if(!from)return;
+    // Read the destination after the editor and any docked picker have reflowed,
+    // but before the first paint. A rapid reversal starts at the in-flight pose.
+    queueMicrotask(()=>{
+      if(hop || !canHop() || sidecar.classList.contains('hidden')===open ||
+        composer.querySelector(':scope > .compose-contacts'))return;
+      const to=open?hopAnchor(portrait,true):hopAnchor(ledge);
+      if(!to || (reversing && Math.hypot(to.x-from.x,to.y-from.y)<8))return;
+      perchArrival?.cancel();perchBlink?.cancel();
+      animateComposeHop(art,open,from,to,before,departing,reversing);
+    });
+  }
+  // The form and focus change synchronously. Hold the old editor bounds
+  // until takeoff, then reveal the panel from the bird's landing point.
+  function stageComposePanels(before,after,departing,start,touch,effects) {
+    const zoom=parseFloat(getComputedStyle(document.body).zoom)||1;
+    const px=n=>n/zoom+'px';
+    const ease=getComputedStyle(composer).getPropertyValue('--mailai-ease').trim()||'ease-out';
+    const reveal=start+(touch-start)*.63;
+    const bounds=r=>({width:px(r.width),height:px(r.height)});
+    const position=r=>({...bounds(r),justifySelf:'center',alignSelf:'center',
+      transform:`translate(${px(r.left-after.left+(r.width-after.width)/2)},${px(r.top-after.top+(r.height-after.height)/2)})`});
+    if(Math.abs(before.right-after.right)>1) {
+      effects.push(editor.animate([position(before),position(after)],
+        {duration:260,delay:start+14,easing:ease,fill:'backwards'}));
+    }
+    // On a quick reversal retarget the editor from its current position.
+    // Don't reintroduce a panel which may never have been revealed.
+    if(!start)return;
+    const transformOrigin='54px 20px';
+    const collapsed={opacity:0,transform:'scale(.95)',transformOrigin,
+      clipPath:'inset(0 calc(100% - 108px) calc(100% - 52px) 4px round 26px)'};
+    const expanded={opacity:1,transform:'none',transformOrigin,clipPath:'inset(-12% round 14px)'};
+    if(departing) {
+      sidecar.setAttribute('data-hop-exit','');
+      sidecar.inert=true;
+      const fixed={...bounds(departing),top:px(departing.top),left:px(departing.left)};
+      const exit=sidecar.animate([{...fixed,...expanded},{...fixed,...collapsed}],
+        {delay:start+28,duration:195,easing:'ease-in',fill:'both'});
+      exit.onfinish=()=>{if(hop?.effects===effects)releaseSidecar();};
+      effects.push(exit);
+    } else {
+      effects.push(sidecar.animate([collapsed,expanded],
+        {duration:touch-reveal+80,delay:reveal,easing:ease,fill:'backwards'}));
+      effects.push(sidecar.animate([{pointerEvents:'none'},{pointerEvents:'none'}],{duration:reveal}));
+      effects.push(ledge.nextElementSibling.animate([{opacity:0},{opacity:1}],
+        {delay:start,duration:140,fill:'backwards'}));
+    }
+  }
+  // The feet touch ground at y=102. Lift the body out from behind the sill
+  // (y=76) before pushing off, then tuck back behind it on the return trip.
+  function animateComposeHop(art,open,from,to,before,departing,reversing) {
+    const climbing=open && !reversing;
+    const perch=open?from:to;
+    const after=editor.getBoundingClientRect();
+    const standing={...perch,y:perch.y-26*perch.size/112};
+    const launch=climbing?standing:from, landing=open?to:standing;
+    const dx=landing.x-launch.x,dy=landing.y-launch.y;
+    const distance=Math.hypot(dx,dy), side=Math.sign(dx)||1;
+    const start=reversing?0:climbing?335:105;
+    const touch=start+Math.min(500,334+distance*.2);
+    const duration=touch+(open?140:265);
+    const timing={duration,fill:'both'};
+    const node=document.createElement('span');
+    node.className='compose-pet-hop';
+    node.setAttribute('aria-hidden','true');
+    node.dataset.size='chat';
+    // The full portrait has no local clip IDs or paws. Leave both live
+    // rigs mounted so focus, outfits and ongoing generation survive the jump.
+    const bird=art.cloneNode(true);
+    bird.dataset.motionActive='false';
+    bird.dataset.expression='welcome';
+    node.append(bird);
+    composer.append(node);
+
+    const ease='cubic-bezier(.22,.75,.25,1)';
+    const frame=(ms,{x,y,size},easing='linear')=>({offset:ms/duration,easing,transform:
+      `translate3d(${x-size/2}px,${y-size/2}px,0) scale(${size/112})`});
+    const path=climbing?[frame(0,perch),frame(40,perch,ease),frame(202,standing)]:
+      reversing?[]:[frame(0,from)];
+    // Choose a parabola whose apex clears the higher end, including in a
+    // short standalone window. No layout reads are needed during the jump.
+    const lift=Math.max(0,Math.min(54,distance*.18,launch.y-launch.size*.62,landing.y-landing.size*.62));
+    const arc=(Math.sqrt(lift+Math.max(0,-dy))+Math.sqrt(lift+Math.max(0,dy)))**2;
+    for(let i=0;i<=32;i++) {
+      const t=i/32, smooth=t*t*(3-2*t);
+      path.push(frame(start+(touch-start)*t,{
+        x:launch.x+dx*(t+smooth)/2, y:launch.y+dy*t-arc*t*(1-t),
+        size:launch.size+(landing.size-launch.size)*smooth,
+      }));
+    }
+    if(!open)path.push(frame(touch+90,standing,'ease-in-out'));
+    path.push(frame(duration,to));
+    const motion=node.animate(path,timing);
+    const effects=[motion];
+    hop={node,effects};
+    const done=()=>{if(hop?.node===node)finishHop();};
+    motion.finished.then(done,done);
+
+    stageComposePanels(before,after,departing,start,touch,effects);
+    const mask=(ms,bottom,easing='linear')=>({offset:ms/duration,easing,clipPath:`inset(-60% -60% ${bottom}%)`});
+    if(climbing)node.animate([mask(0,32.14),mask(40,32.14,ease),mask(202,8.93),mask(start,8.93),
+      mask(start+45,-60),mask(duration,-60)],timing);
+    if(!open)node.animate([mask(0,-60),mask(touch-45,-60),mask(touch,8.93),mask(touch+90,8.93,'ease-in-out'),
+      mask(duration,32.14)],timing);
+    // The ledge grip belongs to the stationary window, not the airborne bird.
+    if(!reversing)for(const paw of ledge.querySelectorAll('.perch-paw')) {
+      effects.push(paw.animate([{visibility:'visible',opacity:1},{visibility:'visible',opacity:0}],
+        {duration:105,delay:open?0:duration-105,direction:open?'normal':'reverse'}));
+    }
+
+    // Feet stay planted during compression. The trailing foot pushes last,
+    // kicks past the other in the air and reaches forward to catch the ledge.
+    const air=f=>start+(touch-start)*f;
+    const part=(name,property,poses)=>bird.querySelector('.companion-'+name)?.animate(
+      poses.map(([ms,value])=>({offset:ms/duration,[property]:value,easing:'ease-in-out'})),timing);
+    const posePart=(name,poses)=>part(name,'transform',poses);
+    // Trade the travel bag for the desk just as the wings meet the surface.
+    const exchange={duration:open?145:start,delay:open?touch-20:0,direction:open?'normal':'reverse',fill:'both',easing:'ease-out'};
+    // The implicit end keyframe is the fitted desk pose, shared with the live SVG.
+    const fittings=bird.querySelectorAll('.companion-flight-left,.companion-flight-right,.growth-wings,.growth-mech-wings,.pet-mech-left,.pet-mech-right,'+
+      ':is(.growth-postbag,[data-outfit-piece="canvas_bag"],[data-outfit-piece="field_case"]) > :not(.pet-bag-strap)');
+    for(const fitting of [...fittings].filter(part=>part.getClientRects().length))
+      fitting.animate([{offset:0,scale:'none',translate:'none',rotate:'none'}],exchange);
+    bird.querySelector('.companion-desk').animate([
+      {opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'},
+    ],exchange);
+    bird.querySelector('.companion-figure').animate([
+      {clipPath:'inset(-90% -90% -30%)'},{clipPath:'inset(-90% -90% var(--desk-cut,30%))'},
+    ],exchange);
+    for(const part of bird.querySelectorAll('.companion-dock-free,.companion-dock-carry,.companion-tail,.companion-foot-left,.companion-foot-right'))
+      part.animate([{opacity:1},{opacity:0}],exchange);
+    const windup=climbing?[[0,'none'],[185,'translateY(-2px)'],[214,'none']]:[[0,'none']];
+    const dip=reversing?[]:[[start-35,`translateY(5px) rotate(${-side*7}deg) scale(.93)`]];
+    posePart('torso',[...windup,...dip,[air(.09),`translateY(-2px) rotate(${side*7}deg)`],
+      [air(.54),`rotate(${side*10}deg)`],[air(.9),`rotate(${-side*5}deg)`],
+      [touch+34,'translateY(3px) scale(.94)'],[touch+98,'translateY(-1px)'],[duration,'none']]);
+    posePart('head',[[0,'none'],[start+30,`rotate(${side*5}deg)`],[air(.6),`rotate(${-side*6}deg)`],
+      [touch+42,'translateY(2px) rotate(4deg)'],[duration,'none']]);
+    posePart('arm-left',[[0,'none'],[start+10,'rotate(-16deg)'],[air(.48),'rotate(38deg)'],
+      [touch,'rotate(-8deg)'],[duration,'none']]);
+    posePart('tail',[[0,'none'],[start+24,'rotate(-15deg)'],[air(.57),'rotate(19deg)'],
+      [touch,'rotate(-12deg)'],[duration,'none']]);
+    for(const name of ['eyes','happy-eyes','smile','grin']) {
+      const rest=Number(name==='eyes'||name==='smile');
+      part(name,'opacity',[[0,rest],[air(.08),rest],[air(.15),1-rest],[air(.65),1-rest],
+        [air(.75),rest],[duration,rest]]);
+    }
+    for(const [part,sign] of [['left',1],['right',-1]]) {
+      const kick=sign===side ? .14 : .35;
+      posePart('foot-'+part,[[start,'none'],[air(kick),`translate(${-side*6}px,3px) rotate(${side*27}deg)`],
+        [air(kick+.28),`translate(${side*6}px,-2px) rotate(${-side*28}deg)`],[touch,'none']]);
+      posePart('flight-'+part,[[0,climbing?'scale(.55)':'none'],[start+5,`rotate(${sign*21}deg)`],
+        [air(.3),`rotate(${-sign*18}deg)`],[air(.68),`rotate(${sign*14}deg)`],
+        [touch,'none'],[duration,open?'none':'scale(.55)']]);
+    }
+  }
+  // The two hosts share one visible character. Reuse the same animated pencil
+  // and fin/wing art on the ledge, scaled to its shallower viewBox.
+  function composeSelection(state) {
+    const working = state === 'working';
+    const host = sidecar.classList.contains('hidden') ? ledge : portrait;
+    const rig = rigs.find(item => host?.contains(item.svg));
+    if (working && host === ledge && rig && !rig.selectionDesk) {
+      const desk = portrait.querySelector('.companion-desk')?.cloneNode(true);
+      if (desk) {
+        desk.setAttribute('transform','translate(9 3) scale(.82)');
+        rig.selectionDesk = desk;
+        rig.svg.append(desk);
+      }
+    }
+    if (sidecar.classList.contains('selection-working') && state === 'idle' &&
+        rig?.mode === 'work' && !sidecar.classList.contains('is-thinking')) settle(rig);
+    sidecar.classList.toggle('selection-working', working);
+    if (working) { refresh(); return; }
+    if (state === 'idle' || !canHop() || sidecar.classList.contains('is-thinking')) return;
+    const respond = () => {
+      if (hop) { hop.reaction = state; return; }
+      if (!rig || !canHop() || !visible(rig) || sidecar.classList.contains('selection-working')) return;
+      rig.mode = 'manual';
+      play(rig, state === 'look' ? 'perchLook' : state === 'ready' ? 'draftReady' : 'nod');
+    };
+    // On apply the panel may be starting its return hop in the same task.
+    if (state === 'accepted') queueMicrotask(respond);
+    else respond();
+  }
+  window.mailaiCompanionMotion = {wake,react,post,signature,preview,stopPreview,rehearseCorner,composeHop,composeSelection,scan:()=>scan()};
   let greetingAt=-Infinity;
   const greet=event=>{
     if(quiet())return;
     const rig=rigs.find(item=>item.svg.closest('#assistant-orb,.assistant-mini,.compose-perch,.assistant-welcome-portrait')?.contains(event.target));
+    // At the desk keep the pencil planted until the hand reaches the crown.
+    if(rig?.desk)return;
     if(rig?.svg.closest('.compose-perch')) {
       if(!enabled() || !visible(rig) || rig.mode!=='off' || performance.now()-rig.reactedAt<1200) return;
       rig.reactedAt=performance.now();
@@ -1096,14 +1422,243 @@
       rig.mode='manual';play(rig,style()==='ranger'?'nod':'tilt');return;
     }
     if(!rig || !enabled() || !visible(rig) || rig.mode==='posting' || rig.mode==='work' || rig.mode==='happy' ||
-      (rig.mode==='manual' && rig.finite && rig.svg.dataset.motionActive==='true') || performance.now()-greetingAt<2200) return;
+      (rig.mode==='manual' && rig.svg.dataset.motionActive==='true') || performance.now()-greetingAt<2200) return;
     // Greet is the wake gesture here. Don't start and immediately discard a peek.
     greetingAt=performance.now();rig.mode='peek';play(rig,'greet');wake();
   };
   // The artwork intentionally ignores pointer events. Listen on its actual
   // button as well so a real mouse/keyboard greeting works, not just SVG events.
-  orb.addEventListener('pointerenter',greet);
+  // Let the pointer change first. A quick pass across the launcher should
+  // not build a second set of poses in the same frame as the new hand.
+  let greetingTimer;
+  orb.addEventListener('pointerenter',event=>{
+    clearTimeout(greetingTimer);
+    greetingTimer=setTimeout(()=>{if(orb.matches(':hover'))greet(event);},145);
+  });
+  for(const type of ['pointerleave','pointerdown','pointercancel'])orb.addEventListener(type,()=>clearTimeout(greetingTimer));
   orb.addEventListener('focusin',greet);
+  // A single hand for all portraits, including the modal fitting room. Leave
+  // the native cursor intact if artwork or the top layer is unavailable.
+  let handArt, activePat;
+  const finePointer=matchMedia('(any-hover:hover) and (any-pointer:fine) and (forced-colors:none)');
+  // Four sectors around the face with a small dead band between neighbours.
+  // A cropped ledge portrait has less room below its beak.
+  function patSide(x,dy,previous) {
+    const horizontal=Math.abs(x),vertical=Math.abs(dy);
+    if(Math.max(horizontal,vertical)<6)return previous || 'top';
+    const nearest=horizontal>vertical ? (x<0?'left':'right') : (dy>0?'bottom':'top');
+    if(previous) {
+      const score={top:-dy,right:x,bottom:dy,left:-x};
+      if(score[previous]+4>=score[nearest])return previous;
+    }
+    return nearest;
+  }
+  // Clip the wrist's outward reach to the viewport, above OR below the
+  // contact point. Unwrap the angle so going around the chin never spins.
+  function wristAngle(angle,x,y,size,last) {
+    const rad=Math.PI/180;
+    const below=Math.cos(angle*rad)<0;
+    const edge=space=>Math.asin(Math.max(-1,Math.min(1,(space/size-.32)/.7)))/rad;
+    const left=-edge(x),right=edge(innerWidth-x);
+    const horizontal=Math.asin(Math.sin(angle*rad))/rad;
+    let tilt=Math.max(left,Math.min(right,horizontal));
+    const minimum=90-edge(below?innerHeight-y:y);
+    if(Math.abs(tilt)<minimum) {
+      const fromLeft=right<minimum || (left<=-minimum && Math.sin((last ?? angle)*rad)<0);
+      tilt=fromLeft ? -minimum : minimum;
+    }
+    const result=below ? 180-tilt : tilt;
+    return Math.round(result+(last===undefined?0:360*Math.round((last-result)/360)));
+  }
+  // Prepare the first visit during idle time. A closed manual popover has
+  // no layout or animations. Attaching it at the same time as :hover would
+  // force the shell's :has() rules to run again inside showPopover().
+  function prepareHand() {
+    if(handArt || !HTMLElement.prototype.showPopover || !finePointer.matches || !detailMotionAllowed())return;
+    handArt=xiaoyouPatHand();
+    if(!activePat)document.body.append(handArt.hand);
+    handArt.ready.then(()=>{
+      handArt.loaded=true;
+      if(activePat?.animated)requestAnimationFrame(()=>{
+        if(activePat?.animated && activePat.valid())placeHand(activePat);
+      });
+    },()=>handArt.hand.remove()); // Keep the native cursor on a failed decode.
+  }
+  function warmHand() {
+    if(window.requestIdleCallback)window.requestIdleCallback(prepareHand);
+    else setTimeout(prepareHand,180);
+  }
+  if(document.readyState==='complete')warmHand();
+  else window.addEventListener('load',warmHand,{once:true});
+  function placeHand(contact) {
+    if(!handArt?.loaded)return prepareHand();
+    const {hand,wrist,hearts}=handArt;
+    const {host,svg,point}=contact;
+    hand.style.transform=`translate3d(${point.x}px,${point.y}px,0)`;
+    wrist.style.rotate=point.angle+'deg';
+    if(hand.dataset.side!==point.side)hand.dataset.side=point.side;
+    // Hearts rise beside the head, without jumping across the face as
+    // the hand moves from one cheek to the other.
+    const anchor=point.anchor;
+    hearts.style.translate=`${anchor.x-point.x}px ${anchor.y-point.y}px`;
+    if(!hand.matches(':popover-open')) {
+      hand.style.setProperty('--heart-side',String(anchor.direction));
+      hand.style.zoom=String(1/(parseFloat(getComputedStyle(document.body).zoom)||1));
+      hand.style.setProperty('--pat-size',point.size+'px');
+      hand.style.setProperty('--pat-duration',clips.nuzzle.duration+'ms');
+      const parent=host.closest('dialog[open]') || document.body;
+      if(hand.parentElement!==parent)parent.append(hand);
+      try {hand.showPopover();} catch {hand.remove();return;}
+      if(!hand.matches(':popover-open')){hand.remove();return;}
+      host.style.setProperty('--pat-cursor','none');
+    }
+    hand.toggleAttribute('data-petting',svg.dataset.motionClip==='nuzzle');
+  }
+  function followHand(rig) {
+    const {svg}=rig;
+    const host=svg.closest('#assistant-orb,.pet-showcase .pet-set-portrait') || svg.parentElement;
+    const facing=host===orb && svg.querySelector('.companion-facing');
+    const contact={host,svg,release,valid:()=>!document.hidden && !document.body.matches('.companion-paused,.companion-dragging') &&
+      !document.documentElement.hasAttribute('data-ui-motion-paused') && contact.animated===detailMotionAllowed() && finePointer.matches &&
+      host.matches(':hover') && !host.closest(':disabled,[aria-disabled="true"],[aria-busy="true"],[inert]') &&
+      visible(rig) && rig!==previewRig && !['work','posting','happy'].includes(rig.mode)};
+    let delay=0,relax=0,frame=0,lean=0,rise=0,award=0,clicked=false;
+    const rubbing=()=>svg.dataset.motionClip==='nuzzle';
+    function release() {
+      clicked=false;
+      cancelAnimationFrame(frame);frame=0;
+      if(activePat!==contact)return;
+      activePat=null;
+      clearTimeout(delay);delay=0;
+      clearTimeout(award);award=0;
+      clearTimeout(relax);
+      contact.point=null;
+      host.style.removeProperty('--pat-cursor');
+      if(handArt) {
+        handArt.hand.remove();
+        handArt.hearts.querySelector('.pat-credit')?.remove();
+        delete handArt.hand.dataset.side;
+        handArt.hand.style.removeProperty('--stroke');
+        handArt.hand.removeAttribute('data-petting');
+      }
+      if(rubbing())settle(rig);
+    }
+    // One continuous, deliberate hover earns at most one award. A static
+    // portrait uses the same dwell time without starting any animation.
+    const credit=async()=>{
+      const start=award;
+      if(!contact.valid() || document.body.classList.contains('companion-working') || (contact.animated && !rubbing()))return;
+      const copy=await window.mailaiPet?.pat();
+      if(!copy || activePat!==contact || start!==award || !rubbing() || !handArt?.hand.isConnected)return;
+      const note=document.createElement('b');
+      note.className='pat-credit';
+      note.textContent=copy;
+      handArt.hearts.append(note);
+    };
+    const leanIn=()=>{
+      if(svg.dataset.patSide!==contact.point.side)svg.dataset.patSide=contact.point.side;
+      rig.parts.torso.style.setProperty('--pat-lean',lean+'deg');
+      rig.parts.torso.style.setProperty('--pat-rise',rise+'px');
+    };
+    const pat=()=>{
+      delay=0;
+      if(!contact.valid())return release();
+      if(rig.settling || svg.dataset.expression==='welcome') {
+        delay=setTimeout(pat,180);return;
+      }
+      // A deliberate action, delivery or draft always takes precedence.
+      if(rig.mode==='manual' && !['perchLook','tilt','nod'].includes(svg.dataset.motionClip))return;
+      if(react('nuzzle',svg)) {
+        leanIn();
+        handArt?.hand.setAttribute('data-petting','');
+      }
+    };
+    function move(clientX,clientY) {
+      const animated=detailMotionAllowed();
+      if(activePat===contact && contact.animated!==animated)release();
+      // Invert the stationary SVG viewport, including the dock's tilt but
+      // excluding the animated head. A nod must not move the hit area.
+      const matrix=(facing && root.dataset.petDock ? facing : svg).getScreenCTM();
+      if(!matrix)return release();
+      const local=new DOMPoint(clientX,clientY).matrixTransform(matrix.inverse());
+      const x=local.x-56,y=local.y;
+      if(!Number.isFinite(x) || Math.abs(x)>46 || y<3 || y>101)return release();
+      if(activePat!==contact) {
+        contact.animated=animated;
+        if(!contact.valid() || !getComputedStyle(host).getPropertyValue('--pat-target'))return;
+        activePat?.release();
+        activePat=contact;
+        if(!clicked)award=setTimeout(credit,1000);
+      }
+      if(!animated)return;
+      const previous=contact.point;
+      const dy=y-(svg.viewBox.baseVal.height<90 ? 48 : 55);
+      const side=patSide(x,dy,previous?.side);
+      const unit=Math.hypot(matrix.a,matrix.b);
+      const size=Math.max(28,Math.min(46,Math.round(unit*43)));
+      const turn=Math.atan2(matrix.b,matrix.a)*180/Math.PI;
+      // Blend with the sector normal to keep a steady grip near the centre.
+      const tx=x+(side==='left'?-10:side==='right'?10:0);
+      const ty=-dy+(side==='top'?12:side==='bottom'?-12:0);
+      const tilt=Math.atan2(tx,ty)*180/Math.PI+turn+(side==='top'?12:side==='bottom'?-14:0);
+      const angle=wristAngle(tilt,clientX,clientY,size,previous?.angle);
+      let anchor=previous?.anchor;
+      if(!anchor) {
+        const center=new DOMPoint(56,42).matrixTransform(matrix);
+        const direction=rig.desk || center.x<innerWidth/2 ? 1 : -1;
+        anchor={direction,x:center.x+direction*23*unit,y:Math.max(size*1.23,center.y)};
+      }
+      contact.point={x:clientX,y:clientY,localX:x,localY:y,angle,size,side,anchor};
+      placeHand(contact);
+      if(previous && handArt?.loaded) {
+        // Project this stroke onto the tangent: on a cheek a vertical stroke
+        // curls the fingers as a horizontal one does on the crown.
+        const along=((x-previous.localX)*ty+(y-previous.localY)*tx)/Math.hypot(ty,tx);
+        if(Math.abs(along)>.35) {
+          handArt.hand.style.setProperty('--stroke',String(Math.max(-1,Math.min(1,along/4))));
+          clearTimeout(relax);
+          relax=setTimeout(()=>handArt.hand.style.removeProperty('--stroke'),100);
+        }
+      }
+      const chin=side==='bottom';
+      const next=Math.round(Math.max(-7,Math.min(7,x/(chin?9:5))));
+      const lift=chin ? -3 : Math.round(Math.max(-2,Math.min(2,(y-42)/10)));
+      if(rubbing()) {
+        if(next!==lean || lift!==rise || side!==previous?.side){lean=next;rise=lift;leanIn();}
+        return;
+      }
+      lean=next;rise=lift;
+      if(!delay)delay=setTimeout(pat,300);
+    }
+    // Coalesce high-frequency mouse reports. No animation frame runs at rest.
+    let pointerX,pointerY;
+    const track=event=>{
+      if(!event.isTrusted || event.pointerType!=='mouse' || !finePointer.matches)return release();
+      if(event.buttons) {
+        if(!clicked || event.buttons!==1 || document.body.classList.contains('companion-dragging'))return release();
+        // The launcher captures the mouse before deciding whether this is a
+        // drag. Keep the same contact angle through small movements meanwhile.
+        if(host===orb && activePat===contact)return;
+      }
+      pointerX=event.clientX;pointerY=event.clientY;
+      if(!frame)frame=requestAnimationFrame(()=>{frame=0;move(pointerX,pointerY);});
+    };
+    host.addEventListener('pointermove',track,{passive:true});
+    host.addEventListener('pointerdown',event=>{
+      if(!event.isPrimary || event.button!==0 || event.pointerType!=='mouse')return release();
+      // A click cancels growth, not the stroke or its running animations.
+      clearTimeout(award);award=0;
+      // Petting the decorative desk portrait shouldn't blur the draft input.
+      if(rig.desk)event.preventDefault();
+      clicked=true;
+      track(event);
+    });
+    for(const type of ['pointerleave','pointercancel'])host.addEventListener(type,release);
+  }
+  const releaseHand=()=>activePat?.release();
+  finePointer.addEventListener('change',releaseHand);
+  window.addEventListener('resize',releaseHand);
+  window.addEventListener('scroll',releaseHand,{capture:true,passive:true});
   // The launcher still occupies a rectangle when its opacity is zero. Combine
   // actual viewport intersection with the chat state before running any rig.
   const intersection = new IntersectionObserver(entries => {
@@ -1117,15 +1672,23 @@
     for(let i=rigs.length-1;i>=0;i--) if(!rigs[i].svg.isConnected) {
       stop(rigs[i]);intersection.unobserve(rigs[i].svg);rigs.splice(i,1);
     }
-    document.querySelectorAll('.companion-art .mail-companion,.assistant-mini .mail-companion,.compose-perch .mail-companion,.pet-hero-portrait .mail-companion').forEach(svg=>{
+    document.querySelectorAll(':is(.companion-art,.assistant-mini,.compose-perch,.pet-hero-portrait,[data-wardrobe-stage] > .pet-portrait) .mail-companion').forEach(svg=>{
       if(svg.closest('.app-preloader') || rigs.some(rig=>rig.svg===svg)) return;
       const rig={svg,parts:Object.fromEntries(names.map(name=>[name,svg.querySelector(`.companion-${name}`)])),animations:[],timer:0,mode:'off',style:'',intersecting:false,lastMicro:'',lastGesture:''};
       rig.welcome=!!svg.closest('.assistant-welcome-portrait');
+      // The main fitting model accepts strokes between try-ons. Leave the
+      // gallery thumbnails, ambient gestures and background tasks alone.
+      rig.fitting=!!svg.closest('[data-wardrobe-stage]');
+      rig.desk=svg.querySelector('.companion-desk');
       rig.reactedAt=-Infinity;
       rig.welcomePending=rig.welcome && enabled() && document.body.classList.contains('assistant-visible') && svg.getClientRects().length ? performance.now()+2000 : 0;
       rigs.push(rig);stop(rig);intersection.observe(svg);
+      followHand(rig);
       const host=svg.closest('.companion-art,.assistant-mini,.compose-perch');
-      host?.addEventListener('pointerenter',greet);host?.addEventListener('focusin',greet);
+      if(host && !orb.contains(host)) {
+        host.addEventListener('pointerenter',greet);
+        host.addEventListener('focusin',greet);
+      }
     });
     refresh();
   }
@@ -1135,6 +1698,7 @@
   let composing=false, perchArrival;
   const sync = () => {
     const writing=document.body.classList.contains('compose-open');
+    if(hop && !canHop())finishHop();
     if(!writing || !enabled() || quiet()) {
       perchArrival?.cancel();perchBlink?.cancel();
       perchArrival=perchBlink=undefined;
@@ -1167,15 +1731,18 @@
   // or switching its content can change which portrait is visible.
   const panelView=classes=>(classes||'').split(/\s+/).filter(name=>name==='hidden'||name.startsWith('secretary-show-')).join(' ');
   const observer=new MutationObserver(records=>{
+    if(hop && records.some(({target})=>target===editor || target===document.documentElement))finishHop();
     if(records.some(({target,oldValue})=>target.id!=='assistant-panel' || panelView(oldValue)!==panelView(target.className))) sync();
   });
+  observer.observe(editor,{attributes:true,attributeFilter:['class','inert']});
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-ui-motion-paused','data-pet-render','data-perf-tier']});
   observer.observe(document.body,{attributes:true,attributeFilter:['class','data-pet-style']});
   observer.observe(root,{attributes:true,attributeFilter:['class']});
   document.querySelectorAll('.assistant-panel,.compose-ai-panel').forEach(el=>observer.observe(el,{attributes:true,attributeFilter:['class'],attributeOldValue:true}));
   reduced.addEventListener('change',sync);
   document.addEventListener('visibilitychange',sync);
   document.addEventListener('mailai:foreground-changed',sync);
-  window.addEventListener('resize',refresh);
+  window.addEventListener('resize',()=>hop?finishHop():refresh());
   document.addEventListener('mailai:pet-detail',event=>{
     if (!event.detail?.change) return;
     clearTimeout(ambientTimer);ambientTimer=0;

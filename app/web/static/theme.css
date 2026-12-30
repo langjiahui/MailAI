@@ -2147,6 +2147,9 @@ html:not([data-theme="dark"]) body::after { opacity:.52; }
 html[data-theme="dark"] ::selection { color:#f2f8f4; background:rgba(114,185,149,.34); }
 
 /* One control geometry and visible keyboard state. */
+/* The UA can still draw a native ring after the app's focus rules opt out.
+   Do not reset the control's own border, shadow, selected or expanded state. */
+:where([data-pointer-focus]) { outline:none; }
 :is(button,input,select,textarea,[contenteditable="true"]) { font:inherit; }
 :is(
   .global-actions button,.nav-action,.action-btn,.btn-ghost,.btn-success,.btn-danger,

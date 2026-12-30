@@ -218,5 +218,6 @@ const assert = require('node:assert/strict');
       return footer.top >= panel.top && footer.bottom <= panel.bottom + 1;
     });
     assert.equal(footerInPanel, true);
+    await require('./helpers/compose-selection.cjs')(page);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

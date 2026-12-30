@@ -184,7 +184,7 @@ def get_assistant_attachment_refs(conversation_id):
         if not isinstance(refs,list):
             return []
         clean = []
-        for ref in refs[:3]:
+        for ref in refs[:24]:
             if not isinstance(ref,dict):
                 continue
             email_id,index,digest = ref.get('email_id'),ref.get('index'),ref.get('digest')
@@ -205,6 +205,17 @@ def set_assistant_mail_context(conversation_id, context):
             c.execute('INSERT INTO assistant_mail_context(conversation_id,email_id,excluded) VALUES(?,?,?) '
                       'ON CONFLICT(conversation_id) DO UPDATE SET email_id=excluded.email_id,excluded=excluded.excluded',
                       (conversation_id, context['email_id'], json.dumps({'excluded':context.get('excluded') or [], 'pinned':bool(context.get('pinned'))})))
+
+
+def latest_assistant_mail_conversation(email_id):
+    """Only a saved single-message conversation can follow the reader."""
+    with conn() as c:
+        row = c.execute("""SELECT c.id, c.title FROM assistant_mail_context mc
+                           JOIN assistant_conversations c ON c.id=mc.conversation_id
+                           WHERE mc.email_id=? AND EXISTS (
+                               SELECT 1 FROM assistant_messages m WHERE m.conversation_id=c.id)
+                           ORDER BY c.updated_at DESC, c.id DESC LIMIT 1""", (email_id,)).fetchone()
+    return dict(row) if row else None
 
 
 def get_assistant_mail_context(conversation_id):

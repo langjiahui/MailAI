@@ -27,7 +27,8 @@ const {chromium,webkit}=require('playwright');
      emit({type:'status',state:'searching',message:'正在检索邮件…',message_en:'Searching mail…'});
     }}),{headers:{'Content-Type':'application/x-ndjson'}}));
    };
-   askAssistant('请汇总项目安排');
+   // The workspace now follows the open mail. Exercise mailbox search explicitly.
+   askAssistant('请汇总项目安排',null,[],[],false,{searchMode:true});
   });
   await page.locator('.assistant-progress-copy b').filter({hasText:'正在检索邮件'}).waitFor();
   const root=page.locator('#mail-assistant');
@@ -220,6 +221,70 @@ const {chromium,webkit}=require('playwright');
   await page.locator('#assistant-jump-latest').waitFor();
   await page.evaluate(()=>fixtureAssistantStream.finish());
   await page.waitForFunction(()=>!assistantController);
+  // A retry has no new user bubble, but still starts a fresh live follow.
+  const atLatest=()=>page.waitForFunction(()=>{
+   const h=document.getElementById('assistant-messages');
+   return mailaiAssistantScroll.isFollowing() && document.getElementById('assistant-jump-latest').hidden &&
+    Math.abs(h.scrollHeight-h.clientHeight-h.scrollTop)<=2;
+  },null,{timeout:4000});
+  await page.evaluate(()=>{window.fixtureAssistantStream=null;document.getElementById('assistant-retry').click();});
+  await page.waitForFunction(()=>Boolean(window.fixtureAssistantStream));
+  await atLatest();
+  await page.evaluate(()=>fixtureAssistantStream.emit({type:'delta',content:'重新生成后的内容。\n\n'.repeat(46)}));
+  await page.waitForFunction(()=>document.querySelector('#assistant-messages .bot:last-child').textContent.includes('重新生成后的内容'));
+  await atLatest();
+  const chat=page.locator('#assistant-messages');
+  await chat.hover();
+  await page.mouse.wheel(0,-240);
+  await page.waitForFunction(()=>!mailaiAssistantScroll.isFollowing());
+  await page.locator('#assistant-jump-latest').waitFor();
+  await page.evaluate(()=>fixtureAssistantStream.emit({type:'delta',content:'上翻后追加。\n\n'.repeat(18)}));
+  await page.waitForFunction(()=>document.querySelector('#assistant-messages .bot:last-child').textContent.includes('上翻后追加'));
+  assert((await distance())>200);
+  await chat.evaluate(h=>{h.scrollTop=h.scrollHeight;});
+  await atLatest();
+  await page.evaluate(()=>fixtureAssistantStream.finish());
+  await page.waitForFunction(()=>!assistantController);
+  await atLatest();
+  await chat.evaluate(h=>{h.scrollTop-=320;});
+  await page.waitForFunction(()=>!mailaiAssistantScroll.isFollowing());
+  await page.evaluate(()=>{window.fixtureAssistantStream=null;askAssistant('上翻后继续提问');});
+  await page.waitForFunction(()=>Boolean(window.fixtureAssistantStream));
+  await atLatest();
+  await page.evaluate(()=>{fixtureAssistantStream.emit({type:'delta',content:'继续回答。'});fixtureAssistantStream.finish();});
+  await page.waitForFunction(()=>!assistantController);
+  await atLatest();
+  // The visible regenerate action sends a new turn. Exercise its real click path
+  // and the transition from a tall progress pane to the downloadable file.
+  await page.evaluate(()=>{window.fixtureAssistantStream=null;});
+  await chat.locator('[data-turn-retry]').last().click();
+  await page.waitForFunction(()=>Boolean(window.fixtureAssistantStream));
+  await atLatest();
+  await page.evaluate(()=>{
+   const flow=document.querySelector('#assistant-messages .bot:last-child .turn-flow');
+   flow.open=true;
+   for(let i=0;i<18;i++)fixtureAssistantStream.emit({type:'status',state:'analyzing',message:'正在排版第 '+i+' 页'});
+  });
+  await page.waitForFunction(()=>document.querySelector('#assistant-messages .bot:last-child .turn-flow').textContent.includes('17 页'));
+  await atLatest();
+  await page.evaluate(()=>{
+   const {emit,finish}=fixtureAssistantStream;
+   emit({type:'artifact',artifact:{kind:'skill_files',native_document:true,skill:'小邮文档',
+    details:'第 2 页 <项目进展>\n已保留原件',files:[{id:'fixture-only',filename:'项目进度.pptx',size:8192}]}});
+   emit({type:'delta',content:'已生成文件。'});finish();
+  });
+  await page.waitForFunction(()=>!assistantController);
+  await chat.locator('.xy-file-entry').last().waitFor({timeout:4000});
+  await atLatest();
+  const changeDetails=chat.locator('.xy-file-details').last();
+  assert.equal(await changeDetails.locator('div').isVisible(),false);
+  await changeDetails.locator('summary').press('Enter');
+  assert(await changeDetails.locator('div').isVisible());
+  assert((await changeDetails.innerText()).includes('<项目进展>'));
+  await changeDetails.locator('summary').press('Enter');
+  await chat.evaluate(h=>{h.querySelector('.xy-file-entry').style.minHeight='330px';});
+  await atLatest();
+  assert(await chat.evaluate(h=>h.querySelector('.xy-file-entry').getBoundingClientRect().bottom<=h.getBoundingClientRect().bottom+1));
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#assistant-new').click();
   // Action notices keep their controls available while focused or hovered.

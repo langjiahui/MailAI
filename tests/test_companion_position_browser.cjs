@@ -126,10 +126,14 @@ const key='mailai-companion-position-v1';
    await showNotices();
    await waitAnchored('.companion-life-bubble');
    const beforeNotices=await noticeBounds();
+   const cursor=()=>orb.evaluate(n=>getComputedStyle(n).cursor);
+   await orb.hover();
+   assert.match(await cursor(),/xiaoyou-pat\.svg/,'The pat cursor also works with reduced motion');
    let writes=0;page.on('request',r=>{if(r.url().endsWith('/api/ui-preferences')&&r.method()==='POST'&&r.postDataJSON()?.key===key)writes++;});
    const initial=await begin(-380,-230);
    assert.equal(writes,0,'No per-move persistence');
    assert(await page.evaluate(()=>document.body.classList.contains('companion-dragging')));
+   assert.equal(await cursor(),'grabbing','Dragging takes priority over petting');
    await settled();
    const duringDrag=await noticeBounds();
    for(const [i,notice] of duringDrag.entries()) {
@@ -138,6 +142,7 @@ const key='mailai-companion-position-v1';
     if(i>0) assert(notice.y+notice.height<=duringDrag[i-1].y,'Simultaneous messages are stacked without overlap');
    }
    await page.mouse.up();await settled();
+   assert.match(await cursor(),/xiaoyou-pat\.svg/,'Release restores the pat cursor');
    const moved=await box();assert(Math.abs(moved.x-initial.x+380)<2&&Math.abs(moved.y-initial.y+230)<2,JSON.stringify({initial,moved}));
    assert.equal(writes,1);assert.equal(await isOpen(),false,'Dragging must not open chat');
    await workspaceNotice.getByRole('button',{name:'撤销'}).click();

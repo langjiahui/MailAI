@@ -1,3 +1,142 @@
+@property --pat-cursor { syntax:"*"; inherits:false; }
+@media (any-hover:hover) and (any-pointer:fine) and (forced-colors:none) {
+  /* Keep a native fingertip while loading, for static motion policies and
+     for clients without top-layer support. Only the active host swaps it. */
+  body:not(.companion-dragging) :is(
+    #assistant-orb, #assistant-panel .assistant-welcome-portrait,
+    #assistant-panel .assistant-head .assistant-mini, #system-view .settings-portrait .companion-art,
+    #btn-compose-ai:enabled[aria-expanded="false"] .compose-perch-art,
+    #compose-ai-panel:not(.hidden) .compose-ai-avatar,
+    .pet-home-hero .pet-hero-portrait, .pet-showcase .pet-set-portrait,
+    .pet-backpack-companion .pet-live-art > .pet-portrait
+  ):not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
+    --pat-target:1;
+    cursor:var(--pat-cursor,url("assets/xiaoyou-pat.svg") 15 29, grab);
+  }
+  /* Only the portrait accepts the pointer. The surrounding controls, label
+     and jumping copy keep their own hit areas. */
+  #assistant-orb .companion-art { cursor:auto; }
+  #system-view .settings-portrait .companion-art { position:relative; }
+  #btn-compose-ai:enabled[aria-expanded="false"] .compose-perch-art::before,
+  #compose-ai-panel:not(.hidden) .compose-ai-avatar::before,
+  #system-view .settings-portrait .companion-art::before {
+    content:""; position:absolute; inset:6% 10% 12%; border-radius:50%; pointer-events:auto;
+  }
+}
+
+/* A single pointer-transparent hand can reach across the edge of the
+   writing panel or a modal wardrobe. Only the wrist lags behind the pointer. */
+.xiaoyou-pat-hand[popover] {
+  position:fixed;inset:0 auto auto 0;margin:0;padding:0;border:0;
+  width:var(--pat-size);height:var(--pat-size);overflow:visible;
+  background:none;color:inherit;box-shadow:none;pointer-events:none;
+  user-select:none;--stroke:0;
+}
+.xiaoyou-pat-hand::backdrop {background:none;pointer-events:none}
+.xiaoyou-pat-hand :is(span,img) {
+  display:block;position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;transform-origin:46.875% 87.5%;
+}
+.xiaoyou-pat-hand > span {
+  inset:-87.5% auto auto -46.875%;
+  transition:rotate var(--motion-fast) var(--icon-ease);
+  filter:drop-shadow(0 1px 1.2px #291c293d);
+}
+.xiaoyou-pat-hand > span > span {
+  rotate:calc(var(--stroke) * -9deg);
+  transition:rotate var(--icon-settle) var(--icon-ease);
+}
+.xiaoyou-pat-hand img {
+  transition:rotate var(--motion-fast) ease-out;
+  rotate:calc(var(--stroke) * var(--trail,0deg));
+}
+.xiaoyou-pat-hand .pat-cuff {transform-origin:50% 21%;--trail:-10deg}
+.xiaoyou-pat-hand .pat-thumb {transform-origin:65% 43%;--trail:5deg;--curl:14deg;--close:.88}
+.xiaoyou-pat-hand .pat-little {transform-origin:26% 51%;--trail:9deg;--curl:-9deg;--close:.71;--lag:80ms}
+.xiaoyou-pat-hand .pat-ring {transform-origin:38% 52%;--trail:7deg;--curl:-5deg;--close:.78;--lag:42ms}
+.xiaoyou-pat-hand .pat-middle {transform-origin:50% 54%;--trail:5deg;--curl:4deg;--close:.85;--lag:18ms}
+.xiaoyou-pat-hand .pat-index {transform-origin:66% 51%;--trail:3deg;--curl:10deg;--close:.78}
+.xiaoyou-pat-hand[data-petting] > span > span {
+  animation:pat-wrist var(--pat-duration) ease-in-out infinite;
+}
+.xiaoyou-pat-hand[data-petting] :is(.pat-thumb,.pat-index,.pat-middle,.pat-ring,.pat-little) {
+  animation:pat-fingers var(--pat-duration) var(--lag,0ms) ease-in-out infinite;
+}
+.xiaoyou-pat-hand[data-petting]:is([data-side="left"],[data-side="right"]) > span > span {
+  animation-name:pat-cheek;
+}
+.xiaoyou-pat-hand[data-side="left"] {--up:1}
+.xiaoyou-pat-hand[data-side="right"] {--up:-1}
+.xiaoyou-pat-hand[data-petting][data-side="bottom"] > span > span {animation-name:pat-chin}
+.xiaoyou-pat-hand[data-petting][data-side="bottom"] :is(.pat-index,.pat-middle,.pat-ring) {
+  animation:pat-scratch calc(var(--pat-duration) / 3) var(--lag,0ms) ease-in-out infinite;
+}
+/* Local X follows the surface of the head. The palm presses, brushes to
+   either side with the nuzzle, then lifts for the return stroke. */
+@keyframes pat-wrist {
+  0%,100% {transform:translate(0,-5%) rotate(3deg)}
+  10% {transform:translate(-5%,8%) rotate(-4deg)}
+  27% {transform:translate(-26%,-1%) rotate(-14deg);animation-timing-function:ease-in}
+  43% {transform:translate(2%,5%) rotate(2deg);animation-timing-function:ease-out}
+  57% {transform:translate(25%,-1%) rotate(14deg);animation-timing-function:ease-in}
+  70% {transform:translate(0,6%) rotate(4deg);animation-timing-function:ease-out}
+  80% {transform:translate(-15%,1%) rotate(-8deg)}
+  92% {transform:translate(-3%,-9%) rotate(1deg)}
+}
+@keyframes pat-fingers {
+  0%,27%,57%,90%,100% {transform:none}
+  10%,43%,70% {transform:rotate(var(--curl)) scaleY(var(--close))}
+}
+/* Cup the cheek and stroke upwards. The tangent reverses on the other side. */
+@keyframes pat-cheek {
+  0%,100% {transform:translate(calc(-13% * var(--up)),-3%) rotate(calc(-6deg * var(--up)))}
+  12%,64% {transform:translate(calc(-16% * var(--up)),7%) rotate(calc(-11deg * var(--up)))}
+  35% {transform:translate(calc(23% * var(--up)),3%) rotate(calc(9deg * var(--up)))}
+  48% {transform:translate(calc(11% * var(--up)),-5%)}
+  81% {transform:translate(calc(15% * var(--up)),6%) rotate(calc(7deg * var(--up)))}
+}
+@keyframes pat-chin {
+  0%,100% {transform:translate(0,-4%) rotate(-4deg)}
+  25% {transform:translate(12%,7%) rotate(8deg)}
+  56% {transform:translate(-13%,5%) rotate(-8deg)}
+  80% {transform:translate(6%,6%) rotate(4deg)}
+}
+@keyframes pat-scratch {
+  0%,100% {transform:none}
+  53% {transform:rotate(var(--curl)) scaleY(.62)}
+}
+.xiaoyou-pat-hand .pat-hearts {
+  position:absolute;inset:0;pointer-events:none;transform-origin:0 0;
+  scale:var(--heart-side,1) 1;
+}
+.xiaoyou-pat-hand .pat-credit {
+  position:absolute;left:80%;top:0;white-space:nowrap;pointer-events:none;
+  scale:var(--heart-side,1) 1;font:600 calc(12px * var(--fz,1))/1.5 var(--font-ui,system-ui);
+  padding:2px 8px;border-radius:12px;background:var(--pet-paper,#fffefa);color:var(--pet-ink,#2d493b);
+  box-shadow:0 2px 8px #291c2929;opacity:0;animation:pat-credit 1.5s var(--icon-ease);
+}
+@keyframes pat-credit {
+  0% {opacity:0;transform:translateY(10%)}
+  16%,70% {opacity:1;transform:translateY(-25%)}
+  100% {opacity:0;transform:translateY(-55%)}
+}
+.xiaoyou-pat-hand .pat-heart {
+  position:absolute;left:0;top:0;margin:0;pointer-events:none;
+  width:38%;height:38%;opacity:0;fill:currentColor;color:#f45978;
+  stroke:#fff6ef;stroke-width:1.65;--sway:0deg;--delay:0ms;
+}
+.xiaoyou-pat-hand .pat-heart:nth-child(2) {--delay:340ms;--sway:18deg;color:#ff91a0;width:27%;height:27%}
+.xiaoyou-pat-hand .pat-heart:nth-child(3) {--delay:780ms;--sway:-12deg;color:#ff756c;width:32%;height:32%}
+.xiaoyou-pat-hand[data-petting] .pat-heart {
+  animation:pat-heart-rise calc(1.5 * var(--pat-duration)) var(--delay) ease-out infinite;
+}
+@keyframes pat-heart-rise {
+  0% {opacity:0;transform:translate(50%,-90%) rotate(var(--sway)) scale(.25)}
+  10% {opacity:1;transform:translate(100%,-160%) rotate(calc(10deg + var(--sway))) scale(1.08)}
+  27% {opacity:.95;transform:translate(165%,-245%) rotate(var(--sway)) scale(.94)}
+  51%,100% {opacity:0;transform:translate(145%,-360%) rotate(calc(-12deg + var(--sway))) scale(.58)}
+}
+
 /* Keep hit testing on the stationary control. In WebKit a moving SVG path
    passing under the pointer can drop :active or leave :hover stuck. */
 :where(button,summary,a[href],[role="button"]) > svg[aria-hidden="true"],

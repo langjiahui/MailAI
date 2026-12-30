@@ -40,6 +40,24 @@
   line-height:1.45; padding:3px 7px; margin:0; border-radius:8px;
   background:var(--desk-muted-surface);
 }
+/* The label takes the bird's place without moving the sill or leaving a gap. */
+#btn-compose-ai[aria-expanded=true] { display:grid; grid-template:auto / auto; gap:0; justify-items:center; }
+#btn-compose-ai[aria-expanded=true] > span { grid-area:1 / 1; }
+#compose-modal:has(> #compose-ai-panel:not(.hidden)) #btn-compose-ai .compose-perch-art,
+#compose-ai-panel.hidden .compose-ai-avatar,
+#compose-modal:has(> .compose-pet-hop) :is(.compose-ai-avatar,.compose-perch-art) { visibility:hidden; }
+/* Stay above both panels and outside the clipped subject row. */
+.compose-pet-hop {
+  position:fixed; z-index:12; left:0; top:0; width:112px; height:112px;
+  transform-origin:0 0; pointer-events:none; user-select:none;
+}
+.compose-pet-hop .companion-shadow { opacity:0; }
+/* Keep the departing panel in its old bounds for the return jump only.
+   It has already left the grid and no longer participates in focus or clicks. */
+#compose-modal > #compose-ai-panel.hidden[data-hop-exit] {
+  display:flex!important; position:fixed; margin:0; inset:auto; pointer-events:none;
+  transition:none; animation:none;
+}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
   @container compose-ledge (width > 488px) {
     #btn-compose-ai .compose-ai-label { transition:translate 180ms ease-out,opacity 140ms ease; }
@@ -98,7 +116,8 @@
 body[data-pet-style="ranger"] .perch-claw-bird { display:none; }
 body[data-pet-style="ranger"] .perch-claw-fish { display:inline; }
 .perch-paw-left { left:9px; } .perch-paw-right { right:9px; }
-.compose-edge-tools .perch-paw { width:19%; height:15%; bottom:-1px; }
+/* Extending below the ledge lets WebKit scroll the subject row on refocus. */
+.compose-edge-tools .perch-paw { width:19%; height:15%; bottom:0; }
 .compose-edge-tools .perch-paw-left { left:21%; }
 .compose-edge-tools .perch-paw-right { right:21%; }
 .compose-perch:hover .mail-companion,.compose-perch:focus-visible .mail-companion { animation:none; transform:none; }
@@ -142,7 +161,72 @@ body.companion-working .assistant-orb .companion-caption { opacity:1; visibility
 .mail-assistant .assistant-badge { right:0; top:3px; min-width:19px; height:19px; padding:0 4px; border:2px solid #fff; font-size:9px; box-shadow:none; background:#bf6358; }
 .assistant-mini.companion-avatar,.assistant-head .assistant-mini.companion-avatar { display:block; width:44px; height:44px; flex:0 0 44px; padding:0; background:transparent; box-shadow:none; transform:none; border-radius:0; }
 .assistant-mini.companion-avatar .companion-shadow { opacity:0; }
-.compose-ai-panel.is-thinking .compose-ai-avatar { animation:none; }
+/* The top corner is XiaoYou's writing desk. Only the scroll pane clips its
+   contents. Reserve space for the paper even when little headroom is available. */
+#compose-modal > #compose-ai-panel { overflow:visible; }
+#compose-ai-panel .compose-ai-panel-head {
+  --writer-size:clamp(86px,30cqw,122px);
+  --writer-rise:18px;
+  position:relative; align-items:center;
+  min-height:calc(var(--writer-size) * var(--writer-depth,.91) - var(--writer-rise) + 6px);
+  border-start-start-radius:inherit; border-start-end-radius:inherit;
+}
+@media (min-width:1200px) {
+  #compose-modal:not(:has(>.productivity-expanded)) .compose-ai-panel-head {
+    --writer-rise:clamp(18px,calc((100dvh / var(--fz,1) - var(--compose-work-height)) / 2 - 7px),var(--writer-size) * .49);
+  }
+}
+#compose-modal:has(>.productivity-expanded) .compose-ai-panel-head {
+  --writer-size:clamp(78px,26cqw,94px); --writer-rise:8px;
+}
+@media (max-width:760px), (max-height:590px) {
+  #compose-modal #compose-ai-panel .compose-ai-panel-head { --writer-size:74px; --writer-rise:6px; }
+}
+#compose-ai-panel .compose-ai-identity { padding-inline-start:calc(var(--writer-size) - 19px); overflow-wrap:anywhere; }
+body:is([data-pet-back="wings"],[data-pet-back="mech_wings"]) #compose-ai-panel .compose-ai-identity {
+  padding-inline-start:var(--writer-size);
+}
+#compose-modal #compose-ai-panel .compose-ai-avatar {
+  position:absolute; width:var(--writer-size); height:var(--writer-size);
+  top:calc(-1 * var(--writer-rise)); left:calc(var(--writer-size) * -.08); pointer-events:none;
+}
+#compose-ai-panel > :is(.compose-ai-scroll,.compose-ai-preview-actions) {
+  border-end-start-radius:inherit; border-end-end-radius:inherit;
+}
+/* Lower the sheet for clothing and keep the bag beside the writing wing.
+   The flight copy inherits the same clearances when it picks up the pen. */
+body:is([data-pet-neck]:not([data-pet-neck="none"]),[data-pet-body]:not([data-pet-body="none"]),[data-pet-bag]:not([data-pet-bag="none"])) #compose-modal {
+  --writer-depth:1; --desk-offset:12px; --desk-cut:0%;
+}
+:is(.compose-ai-avatar,.compose-pet-hop) .companion-desk { translate:0 var(--desk-offset,0px); }
+.compose-ai-avatar .companion-figure { clip-path:inset(-90% -90% var(--desk-cut,30%)); }
+.compose-ai-avatar :is(.companion-dock-carry,.companion-dock-free,.companion-tail,.companion-thinking,.companion-foot-left,.companion-foot-right) { display:none!important; }
+:is(.compose-ai-avatar,.compose-pet-hop) :is(.growth-postbag,[data-outfit-piece="canvas_bag"],[data-outfit-piece="field_case"]) > :not(.pet-bag-strap) {
+  transform-origin:25px 89px; scale:.78; translate:-13px 5px;
+}
+:is(.compose-ai-avatar,.compose-pet-hop) :is(.companion-flight-left,.companion-flight-right) { scale:.78; }
+:is(.compose-ai-avatar,.compose-pet-hop) .growth-wings { translate:0 -4px; }
+:is(.compose-ai-avatar,.compose-pet-hop) .growth-mech-wings { transform-origin:56px 68px; scale:1.04 .85; translate:0 -16px; }
+body[data-pet-collection="star"] :is(.compose-ai-avatar,.compose-pet-hop) .growth-mech-wings { scale:1.15 .85; }
+/* Without the full mantle the two folded panels need to fan out at the shoulders. */
+body:not([data-pet-collection="star"]) :is(.compose-ai-avatar,.compose-pet-hop) :is(.pet-mech-left,.pet-mech-right) { rotate:48deg; }
+.compose-ai-avatar .desk-grip { transform-origin:81px 69px; rotate:14deg; }
+.compose-ai-avatar .desk-ink { opacity:0; stroke-dasharray:1; }
+.compose-ai-avatar .companion-look { rotate:-5deg; }
+#compose-ai-panel:has(#compose-ai-instruction:not(:placeholder-shown)) .companion-look {
+  translate:1.7px 1.5px; rotate:4deg;
+}
+#compose-ai-panel:has(#compose-ai-instruction:not(:placeholder-shown)) .desk-grip { rotate:7deg; }
+#compose-ai-panel.is-thinking .compose-ai-avatar .companion-look { translate:1px 2px; rotate:3deg; }
+#compose-ai-panel.is-thinking .compose-ai-avatar .desk-grip { rotate:0deg; }
+#compose-ai-panel .compose-ai-avatar [data-motion-clip="draftReady"] .companion-look { translate:0 -1px; rotate:-4deg; }
+#compose-ai-panel.has-result .desk-ink { opacity:1; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-ui-motion-paused],[data-perf-tier="low"],[data-pet-render="economy"])
+  body:not(.companion-still,.companion-paused,.companion-quiet) .compose-ai-avatar :is(.desk-grip,.companion-look) {
+    transition:rotate .24s var(--mailai-ease), translate .24s var(--mailai-ease);
+  }
+}
 .state-thinking .companion-thinking,.compose-ai-panel.is-thinking .companion-thinking { display:block; }
 .state-thinking .companion-thinking circle,.compose-ai-panel.is-thinking .companion-thinking circle { animation:courier-think 1.4s ease-in-out infinite; }
 .state-thinking .companion-thinking circle:nth-child(2) { animation-delay:.18s; }
@@ -155,8 +239,8 @@ body.companion-working .compose-perch .mail-companion { animation:none; transfor
 .state-warn .companion-alert { display:block; color:#cb943e; }
 .state-danger .companion-alert { display:block; color:#c76156; }
 .state-warn .companion-smile,.state-danger .companion-smile { transform:scaleY(.35); transform-origin:56px 60px; }
-.companion-finished .companion-happy-eyes,.compose-ai-panel.has-result .companion-happy-eyes { display:block; }
-.companion-finished .companion-eyes,.compose-ai-panel.has-result .companion-eyes { display:none; }
+.companion-finished .companion-happy-eyes { display:block; }
+.companion-finished .companion-eyes { display:none; }
 @keyframes courier-blink { 0%,44%,48%,100% { transform:scaleY(1); } 46% { transform:scaleY(.12); } }
 @keyframes courier-think { 0%,100% { opacity:.3; } 50% { opacity:1; } }
 .companion-still .mail-companion *,.companion-paused .mail-companion * { animation:none!important; transition:none!important; }
@@ -169,6 +253,31 @@ body.companion-working .compose-perch .mail-companion { animation:none; transfor
 .mail-companion[data-expression="joy"] .companion-grin { display:block; }
 .mail-companion[data-expression="joy"] :is(.companion-smile,.companion-eyes) { display:none; }
 .mail-companion[data-expression="joy"] .companion-happy-eyes { display:block; }
+.mail-companion[data-expression="content"] .companion-eyes { animation:none; }
+.mail-companion[data-expression="content"] .companion-happy-eyes {
+  display:block; opacity:0; fill:none; stroke-width:2.2;
+}
+/* Only the torso reads the pointer pose. Keep its changes local, even
+   when the pet has hundreds of outfit paths below it. */
+@property --pat-lean { syntax:"<angle>"; inherits:false; initial-value:0deg; }
+@property --pat-rise { syntax:"<length>"; inherits:false; initial-value:0px; }
+@media (prefers-reduced-motion:no-preference) {
+  .mail-companion[data-expression="content"] .companion-torso {
+    transition:rotate var(--motion-slow) var(--icon-ease),translate var(--icon-settle) var(--icon-ease);
+  }
+  .mail-companion[data-motion-clip="nuzzle"] .companion-torso {
+    rotate:var(--pat-lean,0deg);translate:0 var(--pat-rise,0px);
+  }
+  .mail-companion[data-expression="content"] .companion-cheek {
+    transform-box:fill-box; transform-origin:center;
+    transition:scale 240ms ease-out,translate 240ms ease-out;
+  }
+  .mail-companion[data-motion-clip="nuzzle"] .companion-cheek { scale:1.32; translate:0 -1px; }
+  .mail-companion[data-pat-side="left"] .companion-cheek:first-of-type,
+  .mail-companion[data-pat-side="right"] .companion-cheek:last-of-type { scale:1.55; translate:0 -2px; }
+  .mail-companion[data-pat-side="bottom"] .companion-smile { display:none; }
+  .mail-companion[data-pat-side="bottom"] .companion-grin { display:block; }
+}
 .mail-companion[data-expression="focus"] .companion-eyes { transform:scaleY(.8); }
 .mail-companion[data-expression="curious"] .companion-smile { transform:rotate(-7deg); transform-origin:56px 61px; }
 /* A bounded, event-driven message. Never covers mail or captures input. */

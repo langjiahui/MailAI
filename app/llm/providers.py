@@ -3,17 +3,26 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 
 PRESETS = [
-    dict(id='custom', name='自部署模型', base_url='', model='', multimodal_enabled=False),
-    dict(id='other', name='其他厂商（通用 API）', base_url='', model='', multimodal_enabled=False),
-    dict(id='deepseek', name='DeepSeek', base_url='https://api.deepseek.com/v1', model='deepseek-v4-flash', multimodal_enabled=False),
-    dict(id='kimi_code', name='Kimi Code（编程订阅）', base_url='https://api.kimi.com/coding/v1', model='kimi-for-coding', multimodal_enabled=False),
+    dict(id='custom', name='自部署模型', base_url='', model='', multimodal_enabled=True),
+    dict(id='other', name='其他厂商（通用 API）', base_url='', model='', multimodal_enabled=True),
+    dict(id='deepseek', name='DeepSeek', base_url='https://api.deepseek.com/v1', model='deepseek-flash', multimodal_enabled=True),
+    dict(id='kimi_code', name='Kimi Code（编程订阅）', base_url='https://api.kimi.com/coding/v1', model='kimi-for-coding', multimodal_enabled=True),
     dict(id='kimi', name='Kimi（月之暗面）', base_url='https://api.moonshot.cn/v1', model='kimi-k2.6', multimodal_enabled=True),
-    dict(id='ollama', name='Ollama（本地模型）', base_url='http://localhost:11434/v1', model='qwen2.5:7b-instruct', multimodal_enabled=False),
+    dict(id='ollama', name='Ollama（本地模型）', base_url='http://localhost:11434/v1', model='qwen2.5:7b-instruct', multimodal_enabled=True),
 ]
 
 # 不校验 API Key 的本地服务：保存配置时允许使用占位密钥
 KEYLESS_PROVIDERS = {'ollama'}
 KEYLESS_PLACEHOLDER = 'ollama'
+
+
+def stored_vision_model(base_url, text_model, vision_model, service):
+    """Repair legacy Kimi-on-DeepSeek drafts only, preserving explicit service choices."""
+    if (service is None and text_model.lower().startswith('deepseek-')
+            and (vision_model or '').lower().startswith('kimi')
+            and urlsplit(base_url).hostname == 'api.deepseek.com'):
+        return text_model
+    return vision_model or text_model
 
 
 def completion_url(base_url):
@@ -55,7 +64,7 @@ def adapt_body(body, provider, extra):
         body['reasoning_effort'] = 'low'
         if 'max_tokens' in body:
             body['max_completion_tokens'] = body.pop('max_tokens')
-    elif provider == 'deepseek' and model.startswith('deepseek-v4'):
+    elif provider == 'deepseek' and (model.startswith('deepseek-v4') or model == 'deepseek-flash'):
         body['thinking'] = {'type': 'disabled'}
     elif provider in ('custom', 'other') and re.match(r'^qwen3(?:[.\-_]|$)', model):
         # Self-hosted Qwen gateways can put <think> in ordinary content.

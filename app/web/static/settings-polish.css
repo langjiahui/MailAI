@@ -251,7 +251,7 @@ html[data-theme] body #system-view :is(.theme-options,.density-options,.font-siz
   position:static; margin:3px 0 0; width:17px; height:17px; align-self:start; accent-color:var(--desk-accent); cursor:pointer;
 }
 html[data-theme] body #system-view :is(.font-size-options,.density-options) label { border-color:var(--desk-line)!important; }
-html[data-theme] body #system-view :is(.theme-options,.density-options,.font-size-options,.language-options) label:is(:hover,:focus-within) {
+html[data-theme] body #system-view :is(.theme-options,.density-options,.font-size-options,.language-options) label:is(:hover,:has(:focus-visible)) {
   background:var(--desk-hover)!important; border-color:var(--desk-line)!important;
 }
 html[data-theme] body #system-view :is(.font-size-options,.density-options) label:has(:checked) {
@@ -408,7 +408,7 @@ html[data-theme] body #system-view .notification-choice {
   background:transparent!important; transform:none; box-shadow:none!important;
 }
 html[data-theme] body #system-view .notification-choice+.notification-choice { border-top:1px solid var(--desk-line)!important; border-radius:0; }
-html[data-theme] body #system-view .notification-choice:has(input:enabled):is(:hover,:focus-within) { background:var(--desk-hover)!important; }
+html[data-theme] body #system-view .notification-choice:has(input:enabled):is(:hover,:has(:focus-visible)) { background:var(--desk-hover)!important; }
 #system-view .notification-choice span { min-width:0; }
 #system-view .notification-choice input { width:18px; height:18px; transform:none; accent-color:var(--desk-accent); }
 html[data-theme] body #system-view .notification-choice b { font-size:15px; line-height:1.5; color:var(--desk-ink)!important; }

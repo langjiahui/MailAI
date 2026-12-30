@@ -44,6 +44,16 @@ echo [2/7] Installing build dependencies...
 "%PY%" -m pip install --disable-pip-version-check --upgrade pip || goto :failed
 "%PY%" -m pip install --disable-pip-version-check -r requirements-build.txt || goto :failed
 
+REM libarchive-c is a Python binding. Use the same native reader for the
+REM offline gate and the installer, without relying on DLLs in the user's PATH.
+set "ARCHIVE_ROOT=%CD%\build\archive-deps"
+vcpkg install "libarchive[core,lzma,bzip2]:x64-windows" --x-install-root="%ARCHIVE_ROOT%" || goto :failed
+set "ARCHIVE_DIR=%ARCHIVE_ROOT%\x64-windows"
+set "LIBARCHIVE="
+for %%A in ("%ARCHIVE_DIR%\bin\*archive*.dll") do set "LIBARCHIVE=%%~fA"
+if not defined LIBARCHIVE goto :failed
+"%PY%" -c "import libarchive" || goto :failed
+
 echo [3/7] Running offline release gate...
 call npm ci --ignore-scripts --no-audit --no-fund || goto :failed
 "%PY%" scripts\check_release.py || goto :failed
@@ -81,6 +91,8 @@ REM let the installer deploy it; --noupx also avoids executable packer traits.
   --hidden-import "xlrd" ^
   --hidden-import "olefile" ^
   --hidden-import "lxml.etree" ^
+  --add-binary "%ARCHIVE_DIR%\bin\*.dll;archive" ^
+  --add-data "%ARCHIVE_DIR%\share;archive\share" ^
   --add-data "%CD%\app\web\static;app\web\static" ^
   --add-data "%CD%\mailai.defaults.env;." ^
   --add-data "%CD%\VERSION;." ^

@@ -35,6 +35,9 @@ walk(tree);assert(clips.size>20,'Discover the complete gesture library');
   await page.goto(base);await page.locator('#app-preloader').waitFor({state:'detached'});
   await page.waitForFunction(()=>document.body.dataset.petStage);
   await page.evaluate(()=>mailaiEnergy.reschedule('companion-growth',3600000));
+  // Cancel the initial real-time idle timer before replacing the clock. A
+  // real-time nod firing during a paused virtual interval cannot finish.
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
   // Freeze virtual time between browser protocol calls. Under CI load a
   // 445ms landing can otherwise finish before its assertion reaches the page.
   // Check each timer boundary separately. The real-frame continuity suite
@@ -42,6 +45,7 @@ walk(tree);assert(clips.size>20,'Discover the complete gesture library');
   const clockStart=new Date('2026-10-21T12:00:00Z');
   await page.clock.install({time:clockStart});
   await page.clock.pauseAt(new Date(clockStart.getTime()+1000));
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await page.clock.fastForward(5000);
   await page.evaluate(()=>{
    window.ciRestSnapshot=svg=>[...svg.querySelectorAll('.companion-figure,.companion-heading,.companion-look,.companion-torso,.companion-head,.companion-tail,.companion-carry,.companion-arm-left,.companion-foot-left,.companion-foot-right,.companion-eyes,.companion-flight-left,.companion-flight-right,.pet-reward-motion')].map(node=>{

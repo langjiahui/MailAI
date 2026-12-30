@@ -6,6 +6,7 @@ apscheduler>=3.10,<4
 dnspython>=2.6
 python-dotenv>=1.0
 keyring>=25.0; sys_platform == "win32"
+pyobjc-framework-UserNotifications==12.2.2; sys_platform == "darwin"
 certifi>=2025.0
 cryptography>=44,<47
 Pillow>=10.0
@@ -27,3 +28,4 @@ PyYAML>=6.0.2,<7
 python-docx>=1.2,<2
 python-pptx>=1,<2
 reportlab>=4.4,<5
+libarchive-c==5.3

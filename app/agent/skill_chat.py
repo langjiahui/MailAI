@@ -467,6 +467,10 @@ def _route(payload):
                 )
             )
         return _instruction(payload, candidates)
+    # An explicit skill wins above. Ordinary exports need no installed skill.
+    from .. import native_documents
+    if not candidates and native_documents.request(payload):
+        return None
     if previous.get("kind") == "skill_session":
         if (
             not candidates

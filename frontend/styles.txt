@@ -76,13 +76,17 @@ auxiliary-views.css
 compact-toolbar.css
 reply-guard.css
 compose-layout.css
+compose-selection.css
 assistant-simple.css
 task-origins.css
 mail-security.css
 inbox-insights.css
 editor-panels.css
+attachment-workspace.css
 compose-contacts.css
 assistant-welcome.css
 assistant-answer-actions.css
 assistant-sources.css
 ui-icons.css
+assistant-library.css
+assistant-files.css

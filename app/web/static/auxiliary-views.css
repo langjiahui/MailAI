@@ -51,7 +51,7 @@ html[data-theme] body #attachment-center .attachment-open:focus-visible .attachm
 html[data-theme] body #attachment-center[data-file-view=list] .attachment-card {
   padding-block:clamp(6px,calc(4dvh / var(--fz,1) - 15px),8px);
 }
-html[data-theme] body #attachment-center .attachment-card:is(:hover,:focus-within) { background:var(--desk-hover)!important; }
+html[data-theme] body #attachment-center .attachment-card:is(:hover,:has(:focus-visible)) { background:var(--desk-hover)!important; }
 #attachment-center[data-file-view=list] .attachment-card-side { flex-wrap:wrap; gap:6px; }
 html[data-theme] body #attachment-center .attachment-card-side :is(button,a) {
   margin:0; width:32px; height:32px; flex:none; border-radius:9px;
@@ -126,7 +126,7 @@ html[data-theme] body #todo-center .todo-center-card>header { padding:14px 24px 
 html[data-theme] body #todo-center .todo-view-tabs { padding-inline:24px; }
 html[data-theme] body #todo-center .todo-center-tools { padding:8px 24px; }
 html[data-theme] body #todo-center .todo-center-item { gap:12px; padding:12px 4px; }
-html[data-theme] body #todo-center .todo-center-item:focus-within { background:var(--desk-hover)!important; }
+html[data-theme] body #todo-center .todo-center-item:has(:focus-visible) { background:var(--desk-hover)!important; }
 html[data-theme] body #todo-center [data-todo-group-key]>.todo-center-item:not(.done,.overdue)>.todo-complete-action {
   border-radius:50%!important; background:transparent!important;
 }

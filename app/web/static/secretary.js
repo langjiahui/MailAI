@@ -25,6 +25,7 @@
     node.classList.add('assistant-view-enter');
   }
   function setView(next, destination) {
+    if(next!=='chat')window.mailaiLibrary?.reset();
     const changed = view !== next;
     if (view === 'skills' && next !== view) window.mailaiSkills?.reset();
     if (view === 'tasks' && next !== view) window.mailaiWatches?.resetPanel?.();

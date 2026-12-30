@@ -99,7 +99,10 @@ html[data-theme] body #system-view #model-config-form .model-service-section sel
 #model-key-visibility[aria-pressed="true"] [data-icon="eye"],
 #model-key-visibility[aria-pressed="false"] [data-icon="eyeOff"],
 #start-model #model-key-visibility .desktop-icon,
-#start-model .model-service-section h4 .desktop-icon { display:none; }
+#start-model .model-service-section h4 .desktop-icon,
+#start-model #vision-settings, #model-config-form #vision-settings[hidden],
+#model-config-form #vision-settings [hidden] { display:none; }
+#model-config-form #vision-mismatch { color:var(--desk-ink); font-weight:600; }
 #system-view #model-config-form .model-service-footer { position:relative; margin-top:20px; padding:18px 0 0; }
 #system-view #model-config-form .connection-actions { flex-wrap:wrap; gap:18px; }
 #system-view #model-config-form .connection-actions .action-btn { font-size:14px; min-height:40px; padding:9px 18px; }

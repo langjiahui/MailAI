@@ -845,7 +845,7 @@ function syncPreferenceChoices() {
   }
 }
 
-function openAssistantForEmail(row) {
+function openAssistantForEmail(row, {automatic=false}={}) {
   const ids = [Number(row.id)];
   const scopeKey = JSON.stringify([activeMailAccount()?.id, 'selected', ids, false]);
   // An explicit mail entry starts a new context; reopening the same one keeps
@@ -860,10 +860,11 @@ function openAssistantForEmail(row) {
   assistantScopeKey = scopeKey;
   document.getElementById('assistant-scope').value = 'selected';
   updateAssistantScopeControl();
-  window.assistantMail?.bind(row,true);
-  if(changed)window.mailaiDrafts?.forMail(ids[0]);
-  window.showSecretaryChat?.();
-  openAssistant();
+  window.assistantMail?.bind(row,true,changed);
+  if(!automatic){
+    window.showSecretaryChat?.();
+    openAssistant();
+  }
 }
 
 function addReadingActions() {
@@ -1025,7 +1026,8 @@ function updateAssistantScopeControl() {
   mailaiBindUI(node, 'textContent', scopeLabel);
   mailaiBindUI(node, "title", () => (`${activeMailAccount()?.user || mailaiText('当前邮箱')} · ${scopeLabel()}`));
   const note = document.getElementById('assistant-scope-note');
-  if (note) mailaiBindUI(note, "textContent", () => (mailaiTemplate`${activeMailAccount()?.user || mailaiText('当前邮箱')} · ${ids?.length ? mailaiTemplate`已固定 ${ids.length} 封邮件` : mode === 'filtered' ? mailaiText('列表中属于本邮箱的邮件') : mailaiText('全部已同步邮件')} · 可缩小参考范围再提问`));
+  const following=ids?.length===1 && window.assistantMail?.id()===ids[0] && !window.assistantMail.locked();
+  if (note) mailaiBindUI(note, "textContent", () => (mailaiTemplate`${activeMailAccount()?.user || mailaiText('当前邮箱')} · ${following ? mailaiT('mailContext.following') : ids?.length ? mailaiTemplate`已固定 ${ids.length} 封邮件` : mode === 'filtered' ? mailaiText('列表中属于本邮箱的邮件') : mailaiText('全部已同步邮件')} · 可缩小参考范围再提问`));
   mailaiBindUI(document.querySelector('#assistant-scope-picker summary'), "@aria-label", () => (mailaiTemplate`参考范围：${scopeLabel()}，点击更改`));
   document.getElementById('assistant-scope-clear').classList.toggle('hidden', mode === 'account');
   document.querySelectorAll('[data-assistant-scope]').forEach(button => {
@@ -1161,7 +1163,7 @@ function updateAssistantPlacement() {
   if ((modeChanged && readingNode) || messages) requestAnimationFrame(() => {
     if (modeChanged && readingNode && document.getElementById('reading-content').firstElementChild === readingNode)
       pane.scrollTop = readingTop;
-    if (messages) window.mailaiAssistantScroll.restore(heldTop);
+    if (messages && !window.mailaiAssistantScroll.isFollowing()) window.mailaiAssistantScroll.restore(heldTop);
   });
 }
 
@@ -1183,7 +1185,7 @@ function initializeAssistantPolish() {
     assistantScopeKey = '';
     resetAssistantConversation();
     if(skill)window.mailaiSkillPicker.restoreDraft(skill);
-    if (scope.value==='selected'&&selectedEmailDetail) window.assistantMail?.bind(selectedEmailDetail,true);
+    if (scope.value==='selected'&&selectedEmailDetail) window.assistantMail?.bind(selectedEmailDetail,true,true);
     window.mailaiDrafts?.scopeChosen();
     updateAssistantScopeControl();
   };
@@ -1576,7 +1578,7 @@ function initializeWorkspace() {
   document.getElementById('assistant-stop').onclick = () => assistantController?.abort();
   document.getElementById('assistant-retry').onclick = () => {
     if (assistantController || !assistantLastQuestion) return;
-    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,quote:assistantLastQuote,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill,taskRef:assistantLastTask});
+    askAssistant(assistantLastQuestion, assistantLastScope, assistantLastImages, assistantLastAttachments, assistantLastAlertContext, {retry:true,libraryRefs:assistantLastRefs,quote:assistantLastQuote,searchMode:assistantSearchMode,searchRequest:assistantLastSearchRequest,skill:assistantLastSkill,taskRef:assistantLastTask});
   };
   document.body.classList.toggle('assistant-floating', localStorage.getItem('mailai-assistant-floating') === 'true');
   initializeAssistantPolish();

@@ -715,6 +715,7 @@
         [0,'#fff',.57],[.38,'#fff',.04],[.73,'#0e2745',.24],[1,'#0c263f',.62]])}
       ${linear('feather',.06,.72,[[0,'#ebc484'],[.18,'#fff3c8'],[.34,'#fffef2'],[.53,'#fdf5d9'],[.74,'#becfd5'],[.93,'#7694b0'],[1,'#e8faff']],'x1=".4" y1=".08"')}
       ${radial('shade','',[[0,'#0b1e39',.76],[.44,'#10213c',.5],[1,'#10213c',0]])}
+      ${linear('notepaper',.12,1,[[0,'#ead9b9'],[.32,'#fff9e8'],[.87,'#fffcf1'],[1,'#eddbb4']])}
       ${radial('light','',[[0,'#fff',.92],[.36,'#fff',.49],[1,'#fff',0]])}
       ${radial('rouge','',[[0,'#ff957b',.87],[.58,'#ffa787',.6],[1,'#ffb3a0',0]])}
     </defs>`);
@@ -861,6 +862,7 @@
   // Move the near and far layers relative to each other without changing any
   // of the joint transforms used by the one-shot greeting or hover gestures.
   function followPortrait(host) {
+    const bird=host.querySelector('.mail-companion');
     let frame=0,wait=0,last;
     const reset = () => {
       cancelAnimationFrame(frame);frame=0;
@@ -870,7 +872,7 @@
       host.style.removeProperty('--portrait-y');
     };
     host.addEventListener('pointermove', event => {
-      if (device.dataset.petRender !== 'full' || !finePointer.matches || !toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons
+      if (bird.hasAttribute('data-pat-side') || device.dataset.petRender !== 'full' || !finePointer.matches || !toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons
           || document.body.matches('.companion-still,.companion-paused,.companion-quiet')) return;
       last=event;
       if(frame)return;
@@ -891,9 +893,51 @@
     });
     for (const type of ['pointerleave','pointerdown','pointercancel']) host.addEventListener(type,reset);
   }
+  // The sheet rests on the panel edge. A single grip moves the pencil and
+  // writing wing together, independently of the other wing holding the page.
+  function addWritingDesk(svg) {
+    // The writing pose puts away the carried letter. Keep the moving highlight
+    // on the actual shoulder bag rather than on the hidden envelope.
+    const glint=svg.querySelector('.pet-satchel-glint');
+    glint.setAttribute('d','m14 80 5 9m-1-9 5 9');
+    svg.querySelector('.portrait-satchel > g').append(glint);
+    const wing=(bird,fin)=>[['nature',bird],['ranger',fin]].map(([style,d])=>
+      `<g class="companion-${style}-only"><path d="${d}" fill="var(--pet-body)"/><path d="${d}" fill="url(#portrait-flipper)" stroke="var(--pet-outline)" stroke-opacity=".44" stroke-width=".5"/></g>`).join('');
+    svg.insertAdjacentHTML('beforeend',`
+      <g class="companion-desk" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="55" cy="85" rx="48" ry="11" fill="url(#portrait-shade)" opacity=".32"/>
+        <path d="M14 78Q55 74 98 78L90 83Q55 88 22 83Z" fill="#213854" opacity=".09"/>
+        <path d="M34 76L79 74 89 92 35 98 25 96Z" fill="#203554" opacity=".14"/>
+        <path d="M33 75L77 73 88 90 30 96Z" fill="#e4c595" stroke="#b3956e" stroke-width=".65"/>
+        <path d="M33 74Q56 75 78 72L88 89 40 94Q30 96 24 92Z" fill="url(#portrait-notepaper)" stroke="#c9ac7e" stroke-width=".7"/>
+        <path d="M24 92Q31 91 36 88Q36 93 40 94Z" fill="#fffcf0" stroke="#d8bd92" stroke-width=".7"/>
+        <path d="M42 78.5l15-1M40 82l29-2M43 86l9-.6" stroke="#8e9da3" stroke-width="1.35"/>
+        <path class="desk-ink" pathLength="1" d="M54 85q4-5 3 0l4-2-.5 2q6-3 9-2" stroke="#52799a" stroke-width="1.4"/>
+        <path d="M18 78q6 11 21 6l-5-5Z" fill="#392711" opacity=".15"/>
+        ${wing('M21 63C12 65 12 77 22 82q6 3 11 1 7 0 3-5 4-2-1-5l-6-5q-3-6-8-5Z',
+          'M21 61C10 64 14 80 32 84c8 1 6-6 2-10S26 60 21 61Z')}
+        <g class="desk-grip">
+          <path d="M72 77q8 9 18 2l-5-5Z" fill="#392711" opacity=".16"/>
+          <g class="desk-pencil" transform="translate(54 85) rotate(53)">
+            <path d="M0 0L-3.2-8v-36q0-3 3-3t3.2 3v36Z" fill="#ffe4b8" stroke="#93643d" stroke-width=".8"/>
+            <path d="M0 0l-1.25-3.2q1.3-.7 2.5 0Z" fill="#254057"/>
+            <path d="M-3-8v-29h6v29l-1.6-1L0-8l-1.6-1Z" fill="#ec9637"/>
+            <path d="M-1.5-9v-28h2.6v28L0-8Z" fill="#ffcf5a"/>
+            <path d="M-2.7-8.5v-28" stroke="#fff1ae" stroke-width=".85"/>
+            <path d="M-3-40v-4q0-2.6 3-2.6t3 2.6v4Z" fill="#f38675"/>
+            <path d="M-3.6-41h7.2v4.5h-7.2Z" fill="#a3c3d2" stroke="#556e84" stroke-width=".6"/>
+            <path d="M-1-40.5v3.3" stroke="#ebfbff" stroke-width="1.5"/>
+          </g>
+          ${wing('M86 62c8 1 10 10 3 16q-6 6-16 4c-6-1-7-4-4-6-4-2-2-5 2-6 8-2 9-8 15-8Z',
+            'M86 61c8 2 8 12-1 17-7 5-16 6-18 0-2-6 7-8 11-13q4-5 8-4Z')}
+          <path d="M70 76q3 1 6-.5" stroke="#70849a" stroke-width=".8" opacity=".55"/>
+        </g>
+      </g>`);
+  }
   function mountArt(host) {
     host.classList.add('companion-avatar');
     host.innerHTML = art;
+    if (host.classList.contains('compose-ai-avatar')) addWritingDesk(host.querySelector('.mail-companion'));
     if (host.classList.contains('assistant-welcome-portrait')) {
       addLanding(host.querySelector('.mail-companion'));
       if (!host.closest('.assistant-conversation-guide')) followPortrait(host);
@@ -997,7 +1041,7 @@
     };
     const resetLook = () => { perch.style.removeProperty('--look-x'); perch.style.removeProperty('--look-y'); };
     document.querySelector('.compose-card').addEventListener('pointermove', event => {
-      if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || device.dataset.petRender==='economy'
+      if (perchSvg.hasAttribute('data-pat-side') || !toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || device.dataset.petRender==='economy'
           || document.body.matches('.companion-quiet,.companion-paused') || event.target.closest('input,textarea,[contenteditable]'))return resetLook();
       const bounds = perch.getBoundingClientRect();
       perch.style.setProperty('--look-x', `${Math.max(-3, Math.min(3, (event.clientX - bounds.left - bounds.width / 2) / 55))}px`);
@@ -1008,19 +1052,25 @@
     toggle.addEventListener('change', resetLook);
     reducedMotion.addEventListener('change', resetLook);
   }
+  // The closed eyes follow the nuzzle itself. Updating gaze variables on
+  // the whole launcher during a stroke would restyle every outfit layer.
+  const orbBird=orb.querySelector('.mail-companion');
+  const orbFace=orbBird.querySelector('.companion-head');
+  const resetOrbGaze = () => { orbFace.style.removeProperty('--look-x'); orbFace.style.removeProperty('--look-y'); };
   orb.addEventListener('pointermove', event => {
+    if (orbBird.hasAttribute('data-pat-side'))return resetOrbGaze();
     if (!toggle.checked || reducedMotion.matches || event.pointerType === 'touch' || event.buttons ||
         device.dataset.petRender==='economy' || document.body.matches('.companion-quiet,.companion-paused'))return;
     const bounds = orb.getBoundingClientRect();
-    orb.style.setProperty('--look-x', `${Math.max(-2, Math.min(2, (event.clientX - bounds.left - bounds.width / 2) / 12))}px`);
-    orb.style.setProperty('--look-y', `${Math.max(-1.5, Math.min(1.5, (event.clientY - bounds.top - bounds.height / 2) / 18))}px`);
+    orbFace.style.setProperty('--look-x', `${Math.max(-2, Math.min(2, (event.clientX - bounds.left - bounds.width / 2) / 12))}px`);
+    orbFace.style.setProperty('--look-y', `${Math.max(-1.5, Math.min(1.5, (event.clientY - bounds.top - bounds.height / 2) / 18))}px`);
   });
-  const resetOrbGaze = () => { orb.style.removeProperty('--look-x'); orb.style.removeProperty('--look-y'); };
   for (const type of ['pointerleave','pointerdown','pointercancel']) orb.addEventListener(type, resetOrbGaze);
   toggle.addEventListener('change', resetOrbGaze);
   reducedMotion.addEventListener('change', resetOrbGaze);
   let previous = '', successTimer, wasWorking = false;
   const sync = () => {
+    if(document.body.matches('.companion-quiet,.companion-paused'))resetOrbGaze();
     const working = document.body.classList.contains('companion-working');
     const state = working ? 'thinking' : ['thinking', 'danger', 'warn'].find(value => root.classList.contains(`state-${value}`)) || 'calm';
     if (state !== previous) {

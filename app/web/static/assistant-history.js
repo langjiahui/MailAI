@@ -1,5 +1,8 @@
 /* Restore account-bound conversations and their saved result cards. */
-async function loadAssistantConversation(id, targetMessage=null, resuming=false, savedTitle='') {
+async function loadAssistantConversation(id, targetMessage=null, resuming=false, savedTitle='', prepared=null) {
+  window.mailaiLibrary?.clearMatch();
+  window.mailaiLibrary?.clearRefs();
+  assistantLastRefs=[];
   if(!resuming)window.mailaiDrafts?.park();
   window.mailaiSkillPicker?.dismiss(); assistantLastSkill=null; assistantLastTask=null;
   window.mailaiAssistantSearch?.reset(); assistantLastSearchRequest = null;
@@ -15,7 +18,7 @@ async function loadAssistantConversation(id, targetMessage=null, resuming=false,
   window.assistantImages?.clear(); assistantLastImages = [];
   const revision = ++assistantRevision;
   const owner=activeMailAccount()?.id;
-  const data = await api(`/api/assistant/conversations/${id}`);
+  const data = prepared || await api(`/api/assistant/conversations/${id}`,{accountId:owner});
   if (revision !== assistantRevision||owner!==activeMailAccount()?.id) return;
   assistantReportId=null; assistantReportScope=assistantPinnedScope=null; assistantScopeKey='';
   document.getElementById('assistant-scope').value='account';
@@ -50,6 +53,7 @@ async function loadAssistantConversation(id, targetMessage=null, resuming=false,
     if (message.role==='assistant' && (message.tool_steps?.length||message.artifacts?.length||message.suggested_actions?.length))
       decorateAssistantBotTurn(element, message.content, message.suggested_actions);
     if (message.images?.length) window.assistantImages?.showSent(element, message.images);
+    window.mailaiLibrary?.restore(element, message.saved);
     if(message.artifacts?.some(a=>a.kind==='skill_chat'&&a.run_id)){
       if(assistantHistory.at(-1)?.role==='user')assistantHistory.pop();
     }else assistantHistory.push({role:message.role, content:message.content});
@@ -90,7 +94,9 @@ async function loadAssistantConversation(id, targetMessage=null, resuming=false,
   window.mailaiReading?.digestLink();
   window.mailaiRuns?.versions(data.branches||[]);
   window.mailaiRuns?.focus(Number(id),targetMessage);
-  if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+  if(target)requestAnimationFrame(()=>{
+    if(revision===assistantRevision && target.isConnected)target.scrollIntoView({block:'start'});
+  });
   assistantAlertContextIds = selected?[]:data.alert_email_ids || [];
   reconcileAssistantRiskAnalysis(data.pending_alert_ids);
   document.getElementById('assistant-history-panel').classList.add('hidden'); assistantHistoryLoaded = true;
@@ -109,6 +115,9 @@ async function restoreLatestAssistantConversation() {
 }
 let assistantHistoryItems = [];
 function clearAssistantHistoryList() {
+  window.mailaiLibrary?.reset();
+  window.mailaiLibrary?.clearRefs();
+  assistantLastRefs=[];
   assistantHistoryItems = [];
   document.getElementById('assistant-history-panel').classList.add('hidden');
   document.getElementById('assistant-history-list').replaceChildren();
@@ -125,20 +134,18 @@ function historyTimeBucket(dateStr) {
   if (diffDays <= 7) return 'week';
   return 'earlier';
 }
-function renderAssistantHistoryList(query = '') {
+function renderAssistantHistoryList() {
   const listEl = document.getElementById('assistant-history-list');
   const countEl = document.getElementById('assistant-history-count');
   if (!listEl) return;
-  const q = String(query || '').trim().toLowerCase();
-  const filtered = q ? assistantHistoryItems.filter(item => String(item.title || '').toLowerCase().includes(q)) : assistantHistoryItems;
-  if (countEl) countEl.textContent = filtered.length ? String(filtered.length) : '';
-  if (!filtered.length) {
-    listEl.innerHTML = `<div class="assistant-history-empty"><span>${esc(q ? mailaiText('没有匹配的历史对话') : mailaiText('还没有历史对话'))}</span></div>`;
+  if (countEl) countEl.textContent = assistantHistoryItems.length ? String(assistantHistoryItems.length) : '';
+  if (!assistantHistoryItems.length) {
+    listEl.innerHTML = `<div class="assistant-history-empty"><span>${esc(mailaiText('还没有历史对话'))}</span></div>`;
     return;
   }
   const bucketLabels = { today: mailaiText('今天'), week: mailaiText('近 7 天'), earlier: mailaiText('更早') };
   const groups = { today: [], week: [], earlier: [] };
-  for (const item of filtered) groups[historyTimeBucket(item.updated_at)].push(item);
+  for (const item of assistantHistoryItems) groups[historyTimeBucket(item.updated_at)].push(item);
   const renderRow = item => {
     const active = item.id === assistantConversationId;
     const runStatus = window.mailaiRuns?.status(item.id);
@@ -161,7 +168,7 @@ function renderAssistantHistoryList(query = '') {
     .join('');
 }
 document.getElementById('assistant-history-search')?.addEventListener('input', event => {
-  renderAssistantHistoryList(event.target.value);
+  window.mailaiLibrary.historySearch();
 });
 document.getElementById('assistant-history-list')?.addEventListener('click', async event => {
   const del = event.target.closest('[data-history-delete]');
@@ -191,7 +198,7 @@ document.getElementById('assistant-history-list')?.addEventListener('click', asy
     window.mailaiRuns?.forget(id);
     assistantHistoryItems = assistantHistoryItems.filter(item => item.id !== id);
     if (assistantConversationId === id) resetAssistantConversation({focus: false});
-    renderAssistantHistoryList(document.getElementById('assistant-history-search')?.value || '');
+    if(!document.getElementById('assistant-history-list').hidden) renderAssistantHistoryList();
     toast(mailaiText('已删除历史对话'), 'info');
   } catch (err) {
     del.disabled = false;
@@ -200,6 +207,7 @@ document.getElementById('assistant-history-list')?.addEventListener('click', asy
 });
 async function showAssistantHistory() {
   window.showSecretaryChat?.();
+  window.mailaiLibrary?.history();
   const panel = document.getElementById('assistant-history-panel');
   panel.classList.remove('hidden', 'assistant-view-enter');
   void panel.offsetWidth;
@@ -213,6 +221,6 @@ async function showAssistantHistory() {
     const items = await api('/api/assistant/conversations?limit=50');
     if (owner !== activeMailAccount()?.id) return;
     assistantHistoryItems = items;
-    renderAssistantHistoryList('');
+    if (!listEl.hidden) renderAssistantHistoryList();
   } catch (e) { listEl.innerHTML = `<div class="assistant-history-empty"><span data-i18n="ui.e86014babc04">加载失败：${esc(mailaiSystemMessage(e.message))}</span></div>`; }
 }

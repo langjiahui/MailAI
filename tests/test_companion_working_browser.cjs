@@ -113,14 +113,55 @@ const port=Number(process.env.MAILAI_WORKING_FIXTURE_PORT||18807);
     await page.waitForFunction(()=>document.querySelector('#assistant-orb .companion-head').getAnimations().length===0);
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('mailai:foreground-changed',{detail:{visible:true}})));await progressing('#assistant-orb .companion-head');
     await emit(digest,{type:'done',digest:'已完成'},true);await idle();await page.evaluate(()=>closeDigestModal());
-    // Both the writing avatar and the cropped ledge pet work until the stream ends.
-    await page.evaluate(()=>{openCompose();toggleComposeAiPanel(true);});
+    // One stream follows the visible pet between the writing panel and subject line.
+    const avatar='.compose-ai-avatar',perch='#btn-compose-ai .compose-perch-art';
+    const workingPet=async (visible,hidden)=>{
+      await page.waitForFunction(([visible,hidden])=>{
+        const shown=selector=>{
+          const node=document.querySelector(selector);
+          return node.getClientRects().length>0 && getComputedStyle(node).visibility==='visible' &&
+            Number(getComputedStyle(node).opacity)>0;
+        };
+        return !document.querySelector('#compose-modal > .compose-pet-hop') && shown(visible) && !shown(hidden);
+      },[visible,hidden]);
+      assert(await page.evaluate(()=>document.body.classList.contains('companion-working')),'The compose stream stays active across panel changes');
+      await progressing(visible+' .companion-head');
+      if(visible===avatar) {
+        await progressing(avatar+' .desk-grip');
+        await progressing(avatar+' .desk-ink');
+      } else {
+        assert.equal((await loops(avatar+' .desk-grip')).length,0,'The pencil rests when the panel closes');
+      }
+      assert.equal((await loops(hidden+' .companion-head')).length,0,'Hidden pet must not keep working: '+hidden);
+    };
+    await page.evaluate(()=>{mailaiPetDetail.set('full',false);openCompose();toggleComposeAiPanel(true);});
+    await page.locator('.compose-pet-hop').waitFor({state:'detached'});
+    assert.equal((await loops(avatar+' .desk-grip')).length,0,'The pencil waits for the model request');
     await page.locator('#compose-ai-instruction').fill('邀请同事参加周五评审');await page.locator('#btn-ai-generate').click();await busy();
-    await progressing('.compose-ai-avatar .companion-head');await progressing('#btn-compose-ai .companion-head');
-    await emit(compose,{type:'delta',content:'您好，邀请您参加评审。'});
+    await workingPet(avatar,perch);
+    await emit(compose,{type:'delta',content:'您好，'});
+    await page.locator('#btn-close-compose-ai').click();
+    await workingPet(perch,avatar);
+    await emit(compose,{type:'delta',content:'邀请您参加评审。'});
+    await page.locator('#btn-compose-ai').click();
+    await workingPet(avatar,perch);
+    await page.waitForFunction(()=>document.getElementById('compose-ai-output').textContent.includes('您好，邀请您参加评审。'));
+    // Observe the short acknowledgement before the stream finishes, so a
+    // slow runner won't miss it between checking the other animation clocks.
+    const acknowledged=page.waitForFunction(()=>document.querySelector('.compose-ai-avatar .mail-companion').dataset.motionClip==='draftReady');
     await emit(compose,{type:'done',content:'您好，邀请您参加评审。',subject:'评审邀请',body:'您好，邀请您参加评审。'},true);await idle();
+    await acknowledged;
     assert.equal((await loops('.compose-ai-avatar .companion-head')).length,0);
+    assert.equal((await loops(avatar+' .desk-grip')).length,0);
+    assert.equal((await loops(avatar+' .desk-ink')).length,0);
     assert.equal((await loops('#btn-compose-ai .companion-head')).length,0);
+    await page.locator('#btn-ai-regenerate').click();await busy();
+    await progressing(avatar+' .desk-grip');
+    await emit(compose,{type:'error',message:'fixture interrupted'},true);await idle();
+    await page.locator('#compose-ai-error').waitFor({state:'visible'});
+    assert((await page.locator('#compose-ai-output').textContent()).includes('您好，邀请您参加评审。'));
+    assert.equal((await loops(avatar+' .desk-grip')).length,0);
+    assert.notEqual(await page.locator(avatar+' .mail-companion').getAttribute('data-motion-clip'),'draftReady');
     assert.deepEqual(errors,[]);
     console.log('Companion work: pending and partial output, completion, overlapping requests, chat cancellation, HTTP/stream errors, writing/perch avatars, reduced motion and native visibility passed');
   }finally{

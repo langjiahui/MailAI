@@ -703,7 +703,6 @@
       b.type='button';b.textContent=text;b.onclick=()=>follow(q);card.append(b);
     };
     if(art.kind==='script_approval'){
-      const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
       const cmdLine=[art.script,...(art.args||[])].join(' ');
       card.classList.add('skill-approval-card');
       card.innerHTML=`<div class="skill-approval-head">
@@ -725,13 +724,7 @@
       const showOutputs=outputs=>{
         if(!outputs?.length)return;
         fileBox.hidden=false;
-        for(const f of outputs){
-          const b=document.createElement('button');b.type='button';b.className='skill-file-btn';
-          b.innerHTML=`<span>${esc(f.filename)}</span><small>${esc(fmtSize(f.size||0))}</small>`;
-          const ext=(f.filename.split('.').pop()||'bin').toLowerCase();
-          b.onclick=()=>saveOutput(b,accountId,alive,'outputs',f.id,ext,f.filename);
-          fileBox.append(b);
-        }
+        for(const f of outputs)fileBox.append(window.mailaiFiles.card(f,accountId,alive));
       };
       if(art.approval_state&&art.approval_state!=='pending'){
         const status=document.createElement('span');
@@ -803,18 +796,31 @@
       return;
     }
     if(art.kind==='skill_files'){
-      const fmtSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
       card.classList.add('skill-files-card');
-      card.innerHTML=`<strong>${esc(art.skill||mailaiText('脚本生成文件'))}</strong><small>${esc(art.script||'')}</small><div class="skill-file-list"></div>`;
-      const box=card.querySelector('.skill-file-list');
-      for(const f of art.files||[]){
-        const b=document.createElement('button');
-        b.type='button';
-        b.className='skill-file-btn';
-        b.innerHTML=`<span>${esc(f.filename)}</span><small>${esc(fmtSize(f.size||0))}</small>`;
-        const ext=(f.filename.split('.').pop()||'bin').toLowerCase();
-        b.onclick=()=>saveOutput(b,accountId,alive,'outputs',f.id,ext,f.filename);
-        box.append(b);
+      if(!art.native_document){
+        const heading=document.createElement('strong');
+        heading.textContent=art.skill||mailaiText('脚本生成文件');
+        card.append(heading);
+        if(art.script){
+          const script=document.createElement('small');
+          script.textContent=art.script;
+          card.append(script);
+        }
+      }
+      const box=document.createElement('div');
+      box.className='skill-file-list';
+      for(const f of art.files||[])box.append(window.mailaiFiles.card(f,accountId,alive));
+      card.append(box);
+      if(art.native_document && art.details){
+        const details=document.createElement('details');
+        details.className='xy-file-details';
+        const summary=document.createElement('summary');
+        summary.textContent=mailaiText('查看填写详情');
+        const body=document.createElement('div');
+        body.dataset.userContent='true';
+        body.textContent=art.details;
+        details.append(summary,body);
+        card.append(details);
       }
       return;
     }

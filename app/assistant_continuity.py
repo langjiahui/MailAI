@@ -129,6 +129,8 @@ class Checkpoint:
                                      payload.skill_only or payload.task_ref or payload.search_mode or
                                      payload.search_action or payload.report_message_id or payload.alert_context or
                                      payload.email_ids == [] or not payload.include_mail_attachments))
+        if refs := getattr(payload, 'library_refs', None):
+            self.data['library_refs'] = [ref.model_dump() for ref in refs]
         self._capture()
         self.flush()
 
@@ -206,5 +208,15 @@ def checkpoints():
             changed = bool(len(ids) > MAX_REFERENCES or (ids and not saved)
                            or any((saved or {}).get(k) != v for k, v in current.items())
                            or data.get('mail') != db.get_assistant_mail_context(row['cid']))
+            for ref in data.get('library_refs', []):
+                if ref['source'] == 'item':
+                    title = c.execute("SELECT title FROM assistant_saved_items WHERE id=?", (ref['id'],)).fetchone()
+                else:
+                    title = c.execute("SELECT title FROM assistant_conversations t JOIN assistant_messages m "
+                                      "ON m.conversation_id=t.id WHERE m.id=?", (ref['id'],)).fetchone()
+                if not title:
+                    changed = True
+                else:
+                    ref['title'] = title[0]
             result.append(dict(**data,cid=row['cid'],mid=row['mid'],updated=row['updated'],missing=missing,changed=changed))
         return result

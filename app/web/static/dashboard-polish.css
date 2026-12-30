@@ -5,7 +5,7 @@ html[data-theme] body .topbar .global-search {
   border:1px solid var(--desk-line); border-radius:12px;
   background:var(--search-field-surface); transition:border-color .18s,box-shadow .18s;
 }
-html[data-theme] body .global-search:focus-within {
+html[data-theme] body .global-search:has(> :focus-visible) {
   border-color:var(--desk-accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-accent) 9%,transparent);
 }
 html[data-theme] body .global-search .search-icon {

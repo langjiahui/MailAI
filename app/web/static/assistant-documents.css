@@ -145,7 +145,7 @@ html[data-theme] body #assistant-mail-context { position:relative; display:flex;
 html[data-theme] body #assistant-mail-context button { display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:3px 5px; border:0; border-radius:6px; background:transparent; color:var(--desk-accent); font:inherit; font-size:12px; font-weight:550; white-space:nowrap; cursor:pointer; }
 #assistant-mail-context [data-mail-materials] { min-width:0; }
 #assistant-mail-context [data-mail-materials]>:is(span,small) { overflow:hidden; text-overflow:ellipsis; font:inherit; }
-#assistant-mail-context [data-mail-materials]>:is(small,.material-clip) { display:none; }
+#assistant-mail-context [data-mail-materials]>:is(small,[data-xy-icon="attach"]) { display:none; }
 #assistant-mail-context button>svg { flex:none; width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.5; }
 html[data-theme] body #assistant-mail-context button:is(:hover,:focus-visible) { color:var(--desk-ink); background:var(--desk-hover); }
 html[data-theme] body #assistant-mail-context .assistant-mail-materials { position:absolute; z-index:60; bottom:calc(100% + 8px); right:0; box-sizing:border-box; overflow:auto; padding:16px; border:1px solid var(--desk-line); border-radius:12px; background:var(--desk-surface); color:var(--desk-ink); box-shadow:0 8px 28px #0002; white-space:normal; overflow-wrap:anywhere; }
@@ -170,7 +170,7 @@ html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { 
 }
 @container mail-composer (max-width:278px) {
   #assistant-mail-context [data-mail-materials]>.material-title { display:none; }
-  #assistant-mail-context [data-mail-materials]>:is(small,.material-clip) { display:block; }
+  #assistant-mail-context [data-mail-materials]>:is(small,[data-xy-icon="attach"]) { display:block; }
 }
 @media(pointer:coarse) {
   html[data-theme] body #assistant-mail-context button,#assistant-quote button { min-height:36px; }
@@ -181,9 +181,16 @@ html[data-theme] body #assistant-mail-context :is(button,input):focus-visible { 
 /* Keep the existing scope switch legible even in a narrow reading column. */
 html[data-theme] body #assistant-mail-context:has(>[data-mail-switch]) { max-width:65%; gap:4px; }
 #assistant-mail-context>[data-mail-switch] { flex:none; }
+html[data-theme] body #assistant-mail-context>[data-mail-pin] { flex:none; justify-content:center; min-width:28px; color:var(--desk-muted); }
+html[data-theme] body #assistant-mail-context>[data-mail-pin] svg { width:16px; height:16px; stroke-width:1.8; }
+html[data-theme] body #assistant-mail-context>[data-mail-pin]:is([aria-pressed="true"],:hover,:focus-visible) { color:var(--desk-accent); background:var(--desk-hover); }
+html[data-theme] body #assistant-mail-context>[data-mail-pin][aria-pressed="true"] svg { fill:currentColor; }
+@container mail-composer (max-width:500px) {
+  #assistant-mail-context>[data-mail-pin] span { display:none; }
+}
 @container mail-composer (max-width:470px) {
   #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>.material-title { display:none; }
-  #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>:is(small,.material-clip) { display:block; }
+  #assistant-mail-context:has(>[data-mail-switch]) [data-mail-materials]>:is(small,[data-xy-icon="attach"]) { display:block; }
 }
 @container mail-composer (max-width:312px) {
   #assistant-panel .assistant-context-row:has(#assistant-mail-context>[data-mail-switch]) { flex-wrap:wrap; row-gap:0; }

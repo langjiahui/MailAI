@@ -53,7 +53,7 @@
     const item=unseen[0];
     taskNotice(unseen.length>1?mailaiText('多项定时任务有新进展。'):
       item.state==='failed'?mailaiText('定时任务未完成，请检查任务设置。'):
-      item.state==='waiting'?mailaiText('定时任务需要补充材料。'):mailaiText('定时任务已完成，点击查看成果。'),
+      item.state==='waiting'?mailaiText('定时任务需要补充材料。'):mailaiText('定时任务已完成，点击查看报告。'),
       mailaiText('查看'),()=> {
         if(accountId!==activeMailAccount()?.id)return;
         if(unseen.length>1)return window.mailaiWatches.open();

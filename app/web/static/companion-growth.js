@@ -201,6 +201,7 @@
     if (!sample && document.documentElement.dataset.pointer !== paperPressId) return;
     if (event.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[draggable="true"]')) return;
     const button = event.target.closest?.('button,[role="button"],summary,.email-item');
+    if (pointer && button?.style.getPropertyValue('--pat-cursor') === 'none') return;
     if (!button || button.matches(':disabled,[aria-disabled="true"],[aria-busy="true"],[role="switch"],[role="checkbox"],[role="radio"],[role="menuitemcheckbox"],[role="menuitemradio"],.compose-perch,[data-pet-equip=""][data-pet-slot="pointer"]')) return;
     startPaperPress(button, pointer ? event.pointerId : undefined);
   }
@@ -315,7 +316,7 @@
     if (themeSummary) themeSummary.textContent = t('themeDefault');
     level.textContent = t('level',1);
   }
-  function paint() {
+  function paint(preserveStroke=false) {
     if (!state || account !== owner()) return;
     const body = document.body.dataset;
     body.petStage = String(state.stage);
@@ -336,7 +337,7 @@
       themeSummary.textContent = theme ? t('themeCurrent',t(`item.${theme}`)) : t('themeDefault');
     }
     level.textContent = t('level',state.stage);
-    if (dialog?.open) render();
+    if (dialog?.open) render(preserveStroke);
   }
   function accept(result, id, rev) {
     if (id !== owner() || id !== account || rev !== revision) return false;
@@ -391,7 +392,13 @@
       journeyStage=result.stage;
       if(!dialog?.open && !document.body.matches('.companion-quiet,.companion-reading'))toast(feedback.copy,'success');
     }
-    paint();
+    // A pat normally changes only progress. Do not reapply the entire
+    // outfit and workspace theme under the pointer just to show its receipt.
+    const sameAppearance = previous?.stage===result.stage && previous.style===result.style &&
+      previous.enabled===result.enabled && JSON.stringify(previous.equipped)===JSON.stringify(result.equipped);
+    if(result.pat_xp!==undefined && sameAppearance) {
+      if(dialog?.open)render(true);
+    } else paint(sameAppearance && !busy);
     if(milestone?.evolved && previous)celebrate(previous.stage,result.stage);
     if (milestone) document.dispatchEvent(new CustomEvent('mailai:companion-milestone',{detail:milestone}));
     // Passive rewards update the wallet and milestones without replacing an explicit receipt.
@@ -641,7 +648,8 @@
           } else {
             const svg = portraitHost.querySelector('.mail-companion');
             const actions = ['greet', 'happy', 'deliver', 'signature'];
-            playFittingMotion(actions[stagePetIndex++ % actions.length], svg);
+            // A click during a stroke should not replace it with a try-on.
+            if (!svg?.hasAttribute('data-pat-side')) playFittingMotion(actions[stagePetIndex++ % actions.length], svg);
             flashWardrobeStage();
           }
         }
@@ -1307,6 +1315,11 @@
     <details class="pet-activity-details"><summary>${label('activities')}<span>${label('todayGain',s.today.xp,s.today.stamps)}</span></summary>
     <div class="pet-activities">${Object.entries(s.rules).map(([kind,r]) => {
       const value = s.today.counts[kind] || 0, timed = ['active','reading'].includes(kind);
+      if(kind==='pat') {
+        const count=Math.min(value,r.cap);
+        const hint=count===r.cap ? label('patLimit',r.xp*r.cap) : label('patRule',r.xp,r.xp*r.cap);
+        return `<article data-pet-activity="pat"><div><b>${label('activity.pat')}</b><strong>${count} / ${r.cap}</strong></div><progress value="${count}" max="${r.cap}" aria-label="${label('activity.pat')}"></progress><small>${hint}</small></article>`;
+      }
       return `<article><div><b>${label(`activity.${kind}`)}</b><strong>${timed ? duration(value) : value}</strong></div><progress value="${Math.min(value,r.cap)}" max="${r.cap}" aria-label="${label(`activity.${kind}`)}"></progress><small>${label(timed ? 'timeRule' : 'countRule',r.unit,r.xp,r.stamps,r.cap)}</small></article>`;
     }).join('')}</div><p class="pet-note">${label('timingNote')}</p></details><div class="pet-daily-collection"><span>${label('dailyCollectionHint')}</span><button type="button" data-pet-go="shop">${label('seeCollections')}${xiaoyouIcon('forward')}</button></div><section class="pet-settings pet-growth-preference"><div class="pet-setting-row"><div><b id="pet-growth-setting-label">${label('growthTracking')}</b><p>${label('growthTrackingHint')}</p></div><button type="button" class="pet-switch" role="switch" aria-labelledby="pet-growth-setting-label" aria-checked="${state.enabled}" data-pet-enabled ${busy?'disabled':''}><span class="pet-switch-track" aria-hidden="true"></span><span>${label(state.enabled?'settingOn':'settingOff')}</span></button></div></section>`;
   }
@@ -2151,7 +2164,11 @@
     }
     return `<aside class="pet-center-companion"><section class="pet-hero">${portrait}<div class="pet-hero-copy"><span>${tab==='home'?esc(stageName(state.stage))+' · '+label('level',state.stage):esc(caption)}</span>${tab==='home'||(tab==='shop'&&collectionActual)||(tab==='wardrobe'&&previewMode==='current')?'':`<p>${label('setPreviewSafe')}</p>`}</div></section></aside>`;
   }
-  function render() {
+  function finishPatRefresh() {
+    // Let the motion controller finish releasing the current pose first.
+    queueMicrotask(()=>{if(dialog?.open)render(true);});
+  }
+  function render(preserveStroke=false) {
     if (!dialog || (composing && dialog.open && dialog.dataset.petView===tab)) return;
     dialog.querySelector('#pet-journal-title').textContent = t(appearanceReturn ? 'themeSettings' : tab==='gifts'?'giftTitle':'spaceTitle');
     dialog.querySelector('.pet-space-subtitle').textContent=t('spaceSubtitle');
@@ -2181,11 +2198,19 @@
       if(dialog.open)host.querySelectorAll('[data-still-stage]:empty').forEach(node=>stillObserver.observe(node));
       return;
     }
+    // A heartbeat or XP receipt can arrive under a stationary mouse. Keep
+    // the wallet current, but don't replace the portrait under the hand.
+    const stroke=preserveStroke && host.querySelector('.mail-companion[data-pat-side]');
+    if(stroke) {
+      stroke.addEventListener('mailai:pat-end',finishPatRefresh,{once:true});
+      return;
+    }
     renderKey = key;
     const focus = document.activeElement;
     const lookSelection=focus?.matches('[data-pet-look-name],[data-pet-find]')?[focus.selectionStart,focus.selectionEnd]:null;
     const giftSelection = focus?.matches('[data-pet-gift-code],[data-pet-claim-code]') ? [focus.selectionStart,focus.selectionEnd] : null;
     const habitsOpen=host.querySelector('.pet-habits')?.open;
+    const activitiesOpen=host.querySelector('.pet-activity-details')?.open;
     const identityOpen = host.querySelector('.pet-gift-identity')?.open;
     const equippedOpen=host.querySelector('.pet-equipped-details')?.open;
     const collectionsOpen = host.querySelector('.pet-collection-discovery')?.open;
@@ -2209,6 +2234,7 @@
     host.innerHTML=`<div class="pet-tabs"><nav class="pet-primary-nav" aria-label="${label('tabs')}">${['home','dress','growth'].map(navButton).join('')}</nav>${taskNavigation()}</div><main class="pet-center-main"><div class="pet-center-notices">${purchaseIntent&&!busy?`<div class="pet-pending" role="status"><span>${label('purchasePending',t('item.'+purchaseIntent.item))}</span><button type="button" data-pet-reconcile>${label('reconcile')}</button></div>`:''}${!state.enabled?`<p class="pet-paused">${label('paused')}</p>`:''}</div><section class="pet-tab-content" aria-label="${label('nav.'+tab)}"><div class="pet-view-body">${body}</div></section></main>`;
     host.dataset.petRenderedTab = tab;
     if(habitsOpen)host.querySelector('.pet-habits')?.setAttribute('open','');
+    if(activitiesOpen)host.querySelector('.pet-activity-details')?.setAttribute('open','');
     if(tab==='home')window.mailaiCompanionLife?.syncFocus?.();
     stillObserver.disconnect();
     host.querySelectorAll('[data-still-stage]').forEach(node=>stillObserver.observe(node));
@@ -2291,6 +2317,21 @@
     if (name) details.open ? learning.set(name,{node:details,since:performance.now()}) : learning.delete(name);
   },true);
   const isForeground = () => window.mailaiEnergy?.active() ?? (!document.hidden && document.hasFocus());
+  // A gesture has its own receipt. It must not reset the heartbeat's
+  // active/reading clock or replay when the window regains focus.
+  async function pat() {
+    const id=account,rule=state?.rules?.pat;
+    if(!id || id!==owner() || !rule || !state.enabled || busy || !isForeground())return;
+    const now=new Date();
+    const localDay=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    if(state.day===localDay && state.today.counts.pat>=rule.cap)return;
+    const rev=++revision;
+    try {
+      const result=await request('pat',{...post({token:crypto.randomUUID()}),accountId:id});
+      if(!accept(result,id,rev) || !result.pat_xp)return;
+      return t('patEarned',result.pat_xp);
+    } catch (_) { /* Keep the gesture local when offline. Never claim unconfirmed XP. */ }
+  }
   const resetClock = () => { lastSample = 0; learning.clear(); clicks = 0; };
   window.addEventListener('blur',resetClock);
   window.addEventListener('focus',() => { resetClock(); activity(); updateLetterheadSky(); });
@@ -2423,7 +2464,7 @@
     if(content)content.scrollTop=0;
     if(appearanceReturn?.fromPet)dialog.querySelector('[data-pet-close]').focus({preventScroll:true});
   }
-  window.mailaiPet = {open, openThemes, refresh, openedEmail(id,accountId) { checkAccount(); reading = {id,account:accountId,since:performance.now()}; }};
+  window.mailaiPet = {open, openThemes, refresh, pat, openedEmail(id,accountId) { checkAccount(); reading = {id,account:accountId,since:performance.now()}; }};
   launched.addEventListener('click',event=>open(event.currentTarget));
   document.getElementById('companion-growth-settings').addEventListener('click',event=>open(event.currentTarget));
   document.getElementById('companion-gift-settings').addEventListener('click',async event=>{

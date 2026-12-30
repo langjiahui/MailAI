@@ -10,7 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import db, companion_growth as growth
 from app.account_context import use
-from app.web.routes.companion_growth import Heartbeat, Outfit, RestoreOutfit
+from app.web.routes.companion_growth import Heartbeat, Outfit, Pat, RestoreOutfit, pat
 from pydantic import ValidationError
 
 
@@ -204,8 +204,75 @@ def test_growth_album():
             assert growth.snapshot()['milestones'] == restored
 
 
+def test_daily_pats():
+    for payload in ({}, {'token':'short'}, {'token':'x'*81}, {'token':'bad token'},
+                    {'token':'valid-token', 'xp':100}, {'token':'valid-token', 'amount':5}):
+        try:
+            Pat(**payload)
+            raise AssertionError('Invalid pat request accepted')
+        except ValidationError:
+            pass
+    now = datetime(2026, 12, 31, 23, 59, tzinfo=timezone(timedelta(hours=8)))
+    with tempfile.TemporaryDirectory() as root, patch.object(growth, '_now', return_value=now) as clock:
+        accounts = [dict(ACCOUNT_ID=name, DB_PATH=str(Path(root)/f'{name}.db'),
+                         IMAP_USER=name+'@example.test') for name in ('work', 'personal')]
+        for account in accounts:
+            with use(account):
+                db.init_db()
+        with use(accounts[0]):
+            # Existing day from before pats: preserve all earlier counts and do
+            # not retroactively claim an unrelated quest when the pet is touched.
+            with growth.connection() as c:
+                day = growth._day(c, now.date().isoformat())
+                day['counts']['read'] = 3
+                growth._credit(c, day, growth.STAGES[1]-2, 7)
+                growth._save_day(c, day)
+                c.execute("UPDATE companion_profile SET last_tick=123,style='ranger'")
+            first = pat(Pat(token='first-pat'))
+            assert first['rules']['pat'] == {'cap':5, 'unit':1, 'xp':2, 'stamps':0}
+            assert first['pat_xp'] == 2 and first['stage'] == 2
+            assert first['milestones'][-1] == {'stage':2, 'day':'2026-12-31', 'style':'ranger', 'look':{}}
+            assert first['today']['counts'] == {'read':3, 'pat':1}
+            assert first['xp'] == growth.STAGES[1] and first['stamps'] == 7 and first['streak'] == 0
+        with use(accounts[1]):
+            assert growth.pat('first-pat') == {**first, 'pat_xp':0}
+
+        def stroke(index):
+            with use(accounts[index % 2]):
+                return growth.pat(f'pat-token-{index//2}')['pat_xp']
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            assert sum(pool.map(stroke, range(16))) == 8
+        with use(accounts[0]):
+            db.init_db()
+            full = growth.snapshot()
+            assert full['today']['counts']['pat'] == 5 and full['xp'] == first['xp'] + 8
+            assert full['today']['stamps'] == full['stamps'] == 7 and full['streak'] == 0
+            assert growth.pat('over-the-cap') == {**full, 'pat_xp':0}
+            with growth.connection() as c:
+                assert growth._profile(c)['last_tick'] == 123
+                assert c.execute("SELECT COUNT(*) FROM companion_events WHERE key LIKE 'pat:%'").fetchone()[0] == 5
+            clock.return_value = now + timedelta(minutes=1)
+            fresh = growth.snapshot()
+            assert growth.pat('first-pat') == {**fresh, 'pat_xp':0}
+            paused = growth.set_enabled(False)
+            assert growth.pat('paused-pat') == {**paused, 'pat_xp':0}
+            growth.set_enabled(True)
+            tomorrow = growth.pat('new-year-pat')
+            assert tomorrow['today'] == {'counts':{'pat':1}, 'xp':2, 'stamps':0}
+            assert tomorrow['xp'] == full['xp'] + 2
+            # The first actual activity still earns the normal daily reward.
+            active = growth.heartbeat('new-year-tick', clicks=1)
+            assert active['streak'] == 1 and active['today']['xp'] == 12
+            clock.return_value = now + timedelta(days=32)
+            growth.heartbeat('cleanup-tick')
+            with growth.connection() as c:
+                assert not c.execute("SELECT 1 FROM companion_events WHERE key LIKE 'pat:%'").fetchone()
+
+
 def main():
     test_growth_album()
+    test_daily_pats()
     test_outfit_collections()
     test_atomic_outfit_undo()
     with tempfile.TemporaryDirectory() as root:

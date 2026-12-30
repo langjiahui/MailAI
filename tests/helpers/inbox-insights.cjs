@@ -159,6 +159,7 @@ module.exports.checkQuote=async function checkQuote(page,sent){
   await open();
   assert.equal(await field.inputValue(),question);
   await page.waitForFunction(()=>assistantMail.items().length>0);
+  await page.locator('[data-mail-pin]').click();
   await page.evaluate(()=>{assistantMail.select(0,false);return selectEmail(2)});
   await page.locator('#assistant-mail-context > [data-mail-switch]').click();
   assert(await quote.isHidden());

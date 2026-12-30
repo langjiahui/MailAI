@@ -57,6 +57,7 @@ todo-groups.js
 task-notices.js
 energy-reminders.js
 experience-polish.js
+attachment-workspace.js
 assistant-images.js
 assistant-attachments.js
 assistant-mail-context.js
@@ -79,6 +80,7 @@ windows-window.js
 remote-control.js
 selection-glass.js
 productivity.js
+compose-selection.js
 mail-login.js
 mail-reading-folds.js
 
@@ -110,3 +112,5 @@ native-menu.js
 compact-toolbar.js
 auxiliary-views.js
 reading-position.js
+assistant-library.js
+assistant-files.js

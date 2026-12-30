@@ -783,6 +783,21 @@
     {
       "fixtures": [
         {
+          "port": 27951,
+          "env": {
+            "MAILAI_LIBRARY_FIXTURE": "1"
+          }
+        }
+      ],
+      "tests": [
+        {
+          "file": "tests/test_assistant_library_browser.cjs"
+        }
+      ]
+    },
+    {
+      "fixtures": [
+        {
           "port": 18795,
           "env": {
             "MAILAI_SEARCH_FIXTURE": "1"
@@ -878,6 +893,15 @@
         },
         {
           "file": "tests/test_companion_settle_browser.cjs",
+          "env": {
+            "MAILAI_BROWSER": "webkit"
+          }
+        },
+        {
+          "file": "tests/test_companion_pat_browser.cjs"
+        },
+        {
+          "file": "tests/test_companion_pat_browser.cjs",
           "env": {
             "MAILAI_BROWSER": "webkit"
           }

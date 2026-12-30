@@ -220,7 +220,7 @@ function initPaneResizers() {
   const shortcuts = rail.querySelector('.rail-shortcuts');
   const updateRailTooltip = () => {
     const hovered = matchMedia('(hover:hover)').matches && rail.querySelector('button[data-tooltip]:hover');
-    const trigger = hovered || rail.querySelector('button[data-tooltip]:focus-visible');
+    const trigger = hovered || rail.querySelector('button[data-tooltip]:focus-visible:not([data-pointer-focus])');
     if (!trigger || rail.inert || !accountPicker.hidden || !facetPanel.hidden || !rail.offsetHeight) {
       tooltip.textContent = '';
       return;
@@ -246,7 +246,7 @@ function initPaneResizers() {
   for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout'])
     rail.addEventListener(event, scheduleRailTooltip);
   new MutationObserver(scheduleRailTooltip).observe(rail, {
-    subtree:true, attributes:true, attributeFilter:['data-tooltip', 'inert', 'hidden'],
+    subtree:true, attributes:true, attributeFilter:['data-tooltip', 'data-pointer-focus', 'inert', 'hidden'],
   });
   const positionOpenRailPopup = () => {
     if (facet) positionRailPopup(facetPanel, facet.trigger);

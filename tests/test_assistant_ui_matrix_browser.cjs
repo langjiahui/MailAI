@@ -70,7 +70,7 @@ async function run(engine){
    assert.equal(await reply.locator('[data-draft-open-compose]').innerText(),language==='en'?'Use in reply draft':'填入回复草稿');
    const actions=reply.locator('.assistant-turn-footer button:visible');
    assert.deepEqual(await actions.evaluateAll(buttons=>buttons.map(b=>b.getAttribute('aria-label'))),
-    language==='en'?['Copy full reply','Save to Outcomes','Regenerate','More']:['复制全文','存入成果','重新生成','更多']);
+    language==='en'?['Copy full reply','Save as report','Regenerate','More']:['复制全文','保存为报告','重新生成','更多']);
    assert(await actions.evaluateAll(buttons=>buttons.every(b=>{
     const icon=b.querySelector('svg')?.getBoundingClientRect();
     return b.title===b.getAttribute('aria-label') && icon?.width>=16 && icon.height>=16 &&
@@ -131,7 +131,7 @@ async function run(engine){
   assert(await p.locator('#global-search').evaluate(n=>n===document.activeElement&&n.getClientRects().length>0),'Compact search must retain a visible editing field');
   // Check actual hit targets. scrollWidth alone missed the title/toolbar collision.
   await p.evaluate(()=>openAssistant());
-  await p.locator('#assistant-overflow').click();await p.locator('#assistant-outcomes').click();
+  await p.locator('#assistant-overflow').click();await p.locator('#assistant-tasks').click();await p.locator('[data-task-reports]').click();
   for(const language of ['zh-CN','en'])for(const [width,height] of [[1440,960],[900,640],[390,800]]){
    await p.setViewportSize({width,height});
    await p.evaluate(language=>setI18nLanguage(language),language);
@@ -171,7 +171,9 @@ async function run(engine){
   }
   await p.locator('#assistant-overflow').click();
   assert.equal(await p.locator('#assistant-overflow-list [data-command]').count(),4);
-  assert.equal(await p.locator('#assistant-overflow-list [data-secretary-view]').count(),5);
+  assert.deepEqual(await p.locator('#assistant-overflow-list [data-secretary-view]').evaluateAll(rows=>rows.map(b=>b.dataset.secretaryView)),['chat','briefing','tasks','skills']);
+  assert.deepEqual(await p.locator('#assistant-overflow-list [data-library-open]').evaluateAll(rows=>rows.map(b=>b.dataset.libraryOpen)),['favorite','library']);
+  assert(await p.locator('#assistant-global-search').isVisible());
   assert(await p.locator('#assistant-recovery').isVisible());
   await p.keyboard.press('End');
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.command),'assistant-float');

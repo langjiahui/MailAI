@@ -533,8 +533,11 @@ class DesktopApi:
                     raise ValueError("报告不存在")
                 title = report['title']
                 data = report_response(report, fmt).body
-            elif source == 'outputs' and re.fullmatch(r'[a-f0-9]{16}', str(key)):
-                name, _mime, data = script_runner.load_output(str(key))
+            elif ((source == 'outputs' and re.fullmatch(r'[a-f0-9]{16}', str(key)))
+                  or (source == 'library' and type(key) is int and 0 < key < 2**63)):
+                from . import assistant_library
+                name, _mime, data = (assistant_library.download(key) if source == 'library'
+                                     else script_runner.load_output(str(key)))
                 p = Path(name)
                 title = p.stem or 'output'
                 ext = p.suffix.lstrip('.').lower()

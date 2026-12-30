@@ -55,6 +55,12 @@
       void window.openAttachmentPreview(target, {gallery: galleryLinks, index: next});
     }
   }
+  dialog.addEventListener('mailai:attachment-list', () => {
+    // Filters and pagination can replace the links while a preview is open.
+    galleryLinks = collectGallery(document.getElementById('attachment-grid'));
+    galleryIndex = galleryLinks.findIndex(link => link.href === download.href);
+    updateGalleryNav();
+  });
   prevAttBtn.addEventListener('click', () => stepGallery(-1));
   nextAttBtn.addEventListener('click', () => stepGallery(1));
   dialog.querySelector('[data-preview-close]').addEventListener('click', close);
@@ -71,7 +77,7 @@
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   document.addEventListener('keydown', event => {
-    if (!dialog.open || dialog.hasAttribute('data-edit-step')) return;
+    if (!dialog.open || event.isComposing || dialog.hasAttribute('data-edit-step')) return;
     if (event.key === 'Escape' && (dialog.contains(event.target) || dialog.hasAttribute('data-edit-panel'))) {
       event.preventDefault(); event.stopImmediatePropagation(); close();
       return;
@@ -82,7 +88,7 @@
       if (pdfPager && !event.altKey) {
         event.preventDefault();
         pdfPager(delta);
-      } else if (galleryLinks.length > 1) {
+      } else if (galleryIndex >= 0 && galleryLinks.length > 1) {
         event.preventDefault();
         stepGallery(delta);
       }
@@ -229,7 +235,10 @@
     open.href = url.href; open.download = name;
     mailaiBindUI(note, "textContent", () => (mailaiText('正在加载预览…')));
     content.setAttribute('aria-busy', 'true');
-    if (!dialog.open) {
+    if (source.closest?.('#attachment-center') && window.mailaiAttachmentWorkspace) {
+      previousFocus = null;
+      window.mailaiAttachmentWorkspace.showPreview(dialog, source, attachmentReference(link));
+    } else if (!dialog.open) {
       const host = source.closest?.('dialog:modal, .compose-card, .attachment-center-card');
       if (host) mailaiShowEditorPanel(dialog, host);
       else dialog.showModal();
@@ -256,6 +265,7 @@
       } else if (data.kind === 'text') {
         showText(data.text);
       } else {
+        if (dialog.closest('#attachment-panel')) note.textContent = '';
         showText(mailaiSystemMessage(data.message) || mailaiText('暂不支持此格式，请下载原文件查看。'));
       }
       // Keep the scrollport and the page/zoom controls fixed even mid-swipe.
