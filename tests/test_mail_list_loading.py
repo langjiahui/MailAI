@@ -113,6 +113,60 @@ def test_mailbox_facet_counts():
         assert mail_list.page({**q,'domain':'no-match.test'})['total']==0
 
 
+def test_inbox_unread_counts():
+    with fixture() as (root, owner):
+        other = dict(owner, ACCOUNT_ID='other', DB_PATH=str(root/'other.db'), IMAP_USER='other@example.test')
+        registry = {'accounts': {
+            account['ACCOUNT_ID']: {'db_path': account['DB_PATH'], 'user': account['IMAP_USER']}
+            for account in (owner, other)
+        }}
+        # Three unseen copies from the owner must remain in the ordinary inbox
+        # without producing a badge that opens an empty unread list.
+        with db.conn() as c:
+            c.executemany('INSERT INTO emails(uid,from_addr,to_addr,score) VALUES(?,?,?,?)', [
+                (1, 'me@example.test', 'me@example.test', 0),
+                (2, 'ME@example.test', 'me@example.test', 40),
+                (3, ' me@example.test ', 'me@example.test', 90),
+            ])
+            c.execute("INSERT INTO emails(uid,status) VALUES(4,'trash'),(5,'quarantine')")
+            c.execute("INSERT INTO emails(uid,remote_missing) VALUES(6,1)")
+        query = {'status':'inbox', 'unread':True}
+        with patch.object(system_settings, '_load_registry', return_value={'accounts': {}}):
+            assert system_settings.unread_inbox_count() == 0
+        ordinary = mail_list.page({'status':'inbox'})
+        assert ordinary['total'] == 3
+        assert all(r['direction']=='outgoing' and not r['is_read'] for r in ordinary['items'])
+        empty = mail_list.page(query)
+        assert empty['total'] == 0 and not empty['facets']['risk']
+        assert empty['inbox_by_account'] == {'list-fixture': {'inbox':3, 'unread':0}}
+
+        with use(other):
+            db.init_db()
+            assert mail_list.page(query)['inbox_by_account'] == {'other': {'inbox':0, 'unread':0}}
+            with db.conn() as c:
+                c.execute("""INSERT INTO emails(uid,from_addr,is_local_archive,score) VALUES
+                    (1,'other@example.test',0,0), (2,'me@example.test',0,90), (3,NULL,1,0)""")
+        with patch.object(system_settings, '_load_registry', return_value=registry), \
+             patch.object(system_settings.credential_store, 'load', return_value=''), \
+             patch.object(system_settings.credential_store, 'is_migrated', return_value=False):
+            expected = {'list-fixture': {'inbox':3, 'unread':0}, 'other': {'inbox':3, 'unread':2}}
+            accounts = system_settings.public_config()['accounts']
+            assert {a['id']: {k:a[k] for k in ('inbox','unread')} for a in accounts} == expected
+            assert system_settings.unread_inbox_count() == 2
+            unified = {'unified':True, 'unread':True}
+            first = mail_list.page(unified, limit=1)
+            assert first['total'] == 2 and first['facets']['risk'] == {'clean':1, 'phishing':1}
+            assert first['inbox_by_account'] == expected and first['next']
+            second = mail_list.page(unified, limit=1, cursor=first['next'])
+            assert second['inbox_by_account'] == expected and not second['next']
+            assert {r['_account_id'] for r in first['items'] + second['items']} == {'other'}
+            filtered = mail_list.page({**unified, 'verdict':'suspicious'})
+            assert filtered['total'] == 0 and filtered['inbox_by_account'] == expected
+            registry['accounts']['other']['visible'] = False
+            assert mail_list.page(unified)['inbox_by_account'] == empty['inbox_by_account']
+            assert system_settings.unread_inbox_count() == 0
+
+
 def test_complete_pagination_and_conversations():
     with fixture():
         seed(6698)
@@ -327,6 +381,7 @@ def test_refresh_window():
 if __name__=='__main__':
     test_refresh_window()
     test_mailbox_facet_counts()
+    test_inbox_unread_counts()
     test_large_mailbox();test_complete_pagination_and_conversations();test_legacy_identity_recovery();test_special_and_unified()
     test_failed_and_late_sent_deletions()
     print('PASS bounded mailbox reads, 100k metadata, complete facets, stable cursors, identities, special and unified mailboxes')

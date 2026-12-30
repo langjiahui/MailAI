@@ -205,19 +205,20 @@ def unread_inbox_count() -> int:
     """Count the same unread inbox messages shown by the account sidebar."""
     accounts = _load_registry().get("accounts", {})
     paths = {
-        item.get("db_path") for item in accounts.values()
+        item["db_path"]: item.get("user", "") for item in accounts.values()
         if item.get("visible", True) and item.get("db_path")
     }
     if not accounts:
-        paths = {config.DB_PATH}
+        paths = {config.DB_PATH: config.IMAP_USER}
     total = 0
-    for path in paths:
+    for path, user in paths.items():
         if not path or not os.path.isfile(path):
             continue
+        unread, args = db.unread_mail_sql(user)
         with _sqlite_connection(path) as connection:
             total += int(connection.execute(
                 "SELECT COUNT(*) FROM emails WHERE remote_missing=0 "
-                "AND status='inbox' AND is_read=0"
+                f"AND status='inbox' AND {unread}", args
             ).fetchone()[0])
     return total
 
@@ -232,9 +233,10 @@ def public_config() -> dict:
             return {"inbox": 0, "unread": 0}
         try:
             with _sqlite_connection(path) as connection:
+                unread, args = db.unread_mail_sql(item.get("user"))
                 row = connection.execute(
-                    "SELECT COUNT(*) AS inbox, SUM(CASE WHEN is_read=0 THEN 1 ELSE 0 END) AS unread "
-                    "FROM emails WHERE remote_missing=0 AND status='inbox'"
+                    f"SELECT COUNT(*) AS inbox, SUM(CASE WHEN {unread} THEN 1 ELSE 0 END) AS unread "
+                    "FROM emails WHERE remote_missing=0 AND status='inbox'", args
                 ).fetchone()
                 job = connection.execute("SELECT status,message,error,updated_at FROM sync_jobs WHERE job_key='mailbox'").fetchone()
                 last = connection.execute("SELECT value FROM runtime_settings WHERE key='last_sync_success'").fetchone()

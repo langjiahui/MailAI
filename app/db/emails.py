@@ -210,6 +210,17 @@ def mailbox_visibility(status, folder=None):
     return "remote_missing=0 AND status IS NOT 'trash'"
 
 
+def unread_mail_sql(user):
+    """Match incoming unread rows without changing the server's Seen flag."""
+    clause = "is_read=0 AND status NOT IN ('sent','draft')"
+    owner = str(user or '').strip().lower()
+    if not owner:
+        return clause, []
+    # A copy sent by the owner can also be filed in INBOX. The list renders
+    # it as outgoing, even when the copy has no IMAP Seen flag.
+    return clause + " AND lower(trim(coalesce(from_addr,'')))<>?", [owner]
+
+
 def list_emails(status=None, verdict=None, days=7, limit=1000, folder=None, offset=0,
                 metadata_only=False, list_view=False, tags=(), tag_mode="any", *, briefing=False):
     # Historical mail may be imported today. Lists and reports must follow the

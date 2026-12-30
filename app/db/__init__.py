@@ -34,6 +34,7 @@ from .emails import (
     folder_uids,
     EMAIL_LIST_COLUMNS,
     mailbox_visibility,
+    unread_mail_sql,
     list_emails,
     iter_emails,
     notification_candidates,

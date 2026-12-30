@@ -94,7 +94,7 @@
       if (live(rev)) status.textContent = "";
     }
   }
-  function open(title, body, account = owner()) {
+  function open(title, body, account = owner(), contactTool = false) {
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.id = "productivity-dialog";
@@ -146,7 +146,8 @@
         const settled = () => { if (dialog.open) return;dialog.removeEventListener('close',settled);resolve(); };
         dialog.addEventListener('close',settled);
       });
-      dialog.showModal();
+      if (contactTool) window.mailaiContactEditor.showTool(dialog, document.querySelector('.contact-import-entry'));
+      else dialog.showModal();
     }
     (
       dialog.querySelector(
@@ -1001,7 +1002,7 @@
     if (!basic && window.mailaiDirectoryImport) return window.mailaiDirectoryImport(accountId,()=>contacts(accountId,true));
     const rev = open(mailaiText("通讯录导入与导出"), `<div class="productivity-tabs" role="tablist" aria-label="通讯录操作" data-i18n-aria="ui.0804ad5e9332"><button role="tab" aria-selected="true" aria-controls="contact-import-panel" id="contact-import-tab"><span data-i18n="ui.aef933c95b79">导入联系人</span></button><button role="tab" aria-selected="false" aria-controls="contact-export-panel" id="contact-export-tab"><span data-i18n="ui.5470c147426c">导出联系人</span></button></div>
       <section id="contact-import-panel" role="tabpanel" aria-labelledby="contact-import-tab"><p class="productivity-lead"><span data-i18n="ui.f7fae66168bb">从其他邮箱迁移联系人</span></p><p class="productivity-hint"><span data-i18n="ui.7e75cf3d2d8b">选择 CSV 或 vCard 文件，先核对名单，再确认导入。</span></p><label class="productivity-file-picker"><input id="productivity-contact-file" type="file" accept=".csv,.vcf,text/csv,text/vcard"><strong><span data-i18n="ui.8016b845abb9">选择通讯录文件</span></strong><span data-file-name><span data-i18n="ui.479a650926da">支持 .csv、.vcf · 最大 2 MB</span></span></label><label class="productivity-check-row"><input id="productivity-overwrite" type="checkbox"><span><span data-i18n="ui.2d99b5103742">更新重复联系人的资料</span><small><span data-i18n="ui.e7a1b1b8fe44">默认保留已有资料；勾选后更新姓名、公司和分组。</span></small></span></label><div id="productivity-contact-preview"></div><div class="productivity-actions productivity-dialog-footer">${button(mailaiText("预览名单"), "preview-contacts", 'disabled')}${button(mailaiText("确认导入"), "import-contacts", 'disabled class="primary-action"')}</div><details class="productivity-help"><summary><span data-i18n="ui.c11331fc6484">CSV 格式与导入范围</span></summary><p><span data-i18n="ui.e9374c71a1b6">列名可用“邮箱、姓名、公司、分组”，或 email、name、company、group_name。每次最多 2000 人。导入只保存联系人，不会发送邮件。</span></p></details></section>
-      <section id="contact-export-panel" role="tabpanel" aria-labelledby="contact-export-tab" hidden><p class="productivity-lead"><span data-i18n="ui.2176b52f524d">导出当前邮箱的联系人</span></p><p class="productivity-hint"><span data-i18n="ui.c1ef262fb7e4">下载到电脑后，可导入其他邮箱或保留备份。</span></p><div class="productivity-choice-cards"><button type="button" data-productivity-action="export-csv"><strong><span data-i18n="ui.b03159187c77">CSV 表格</span></strong><span><span data-i18n="ui.6c59b955165c">适合 Excel 和多数邮箱通讯录</span></span><small><span data-i18n="ui.055d92a5c2b1">下载 .csv</span></small></button><button type="button" data-productivity-action="export-vcard"><strong><span data-i18n="ui.9204269040bc">vCard 通讯录</span></strong><span><span data-i18n="ui.462a85b768a7">适合系统通讯录及支持 vCard 的邮箱</span></span><small><span data-i18n="ui.5983badacad1">下载 .vcf</span></small></button></div></section>`, accountId);
+      <section id="contact-export-panel" role="tabpanel" aria-labelledby="contact-export-tab" hidden><p class="productivity-lead"><span data-i18n="ui.2176b52f524d">导出当前邮箱的联系人</span></p><p class="productivity-hint"><span data-i18n="ui.c1ef262fb7e4">下载到电脑后，可导入其他邮箱或保留备份。</span></p><div class="productivity-choice-cards"><button type="button" data-productivity-action="export-csv"><strong><span data-i18n="ui.b03159187c77">CSV 表格</span></strong><span><span data-i18n="ui.6c59b955165c">适合 Excel 和多数邮箱通讯录</span></span><small><span data-i18n="ui.055d92a5c2b1">下载 .csv</span></small></button><button type="button" data-productivity-action="export-vcard"><strong><span data-i18n="ui.9204269040bc">vCard 通讯录</span></strong><span><span data-i18n="ui.462a85b768a7">适合系统通讯录及支持 vCard 的邮箱</span></span><small><span data-i18n="ui.5983badacad1">下载 .vcf</span></small></button></div></section>`, accountId, true);
     dialog.dataset.panel = 'contacts';
     const account = dialogAccount, preview = dialog.querySelector('[data-productivity-action="preview-contacts"]'), apply = dialog.querySelector('[data-productivity-action="import-contacts"]');
     let text = '', format = 'csv', fileRevision = 0, canImport = false, imported = false;
@@ -2599,9 +2600,8 @@
     if(!ctx)return toast(mailaiText('请先选择一封邮件'),'warn');
     const prevRead=Boolean(ctx.email.is_read), nextRead=!prevRead;
     const applyRead=val=>{
-      syncLocalMailRow(ctx.id,ctx.accountId,{is_read:val});
-      window.mailaiDetailCache?.patch(ctx.id,ctx.accountId,{is_read:val?1:0});
-      if(typeof setLocalEmailReadState==='function')setLocalEmailReadState(ctx.id,ctx.accountId,val);
+      // The badge delta depends on the previous value of the displayed row.
+      setLocalEmailReadState(ctx.id,ctx.accountId,val);
       updateSidebar?.();
       applyFilters?.({silent:true});
     };

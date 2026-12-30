@@ -62,6 +62,7 @@
       modal.addEventListener('close',()=>{if(modal.open)return;++revision;modal.removeAttribute('aria-busy');focusReturn?.isConnected && focusReturn.focus({preventScroll:true});});
       modal.addEventListener('cancel',event=>{if(modal.getAttribute('aria-busy')==='true') event.preventDefault();});
     }
+    mailaiKeepDialogOpen(modal);
     if (!modal.open) focusReturn=document.activeElement;
     const rev=++revision;
     const owner=_systemConfig?.accounts?.find(row=>row.id===account)?.user || mailaiText('当前邮箱');
@@ -69,7 +70,7 @@
     modal.innerHTML=`<header><div><h2 id="directory-dialog-title">${mailaiLabelHTML(title)}</h2><p>${esc(owner)}</p></div><button type="button" data-directory-close aria-label="关闭${esc(title)}" data-i18n-aria="ui.e79b0795daff" data-dialog-close>${desktopIcon('close')}</button></header><div class="directory-dialog-body">${body}<p data-directory-message role="status" aria-live="polite"></p></div>`;
     const footer=modal.querySelector('.directory-dialog-body>footer');if(footer)modal.append(footer);
     modal.querySelector('[data-directory-close]').onclick=()=>mailaiDismissDialog(modal);
-    if (!modal.open) modal.showModal();
+    if (!modal.open) window.mailaiContactEditor.showTool(modal, document.querySelector('.contact-import-entry'));
     const first=modal.querySelector('input:not([type=checkbox]),textarea') || modal.querySelector('select') || modal.querySelector('.primary-action') || modal.querySelector('[data-directory-close]');
     first?.focus({preventScroll:true});
     return rev;

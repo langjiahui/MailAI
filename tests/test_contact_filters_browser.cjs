@@ -33,8 +33,22 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     assert.equal(await page.locator('.directory-toolbar').isVisible(),false);
     assert.equal(await page.locator('.contact-import-menu').count(),0,'import remains a single button without a split arrow');
     assert.equal(await page.locator('#contact-center .productivity-panel-entry').getAttribute('data-pending-count'),'1');
+    async function assertDocked(selector) {
+      assert(await page.locator(selector).evaluate(dialog => {
+        const left = document.querySelector('.contact-center-card').getBoundingClientRect();
+        const right = dialog.getBoundingClientRect();
+        return left.left>=0 && left.right<=right.left && right.right<=innerWidth+1 &&
+          Math.abs(left.top-right.top)<1 && Math.abs(left.bottom-right.bottom)<1;
+      }), selector + ' should be aligned with the address book');
+    }
+    await page.locator('#btn-role-presets').click();
+    await page.locator('#role-presets-dialog [data-role-card="leader"]').waitFor();
+    await assertDocked('#role-presets-dialog');
+    await page.keyboard.press('Escape');
+    await page.locator('#btn-role-presets').waitFor();
     await page.locator('.contact-import-entry').click();
     await page.locator('[data-import-pending]').waitFor();
+    await assertDocked('#contact-directory-dialog');
     assert.match(await page.locator('[data-import-pending]').textContent(),/1/);
     await page.locator('[data-directory-close]').click();
     const rows=page.locator('#contact-center-list .contact-center-item');
@@ -43,6 +57,21 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     await page.evaluate(()=>document.fonts.ready);
     const dialog=page.locator('.contact-center-card');
     const filters=page.locator('#contact-center-filters');
+    const assertFavoriteCentered=async()=>{
+      const centered=await filters.locator('[data-contact-filter="favorite"]').evaluate(button=>{
+        const box=button.getBoundingClientRect();
+        const star=button.querySelector('svg[data-icon="star"]').getBoundingClientRect();
+        // Measure the text itself, since a stretched span can hide an offset label.
+        const range=document.createRange();
+        range.selectNodeContents(button.querySelector('span'));
+        const text=range.getBoundingClientRect();
+        return star.width>0 && text.width>0 && star.right<=text.left &&
+          Math.abs((star.left+text.right-box.left-box.right)/2)<=1.5 &&
+          Math.abs((star.top+star.bottom-text.top-text.bottom)/2)<=2;
+      });
+      assert(centered,'The star and favorite label must be centered as one group');
+    };
+    await assertFavoriteCentered();
     const initialBounds=await dialog.boundingBox();
     const initialFilterBounds=await filters.boundingBox();
     const assertStableDialog=async()=>{
@@ -55,6 +84,7 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     await filters.locator('[data-contact-filter="favorite"]').click();
     await page.waitForFunction(()=>document.querySelectorAll('#contact-center-list .contact-center-item').length===2);
     assert.equal(await rows.locator('[data-favorite="1"]').count(),2);
+    await assertFavoriteCentered();
     await assertStableDialog();
     await filters.locator('[data-contact-filter="all"]').click();
     await page.waitForFunction(count=>document.querySelectorAll('#contact-center-list .contact-center-item').length===count,initialCount);
@@ -132,7 +162,64 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     const tags = page.locator('.contact-editor-tags button');
     const panel = page.locator('#contact-extension');
     const choice = name => panel.getByRole('checkbox',{name,exact:true});
+    const form = page.locator('#contact-form');
+    const draft = page.locator('#contact-center-list .contact-center-item[data-contact-draft]');
+    const assertPreview = async (...values) => {
+      await draft.waitFor({state:'visible'});
+      const text = await draft.locator('.contact-center-main').innerText();
+      for (const value of values) assert(text.includes(value), 'Missing from live preview: '+value);
+      assert(await draft.evaluate(row=>{
+        const card=row.closest('.contact-center-card').getBoundingClientRect();
+        const editor=document.getElementById('contact-form').getBoundingClientRect();
+        const list=row.closest('#contact-center-list').getBoundingClientRect();
+        const preview=row.getBoundingClientRect();
+        return card.left>=-1 && card.right<=editor.left+1 && editor.right<=innerWidth+1 &&
+          preview.top>=list.top-1 && preview.bottom<=list.bottom+1;
+      }), 'The draft stays visible in the address book beside the editor');
+    };
+    // Creating a contact previews a new row. Edits survive narrowing the same form.
+    const address = 'unsaved-preview@example.test';
+    await page.locator('#btn-new-contact').click();
+    await page.locator('#contact-email').fill(address);
+    await page.locator('#contact-name').fill('新建预览');
+    await page.locator('#contact-company').fill('测试公司');
+    await assertPreview('新建预览',address,'测试公司');
+    assert.equal(await rows.count(),initialCount+1);
+    await page.locator('#contact-favorite').check();
+    assert(await draft.locator('.contact-star.active').isVisible());
+    await tags.click();
+    await choice('客户').check();
+    await panel.locator('[data-panel-done]').click();
+    await page.locator('.directory-editor-details summary').click();
+    await panel.locator('#directory-department').fill('采购部');
+    await assertPreview('采购部','客户');
+    await panel.locator('[data-panel-done]').click();
+    const originalForm = await form.elementHandle();
+    await page.setViewportSize({width:720,height:640});
+    await dialog.waitFor({state:'hidden'});
+    assert(await form.evaluate((node,original)=>node===original,originalForm));
+    assert.equal(await page.locator('#contact-email').inputValue(),address);
+    await page.locator('#contact-name').fill('窄屏修改');
+    await page.setViewportSize({width:1440,height:1000});
+    await assertPreview('窄屏修改',address,'测试公司','采购部','客户');
+    assert(await draft.locator('.contact-star.active').isVisible());
+    await form.locator('footer [data-close-contact-editor]').click();
+    assert.equal(await draft.count(),0);
+    assert.equal(await rows.count(),initialCount);
+    assert.equal(await page.evaluate(async email=>(await api('/api/mail/contacts?q='+encodeURIComponent(email),
+      {accountId:contactAccountId()})).some(row=>row.email===email),address),false);
+
+    // Editing replaces only the corresponding row until cancellation.
+    const editedRow = page.locator('[data-contact-email="filter-b@example.test"] .contact-center-main');
+    const originalSummary = await editedRow.innerText();
     await page.locator('[data-contact-edit="filter-b@example.test"]').click();
+    await page.locator('#contact-name').fill('编辑预览');
+    await page.locator('#contact-company').fill('临时公司');
+    await page.locator('#contact-favorite').check();
+    await assertPreview('编辑预览','filter-b@example.test','临时公司','产品部');
+    assert(await draft.locator('.contact-star.active').isVisible());
+    assert.equal(await rows.count(),initialCount);
+    assert.equal(await editedRow.count(),0);
     await tags.click();
     assert.equal(await page.locator('dialog:modal').count(),0);
     await choice('客户').check();
@@ -147,6 +234,10 @@ const preview=process.env.MAILAI_PREVIEW_URL||'http://127.0.0.1:18795';
     await page.keyboard.press('Escape');
     assert(await page.locator('#contact-editor').isHidden());
     assert(await page.locator('[data-contact-edit="filter-b@example.test"]').evaluate(el => document.activeElement === el));
+    assert.equal(await draft.count(),0);
+    assert.equal(await editedRow.innerText(),originalSummary);
+    const cancelled = await contact();
+    assert.deepEqual([cancelled.name,cancelled.company,Boolean(cancelled.favorite)],['李明','示例科技',false]);
     assert(!(await contact()).tags.some(t=>t.name==='客户'));
     const catalogue = await page.evaluate(()=>api('/api/mail/contact-tags',{accountId:contactAccountId()}));
     assert(!catalogue.tags.some(t=>t.name.startsWith('取消的')));

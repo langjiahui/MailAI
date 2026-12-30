@@ -98,7 +98,10 @@ def condition(q, *, omit=(), user=None):
     if q['priority']:clauses.append('priority=?');args.append(q['priority'])
     if q['domain']:
         clauses.append("lower(substr(from_addr,instr(from_addr,'@')+1))=?");args.append(q['domain'].lower())
-    if q['unread']:clauses.append("is_read=0 AND status NOT IN ('sent','draft') AND lower(coalesce(from_addr,''))<>?");args.append(str(config.IMAP_USER if user is None else user or '').lower())
+    if q['unread']:
+        unread, values = db.unread_mail_sql(config.IMAP_USER if user is None else user)
+        clauses.append(unread)
+        args.extend(values)
     if q['attachments']:clauses.append("json_array_length(CASE WHEN json_valid(attachments) THEN attachments ELSE '[]' END)>0")
     if q['workflow']=='focus':
         clauses.append("focus_override='focus' OR (focus_override='' AND NOT EXISTS(SELECT 1 FROM focus_senders f WHERE f.address=lower(from_addr) AND f.choice='other') AND (priority='高' OR EXISTS(SELECT 1 FROM focus_senders f WHERE f.address=lower(from_addr) AND f.choice='focus') OR EXISTS(SELECT 1 FROM contacts c WHERE lower(c.email)=lower(from_addr) AND c.favorite=1 AND c.hidden=0)))")
@@ -270,6 +273,7 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
         except (ValueError,TypeError,KeyError,UnicodeError) as exc:raise ValueError('无效的列表分页位置') from exc
     items=[];stamps={};facets={'risk':{},'categories':{},'tags':{}};total=0;domains=set()
     counts={'totals':{},'local':{},'all':0}
+    inbox_by_account = {}
     sort_expr='COALESCE(score,0)' if q['sort']=='score-desc' else DATE
     ascending=q['sort']=='date-asc';direction='ASC' if ascending else 'DESC'
     with ExitStack() as stack:
@@ -305,10 +309,23 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
                 facets['tags'][row[0]]=facets['tags'].get(row[0],0)+row[1]
             for row in c.execute("SELECT lower(substr(from_addr,instr(from_addr,'@')+1)) FROM main.emails WHERE remote_missing=0 AND instr(from_addr,'@')>0 GROUP BY 1"):
                 domains.add(row[0])
-            for row in c.execute('SELECT status,is_local_archive,count(*) FROM main.emails WHERE remote_missing=0 GROUP BY status,is_local_archive'):
-                counts['totals'][row[0]]=counts['totals'].get(row[0],0)+row[2]
-                if row[0]!='trash':counts['all']+=row[2]
-                if row[1]:counts['local'][row[0]]=counts['local'].get(row[0],0)+row[2]
+            # Count the whole inbox in the same snapshot as this page. Keep
+            # the per-account numbers independent of filters and pagination.
+            account_id = account if q['unified'] else getattr(config, 'ACCOUNT_ID', '') or account
+            inbox = inbox_by_account[account_id] = {'inbox': 0, 'unread': 0}
+            unread, values = db.unread_mail_sql(user)
+            totals = c.execute(f"""SELECT status, is_local_archive, count(*),
+                    sum(CASE WHEN status='inbox' AND {unread} THEN 1 ELSE 0 END)
+                FROM main.emails WHERE remote_missing=0 GROUP BY status, is_local_archive""", values)
+            for status, local, count, unread_count in totals:
+                counts['totals'][status] = counts['totals'].get(status, 0) + count
+                if status != 'trash':
+                    counts['all'] += count
+                if local:
+                    counts['local'][status] = counts['local'].get(status, 0) + count
+                if status == 'inbox':
+                    inbox['inbox'] += count
+                    inbox['unread'] += unread_count
             receipts=c.execute("""SELECT COUNT(*) FROM sent_messages s
                 WHERE s.local_deleted_at IS NULL AND (trim(COALESCE(s.message_id,''))='' OR lower(trim(s.message_id)) NOT IN (
                     SELECT lower(trim(message_id)) FROM main.emails WHERE trim(COALESCE(message_id,''))<>''
@@ -398,7 +415,8 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
     if not q['unified']:
         from .mail_identities import schedule
         schedule()
-    return {'items':items,'total':total,'facets':facets,'counts':counts,'domains':sorted(domains),'next':next_cursor,'revision':stamps,**window}
+    return {'items':items,'total':total,'facets':facets,'counts':counts,'inbox_by_account':inbox_by_account,
+            'domains':sorted(domains),'next':next_cursor,'revision':stamps,**window}
 
 
 class StalePage(ValueError):

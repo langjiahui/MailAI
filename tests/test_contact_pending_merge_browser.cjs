@@ -23,8 +23,8 @@ const base = process.env.MAILAI_PREVIEW_URL || 'http://127.0.0.1:18796';
         await loadContactCenter();
         await mailaiDirectoryRefresh();
       },{name,uid});
-      if(await page.locator('.contact-import-menu > summary').count())await page.locator('.contact-import-menu > summary').click();
-      await page.locator('#directory-pending-button').click();
+      await page.locator('#contact-center .contact-import-entry').click();
+      await page.locator('#contact-directory-dialog [data-import-pending]').click();
       await page.locator('.directory-pending-row').filter({hasText:uid}).click();
       await page.locator('[data-pending-email]').fill(email);
     }
