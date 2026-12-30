@@ -5,6 +5,33 @@ const {spawn}=require('node:child_process');
 const {once}=require('node:events');
 const {chromium,webkit}=require('playwright');
 const port=18865;
+async function verifyReminder(page) {
+ const endpoint='**/api/assistant/desk';
+ const reply={id:1,subject:'转发：工作餐预订通知',quote:'Best regards!-------------- 部门 -----原始邮件----- 发件人: demo@example.test'};
+ await page.route(endpoint,route=>route.fulfill({json:{
+  tasks:[],items:[],meetings:[],follows:[],replies:[reply,{...reply,id:2}]
+ }}));
+ try{
+  await page.setViewportSize({width:1920,height:1050});
+  await page.evaluate(()=>renderAssistantWelcome());
+  const card=page.locator('.desk-hint');
+  await card.locator('[data-desk=openReply]').waitFor();
+  assert.equal(await card.locator('.desk-counts').textContent(),'2 封邮件可能需要回复');
+  assert.equal(await card.locator('strong').textContent(),reply.subject);
+  assert.doesNotMatch(await card.textContent(),/regards|原始邮件|example\.test/i);
+  assert(await card.evaluate(node=>{
+   const bird=document.querySelector('.assistant-welcome-portrait').getBoundingClientRect();
+   const pane=document.querySelector('#assistant-messages').getBoundingClientRect();
+   const bubble=node.getBoundingClientRect();
+   return bird.right<=bubble.left && Math.abs((bird.left+bubble.right-pane.left-pane.right)/2)<3;
+  }),'The portrait and speech bubble form a centred pair in a wide panel');
+  reply.quote='请于周五前确认名单。\nBest regards,\n演示签名';
+  await page.evaluate(()=>renderAssistantWelcome());
+  await card.locator('[data-desk=openReply]').waitFor();
+  assert.match(await card.textContent(),/请于周五前确认名单/);
+  assert.doesNotMatch(await card.textContent(),/regards|演示签名/i);
+ }finally{await page.unroute(endpoint);}
+}
 async function verifyWelcomeInteraction(page) {
  const portrait=page.locator('.assistant-welcome-portrait'),reminder=page.locator('.desk-hint');
  const speech=page.locator('.assistant-welcome-greeting [role="status"]');
@@ -63,6 +90,8 @@ async function verifyWelcomeInteraction(page) {
    assert.deepEqual(await depth(),[0,0,0],'Reduced motion keeps every layer still');
    await p.mouse.move(0,0);
    await verifyWelcomeInteraction(p);
+   await verifyReminder(p);
+   await p.setViewportSize({width:1440,height:1000});await p.evaluate(()=>renderAssistantWelcome());
    for(const dock of ['left','right','top','bottom']){
     await p.evaluate(d=>document.getElementById('mail-assistant').dataset.petDock=d,dock);
     assert.equal(await hero.locator('.companion-facing').evaluate(n=>getComputedStyle(n).transform),'none');

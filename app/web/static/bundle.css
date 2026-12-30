@@ -34759,7 +34759,8 @@ html[data-theme] body #assistant-panel .assistant-welcome .desk-hint p {
   margin:4px 0 0; font-size:12.5px; line-height:1.55;
 }
 html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .desk-counts {
-  display:flex; gap:2px 14px; flex-wrap:wrap; font-size:12px;
+  display:flex; gap:2px 14px; flex-wrap:wrap; margin:0 0 6px;
+  color:var(--desk-accent); font-size:12px; font-weight:550; font-variant-numeric:tabular-nums;
 }
 html[data-theme] body #assistant-panel .assistant-welcome .desk-hint .assistant-action-buttons {
   display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 8px; margin-top:9px;
@@ -34821,7 +34822,7 @@ html:not([data-reward-theme="theme_monochrome"]) .assistant-quick-clean { --prom
 }
 @container welcome-space ((height < 440px) and (width >= 285px)) or (width >= 520px) {
   #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage {
-    grid-template-columns:min(27%,180px) minmax(0,auto); justify-content:center;
+    grid-template-columns:min(27%,180px) fit-content(370px); justify-content:center;
     grid-template-areas:"bird speech" "title speech" "hud hud"; gap:5px 14px;
   }
   #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-portrait {
@@ -34833,6 +34834,23 @@ html:not([data-reward-theme="theme_monochrome"]) .assistant-quick-clean { --prom
   }
   #assistant-panel .assistant-welcome-stage > :is(.assistant-welcome-greeting,.organize-hint)::after {
     bottom:calc(50% - 6px); left:-7px; transform:rotate(135deg);
+  }
+}
+/* Bound both columns together so the card and portrait share the same
+   centre as the shortcut row, even when the message pane spans the window. */
+@container welcome-space (width >= 520px) {
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage:has(> .desk-hint) {
+    max-width:600px; grid-template-columns:min(28%,180px) minmax(0,1fr);
+    column-gap:22px; row-gap:6px; align-self:center;
+  }
+  html[data-theme] body #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-welcome-stage > .desk-hint {
+    width:100%; max-width:none; padding:16px 20px;
+  }
+  html[data-theme] body #assistant-panel .assistant-welcome .desk-hint strong {
+    display:block; font-size:16px; text-wrap:pretty;
+  }
+  #assistant-panel .assistant-welcome:not(.assistant-conversation-guide) .assistant-context-hud {
+    margin-top:10px;
   }
 }
 @media (prefers-reduced-motion:no-preference) {
