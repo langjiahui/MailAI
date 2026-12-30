@@ -49,29 +49,30 @@ function securityTrigger() {
 function openSecurityView(name, source) {
   const view = document.getElementById(name + '-view');
   const below = currentWorkspace();
+  const origin = source?.width ? source : securityTrigger().getBoundingClientRect();
   hideSystemView(true);
   if (name === 'dashboard') hideRulesView(false);
   else hideDashboard(false);
   document.querySelector('.layout').classList.add('hidden');
   view.classList.remove('hidden');
   globalThis.MailAIState?.set('ui', {view:name});
-  if (below !== view) {
-    const origin = source?.width ? source : securityTrigger().getBoundingClientRect();
-    window.mailaiMotion?.securityView(view, below, true, origin);
-  }
+  if (below !== view) window.mailaiMotion?.securityView(view, below, true, origin);
 }
 
 function closeSecurityView(name, showLayout) {
   const view = document.getElementById(name + '-view');
   if (view.classList.contains('hidden')) return;
+  // The toolbar stays put. Read its geometry and restore focus before showing
+  // the inbox so WebKit doesn't lay out the full mail list twice in one click.
+  const trigger = showLayout && securityTrigger();
+  const origin = trigger && trigger.getBoundingClientRect();
+  if (trigger) trigger.focus({preventScroll:true});
   view.classList.add('hidden');
   if (!showLayout) return;
   const layout = document.querySelector('.layout');
   layout.classList.remove('hidden');
   globalThis.MailAIState?.set('ui', {view:'mailbox'});
-  const trigger = securityTrigger();
-  trigger.focus({preventScroll:true});
-  window.mailaiMotion?.securityView(view, layout, false, trigger.getBoundingClientRect());
+  window.mailaiMotion?.securityView(view, layout, false, origin);
 }
 
 function setSystemViewVisible(open, immediate = false, below) {

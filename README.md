@@ -4,9 +4,9 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 
 [下载安装](#下载安装) · [国内镜像][mirror] · [首次使用](#首次使用) · [小邮](#使用小邮) · [隐私](#数据与隐私) · [源码](#从源码运行)
 
-当前版本：**v2026.12.44** [发布说明](docs/发布-v2026.12.44-设置工作区与安全中心动效.md) · [完整版本历史][history]
+当前版本：**v2026.12.45** [发布说明](docs/发布-v2026.12.45-桌面性能与安装包调整.md) · [完整版本历史][history]
 
-本次更新：优化全部八页设置。设置从邮件工作区底部上滑，安全看板和规则中心从对应的菜单项展开。主题、字号和邮件列表预览更直观，分屏和大字号下的内容与操作更容易找到。修复深色主题下按钮悬停、规则开关和往来邮件勾选状态难以辨认的问题。
+本次更新：加快长列表切信和滚动，修复窄窗口启动时欢迎动画挡住邮件的问题。低配设备自动简化部分动效，窗口退到后台时减少界面刷新。从本版起仅提供 Windows 和 macOS 安装包，历史 Linux 版本仍可下载。
 
 ![MailAI 工作台，左侧是邮箱和邮件列表，中间是采购合同原信，右侧是小邮提取的两项待确认事项和回复草稿](docs/screenshots/mailai-workspace.png)
 
@@ -19,13 +19,14 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 | Windows | Windows 10 / 11 · x64 | [EXE 安装程序][windows] |
 | macOS | Apple 芯片（M 系列） | [DMG 镜像][mac-arm-dmg] |
 | macOS | Intel 芯片 | [DMG 镜像][mac-intel-dmg] |
-| Linux | x64 | [AppImage][linux]，添加执行权限后运行 |
 | Android | Android 10 及以上 · 正式版 **1.7.0** | [下载 APK][android] · [国内 APK][android-cn] · [使用说明](mobile/android/README.md) |
 | iPhone / iPad | iOS 18 及以上 · [1.0.0 beta.3](https://github.com/langjiahui/MailAI/releases/tag/ios-v1.0.0-beta.3) | [测试安装](mobile/ios/INSTALL.md)需自行签名，详见 [iOS 说明](mobile/ios/README.md) |
 
 **macOS 安装与升级**　打开对应芯片的 DMG，把 MailAI 拖入右侧的「应用程序」。从旧版升级请先完全退出 MailAI（⌘Q），拖入后选择「替换」，再从「应用程序」打开。签名身份变更后，系统可能要求重新授权钥匙串。
 
-**其他桌面平台**　可从 [GitHub 发布页][latest] 或 [AtomGit 国内镜像][mirror] 下载安装包，按发布页提供的 SHA-256 校验值核对文件。Windows 首次打开时可能提示核实来源。
+**桌面下载与校验**　可从 [GitHub 发布页][latest] 或 [AtomGit 国内镜像][mirror] 下载安装包，按发布页提供的 SHA-256 校验值核对文件。Windows 首次打开时可能提示核实来源。
+
+如果只能访问国内镜像，且 v2026.12.44 或更早版本检查更新失败，请从 [国内镜像][mirror] 下载对应机型的新版安装包，退出 MailAI 后手动升级一次。之后可继续在应用内检查更新。
 
 **手机独立使用**　Android 和 iOS 客户端直接连接邮箱，电脑关机后也能收发邮件。各端独立发布，功能以对应平台说明为准。下文介绍 Web 和桌面端。
 
@@ -82,7 +83,6 @@ MailAI 是一款开源邮件客户端，通过 IMAP 和 SMTP 直连多个邮箱�
 
 - macOS 安装包使用 `~/Library/Application Support/MailAI/data/`。
 - Windows 安装包使用 `%LOCALAPPDATA%\MailAI\data`。
-- Linux 安装包使用 `$XDG_DATA_HOME/MailAI/data/`，未设置时为 `~/.local/share/MailAI/data/`。
 - 源码运行默认使用项目根目录下的 `data/`。
 
 如需隔离多个实例，可在启动前设置 `MAILAI_HOME`。应用会在该目录下创建 `data/`，配置文件也保存在指定目录中。
@@ -146,6 +146,5 @@ py -m venv .venv
 [windows]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-Windows-x64-Setup.exe
 [mac-arm-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-arm64.dmg
 [mac-intel-dmg]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-macOS-x64.dmg
-[linux]: https://github.com/langjiahui/MailAI/releases/latest/download/MailAI-Linux-x64.AppImage
 [android]: https://github.com/langjiahui/MailAI/releases/download/android-v1.7.0/MailAI-Android-1.7.0.apk
 [android-cn]: https://atomgit.com/langjiahui2011/MailAI/releases/download/android-v1.7.0/MailAI-Android-1.7.0.apk

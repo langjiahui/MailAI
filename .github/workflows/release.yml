@@ -109,39 +109,6 @@ jobs:
             dist/MailAI-Windows-x64-Setup.exe.sha256
           if-no-files-found: error
 
-  linux-x64:
-    needs: metadata
-    if: ${{ needs.metadata.outputs.reuse != 'true' }}
-    runs-on: ubuntu-latest
-    env:
-      CI: "1"
-      MAILAI_RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: requirements*.txt
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-          cache: npm
-      - name: Build Linux AppImage
-        shell: bash
-        run: |
-          export MAILAI_BUILD_VERSION="${GITHUB_RUN_NUMBER}"
-          printf '%s' "$MAILAI_RELEASE_VERSION" > VERSION
-          bash scripts/build_linux_appimage.sh
-      - uses: actions/upload-artifact@v5
-        with:
-          name: release-linux-x64
-          compression-level: 0
-          path: |
-            dist/MailAI-Linux-x64.AppImage
-            dist/MailAI-Linux-x64.AppImage.sha256
-          if-no-files-found: error
-
   macos:
     environment: mailai-macos
     name: ${{ matrix.device }}
@@ -256,13 +223,13 @@ jobs:
         run: python3 scripts/ci_quality.py wait --commit "$GITHUB_SHA"
 
   publish:
-    needs: [metadata, windows-x64, macos, linux-x64, quality]
+    needs: [metadata, windows-x64, macos, quality]
     # Private preparation never publishes. Both paths still require full proof;
     # only the native build jobs can be replaced by verified identical artifacts.
     if: >-
       ${{ always() && github.event_name == 'push' && needs.metadata.result == 'success' && needs.quality.result == 'success' &&
-      ((needs.metadata.outputs.reuse == 'true' && needs.windows-x64.result == 'skipped' && needs.macos.result == 'skipped' && needs.linux-x64.result == 'skipped') ||
-      (needs.metadata.outputs.reuse == 'false' && needs.windows-x64.result == 'success' && needs.macos.result == 'success' && needs.linux-x64.result == 'success')) }}
+      ((needs.metadata.outputs.reuse == 'true' && needs.windows-x64.result == 'skipped' && needs.macos.result == 'skipped') ||
+      (needs.metadata.outputs.reuse == 'false' && needs.windows-x64.result == 'success' && needs.macos.result == 'success')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

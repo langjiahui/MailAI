@@ -111,7 +111,7 @@ html[data-theme] body #system-view>.system-panel {
 }
 /* Make room for the default launcher while scrolling. A user-dragged or
    docked companion keeps its own placement and dimensions. */
-body:has(#system-view:not(.hidden),#app[data-settings-motion]) { --settings-corner:clamp(46px,calc(4vw / var(--fz,1)),64px); }
+#system-view, #mail-assistant { --settings-corner:clamp(46px,calc(4vw / var(--fz,1)),64px); }
 body:has(#system-view:not(.hidden),#app[data-settings-motion]) #mail-assistant:not([data-pet-edge-x]) { right:17px; }
 body:has(#system-view:not(.hidden),#app[data-settings-motion]) #mail-assistant:not([data-pet-edge-x]) :is(#assistant-orb,#assistant-orb>.companion-art) {
   width:calc(var(--settings-corner) - 6px); height:calc(var(--settings-corner) - 6px);

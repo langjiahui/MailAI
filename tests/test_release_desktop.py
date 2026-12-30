@@ -313,6 +313,20 @@ class CoordinatorTest(unittest.TestCase):
             self.api.assets[0]['size']-=1;self.api.assets.pop()
             with self.assertRaises(ValueError):self.runner.public_release(plan)
 
+    def test_only_windows_and_both_native_macs_plus_the_app_update_are_published(self):
+        self.assertEqual(release.RELEASE_ASSETS, {
+            'windows-x64': 'MailAI-Windows-x64-Setup.exe',
+            'macos-arm64': 'MailAI-macOS-arm64.dmg',
+            'macos-x64': 'MailAI-macOS-x64.dmg',
+            'macos-arm64-app': 'MailAI-macOS.zip',
+        })
+        plan = self.plan()
+        with patch.object(update_trust, 'PUBLIC_KEY', self.api.public_key):
+            self.assertEqual(self.runner.public_release(plan), self.api.manifest)
+            self.api.assets.append(dict(name='MailAI-Linux-x64.AppImage', size=100, state='uploaded'))
+            with self.assertRaisesRegex(ValueError, 'unexpected platform assets'):
+                self.runner.public_release(plan)
+
     def test_domestic_channel_must_match_the_official_signed_manifest(self):
         with patch.object(update_trust,'PUBLIC_KEY',self.api.public_key), \
                 patch.object(update_mirror,'read_channel',return_value={'version':BASE_VER}):

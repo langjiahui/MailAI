@@ -746,7 +746,6 @@ let assistantCloseResult = null;
 let assistantOpener = null;
 let assistantOpenTimer = null;
 let assistantOpenFrame = 0;
-let assistantPollTimer = null;
 const ASSISTANT_LAYOUT_KEY = 'mailai-assistant-layout-v1';
 const ASSISTANT_BREAKPOINT = 760;
 
@@ -4944,8 +4943,10 @@ function startMailboxAutoRefresh() {
     mailboxRefreshTimer = 1;
     window.mailaiEnergy.register('mailbox', refreshMailboxIfChanged, revisionInterval,
       () => !document.body.classList.contains('compose-open') && !document.querySelector('.layout')?.classList.contains('hidden'));
+    window.mailaiEnergy.register('assistant-alerts', loadAssistantAlerts, 60000, () => !!activeMailAccount()?.id);
   } else {
     mailboxRefreshTimer = setInterval(() => { if (!document.hidden) refreshMailboxIfChanged(); }, revisionInterval);
+    setInterval(() => { if (!document.hidden && activeMailAccount()?.id) loadAssistantAlerts(); }, 60000);
   }
 }
 
@@ -10130,7 +10131,6 @@ const initialLoad = loadSystemConfig().then(async cfg => {
   startMailboxAutoRefresh();
   window.mailOnboarding?.connected(false);
   api('/api/mail/send-capability').then(cap => { sendCapability = cap; }).catch(() => {});
-  if (!assistantPollTimer) assistantPollTimer = setInterval(loadAssistantAlerts, 60000);
 }).catch(() => {});
 
 document.getElementById('onboarding-manage-accounts')?.addEventListener('click', () => {
@@ -10169,7 +10169,6 @@ document.getElementById('onboarding-form').addEventListener('submit', async e =>
     void Promise.allSettled([loadMailboxFolders(), loadActionPolicy(), loadAssistantAlerts()]);
     await loadData();
     startMailboxAutoRefresh();
-    if (!assistantPollTimer) assistantPollTimer = setInterval(loadAssistantAlerts, 60000);
     monitorMailboxLogin(connectionResult);
     document.getElementById('onboarding-password').value = '';
     window.mailOnboarding?.connected(true);
@@ -10312,10 +10311,11 @@ function hideAppPreloader() {
     return;
   }
   preloader.dataset.handoff = 'welcome';
-  // On split layouts the greeting has its own space in the empty reader.
-  // Release the mailbox as soon as its first result is mounted.
+  // Only split layouts have room for the greeting next to a usable list.
+  // In a single pane start docking as soon as the first message is mounted.
   const split = parseFloat(preloader.style.getPropertyValue('--startup-reading-left')) > 0;
-  const ready = split && document.querySelector('#email-list .email-item, #email-list .email-empty');
+  const ready = document.querySelector('#email-list .email-item') ||
+    (split && document.querySelector('#email-list .email-empty'));
   if (ready) preloader.classList.add('workspace-ready');
   const readyLabel = preloader.querySelector('.preloader-status span');
   const readyHint = preloader.querySelector('.preloader-status small');
@@ -10368,7 +10368,7 @@ function hideAppPreloader() {
     leaveFrame = requestAnimationFrame(() => preloader.classList.add('leaving'));
   };
   const remaining = Number(preloader.dataset.introUntil || 0) - performance.now();
-  if (remaining > 0) timer = setTimeout(start,remaining + 16);
+  if (remaining > 0 && (split || !ready)) timer = setTimeout(start,remaining + 16);
   else start();
 }
 

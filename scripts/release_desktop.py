@@ -20,18 +20,16 @@ import zipfile
 
 if __package__:
     from . import ci_quality
+    from .ci_release_build import PACKAGES as INSTALLERS
     from .create_release_manifest import offers_macos_app_update
 else:
     import ci_quality
+    from ci_release_build import PACKAGES as INSTALLERS
     from create_release_manifest import offers_macos_app_update
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA = re.compile(r'[a-f0-9]{40}')
 VERSION = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)')
-INSTALLERS = {'windows-x64': 'MailAI-Windows-x64-Setup.exe',
-              'macos-arm64': 'MailAI-macOS-arm64.dmg',
-              'macos-x64': 'MailAI-macOS-x64.dmg',
-              'linux-x64': 'MailAI-Linux-x64.AppImage'}
 RELEASE_ASSETS = {**INSTALLERS, 'macos-arm64-app': 'MailAI-macOS.zip'}
 
 
@@ -360,13 +358,12 @@ class Coordinator:
             raise ValueError('Release is not a published formal desktop version')
         assets = {a['name']: a for a in release['assets']}
         expected_updates = RELEASE_ASSETS if offers_macos_app_update(plan['version']) else INSTALLERS
-        required = {'latest.json', 'latest.signed.json', 'MailAI-macOS-arm64.dmg',
-                    'MailAI-macOS-x64.dmg', 'MailAI-macOS-x64.dmg.sha256'}
+        required = {'latest.json', 'latest.signed.json'}
         required.update(expected_updates.values())
         required.update(name + '.sha256' for name in expected_updates.values())
-        if not required <= set(assets) or any(a['state'] != 'uploaded' or a['size'] <= 0
-                                               for a in assets.values()):
-            raise ValueError('Published release is missing complete platform assets')
+        if set(assets) != required or any(a['state'] != 'uploaded' or a['size'] <= 0
+                                          for a in assets.values()):
+            raise ValueError('Published release has missing or unexpected platform assets')
         manifest = verify(json.loads(self.api.asset(assets['latest.signed.json']['id'])))
         if json.loads(self.api.asset(assets['latest.json']['id'])) != manifest:
             raise ValueError('Plain and signed update manifests differ')

@@ -22723,6 +22723,15 @@ document.addEventListener('submit', event => {
 /* One foreground heartbeat for optional UI work. Sending and reminder delivery
  * stay in the backend and do not depend on the window being visible. */
 (() => {
+  // Only switch off expensive effects on constrained desktop shells. WebKit
+  // commonly omits deviceMemory, so an unknown value is not a low-memory hint.
+  const root = document.documentElement;
+  if (root.classList?.contains('desktop-native-window') && !root.dataset.perfTier) {
+    const {hardwareConcurrency: threads, deviceMemory: memory} = navigator;
+    if ((memory > 0 && memory <= 2) || (threads > 0 && threads <= 2 && !(memory > 4))) {
+      root.dataset.perfTier = 'low';
+    }
+  }
   const jobs = new Map();
   let timer = 0, paused = false, nativeHidden = false, nativeRevision = -1;
   const active = () => !paused && !nativeHidden && !document.hidden && (!document.hasFocus || document.hasFocus());
@@ -23847,7 +23856,6 @@ let assistantCloseResult = null;
 let assistantOpener = null;
 let assistantOpenTimer = null;
 let assistantOpenFrame = 0;
-let assistantPollTimer = null;
 const ASSISTANT_LAYOUT_KEY = 'mailai-assistant-layout-v1';
 const ASSISTANT_BREAKPOINT = 760;
 
@@ -28045,8 +28053,10 @@ function startMailboxAutoRefresh() {
     mailboxRefreshTimer = 1;
     window.mailaiEnergy.register('mailbox', refreshMailboxIfChanged, revisionInterval,
       () => !document.body.classList.contains('compose-open') && !document.querySelector('.layout')?.classList.contains('hidden'));
+    window.mailaiEnergy.register('assistant-alerts', loadAssistantAlerts, 60000, () => !!activeMailAccount()?.id);
   } else {
     mailboxRefreshTimer = setInterval(() => { if (!document.hidden) refreshMailboxIfChanged(); }, revisionInterval);
+    setInterval(() => { if (!document.hidden && activeMailAccount()?.id) loadAssistantAlerts(); }, 60000);
   }
 }
 
@@ -33231,7 +33241,6 @@ const initialLoad = loadSystemConfig().then(async cfg => {
   startMailboxAutoRefresh();
   window.mailOnboarding?.connected(false);
   api('/api/mail/send-capability').then(cap => { sendCapability = cap; }).catch(() => {});
-  if (!assistantPollTimer) assistantPollTimer = setInterval(loadAssistantAlerts, 60000);
 }).catch(() => {});
 
 document.getElementById('onboarding-manage-accounts')?.addEventListener('click', () => {
@@ -33270,7 +33279,6 @@ document.getElementById('onboarding-form').addEventListener('submit', async e =>
     void Promise.allSettled([loadMailboxFolders(), loadActionPolicy(), loadAssistantAlerts()]);
     await loadData();
     startMailboxAutoRefresh();
-    if (!assistantPollTimer) assistantPollTimer = setInterval(loadAssistantAlerts, 60000);
     monitorMailboxLogin(connectionResult);
     document.getElementById('onboarding-password').value = '';
     window.mailOnboarding?.connected(true);
@@ -33413,10 +33421,11 @@ function hideAppPreloader() {
     return;
   }
   preloader.dataset.handoff = 'welcome';
-  // On split layouts the greeting has its own space in the empty reader.
-  // Release the mailbox as soon as its first result is mounted.
+  // Only split layouts have room for the greeting next to a usable list.
+  // In a single pane start docking as soon as the first message is mounted.
   const split = parseFloat(preloader.style.getPropertyValue('--startup-reading-left')) > 0;
-  const ready = split && document.querySelector('#email-list .email-item, #email-list .email-empty');
+  const ready = document.querySelector('#email-list .email-item') ||
+    (split && document.querySelector('#email-list .email-empty'));
   if (ready) preloader.classList.add('workspace-ready');
   const readyLabel = preloader.querySelector('.preloader-status span');
   const readyHint = preloader.querySelector('.preloader-status small');
@@ -33469,7 +33478,7 @@ function hideAppPreloader() {
     leaveFrame = requestAnimationFrame(() => preloader.classList.add('leaving'));
   };
   const remaining = Number(preloader.dataset.introUntil || 0) - performance.now();
-  if (remaining > 0) timer = setTimeout(start,remaining + 16);
+  if (remaining > 0 && (split || !ready)) timer = setTimeout(start,remaining + 16);
   else start();
 }
 
@@ -58860,14 +58869,13 @@ window.mailaiDrafts=(()=>{
     <div class="usage-filters"><label><span data-i18n="ui.8b6ff498515b">时间</span> <select id="usage-period"><option value="all" data-i18n="ui.5c55a67935af">全部</option><option value="today" data-i18n="ui.5c9cf5e0dd47">今日</option><option value="month" data-i18n="ui.0eeecd26f2ba">本月</option></select></label><label><span data-i18n="ui.73075237fd0f">邮箱</span> <select id="usage-account"><option value="" data-i18n="ui.9179a1b086c0">全部邮箱</option></select></label></div>
     <div id="usage-body" aria-live="polite"></div><footer><span data-i18n="ui.9a6703ae6ba8">调用结束后更新 · 仅保存用量元数据，不保存正文或密钥 · 启用前的历史用量无法补算</span></footer></div>`;
   document.body.append(dialog);
-  let busy = false, generation = 0, lastMarkup = '';
+  const energy = window.mailaiEnergy;
+  const visible = () => dialog.open || !trigger.closest('#system-view.hidden, .system-panel.hidden');
+  let generation = 0, lastMarkup = '';
   const format = value => Number(value || 0).toLocaleString(currentI18nLanguage());
   const compact = value => Intl.NumberFormat('en', {notation:'compact',maximumFractionDigits:1}).format(value || 0);
   async function refresh() {
-    if (busy || document.hidden || (!dialog.open && trigger.closest('#system-view.hidden, .system-panel.hidden'))) return;
-    const visible = dialog.open || trigger.getClientRects().length;
-    if (!visible) return;
-    busy = true;
+    if (!dialog.open && !trigger.getClientRects().length) return;
     const gen = generation;
     const period = dialog.querySelector('#usage-period').value;
     const account = dialog.querySelector('#usage-account').value;
@@ -58875,9 +58883,13 @@ window.mailaiDrafts=(()=>{
       const total = await api('/api/system/model-usage');
       document.getElementById('model-usage-total').textContent = compact(total.total);
       mailaiBindUI(trigger, "title", () => (mailaiTemplate`已记录 ${format(total.total)} Tokens；${format(total.unreported)} 次调用未报告用量`));
-      if (!dialog.open) return;
+      if (!dialog.open || gen !== generation) return;
+      if (!energy.active()) {
+        energy.run('model-usage', true);
+        return;
+      }
       const data = period === 'all' && !account ? total : await api(`/api/system/model-usage?period=${period}&account=${encodeURIComponent(account)}`);
-      if (gen !== generation) return;
+      if (!dialog.open || gen !== generation) return;
       const picker = dialog.querySelector('#usage-account');
       picker.innerHTML = "<option value=\"\" data-i18n=\"ui.9179a1b086c0\">全部邮箱</option>" + total.accounts.filter(Boolean).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
       picker.value = account;
@@ -58900,23 +58912,30 @@ window.mailaiDrafts=(()=>{
         lastMarkup = '';
         mailaiBindUI(dialog.querySelector('#usage-body'), "textContent", () => (mailaiText('用量暂时无法读取，稍后会自动重试；不影响邮件使用。')));
       }
-    } finally {
-      busy = false;
-      if (gen !== generation) refresh();
     }
   }
-  trigger.onclick = event => { event.preventDefault(); event.stopPropagation(); dialog.showModal(); generation++; refresh(); };
+  energy.register('model-usage', refresh, 3000, visible);
+  function requestUsage() {
+    generation++;
+    energy.run('model-usage', true);
+  }
+  trigger.onclick = event => { event.preventDefault(); event.stopPropagation(); dialog.showModal(); requestUsage(); };
   dialog.querySelector('[data-close-model-usage]').onclick = () => mailaiDismissDialog(dialog);
   dialog.addEventListener('close', () => trigger.focus());
-  dialog.querySelectorAll('select').forEach(select => select.onchange = () => { generation++; refresh(); });
-  document.addEventListener('visibilitychange', refresh);
-  document.addEventListener('mailai:language-changed', () => { generation++; refresh(); });
-  document.getElementById('btn-preferences')?.addEventListener('click', () => setTimeout(refresh, 0));
-  document.getElementById('system-tabs')?.addEventListener('click', event => {
-    if (event.target.closest('[data-system-tab="ai"]')) setTimeout(refresh, 0);
+  dialog.querySelectorAll('select').forEach(select => select.onchange = requestUsage);
+  document.addEventListener('mailai:language-changed', requestUsage);
+  // Direct navigation can also open AI settings. Ignore scrollbar class changes.
+  let shown = visible();
+  const watch = new MutationObserver(() => {
+    if (shown === visible()) return;
+    shown = visible();
+    if (shown) requestUsage();
+    else energy.refresh();
   });
-  setInterval(refresh, 3000);
-  refresh();
+  for (const node of [trigger.closest('.system-panel'), trigger.closest('#system-view'), dialog]) {
+    if (node) watch.observe(node, {attributes:true, attributeFilter:['class','open']});
+  }
+  if (shown) requestUsage();
 })();
 
 ;
@@ -59359,29 +59378,30 @@ function securityTrigger() {
 function openSecurityView(name, source) {
   const view = document.getElementById(name + '-view');
   const below = currentWorkspace();
+  const origin = source?.width ? source : securityTrigger().getBoundingClientRect();
   hideSystemView(true);
   if (name === 'dashboard') hideRulesView(false);
   else hideDashboard(false);
   document.querySelector('.layout').classList.add('hidden');
   view.classList.remove('hidden');
   globalThis.MailAIState?.set('ui', {view:name});
-  if (below !== view) {
-    const origin = source?.width ? source : securityTrigger().getBoundingClientRect();
-    window.mailaiMotion?.securityView(view, below, true, origin);
-  }
+  if (below !== view) window.mailaiMotion?.securityView(view, below, true, origin);
 }
 
 function closeSecurityView(name, showLayout) {
   const view = document.getElementById(name + '-view');
   if (view.classList.contains('hidden')) return;
+  // The toolbar stays put. Read its geometry and restore focus before showing
+  // the inbox so WebKit doesn't lay out the full mail list twice in one click.
+  const trigger = showLayout && securityTrigger();
+  const origin = trigger && trigger.getBoundingClientRect();
+  if (trigger) trigger.focus({preventScroll:true});
   view.classList.add('hidden');
   if (!showLayout) return;
   const layout = document.querySelector('.layout');
   layout.classList.remove('hidden');
   globalThis.MailAIState?.set('ui', {view:'mailbox'});
-  const trigger = securityTrigger();
-  trigger.focus({preventScroll:true});
-  window.mailaiMotion?.securityView(view, layout, false, trigger.getBoundingClientRect());
+  window.mailaiMotion?.securityView(view, layout, false, origin);
 }
 
 function setSystemViewVisible(open, immediate = false, below) {
@@ -59636,7 +59656,7 @@ function setSystemViewVisible(open, immediate = false, below) {
     {prefix:'weixin', form:byId('weixin-control-form'), url:'/api/system/remote-control/weixin'},
     {prefix:'remote', form:byId('remote-control-form'), url:'/api/system/remote-control'}
   ];
-  let timer = 0, qrTimer = 0, login = null, pairing = false, qrPolling = null;
+  let watching = false, qrTimer = 0, login = null, pairing = false, qrPolling = null;
   const field = (c, id) => byId(c.prefix + '-' + id);
   function feedback(c, text, error=false) {
     const node = field(c, 'config-feedback'); node.textContent = text; node.dataset.error = String(error);
@@ -59819,18 +59839,22 @@ function setSystemViewVisible(open, immediate = false, below) {
       mailaiBindUI(node, "textContent", () => (mailaiText('已复制。请在机器人单聊中使用这条指令。')));
     } catch (_) {mailaiBindUI(node, "textContent", () => (mailaiText('无法自动复制，请手动复制指令：')+text));}
   });
+  // Idle connection status can wait for the foreground. The user's time-limited
+  // QR login keeps its separate polling cycle until completed or cancelled.
+  const energy = window.mailaiEnergy;
+  energy.register('remote-control', () => Promise.all(channels.map(refresh)), 5000, visible);
   function watch() {
     // Scrollbar visibility also changes the panel's class. Only entering or
     // leaving this page should start or stop connection polling.
     const active = visible();
-    if (active === Boolean(timer)) return;
-    clearInterval(timer);
-    timer = 0;
+    if (active === watching) return;
+    watching = active;
     if (!active) {
+      energy.refresh();
       clearQR();field(channels[1],'client-secret').type='password';mailaiBindUI(field(channels[1],'show-secret'), "textContent", () => (mailaiText('显示')));field(channels[1],'show-secret').setAttribute('aria-pressed','false');return;
     }
-    channels.forEach(c=>{c.reload=true;refresh(c);});
-    timer = setInterval(() => {if (!document.hidden) channels.forEach(refresh);},5000);
+    channels.forEach(c=>{c.reload=true;});
+    energy.run('remote-control', true);
   }
   new MutationObserver(watch).observe(panel,{attributes:true,attributeFilter:['class']});
   new MutationObserver(watch).observe(byId('system-view'),{attributes:true,attributeFilter:['class']});

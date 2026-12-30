@@ -12,6 +12,7 @@ ATOM_API = 'https://api.atomgit.com/api/v5/repos/' + ATOM_REPOSITORY
 ATOM_RELEASES = 'https://atomgit.com/' + ATOM_REPOSITORY + '/releases'
 STATIC_MANIFEST_URL = 'https://raw.atomgit.com/' + ATOM_REPOSITORY + '/raw/updates/latest.signed.json'
 GITHUB_RELEASES = 'https://github.com/langjiahui/MailAI/releases'
+# Legacy PKG and AppImage names remain valid for historical releases.
 NAMES = {'windows-x64': 'MailAI-Windows-x64-Setup.exe', 'macos-arm64': 'MailAI-macOS-arm64.pkg',
          'linux-x64': 'MailAI-Linux-x64.AppImage'}
 INTEL_DEVICE = 'macos-x64'
@@ -22,23 +23,24 @@ MAC_APP_NAME = 'MailAI-macOS.zip'
 # Published versions through 2026.12.23 use PKG in their signed update manifests.
 LAST_PKG = (2026, 12, 23)
 DMGS = {f'macos-{arch}': f'MailAI-macOS-{arch}.dmg' for arch in ('arm64', 'x64')}
-RELEASE_ASSETS = {**NAMES, **DMGS, MAC_APP_DEVICE: MAC_APP_NAME}
-
-
-def release_assets(version):
-    if tuple(map(int, version.lstrip('v').split('.'))) <= LAST_PKG:
-        return {**NAMES, INTEL_DEVICE: INTEL_PACKAGE, MAC_APP_DEVICE: MAC_APP_NAME}
-    return RELEASE_ASSETS
+LAST_APPIMAGE = (2026, 12, 44)
+INSTALLERS = {'windows-x64': NAMES['windows-x64'], **DMGS}
 log = logging.getLogger(__name__)
 
 
-
 def installer_names(version: str) -> dict[str, str]:
-    if tuple(map(int, version.split('.'))) > LAST_PKG:
+    number = tuple(map(int, version.lstrip('v').split('.')))
+    if number > LAST_APPIMAGE:
+        return dict(INSTALLERS)
+    if number > LAST_PKG:
         return {**NAMES, **DMGS}
-    if tuple(map(int, version.split('.'))) >= FIRST_INTEL_RELEASE:
+    if number >= FIRST_INTEL_RELEASE:
         return {**NAMES, INTEL_DEVICE: INTEL_PACKAGE}
     return dict(NAMES)
+
+
+def release_assets(version: str) -> dict[str, str]:
+    return {**installer_names(version), MAC_APP_DEVICE: MAC_APP_NAME}
 
 
 def attachment(tag: str, name: str) -> str:

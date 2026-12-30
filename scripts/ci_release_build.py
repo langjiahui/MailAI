@@ -29,8 +29,7 @@ SHA = re.compile(r'[a-f0-9]{40}')
 VERSION = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)')
 PACKAGES = {'windows-x64': 'MailAI-Windows-x64-Setup.exe',
             'macos-arm64': 'MailAI-macOS-arm64.dmg',
-            'macos-x64': 'MailAI-macOS-x64.dmg',
-            'linux-x64': 'MailAI-Linux-x64.AppImage'}
+            'macos-x64': 'MailAI-macOS-x64.dmg'}
 FILES = {'release-' + platform: {name, name + '.sha256'} for platform, name in PACKAGES.items()}
 FILES['release-macos-arm64'].update({'MailAI-macOS.zip', 'MailAI-macOS.zip.sha256'})
 

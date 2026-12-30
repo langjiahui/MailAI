@@ -229,8 +229,8 @@ def main():
             else:
                 raise AssertionError('Issuer initialization overwrote a private key')
     assert gifts.TRUSTED_KEYS and all(len(value)==64 for value in gifts.TRUSTED_KEYS.values()), 'Production public key is required'
-    for spec in ('MailAI.spec','MailAI.linux.spec'):
-        assert 'companion_gift_issuer' not in Path(spec).read_text()
+    for build in ('MailAI.spec', 'scripts/build_windows.bat'):
+        assert 'companion_gift_issuer' not in Path(build).read_text(encoding='utf-8')
     print('Gifts: pinned signatures, malformed/forged codes, recipient, expiry, 16 concurrent retries, zero cost, stage-free outfits, mailbox sharing, backup identity/receipts, campaigns and transaction rollback passed')
 
 

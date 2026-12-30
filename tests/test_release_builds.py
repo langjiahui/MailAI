@@ -81,7 +81,7 @@ class BuildProvenanceTest(unittest.TestCase):
     def test_complete_private_build_is_bound_to_tree_version_and_artifact_ids(self):
         api=FakeGitHub()
         proof=builds.source(api,api.run,TREE,'3.8.3',NOW)
-        self.assertEqual(proof['source_artifacts'],'10,11,12,13')
+        self.assertEqual(proof['source_artifacts'],'10,11,12')
         self.assertEqual(proof['source_sha'],HEAD)
         self.assertEqual(builds.find(api,TREE,'3.8.3',NOW),proof)
         self.assertIsNone(builds.find(api,'c'*40,'3.8.3',NOW))
@@ -143,9 +143,13 @@ class RestoreTest(unittest.TestCase):
         api=FakeGitHub()
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)/'assets'
-            builds.restore(api,42,1,'10,11,12,13',TREE,'3.8.3',output,NOW)
+            builds.restore(api,42,1,'10,11,12',TREE,'3.8.3',output,NOW)
             self.assertEqual({p.name:p.read_bytes() for p in output.iterdir()},
                              {name:data for files in api.files.values() for name,data in files.items()})
+            # A stale AppImage must not be picked up by the release-assets/* glob.
+            (output / 'MailAI-Linux-x64.AppImage').write_bytes(b'old release')
+            with self.assertRaisesRegex(ValueError, 'missing or unexpected'):
+                builds.verify_assets(output)
 
     def test_changed_attempt_artifact_ids_and_archive_hash_fail_before_publication(self):
         for mutation in ['attempt','ids','archive']:
@@ -154,7 +158,7 @@ class RestoreTest(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 output=Path(directory)/'assets'
                 with self.subTest(mutation=mutation),self.assertRaises(ValueError):
-                    builds.restore(api,42,2 if mutation=='attempt' else 1,'10,11' if mutation=='ids' else '10,11,12,13',TREE,'3.8.3',output,NOW)
+                    builds.restore(api,42,2 if mutation=='attempt' else 1,'10,11' if mutation=='ids' else '10,11,12',TREE,'3.8.3',output,NOW)
                 self.assertFalse(output.exists())
 
     def test_nested_files_and_incorrect_installer_checksums_never_escape_staging(self):
@@ -173,24 +177,31 @@ class RestoreTest(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 output=Path(directory)/'assets'
                 with self.subTest(mutation=mutation),self.assertRaises(ValueError):
-                    builds.restore(api,42,1,'10,11,12,13',TREE,'3.8.3',output,NOW)
+                    builds.restore(api,42,1,'10,11,12',TREE,'3.8.3',output,NOW)
                 self.assertFalse(output.exists());self.assertFalse((Path(directory)/'outside').exists())
 
     def test_fresh_tag_builds_still_run_the_original_native_checks_and_signatures(self):
         workflow=(ROOT/'.github/workflows/release.yml').read_text()
-        for platform in ('windows-x64', 'linux-x64'):
-            self.assertIn('  ' + platform + ':\n    needs: metadata', workflow)
+        self.assertIn('  windows-x64:\n    needs: metadata', workflow)
+        self.assertIn('needs: [metadata, windows-x64, macos, quality]', workflow)
+        for removed in ('linux-x64', 'AppImage', 'build_linux_appimage.sh'):
+            self.assertNotIn(removed, workflow)
+        self.assertEqual(set(builds.PACKAGES), {'windows-x64', 'macos-arm64', 'macos-x64'})
+        for artifact in builds.FILES:
+            self.assertIn('name: ' + artifact, workflow)
+        for status in ('success', 'skipped'):
+            for job in ('windows-x64', 'macos'):
+                self.assertIn(f"needs.{job}.result == '{status}'", workflow)
         self.assertIn("name: ${{ matrix.device }}", workflow)
         self.assertIn("- device: macos-arm64\n            runner: macos-15", workflow)
         self.assertIn("- device: macos-x64\n            runner: macos-15-intel", workflow)
-        self.assertIn("needs.macos.result == 'success'", workflow)
         self.assertIn("needs.quality.result == 'success'",workflow)
         self.assertIn("github.event_name == 'push'",workflow)
         self.assertIn('Scan the release commit history for credentials',workflow)
         self.assertIn('signtool.FullName verify /pa',workflow)
         self.assertIn('Verify real keychain access across signed upgrades',workflow)
         self.assertIn('verify-assets --assets release-assets',workflow)
-        for script in ['build_windows.bat','build_linux_appimage.sh','build_macos.command']:
+        for script in ['build_windows.bat','build_macos.command']:
             self.assertIn('check_release.py',(ROOT/'scripts'/script).read_text())
 
 

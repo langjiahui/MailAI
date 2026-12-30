@@ -12994,8 +12994,7 @@ mailai-sheet[data-s="motion.css"]{--s:0}
   ) {
     /* The command input keeps focus. aria-selected follows both the keyboard
        and pointer, so only the current row should respond. */
-    &:where(:hover:not(.command-option),:focus-visible,.command-option[aria-selected="true"],
-            .compose-color-tool:has(input:focus-visible)):is(:not([aria-expanded="true"]),.reading-summary-control) {
+    &:where(:hover:not(.command-option),:focus-visible,.command-option[aria-selected="true"]):is(:not([aria-expanded="true"]),.reading-summary-control) {
       /* Resolve on the glyph so a shared icon can supply the default.
          An explicit action on its button still takes precedence. */
       &, & > svg, & > :is(span,small,strong) > svg {
@@ -13007,6 +13006,13 @@ mailai-sheet[data-s="motion.css"]{--s:0}
       &.search-filter-button > svg > g:nth-child(2) {
         --icon-pose:translateX(1.75px);
       }
+    }
+    /* The colour label's span inherits its pose. Keep :has() out of the
+       nested SVG rules to avoid invalidating unrelated icons in Blink. */
+    &:where(.compose-color-tool:has(input:focus-visible)):not([aria-expanded="true"]) {
+      --icon-pose:var(--icon-hover,var(--glyph-hover,var(--icon-lift)));
+      --icon-time:var(--icon-enter);
+      --icon-curve:var(--icon-enter-ease);
     }
     /* The optional paper press decoration already owns pointer feedback. */
     &:is(:active,.is-command-pressed):not([data-paper-press]) {
@@ -26092,7 +26098,9 @@ html[data-theme=dark] .pet-hero .portrait-seam {opacity:.85}
   #companion-growth-dialog .pet-home-preferences .pet-focus:has(.pet-habits:not([open])) {
     display:contents;
   }
-  #companion-growth-dialog .pet-home-preferences .pet-focus:has(.pet-habits:not([open]))>div {
+  /* Match the controls beside the collapsed details without making every
+     div in the inbox a descendant target of :has() invalidation. */
+  #companion-growth-dialog .pet-home-preferences .pet-focus>div:has(~ .pet-habits:not([open])) {
     grid-row:1/3;align-self:center;
   }
   #companion-growth-dialog .pet-home-preferences .pet-habits:not([open]) {grid-area:2/1}
@@ -26267,7 +26275,7 @@ html[data-theme] body #system-view>.system-panel {
 }
 /* Make room for the default launcher while scrolling. A user-dragged or
    docked companion keeps its own placement and dimensions. */
-body:has(#system-view:not(.hidden),#app[data-settings-motion]) { --settings-corner:clamp(46px,calc(4vw / var(--fz,1)),64px); }
+#system-view, #mail-assistant { --settings-corner:clamp(46px,calc(4vw / var(--fz,1)),64px); }
 body:has(#system-view:not(.hidden),#app[data-settings-motion]) #mail-assistant:not([data-pet-edge-x]) { right:17px; }
 body:has(#system-view:not(.hidden),#app[data-settings-motion]) #mail-assistant:not([data-pet-edge-x]) :is(#assistant-orb,#assistant-orb>.companion-art) {
   width:calc(var(--settings-corner) - 6px); height:calc(var(--settings-corner) - 6px);
@@ -32913,15 +32921,21 @@ html[data-theme] body #assistant-panel #assistant-history-panel { top:var(--assi
 html[data-theme] body #assistant-panel .assistant-title h2 {
   min-width:0; font-weight:580; line-height:1.4; letter-spacing:normal;
 }
-/* Keep the chat label while a secondary view temporarily takes its place. */
+/* Keep the chat label while a secondary view temporarily takes its place.
+   Scope the :has() result to the heading. A trailing generic span would
+   invalidate unrelated mail-row spans on every visibility change in Blink. */
+#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 {
+  --assistant-chat-title-display:block;
+  --assistant-default-title-display:none;
+}
 #assistant-panel #assistant-conversation-title {
   display:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 #assistant-conversation-title:not(:empty) {
-  display:block;
+#assistant-panel #assistant-conversation-title:not(:empty) {
+  display:var(--assistant-chat-title-display,none);
 }
-#assistant-panel:has(> #assistant-history-panel.hidden) #assistant-view-back[hidden] ~ h2 #assistant-conversation-title:not(:empty) + span {
-  display:none;
+#assistant-panel #assistant-conversation-title:not(:empty) + span {
+  display:var(--assistant-default-title-display,inline);
 }
 #assistant-panel :is(#assistant-new,#assistant-close,#assistant-view-back) > svg { width:18px; height:18px; }
 #assistant-panel :is(.assistant-head-actions > .btn-ghost,#assistant-view-back,#assistant-jump-latest,#assistant-scope-clear,.assistant-space-entry) > svg,

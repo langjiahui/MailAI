@@ -181,7 +181,7 @@ TESTS = (
     'test_ollama_preset.py',
     'test_semantic_search.py',
     'test_semantic_resilience.py',
-    'test_linux_appimage.py',
+    'test_desktop_platforms.py',
     'test_server_cleanup.py',
     'test_remote_control.py', 'test_remote_context.py', 'test_remote_resilience.py', 'test_remote_briefing.py',
     'test_remote_guidance.py', 'test_remote_help.py', 'test_remote_mail_format.py',
