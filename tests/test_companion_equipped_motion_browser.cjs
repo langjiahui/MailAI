@@ -406,6 +406,15 @@ async function checkRestEffect(page, host, part, context) {
     await page.locator('#btn-compose').click();
     await page.locator('#btn-compose-ai').click();
     await page.locator('#compose-ai-panel').waitFor({state:'visible'});
+    // Small CI machines can automatically choose economy. Verify that a
+    // wake leaves the writing portrait still there, then exercise every
+    // equipped animation with detail enabled, on both fast and slow hosts.
+    const writingAvatar=page.locator('#compose-ai-panel .assistant-mini .mail-companion');
+    await writingAvatar.waitFor({state:'visible'});
+    await page.evaluate(()=>{mailaiPetDetail.set('economy',false);mailaiCompanionMotion.wake();});
+    assert.equal(await writingAvatar.getAttribute('data-motion-active'),'false','Economy keeps the writing avatar still');
+    await page.evaluate(()=>mailaiPetDetail.set('full',false));
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.petRender),'full');
     for(const style of ['nature','ranger']) {
       await mutate('style',{style});
       for(const [slot,item,part] of rewards) {

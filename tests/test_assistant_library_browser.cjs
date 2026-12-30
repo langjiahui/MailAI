@@ -85,7 +85,11 @@ async function run(engine) {
       await click('.xy-reader [title="设置项目名称"]');
       await get('.xy-reader input').fill(project);
       await click('.xy-reader [title="保存"]');
+      // The project selector is already mounted while the refreshed list loads.
+      // Wait for the saved item to reappear in its project before counting rows.
       await get(tools+' select').waitFor();
+      await get('.xy-open').filter({hasText:filename}).first().waitFor();
+      assert.equal(await get(tools+' select').inputValue(),project);
     }
     assert.equal(await get('.xy-open').count(),2);
     await click('.xy-open');

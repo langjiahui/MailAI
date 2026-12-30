@@ -191,6 +191,13 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
       await api('/api/companion/style',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({style})});
       await mailaiPet.refresh();
     },style); await page.waitForFunction(style=>document.body.dataset.petStyle===style,style); };
+    // The artwork ignores pointer events. A real hover on the launcher
+    // greets after 145 ms, before the 300 ms petting gesture takes over.
+    const hoverLauncher=async()=>{
+      await page.locator('#assistant-orb').hover();
+      await page.clock.runFor(180);
+      await page.mouse.move(0,0);
+    };
     const motionClip=()=>page.locator('#assistant-orb .mail-companion').getAttribute('data-motion-clip');
     await setStyle('ranger');
     await page.evaluate(()=>{ambientClips.length=0;});
@@ -200,7 +207,7 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
     assert(rangerClips.includes('nod') && rangerClips.includes('alert'),`Ranger needs its own micro gestures: ${JSON.stringify(rangerClips)}`);
     assert(rangerClips.some(name=>['survey','ready','swim'].includes(name)),'Ranger needs its own idle gestures');
     assert(rangerClips.every(name=>['nod','alert','survey','ready','swim'].includes(name)),'Ranger must not borrow nature gestures');
-    await page.evaluate(()=>document.querySelector('#assistant-orb .companion-art').dispatchEvent(new Event('pointerenter')));
+    await hoverLauncher();
     assert.equal(await motionClip(),'finWave');
     await page.evaluate(()=>window.finishSkinWork=mailaiCompanionWork.begin());
     assert.equal(await motionClip(),'rangerWork');
@@ -216,7 +223,7 @@ const port = Number(process.env.MAILAI_ENERGY_FIXTURE_PORT || 18831);
     assert.equal(await motionClip(),'happy','Completion feedback follows the new skin');
     await page.evaluate(()=>document.getElementById('mail-assistant').classList.remove('companion-finished'));
     await page.clock.runFor(4000);
-    await page.evaluate(()=>document.querySelector('#assistant-orb .companion-art').dispatchEvent(new Event('pointerenter')));
+    await hoverLauncher();
     assert.equal(await motionClip(),'greet');
     await page.evaluate(()=>{document.body.dataset.petStyle='unknown-future-skin';mailaiCompanionMotion.wake();});
     await page.clock.runFor(4000);
