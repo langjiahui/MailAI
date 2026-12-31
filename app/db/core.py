@@ -192,6 +192,7 @@ CREATE INDEX IF NOT EXISTS idx_emails_visible_date ON emails(remote_missing,date
 CREATE TABLE IF NOT EXISTS sync_state (
     folder TEXT PRIMARY KEY,
     last_uid INTEGER DEFAULT 0,
+    history_uid INTEGER,
     uid_validity INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS sync_jobs (
@@ -205,6 +206,10 @@ CREATE TABLE IF NOT EXISTS sync_jobs (
     folder TEXT NOT NULL DEFAULT '',
     folder_limit INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT
+);
+-- Only copies which used to belong to a server folder need re-identification.
+CREATE TABLE IF NOT EXISTS mail_relink_pending (
+    email_id INTEGER PRIMARY KEY
 );
 CREATE TABLE IF NOT EXISTS mail_fetch_retries (
     folder TEXT NOT NULL,
@@ -719,6 +724,8 @@ def _run_migrations(c):
     # Skip local MBOX/EML batches entirely when finding recent server mail.
     c.execute('CREATE INDEX IF NOT EXISTS idx_server_inbox_window ON emails(remote_missing,id DESC,arrival_kind) '
               'WHERE is_local_archive=0')
+    c.execute('CREATE INDEX IF NOT EXISTS idx_archive_rebind ON emails(folder,message_id) '
+              'WHERE is_local_archive=1')
     c.execute('CREATE INDEX IF NOT EXISTS idx_email_notification_retry ON emails(notification_retry_at,id) '
               'WHERE notification_sent=0 AND notification_retry_at>0')
     if 'branch_root' not in _columns_of(c, 'assistant_conversations'):
@@ -734,6 +741,8 @@ def _run_migrations(c):
         WHERE role='assistant' AND instr(harness_meta,'"assistant_run"')>0 AND json_valid(harness_meta)""")
     if 'uid_validity' not in _columns_of(c, 'sync_state'):
         c.execute('ALTER TABLE sync_state ADD COLUMN uid_validity INTEGER DEFAULT 0')
+    if 'history_uid' not in _columns_of(c, 'sync_state'):
+        c.execute('ALTER TABLE sync_state ADD COLUMN history_uid INTEGER')
     if "source_draft_email_id" not in _columns_of(c, "drafts"):
         c.execute("ALTER TABLE drafts ADD COLUMN source_draft_email_id INTEGER")
     for table in ("drafts", "sent_messages"):

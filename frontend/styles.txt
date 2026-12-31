@@ -90,3 +90,4 @@ assistant-sources.css
 ui-icons.css
 assistant-library.css
 assistant-files.css
+mail-start.css

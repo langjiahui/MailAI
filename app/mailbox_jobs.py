@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 import sys
 import threading
 import time
-from . import config, db, pipeline, system_settings
+from . import config, db, mail_bootstrap, pipeline, system_settings
 from .account_context import snapshot, use
 from .account_guard import account_work
 
@@ -39,6 +39,15 @@ def _poll(values):
         if account.get('auto_sync_paused', False) and not values.get('manual_sync', False):
             return {'ok': True, 'fetched': 0, 'canceled': True}
         db.init_db()
+        # The user is selecting a backup. Respect the deferred login across
+        # scheduler wakeups and restarts, even for a previously queued poll.
+        job = db.get_sync_job()
+        phase = pipeline.fetch_phase()
+        if (job and job['status'] == 'deferred') or phase == 'deferred':
+            return {'ok': True, 'fetched': 0, 'deferred': True}
+        if not values.get('manual_sync') and phase == 'idle':
+            if mail_bootstrap.recover(job):
+                return {'ok': True, 'fetched': 0, 'resumed': True}
         from . import mail_assistant
         mail_assistant.alerts()  # Seed the notification baseline before importing.
         result = pipeline.poll_once()
@@ -58,7 +67,10 @@ def poll_all(force=True, account_id=None, from_idle=False, *, catch_up=False):
         return {'ok': False, 'msg': '邮件服务正在退出'}
     accounts = system_settings._load_registry().get('accounts', {})
     from . import mail_idle
-    mail_idle.ensure(accounts)
+    restoring = {key for key, account in accounts.items()
+                 if account.get('visible', True) and not account.get('auto_sync_paused')
+                 and mail_bootstrap.awaiting_restore(account.get('db_path'))}
+    mail_idle.ensure({key: account for key, account in accounts.items() if key not in restoring})
     if not accounts:
         if not config.IMAP_PASSWORD:
             return {'ok': False, 'msg': '邮箱尚未配置'}
@@ -108,7 +120,8 @@ def poll_all(force=True, account_id=None, from_idle=False, *, catch_up=False):
         for key, account in accounts.items():
             if account_id is not None and key != account_id:
                 continue
-            if not account.get('visible', True):
+            if not account.get('visible', True) or key in restoring:
+                _poll_again.pop(key, None)
                 continue
             manual = force or _poll_again.get(key, False)
             if not manual and account.get('auto_sync_paused', False):

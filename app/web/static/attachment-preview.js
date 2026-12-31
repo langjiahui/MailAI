@@ -170,16 +170,21 @@
     next.addEventListener('click', () => navigate(page + 1));
     display(data);
   }
-  function showWorkbook(sheets) {
+  function showWorkbook(sheets, focus = {}) {
     const picker = document.createElement('select');
     mailaiBindUI(picker, "@aria-label", () => (mailaiText('切换工作表')));
     picker.className = 'file-sheet-picker';
     const viewport = document.createElement('div');
     viewport.className = 'file-sheet-scroll';
+    const targetSheet = String(focus.targetSheet || '').trim().toLowerCase();
+    const targetRow = Number(focus.targetRow || 0);
+    let initialIndex = 0;
     sheets.forEach((sheet, index) => {
       const option = document.createElement('option');
       option.value = index; option.textContent = sheet.name; picker.append(option);
+      if (targetSheet && String(sheet.name || '').toLowerCase() === targetSheet) initialIndex = index;
     });
+    picker.value = String(initialIndex);
     function render() {
       const sheet = sheets[Number(picker.value)];
       viewport.replaceChildren();
@@ -195,13 +200,25 @@
         th.textContent = label; head.append(th);
       }
       const body = table.createTBody();
+      let highlightEl = null;
       sheet.rows.forEach((values, index) => {
         const row = body.insertRow();
+        const actualRow = Array.isArray(sheet.row_numbers) && Number.isInteger(sheet.row_numbers[index])
+          ? sheet.row_numbers[index] : (index + 1);
         const number = document.createElement('th'); number.scope = 'row';
-        number.textContent = index + 1; row.append(number);
+        number.textContent = actualRow; row.append(number);
         for (let c = 0; c < count; c++) row.insertCell().textContent = values[c] ?? '';
+        if (targetRow > 0 && actualRow === targetRow && (!targetSheet || String(sheet.name || '').toLowerCase() === targetSheet)) {
+          row.classList.add('preview-row-highlight');
+          row.setAttribute('aria-current', 'true');
+          highlightEl = row;
+        }
       });
       viewport.append(table);
+      if (highlightEl) {
+        const reduced = document.body.classList.contains('companion-still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        requestAnimationFrame(() => highlightEl.scrollIntoView({block: 'center', behavior: reduced ? 'instant' : 'smooth'}));
+      }
     }
     picker.addEventListener('change', render);
     content.replaceChildren(picker, viewport); render();
@@ -248,6 +265,9 @@
     const timer = setTimeout(() => requestController.abort(), 25000);
     try {
       url.pathname += '/preview';
+      if (opts.member) url.searchParams.set('member', String(opts.member));
+      if (opts.sheet) url.searchParams.set('sheet', String(opts.sheet));
+      if (Number(opts.row) > 0) url.searchParams.set('row', String(Number(opts.row)));
       const response = await fetch(url, {signal: controller.signal});
       if (!response.ok) throw new Error(mailaiText('预览加载失败，请重试或下载原文件'));
       const data = await response.json();
@@ -255,7 +275,11 @@
       note.textContent = mailaiSystemMessage(data.message) || '';
       const direction = !opening && previousIndex >= 0 && galleryIndex >= 0 ? galleryIndex - previousIndex : 0;
       if (data.kind === 'spreadsheet') {
-        showWorkbook(data.sheets || []);
+        if (opts.member && data.name) dialog.querySelector('h2').textContent = data.name;
+        showWorkbook(data.sheets || [], {
+          targetSheet: opts.sheet || data.target_sheet || '',
+          targetRow: Number(opts.row || data.highlight_row || 0),
+        });
       } else if (data.kind === 'image') {
         const img = document.createElement('img');
         img.alt = data.name; img.src = 'data:image/png;base64,' + data.data;

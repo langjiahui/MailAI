@@ -44,3 +44,33 @@ assert.match(filterBody, /page \? \(page\.facets\.risk\[verdict\] \|\| 0\) : ris
   'Risk and category badges must be owned by the current filtered mailbox scope');
 
 console.log('Mail filters have clear semantics and a complete reset path');
+
+// Use the same sidebar calculation during a full restore and a later ordinary import.
+{
+  const vm = require('node:vm');
+  const badges = {};
+  const ctx = vm.createContext(require('./helpers/i18n.cjs')({
+    document: {getElementById(id) {return badges[id] ??= {};}},
+    allEmails:[], sentMessages:[], savedDrafts:[],
+    mailboxFolders:[{name:'INBOX',messages:241},{name:'Trash',messages:63},{name:'Spam',messages:4}],
+    mailboxLocalCounts:{totals:{inbox:241,trash:63,spam:4},all:245,
+      local:{inbox:234,trash:63,spam:4},pending_relinks:{inbox:234,trash:63,spam:4}}
+  }));
+  vm.runInContext(js.slice(js.indexOf('function serverFolderForRole('), js.indexOf('function currentMailboxScopeLabel()')), ctx);
+  ctx.updateSidebar();
+  assert.equal(badges['count-inbox'].textContent,241);
+  assert.match(badges['count-inbox'].title,/234 封待核对/);
+  assert.equal(badges['count-all'].textContent,245);
+  assert.equal(badges['count-spam'].textContent,4);
+  assert.equal(badges['count-trash'].textContent,63);
+  ctx.mailboxLocalCounts.local.inbox += 3;
+  ctx.updateSidebar();
+  assert.equal(badges['count-inbox'].textContent,244);
+  assert.equal(badges['count-all'].textContent,248);
+  assert.match(badges['count-inbox'].title,/本机导入 3 封/);
+  ctx.mailboxLocalCounts.local = {inbox:3};
+  ctx.mailboxLocalCounts.pending_relinks = {};
+  ctx.updateSidebar();
+  assert.equal(badges['count-inbox'].textContent,244);
+  assert.doesNotMatch(badges['count-inbox'].title,/待核对/);
+}

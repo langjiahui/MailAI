@@ -810,12 +810,12 @@ def api_resolve_outbox(token: str, delivered: bool):
 
 
 @router.get("/api/drafts/{record_id}/attachments/{att_index}/preview")
-def api_preview_draft_attachment(record_id: int, att_index: int, page: int = 0):
+def api_preview_draft_attachment(record_id: int, att_index: int, page: int = 0, sheet: str = "", row: int = 0):
     from ...attachment_preview import preview_attachment
     att = db.get_sent_attachment(record_id, att_index, draft=True)
     if att is None:
         raise HTTPException(404, "附件不存在或数据已丢失")
-    return preview_attachment(att, page=page)
+    return preview_attachment(att, page=page, sheet=sheet, row=row)
 
 
 @router.get("/api/drafts/{record_id}/attachments/{att_index}")
@@ -831,12 +831,12 @@ def api_download_draft_attachment(record_id: int, att_index: int):
 
 
 @router.get("/api/mail/sent/{record_id}/attachments/{att_index}/preview")
-def api_preview_sent_attachment(record_id: int, att_index: int, page: int = 0):
+def api_preview_sent_attachment(record_id: int, att_index: int, page: int = 0, sheet: str = "", row: int = 0):
     from ...attachment_preview import preview_attachment
     att = db.get_sent_attachment(record_id, att_index)
     if att is None:
         raise HTTPException(404, "附件不存在或数据已丢失")
-    return preview_attachment(att, page=page)
+    return preview_attachment(att, page=page, sheet=sheet, row=row)
 
 
 @router.get("/api/mail/sent/{record_id}/attachments/{att_index}")

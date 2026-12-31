@@ -20,7 +20,7 @@ TEXT_FORMATS = {'txt', 'csv', 'tsv', 'md', 'markdown', 'json', 'jsonl', 'xml', '
                 'yaml', 'yml', 'log', 'rst', 'tex', 'ics', 'vcf', 'srt', 'vtt'}
 OFFICE_FORMATS = {'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'}
 ARCHIVE_FORMATS = {'zip', 'rar', '7z', 'tar', 'tgz', 'tar.gz'}
-SUPPORTED = {'png','jpg','jpeg','webp','pdf','xls'} | TEXT_FORMATS | OFFICE_FORMATS | ARCHIVE_FORMATS
+SUPPORTED = {'png','jpg','jpeg','webp','pdf','xls','ofd','eml'} | TEXT_FORMATS | OFFICE_FORMATS | ARCHIVE_FORMATS
 
 
 def kind(name):
@@ -316,6 +316,11 @@ def extract_content(att, email_id, index, fingerprint, *, include_lookup=False):
             if security.get('has_macro'):
                 raise ValueError('暂不分析含宏的旧版 XLS，请另存为无宏 XLSX 或 PDF')
             text, note = _legacy_xls(raw)
+        elif ext in ('ofd', 'eml'):
+            from . import document_query
+            doc_res = document_query.scan_document_bytes(name, raw, [])
+            text = document_query.format_document_result_text(doc_res, max_chars=MAX_LOCAL_LOOKUP_TEXT)
+            note = doc_res.get('note') or '本地只读文字提取。'
         elif ext in TEXT_FORMATS:
             text = None
             for encoding in ('utf-8-sig','utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8','gb18030'):

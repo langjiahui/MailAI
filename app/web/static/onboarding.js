@@ -50,6 +50,7 @@
   function hideCard() { clearHighlight(); card.classList.add('hidden'); }
   function show(title, text, primary, action, secondary = mailaiText('稍后')) {
     card.replaceChildren();
+    delete card.dataset.invite;
     const brand = document.createElement('small'); mailaiBindUI(brand, "textContent", () => (mailaiText('MailAI · 和小邮一起上手')));
     const h = document.createElement('h3'); h.textContent = title;
     const p = document.createElement('p'); p.textContent = text;
@@ -64,21 +65,30 @@
     card.append(brand, h, p, actions, help); card.classList.remove('hidden');
   }
 
+  function welcomeMessage() {
+    const account = activeMailAccount?.();
+    if (account?.sync_pausing) return copy('first.pausing');
+    if (canResumeMailboxHistory(account)) return copy('first.guideResume');
+    if (account?.sync_status === 'running') {
+      if (account.sync_operation === 'poll') return copy('first.polling');
+      return copy('first.guideRunning');
+    }
+    if (['failed','interrupted'].includes(account?.sync_status)) return copy('first.guideError');
+    if (account?.sync_status === 'canceled') return copy('first.guidePaused');
+    if (account?.sync_status === 'completed' && ['fetch_all','sync_folders'].includes(account.sync_operation))
+      return copy(account.sync_folder_omitted || account.sync_deferred_count ? 'first.partial' : 'first.guideDone');
+    return ready() ? window.mailaiInbox.text('welcome') : copy('first.guideWelcome');
+  }
   function inviteMailbox() {
     if (state.mailboxDone || state.deferred) return inviteAi();
-    const account = activeMailAccount?.();
-    const interrupted = ['failed', 'interrupted', 'canceled'].includes(account?.sync_status);
-    const text = account?.sync_status === 'running'
-      ? mailaiText('邮箱已连接，邮件正在陆续同步，分析结果随后补充。你可以先开始阅读。')
-      : interrupted
-        ? mailaiTemplate`邮箱已连接，上次同步未完成。${account?.sync_error || account?.sync_message || mailaiText('可点击顶部“同步”重试。')}`
-        : window.mailaiInbox.text('welcome');
-    show(mailaiText('邮箱已连接'), text, state.mailboxStep ? mailaiText('继续引导') : mailaiText('开始引导'), () => {
-      hideSystemView(); mailboxRunning = true; state.deferred = false; mailboxStep();
+    show(mailaiText('邮箱已连接'), welcomeMessage(), state.mailboxStep || state.mailboxRunning ? mailaiText('继续引导') : mailaiText('开始引导'), () => {
+      hideSystemView(); mailboxRunning = state.mailboxRunning = true; state.deferred = false; save(); mailboxStep();
     });
+    card.dataset.invite = 'mailbox';
+    card.querySelector('p').setAttribute('role','status');
   }
   function finishMailbox() {
-    state.mailboxDone = true; state.mailboxStep = 0; mailboxRunning = false; save(); hideCard();
+    state.mailboxDone = true; state.mailboxStep = 0; mailboxRunning = state.mailboxRunning = false; save(); hideCard();
     if (ready()) inviteAi();
   }
   function mailboxStep() {
@@ -89,23 +99,42 @@
       show(mailaiText('1 / 3 · 认识工作台'), window.mailaiInbox.text('tour'), mailaiText('下一步'), () => { state.mailboxStep = 1; save(); mailboxStep(); });
     } else if (n === 1) {
       el('email-list')?.classList.add('start-highlight');
-      const hasMail = !!el('email-list')?.querySelector('.email-item');
-      const account = activeMailAccount?.();
-      const noMailText = account?.sync_status === 'running'
-        ? mailaiText('邮件正在后台同步，出现后即可打开。你也可以先完成邮箱引导。')
-        : ['failed', 'interrupted', 'canceled'].includes(account?.sync_status)
-          ? mailaiText('同步尚未完成，请点击顶部“同步”重试。你也可以先完成邮箱引导。')
-          : mailaiText('邮箱当前没有可供演示的邮件。收到邮件后仍可正常阅读。');
-      show(mailaiText('2 / 3 · 打开一封邮件'), hasMail ? mailaiText('点击列表中任意邮件，再继续查看阅读区。') : noMailText, hasMail ? mailaiText('已打开，继续') : mailaiText('完成邮箱引导'), () => {
-        if (!hasMail) return finishMailbox();
+      show(mailaiText('2 / 3 · 打开一封邮件'), '', '', () => {
+        if (!el('email-list')?.querySelector('.email-item')) return finishMailbox();
         if (!selectedEmailDetail) return toast(mailaiText('请先打开一封邮件'), 'warn');
         state.mailboxStep = 2; save(); mailboxStep();
       });
+      syncChanged();
     } else {
       el('reading-pane')?.classList.add('start-highlight');
       show(mailaiText('3 / 3 · 看懂邮件内容'), window.mailaiInbox.text(ready()?'discover':'begin'), mailaiText('完成邮箱引导'), finishMailbox);
     }
   }
+  // Keep the actual controls (and keyboard focus) while the list changes.
+  function syncChanged() {
+    if (card.classList.contains('hidden')) return;
+    const p = card.querySelector('p');
+    if (card.dataset.invite === 'mailbox') {
+      const text = welcomeMessage();
+      if (p.textContent !== text) p.textContent = text;
+      return;
+    }
+    if (!mailboxRunning || state.mailboxStep !== 1) return;
+    const hasMail = !!el('email-list')?.querySelector('.email-item');
+    const account = activeMailAccount(), status = account?.sync_status;
+    const message = hasMail ? mailaiText('点击列表中任意邮件，再继续查看阅读区。')
+      : account?.sync_pausing || canResumeMailboxHistory(account) || status === 'canceled' ? welcomeMessage()
+      : status === 'running' ? mailaiText('邮件正在后台同步，出现后即可打开。你也可以先完成邮箱引导。')
+      : ['failed', 'interrupted'].includes(status) ? copy('first.guideError')
+      : mailaiText('邮箱当前没有可供演示的邮件。收到邮件后仍可正常阅读。');
+    const button = card.querySelector('.action-primary');
+    p.setAttribute('role','status');
+    if (p.textContent !== message) p.textContent = message;
+    const label = hasMail ? mailaiText('已打开，继续') : mailaiText('完成邮箱引导');
+    if (button.textContent !== label) button.textContent = label;
+  }
+  new MutationObserver(syncChanged).observe(el('email-list'), {childList:true, subtree:true});
+  document.addEventListener('mailai:language-changed', syncChanged);
   function inviteAi() {
     readingTip.hidden = !(assistantHistoryChecked && state.mailboxDone && !state.aiDone &&
       !state.deferred && _systemConfig?.mail?.logged_in && ready() && selectedEmailDetail &&
@@ -225,11 +254,15 @@
     readingTip.hidden = true;
     const returning = state.connected || cfg.accounts?.length;
     mailaiBindUI(el('onboarding-title'), "textContent", () => (returning ? mailaiText('重新连接邮箱') : mailaiText('欢迎使用 MailAI')));
-    if (state.browsed) el('onboarding-later').click();
+    mailboxRunning = false; hideCard();
   }
   async function connected(fresh) {
+    // On reinstall, existing mailboxes skip the tour. Explicit unfinished
+    // steps survive a reload even if the user previously explored offline.
+    if (!fresh && !state.connected && !state.mailboxStep && !state.mailboxStarted) state.mailboxDone = true;
     state.connected = true;
-    if (!fresh && !state.mailboxDone) state.mailboxDone = true;
+    delete state.browsed;
+    if (fresh && !state.mailboxDone) state.mailboxStarted = true;
     save(); refreshAssistant();
     const ticket=++onboardingRevision;
     const owner=activeMailAccount()?.id;
@@ -250,28 +283,23 @@
     assistantHistoryChecked = true;
     inviteMailbox();
   }
-  el('onboarding-restore').onclick = () => {
-    el('onboarding-overlay').classList.add('hidden');
-    showSystemView('maintenance');
-    el('btn-import-portable').scrollIntoView({block:'center'});
-    el('btn-import-portable').focus();
-  };
   el('onboarding-later').onclick = () => {
-    state.browsed = true; save(); el('onboarding-overlay').classList.add('hidden');
-    show(mailaiText('尚未连接邮箱'), mailaiText('连接邮箱后即可同步邮件并启用四层安全检测；小邮 Agent 工作台与模型服务可稍后按需配置，你也可以先在设置中浏览功能。'), mailaiText('连接邮箱'), () => { el('onboarding-overlay').classList.remove('hidden'); hideCard(); });
+    window.mailaiStart.leave();
+    show(mailaiText('尚未连接邮箱'), mailaiText('连接邮箱后即可同步邮件并启用四层安全检测；小邮 Agent 工作台与模型服务可稍后按需配置，你也可以先在设置中浏览功能。'), mailaiText('连接邮箱'), () => window.mailaiStart.welcome(_systemConfig));
+    card.querySelector('.action-primary').focus();
   };
   document.querySelectorAll('[data-learn-step] .help-step-number').forEach(number => {
     number.insertAdjacentHTML('beforeend', desktopIcon('check'));
   });
   const replay = document.createElement('button'); replay.className = 'guide-replay-action'; replay.type = 'button';
   replay.innerHTML = `${desktopIcon('refresh')}<span data-i18n="guide.replay">重新体验引导</span>`;
-  replay.onclick = () => { state.mailboxDone = state.aiDone = state.deferred = false; state.mailboxStep = 0; save(); if (!_systemConfig?.mail?.logged_in) return el('onboarding-overlay').classList.remove('hidden'); hideSystemView(); mailboxRunning = true; mailboxStep(); };
+  replay.onclick = () => { state.mailboxDone = state.aiDone = state.deferred = false; state.mailboxStep = 0; save(); if (!_systemConfig?.mail?.logged_in) return window.mailaiStart.welcome(_systemConfig); hideSystemView(); mailboxRunning = true; mailboxStep(); };
   document.querySelector('[data-system-panel="guide"] .guide-intro-actions').append(replay);
   applyI18n(replay);
-  window.mailOnboarding = {openModel, refreshAssistant, disconnected, connected, progress, opened: () => {
+  window.mailOnboarding = {openModel, refreshAssistant, disconnected, connected, progress, syncChanged, opened: () => {
     if (!state.readDone) { state.readDone = true; save(); }
     inviteAi();
-  }, configChanged: () => setTimeout(() => { refreshAssistant(); inviteAi(); notify(); }, 0), answered: () => {
+  }, configChanged: () => setTimeout(() => { refreshAssistant(); inviteAi(); syncChanged(); notify(); }, 0), answered: () => {
     const guided = aiRunning; state.aiDone = true; state.assistantUsed = true; aiRunning = false; save();
     if (state.mailboxDone) hideCard();
     inviteAi();

@@ -1,20 +1,41 @@
 from typing import Any, Literal
 """接口请求模型（Pydantic）。从 server.py 集中拆分，供各路由模块复用。"""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 
 class MailLoginRequest(BaseModel):
     host: str
-    port: int = 993
+    port: int = Field(993, ge=1, le=65535, strict=True)
     user: str
-    password: str
+    password: str = Field(min_length=1, repr=False)
     ssl: bool = True
     verify_ssl: bool = True
     smtp_host: str
-    smtp_port: int = 465
+    smtp_port: int = Field(465, ge=1, le=65535, strict=True)
     smtp_ssl: bool = True
     smtp_starttls: bool = False
     smtp_verify_ssl: bool = True
+    defer_initialization: bool = False
+    allow_session_fallback: bool = True
+
+    @field_validator("smtp_starttls")
+    @classmethod
+    def validate_transport(cls, value: bool, info: ValidationInfo) -> bool:
+        # Field-level validation keeps the password out of FastAPI's 422 detail.
+        if value and info.data.get("smtp_ssl", True):
+            raise ValueError("SMTP 不能同时使用 SSL 和 STARTTLS，请选择一种加密方式。")
+        return value
+
+    @field_validator("host", "smtp_host", "user")
+    @classmethod
+    def validate_address(cls, value: str, info: ValidationInfo) -> str:
+        value = value.strip()
+        if not value or any(ch in value for ch in "\r\n\0"):
+            raise ValueError("请填写有效的邮箱账号和服务器地址。")
+        if info.field_name != "user" and (any(ch.isspace() for ch in value) or
+                                           any(ch in value for ch in "/@?#\\")):
+            raise ValueError("请只填写服务器主机名或 IP 地址。")
+        return value
 
 
 class AccountSwitchRequest(BaseModel):

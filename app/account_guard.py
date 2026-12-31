@@ -158,6 +158,10 @@ class AccountGuardMiddleware:
         # run in the outer LocalOriginMiddleware.
         if path in {"/api/ui-preferences", "/api/ui-preferences.js"}:
             return await self.app(scope, receive, send)
+        # A pending login owns the exclusive account lease. Its flow controls
+        # use a separate lock and must stay reachable during IMAP verification.
+        if path in {"/api/oauth/status", "/api/oauth/cancel"}:
+            return await self.app(scope, receive, send)
         # QR polling and channel configuration touch their own database only.
         # Keep a slow platform handshake from blocking desktop mailbox switching;
         # actual remote mail commands acquire account-scoped work separately.
@@ -183,6 +187,7 @@ class AccountGuardMiddleware:
                 return await response(scope, receive, send)
         exclusive = path in {
             '/api/oauth/complete',
+            '/api/system/mail/account/update',
             '/api/system/portable-backups/restore',
             "/api/system/server-cleanup/execute",
             "/api/system/mail/login", "/api/system/mail/logout", "/api/system/mail/switch"

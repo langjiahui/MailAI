@@ -10980,7 +10980,7 @@ html[data-theme] body :is(.attachment-preview-action,.attachment-save-action):ho
 html[data-theme] body #attachment-center .attachment-preview-action{color:var(--desk-accent);background:var(--desk-muted-surface);border:0}
 @media(max-width:600px){.file-preview header{flex-wrap:wrap}.file-preview header>div{flex-basis:calc(100% - 50px)}.file-preview header>button{position:absolute;right:14px;top:14px}.file-preview header>a{font-size:12px}.attachment-row{max-width:100%}}
 .file-preview header{display:flex;align-items:center;gap:18px;padding:20px 24px;background:#fff;border-bottom:1px solid #e1e8e4}.file-preview header>div{flex:1;min-width:0}.file-preview small{color:#71817a;font-size:12px}.file-preview h2{font-size:17px;margin:5px 0 0;overflow-wrap:anywhere}.file-preview header>a{white-space:nowrap;color:#28735b;text-decoration:none}.file-preview button{cursor:pointer;border:1px solid #dce6e0;background:#fff;color:#365c4d;border-radius:8px;padding:6px 12px}.file-preview header>button{font-size:25px;line-height:1}.file-preview-note{font-size:13px;margin:0;padding:12px 24px;color:#64746c}.file-preview main{flex:1;min-height:0;overflow:auto;padding:0 24px 24px;text-align:center}.file-preview main>img{max-width:100%;height:auto;object-fit:contain}.file-preview iframe{width:100%;height:100%;border:0;background:white}.file-preview pre{margin:0;padding:26px;background:#fff;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.85 system-ui,sans-serif;border-radius:10px}.file-preview button:focus-visible:where(:not([data-pointer-focus])),.file-preview a:focus-visible:where(:not([data-pointer-focus])){outline:3px solid #81bba6;outline-offset:3px}@media(max-width:600px){.file-preview header{padding:14px;gap:10px}.file-preview main{padding:0 12px 12px}.file-preview header>a{font-size:13px}}
-.file-sheet-picker{display:block;max-width:100%;padding:8px 12px;margin:0 0 12px;border:1px solid #cdded5;border-radius:8px;background:#fff;color:#253c34;font:inherit}.file-sheet-scroll{overflow:auto;max-height:calc(100% - 54px);background:white;text-align:left;border:1px solid #dce6e0;border-radius:8px}.file-sheet-scroll table{border-collapse:separate;border-spacing:0;font:13px/1.5 system-ui;min-width:100%}.file-sheet-scroll td,.file-sheet-scroll th{padding:8px 12px;min-width:90px;max-width:360px;border-right:1px solid #e1e8e4;border-bottom:1px solid #e1e8e4;white-space:pre-wrap;overflow-wrap:anywhere}.file-sheet-scroll th{background:#edf4f0;color:#547263;font-weight:600;position:sticky;left:0;min-width:36px}.file-sheet-scroll thead th{top:0;z-index:2;text-align:center}.file-sheet-scroll tbody tr:hover td{background:#f4faf6}
+.file-sheet-picker{display:block;max-width:100%;padding:8px 12px;margin:0 0 12px;border:1px solid #cdded5;border-radius:8px;background:#fff;color:#253c34;font:inherit}.file-sheet-scroll{overflow:auto;max-height:calc(100% - 54px);background:white;text-align:left;border:1px solid #dce6e0;border-radius:8px}.file-sheet-scroll table{border-collapse:separate;border-spacing:0;font:13px/1.5 system-ui;min-width:100%}.file-sheet-scroll td,.file-sheet-scroll th{padding:8px 12px;min-width:90px;max-width:360px;border-right:1px solid #e1e8e4;border-bottom:1px solid #e1e8e4;white-space:pre-wrap;overflow-wrap:anywhere}.file-sheet-scroll th{background:#edf4f0;color:#547263;font-weight:600;position:sticky;left:0;min-width:36px}.file-sheet-scroll thead th{top:0;z-index:2;text-align:center}.file-sheet-scroll tbody tr:hover td{background:#f4faf6}.file-sheet-scroll tbody tr.preview-row-highlight td{background:#dff2e8;font-weight:500}.file-sheet-scroll tbody tr.preview-row-highlight th{background:#c5e5d5;color:#1b4d38}
 .file-preview{width:min(1180px,calc(94vw / var(--fz,1)));height:calc(92vh / var(--fz,1));max-height:calc(94vh / var(--fz,1))}.file-reader-tools{display:flex;align-items:center;gap:10px;padding:8px 0 12px;flex-wrap:wrap}.file-reader-tools select{padding:7px 10px;background:#fff;color:#365c4d;border:1px solid #dce6e0;border-radius:8px}.file-reader-tools span{font-size:13px;min-width:60px}.file-reader-tools button:disabled{opacity:.4;cursor:default}.file-reader-viewport{height:calc(100% - 52px);overflow:auto;background:#e9eeeb;padding:24px;box-sizing:border-box;border-radius:10px;text-align:center}.file-reader-paper{display:block;width:794px;max-width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 3px 18px #152c351a;box-sizing:border-box;color:#25332c}.file-reader-viewport article{padding:48px 56px;text-align:left;font:16px/1.9 system-ui,sans-serif;overflow-wrap:anywhere;min-height:600px}.file-reader-paper h1{font-size:28px;line-height:1.45;margin:0 0 24px}.file-reader-paper h2{font-size:22px;margin:26px 0 14px}.file-reader-paper h3{font-size:18px}.file-reader-paper p{margin:0 0 14px;white-space:pre-wrap}.file-reader-paper img{max-width:100%;height:auto}.file-reader-paper table{border-collapse:collapse;width:100%;font-size:14px;margin:18px 0;table-layout:fixed}.file-reader-paper td,.file-reader-paper th{border:1px solid #cfd8d3;padding:9px;vertical-align:top}.file-reader-paper blockquote{border-left:3px solid #9fbbad;margin:16px 0;padding-left:16px}@media(max-width:600px){.file-reader-viewport{padding:10px}.file-reader-viewport article{padding:22px 18px;font-size:15px}.file-preview header{align-items:flex-start}.file-preview h2{font-size:14px}}
 
 /* Keep the preview chrome in the active theme; original PDF/image pixels stay intact. */
@@ -11021,6 +11021,10 @@ html[data-theme="dark"] .file-sheet-scroll { color:#dde7e1; background:#181f1b; 
 html[data-theme="dark"] .file-sheet-scroll :is(td,th) { border-color:rgba(180,210,194,.1); }
 html[data-theme="dark"] .file-sheet-scroll th { color:#cbd6d0; background:#202a24; }
 html[data-theme="dark"] .file-sheet-scroll tbody tr:hover td { background:#222d26; }
+html[data-theme="dark"] .file-sheet-scroll tbody tr.preview-row-highlight td { background:rgba(82,174,132,.22); font-weight:500; }
+html[data-theme="dark"] .file-sheet-scroll tbody tr.preview-row-highlight th { background:rgba(82,174,132,.34); color:#e6f6ee; }
+html[data-reward-theme] .file-sheet-scroll tbody tr.preview-row-highlight td { background:var(--reward-selected); color:var(--reward-ink); font-weight:500; }
+html[data-reward-theme] .file-sheet-scroll tbody tr.preview-row-highlight th { background:color-mix(in srgb,var(--reward-selected) 82%,var(--reward-accent)); color:var(--reward-ink); }
 html[data-theme="dark"] .file-preview :is(main,.file-reader-viewport,.file-sheet-scroll) { scrollbar-color:#35423b #141b17; }
 html[data-theme="dark"] .file-preview ::-webkit-scrollbar-thumb { background:#35423b; border-radius:8px; }
 html[data-theme="dark"] .file-preview ::-webkit-scrollbar-track { background:#141b17; }
@@ -13320,6 +13324,10 @@ dialog[open] { animation:menuReveal 180ms ease-out; }
     opacity:0;
     pointer-events:none;
   }
+  /* Keep the standalone address book laid out only during its opacity exit.
+     Dropping the temporary marker must not start another display transition. */
+  #contact-center.attachment-center.hidden { transition-property:opacity; }
+  #contact-center.attachment-center.hidden[data-contact-exit] { display:grid!important; }
   :is(.modal .modal-content,.compose-modal > .compose-card,.attachment-center .attachment-center-card,
       .compose-subdialog > section,.drawer .drawer-panel,.task-center,#compose-ai-panel) {
     transition:transform 160ms cubic-bezier(.2,.8,.2,1);
@@ -21756,14 +21764,14 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 .mail-login-address-form label span { color:var(--muted); font-size:11px; font-weight:400; }
 .mail-login-address-row { display:flex; gap:8px; }
 .mail-login-address-row input { min-width:0; flex:1; }
-.mail-login-address-row button { flex:none; border:1px solid var(--border); border-radius:9px; padding:0 16px; color:var(--text); background:var(--surface-soft); }
+.mail-login-address-row button { display:inline-flex; gap:6px; align-items:center; flex:none; border:1px solid var(--border); border-radius:9px; padding:0 16px; color:var(--text); background:var(--surface-soft); }
 .mail-login-address-row button:enabled { color:var(--primary-deep); border-color:var(--primary); background:var(--primary-soft); }
 #mail-login-address-hint { color:var(--muted); font-size:11px; line-height:1.6; margin:8px 0 0; }
 #mail-login-address-hint:empty { display:none; }
 .mail-login-providers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.mail-login-providers button { position:relative; display:flex; align-items:center; gap:12px; min-height:88px; padding:15px; text-align:left; border:1px solid var(--border); border-radius:13px; background:var(--surface); color:var(--text); transition:background .15s,border-color .15s; }
-.mail-login-providers button:hover { background:var(--surface-soft); border-color:var(--primary); }
-.mail-login-dialog button:focus-visible:where(:not([data-pointer-focus])), .mail-login-dialog input:focus-visible:where(:not([data-pointer-focus])) { outline:2px solid var(--primary); outline-offset:3px; }
+.mail-login-providers button { position:relative; display:flex; align-items:center; gap:12px; min-height:88px; padding:15px; text-align:left; border:1px solid var(--border); border-radius:13px; background:var(--surface); color:var(--text); transition:background var(--icon-settle),border-color var(--icon-settle); }
+.mail-login-providers button:enabled:is(:hover,:focus-visible:where(:not([data-pointer-focus]))) { transition-duration:var(--icon-enter); background:var(--surface-soft); border-color:var(--primary); }
+.mail-login-dialog :is(button,a,input,summary):focus-visible:where(:not([data-pointer-focus])), .mail-login-confirm input:focus-visible:where(:not([data-pointer-focus])) { outline:2px solid var(--primary); outline-offset:3px; }
 .mail-login-providers button>span:nth-child(2) { min-width:0; display:grid; gap:6px; }
 .mail-login-providers button[data-recommended="true"] { border-color:var(--primary); background:var(--primary-soft); }
 .mail-login-provider-badge { position:absolute; top:7px; right:10px; font-size:9px; color:var(--primary-deep); }
@@ -21791,7 +21799,7 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 #mail-login-status[aria-busy="true"]::before { content:''; flex:none; width:12px; height:12px; margin-top:4px; border:2px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:mailLoginSpin .8s linear infinite; }
 #mail-login-cancel-auth { display:block; margin:12px auto 0; border:0; color:var(--muted); background:transparent; padding:5px 10px; }
 #mail-login-cancel-auth[hidden] { display:none; }
-#mail-login-cancel-auth:hover { color:var(--text); }
+#mail-login-cancel-auth:enabled:is(:hover,:focus-visible:where(:not([data-pointer-focus]))) { color:var(--text); }
 #mail-login-status[data-error="true"] { color:var(--danger-deep); }
 .mail-login-admin { margin-top:24px; padding-top:16px; border-top:1px solid var(--border); }
 .mail-login-admin summary { cursor:pointer; font-size:12px; color:var(--muted); }
@@ -21812,16 +21820,25 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 .mail-login-credential-heading button { padding:3px 0; border:0; background:transparent; color:var(--primary-deep); font:inherit; cursor:pointer; font-size:12px; }
 .mail-login-credential-guide summary { cursor:pointer; font-size:12px; color:var(--muted); }
 .mail-login-credential-guide p { font-size:12px; line-height:1.8; color:var(--muted); margin:12px 0; }
+.mail-login-credential-heading button:enabled:is(:hover,:focus-visible:where(:not([data-pointer-focus]))), #mail-login-configure:enabled:is(:hover,:focus-visible:where(:not([data-pointer-focus]))) { text-decoration:underline; }
 .mail-login-credential-guide a, .mail-login-dialog a { color:var(--primary-deep); font-size:12px; }
 .mail-login-credential-error { color:var(--danger-deep); font-size:12px; line-height:1.7; margin:12px 0 0; }
-.mail-login-credential-error[hidden] { display:none; }
+.mail-login-credential-error[hidden],
+:is(#mail-add-panel,#onboarding-form) .mail-login-confirm[hidden] { display:none; }
+:is(#mail-add-panel,#onboarding-form) label.mail-login-confirm {
+  grid-column:1/-1; display:flex; gap:9px; align-items:baseline; min-width:0;
+  line-height:1.6; font-weight:500; color:var(--text); cursor:pointer;
+}
+:is(#mail-add-panel,#onboarding-form) .mail-login-confirm input { flex:none; }
+:is(#mail-add-panel,#onboarding-form) .mail-login-confirm.unsafe { color:var(--danger-deep); }
+:is(#mail-add-panel,#onboarding-form) :is(.provider-hint,.mail-login-credential-error) { overflow-wrap:anywhere; }
 .mail-login-password-wrap { position:relative; display:flex; align-items:center; width:100%; min-width:0; }
 .mail-login-password-wrap input { flex:1 1 auto; width:100%; min-width:0; box-sizing:border-box; padding-right:48px!important; }
 /* WebView2 supplies its own reveal control; keep only the accessible app button. */
 .mail-login-password-wrap input::-ms-reveal,
 .mail-login-password-wrap input::-ms-clear { display:none; }
 .mail-login-password-toggle { position:absolute; top:50%; right:5px; transform:translateY(-50%); display:grid; place-items:center; width:34px; height:34px; padding:0; border:0; border-radius:7px; color:var(--muted); background:transparent; cursor:pointer; }
-.mail-login-password-toggle:is(:hover,:focus-visible:where(:not([data-pointer-focus]))) { background:var(--primary-soft); color:var(--primary-deep); }
+.mail-login-password-toggle:enabled:is(:hover,:focus-visible:where(:not([data-pointer-focus]))) { background:var(--primary-soft); color:var(--primary-deep); }
 .mail-login-password-toggle svg { width:18px; height:18px; }
 .mail-login-address-error { display:block; margin:7px 0 0; color:var(--danger-deep); font-size:11px; line-height:1.5; }
 .mail-login-address-error[hidden] { display:none; }
@@ -21868,6 +21885,8 @@ html[data-theme] body #onboarding-form .onboarding-alternatives button:is(:hover
 html[data-theme="dark"] .mail-login-primary { color:#10271d; }
 html[data-theme="dark"] .account-detail #mail-add-panel[data-login-provider],html[data-theme="dark"] .account-detail #mail-add-panel[data-login-provider] .provider-hint { background:transparent!important; box-shadow:none!important; border:0!important; }
 @keyframes mailLoginSpin { to { transform:rotate(360deg); } }
+html[data-ui-motion-paused] #mail-login-status[aria-busy="true"]::before { animation:none; }
+html[data-ui-motion-paused] .mail-login-providers button { transition:none; }
 @media(prefers-reduced-motion:reduce) { #mail-login-status[aria-busy="true"]::before { animation:none; } .mail-login-providers button { transition:none; } }
 @media(max-width:1240px) {
   .account-detail #mail-add-panel[data-login-provider] { grid-template-columns:minmax(0,1fr); gap:18px; }
@@ -35371,5 +35390,253 @@ html[data-theme] body #assistant-panel .xy-preview-tools button:last-child {marg
  html[data-theme] body #assistant-panel .xy-file-entry {padding:8px;gap:3px;grid-template-columns:1fr auto}
  html[data-theme] body #assistant-panel .xy-file-entry .skill-file-btn {grid-column:1/-1}
  html[data-theme] body #assistant-panel .xy-file-entry .xy-download {justify-self:start}
+}
+
+
+/* ---- mail-start.css ---- */
+mailai-sheet[data-s="mail-start.css"]{--s:0}
+/* The overlay is sized in the current window's zoomed CSS pixels. */
+html[data-theme] body #onboarding-overlay {
+  container:first / size;
+  padding:clamp(10px,2.5vmin,32px);
+  background:radial-gradient(ellipse at 15% 14%,color-mix(in srgb,var(--primary) 9%,transparent),transparent 52%),
+    radial-gradient(ellipse at bottom right,color-mix(in srgb,var(--primary) 5%,transparent),transparent 54%),var(--bg)!important;
+  backdrop-filter:none;
+  color:var(--text);
+  grid-template:minmax(0,1fr) / minmax(0,1fr);
+}
+#onboarding-overlay [hidden], #first-smtp-notice[hidden] {display:none!important}
+#onboarding-overlay :is(#first-card,#example-mailbox) {
+  --card-pad:clamp(24px,4.5cqw,54px);
+  width:min(100%,1010px); max-height:100%; min-width:0; min-height:0;
+  padding:0; background:var(--surface); color:var(--text);
+  border-radius:26px; border:1px solid var(--border);
+  display:grid; grid-template-columns:minmax(0,40fr) minmax(0,60fr); grid-template-rows:minmax(0,1fr);
+  box-shadow:0 22px 68px color-mix(in srgb,var(--text) 8%,transparent);
+  overflow:clip;
+}
+/* Keep the illustration independent of the form's natural height. The shore
+   meets the heading at the same point as help, errors and settings expand. */
+.first-intro {
+  --sky-high:#91d6d6; --sky-low:#ffedcc; --haze:#ffefcd; --sunlight:#ffcb86;
+  --ridge:#88bdb7; --hill:#549e99; --reflection:#ffefc9; --river:#97d7c7;
+  --wood:#286d6b; --glen:#114842; --cloud:#fffdf4; --route:#518c87;
+  --wall:#fff2d1; --eave:#ffcc92; --roof:#b86c49; --window:#ffd449;
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+  background:var(--glen); min-width:0; isolation:isolate; overflow:clip; color:#f8fffa;
+  padding:0 28px 36px;
+}
+html[data-theme="dark"] .first-intro {
+  --sky-high:#0b2039; --sky-low:#28517a; --haze:#c2a7ac; --sunlight:#73889d;
+  --ridge:#456e8c; --hill:#275978; --reflection:#e6d6b1; --river:#40739a;
+  --wood:#103b51; --glen:#082436; --cloud:#7796b5; --route:#d4e9f6;
+  --wall:#6c8394; --eave:#345064; --roof:#1b354b; --window:#ffd793;
+}
+html[data-reward-theme] .first-intro {
+  --glen:color-mix(in srgb,var(--reward-accent) 32%,#0b262a);
+  --wood:color-mix(in srgb,var(--reward-accent) 58%,#154745);
+}
+html[data-reward-theme="theme_monochrome"] .first-valley {filter:grayscale(1)}
+html[data-reward-theme="theme_monochrome"] .first-intro {--glen:#282828}
+.first-intro .onboarding-brand {position:absolute; margin:0; left:26px; top:21px; letter-spacing:-.04em; color:#123f3b}
+html[data-theme="dark"] .first-intro .onboarding-brand {color:#e3f9fa}
+.first-valley {
+  position:absolute; left:0; top:38.5%; width:100%; height:min(77%,118cqw);
+  translate:0 -50%; z-index:-1; pointer-events:none;
+  background:linear-gradient(var(--sky-high),var(--glen));
+}
+.valley-panorama {display:block; width:100%; height:100%; overflow:visible}
+.valley-night,html[data-theme="dark"] .valley-day {display:none}
+html[data-theme="dark"] .valley-night {display:block; fill:#fff5d9}
+.valley-fireflies {fill:#fff8ba; opacity:.85}
+.valley-route {transform:translate(-9px,-5px) rotate(-5deg); transform-origin:120px 96px}
+.valley-clouds {opacity:.83}
+html[data-theme="dark"] .valley-clouds {opacity:.38}
+#first-bird {
+  color:inherit; cursor:pointer; width:min(68%,260px); aspect-ratio:1;
+  position:absolute; top:42%; transform:translateY(-50%);
+  margin:0; padding:0; border:0; background:none; border-radius:50%;
+}
+#first-bird:disabled {opacity:1; cursor:default}
+#first-bird .mail-companion {pointer-events:none; filter:drop-shadow(0 12px 12px #143b4820)}
+#first-bird .companion-shadow {opacity:0}
+#first-bird.first-private .mail-companion {rotate:-10deg; --look-x:-2px}
+.first-intro-copy {text-align:center; line-height:1.6; max-width:304px; z-index:1}
+.first-intro-copy strong {font-size:22px; letter-spacing:.02em}
+#first-card #first-speech {font-size:14px; margin:7px 0 0; min-height:3.3em; color:#e2f2ed; text-wrap:pretty}
+#first-card .first-intro #first-bird:focus-visible:where(:not([data-pointer-focus])) {outline-color:white}
+@keyframes valley-cloud-drift {from{translate:-13px 0}to{translate:12px 0}}
+@keyframes valley-glimmer {0%,100%{opacity:.3} 57%{opacity:1}}
+@keyframes valley-flight {
+  0% {transform:translate(0,0) rotate(0)}
+  32% {transform:translate(30px,-14px) rotate(-6deg)}
+  70% {transform:translate(146px,-44px) rotate(7deg); opacity:1}
+  82% {transform:translate(230px,-52px) rotate(-5deg);opacity:0}
+  83% {transform:translate(-130px,36px) rotate(-10deg);opacity:0}
+  100% {transform:translate(0,0) rotate(0);opacity:1}
+}
+@keyframes valley-wing {0%,100%{rotate:0deg}35%{rotate:20deg}65%{rotate:8deg}84%{rotate:16deg}}
+@keyframes valley-letter {0%,100%{translate:0 0}40%{translate:-1px -4px;rotate:-7deg}70%{translate:-1px -3px}}
+@keyframes valley-glide {0%,100%{translate:0 1px}48%{translate:0 -4px}}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-ui-motion-paused]) body:not(.companion-still,.companion-paused,.companion-quiet) .first-intro {
+    --glide:valley-glide 5.6s ease-in-out infinite;
+    --drift:valley-cloud-drift 24s ease-in-out alternate infinite;
+    --shine:valley-glimmer 6s ease-in-out infinite;
+    --greet:valley-wing .85s ease-in-out;
+    --flight:valley-flight 2.1s ease-in-out;
+    --delivery:valley-letter 1.1s ease-in-out;
+    --portrait-ease:translate var(--icon-enter) var(--icon-ease), rotate var(--motion-slow) var(--icon-ease);
+  }
+}
+.first-intro .valley-clouds {animation:var(--drift,none)}
+.first-intro .valley-light {animation:var(--shine,none); animation-delay:var(--delay)}
+.first-intro .valley-plane {transform-origin:135px 112px}
+.first-intro[data-scene="greeting"] .valley-plane, .first-intro[data-scene="letter"] .valley-plane {animation:var(--flight,none)}
+.first-intro[data-scene="greeting"] .companion-arm-left {transform-origin:32px 68px; animation:var(--greet,none)}
+.first-intro[data-scene="letter"] .companion-bag {transform-origin:69px 79px; animation:var(--delivery,none)}
+#first-bird .mail-companion {transition:var(--portrait-ease,none)}
+.first-intro:is([data-scene="intro"],[data-scene="greeting"]) #first-bird .companion-figure {animation:var(--glide,none)}
+.first-intro:is([data-scene="private"],[data-scene="retryHint"]) :is(.valley-light,.valley-clouds,.companion-figure) {animation-play-state:paused}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-ui-motion-paused]) body:not(.companion-still,.companion-paused,.companion-quiet) #first-bird:enabled:not(.first-private):is(:hover,:focus-visible:where(:not([data-pointer-focus]))) .mail-companion {
+    translate:0 -3px; rotate:4deg;
+  }
+}
+#first-login,#first-stage {
+  min-width:0; min-height:0; overflow:auto; padding:var(--card-pad);
+  overscroll-behavior:contain; overflow-wrap:anywhere;
+}
+#first-card h2,#example-mailbox h2 {margin:0 0 12px; font-size:28px; line-height:1.3; letter-spacing:-.035em}
+#first-card p, #example-mailbox p {font-size:14px; line-height:1.7; color:var(--muted); margin:0}
+#first-login:has(.mail-login-await-provider) #onboarding-back,
+#first-login:not(:has(.mail-login-await-provider)) :is(#first-address-form,.first-welcome,#first-try),
+#first-login:has(#first-restore:not([hidden])) :is(.first-welcome,#first-try,#onboarding-restore,#onboarding-manage-accounts) {display:none!important}
+#first-address-form {margin-top:26px; gap:9px}
+#first-privacy,.first-link,#first-try,#first-capabilities>div,#example-ask {
+  display:flex; align-items:center; gap:8px; line-height:1.55; font-size:13px;
+}
+#first-privacy {color:var(--muted); align-items:flex-start; font-size:12px}
+#first-privacy .desktop-icon {margin-top:1px; color:var(--primary-deep); flex:none}
+#first-card .first-input {position:relative}
+.first-input .desktop-icon {position:absolute; left:16px; top:calc(50% - 8px); color:var(--primary-deep)}
+#first-card #first-address {width:100%; min-height:50px; padding-left:44px; font-size:15px}
+#first-card :is(input:not([type="checkbox"]),select),#example-answer textarea {
+  color:var(--text); background:var(--surface-soft); border:1px solid color-mix(in srgb,var(--muted) 28%,var(--surface));
+  font-family:inherit; font-weight:450; border-radius:11px; min-width:0; padding:11px 13px; font-size:14px;
+}
+#first-card #onboarding-password {padding-right:44px}
+#first-card input:is(:focus:where(:not([data-pointer-focus])),:focus-visible:where(:not([data-pointer-focus]))),#example-answer textarea:focus:where(:not([data-pointer-focus])) {outline:2px solid var(--primary); outline-offset:1px; box-shadow:none}
+#first-next {margin-top:12px}
+#onboarding-overlay :is(.first-link,#mail-login-onboarding,#onboarding-form .onboarding-alternatives button,#onboarding-manage-accounts) {
+  font:inherit; font-size:13px; font-weight:550; padding:7px 9px;
+  border:0; border-radius:9px; color:var(--primary-deep); background:transparent;
+  box-shadow:none; cursor:pointer; justify-content:center; gap:6px;
+}
+#onboarding-overlay :is(.first-link,#mail-login-onboarding,#onboarding-form .onboarding-alternatives button,#onboarding-manage-accounts):enabled:is(:hover,:focus-visible:where(:not([data-pointer-focus]))) {
+  background:var(--primary-soft); color:var(--text);
+}
+#onboarding-overlay :is(button,summary,select,a):focus-visible:where(:not([data-pointer-focus])),#example-mailbox [data-source]:focus-visible:where(:not([data-pointer-focus])) {
+  outline:2px solid var(--primary); outline-offset:2px;
+}
+#first-login #mail-login-onboarding {display:flex; margin:8px auto 0; width:auto}
+#first-login #onboarding-form {gap:12px; grid-template-columns:minmax(0,1fr)}
+.first-submit-row {display:flex; align-items:center; gap:14px}
+.first-submit-row #onboarding-submit {flex:1}
+#onboarding-form:not(:has(#onboarding-confirm-server:required:not(:checked))) #first-review {display:none}
+#first-login #onboarding-form.mail-login-await-provider {gap:2px}
+#first-login #onboarding-form .onboarding-alternatives {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; margin:10px -6px 0}
+#first-login #onboarding-form .onboarding-alternatives button {padding:6px}
+#first-login .onboarding-advanced {color:var(--muted)}
+#first-login #onboarding-back {margin:0 0 6px -8px}
+#first-login .mail-login-credential-guide {gap:7px; padding-block:9px}
+#first-login .mail-login-credential-guide p {margin-block:8px; font-size:13px}
+#first-login #onboarding-error {background:none; color:var(--danger-deep); line-height:1.6; padding:0}
+#first-login:has(#onboarding-form:not(.mail-login-await-provider)) {padding-block:min(32px,4cqh)}
+#onboarding-form:not(.mail-login-await-provider) .first-fields {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:inherit; min-height:0;
+  margin:-5px -8px; padding:5px 8px; overflow:auto; scroll-padding:10px;
+  max-height:max(160px,100cqh - 215px);
+}
+#first-login:has(#first-restore:not([hidden])):has(#onboarding-form:not(.mail-login-await-provider)) #first-restore p {display:none}
+#first-login:has(#first-restore:not([hidden])):has(#onboarding-form:not(.mail-login-await-provider)) .first-fields {max-height:max(160px,100cqh - 290px)}
+#first-smtp-notice {font-size:13px; margin:14px 0; color:var(--warn-deep); line-height:1.5}
+.first-security {margin-top:12px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px}
+.first-security select {width:100%; padding:8px}
+#first-login .first-security label,#mail-add-panel .first-security label {margin:0}
+#first-capabilities {display:grid; gap:14px; padding:24px 0; color:var(--text)}
+#first-capabilities .desktop-icon {color:var(--primary-deep)}
+#first-progress {font-size:14px; line-height:1.6; color:var(--primary-deep); margin-top:14px}
+#first-actions {display:flex; align-items:center; gap:12px; margin-top:24px; flex-wrap:wrap}
+#first-actions .onboarding-submit {flex-basis:100%}
+#onboarding-overlay #example-mailbox {display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); height:min(100%,700px)}
+#example-mailbox header {display:flex; justify-content:space-between; align-items:center; padding:26px 34px; gap:16px; border-bottom:1px solid var(--border)}
+#example-mailbox header button {flex:none}
+#example-mailbox header p {font-size:13px}
+#example-mailbox h2 {font-size:22px; margin-bottom:4px}
+#example-mailbox h3 {color:var(--text); margin:0; font-size:20px}
+.example-columns {display:grid; grid-template-columns:minmax(226px,31%) minmax(0,1fr); min-height:0; grid-template-rows:minmax(0,1fr)}
+.example-columns :is(nav,article) {overflow:auto; overscroll-behavior:contain; min-width:0; overflow-wrap:anywhere}
+.example-columns nav {background:var(--surface-soft); padding:16px 12px}
+.example-columns nav button {display:grid; gap:9px; padding:16px 14px; background:transparent; width:100%; text-align:left; border:0; border-radius:12px; font:inherit; cursor:pointer; color:var(--text); margin-bottom:6px}
+.example-columns nav button:is(:hover,:focus-visible:where(:not([data-pointer-focus]))) {background:var(--surface)}
+.example-columns nav button[aria-pressed="true"] {background:var(--primary-soft); color:var(--primary-deep)}
+.example-columns nav button>span {display:flex; gap:6px; align-items:center; font-size:12px}
+.example-columns nav time {margin-left:auto; font-variant-numeric:tabular-nums}
+.example-columns article {padding:28px 34px; scroll-padding:18px}
+.example-sender {display:flex; flex-wrap:wrap; gap:4px 10px; color:var(--muted); font-size:13px; margin:9px 0 22px}
+#example-mailbox article p {color:var(--text); line-height:1.9; white-space:pre-line}
+#example-mailbox table {margin-top:20px; border-collapse:collapse; width:100%; font-size:13px; text-align:left; color:var(--text)}
+#example-mailbox caption {text-align:left; font-weight:650; margin-bottom:8px}
+#example-mailbox caption svg {margin-right:6px; vertical-align:middle}
+#example-mailbox :is(th,td) {border-bottom:1px solid var(--border); padding:8px}
+#example-mailbox thead {color:var(--muted)}
+#example-mailbox .example-source {background:var(--primary-soft); outline:2px solid var(--primary)}
+.example-question {display:flex; align-items:center; gap:14px; margin:24px 0 12px}
+.example-question .companion-avatar {display:block; width:56px; height:56px; flex:none}
+#example-ask {color:var(--primary-deep); background:transparent; padding:4px 0; border:0; font-weight:600; cursor:pointer; text-align:left}
+#example-ask:is(:hover,:focus-visible:where(:not([data-pointer-focus]))) {text-decoration:underline}
+#example-answer label {display:grid; gap:8px; margin-top:14px; color:var(--muted)}
+#example-answer textarea {resize:vertical; width:100%; line-height:1.6}
+@container first (min-width:781px) {
+  #onboarding-overlay #first-card {min-height:min(100%,510px)}
+  .first-intro {container-type:size; background:linear-gradient(var(--sky-high) 28%,var(--glen) 56%)}
+  .first-intro-copy {margin-bottom:max(0px,50cqh - 85cqw)}
+  .first-intro #first-bird {width:min(66cqw,260px,50cqh)}
+  #first-login,#first-stage {align-self:safe center; max-height:100%; width:100%}
+}
+@container first (max-width:780px) {
+  #onboarding-overlay #first-card {grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); width:min(590px,100%)}
+  .first-intro {background:linear-gradient(115deg,var(--glen),var(--wood)); flex-direction:row; justify-content:flex-start; padding:10px 22px; gap:14px}
+  .first-intro .onboarding-brand,.first-valley {display:none}
+  #first-bird {width:62px; flex:none; position:static; transform:none}
+  .first-intro-copy {text-align:left; margin:0; max-width:none}
+  .first-intro-copy strong {font-size:15px}
+  #first-card #first-speech {min-height:0; margin:0; font-size:13px}
+}
+@container first (max-height:590px) {
+  #onboarding-overlay #first-card {--card-pad:18px 28px}
+  #first-login #onboarding-form {gap:8px}
+  #onboarding-form:not(.mail-login-await-provider) .first-fields {max-height:max(154px,100cqh - 176px)}
+  #first-login .mail-login-credential-guide {padding-block:6px}
+  #first-login input:not([type="checkbox"]) {padding-block:9px}
+  #first-address-form {margin-top:16px}
+  #first-login #onboarding-form .onboarding-alternatives {margin-top:2px}
+  #first-card:has(#onboarding-form:not(.mail-login-await-provider)):has(#first-login:not([hidden])) .first-intro {display:none}
+  #first-card:has(#onboarding-form:not(.mail-login-await-provider)):has(#first-login:not([hidden])) #first-login {grid-column:1/-1;grid-row:1/-1; width:min(640px,100%); justify-self:center}
+  #example-mailbox header {padding:14px 22px}
+  .example-columns article {padding:18px 22px}
+}
+@container first (max-width:640px) {
+  .example-columns {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .example-columns nav {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:8px}
+  .example-columns nav button {padding:8px; font-size:13px; margin:0}
+  .example-columns nav button>span {display:none}
+  #example-mailbox header {padding:14px; flex-wrap:wrap}
+  .example-columns article {padding:18px}
+}
+@container first (max-height:440px) {
+  #first-card .first-intro {display:none}
+  #onboarding-overlay #first-card {grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr)}
 }
 

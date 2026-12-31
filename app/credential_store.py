@@ -77,6 +77,34 @@ def _operation_lock(key):
         return _key_locks.setdefault(key, threading.RLock())
 
 
+@contextmanager
+def replacing(key):
+    """Restore the previous cache if a failed save aborts an account change.
+
+    The caller must make a successful vault write the final fallible step.
+    A committed session-only replacement keeps save()'s stale-secret barrier.
+    """
+    with _operation_lock(key):
+        with _vault_lock:
+            previous = _session_cache.get(key)
+            markers = (_quiet_unavailable, _authorization_required, _master_blocked)
+            flags = [key in marker for marker in markers]
+        try:
+            yield
+        except BaseException:
+            with _vault_lock:
+                if previous is None:
+                    _session_cache.pop(key, None)
+                else:
+                    _session_cache[key] = previous
+                for marker, was_set in zip(markers, flags):
+                    if was_set:
+                        marker.add(key)
+                    else:
+                        marker.discard(key)
+            raise
+
+
 def save(account_key: str, secret: str) -> bool:
     if not account_key or not secret:
         return False

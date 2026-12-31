@@ -167,7 +167,9 @@ def api_attachments(limit: int = 500, offset: int = 0, q: str = "", kind: str = 
 
 @router.get('/api/mailbox/counts')
 def api_mailbox_counts():
+    from ...mail_list import pending_relinks
     with db.conn() as c:
+        c.execute("BEGIN")
         rows = c.execute("SELECT status,is_local_archive,COUNT(*) AS n FROM emails WHERE remote_missing=0 GROUP BY status,is_local_archive").fetchall()
         totals, local = {}, {}
         for row in rows:
@@ -187,7 +189,7 @@ def api_mailbox_counts():
                  OR json_extract(o.result,'$.sent_record_id') NOT IN (SELECT id FROM sent_messages))
             """).fetchone()[0]
         totals['sent'] = totals.get('sent', 0) + receipts + queued_outbox
-        return dict(totals=totals, local=local, all=all_count)
+        return dict(totals=totals, local=local, all=all_count, pending_relinks=pending_relinks(c))
 
 
 @router.get("/api/emails/{email_id}")
@@ -307,15 +309,15 @@ def api_inline_resource(email_id: int, inline_index: int):
 
 
 @router.get("/api/emails/{email_id}/attachments/{att_index}/preview")
-def api_preview_attachment(email_id: int, att_index: int, page: int = 0):
+def api_preview_attachment(email_id: int, att_index: int, page: int = 0, sheet: str = "", row: int = 0, member: str = ""):
     from ...attachment_preview import preview_attachment
-    row = db.get_email(email_id)
-    if not row:
+    mail_row = db.get_email(email_id)
+    if not mail_row:
         raise HTTPException(404, "邮件不存在")
-    att = extract_attachment(row.get("raw_path"), att_index)
+    att = extract_attachment(mail_row.get("raw_path"), att_index)
     if not att:
         raise HTTPException(404, "附件不存在或已删除")
-    return preview_attachment(att, page=page)
+    return preview_attachment(att, page=page, sheet=sheet, row=row, member=member)
 
 
 @router.get("/api/emails/{email_id}/attachments/{att_index}")

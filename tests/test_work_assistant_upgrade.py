@@ -21,6 +21,7 @@ ADDITIVE_MIGRATION_DEFAULTS = {
     'todos': {'completed_at': None, 'recurrence': '', 'recurrence_source_id': None},
     'emails': {'list_unsubscribe': '', 'is_automated': 0},
     'sync_jobs': {'folder': '', 'folder_limit': 0},
+    'sync_state': {'history_uid': None},
     'drafts': {'writing_sample': '', 'collection_ref': None},
     'assistant_conversations': {'branch_root': None},
     'assistant_messages': {'harness_meta': ''},

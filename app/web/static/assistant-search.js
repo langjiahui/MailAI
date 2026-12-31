@@ -1032,9 +1032,12 @@ function updateHarnessToolStep(node, step) {
     '附件解析失败':mailaiText('旧记录未保留具体原因，请重新读取原信附件。'),sent:mailaiText('已发送邮件'),draft:mailaiText('草稿')};
   const detail = !isEn && Object.hasOwn(legacy,step.detail) ? legacy[step.detail] : step.detail;
   const filename = step.filename ? '<span class="turn-filename">'+esc(step.filename)+'</span>' : '';
-  const previewIndex = step.tool==='read_attachment' && Number.isInteger(step.attachment_index) && step.attachment_index>=0;
+  const previewIndex = (step.tool==='read_attachment' || step.tool==='query_spreadsheets' || step.tool==='diff_spreadsheets' || step.tool==='search_attachments') && Number.isInteger(step.attachment_index) && step.attachment_index>=0;
+  const previewExtra = previewIndex
+    ? `data-attachment-index="${step.attachment_index}"${step.archive_member?' data-preview-member="'+esc(step.archive_member)+'"':''}${step.sheet?' data-preview-sheet="'+esc(step.sheet)+'"':''}${Number.isInteger(step.row)&&step.row>0?' data-preview-row="'+step.row+'"':''}`
+    : '';
   const stepLink = step.email_id && (status === 'done' || step.filename)
-    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" ${previewIndex?'data-attachment-index="'+step.attachment_index+'"':''}>${esc(previewIndex?mailaiText('预览附件'):mailaiText('原信'))}${assistantInlineIcon('link')}</button>`
+    ? `<button type="button" class="assistant-harness-step-link" data-email-id="${Number(step.email_id)}" ${previewExtra}>${esc(previewIndex?mailaiText('预览附件'):mailaiText('原信'))}${assistantInlineIcon('link')}</button>`
     : '';
   const stepLog = step.log
     ? `<details class="assistant-harness-log" ${status === 'running' ? 'open' : ''}><summary>${esc(mailaiText('运行日志'))}</summary><pre>${esc(step.log)}</pre></details>`

@@ -7,6 +7,15 @@ from .. import config, db, parser, productivity
 from ..mail_time import local_timestamp
 
 
+def files_allowed(question, enabled=True):
+    """Apply the same per-turn opt-out before loading any automatic attachment evidence."""
+    return enabled and not re.search(
+        r"(?:不要|不用|别|不|无需|排除|忽略|跳过)(?:再)?(?:看|读|读取|打开|分析|参考|查看|包含|包括|使用|考虑)?(?:邮件)?附件|"
+        r"(?:仅|只)(?:看|读|读取|分析|根据)(?:邮件)?正文|without attachments|body only",
+        question, re.I,
+    )
+
+
 def wants_draft(question):
     return bool(
         re.search(r"草稿预览卡|帮我起草.*(?:回复|回信)|draft.*reply", question, re.I)
@@ -18,7 +27,7 @@ def visible_ids(data):
     if isinstance(data, dict):
         if type(data.get("email_id")) is int:
             yield data["email_id"]
-        for key in ("emails", "messages", "todos", "items"):
+        for key in ("emails", "messages", "todos", "items", "results", "unmatched_files"):
             for row in data.get(key) or []:
                 yield from visible_ids(row)
 
@@ -36,16 +45,85 @@ def cross_mail(question):
     )
 
 
+_FILE_RESULTS = {"untrusted_results", "untrusted_spreadsheet", "untrusted_document",
+                 "untrusted_diff", "spreadsheet_overview"}
+
+
+def _reduce_details(node, fields, minimum):
+    """Shorten nested detail lists without moving the original page's start."""
+    changed = False
+    if isinstance(node, list):
+        for item in node:
+            changed |= _reduce_details(item, fields, minimum)
+    elif isinstance(node, dict):
+        for key, values in list(node.items()):
+            if key in fields and isinstance(values, list) and len(values) > minimum:
+                kept = max(minimum, len(values) // 2)
+                node[key] = values[:kept]
+                if key == "rows" and "returned_count" in node:
+                    node["returned_count"] = kept
+                    node["next_row_offset"] = node.get("row_offset", 0) + kept if kept else None
+                elif key == "pages" and "returned_page_count" in node:
+                    node["returned_page_count"] = kept
+                    node["next_page_offset"] = node.get("page_offset", 0) + kept if kept else None
+                changed = True
+            elif isinstance(values, (dict, list)):
+                changed |= _reduce_details(values, fields, minimum)
+    return changed
+
+
+def _shorten_file_text(node, limit):
+    """Keep wide rows and long document hits identifiable when a single record is too long."""
+    if isinstance(node, dict):
+        for key, part in node.items():
+            if key == "cells" and isinstance(part, dict):
+                for column, cell in part.items():
+                    if isinstance(cell, str) and len(cell) > limit:
+                        part[column] = cell[:limit] + "…"
+            elif key in {"text", "content"} and isinstance(part, str) and len(part) > limit:
+                node[key] = part[:limit] + "…"
+            elif key in {"excerpts", "notes"} and isinstance(part, list):
+                node[key] = [s[:limit] + "…" if isinstance(s, str) and len(s) > limit else s for s in part]
+            elif isinstance(part, (list, dict)):
+                _shorten_file_text(part, limit)
+    elif isinstance(node, list):
+        for part in node:
+            _shorten_file_text(part, limit)
+
+
 def safe_result(value, budget):
     """Keep tool_call IDs and complete JSON records, including coverage metadata."""
 
     def encode(data):
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
+    encoded = encode(value)
+    if len(encoded) <= budget:
+        return encoded
     data = dict(value)
+    if _FILE_RESULTS.intersection(data):
+        # Detach nested records. Keep the source, totals and at least one result
+        # per sheet for as long as possible, before reducing the number of sources.
+        data = json.loads(encoded)
+        data["truncated"] = True
+        details = {"rows", "tail_sample_rows", "pages", "paragraphs", "slides", "comments", "revisions",
+                   "added_rows", "removed_rows", "changed_rows", "manifest", "outline",
+                   "matched_members", "inner_attachments", "excerpts", "notes"}
+        for fields in (details, {"tables", "groups"}, {"headers", "sheets", "sheet_diffs", "untrusted_results"}):
+            while _reduce_details(data, fields, 1):
+                if len(encoded := encode(data)) <= budget:
+                    return encoded
+            if fields is details:
+                for key in _FILE_RESULTS.intersection(data):
+                    _shorten_file_text(data[key], 96)
+                if len(encoded := encode(data)) <= budget:
+                    return encoded
+        # Some rows alone exceed the budget even after shortening long cells.
+        # Return the verified totals in this case, without inventing a next page.
+        _reduce_details(data, {"rows", "tail_sample_rows", "added_rows", "removed_rows", "changed_rows"}, 0)
     while len(encode(data)) > budget:
         data["truncated"] = True
-        lists = [k for k, v in data.items() if isinstance(v, list) and v]
+        lists = [k for k, v in data.items() if isinstance(v, list) and v and k not in _FILE_RESULTS]
         if lists:
             key = max(lists, key=lambda k: len(encode(data[k])))
             data[key] = data[key][:-1]
@@ -60,6 +138,8 @@ def safe_result(value, budget):
             return encode({"error": "Result exceeds the tool budget", "truncated": True})
         key = max(fields, key=lambda k: len(data[k]))
         data[key] = data[key][: len(data[key]) // 2]
+        if key == "untrusted_content":
+            data["next_offset"] = data.get("offset", 0) + len(data[key])
     return encode(data)
 
 

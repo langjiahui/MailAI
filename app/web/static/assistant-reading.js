@@ -764,7 +764,7 @@ window.mailaiSourceVisit=(()=>{
       void target.offsetWidth;
       target.classList.add('mailai-evidence-pulse');
       setTimeout(()=>target.classList.remove('mailai-evidence-pulse'),1450);
-      if(file)window.openAttachmentPreview?.(file);
+      if(file)window.openAttachmentPreview?.(file,{member:options.member||'',sheet:options.sheet||'',row:options.row||0});
     };
     v.observer=new MutationObserver(find);v.observer.observe(root,{childList:true,subtree:true});
     requestAnimationFrame(find);
@@ -772,7 +772,7 @@ window.mailaiSourceVisit=(()=>{
   async function open(id,options={}){
     if(!Number.isSafeInteger(id)||id<=0)return;
     const trigger=options.trigger||document.activeElement;
-    if(trigger?.hasAttribute('data-attachment-index'))options={...options,index:Number(trigger.dataset.attachmentIndex)};
+    if(trigger?.hasAttribute('data-attachment-index'))options={...options,index:Number(trigger.dataset.attachmentIndex),member:trigger.dataset.previewMember||'',sheet:trigger.dataset.previewSheet||options.sheet||'',row:Number(trigger.dataset.previewRow||options.row||0)};
     if(trigger?.dataset.sourceAccount&&trigger.dataset.sourceAccount!==owner())return;
     document.getElementById('assistant-citation-popover')?.classList.remove('is-open');
     if(!body.matches('.assistant-visible'))return revealEmailFromSource(id);

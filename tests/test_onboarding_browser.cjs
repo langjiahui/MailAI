@@ -46,6 +46,7 @@ const assert=require('node:assert/strict');
    await page.evaluate(t=>applyTheme(t),theme);
    await page.screenshot({path:`/tmp/mailai-onboarding-${theme}.png`});
  }
+ await require('./helpers/sample-inbox.cjs')(page);
  assert.ok(await page.locator('#onboarding-restore').isVisible(),'Backup restore is available before a provider is chosen');
  await page.locator('#onboarding-later').click();
  assert.equal(await page.locator('.start-card h3').textContent(),'尚未连接邮箱');
@@ -116,6 +117,21 @@ const assert=require('node:assert/strict');
  await page.locator('.start-card .action-primary').click();
  await page.locator('.start-card .action-primary').click();
  assert.match(await page.locator('.start-card h3').textContent(),/2 \/ 3/);
+ // An unfinished tour stays resumable after reopening the connected account.
+ await page.reload();
+ await page.locator('.start-card .action-primary').filter({hasText:'继续引导'}).waitFor();
+ await page.locator('.start-card .action-primary').click();
+ assert.match(await page.locator('.start-card h3').textContent(),/2 \/ 3/);
+ await page.evaluate(()=>mergeAccountSyncState(activeMailAccount().id,{running:true}));
+ assert.match(await page.locator('.start-card p').textContent(),/后台同步/);
+ await page.evaluate(()=>mergeAccountSyncState(activeMailAccount().id,{running:false,error:'fixture'}));
+ assert.match(await page.locator('.start-card p').textContent(),/同步尚未完成/);
+ await page.evaluate(()=>{
+   const item=document.createElement('div'); item.className='email-item'; item.id='guide-fixture-item';
+   document.getElementById('email-list').append(item);
+ });
+ assert.match(await page.locator('.start-card p').textContent(),/点击列表/);
+ await page.evaluate(()=>document.getElementById('guide-fixture-item').remove());
  await page.locator('.start-card .action-primary').click();
  assert.equal(await page.locator('.start-card').isVisible(),false);
  const readingTip=page.locator('#reading-assistant-tip');
@@ -207,6 +223,8 @@ const assert=require('node:assert/strict');
  assert.equal(await page.locator('.start-card').isVisible(),false);
  assert(updateChecks>0,'Startup update discovery remains connected');
  assert.deepEqual(errors,[]);
+ await require('./helpers/first-connection.cjs')(browser,process.env.MAILAI_PREVIEW_URL || 'http://127.0.0.1:18795');
+ console.log('PASS interactive welcome, isolated sample mailbox, startup retry, confirmed sign-in recovery, sync controls, restore and first connection in settings');
  console.log('PASS welcome, light/dark, skip, model failure without save, verified enable, form restoration, tutorial persistence, actual learning progress, discovery, upgrade and malformed-state recovery, assistant gating');
  } finally {
    try {await page?.unrouteAll({behavior:'wait'});}

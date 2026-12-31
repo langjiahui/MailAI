@@ -9,7 +9,8 @@ import time
 from datetime import datetime, timezone
 
 from . import config, db, mail_enrichment, parser, profiles, threads
-from .imap_client import MailClient, RawMessageBatch, OversizedMessageError, mailbox_role
+from .imap_client import (MailClient, RawMessageBatch, OversizedMessageError, mailbox_role,
+                          message_flags, refresh_inbox_flags)
 from .account_guard import account_work
 from .llm import analyze as llm_analyze
 from .llm import client as llm_client
@@ -28,7 +29,17 @@ class _MailboxLock:
             return self.locks.setdefault(config.DB_PATH, threading.RLock())
 
     def acquire(self, blocking=True):
-        return self._current().acquire(blocking=blocking)
+        lock = self._current()
+        if not lock.acquire(blocking=blocking):
+            return False
+        # Only the reserved worker takes the blocking path. Between scheduling
+        # and its first instruction, keep other operations out of this mailbox.
+        if not blocking:
+            with _fetch_state_lock:
+                if _account_fetch_states.get(config.DB_PATH, {}).get("phase") == "queued":
+                    lock.release()
+                    return False
+        return True
 
     def release(self):
         self._current().release()
@@ -158,9 +169,12 @@ def _set_fetch_state(running: bool, operation: str = "", total: int = 0,
                      processed: int = 0, message: str = "", error: str = "",
                      canceled: bool = False, folder_progress=None,
                      current_folder: str = "", folder_omitted: int = 0,
-                     persist: bool = True, folder: str = "", folder_limit: int = 0):
+                     persist: bool = True, folder: str = "", folder_limit: int = 0,
+                     phase: str = ""):
     global _fetch_state
-    if not running:
+    if phase:
+        assert phase in {"queued", "preparing", "deferred"}
+    elif not running:
         phase = "completed" if not error and not canceled else "paused"
     elif not total:
         phase = "scanning"
@@ -171,8 +185,10 @@ def _set_fetch_state(running: bool, operation: str = "", total: int = 0,
     with _fetch_state_lock:
         previous = _account_fetch_states.get(config.DB_PATH, {})
         same_operation = previous.get("operation") == operation
-        if same_operation and running:
-            canceled = canceled or (previous.get("running") and previous.get("canceled"))
+        retry_inbox = bool(operation == "sync_folders" and previous.get("running") and
+                           (previous.get("retry_inbox") or (previous.get("operation") == "fetch_all" and error)))
+        if previous.get("running") and _is_canceled() and (running or operation in ("fetch_all", "sync_folders")):
+            canceled = True
         now = time.monotonic()
         _fetch_state = {
             "running": running,
@@ -182,6 +198,7 @@ def _set_fetch_state(running: bool, operation: str = "", total: int = 0,
             "message": message,
             "error": error,
             "canceled": bool(canceled),
+            "retry_inbox": retry_inbox,
             "phase": phase,
             "folder_progress": copy.deepcopy(
                 (folder_progress if folder_progress is not None else previous.get("folder_progress", []) if same_operation else [])
@@ -198,12 +215,19 @@ def _set_fetch_state(running: bool, operation: str = "", total: int = 0,
     # 同步状态写入数据库，进程退出后仍可判断是否需要续传。
     if persist:
         try:
-            db.save_sync_job(operation or "fetch_all", status="running" if running else
-                             ("canceled" if canceled else "failed" if error else "completed"),
+            status = {"queued": "pending", "deferred": "deferred"}.get(phase)
+            status = status or ("canceled" if canceled else "running" if running else "failed" if error else "completed")
+            db.save_sync_job(operation or "fetch_all", status=status, retry_inbox=retry_inbox,
                              total=total, processed=processed, message=message, error=error,
                              folder=folder, folder_limit=folder_limit)
         except Exception:
             log.exception("保存同步任务状态失败")
+
+
+def fetch_phase(db_path=None):
+    """Scheduler fast path: do not copy every folder's progress on every tick."""
+    with _fetch_state_lock:
+        return _account_fetch_states.get(db_path or config.DB_PATH, {}).get("phase", "idle")
 
 
 def get_live_fetch_state(db_path=None):
@@ -224,11 +248,16 @@ def get_live_fetch_state(db_path=None):
 
 def get_fetch_state():
     state = get_live_fetch_state()
+    if state["running"]:
+        return state
+    with db.conn() as connection:
+        return apply_sync_checkpoint(state, db.visible_sync_job(connection))
+
+
+def apply_sync_checkpoint(state, persisted):
+    """A saved task can be resumed, but only a live worker counts as running."""
     if not state["running"]:
-        persisted = db.get_sync_job()
-        if not persisted or persisted.get("status") == "completed":
-            persisted = db.get_sync_job("paused")
-        if persisted and persisted.get("status") in ("running", "pending", "failed", "canceled"):
+        if persisted and persisted.get("status") in ("running", "pending", "failed", "canceled", "deferred"):
             if state["operation"] != persisted["operation"] or state.get("folder") != persisted.get("folder"):
                 state.update(current_folder="", folder_progress=[], folder_omitted=0)
             state.update({
@@ -238,10 +267,13 @@ def get_fetch_state():
                 "message": "上次同步中断，可重新同步" if persisted.get("status") in ("running", "pending") else persisted.get("message") or "历史邮件尚未同步完成",
                 "error": persisted.get("error") or "",
                 "canceled": persisted["status"] == "canceled",
+                "phase": "deferred" if persisted["status"] == "deferred" else "paused",
                 "folder": persisted.get("folder", ""),
                 "folder_limit": persisted.get("folder_limit", 0),
                 "resumable": True,
             })
+        elif state["phase"] in ("paused", "deferred"):
+            state["resumable"] = True
     return state
 
 
@@ -265,6 +297,16 @@ def cancel_fetch(operation: str = "", folder: str = ""):
         _fetch_cancel = True
         _account_cancellations[config.DB_PATH] = True
         state.update(canceled=True, message="正在取消，等待当前步骤结束…")
+        history = state["operation"] in ("fetch_all", "sync_folders")
+    if history:
+        # Persist user intent now, even when the current IMAP read hasn't
+        # returned yet. A restart during that read must not undo the pause.
+        with db.conn() as connection:
+            connection.execute(
+                "UPDATE sync_jobs SET status='canceled',message=? WHERE job_key IN ('mailbox','initialization') "
+                "AND operation IN ('fetch_all','sync_folders') AND status IN ('running','pending')",
+                ("同步已暂停",),
+            )
 
 
 def _reset_cancel():
@@ -278,14 +320,17 @@ def _is_canceled():
 
 
 @account_work
-def initialize_mailbox():
+def initialize_mailbox(*, preserve_cancel=False, folders_only=False):
     # Keep the inbox and auxiliary stages together even if a scheduled poll is due.
     _poll_lock.acquire()
     try:
-        inbox = fetch_all(continue_with_folders=True)
+        if folders_only:
+            return sync_auxiliary_folders(preserve_cancel=preserve_cancel)
+        inbox = fetch_all(continue_with_folders=True, preserve_cancel=preserve_cancel)
         if inbox.get("ok") and not inbox.get("canceled"):
-            sync_auxiliary_folders(preserve_cancel=True, inbox_warning=inbox.get("warning", ""),
-                                   inbox_error=inbox.get("error", ""))
+            return sync_auxiliary_folders(preserve_cancel=True, inbox_warning=inbox.get("warning", ""),
+                                          inbox_error=inbox.get("error", ""))
+        return inbox
     finally:
         _poll_lock.release()
 
@@ -324,8 +369,13 @@ def _analyze_attachments(email: dict) -> tuple[list, list]:
     return findings, results
 
 
+def _sync_flags(email_id, flags):
+    if flags is not None:
+        db.sync_mail_flags(email_id, is_read='\\Seen' in flags, is_starred='\\Flagged' in flags)
+
+
 def process_message(mail: MailClient, uid: int, raw: bytes,
-                    history_rank: int | None = None, *, arrival_kind=None) -> dict:
+                    history_rank: int | None = None, *, arrival_kind=None, flags=None) -> dict:
     from . import trash_purge
     if trash_purge.suppressed(config.INBOX_FOLDER, uid, raw):
         return {'status': 'purged', 'verdict': 'clean', 'id': 0}
@@ -411,7 +461,12 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
         status = "quarantine"
 
     recommended_status = status
-    actual_status, action_taken, action_reason = _resolve_action(recommended_status)
+    if arrival_kind == 'history':
+        # Classify the backlog but never move, delete or create server folders
+        # while reconstructing the user's mailbox, even with live filtering on.
+        actual_status, action_taken, action_reason = "inbox", False, "历史邮件只读同步，保留处置建议"
+    else:
+        actual_status, action_taken, action_reason = _resolve_action(recommended_status)
 
     # Preserve the import budget and code exclusions at ingestion. Only
     # optional work analysis moves off the delivery path, never safety checks.
@@ -454,7 +509,7 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
         "llm_reasons": llm_reasons + ([f"视觉复核：{visual_review.get('summary', '')}"] if visual_review else []),
         "status": actual_status,
         "recommended_status": recommended_status,
-        "action_mode": get_action_policy()["mode"],
+        "action_mode": "observe" if arrival_kind == 'history' else get_action_policy()["mode"],
         "action_taken": 1 if action_taken else 0,
         "action_reason": action_reason,
         "url_chain": url_chain_results,
@@ -478,6 +533,8 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
         except (OSError, ValueError):
             log.warning('已删除邮件的同步原文等待本地清理')
         return {'status': 'purged', 'verdict': 'clean', 'id': 0}
+
+    _sync_flags(email_id, flags)
 
     # 11) 保存 URL 链详情到 url_chains 表
     for chain_result in url_chain_results:
@@ -556,12 +613,13 @@ def process_message(mail: MailClient, uid: int, raw: bytes,
 
 
 @account_work
-def poll_once() -> dict:
+def poll_once(*, preserve_cancel=False) -> dict:
     """拉取并处理一批新邮件。已在运行时返回跳过。"""
     if not _poll_lock.acquire(blocking=False):
         return {"ok": False, "busy": True, "msg": "上一次拉取仍在进行"}
     try:
-        _reset_cancel()
+        if not preserve_cancel:
+            _reset_cancel()
         _reset_action_guard()
         _set_fetch_state(True, operation="poll", message="正在拉取新邮件...")
         result = {"ok": True, "fetched": 0, "quarantined": 0, "errors": 0,
@@ -592,8 +650,10 @@ def poll_once() -> dict:
                     continue
                 try:
                     from .mail_recovery import recover_large, MAX_MANUAL_BYTES
+                    history = (isinstance(messages, RawMessageBatch) and
+                               messages.history_uid is not None and uid <= messages.history_uid)
                     if isinstance(raw, OversizedMessageError) and raw.size <= MAX_MANUAL_BYTES:
-                        r = recover_large(mail, config.INBOX_FOLDER, uid, raw.size)
+                        r = recover_large(mail, config.INBOX_FOLDER, uid, raw.size, history=history)
                         result['large_recovered'] = True
                     else:
                         if isinstance(raw, Exception):
@@ -603,7 +663,11 @@ def poll_once() -> dict:
                         _set_fetch_state(True, operation="poll", total=len(messages),
                                          processed=idx,
                                          message=f"正在处理第 {idx}/{len(messages)} 封...", persist=False)
-                        r = process_message(mail, uid, raw)
+                        flags = None
+                        if isinstance(messages, RawMessageBatch):
+                            flags = getattr(mail, 'fetched_flags', None) if messages.fetcher else messages.flags
+                        r = process_message(mail, uid, raw, arrival_kind='history' if history else 'new',
+                                            flags=flags)
                     result['fetched'] += 1
                     if r["status"] == "quarantine":
                         result["quarantined"] += 1
@@ -649,8 +713,12 @@ class _InboxPriority:
     def __init__(self, ceiling=None):
         if ceiling is None:
             with db.conn() as c:
-                ceiling = c.execute('SELECT COALESCE(MAX(uid),0) FROM emails WHERE folder=? AND is_local_archive=0',
+                ceiling = c.execute("SELECT COALESCE(MAX(uid),0) FROM emails WHERE folder=? AND typeof(uid)='integer' AND is_local_archive=0",
                                     (config.INBOX_FOLDER,)).fetchone()[0]
+            # A large, failed or intentionally skipped newest history item may
+            # have no row. Auxiliary-folder work must not announce it as new.
+            ceiling = max(ceiling, db.history_uid(config.INBOX_FOLDER) or 0,
+                          db.get_last_uid(config.INBOX_FOLDER))
         self.ceiling = int(ceiling)
         self.checked_at = time.monotonic()
 
@@ -664,13 +732,14 @@ class _InboxPriority:
             uids = sorted(int(uid) for uid in mail.client.search(['UID', f'{self.ceiling + 1}:*'])
                           if int(uid) > self.ceiling and not db.already_processed(config.INBOX_FOLDER, int(uid)))[:10]
             blocked = False
-            for uid, raw in RawMessageBatch(mail.client, config.INBOX_FOLDER, uids, tolerate_missing=True):
+            arrivals = RawMessageBatch(mail.client, config.INBOX_FOLDER, uids, tolerate_missing=True)
+            for uid, raw in arrivals:
                 if _is_canceled():
                     return
                 try:
                     if raw is None:
                         raise RuntimeError(f'邮件 {uid} 正文暂未返回')
-                    process_message(mail, uid, raw, arrival_kind='new')
+                    process_message(mail, uid, raw, arrival_kind='new', flags=arrivals.flags)
                     if not blocked:
                         self.ceiling = uid
                 except Exception:
@@ -681,22 +750,32 @@ class _InboxPriority:
 
 
 @account_work
-def fetch_all(batch: int = 50, continue_with_folders: bool = False) -> dict:
+def fetch_all(batch: int = 50, continue_with_folders: bool = False, *, preserve_cancel: bool = False) -> dict:
     """拉取收件箱全部未处理邮件（历史补全）。后台分批执行。"""
     if not _poll_lock.acquire(blocking=False):
         return {"ok": False, "msg": "上一次拉取仍在进行"}
     try:
-        _reset_cancel()
+        if not preserve_cancel:
+            _reset_cancel()
         _reset_action_guard()
         _set_fetch_state(True, operation="fetch_all", message="正在扫描未处理邮件...")
         result = {"ok": True, "fetched": 0, "quarantined": 0, "errors": 0, "oversized": 0}
         with MailClient() as mail:
-            mail.ensure_quarantine_folder()
-            mail.ensure_spam_folder()
             mail.select_folder(config.INBOX_FOLDER, readonly=True, reset_generation=True)
             server_uids = list(mail.client.search(["ALL"]))
-            priority = _InboxPriority(max(server_uids, default=0))
-            all_uids = [u for u in server_uids if not db.already_processed(config.INBOX_FOLDER, u)]
+            ceiling = max(server_uids, default=0)
+            priority = _InboxPriority(ceiling)
+            # Avoid opening one SQLite connection per server UID before the
+            # first readable message appears. Interrupted rows still need work.
+            known = db.folder_uids(config.INBOX_FOLDER, processed_only=True)
+            if not refresh_inbox_flags(mail, [uid for uid in server_uids if uid in known]):
+                _set_fetch_state(False, operation="fetch_all", canceled=True, message="同步已暂停")
+                return {**result, "canceled": True}
+            boundary = db.history_uid(config.INBOX_FOLDER)
+            if boundary is None:
+                boundary = db.legacy_inbox_boundary(config.INBOX_FOLDER) or ceiling
+                db.begin_inbox_history(config.INBOX_FOLDER, boundary)
+            all_uids = [u for u in server_uids if u not in known]
             if not all_uids:
                 db.set_runtime_setting("oversized_mail_count", "0")
                 db.reconcile_folder(config.INBOX_FOLDER, server_uids)
@@ -710,13 +789,14 @@ def fetch_all(batch: int = 50, continue_with_folders: bool = False) -> dict:
                              message=f"发现 {total} 封未处理邮件，正在分批处理...")
             processed = 0
             history_offset = db.count_history_imported(max(config.HISTORY_AI_LIMIT, config.HISTORY_DEEP_SCAN_LIMIT))
+            batch = max(1, min(batch, 50))
             for i in range(0, total, batch):
                 if _is_canceled():
                     _set_fetch_state(False, operation="fetch_all", total=total,
                                      processed=processed, canceled=True,
                                      message=f"已取消，处理了 {processed}/{total} 封")
                     return {**result, "canceled": True}
-                batch_uids = all_uids[i:i + max(1, min(batch, 50))]
+                batch_uids = all_uids[i:i + batch]
                 mail.select_folder(config.INBOX_FOLDER, readonly=True)
                 sizes = mail.client.fetch(batch_uids, ["RFC822.SIZE"])
                 for uid in _ordered_history_uids(batch_uids):
@@ -737,7 +817,7 @@ def fetch_all(batch: int = 50, continue_with_folders: bool = False) -> dict:
                                 '邮件超过 256 MB，请在原邮箱下载原件', size=raw_size, retry_after=86400)
                         else:
                             try:
-                                recover_large(mail, config.INBOX_FOLDER, uid, raw_size, history=True)
+                                recover_large(mail, config.INBOX_FOLDER, uid, raw_size, history=uid <= boundary)
                                 result["fetched"] += 1
                             except Exception as exc:
                                 result["errors"] += 1
@@ -745,8 +825,10 @@ def fetch_all(batch: int = 50, continue_with_folders: bool = False) -> dict:
                                 log.exception("大邮件分段下载失败 uid=%s", uid)
                         continue
                     mail.select_folder(config.INBOX_FOLDER, readonly=True)
-                    data = mail.client.fetch([uid], ["BODY.PEEK[]"])
+                    data = mail.client.fetch([uid], ["BODY.PEEK[]", "FLAGS"])
                     if uid not in data or b"BODY[]" not in data[uid]:
+                        result["errors"] += 1
+                        processed += 1
                         continue
                     processed += 1
                     try:
@@ -755,8 +837,11 @@ def fetch_all(batch: int = 50, continue_with_folders: bool = False) -> dict:
                                          message=f"正在解析并进行安全与 AI 分析：{processed}/{total}",
                                          persist=processed % 25 == 0)
                         raw = data[uid][b"BODY[]"]
-                        r = process_message(mail, uid, raw,
-                                            history_offset + processed)
+                        flags = message_flags(data[uid])
+                        if uid > boundary:
+                            r = process_message(mail, uid, raw, arrival_kind='new', flags=flags)
+                        else:
+                            r = process_message(mail, uid, raw, history_offset + processed, flags=flags)
                         result["fetched"] += 1
                         if r["status"] == "quarantine":
                             result["quarantined"] += 1
@@ -788,7 +873,7 @@ def fetch_all(batch: int = 50, continue_with_folders: bool = False) -> dict:
         _poll_lock.release()
 
 
-def _store_folder_message(folder: str, role: str, uid: int, raw: bytes, flags: list[str]) -> int:
+def _store_folder_message(folder: str, role: str, uid: int, raw: bytes, flags: list[str] | None) -> int:
     from . import trash_purge
     if trash_purge.suppressed(folder, uid, raw):
         return 0
@@ -798,8 +883,7 @@ def _store_folder_message(folder: str, role: str, uid: int, raw: bytes, flags: l
         attachments = parser.attachment_metadata(raw)
         if attachments != (existing.get("attachments") or []):
             db.update_attachment_metadata(existing["id"], attachments)
-        db.sync_mail_flags(existing["id"], is_read="\\Seen" in flags,
-                           is_starred="\\Flagged" in flags)
+        _sync_flags(existing["id"], flags)
         with db.conn() as connection:
             connection.execute(
                 "UPDATE emails SET remote_missing=0 WHERE id=? AND COALESCE(pending_action,'')=''",
@@ -835,7 +919,7 @@ def _store_folder_message(folder: str, role: str, uid: int, raw: bytes, flags: l
         except (OSError, ValueError):
             log.warning('已删除邮件的同步原文等待本地清理')
         return 0
-    db.sync_mail_flags(email_id, is_read="\\Seen" in flags, is_starred="\\Flagged" in flags)
+    _sync_flags(email_id, flags)
     return email_id
 
 
@@ -1009,6 +1093,8 @@ def repair_retired_security_signals() -> dict:
 
 
 def repair_local_mail_data() -> dict:
+    from .mail_originals import compact_legacy_copies
+    compact_legacy_copies()
     return {
         "attachments": repair_inline_attachment_metadata(),
         "encoding": repair_mojibake_bodies(),
@@ -1034,8 +1120,7 @@ def _sync_one_folder(mail: MailClient, mailbox: dict, limit: int = 0,
         if raw is None:
             existing = db.get_email_by_folder_uid(folder, uid)
             if existing:
-                db.sync_mail_flags(existing["id"], is_read="\\Seen" in flags,
-                                   is_starred="\\Flagged" in flags)
+                _sync_flags(existing["id"], flags)
                 with db.conn() as connection:
                     connection.execute(
                         "UPDATE emails SET remote_missing=0 WHERE id=? AND COALESCE(pending_action,'')=''",
@@ -1218,11 +1303,9 @@ def fetch_more(limit: int = 20) -> dict:
         _set_fetch_state(True, operation="fetch_more", message="正在加载更早邮件...")
         result = {"ok": True, "fetched": 0, "quarantined": 0, "errors": 0, "has_more": False}
         with MailClient() as mail:
-            mail.ensure_quarantine_folder()
-            mail.ensure_spam_folder()
             before_uid = db.get_first_uid(config.INBOX_FOLDER)
             if before_uid <= 1:
-                _set_fetch_state(False, message="没有更早的邮件了")
+                _set_fetch_state(False, operation="fetch_more", message="没有更早的邮件了")
                 return {**result, "msg": "没有更早的邮件了"}
             messages = mail.fetch_older(before_uid, limit)
             result["fetched"] = len(messages)
@@ -1245,7 +1328,8 @@ def fetch_more(limit: int = 20) -> dict:
                     _set_fetch_state(True, operation="fetch_more", total=total,
                                      processed=idx,
                                      message=f"正在处理第 {idx}/{total} 封...")
-                    r = process_message(mail, uid, raw, history_offset + idx)
+                    flags = ordered.flags if isinstance(ordered, RawMessageBatch) else None
+                    r = process_message(mail, uid, raw, history_offset + idx, flags=flags)
                     if r["status"] == "quarantine":
                         result["quarantined"] += 1
                 except Exception:

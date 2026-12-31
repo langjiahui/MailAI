@@ -12,6 +12,100 @@ from app.web.routes import assistant
 from app.web.schemas import AssistantRequest
 
 
+def check_file_scope(a, b, other):
+    selected = dict(email_id=a, pinned=True, excluded=[0, 2])
+    for question in ['重新统计表格里审批通过的有多少条', '重新计算金额', '另外，按状态汇总',
+                     '重新统计审批通过的数量', '计算合计', '重新统计审批通过的有多少条',
+                     '总结附件里的主要内容', '帮我总结一下这个附件', '总结这份文件的主要内容',
+                     '这份附件说了什么？', '另外，概括一下这份 PDF', '重新按部门分组',
+                     '另外，按表格中的日期统计', '找出附件中金额最高的记录']:
+        for fields, expected in [({'email_ids':[a], 'mail_context':selected}, [a]),
+                                 ({'mail_context':selected}, [a]), ({'email_ids':[b]}, [b]),
+                                 ({'email_ids':[b, a]}, [b, a]), ({'email_ids':[]}, [])]:
+            payload = AssistantRequest(question=question, open_email_id=other, **fields)
+            resolved, meta = assistant_context.resolve(payload)
+            assert resolved.email_ids == expected and not resolved.search_mode, (question, fields, resolved)
+            assert meta == {'intent':'context', 'email_ids':expected}, (question, meta)
+            assert resolved.mail_context == payload.mail_context
+    for question in ['重新找合同', '另外找合同', '换个话题，搜索带附件的邮件',
+                     '重新搜索有 PDF 附件的邮件', '查询其他邮件的附件', '按发件人统计邮件',
+                     '重新按发件人统计']:
+        for ids in [[a], [a, b]]:
+            resolved, _ = assistant_context.resolve(AssistantRequest(
+                question=question, email_ids=ids, open_email_id=other, mail_context=selected if len(ids)==1 else None))
+            assert resolved.search_mode and resolved.email_ids is None, (question, ids, resolved)
+    fresh, _ = assistant_context.resolve(AssistantRequest(
+        question='换个话题，概括一下这份附件', email_ids=[a], mail_context=selected))
+    assert fresh.email_ids is None and not fresh.history
+    local, _ = assistant_context.resolve(AssistantRequest(question='找出分歧点', email_ids=[a, b]))
+    assert local.email_ids == [a, b]
+    quoted = AssistantRequest(question='重新总结附件里的内容', email_ids=[a], open_email_id=a,
+                              mail_context=selected, mail_quote={'email_id':a, 'text':'合同交期'})
+    resolved, _ = assistant_context.resolve(quoted)
+    assert resolved.email_ids == [a] and resolved.mail_quote == quoted.mail_quote
+    for comparison in ['对比这份附件和上个月的报价', '重新对比这份附件和历史邮件里的报价']:
+        assert assistant_context.conflicts_with_quote(comparison)
+        resolved, _ = assistant_context.resolve(AssistantRequest(question=comparison, email_ids=[a], mail_context=selected))
+        assert resolved.email_ids == [a] and not resolved.search_mode
+
+
+def check_file_history(a, b):
+    conv = db.create_assistant_conversation('附件范围变化')
+    db.add_assistant_message(conv, 'user', '分析附件')
+    db.add_assistant_message(conv, 'assistant', '未排除时的旧内容', [{'id':a}])
+    chosen = dict(email_id=a, pinned=True, excluded=[2, 0])
+    payload = AssistantRequest(question='重新计算金额', conversation_id=conv, email_ids=[a], mail_context=chosen,
+                               history=[{'role':'assistant', 'content':'未核实的客户端内容'}])
+    assert assistant_context.resolve(payload)[0].history == []
+    for special in [{'alert_context':True}, {'search_action':'show_results'}, {'images':[{'data_url':'fixture'}]},
+                    {'attachments':[{'email_id':a, 'index':1, 'digest':'0'*64}]}]:
+        request = AssistantRequest(**payload.model_dump(exclude_unset=True), **special)
+        assert not assistant_context.resolve(request)[0].history
+    db.set_assistant_mail_context(conv, chosen)
+    assert not assistant_context._scoped_history(conv, [a])
+    unrelated = AssistantRequest(question='具体交期呢？', conversation_id=conv, email_ids=[b],
+                                 history=[{'role':'user', 'content':'我想了解交期'}])
+    assert assistant_context.resolve(unrelated)[0].history == unrelated.history
+    db.add_assistant_message(conv, 'user', '核对所选表格')
+    db.add_assistant_message(conv, 'assistant', '仅保留可见行', [{'id':a}],
+                             harness_meta={'mail_excluded':{str(a):[0, 2]}})
+    for context in [payload.mail_context, None]:
+        follow = payload.model_copy(update={'mail_context':context})
+        history = assistant_context.resolve(follow)[0].history
+        assert [turn['content'] for turn in history] == ['核对所选表格', '仅保留可见行']
+    for question in ['这份附件说了什么？', '具体交期呢？']:
+        narrowed = payload.model_copy(update={'question':question,
+            'mail_context':payload.mail_context.model_copy(update={'excluded':[0, 1, 2]})})
+        assert assistant_context.resolve(narrowed)[0].history == []
+    assert not assistant_context._scoped_history(conv, [a], excluded={})
+    assert len(assistant_context._scoped_history(conv, [a], excluded={a:[2, 0], b:[1]})) == 2
+    report = db.add_assistant_message(conv, 'assistant', '核对报告', [{'id':a}],
+        harness_meta={'artifacts':[{'kind':'skill_report', 'scope':[a], 'rows':[['不可恢复的旧内容']]}]})
+    assert not assistant_context._scoped_history(conv, [a], report)
+    assert assistant_context._scoped_history(conv, [a], report, excluded={})
+
+    plain = db.create_assistant_conversation('只看正文')
+    db.add_assistant_message(plain, 'user', '总结附件')
+    db.add_assistant_message(plain, 'assistant', '仅附件中有的金额', [{'id':b}])
+    request = AssistantRequest(question='总结一下', conversation_id=plain, email_ids=[b],
+                               history=[{'role':'assistant', 'content':'客户端旧回答'}])
+    assert len(assistant_context.resolve(request)[0].history) == 2
+    body = request.model_copy(update={'include_mail_attachments':False})
+    direct = body.model_copy(update={'question':'具体交期呢？'})
+    verbal = request.model_copy(update={'question':'只看正文，具体交期呢？'})
+    for follow in (body, direct, verbal):
+        assert not assistant_context.resolve(follow)[0].history
+    db.add_assistant_message(plain, 'user', '只根据正文看看交期')
+    db.add_assistant_message(plain, 'assistant', '正文写的是周五', [{'id':b}],
+                             harness_meta={'mail_body_only':True})
+    for follow in (body, direct, verbal):
+        history = assistant_context.resolve(follow)[0].history
+        assert [turn['content'] for turn in history] == ['只根据正文看看交期', '正文写的是周五']
+    manual = AssistantRequest(question='总结附件', include_mail_attachments=False, conversation_id=plain,
+                              history=request.history, attachments=[{'email_id':b, 'index':0, 'digest':'0'*64}])
+    assert assistant_context.resolve(manual)[0].history == request.history
+
+
 def main():
     def projects(question, answer='请查看原邮件 [email_id:1]', *, run=None, sources=(), routed=None, fallback=False):
         return assistant_context.should_project_answer(AssistantRequest(question=question), routed, run, sources, answer, fallback)
@@ -35,6 +129,8 @@ def main():
         a=db.upsert_email({'uid':1,'subject':'合同交期','body_text':'请李明在周五前确认交期。','summary':'请李明在周五前确认交期。','from_name':'项目组','from_addr':'team@example.test'})
         b=db.upsert_email({'uid':2,'subject':'合同附件','body_text':'请核对合同附件，负责人和时间待确认。','summary':'核对附件；负责人和时间待确认。','from_addr':'team@example.test'})
         other=db.upsert_email({'uid':3,'subject':'无关培训','summary':'周五参加培训','from_addr':'hr@example.test'})
+        check_file_scope(a, b, other)
+        check_file_history(a, b)
         conv=db.create_assistant_conversation('找合同')
         db.add_assistant_message(conv,'user','找合同')
         db.add_assistant_message(conv,'assistant','找到两封合同邮件',[{'id':a},{'id':b}])

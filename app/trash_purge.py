@@ -102,7 +102,7 @@ def preview(factory, ids, empty=False):
 def _remove_local(c, row):
     for table in ('todos', 'url_chains', 'seen_sync_jobs'):
         c.execute(f'DELETE FROM {table} WHERE email_id=?', (row['id'],))
-    for table in ('email_vectors', 'briefing_dismissed'):
+    for table in ('email_vectors', 'briefing_dismissed', 'attachment_text_index', 'attachment_fulltext_index', 'attachment_fts'):
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
             c.execute(f'DELETE FROM {table} WHERE email_id=?', (row['id'],))
     c.execute('UPDATE audit_logs SET email_id=NULL WHERE email_id=?', (row['id'],))

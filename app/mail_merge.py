@@ -56,8 +56,14 @@ def _relations(source, target, inserted):
     if not inserted:
         return
     for table in ('todos', 'url_chains', 'briefing_dismissed', 'work_context',
-                  'attachment_text_index', 'mail_identity_cache'):
+                  'attachment_text_index', 'attachment_fulltext_index', 'mail_identity_cache'):
         columns = set(_columns(source, table))
+        if (table == 'attachment_fulltext_index' and
+                {'email_id', 'attachment_index', 'digest', 'name', 'body', 'updated_at'} <= columns):
+            # A new destination may never have searched attachments. Its
+            # insert trigger populates FTS with the remapped local mail IDs.
+            from .attachment_search_index import ensure_schema
+            ensure_schema(target)
         keys = [k for k in _columns(target, table) if k in columns and k != 'id']
         if 'email_id' not in keys:
             continue
@@ -104,6 +110,9 @@ def merge(snapshot, staged_raw, directory, *, since=None, until=None):
             SELECT 'mid:'||{_MID} FROM emails WHERE {_MID}<>''""")
         loaded_anonymous = False
         columns = set(_columns(source, 'emails'))
+        waiting = set()
+        if _columns(source, 'mail_relink_pending'):
+            waiting = {r[0] for r in source.execute("SELECT email_id FROM mail_relink_pending")}
         keys = [k for k in _columns(target, 'emails') if k != 'id' and k in columns]
         uid = min(0, target.execute('SELECT MIN(uid) FROM emails').fetchone()[0] or 0)
         with closing(source.execute(query, params)) as rows:
@@ -142,6 +151,9 @@ def merge(snapshot, staged_raw, directory, *, since=None, until=None):
                         os.replace(raw, moved[raw])
                     values['raw_path'] = str(Path(config.RAW_DIR) / namespace / moved[raw].name)
                 inserted[row['id']] = _insert(target, 'emails', values)
+                if 'is_local_archive' not in columns or not row['is_local_archive'] or row['id'] in waiting:
+                    target.execute('INSERT OR IGNORE INTO mail_relink_pending(email_id) VALUES(?)',
+                                   (inserted[row['id']],))
         _relations(source, target, inserted)
         if target.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
             raise ValueError('迁移包数据库校验失败')

@@ -434,6 +434,36 @@ async function loadContactCenter(more = false) {
   }
 }
 
+let finishContactExit;
+
+function hideContactCenter(center) {
+  if (center.classList.contains('hidden')) return;
+  if (!center.classList.contains('attachment-center') || center.inert || document.hidden ||
+      document.documentElement.hasAttribute('data-ui-motion-paused') ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    center.classList.add('hidden');
+    return;
+  }
+  // WebKit may drop the grid before the first opacity frame when display
+  // changes to none. Close logically now, then release the grid after fading.
+  center.inert = true;
+  center.setAttribute('data-contact-exit', '');
+  center.classList.add('hidden');
+  const fade = center.getAnimations().find(a => a.transitionProperty === 'opacity');
+  let timeout;
+  function finish() {
+    if (finishContactExit !== finish) return;
+    finishContactExit = null;
+    clearTimeout(timeout);
+    center.removeAttribute('data-contact-exit');
+    center.inert = false;
+  }
+  finishContactExit = finish;
+  if (!fade) return finish();
+  timeout = setTimeout(finish, fade.effect.getComputedTiming().endTime + 100);
+  fade.finished.then(() => requestAnimationFrame(finish), finish);
+}
+
 async function openContactCenter(target = '') {
   const center = document.getElementById('contact-center');
   const search = document.getElementById('contact-center-search');
@@ -444,6 +474,7 @@ async function openContactCenter(target = '') {
     return;
   }
   if (contactCenterSession) closeContactCenter();
+  finishContactExit?.();
   if (target) dockContactCenter(true);
   else closeAssistant();
   contactCenterAccountId = (target ? composeAccountId : activeMailAccount()?.id) || '';
@@ -486,7 +517,7 @@ function closeContactCenter() {
   contactCenterSession = null; contactEditorSession = null;
   contactCenterAccountId = '';
   ['group-dialog','group-members-dialog'].forEach(id => { const dialog = document.getElementById(id); if (dialog?.open) dialog.close(); });
-  document.getElementById('contact-center').classList.add('hidden');
+  hideContactCenter(document.getElementById('contact-center'));
   closeContactEditor();
   if (!document.querySelector('.modal:not(.hidden), .attachment-center:not(.hidden)')) document.body.classList.remove('modal-open');
   if (contactPickerTarget) {
@@ -2761,10 +2792,18 @@ const firstInboxSync = new Set();
 
 function monitorMailboxLogin(result) {
   if (result.initialization_needed && result.account_id &&
-      !localStorage.getItem('inbox-ready:' + result.account_id)) {
+      (window.mailaiStart?.visible || !localStorage.getItem('inbox-ready:' + result.account_id))) {
     firstInboxSync.add(result.account_id);
   }
   if (!result.account_id || result.account_id === activeMailAccount()?.id) startFetchMonitor();
+}
+
+// A cached page may still be empty after the server commits the first batch.
+// Invalidate this mailbox only. Refreshing the visible window retains its
+// paging cursor, scroll anchor and local read choices.
+async function refreshSyncWindow(accountId) {
+  window.mailaiMailboxStore?.invalidate(accountId);
+  return loadData({includeAncillary:false, silent:true, requireFresh:true});
 }
 
 function startFetchMonitor() {
@@ -2774,14 +2813,20 @@ function startFetchMonitor() {
   _fetchPollAccount = accountId;
   let inFlight = false;
   const timer = _fetchPollTimer = setInterval(async () => {
-    if (inFlight) return;
     if (accountId !== activeMailAccount()?.id) { stopFetchMonitor(); return; }
+    if (inFlight || globalThis.mailaiRestoringMailbox) return;
     inFlight = true;
     const controller = _fetchPollController = new AbortController();
     try {
       const checkInbox = firstInboxSync.has(accountId);
       const st = await api('/api/fetch_status' + (checkInbox ? '?check_inbox=true' : ''), {accountId, signal:controller.signal});
-      if (_fetchPollTimer !== timer || accountId !== activeMailAccount()?.id) return;
+      if (_fetchPollTimer !== timer || accountId !== activeMailAccount()?.id || globalThis.mailaiRestoringMailbox) return;
+      const complete = !st.running && !st.queued;
+      const first = checkInbox && st.inbox_ready && ['fetch_all','sync_folders'].includes(st.operation);
+      if (first || complete) {
+        await refreshSyncWindow(accountId);
+        if (_fetchPollTimer !== timer || accountId !== activeMailAccount()?.id || globalThis.mailaiRestoringMailbox) return;
+      }
       mergeAccountSyncState(accountId, st);
       const previousSync = window.mailaiTaskActivity?.syncState(accountId);
       window.mailaiTaskActivity?.setSync(accountId, st);
@@ -2790,13 +2835,12 @@ function startFetchMonitor() {
           (previousSync?.running !== st.running || previousSync?.operation !== st.operation || previousSync?.canceled !== st.canceled)) {
         void refreshTaskCenter({lightweight:true});
       }
-      if (checkInbox && st.running && st.inbox_ready && ['fetch_all','sync_folders'].includes(st.operation)) {
+      if (first && (!window.mailaiStart?.visible || document.querySelector('#email-list .email-item'))) {
         firstInboxSync.delete(accountId);
         localStorage.setItem('inbox-ready:' + accountId, '1');
-        void refreshMailboxIfChanged(true);
-        showInboxReadyNotice();
+        if (st.running && !window.mailaiStart?.visible) showInboxReadyNotice();
       }
-      if (!st.running && !st.queued) {
+      if (complete) {
         const manualPollFailed = st.operation === 'poll' && st.error &&
           document.getElementById('btn-poll')?.classList.contains('loading');
         stopFetchMonitor();
@@ -2804,13 +2848,11 @@ function startFetchMonitor() {
         if (manualPollFailed) toast(mailaiText('同步失败：') + syncFailureReason(st.error, st.issue_kind), 'error');
         if (!st.resumable) firstInboxSync.delete(accountId);
         document.getElementById('inbox-ready-notice')?.classList.add('hidden');
-        // Refresh both sources before repainting the local/server count pair.
-        await Promise.all([loadData(), loadMailboxFolders()]);
-        if (accountId !== activeMailAccount()?.id) return;
-        applyFilters({silent:true});
+        // The list is already painted. Slow IMAP folder reads must not gate entry.
+        void loadMailboxFolders({quiet:true});
       }
     } catch (e) {
-      // 忽略轮询中的网络抖动
+      if (!controller.signal.aborted && _fetchPollTimer === timer) window.mailaiStart?.syncUnavailable(accountId);
     } finally {
       inFlight = false;
       if (_fetchPollController === controller) _fetchPollController = null;
@@ -3084,6 +3126,10 @@ async function api(path, opts = {}) {
     }
     const failure = new Error(message || `HTTP ${res.status}`);
     failure.status = res.status;
+    if (path.startsWith('/api/system/mail/')) {
+      failure.credentialRejected = res.headers?.get?.('X-MailAI-Credential-Rejected') === '1';
+      failure.storageFailed = res.headers?.get?.('X-MailAI-Credential-Storage-Failed') === '1';
+    }
     throw failure;
   }
   const data = await res.json();
@@ -3396,6 +3442,16 @@ function serverMailboxCounts() {
   };
 }
 
+// A restored server copy can appear in both sources until the first scan
+// matches it to a UID. Only known local-only mail is additive during that scan.
+function archiveCounts(key) {
+  const sum = (byStatus = {}) => key === 'all'
+    ? Object.entries(byStatus).reduce((total, [status, n]) => status === 'trash' ? total : total + Number(n), 0)
+    : Number(byStatus[key === 'drafts' ? 'draft' : key] || 0);
+  const pending = sum(mailboxLocalCounts?.pending_relinks);
+  return {pending, local:Math.max(0, sum(mailboxLocalCounts?.local) - pending)};
+}
+
 function updateSidebar() {
   // This function may run after the slower server-folder request finishes.
   // Keep it limited to mailbox badges so it cannot overwrite the facet counts
@@ -3418,22 +3474,25 @@ function updateSidebar() {
   const serverCounts = serverMailboxCounts();
   if (serverCounts) {
     for (const key of ['all', 'inbox', 'sent', 'drafts', 'quarantine', 'spam', 'trash']) {
-      const local = mailboxLocalCounts?.local || {};
-      const extra = key === 'all'
-        ? Object.entries(local).reduce((sum, [status, n]) => status === 'trash' ? sum : sum + n, 0)
-        : Number(local[key] || 0);
-      counts[key] = Math.max(counts[key] || 0, (serverCounts[key] || 0) + extra);
+      const {local, pending} = archiveCounts(key);
+      const combined = serverCounts[key] + local;
+      // Local risk classifications need not match the server's Junk folder.
+      const serverOnly = (key === 'spam' || key === 'quarantine') && serverFolderForRole(key);
+      counts[key] = serverOnly ? Math.max(local + pending, combined) : Math.max(counts[key] || 0, combined);
     }
-    // Junk is a real server mailbox. Its badge must describe that mailbox,
-    // not a larger historical count of locally classified messages.
-    if (serverFolderForRole('spam')) counts.spam = serverCounts.spam + Number(mailboxLocalCounts?.local?.spam || 0);
-    if (serverFolderForRole('quarantine')) counts.quarantine = serverCounts.quarantine + Number(mailboxLocalCounts?.local?.quarantine || 0);
   }
   for (const [k, v] of Object.entries(counts)) {
     const el = document.getElementById('count-' + k);
     if (el) {
       el.textContent = v;
-      if (serverCounts && Object.hasOwn(serverCounts, k)) mailaiBindUI(el, "title", () => (mailaiTemplate`服务器共 ${serverCounts[k]} 封` + (mailboxLocalCounts?.local?.[k] ? ' · ' + mailaiTemplate`本机导入 ${mailboxLocalCounts.local[k]} 封` : '')));
+      if (serverCounts && Object.hasOwn(serverCounts, k)) {
+        const {local, pending} = archiveCounts(k);
+        mailaiBindUI(el, "title", () => [
+          mailaiTemplate`服务器共 ${serverCounts[k]} 封`,
+          local && mailaiTemplate`本机导入 ${local} 封`,
+          pending && mailaiTemplate`迁移邮件中有 ${pending} 封待核对`,
+        ].filter(Boolean).join(' · '));
+      }
     }
   }
 
@@ -4934,6 +4993,7 @@ function collectArrivals(now) {
 }
 
 async function refreshMailboxIfChanged(force = false, flush = false) {
+  if (globalThis.mailaiRestoringMailbox) return;
   if (!document.getElementById('app')) return;
   if (force && !flush) {
     const now = performance.now(), gap = now - lastArrivalAt;
@@ -5103,17 +5163,30 @@ function accountNeedsSyncAttention(account) {
     !account.credential_available || account.sync_status === 'interrupted');
 }
 
+function canResumeMailboxHistory(account) {
+  return !!account?.credential_available && !account.sync_error &&
+    ['fetch_all', 'sync_folders'].includes(account.sync_operation) &&
+    ['canceled', 'interrupted', 'deferred'].includes(account.sync_status);
+}
+
 function mergeAccountSyncState(accountId, state) {
   const account = (_systemConfig?.accounts || []).find(item => item.id === accountId);
   if (!account || !state) return;
-  account.sync_status = state.running ? 'running' : state.canceled ? 'canceled' : state.error ? 'failed' : 'completed';
+  account.sync_status = state.running || state.queued ? 'running' : state.phase === 'deferred' ? 'deferred' :
+    state.canceled ? 'canceled' : state.error ? 'failed' : state.resumable ? 'interrupted' : 'completed';
+  if (state.deferred_count != null) account.sync_deferred_count = state.deferred_count;
+  if (state.running && state.canceled) account.sync_pausing = true;
+  else delete account.sync_pausing;
   ['message','error','issue_kind','operation','phase','processed','total','elapsed_seconds','quiet_seconds','current_folder','folder_progress','folder_omitted'].forEach(key => {
     account['sync_' + key] = state[key] ?? (key === 'folder_progress' ? [] : '');
   });
+  window.mailOnboarding?.syncChanged?.();
+  window.mailaiStart?.sync(accountId, state);
 }
 
 function renderSidebarAccounts() {
   window.mailaiMailboxRail?.sync();
+  window.mailOnboarding?.syncChanged?.();
   applyServerFolderVisibility();
   if (typeof updateWorkspaceToolScope === 'function') updateWorkspaceToolScope();
   const accounts = _systemConfig?.accounts || [];
@@ -5122,11 +5195,15 @@ function renderSidebarAccounts() {
   if (pausedControl) pausedControl.checked = currentPaused;
   const syncButton = document.getElementById('btn-poll');
   if (syncButton) {
-    const attention = accounts.some(accountNeedsSyncAttention);
+    const resume = canResumeMailboxHistory(activeMailAccount());
+    const attention = !resume && accounts.some(accountNeedsSyncAttention);
     syncButton.classList.toggle('attention', attention);
-    mailaiBindUI(syncButton, 'title', () => attention ? mailaiText('查看同步问题')
+    if (!syncButton.classList.contains('loading')) {
+      mailaiBindUI(syncButton.querySelector('span'), 'textContent', () => resume ? mailaiText('继续') : mailaiText('同步'));
+    }
+    mailaiBindUI(syncButton, 'title', () => resume ? mailaiText('继续同步') : attention ? mailaiText('查看同步问题')
       : currentPaused ? mailaiText('自动收信已暂停；点击可手动同步') : mailaiText('立即从服务器拉取邮件'));
-    mailaiBindUI(syncButton, '@aria-label', () => attention ? mailaiText('查看同步问题')
+    mailaiBindUI(syncButton, '@aria-label', () => resume ? mailaiText('继续同步') : attention ? mailaiText('查看同步问题')
       : currentPaused ? mailaiText('手动同步（自动收信已暂停）') : mailaiText('同步邮件'));
     if (attention) syncButton.setAttribute('aria-haspopup', 'dialog');
     else syncButton.removeAttribute('aria-haspopup');
@@ -5287,7 +5364,7 @@ async function activateMailAccount(accountId, {keepMailbox = false, quiet = fals
     if (!quiet) toast(mailaiTemplate`正在使用 ${account.user}`);
   }
   if (!keepMailbox && activeMailAccount()?.id === accountId) selectedMailboxAccountId = accountId;
-  if (firstInboxSync.has(accountId)) startFetchMonitor();
+  if (firstInboxSync.has(accountId) || account.sync_status === 'running') startFetchMonitor();
   globalThis.MailAIState?.set('account', {id:accountId, user:account.user || '', unified:Boolean(unifiedMailbox)});
   return (_systemConfig?.accounts || []).find(item => item.id === accountId);
 }
@@ -5522,6 +5599,8 @@ async function openUnifiedInbox({unread} = {}) {
 }
 
 function selectSystemTab(name) {
+  if (document.getElementById('mail-add-panel')?.dataset.loginBusy === 'true') return;
+  if (name !== 'account' && !document.getElementById('mail-add-panel').classList.contains('hidden')) closeMailAddPanel();
   const changed = _systemTab !== name;
   _systemTab = name;
   document.querySelectorAll('[data-system-tab]').forEach(b => { const active = b.dataset.systemTab === name; b.classList.toggle('active', active); if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -6021,8 +6100,11 @@ async function showInterruptedAppUpdateOutcome() {
   }
 }
 
+let systemConfigRevision = 0;
 async function loadSystemConfig(prefetched=null) {
+  const ticket = ++systemConfigRevision;
   const data = prefetched || await fetchSystemConfig();
+  if (ticket !== systemConfigRevision && _systemConfig) return _systemConfig;
   if (prefetched) preserveSidebarUnreadCounts(data);
   let restoredAccount;
   if (!_systemConfig && !selectedMailboxAccountId && !unifiedMailbox) {
@@ -6032,7 +6114,8 @@ async function loadSystemConfig(prefetched=null) {
     } catch (_) {}
     if (restoredAccount) browsingAccountId = restoredAccount.id;
   }
-  if (data.accounts?.some(account => account.id === browsingAccountId)) {
+  if (data.mail?.logged_in && data.accounts?.some(account => account.id === browsingAccountId &&
+      account.credential_available && !account.credential_authorization_required)) {
     data.accounts.forEach(account => { account.active = account.id === browsingAccountId; });
     data.mail.user = data.accounts.find(account => account.active).user;
   }
@@ -6114,13 +6197,14 @@ function renderAccountSelection() {
   mailaiBindUI(status, "textContent", () => (account?.credential_authorization_required ? mailaiText('等待解锁') : account ? (account.credential_available ? (mailaiT('acct.credOk') || '授权码可用') : (mailaiT('acct.credNeeded') || '需要登录')) : (mailaiT('acct.notConnected') || '未连接')));
   status.className = `connection-status ${account?.credential_available ? 'connected' : account ? 'failed' : ''}`;
   if (!account) return;
+  window.mailaiStart?.accountStatus(account);
   document.getElementById('selected-account-avatar').textContent = accountMark(account);
   mailaiBindUI(document.getElementById('selected-account-role'), "textContent", () => (account.active ? (mailaiT('acct.stateActive') || '当前发件账号') : (mailaiT('acct.roleConnected') || '已连接邮箱')));
   mailaiBindUI(document.getElementById('selected-account-name'), 'textContent', () => account.user);
   mailaiBindUI(document.getElementById('selected-account-help'), "textContent", () => (account.credential_authorization_required ? mailaiText('点击解锁。已迁移凭据共用保险库，取消后可再次尝试；完成旧凭据迁移或钥匙串锁定时可能需要系统确认。普通升级会复用授权。') : account.credential_available
     ? (account.credential_migrated ? mailaiText('已迁入加固后的统一保险库，其他已迁移邮箱共用一次解锁。') : account.credential_storage === 'session' ? (mailaiT('acct.helpSession') || '授权码仅本次运行有效，退出软件后需要重新登录') : (mailaiT('acct.helpSaved') || '连接信息已保存，可随时更新授权码'))
     : (mailaiT('acct.helpMissing') || '本机没有可用授权码，请重新登录')));
-  mailaiBindUI(document.getElementById('btn-manage-mail'), "textContent", () => (account.credential_authorization_required ? mailaiText('解锁凭据') : account.credential_available ? (mailaiT('acct.updateBtn') || '更新登录信息') : (mailaiT('acct.reloginBtn') || '重新登录')));
+  mailaiBindUI(document.getElementById('btn-manage-mail'), "textContent", () => (account.credential_authorization_required ? mailaiText('解锁凭据') : account.credential_available && !_systemConfig?.mail?.logged_in ? mailaiText('连接邮箱') : account.credential_available ? (mailaiT('acct.updateBtn') || '更新登录信息') : (mailaiT('acct.reloginBtn') || '重新登录')));
   mailaiBindUI(document.getElementById('selected-account-state'), "textContent", () => (mailaiSystemMessage(account.sync_error) ? (mailaiT('acct.syncFailed') || '最近同步失败') : account.last_sync ? (mailaiT('acct.lastSync') || '最近同步：') + fmtDate(account.last_sync) : (mailaiT('acct.noSync') || '尚无成功同步记录')));
   mailaiBindUI(document.getElementById('selected-account-host'), "textContent", () => (account.host || (mailaiT('acct.autoHost') || '自动识别')));
 }
@@ -6137,10 +6221,11 @@ function resetMailAddForm(account = null) {
   document.getElementById('mail-port').value = account?.port || 993;
   document.getElementById('mail-smtp-host').value = account?.smtp_host || '';
   document.getElementById('mail-smtp-port').value = account?.smtp_port || 465;
-  document.getElementById('mail-ssl').checked = account?.ssl !== false;
-  document.getElementById('mail-smtp-ssl').checked = account?.smtp_ssl !== false;
-  document.getElementById('mail-smtp-starttls').checked = account?.smtp_starttls === true;
+  document.getElementById('mail-imap-security').value = account?.ssl === false ? 'plain' : 'tls';
+  document.getElementById('mail-smtp-security').value = account?.smtp_starttls ? 'starttls' : account?.smtp_ssl === false ? 'plain' : 'tls';
   document.getElementById('mail-verify-ssl').checked = account?.verify_ssl !== false;
+  document.getElementById('mail-smtp-verify-ssl').checked = account?.smtp_verify_ssl !== false;
+  document.getElementById('mail-session').checked = false;
   mailaiBindUI(document.getElementById('mail-provider-hint'), "textContent", () => (account
     ? mailaiText('邮箱账号和收件服务器保持不变，可更新授权码及发件设置')
     : mailaiText('输入邮箱地址后自动识别收发服务器')));
@@ -6158,10 +6243,10 @@ function openMailAddPanel(account = null, direct = false) {
   document.getElementById('account-empty-state').classList.add('hidden');
   document.getElementById('mail-config-form').classList.add('editor-open');
   document.getElementById('mail-user').focus();
-  if (account?.user && !account.smtp_host) discoverMailProvider(account.user, 'mail');
 }
 
 function closeMailAddPanel() {
+  window.mailaiMailLogin?.reset('mail');
   document.getElementById('mail-add-panel').classList.add('hidden');
   document.getElementById('btn-add-mail').classList.remove('hidden');
   document.getElementById('mail-config-form').classList.remove('editor-open');
@@ -6183,12 +6268,11 @@ function showSystemView(tab = 'preferences') {
 }
 
 function hideSystemView(force = false) {
-  if (!force && _systemConfig && !_systemConfig.mail?.logged_in) {
-    selectSystemTab('account');
-    toast(mailaiText('请先登录邮箱账号'), 'error');
-    return;
-  }
+  if (!force && document.getElementById('mail-add-panel')?.dataset.loginBusy === 'true') return;
+  if (!document.getElementById('mail-add-panel').classList.contains('hidden')) closeMailAddPanel();
   setSystemViewVisible(false, force);
+  if (!force && _systemConfig && !_systemConfig.mail?.logged_in) window.mailaiStart.welcome(_systemConfig);
+  else if (!force) window.mailaiStart?.leftMaintenance();
 }
 
 function messageRecipientCount(n) {
@@ -9178,48 +9262,6 @@ document.addEventListener('mailai:language-changed', () => {
   try { refreshRulesLanguage(); } catch (_) {}
   try { loadSemanticStatus(); } catch (_) {}
 });
-document.getElementById('mail-config-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  const button = document.getElementById('btn-connect-mail');
-  if (button.disabled) return;
-  button.disabled = true;
-  const previousLabel = button.querySelector('span').textContent;
-  mailaiBindUI(button.querySelector('span'), "textContent", () => (document.documentElement.lang === 'en' ? 'Verifying mailbox…' : mailaiText('正在验证邮箱…')));
-  window.mailaiMailLogin?.connectionState('mail');
-  window.mailaiMailLogin?.connectionPending('mail', true);
-  const payload = {
-    host: document.getElementById('mail-host').value.trim(),
-    port: Number(document.getElementById('mail-port').value),
-    user: document.getElementById('mail-user').value.trim(),
-    password: document.getElementById('mail-password').value,
-    ssl: document.getElementById('mail-ssl').checked,
-    verify_ssl: document.getElementById('mail-verify-ssl').checked,
-    smtp_host: document.getElementById('mail-smtp-host').value.trim(),
-    smtp_port: Number(document.getElementById('mail-smtp-port').value),
-    smtp_ssl: document.getElementById('mail-smtp-ssl').checked,
-    smtp_starttls: document.getElementById('mail-smtp-starttls').checked,
-    smtp_verify_ssl: document.getElementById('mail-verify-ssl').checked,
-  };
-  const status = document.getElementById('mail-status');
-  const managedAccountId = document.getElementById('mail-add-panel').dataset.accountId || '';
-  mailaiBindUI(status, "textContent", () => (mailaiText('连接中…')));
-  try {
-    let connectionResult;
-    if (managedAccountId) {
-      connectionResult = await api('/api/system/mail/account/update', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...payload, account_id:managedAccountId})});
-    } else {
-      connectionResult = await api('/api/system/mail/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
-    }
-    selectedManagedAccountId = '';
-    await loadSystemConfig();
-    closeMailAddPanel();
-    toast(managedAccountId ? mailaiTemplate`已更新 ${payload.user} 的登录信息` : mailaiTemplate`已登录 ${payload.user}，正在后台初始化邮箱`, 'success');
-    if (connectionResult?.credential_warning) toast(connectionResult.credential_warning, 'warn');
-    if (connectionResult?.smtp_warning) toast(connectionResult.smtp_warning, 'warn');
-    if (!managedAccountId) { monitorMailboxLogin(connectionResult); window.mailOnboarding?.connected(true); }
-  } catch (err) { mailaiBindUI(status, "textContent", () => (mailaiText('登录失败'))); status.className = 'connection-status failed'; window.mailaiMailLogin?.connectionState('mail', err.message); toast(mailaiSystemMessage(err.message), 'error'); }
-  finally { window.mailaiMailLogin?.connectionPending('mail', false); button.disabled = false; button.querySelector('span').textContent = previousLabel; }
-});
 document.getElementById('saved-accounts').addEventListener('click', async event => {
   const button = event.target.closest('[data-account-id]');
   if (!button) return;
@@ -9231,10 +9273,20 @@ document.getElementById('btn-add-mail').addEventListener('click', () => openMail
 document.getElementById('btn-cancel-add-mail').addEventListener('click', closeMailAddPanel);
 document.getElementById('btn-manage-mail').addEventListener('click', async () => {
   const account = selectedManagedAccount();
-  if (account?.credential_authorization_required) {
+  if (account?.credential_authorization_required || (!_systemConfig?.mail?.logged_in && account?.credential_available)) {
     const button = document.getElementById('btn-manage-mail');
     button.disabled = true;
-    try { await activateMailAccount(account.id, {keepMailbox:true}); await loadSystemConfig(); }
+    try {
+      const first = !_systemConfig?.mail?.logged_in;
+      if (first) {
+        const result = await api('/api/system/mail/switch', {method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({account_id:account.id})});
+        await window.mailaiStart.connected({...result, account_id:account.id}, 'unlock');
+      } else {
+        await activateMailAccount(account.id, {keepMailbox:true});
+        await loadSystemConfig();
+      }
+    }
     catch (error) { await loadSystemConfig().catch(() => {}); toast(mailaiSystemMessage(error.message), 'warn'); }
     finally { button.disabled = false; }
     return;
@@ -10175,112 +10227,15 @@ function setAppPreloaderCopy(key, fallback, hintKey, hintFallback) {
   if (title) { title.dataset.i18n = key; mailaiBindUI(title, "textContent", () => (mailaiT(key) || fallback)); }
   if (hint) { hint.dataset.i18n = hintKey; mailaiBindUI(hint, "textContent", () => (mailaiT(hintKey) || hintFallback)); }
 }
-const initialLoad = loadSystemConfig().then(async cfg => {
-  if (!cfg.mail?.logged_in) {
-    setAppPreloaderCopy('app.preloaderConnect', mailaiText('正在准备邮箱连接'),
-      'app.preloaderConnectHint', mailaiText('连接邮箱后，小邮会开始接收邮件'));
-    const overlay = document.getElementById('onboarding-overlay');
-    document.getElementById('onboarding-host').value = cfg.mail?.host || '';
-    document.getElementById('onboarding-port').value = cfg.mail?.port || 993;
-    document.getElementById('onboarding-smtp-host').value = cfg.smtp?.host || '';
-    document.getElementById('onboarding-smtp-port').value = cfg.smtp?.port || 465;
-    const manageAccounts = document.getElementById('onboarding-manage-accounts');
-    const savedCount = (cfg.accounts || []).length;
-    manageAccounts.classList.toggle('hidden', savedCount === 0);
-    mailaiBindUI(manageAccounts, "textContent", () => (savedCount ? mailaiTemplate`管理已保存账号（${savedCount}）` : mailaiText('管理已保存账号')));
-    overlay.classList.remove('hidden');
-    window.mailOnboarding?.disconnected(cfg);
-    return;
-  }
-  setAppPreloaderCopy('app.preloaderLoading', mailaiText('正在载入邮箱数据'),
+function setMailboxStartupPhase(connected) {
+  if (connected) setAppPreloaderCopy('app.preloaderLoading', mailaiText('正在载入邮箱数据'),
     'app.preloaderLoadingHint', mailaiText('小邮正在完成邮件初始化'));
-  void Promise.allSettled([loadMailboxFolders(), loadActionPolicy(), loadAssistantAlerts(), loadSignatures()]);
-  await loadData();
-  startMailboxAutoRefresh();
-  window.mailOnboarding?.connected(false);
-  api('/api/mail/send-capability').then(cap => { sendCapability = cap; }).catch(() => {});
-}).catch(() => {});
-
-document.getElementById('onboarding-manage-accounts')?.addEventListener('click', () => {
-  document.getElementById('onboarding-overlay').classList.add('hidden');
-  showSystemView('account');
-});
-
-document.getElementById('onboarding-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  const button = document.getElementById('onboarding-submit');
-  if (button.disabled) return;
-  const error = document.getElementById('onboarding-error');
-  error.classList.add('hidden');
-  button.disabled = true;
-  mailaiBindUI(button.querySelector('span'), "textContent", () => (mailaiText('正在验证邮箱…')));
-  window.mailaiMailLogin?.connectionPending('onboarding', true);
-  const payload = {
-    host: document.getElementById('onboarding-host').value.trim(),
-    port: Number(document.getElementById('onboarding-port').value),
-    user: document.getElementById('onboarding-user').value.trim(),
-    password: document.getElementById('onboarding-password').value,
-    ssl: true,
-    verify_ssl: document.getElementById('onboarding-verify-ssl').checked,
-    smtp_host: document.getElementById('onboarding-smtp-host').value.trim(),
-    smtp_port: Number(document.getElementById('onboarding-smtp-port').value),
-    smtp_ssl: document.getElementById('onboarding-smtp-ssl').checked,
-    smtp_starttls: document.getElementById('onboarding-smtp-starttls').checked,
-    smtp_verify_ssl: document.getElementById('onboarding-verify-ssl').checked,
-  };
-  try {
-    const connectionResult = await api('/api/system/mail/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
-    if (connectionResult.credential_warning) toast(connectionResult.credential_warning, 'warn');
-    if (connectionResult.smtp_warning) toast(connectionResult.smtp_warning, 'warn');
-    document.getElementById('onboarding-overlay').classList.add('hidden');
-    await loadSystemConfig();
-    void Promise.allSettled([loadMailboxFolders(), loadActionPolicy(), loadAssistantAlerts()]);
-    await loadData();
-    startMailboxAutoRefresh();
-    monitorMailboxLogin(connectionResult);
-    document.getElementById('onboarding-password').value = '';
-    window.mailOnboarding?.connected(true);
-  } catch (err) {
-    mailaiBindUI(error, "textContent", () => (mailaiSystemMessage(err.message) || mailaiText('连接失败，请检查账号、授权码和服务器设置')));
-    error.classList.remove('hidden');
-  } finally {
-    window.mailaiMailLogin?.connectionPending('onboarding', false);
-    button.disabled = false;
-    mailaiBindUI(button.querySelector('span'), "textContent", () => (mailaiText('连接邮箱')));
-  }
-});
-
-let providerLookupTimer;
-async function discoverMailProvider(email, prefix) {
-  if (!email.includes('@')) return;
-  if (window.mailaiMailLogin?.manualServers(prefix)) return;
-  const input = document.getElementById(`${prefix}-user`);
-  const selection = window.mailaiMailLogin?.selection(prefix) || '';
-  try {
-    const profile = window.mailaiMailLogin?.profile(prefix) || await api(`/api/system/mail/discover?email=${encodeURIComponent(email)}`);
-    if (input.value.trim() !== email || (window.mailaiMailLogin?.selection(prefix) || '') !== selection || window.mailaiMailLogin?.manualServers(prefix)) return;
-    document.getElementById(`${prefix}-host`).value = profile.imap_host;
-    document.getElementById(`${prefix}-port`).value = profile.imap_port;
-    document.getElementById(`${prefix}-smtp-host`).value = profile.smtp_host;
-    document.getElementById(`${prefix}-smtp-port`).value = profile.smtp_port;
-    const smtpSsl = document.getElementById(`${prefix}-smtp-ssl`);
-    const smtpStarttls = document.getElementById(`${prefix}-smtp-starttls`);
-    if (smtpSsl) smtpSsl.checked = profile.smtp_ssl;
-    if (smtpStarttls) smtpStarttls.checked = profile.smtp_starttls;
-    const hint = document.getElementById(`${prefix}-provider-hint`);
-    mailaiBindUI(hint, "textContent", () => (profile.detected
-      ? mailaiTemplate`已识别为 ${profile.provider} · 将同时验证收件与发件服务`
-      : mailaiText('未收录该服务商，已按域名推测服务器；连接失败时可展开高级设置修改')));
-    hint.classList.toggle('manual', !profile.detected);
-  } catch (_) {}
+  else setAppPreloaderCopy('app.preloaderConnect', mailaiText('正在准备邮箱连接'),
+    'app.preloaderConnectHint', mailaiText('连接邮箱后，小邮会开始接收邮件'));
 }
 
-['onboarding', 'mail'].forEach(prefix => {
-  document.getElementById(`${prefix}-user`).addEventListener('input', event => {
-    clearTimeout(providerLookupTimer);
-    providerLookupTimer = setTimeout(() => discoverMailProvider(event.target.value.trim(), prefix), 260);
-  });
-});
+// Wait until the remaining bundled modules have installed their entry points.
+const initialLoad = Promise.resolve().then(() => window.mailaiStart.boot());
 
 function hideAppPreloader() {
   const preloader = document.getElementById('app-preloader');
@@ -10460,20 +10415,8 @@ function animateAppHandoff(preloader, duration, animations) {
 // 三栏宽度拖拽与本地记忆已模块化拆分至 pane-resizers.js
 
 // A stalled request must not conceal the retry controls or claim success.
-const startupTimeout = setTimeout(() => document.getElementById('app-preloader')?.remove(), 6000);
-initialLoad.then(() => {
-  clearTimeout(startupTimeout);
-  hideAppPreloader();
-});
+initialLoad.then(hideAppPreloader);
 setTimeout(showInterruptedAppUpdateOutcome, 1200);
-(async () => {
-  try {
-    const st = await api('/api/fetch_status');
-    if (st.running) startFetchMonitor();
-  } catch (e) {
-    // ignore
-  }
-})();
 
 // Recovery actions stay in the view that owns the operation.
 document.getElementById('compose-ai-undo').addEventListener('click', () => window.undoComposeAiEdit?.());

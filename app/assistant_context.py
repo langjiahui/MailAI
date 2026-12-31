@@ -262,7 +262,8 @@ def _report_turn(meta, ids, explicit=False):
     return []
 
 
-def _scoped_history(conversation_id, ids, report_id=None, *, max_turns=3, since=None):
+def _scoped_history(conversation_id, ids, report_id=None, *, max_turns=3, since=None,
+                    excluded=None, body_only=False):
     """Keep only consecutive, completed turns about exactly this source scope.
 
     Saved source metadata is authoritative. Old assistant prose and client-sent
@@ -270,6 +271,26 @@ def _scoped_history(conversation_id, ids, report_id=None, *, max_turns=3, since=
     """
     if not conversation_id or not ids:
         return []
+    if excluded is None:
+        saved_context = db.get_assistant_mail_context(conversation_id)
+        excluded = {saved_context['email_id']:saved_context['excluded']} if saved_context else {}
+    expected = {str(eid):set(excluded.get(eid, ())) for eid in ids}
+
+    def same_files(meta):
+        # Older messages carry no exclusion record. Only reuse them for a
+        # complete selection, even if the picker was updated before this turn.
+        if not isinstance(meta, dict) or (body_only and meta.get('mail_body_only') is not True):
+            return False
+        saved = meta.get('mail_excluded', {})
+        if not isinstance(saved, dict):
+            return False
+        for eid, indices in expected.items():
+            values = saved.get(eid, [])
+            if (not isinstance(values, list) or not all(type(i) is int for i in values)
+                    or set(values) != indices):
+                return False
+        return True
+
     anchor = []
     with db.conn() as c:
         if report_id:
@@ -277,7 +298,7 @@ def _scoped_history(conversation_id, ids, report_id=None, *, max_turns=3, since=
                                  AND id=? AND role='assistant'""", (conversation_id, report_id)).fetchone()
             try:
                 meta = json.loads(saved[0] or "{}") if saved else {}
-                anchor = _report_turn(meta, ids, explicit=True) if isinstance(meta, dict) else []
+                anchor = _report_turn(meta, ids, explicit=True) if same_files(meta) else []
             except (ValueError, TypeError, KeyError):
                 return []
             if not anchor:
@@ -309,7 +330,7 @@ def _scoped_history(conversation_id, ids, report_id=None, *, max_turns=3, since=
                 meta = json.loads(row["harness_meta"] or "{}")
             except (ValueError, TypeError):
                 break
-            if not isinstance(meta, dict):
+            if not same_files(meta):
                 break
             if not report_id:
                 turn = _report_turn(meta, ids)
@@ -331,6 +352,28 @@ def _scoped_history(conversation_id, ids, report_id=None, *, max_turns=3, since=
     if waiting_user:
         history.pop()
     return anchor + list(reversed(history))
+
+
+def _request_history(payload, ids, report_id=None):
+    from .assistant_mail_context import body_only, exclusions
+    selected = payload.model_copy(update={'email_ids':ids})
+    return _scoped_history(payload.conversation_id, ids, report_id,
+                           excluded=exclusions(selected), body_only=body_only(selected))
+
+
+def _passthrough(payload, context=None):
+    """Client history has no trustworthy record of which attachments it used."""
+    from .assistant_mail_context import body_only, exclusions, in_scope
+    if payload.history or payload.email_ids:
+        excluded = in_scope(exclusions(payload), payload.email_ids)
+        only_body = body_only(payload)
+        if excluded or only_body:
+            history = []
+            if not (payload.images or payload.attachments or payload.alert_context or payload.search_mode or payload.search_action):
+                history = _scoped_history(payload.conversation_id, payload.email_ids,
+                                          excluded=excluded, body_only=only_body)
+            payload = payload.model_copy(update={'history':history})
+    return payload, context
 
 
 def skill_scope(payload):
@@ -364,6 +407,10 @@ def skill_scope(payload):
     return payload.model_copy(update={'email_ids':_valid_ids(ids), 'history':[]})
 
 
+_OTHER_MAIL = re.compile(r'(?:所有|全部|其他|其它|历史|别的|跨)邮件|另一封|(?:all|other|previous)emails?')
+_MAIL_WORDS = re.compile(r'邮箱|邮件|来信|信件|收件箱|发件箱|另一封|e-?mails?|inbox')
+
+
 def conflicts_with_quote(question):
     """An explicit request for other mail must not silently reuse the excerpt."""
     from .agent.evidence import cross_mail
@@ -374,7 +421,24 @@ def conflicts_with_quote(question):
     return bool(all_accounts or cross_mail(question) or aggregation_kind(question)
                 or is_global_tasks(text) or requests_result_list(question)
                 or (prefix and re.search(r'搜|找|筛|检索|查询|search|find|filter', prefix[0], re.I))
-                or re.search(r'(?:所有|全部|其他|其它|历史|别的|跨)邮件|另一封|(?:all|other|previous)emails?', text))
+                or _OTHER_MAIL.search(text))
+
+
+def _file_followup(text):
+    """Recognize questions and calculations about the selected material."""
+    if (re.match(r'^(?:再)?(?:搜|找|查询|查找|检索|search|find)', text)
+            and not re.search(r'(?:附件|文件|文档|表格|工作表)(?:里|内|中)', text)):
+        return False
+    file_ref = re.search(r'附件|文件|文档|这张表|这份表|表格|工作表|excel|xlsx?|csv|tsv|pdf|docx?|pptx?', text)
+    if _MAIL_WORDS.search(text) or re.search(r'最近|最新|历史|未读', text):
+        # A comparison still needs the original document as its starting point.
+        from .agent.evidence import cross_mail
+        return bool(file_ref and cross_mail(text))
+    if file_ref:
+        return True
+    return not aggregation_kind(text) and bool(re.search(
+        r'按.{1,10}(?:分组|汇总|统计|求和)|总金额|'
+        r'(?:计算|统计|汇总|合计|算一下).{0,20}(?:金额|合计|总计|总数|数量|行数|条数|多少[行条])', text))
 
 
 def resolve(payload):
@@ -382,12 +446,12 @@ def resolve(payload):
     from .mail_assistant import _direct_answer
     from .search_query import InvalidMailPeriod, followup_query, interpret_query, needs_person_clarification, search_prefix, split_all_accounts, without_topic_prefix
     if payload.images or payload.attachments or payload.alert_context or payload.search_action:
-        return payload, None
+        return _passthrough(payload)
     from .assistant_actions import is_mail_command
     if not payload.search_mode and is_mail_command(payload.question):
         if payload.email_ids is None and payload.open_email_id:
             payload = payload.model_copy(update={'email_ids': [payload.open_email_id]})
-        return payload, None
+        return _passthrough(payload)
     if _direct_answer(payload.question):
         return payload.model_copy(update={'search_mode':False, 'search_run_id':'', 'history':[]}), None
     text = normalized(payload.question)
@@ -395,10 +459,15 @@ def resolve(payload):
     group_count = re.fullmatch(rf'(?:{_RESULT_GROUP})?(?:一共|总共|总计|共计|还有|共)?有?(?:多少|几)封(?:邮件)?(?:呢|啊)?', text)
     if (list_request or group_count) and payload.search_run_id and payload.email_ids is None:
         return payload.model_copy(update={'search_mode':True,'search_action':'show_results','email_ids':None,'history':[]}), {'intent':'search','email_ids':None}
-    fresh_topic = bool(re.match(r'^(?:换个话题|换一个话题|另一个问题|不说这个了|先不说这个|说点别的|另外|重新)', text))
+    # “重新计算” and “另外，按状态汇总” continue the current selection.
+    topic = without_topic_prefix(text)
+    file_followup = (not payload.search_mode and (payload.email_ids is not None or payload.mail_context is not None)
+                     and (topic == text or text.startswith(('另外', '重新'))) and _file_followup(topic))
+    if file_followup and payload.email_ids is None:
+        payload = payload.model_copy(update={'email_ids':[payload.mail_context.email_id]})
+    fresh_topic = topic != text and not file_followup
     if fresh_topic:
-        text = re.sub(r'^(?:换个话题|换一个话题|另一个问题|不说这个了|先不说这个|说点别的|另外|重新)', '', text)
-        text = normalized(text)
+        text = normalized(topic)
         payload = payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':False,
                                               'search_run_id':'', 'search_action':'', 'search_value':''})
     opened, group = references_open(text), list_request or references_group(text)
@@ -412,11 +481,11 @@ def resolve(payload):
     # contains an imperative mail action. Analysis follow-ups can leave search.
     if payload.search_mode and not (content or bare) and re.search(
             r'(?:帮我|替我|请)(?:回复|转发|发送|删除|移动|标记|创建|填写)|(?:回复|转发|删除|标记)这封', text):
-        return payload, None
+        return _passthrough(payload)
     if (payload.report_message_id and payload.email_ids is not None and not payload.search_mode
             and not fresh_topic and ordinal is None and not opened and not global_tasks):
         ids = _valid_ids(payload.email_ids)
-        history = _scoped_history(payload.conversation_id, ids, payload.report_message_id)
+        history = _request_history(payload, ids, payload.report_message_id)
         context = {'intent': 'context', 'email_ids': ids}
         if history:
             context['report_id'] = payload.report_message_id
@@ -424,15 +493,18 @@ def resolve(payload):
     if ordinal is not None and not (payload.search_mode and not payload.search_run_id):
         ids = _valid_ids(_ordinal_ids(payload, payload.email_ids, ordinal))
         return payload.model_copy(update={**update, 'email_ids':ids,
-                'history':_scoped_history(payload.conversation_id, ids)}), {'intent':'context','email_ids':ids}
+                'history':_request_history(payload, ids)}), {'intent':'context','email_ids':ids}
+    query, all_accounts = split_all_accounts(without_topic_prefix(payload.question))
+    other_mail = (all_accounts or _OTHER_MAIL.search(text)
+                  or (_MAIL_WORDS.search(text) and (search_prefix(query) or aggregation_kind(text))))
     if payload.email_ids is not None and not payload.search_mode and not fresh_topic and (
-            re.search(r'只(?:看|对比|分析|处理|汇总|比较)|仅(?:限|看|对比|分析|处理|汇总)|所选|选中', text)
+            file_followup or re.search(r'只(?:看|对比|分析|处理|汇总|比较)|仅(?:限|看|对比|分析|处理|汇总)|所选|选中', text)
             or (not opened and not ordinal and not bare and not global_tasks and not list_request
-                and (len(payload.email_ids)>1 or re.search(r'对比|比较|比对|汇总|compare', text)))):
+                and (re.search(r'对比|比较|比对|compare', text)
+                     or (len(payload.email_ids)>1 or '汇总' in text) and not other_mail))):
         ids = _valid_ids(payload.email_ids)
         return payload.model_copy(update={**update, 'email_ids':ids,
-                'history':_scoped_history(payload.conversation_id, ids)}), {'intent':'context','email_ids':ids}
-    query, all_accounts = split_all_accounts(without_topic_prefix(payload.question))
+                'history':_request_history(payload, ids)}), {'intent':'context','email_ids':ids}
     refining = bool(payload.search_run_id and not fresh_topic and not all_accounts)
     named_summary = re.fullmatch(r'(.+?(?:邮件|来信|信件))[，,\s]*(?:主要|大概|大致|都)?(?:讲|说|写)(?:了|的)?(?:什么|啥)(?:内容)?[呢？?。]*', query)
     if not named_summary:
@@ -515,7 +587,7 @@ def resolve(payload):
         if list_request:
             metadata['show_source_list'] = True
         return payload.model_copy(update={**update, 'email_ids': ids,
-                                          'history':[] if fresh_topic else _scoped_history(payload.conversation_id, ids)}), metadata
+                                          'history':[] if fresh_topic else _request_history(payload, ids)}), metadata
     if refining and re.fullmatch(r'(?:不限(?:制)?附件|附件不限|取消(?:有)?附件(?:筛选|限制)|有无附件都(?:看|要)|不管有没有附件)', text):
         return payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':True,
                                           'search_action':'clear_attachment'}), {'intent':'search', 'email_ids':None}
@@ -541,8 +613,8 @@ def resolve(payload):
         return payload.model_copy(update={'email_ids':None, 'history':[], 'search_mode':True,
                                           'search_action':'refine_filters'}), {'intent':'search', 'email_ids':None}
     if not all_accounts and not payload.search_mode and latest_detail(payload.question):
-        return payload, {'intent': 'context' if payload.email_ids is not None else 'mailbox',
-                         'email_ids': payload.email_ids}
+        return _passthrough(payload, {'intent': 'context' if payload.email_ids is not None else 'mailbox',
+                                      'email_ids': payload.email_ids})
     if explicit or all_accounts or needs_person_clarification(query) or aggregation_kind(payload.question):
         return payload.model_copy(update={**update, 'search_mode':True, 'email_ids':None, 'history':[]}), {'intent':'search', 'email_ids':None}
     # An excerpt is an explicit reference even when the user omits “这封邮件”.
@@ -563,7 +635,7 @@ def resolve(payload):
         update = {'search_mode': True, 'email_ids': None}
         if fresh_topic or not re.match(r'^(?:再|只看|仅看)', text):
             update.update(search_run_id='', search_action='', search_value='', history=[])
-        return payload.model_copy(update=update), {'intent': 'search', 'email_ids': None}
+        return _passthrough(payload.model_copy(update=update), {'intent': 'search', 'email_ids': None})
     # Broad natural-language mailbox lookup/count fallback: only for single-intent
     # lookup/count queries without a second-half analytical clause.
     action_words = r'回复|转发|发送|删除|移动|标记|归档|创建|填写|写一封|起草|润色|翻译|提醒|待办'
@@ -579,5 +651,5 @@ def resolve(payload):
     if quoted:
         ids = _valid_ids(payload.email_ids)
         return payload.model_copy(update={**update, 'email_ids': ids,
-                'history': _scoped_history(payload.conversation_id, ids)}), {'intent': 'context', 'email_ids': ids}
-    return payload, None
+                'history': _request_history(payload, ids)}), {'intent': 'context', 'email_ids': ids}
+    return _passthrough(payload)

@@ -99,6 +99,19 @@ class CredentialStoreTests(unittest.TestCase):
         self.assertTrue(store.save('account', 'fixture-relogin'))
         self.assertEqual(store.load('account'), 'fixture-relogin')
 
+    def test_aborted_replacement_preserves_old_cache_and_prompt_status(self):
+        self.vault.get_password.return_value = 'fixture-old'
+        self.assertEqual(store.load('account'), 'fixture-old')
+        store._authorization_required.add('account')
+        self.vault.set_password.side_effect = PermissionError('denied')
+        with self.assertRaises(RuntimeError), self.assertLogs(store.log, level='WARNING'):
+            with store.replacing('account'):
+                self.assertFalse(store.save('account', 'fixture-candidate'))
+                raise RuntimeError('abort')
+        self.assertEqual(store.load('account'), 'fixture-old')
+        self.assertTrue(store.authorization_required('account'))
+        self.vault.get_password.assert_called_once()
+
     def test_explicit_save_cannot_be_overwritten_by_inflight_old_read(self):
         started, release = threading.Event(), threading.Event()
         def read(service, key):

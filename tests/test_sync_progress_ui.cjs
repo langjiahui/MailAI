@@ -30,7 +30,7 @@ assert.doesNotMatch(card, /解析与 AI 分析/);
 assert.match(context.renderTaskSync({...running,canceled:true}), /正在暂停…[\s\S]*data-task-sync-pause[^>]+disabled/);
 const paused = {...running,running:false,canceled:true,resumable:true};
 assert.equal(context.taskSyncNeedsAttention(paused), false);
-assert.match(context.renderTaskSync(paused), /已暂停的任务[\s\S]*data-sync-retry="\/api\/fetch_all">继续同步/);
+assert.match(context.renderTaskSync(paused), /已暂停的任务[\s\S]*data-sync-retry="\/api\/fetch_all\?resume=true">继续同步/);
 assert.match(context.renderTaskSync({...paused, operation:'sync_folder', folder:'测试 & 审阅', folder_limit:20}),
   /folder=%E6%B5%8B%E8%AF%95\+%26\+%E5%AE%A1%E9%98%85&amp;limit=20&amp;resume=true/);
 const failed = {running:false,error:'Authorization failed',issue_kind:'credentials',operation:'fetch_all'};

@@ -26,6 +26,16 @@ def identity():
             assert details['name'] == 'MailAI' and 'password' not in details and 'user' not in details
 
 def connections():
+    from app.mail_connection import IMAPClient
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    with patch('app.mail_connection.imaplib.IMAP4_SSL') as tls, patch('app.mail_connection.imaplib.IMAP4') as plain:
+        encrypted = IMAPClient('imap.example.test', port=7993, ssl_context=context, timeout=15)
+        tls.assert_called_once_with('imap.example.test', 7993, ssl_context=context, timeout=15)
+        encrypted.socket().settimeout.assert_called_once_with(15)
+        plain.assert_not_called()
+        internal = IMAPClient('imap.example.test', port=1143, ssl=False, timeout=30)
+        plain.assert_called_once_with('imap.example.test', 1143, timeout=30)
+        internal.socket().settimeout.assert_called_once_with(30)
     client = Mock()
     with patch('app.imap_client.IMAPClient', side_effect=[TimeoutError('timed out'), client]) as connect, patch('app.oauth_mail.imap_login') as login, patch('app.imap_client.time.sleep'):
         with MailClient() as mail:

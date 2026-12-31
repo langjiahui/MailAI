@@ -8,9 +8,8 @@ import certifi
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, getaddresses, make_msgid
 
-from imapclient import IMAPClient
-
 from . import config
+from .mail_connection import IMAPClient
 from .mail_headers import decode_header_text
 
 

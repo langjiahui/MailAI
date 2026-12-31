@@ -3,6 +3,7 @@ import json
 from datetime import datetime
 
 from .core import conn
+from ..mail_originals import matching_archive, release_download
 from ..mail_time import LOCAL_DAY, local_timestamp, MAIL_DATE
 
 
@@ -26,7 +27,7 @@ def upsert_email(e: dict) -> int:
             e[k] = json.dumps(e.get(k) or ({} if object_default else []), ensure_ascii=False)
     e.setdefault("created_at", datetime.now().isoformat(timespec="seconds"))
     fields = tuple(k for k in fields if k in e)
-    values = [e.get(k) for k in fields]
+    duplicate = None
     placeholders = ",".join("?" for _ in fields)
     # REPLACE deletes the old row and assigns a new id, breaking source links.
     # Update only supplied data, retaining read/star state and original creation time.
@@ -39,25 +40,21 @@ def upsert_email(e: dict) -> int:
         c.execute('BEGIN IMMEDIATE')
         if is_suppressed(c, e['folder'], e['uid'], e.get('_purge_digest', ''), content_digest(e)):
             return 0
-        # Portable imports deliberately discard source-server UIDs.  On the
-        # first target-server sync, bind an archived copy to its new UID by the
-        # stable Message-ID before the normal upsert, preserving local links.
-        message_id = str(e.get("message_id") or "").strip()
-        if message_id:
-            occupied = c.execute("SELECT id FROM emails WHERE folder=? AND uid=?",
-                                 (e.get("folder", "INBOX"), e["uid"])).fetchone()
-            imported = c.execute(
-                "SELECT id FROM emails WHERE is_local_archive=1 AND message_id=? AND folder=? ORDER BY id LIMIT 1",
-                (message_id, e.get("folder", "INBOX")),
-            ).fetchone()
-            if imported and not occupied:
-                c.execute("UPDATE emails SET folder=?,uid=?,is_local_archive=0,remote_missing=0 WHERE id=?",
-                          (e.get("folder", "INBOX"), e["uid"], imported["id"]))
         was_present = c.execute('SELECT 1 FROM emails WHERE folder=? AND uid=?',
                                 (e['folder'], e['uid'])).fetchone()
+        if not was_present:
+            imported = matching_archive(c, e)
+            if imported:
+                c.execute("UPDATE emails SET uid=?,is_local_archive=0,remote_missing=0 WHERE id=?",
+                          (e["uid"], imported["id"]))
+                was_present = True
+                if imported['raw_path'] and 'raw_path' in e:
+                    if e['raw_path'] and e['raw_path'] != imported['raw_path']:
+                        duplicate = e['raw_path']
+                    e['raw_path'] = imported['raw_path']
         c.execute(
             f"INSERT INTO emails({','.join(fields)}) VALUES({placeholders}) ON CONFLICT(folder,uid) {conflict}",
-            values,
+            [e[k] for k in fields],
         )
         row = c.execute(
             "SELECT id FROM emails WHERE folder=? AND uid=?",
@@ -77,7 +74,9 @@ def upsert_email(e: dict) -> int:
         if row and e.get('status') == 'sent' and e.get('review_source') == 'folder_sync':
             from .trash import queue_discovered_sent_copy
             queue_discovered_sent_copy(c, row['id'])
-        return row["id"]
+    if duplicate:
+        release_download(duplicate, e['folder'], e['uid'], e['raw_path'])
+    return row["id"]
 
 
 def already_processed(folder: str, uid: int) -> bool:
@@ -160,13 +159,14 @@ def count_history_imported(limit: int | None = None) -> int:
         return int(row["n"] or 0)
 
 
-def folder_uids(folder: str) -> set[int]:
-    """Return locally known UIDs for incremental server-folder synchronization."""
+def folder_uids(folder: str, *, processed_only: bool = False) -> set[int]:
+    """A single mailbox snapshot, including generation-scoped purge markers."""
     with conn() as c:
         from ..trash_purge import suppressed_uids
-        return suppressed_uids(c, folder) | {int(row["uid"]) for row in c.execute(
-            "SELECT uid FROM emails WHERE folder=? AND uid>0 AND is_local_archive=0", (folder,)
-        ).fetchall()}
+        sql = "SELECT uid FROM emails WHERE folder=? AND uid>0 AND typeof(uid)='integer' AND is_local_archive=0"
+        if processed_only:
+            sql += " AND processing_complete=1"
+        return suppressed_uids(c, folder) | {int(row["uid"]) for row in c.execute(sql, (folder,))}
 
 
 def _decode_rows(rows, connection=None):
@@ -532,14 +532,24 @@ def set_mail_state(email_id: int, *, is_read: bool | None = None,
         c.execute(f"UPDATE emails SET {', '.join(sets)} WHERE id=?", args)
 
 
+_SYNC_FLAGS = (
+    "UPDATE emails SET is_read=CASE WHEN EXISTS(SELECT 1 FROM seen_sync_jobs "
+    "WHERE email_id=emails.id) THEN is_read ELSE ? END,is_starred=? WHERE is_local_archive=0 AND "
+)
+
+
 def sync_mail_flags(email_id: int, *, is_read: bool, is_starred: bool):
     """Refresh server flags without overwriting a newer queued local read choice."""
     with conn() as c:
-        c.execute(
-            "UPDATE emails SET is_read=CASE WHEN EXISTS(SELECT 1 FROM seen_sync_jobs "
-            "WHERE email_id=?) THEN is_read ELSE ? END,is_starred=? WHERE id=? AND is_local_archive=0",
-            (int(email_id), int(bool(is_read)), int(bool(is_starred)), int(email_id)),
-        )
+        c.execute(_SYNC_FLAGS + "id=?", (int(is_read), int(is_starred), int(email_id)))
+
+
+def sync_folder_flags(folder: str, rows: list[tuple[int, bool, bool]]):
+    """Update only confirmed flags. Each batch shares a single transaction."""
+    if rows:
+        with conn() as c:
+            c.executemany(_SYNC_FLAGS + "folder=? AND uid=?",
+                          ((int(seen), int(star), folder, uid) for uid, seen, star in rows))
 
 
 def set_reviewed(email_id: int):

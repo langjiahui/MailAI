@@ -1,6 +1,22 @@
-"""Classify persisted IMAP failures without treating all errors as bad passwords."""
+"""Shared IMAP transport and classification of persisted connection errors."""
+import imaplib
 import socket
 import ssl
+from imapclient import IMAPClient as _IMAPClient
+
+
+class IMAPClient(_IMAPClient):
+    def _create_IMAP4(self):
+        # IMAPClient 3.1 writes the read-only IMAP4.file on Python 3.14 and
+        # drops the TLS connect timeout. Keep its protocol API and let the
+        # stdlib open the socket, including the greeting and TLS handshake.
+        if self.stream:
+            return super()._create_IMAP4()
+        timeout = self._timeout.connect
+        if self.ssl:
+            context = self.ssl_context or ssl.create_default_context()
+            return imaplib.IMAP4_SSL(self.host, self.port, ssl_context=context, timeout=timeout)
+        return imaplib.IMAP4(self.host, self.port, timeout=timeout)
 
 
 def identify(client):

@@ -4,9 +4,9 @@ import json
 import re
 from datetime import date, timedelta
 
-from .. import assistant_context, assistant_runs, db, mail_assistant
+from .. import assistant_context, assistant_mail_context, assistant_runs, db, mail_assistant
 from ..llm import client
-from . import script_runner, skill_runtime, weekly_review, instruction, skills, skill_runs, reports, tasks, workiq
+from . import evidence, script_runner, skill_runtime, weekly_review, instruction, skills, skill_runs, reports, tasks, workiq
 
 TOPICS = {
     "travel": r"出差|差旅|BSMS",
@@ -272,8 +272,9 @@ def _instruction(payload, selected):
             ids = payload.email_ids if spec.get("input") == "selected" else []
             if ids is None or len(ids) > script_runner.MAX_EMAILS:
                 return "请先选择 1 至 30 封邮件再使用此技能。", None
-            context = instruction.mail_context(payload)
-            attachments = bool(payload.include_mail_attachments and not (context and context["excluded"]))
+            # Local scripts receive whole files. Never export a partially excluded selection.
+            excluded = assistant_mail_context.in_scope(assistant_mail_context.exclusions(payload), ids)
+            attachments = evidence.files_allowed(payload.question, payload.include_mail_attachments) and not excluded
             entry = spec["entrypoint"]
             aid = script_runner.create_approval(
                 skill["name"], skill["digest"], entry, email_ids=ids,
@@ -610,6 +611,9 @@ def _save(conversation, question, result, payload=None):
     items = [card] if card else []
     meta = dict(artifacts=items)
     if payload:
+        meta = assistant_mail_context.selection_meta(payload, meta, assistant_mail_context.exclusions(payload))
+        if payload.mail_context and payload.email_ids == [payload.mail_context.email_id]:
+            db.set_assistant_mail_context(conversation, payload.mail_context.model_dump())
         meta = assistant_runs.linked(payload, user_id, meta)
     mid = db.add_assistant_message(conversation, "assistant", answer, harness_meta=meta)
     return dict(
@@ -634,7 +638,8 @@ def respond(payload, *, streaming=False):
             cid = db.create_assistant_conversation(question[:36])
         user_id = db.add_assistant_message(cid, "user", question)
         answer = work_assistant.memory_reply(question)["answer"]
-        mid = db.add_assistant_message(cid, "assistant", answer, harness_meta=assistant_runs.linked(payload, user_id))
+        meta = assistant_mail_context.selection_meta(payload, None, assistant_mail_context.exclusions(payload))
+        mid = db.add_assistant_message(cid, "assistant", answer, harness_meta=assistant_runs.linked(payload, user_id, meta))
         return dict(answer=answer, conversation_id=cid, sources=[], artifacts=[],
                     **(dict(message_id=mid) if payload.run_id else {}))
     try:

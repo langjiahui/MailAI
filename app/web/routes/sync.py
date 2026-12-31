@@ -3,14 +3,19 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from ... import config, db, pipeline
+from ... import config, db, mail_bootstrap, pipeline
 from ...account_guard import start_account_thread
 from ...mail_connection import issue_kind
-from ..helpers import complete_mailbox_initialization, current_server
+from ..helpers import current_server
 from ..schemas import FolderRequest
 
 log = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _check_restore():
+    if (db.get_sync_job() or {}).get("status") == "deferred":
+        raise HTTPException(409, "正在等待恢复备份，完成或取消后可继续同步")
 
 
 @router.post('/api/mail/auto-sync')
@@ -49,6 +54,7 @@ def api_sync_mail_folder(folder: str, limit: int = 0, resume: bool = False):
         raise HTTPException(400, "文件夹不能为空")
     if limit < 0:
         raise HTTPException(400, "同步数量不能为负数")
+    _check_restore()
     try:
         result = pipeline.sync_mail_folder(folder, limit, resume=resume)
         if not result.get("ok"):
@@ -94,6 +100,7 @@ def api_delete_mail_folder(name: str):
 @router.post("/api/poll")
 def api_poll():
     from ...mailbox_jobs import poll_all
+    _check_restore()
     db.retry_all_mail_fetch_now(config.INBOX_FOLDER)
     busy = pipeline.get_live_fetch_state()['running']
     result = poll_all(force=True, account_id=getattr(config, 'ACCOUNT_ID', '') or None)
@@ -105,6 +112,7 @@ def api_poll():
 
 @router.post("/api/fetch_more")
 def api_fetch_more(limit: int = 20):
+    _check_restore()
     def _run():
         try:
             pipeline.fetch_more(limit=limit)
@@ -115,14 +123,15 @@ def api_fetch_more(limit: int = 20):
 
 
 @router.post("/api/fetch_all")
-def api_fetch_all():
-    def _run():
-        try:
-            complete_mailbox_initialization()
-        except Exception:
-            log.exception("拉取全部历史邮件失败")
-    start_account_thread(_run, name="mailai-fetch-all")
-    return {"ok": True, "msg": "已开始完整同步收件箱、已发送、草稿和自定义文件夹，请稍后刷新"}
+def api_fetch_all(resume: bool = False):
+    operation = mail_bootstrap.resume_operation() if resume else "fetch_all"
+    if not mail_bootstrap.queue(operation, name="mailai-fetch-all"):
+        state = pipeline.get_live_fetch_state()
+        if state["running"]:
+            raise HTTPException(409, "同步任务正在运行")
+        raise HTTPException(503, "同步任务未能启动，请稍后重试")
+    return {"ok": True, "operation": operation, "msg": "已开始拉取" if resume else
+            "已开始完整同步收件箱、已发送、草稿和自定义文件夹，请稍后刷新"}
 
 
 @router.get("/api/fetch_status")
@@ -130,8 +139,10 @@ def api_fetch_status(check_inbox: bool = False):
     from ...mailbox_jobs import poll_pending
 
     state = pipeline.get_fetch_state()
-    state["queued"] = poll_pending(getattr(config, 'ACCOUNT_ID', ''))
+    state["queued"] = state["phase"] == "queued" or poll_pending(getattr(config, 'ACCOUNT_ID', ''))
     state["issue_kind"] = issue_kind(state.get("error"))
+    if not state["running"] and state["operation"]:
+        state["deferred_count"] = db.mail_fetch_retry_summary(config.INBOX_FOLDER)["count"]
     if check_inbox:
         with db.conn() as connection:
             state["inbox_ready"] = bool(connection.execute(

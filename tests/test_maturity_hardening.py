@@ -144,7 +144,7 @@ def test_history_download_is_size_bounded():
              patch.object(pipeline, "process_message", return_value={"status": "inbox"}):
             assert pipeline.fetch_all(batch=50)["fetched"] == 2
         assert calls[0] == ([2, 1], ["RFC822.SIZE"])
-        assert all(len(uids) == 1 for uids, fields in calls[1:] if fields == ["BODY.PEEK[]"])
+        assert calls[1:] == [([uid], ["BODY.PEEK[]", "FLAGS"]) for uid in (2, 1)]
 
 
 def test_policy_persists_and_outbox_lock_is_honored():
