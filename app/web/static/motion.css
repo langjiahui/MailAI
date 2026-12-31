@@ -263,6 +263,10 @@ dialog[open] { animation:menuReveal 180ms ease-out; }
     opacity:0;
     pointer-events:none;
   }
+  /* Keep the standalone address book laid out only during its opacity exit.
+     Dropping the temporary marker must not start another display transition. */
+  #contact-center.attachment-center.hidden { transition-property:opacity; }
+  #contact-center.attachment-center.hidden[data-contact-exit] { display:grid!important; }
   :is(.modal .modal-content,.compose-modal > .compose-card,.attachment-center .attachment-center-card,
       .compose-subdialog > section,.drawer .drawer-panel,.task-center,#compose-ai-panel) {
     transition:transform 160ms cubic-bezier(.2,.8,.2,1);

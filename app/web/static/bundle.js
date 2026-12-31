@@ -24093,6 +24093,36 @@ async function loadContactCenter(more = false) {
   }
 }
 
+let finishContactExit;
+
+function hideContactCenter(center) {
+  if (center.classList.contains('hidden')) return;
+  if (!center.classList.contains('attachment-center') || center.inert || document.hidden ||
+      document.documentElement.hasAttribute('data-ui-motion-paused') ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    center.classList.add('hidden');
+    return;
+  }
+  // WebKit may drop the grid before the first opacity frame when display
+  // changes to none. Close logically now, then release the grid after fading.
+  center.inert = true;
+  center.setAttribute('data-contact-exit', '');
+  center.classList.add('hidden');
+  const fade = center.getAnimations().find(a => a.transitionProperty === 'opacity');
+  let timeout;
+  function finish() {
+    if (finishContactExit !== finish) return;
+    finishContactExit = null;
+    clearTimeout(timeout);
+    center.removeAttribute('data-contact-exit');
+    center.inert = false;
+  }
+  finishContactExit = finish;
+  if (!fade) return finish();
+  timeout = setTimeout(finish, fade.effect.getComputedTiming().endTime + 100);
+  fade.finished.then(() => requestAnimationFrame(finish), finish);
+}
+
 async function openContactCenter(target = '') {
   const center = document.getElementById('contact-center');
   const search = document.getElementById('contact-center-search');
@@ -24103,6 +24133,7 @@ async function openContactCenter(target = '') {
     return;
   }
   if (contactCenterSession) closeContactCenter();
+  finishContactExit?.();
   if (target) dockContactCenter(true);
   else closeAssistant();
   contactCenterAccountId = (target ? composeAccountId : activeMailAccount()?.id) || '';
@@ -24145,7 +24176,7 @@ function closeContactCenter() {
   contactCenterSession = null; contactEditorSession = null;
   contactCenterAccountId = '';
   ['group-dialog','group-members-dialog'].forEach(id => { const dialog = document.getElementById(id); if (dialog?.open) dialog.close(); });
-  document.getElementById('contact-center').classList.add('hidden');
+  hideContactCenter(document.getElementById('contact-center'));
   closeContactEditor();
   if (!document.querySelector('.modal:not(.hidden), .attachment-center:not(.hidden)')) document.body.classList.remove('modal-open');
   if (contactPickerTarget) {

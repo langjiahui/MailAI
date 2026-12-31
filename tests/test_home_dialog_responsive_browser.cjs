@@ -183,9 +183,21 @@ async function verifyDismissal(page) {
    }, animation);
    await dismiss();
    await panel.waitFor({state:'hidden'});
-   assert.equal(await panel.getAttribute('data-exit-observed'), 'true', 'The surface remains visible on the first frame of dismissal');
+   assert.equal(await panel.getAttribute('data-exit-observed'), 'true',
+     (await panel.getAttribute('id')) + ': The surface remains visible on the first frame of dismissal');
   }
   assert.equal(await share.evaluate(dialog => dialog.returnValue), 'cancel', 'The native cancel result is retained');
+  await page.evaluate(() => openContactCenter());
+  await contacts.locator('#btn-close-contacts').hover();
+  await page.evaluate(async () => {
+    closeContactCenter();
+    await openContactCenter();
+  });
+  await contacts.evaluate(node => Promise.all(node.getAnimations().map(a => a.finished.catch(()=>{}))));
+  assert(await contacts.evaluate(node => !node.inert && !node.hasAttribute('data-contact-exit') &&
+    !node.classList.contains('hidden') && node.getClientRects().length > 0), 'Reopening cancels the previous exit');
+  await page.evaluate(() => closeContactCenter());
+  await contacts.waitFor({state:'hidden'});
  } finally { await page.emulateMedia({reducedMotion:'reduce'}); }
 }
 
