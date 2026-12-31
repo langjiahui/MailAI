@@ -4,7 +4,6 @@ import base64
 import hashlib
 import http.client
 import json
-import os
 import secrets
 import ssl
 import threading
@@ -38,40 +37,76 @@ PROVIDERS = {
     },
 }
 _lock = threading.RLock()
+_client_lock = threading.RLock()
 _flows = {}
 _tokens = {}
 _token_locks = {}
+_LIFETIME = 600
+
+
+def _flow_for(state):
+    """Called with _lock. An expired exchange must not revive a session."""
+    flow = _flows.get(state) if isinstance(state, str) else None
+    if flow and flow["status"] != "committing" and time.time() - flow["created"] >= _LIFETIME:
+        flow.pop("tokens", None)
+        flow["status"] = "expired"
+        _flows.pop(state, None)
+        return None
+    return flow
+
+
+def _expire_ready(state):
+    # A user may close the app's page immediately after the provider callback.
+    # Release an unclaimed refresh token even if status is never polled again.
+    with _lock:
+        flow = _flows.get(state)
+        if flow and flow["status"] == "ready":
+            flow.pop("tokens", None)
+            flow["status"] = "expired"
+            _flows.pop(state, None)
 
 
 def clients():
-    try:
-        return json.loads((USER_DIR / "oauth-clients.json").read_text())
-    except (OSError, ValueError):
+    with _client_lock:
+        try:
+            data = json.loads((USER_DIR / "oauth-clients.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+    if not isinstance(data, dict):
         return {}
+    return {key: {"client_id": item["client_id"]} for key, item in data.items()
+            if key in PROVIDERS and isinstance(item, dict) and isinstance(item.get("client_id"), str)}
 
 
 def save_client(provider, client_id, secret=""):
     if (
-        provider not in PROVIDERS
+        not isinstance(provider, str)
+        or provider not in PROVIDERS
         or not isinstance(client_id, str)
         or not client_id.strip()
         or len(client_id) > 300
         or any(ch.isspace() for ch in client_id)
+        or not isinstance(secret, str)
     ):
         raise ValueError("请填写有效的客户端 ID")
     if provider == "microsoft" and secret:
         raise ValueError("Microsoft 使用桌面公共客户端，无需客户端密钥")
-    if secret and not credential_store.save("oauth-client:" + provider, secret):
-        raise ValueError("系统凭据库不可用，未保存客户端密钥")
-    with _lock:
+    from .system_settings import _atomic_file, _rollback_file
+    with _client_lock:
         values = clients()
         values[provider] = {"client_id": client_id.strip()}
-        USER_DIR.mkdir(parents=True, exist_ok=True)
         path = USER_DIR / "oauth-clients.json"
-        temp = path.with_suffix(".tmp")
-        temp.write_text(json.dumps(values), encoding="utf-8")
-        os.chmod(temp, 0o600)
-        os.replace(temp, path)
+        try:
+            with _rollback_file(path):
+                with _atomic_file(path) as staged:
+                    staged.write_text(json.dumps(values), encoding="utf-8")
+                if secret:
+                    key = "oauth-client:" + provider
+                    with credential_store.replacing(key):
+                        if not credential_store.save(key, secret):
+                            raise ValueError("系统凭据库不可用，未保存客户端密钥")
+        except OSError as exc:
+            raise ValueError("无法保存本地邮箱数据或配置。请检查磁盘空间和目录写入权限后重试。") from exc
     return {"ok": True}
 
 
@@ -241,8 +276,8 @@ def smtp_login(client, user, password, *, values=None):
 def begin(provider, user):
     from .web.helpers import valid_contact_email
 
-    user = valid_contact_email(user)
-    if provider not in PROVIDERS:
+    user = valid_contact_email(user if isinstance(user, str) else "")
+    if not isinstance(provider, str) or provider not in PROVIDERS:
         raise ValueError("不支持的邮箱厂商")
     client = clients().get(provider, {})
     if not client.get("client_id"):
@@ -257,25 +292,26 @@ def begin(provider, user):
     flow = {
         "provider": provider,
         "user": user,
-        "verifier": verifier,
         "created": time.time(),
         "status": "waiting",
     }
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 10
+
         def log_message(self, *args):
             pass
 
         def do_GET(self):
             query = parse_qs(urlsplit(self.path).query)
             supplied = query.get("state", [""])[0]
-            if not secrets.compare_digest(supplied, state):
+            if not supplied.isascii() or not secrets.compare_digest(supplied, state):
                 self.send_response(400)
                 self.end_headers()
                 self.wfile.write(b"Invalid authorization session")
                 return
             with _lock:
-                if flow["status"] != "waiting" or time.time() - flow["created"] > 600:
+                if _flow_for(state) is not flow or flow["status"] != "waiting":
                     self.send_response(410)
                     self.end_headers()
                     return
@@ -297,15 +333,21 @@ def begin(provider, user):
                 value = _exchange(provider, fields)
                 if not value.get("refresh_token"):
                     raise ValueError("未获得离线授权，请在官方页面重新同意邮箱权限")
-                flow["tokens"] = value
-                flow["status"] = "ready"
-                text = "授权成功，请回到 MailAI。应用会自动验证并连接邮箱。"
+                error = ""
             except Exception as exc:
-                flow["status"] = "failed"
-                flow["error"] = (
-                    str(exc) if isinstance(exc, ValueError) else "授权未完成，请重试"
-                )
-                text = "授权未完成，请返回 MailAI 查看原因。"
+                error = str(exc) if isinstance(exc, ValueError) and str(exc) else "授权未完成，请重试"
+            with _lock:
+                if _flow_for(state) is not flow or flow["status"] != "exchanging":
+                    text = "登录已取消或已过期，请返回 MailAI。"
+                elif error:
+                    flow.update(status="failed", error=error)
+                    text = "授权未完成，请返回 MailAI 查看原因。"
+                else:
+                    timer = threading.Timer(flow["created"] + _LIFETIME - time.time(), _expire_ready, (state,))
+                    timer.daemon = True
+                    timer.start()
+                    flow.update(status="ready", tokens=value, received=time.time(), timer=timer)
+                    text = "授权成功，请回到 MailAI。应用会自动验证并连接邮箱。"
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -324,21 +366,19 @@ def begin(provider, user):
             )
 
     with _lock:
-        for key, value in list(_flows.items()):
-            if time.time() - value["created"] > 600:
-                _flows.pop(key, None)
-        if sum(f["status"] == "waiting" for f in _flows.values()) >= 3:
+        for key in list(_flows):
+            _flow_for(key)
+        if sum(f["status"] in ("waiting", "exchanging", "ready") for f in _flows.values()) >= 3:
             raise ValueError("请先完成或取消已有的官方登录")
         server = HTTPServer(("127.0.0.1", 0), Handler)
         server.timeout = 1
         hostname = "localhost" if provider == "microsoft" else "127.0.0.1"
         flow["redirect_uri"] = f"http://{hostname}:{server.server_port}/"
-        flow["server"] = server
         _flows[state] = flow
 
     def serve():
         try:
-            while time.time() - flow["created"] < 600 and flow["status"] == "waiting":
+            while time.time() - flow["created"] < _LIFETIME and flow["status"] == "waiting":
                 server.handle_request()
         finally:
             server.server_close()
@@ -360,35 +400,46 @@ def begin(provider, user):
         "state": state,
         "url": PROVIDERS[provider]["authorize"] + "?" + urlencode(fields),
         "redirect_uri": flow["redirect_uri"],
-        "expires_in": 600,
+        "expires_in": _LIFETIME,
     }
 
 
 def status(state):
     with _lock:
-        flow = _flows.get(state)
-        if not flow or time.time() - flow["created"] > 600:
+        flow = _flow_for(state)
+        if not flow:
             return {"status": "expired", "message": "登录已过期，请重试"}
-        return {"status": flow["status"], "message": flow.get("error", "")}
+        result = {"status": flow["status"], "message": flow.get("error", "")}
+        if flow["status"] == "complete":
+            result.update(flow["result"])
+        return result
 
 
 def cancel(state):
     with _lock:
-        flow = _flows.get(state)
-        if flow:
+        flow = _flow_for(state)
+        # A vault write cannot be interrupted or undone safely. Report its
+        # real state so a timed-out client can reconcile the login result.
+        if flow and flow["status"] in ("waiting", "exchanging", "ready", "connecting"):
+            if flow.get("timer"):
+                flow.pop("timer").cancel()
             flow["status"] = "canceled"
             flow.pop("tokens", None)
-    return {"ok": True}
+        return {"ok": True, **status(state)}
 
 
 def complete(state):
     from . import system_settings
+    from .web.helpers import mail_connection_detail, mail_connection_kind
 
     with _lock:
-        flow = _flows.get(state)
-        if not flow or flow["status"] != "ready" or time.time() - flow["created"] > 600:
+        flow = _flow_for(state)
+        if not flow or flow["status"] != "ready":
             raise ValueError("授权未就绪或已过期，请重新登录")
         flow["status"] = "connecting"
+        if flow.get("timer"):
+            flow.pop("timer").cancel()
+        tokens = flow.pop("tokens")
     provider, user = flow["provider"], flow["user"]
     settings = PROVIDERS[provider]
     values = {
@@ -403,32 +454,54 @@ def complete(state):
         "smtp_ssl": settings["smtp_ssl"],
         "smtp_starttls": settings["smtp_starttls"],
         "smtp_verify_ssl": True,
-        "oauth_token": flow["tokens"]["access_token"],
+        "oauth_token": tokens["access_token"],
         "auth_type": "oauth2",
     }
-    key = system_settings._account_key(settings["host"], user)
-    record = {
-        "provider": provider,
-        "access_token": flow["tokens"]["access_token"],
-        "refresh_token": flow["tokens"]["refresh_token"],
-        "expires_at": time.time() + flow["tokens"]["expires_in"],
-    }
+
+    def check_active():
+        with _lock:
+            if _flow_for(state) is not flow or flow["status"] != "connecting":
+                raise ValueError("授权未就绪或已过期，请重新登录")
+
+    def save_token(key):
+        record = {
+            "provider": provider,
+            "access_token": tokens["access_token"],
+            "refresh_token": tokens["refresh_token"],
+            "expires_at": flow.get("received", time.time()) + tokens["expires_in"],
+        }
+        with _lock:
+            lock = _token_locks.setdefault(key, threading.RLock())
+        with lock:
+            with _lock:
+                check_active()
+                flow["status"] = "committing"
+            vault_key = "oauth:" + key
+            with credential_store.replacing(vault_key):
+                if not credential_store.save(vault_key, json.dumps(record)):
+                    raise system_settings.MailConnectionError(
+                        "oauth_vault", RuntimeError("vault unavailable")
+                    )
+            with _lock:
+                _tokens[key] = record
+
     try:
-        # Prove mailbox identity with the token before writing registry or vault.
-        system_settings.test_mail_connection(values)
-        if not credential_store.save("oauth:" + key, json.dumps(record)):
-            raise ValueError("无法安全保存官方授权，请检查系统凭据库；邮箱尚未连接")
-        with _lock:
-            _tokens[key] = record
-        result = system_settings.login_mail(values)
-        with _lock:
-            flow["status"] = "complete"
-            flow.pop("tokens", None)
-        return {**result, "config": system_settings.public_config()}
+        # The candidate token is supplied to both protocols. login_mail invokes
+        # save_token only once, after verification and local storage preparation.
+        result = system_settings.login_mail(values, save_oauth=save_token, check_active=check_active)
     except Exception as exc:
         with _lock:
-            flow["status"] = "failed"
-            flow.pop("tokens", None)
-        raise ValueError(
-            "邮箱连接未完成，请检查 IMAP/SMTP 权限、预期邮箱地址和系统凭据库后重新登录"
-        ) from exc
+            if _flow_for(state) is not flow or flow["status"] == "canceled":
+                raise ValueError("授权未就绪或已过期，请重新登录") from exc
+            message = (
+                mail_connection_detail(exc)
+                if isinstance(exc, system_settings.MailConnectionError)
+                and mail_connection_kind(exc) not in ("unknown", "credentials")
+                else "邮箱连接未完成，请检查 IMAP/SMTP 权限、预期邮箱地址和系统凭据库后重新登录"
+            )
+            flow.update(status="failed", error=message)
+        raise ValueError(message) from exc
+    with _lock:
+        exposed = ("account_id", "new_account", "initialization_needed", "auto_sync_paused", "smtp_warning")
+        flow.update(status="complete", result={k: result[k] for k in exposed if k in result}, created=time.time())
+    return result

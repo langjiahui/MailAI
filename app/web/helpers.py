@@ -43,20 +43,47 @@ def complete_mailbox_initialization():
     pipeline.initialize_mailbox()
 
 
-def mail_connection_detail(exc: Exception) -> str:
+def mail_connection_kind(exc: Exception) -> str:
+    from ..mail_connection import issue_kind
+    if getattr(exc, "stage", "") in ("storage", "vault", "oauth_vault"):
+        return exc.stage
     root = exc.cause if isinstance(exc, system_settings.MailConnectionError) else exc
-    stage = "发件（SMTP）" if getattr(exc, "stage", "") == "smtp" else "收件（IMAP）"
-    name = type(root).__name__
+    kind = issue_kind(root)
     message = str(root).lower()
-    if any(word in message for word in ("authentication", "login", "535", "password")):
+    if isinstance(root, TimeoutError) or any(word in message for word in ("timed out", "timeout", "超时")):
+        return "timeout"
+    if kind == "dns":
+        return kind
+    if kind == "certificate" or "certificate" in message or "证书" in message:
+        return "certificate"
+    if "tls" in message or "ssl" in message:
+        return "tls"
+    if kind == "credentials" or any(word in message for word in
+                                    ("authentication", "login denied", "535", "password incorrect")):
+        return "credentials"
+    return kind
+
+
+def mail_connection_detail(exc: Exception) -> str:
+    kind = mail_connection_kind(exc)
+    if kind == "storage":
+        return "无法保存本地邮箱数据或配置。请检查磁盘空间和目录写入权限后重试。"
+    if kind == "vault":
+        return "系统凭据库未能保存授权码。请解锁凭据库后重试，或允许仅在本次运行中使用授权码。"
+    if kind == "oauth_vault":
+        return "无法安全保存官方授权，请检查系统凭据库；邮箱尚未连接"
+    stage = "发件（SMTP）" if getattr(exc, "stage", "") == "smtp" else "收件（IMAP）"
+    if kind == "credentials":
         return f"{stage}账号或授权码验证失败。请确认已开启客户端登录，并重新填写客户端授权码。"
-    if any(word in message for word in ("certificate", "ssl", "tls")):
-        return f"{stage}SSL 证书校验失败。请确认服务器地址正确；仅在可信内网使用自签名证书时关闭证书校验。"
-    if isinstance(root, TimeoutError) or any(word in message for word in ("timed out", "timeout")):
+    if kind == "certificate":
+        return f"{stage}证书校验失败。请核对服务器地址、系统时间和证书信任设置。"
+    if kind == "tls":
+        return f"{stage}加密连接失败。请核对服务器端口和加密方式。"
+    if kind == "timeout":
         return f"{stage}连接超时。请检查网络、VPN 和服务器端口。"
-    if name == "gaierror" or any(word in message for word in ("nodename nor servname", "name or service not known")):
+    if kind == "dns":
         return f"{stage}服务器地址无法解析。请检查网络、VPN 和服务器地址。"
-    if name in ("ConnectionRefusedError", "ConnectionError", "OSError"):
+    if kind == "connection":
         return f"无法连接{stage}服务器。请检查服务器地址、端口、网络或 VPN。"
     return f"{stage}验证失败。请展开高级设置检查服务器参数。"
 
@@ -147,7 +174,8 @@ def prepare_assistant_materials(payload, images, *, allow_partial=False):
         from .. import assistant_documents
         materials = assistant_documents.prepare([item.model_dump() for item in payload.attachments],
                                                allow_partial=allow_partial)
-        if materials and not assistant_vision.client.available():
+        if (materials and not assistant_vision.client.available()
+                and not (not images and not allow_partial and all(m.get('_spreadsheet_item') for m in materials))):
             raise ValueError('尚未配置可用模型，附件未发送。请先检查模型连接。')
         if len(images)+sum(bool(item.get('image')) for item in materials)>assistant_vision.MAX_IMAGES:
             raise ValueError('上传图片与图片附件合计最多 24 张')

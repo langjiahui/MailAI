@@ -22,6 +22,88 @@ def expect_quote_conflict(call, *args):
         raise AssertionError('Quote escaped its pinned scope')
 
 
+def check_scope_exclusions(chosen):
+    """A mailbox search can drop the single-mail UI without authorizing all files."""
+    from app import assistant_harness
+    from app.agent import instruction, skill_chat
+
+    eid = chosen['email_id']
+    other = db.upsert_email(dict(uid=3, subject='Other delivery', body_text='Public body'))
+    excluded = {eid: [0, 1]}
+    cid = db.create_assistant_conversation('file selection')
+
+    def saved():
+        with db.conn() as c:
+            raw = c.execute("""SELECT harness_meta FROM assistant_messages WHERE conversation_id=?
+                               AND role='assistant' ORDER BY id DESC LIMIT 1""", (cid,)).fetchone()[0]
+        return json.loads(raw or '{}').get('mail_excluded')
+
+    async def stream(request):
+        response = assistant.api_assistant_ask_stream(request)
+        return [json.loads(line) async for line in response.body_iterator]
+
+    request = AssistantRequest(question='重新搜索有 PDF 附件的邮件', email_ids=[eid],
+                               conversation_id=cid, mail_context=chosen)
+    with patch.object(assistant.mail_assistant, 'ask', return_value=dict(answer='已核对', sources=[])) as ask:
+        result = assistant.api_assistant_ask(request)
+    assert result['mail_context'] is None and ask.call_args.kwargs['search_mode']
+    assert ask.call_args.kwargs['excluded'] == excluded
+    assert saved() == {str(eid): [0, 1]}
+
+    request = AssistantRequest(question='对比所选邮件的金额', email_ids=[eid, other], conversation_id=cid)
+    assert whole.in_scope(whole.exclusions(request), request.email_ids) == excluded
+    with patch.object(assistant_harness, 'should_use_harness', return_value=True), \
+            patch.object(assistant_harness, 'run_stream', side_effect=assistant_harness.HarnessFallback) as tools, \
+            patch.object(assistant.mail_assistant, 'ask_stream', return_value=iter([('delta', '已核对')])) as fallback:
+        events = asyncio.run(stream(request))
+    assert events[-1]['type'] == 'done', events
+    assert tools.call_args.kwargs['excluded'] == fallback.call_args.kwargs['excluded'] == excluded
+    assert saved() == {str(eid): [0, 1]}
+
+    with patch.object(assistant_harness, 'run_stream', return_value=iter([('delta', '已核对')])) as tools:
+        events = list(instruction.Run(request, []).events())
+    assert events[-1]['type'] == 'done' and tools.call_args.kwargs['excluded'] == excluded
+    assert saved() == {str(eid): [0, 1]}
+    assert not whole.resolve(AssistantRequest(question='核对', email_ids=[other], conversation_id=cid))['excluded']
+
+    # Selecting another message must not erase the first message's choices, or
+    # let the first message's indices restrict this different message.
+    db.set_assistant_mail_context(cid, dict(email_id=other, excluded=[2]))
+    skill_chat._save(cid, request.question, ('本地技能待确认', None), request)
+    assert saved() == {str(eid): [0, 1], str(other): [2]}
+    single = AssistantRequest(question='只看正文', conversation_id=cid, email_ids=[other],
+                              mail_context=dict(email_id=other, excluded=[]))
+    with patch.object(assistant.mail_assistant, 'ask', return_value=dict(answer='已核对', sources=[])) as ask:
+        assistant.api_assistant_ask(single)
+    assert 'excluded' not in ask.call_args.kwargs and saved() == {str(eid): [0, 1]}
+    assert whole.selection_meta(single, None, {}) == {'mail_body_only': True}
+    many = {idx: [0] for idx in range(1, whole.MAX_SELECTIONS + 2)}
+    limited = whole.selection_meta(request, None, many)['mail_excluded']
+    assert len(limited) == whole.MAX_SELECTIONS and '1' not in limited
+
+    ref = dict(email_id=eid, index=0, digest='0' * 64)
+    manual = AssistantRequest(question='只看这份', attachments=[ref], conversation_id=cid)
+    assert whole.exclusions(manual) == {eid: [1]}
+    conflict = AssistantRequest(question='核对内容', attachments=[ref], mail_context=chosen)
+    with patch.object(assistant, 'prepare_assistant_materials', side_effect=AssertionError('不应预读')) as prepare:
+        for call in (assistant.api_assistant_ask, assistant.api_assistant_ask_stream):
+            try:
+                call(conflict)
+            except assistant.HTTPException as exc:
+                assert exc.status_code == 400 and '排除' in exc.detail
+            else:
+                raise AssertionError('Conflicting file choices were silently accepted')
+        prepare.assert_not_called()
+
+    db.set_assistant_mail_context(cid, chosen)
+    reenabled = AssistantRequest(question='核对附件', email_ids=[eid], conversation_id=cid,
+                                 mail_context={**chosen, 'excluded': []})
+    with patch.object(assistant.mail_assistant, 'ask', return_value=dict(answer='已核对', sources=[])) as ask:
+        result = assistant.api_assistant_ask(reenabled)
+    assert 'excluded' not in ask.call_args.kwargs and saved() is None
+    assert result['mail_context']['items'][0]['included'] and not whole.exclusions(manual)
+
+
 def check_amended_quote(payload, marker):
     # Step the real controlled stream by hand up to the amended checkpoint.
     # Neither a worker thread nor a model response is needed before this point.
@@ -217,6 +299,7 @@ def main():
         assert 'OWNER_2' not in text and 'OWNER_5' in text
         check_quotes(chosen)
         check_amended_exports(chosen)
+        check_scope_exclusions(chosen)
         assert whole.resolve(AssistantRequest(question='总结',email_ids=[email_id],include_mail_attachments=False)) is None
         assert whole.resolve(AssistantRequest(question='查找文件',email_ids=[email_id],search_mode=True)) is None
         assert whole.resolve(AssistantRequest(question='风险',email_ids=[email_id],alert_context=True)) is None

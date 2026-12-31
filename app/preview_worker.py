@@ -14,10 +14,12 @@ def _render(output, attachment, page):
         output.close()
 
 
-def preview_isolated(attachment, page=0, *, timeout=TIMEOUT_SECONDS, worker=_render):
-    fallback = {'name': attachment.get('name') or '附件',
-                'size': len(attachment['payload']), 'kind': 'unsupported'}
-    if not _slots.acquire(blocking=False):
+def preview_isolated(attachment, page=0, *, timeout=TIMEOUT_SECONDS, worker=_render, wait=0):
+    fallback = {'name': attachment.get('name') or '附件' if isinstance(attachment, dict) else '附件',
+                'size': len(attachment['payload']) if isinstance(attachment, dict) and isinstance(attachment.get('payload'), (bytes, bytearray)) else 0,
+                'kind': 'unsupported'}
+    acquired = _slots.acquire(timeout=wait) if wait and wait > 0 else _slots.acquire(blocking=False)
+    if not acquired:
         return {**fallback, 'message': '其他附件正在预览，请稍后重试'}
     incoming = outgoing = process = None
     started = False

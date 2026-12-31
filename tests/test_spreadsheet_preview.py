@@ -20,6 +20,17 @@ def main():
     assert len(result['sheets'][0]['rows']) <= 200
     assert result['sheets'][1]['rows'] == []
     assert preview_attachment({'name':'bad.xls','payload':b'invalid'})['kind'] == 'unsupported'
+    book.active.title = '11月'
+    for i in range(8):
+        book.create_sheet(f'其他{i}')
+    book.create_sheet('1月')['A300'] = '准确命中'
+    buffer = io.BytesIO()
+    book.save(buffer)
+    result = preview_attachment({'name':'月份.xlsx', 'payload':buffer.getvalue()}, sheet='1月', row=300)
+    assert len(result['sheets']) == 10 and 'row_numbers' not in result['sheets'][0]
+    target = result['sheets'][-1]
+    assert target['name'] == '1月'
+    assert target['rows'][target['row_numbers'].index(300)][0] == '准确命中'
     print('PASS Excel worksheets, row limit, cell values, empty and damaged files')
 
 

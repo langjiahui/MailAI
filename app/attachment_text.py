@@ -25,6 +25,11 @@ def _worker(output, attachment, expanded):
             ):
                 raise ValueError("不索引含宏的旧版 XLS，请另存为无宏 XLSX")
             text, note = _legacy_xls(raw, expanded=expanded)
+        elif ext in ("ofd", "eml"):
+            from . import document_query
+            doc_res = document_query.scan_document_bytes(name, raw, [])
+            text = document_query.format_document_result_text(doc_res, max_chars=MAX_LOCAL_LOOKUP_TEXT)
+            note = doc_res.get("note") or "本地只读文字提取"
         elif ext in TEXT_FORMATS:
             text = None
             for encoding in (

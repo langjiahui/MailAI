@@ -39,6 +39,26 @@ const path = require('path');
   assert.equal(await page.locator('.file-sheet-scroll').textContent(),'此工作表为空');
   await page.keyboard.press('Escape');
   await page.setViewportSize({width:1200,height:900});
+  const member='本期/A&B.xlsx';
+  let previewRequest;
+  await page.route('**/preview?*', route=>{
+    previewRequest=new URL(route.request().url());
+    return route.fulfill({json:{kind:'spreadsheet',name:'附件.zip / '+member,sheets:[
+      {name:'1月',rows:[['金额'],['300']]},{name:'11月',rows:[['金额'],['500']]}
+    ]}});
+  });
+  await page.evaluate(member=>window.openAttachmentPreview(document.querySelector('.attachment'),{member,sheet:'1月',row:2}),member);
+  assert.equal(previewRequest.searchParams.get('member'),member);
+  assert.equal(previewRequest.searchParams.get('sheet'),'1月');
+  assert.equal(previewRequest.searchParams.get('row'),'2');
+  assert.equal(await page.locator('#file-preview-title').textContent(),'附件.zip / '+member);
+  assert.doesNotMatch(await page.locator('[data-preview-download]').getAttribute('href'),/member=/);
+  const highlight = page.locator('.file-sheet-scroll .preview-row-highlight td');
+  assert.equal(await highlight.innerText(),'300');
+  assert.equal(await page.locator('.file-sheet-scroll table').getAttribute('aria-label'),'1月');
+  await page.locator('.file-sheet-picker').selectOption('1');
+  assert.equal(await highlight.count(),0);
+  await page.keyboard.press('Escape');
   await page.route('**/preview?*', route=>route.fulfill({json:{kind:'document',html:'<h1>项目自查通知</h1><p>请各部门核对项目进度，完成以下自查事项。</p><table><tr><th>检查事项</th><th>负责人</th></tr><tr><td>项目进度核对</td><td>项目负责人</td></tr></table><p><strong>请于本周五前反馈。</strong></p>',message:'Word 阅读视图'}}));
   await page.locator('.attachment').click();
   await page.locator('.file-reader-paper table').waitFor();

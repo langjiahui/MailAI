@@ -10,14 +10,30 @@ function syncFailureReason(error, issueKind) {
 async function syncActiveMailbox() {
   const btn = document.getElementById('btn-poll');
   if (!btn || btn.disabled) return;
-  setLoading(btn, true, mailaiText('拉取中…'));
+  const account = activeMailAccount(), accountId = account?.id;
+  const resume = canResumeMailboxHistory(account);
+  const path = resume ? syncRetryPath({operation:account.sync_operation}) : '/api/poll';
+  setLoading(btn, true, resume ? mailaiText('同步中') : mailaiText('拉取中…'));
   try {
-    const result = await api('/api/poll', {method:'POST'});
+    const result = await api(path, {method:'POST', accountId});
+    if (accountId !== activeMailAccount()?.id) {
+      setLoading(btn, false);
+      renderSidebarAccounts();
+      return;
+    }
     if (result.queued) toast(result.msg);
-    startFetchMonitor();
+    if (resume) {
+      // Resume is a background task. Keep the toolbar available while the
+      // task indicator and the account monitor report progress.
+      setLoading(btn, false);
+      mergeAccountSyncState(accountId, {operation:result.operation || account.sync_operation, running:true, phase:'queued'});
+      renderSidebarAccounts();
+    }
+    monitorMailboxLogin({account_id:accountId, initialization_needed:resume && result.operation !== 'poll'});
   } catch (error) {
-    toast(mailaiText('拉取失败：') + mailaiSystemMessage(error.message), 'error');
+    if (accountId === activeMailAccount()?.id) toast(mailaiText('拉取失败：') + mailaiSystemMessage(error.message), 'error');
     setLoading(btn, false);
+    renderSidebarAccounts();
   }
 }
 
@@ -37,6 +53,10 @@ async function syncActiveMailbox() {
   let refreshRequest, closing = false, queueCleared = false;
   const request = (path, options={}) => api(path, {accountId,...options});
   const post = (path, body) => request(path,{method:'POST', ...(body ? {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {})});
+  function retryPath() {
+    const sync = state?.sync;
+    return sync && (sync.canceled || sync.resumable || sync.error) ? syncRetryPath(sync) : '/api/poll';
+  }
   const key = row => JSON.stringify([row.folder,row.uid]);
   function paintQueue(account, sync) {
     const count = state?.total || 0;
@@ -76,6 +96,10 @@ async function syncActiveMailbox() {
       $('[data-recovery-sync]').textContent = mailaiSystemMessage(sync.message) || mailaiText('当前没有正在运行的同步任务。');
     }
     for (const selector of ['[data-recovery-poll]','[data-recovery-full]']) $(selector).disabled = working || Boolean(task.running) || Boolean(sync.running);
+    const retry = $('[data-recovery-poll]');
+    retry.disabled ||= !state;
+    mailaiBindUI(retry, 'textContent', () => retryPath() === '/api/poll' ? mailaiText('重新同步此邮箱')
+      : sync.canceled ? mailaiText('继续同步') : mailaiText('重试同步'));
     dialog.toggleAttribute('data-recovery-syncing', Boolean(sync.running || task.running));
     $('[data-recovery-refresh]').disabled = working;
     paintQueue(account, sync);
@@ -205,8 +229,14 @@ async function syncActiveMailbox() {
     catch(error){if(version===generation)$('[data-recovery-error]').textContent=mailaiSystemMessage(error.message);}
     finally{if(version===generation){working=false;paint();}}
   }
-  $('[data-recovery-poll]').onclick=()=>operate(()=>post('/api/poll'));
-  $('[data-recovery-full]').onclick=()=>operate(()=>post('/api/fetch_all'));
+  async function startSync(path) {
+    const id = accountId;
+    const result = await post(path);
+    if (id === activeMailAccount()?.id) monitorMailboxLogin({account_id:id,
+      initialization_needed:path.startsWith('/api/fetch_all') && result.operation !== 'poll'});
+  }
+  $('[data-recovery-poll]').onclick=()=>operate(()=>startSync(retryPath()));
+  $('[data-recovery-full]').onclick=()=>operate(()=>startSync('/api/fetch_all'));
   $('[data-recovery-manage]').onclick=()=>{const id=accountId;close();showSystemView('account');selectedManagedAccountId=id;renderAccountSelection();};
   $('[data-recovery-items]').onclick=event=>{
     const inspect=event.target.closest('[data-recovery-inspect]'), retry=event.target.closest('[data-recovery-retry]');
@@ -222,6 +252,7 @@ async function syncActiveMailbox() {
   };
   document.getElementById('btn-poll').addEventListener('click', () => {
     const active = activeMailAccount();
+    if (canResumeMailboxHistory(active)) return void syncActiveMailbox();
     const affected = active && accountNeedsSyncAttention(active) ? active
       : _systemConfig?.accounts?.find(accountNeedsSyncAttention);
     if (affected) void open(affected.id);

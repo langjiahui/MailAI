@@ -3,12 +3,75 @@
 Cataloging is local and never invokes a model. Reading happens only on an ask;
 failures remain explicit evidence gaps instead of silently dropping a file.
 """
+import json
 import re
 
 from . import assistant_body, assistant_vision, assistant_attachments as files, assistant_documents as documents, config, db
 
 MAX_FILES = 12
 MAX_TOTAL_PAGES = 100
+MAX_SELECTIONS = 100  # Same selection window as assistant-mail-context.js.
+
+
+def _last_exclusions(conversation_id):
+    """Read one bounded snapshot, including selections hidden by a scope change."""
+    with db.conn(notify=False) as c:
+        row = c.execute("""SELECT CASE WHEN json_valid(harness_meta)
+                               THEN json_extract(harness_meta, '$.mail_excluded') END FROM assistant_messages
+                           WHERE conversation_id=? AND role='assistant' ORDER BY id DESC LIMIT 1""",
+                        (conversation_id,)).fetchone()
+    try:
+        saved = json.loads(row[0]) if row and row[0] else None
+        if isinstance(saved, dict):
+            return {int(key): set(values) for key, values in saved.items()
+                    if key.isdecimal() and isinstance(values, list)
+                    and all(type(i) is int and i >= 0 for i in values)}
+    except (ValueError, TypeError):
+        pass
+    return {}
+
+
+def exclusions(payload):
+    """Capture attachment choices before a request can turn into a mailbox search."""
+    blocked = {}
+    if payload.conversation_id:
+        blocked = _last_exclusions(payload.conversation_id)
+        saved = db.get_assistant_mail_context(payload.conversation_id)
+        if saved:
+            blocked.pop(saved['email_id'], None)
+            blocked[saved['email_id']] = set(saved['excluded'])
+    chosen = payload.mail_context
+    if chosen and (payload.email_ids is None or chosen.email_id in payload.email_ids):
+        # An explicit empty selection of exclusions means all items are enabled again.
+        blocked.pop(chosen.email_id, None)
+        blocked[chosen.email_id] = {i for i in chosen.excluded if i >= 0}
+    for ref in payload.attachments:
+        # A freshly picked file takes precedence over an implicit, older exclusion.
+        if ref.email_id in blocked and (not chosen or ref.email_id != chosen.email_id):
+            blocked[ref.email_id].discard(ref.index)
+    return {eid: sorted(items) for eid, items in blocked.items() if items}
+
+
+def in_scope(excluded, email_ids):
+    """Unrelated files must not restrict a different, explicitly bounded selection."""
+    if email_ids is None or not excluded:
+        return excluded
+    return {eid: excluded[eid] for eid in email_ids if eid in excluded}
+
+
+def body_only(payload):
+    from .agent.evidence import files_allowed
+    return not payload.attachments and not files_allowed(payload.question, payload.include_mail_attachments)
+
+
+def selection_meta(payload, meta, excluded):
+    """Remember only file indices, so history can be matched to the same selection."""
+    if body_only(payload):
+        meta = {**(meta or {}), 'mail_body_only': True}
+    if not excluded:
+        return meta
+    recent = list(excluded.items())[-MAX_SELECTIONS:]
+    return {**(meta or {}), 'mail_excluded': {str(eid): items for eid, items in recent}}
 
 
 def describe(email_id, excluded=None, pinned=False):
@@ -23,20 +86,22 @@ def describe(email_id, excluded=None, pinned=False):
                 'detail':item['reason']} for item in [*catalog['items'], *assistant_body.catalog(row)]]}
 
 
-def resolve(payload):
+def resolve(payload, *, excluded=None):
     """Explicit file tasks and mailbox searches retain their existing behavior."""
     if not payload.include_mail_attachments or payload.attachments or payload.search_mode or payload.alert_context or len(payload.email_ids or []) != 1:
         return None
     email_id = payload.email_ids[0]
     chosen = payload.mail_context
+    if excluded is None:
+        excluded = exclusions(payload)
+    if chosen and chosen.email_id != email_id:
+        chosen = None
+    pinned = chosen.pinned if chosen else False
     if not chosen and payload.conversation_id:
         previous = db.get_assistant_mail_context(payload.conversation_id)
         if previous and previous['email_id']==email_id:
-            return describe(email_id, previous['excluded'], previous.get('pinned',False))
-    if chosen and chosen.email_id != email_id:
-        # A natural-language scope change must not reuse another mail's exclusions.
-        chosen = None
-    return describe(email_id, chosen.excluded if chosen else [], chosen.pinned if chosen else False)
+            pinned = previous.get('pinned',False)
+    return describe(email_id, excluded.get(email_id, []), pinned)
 
 
 def _gap(context, item, message):
@@ -158,5 +223,5 @@ def read(question, materials, connection):
                         else '此附件读取未完成，本轮不能据此下结论；请重试或单独核对原件。',
                         reading_reason=exc.reason if explained else '',
                         unavailable=True, truncated=True, reading='unavailable', image=None)
-            for key in ('_pdf','chunks','lookup_text','file_part'):
+            for key in ('_pdf','_spreadsheet_item','_rich_doc_item','chunks','lookup_text','file_part'):
                 item.pop(key, None)

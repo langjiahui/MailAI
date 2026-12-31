@@ -219,14 +219,17 @@ def _select_by_date_range(connection, *, since: str | None, until: str | None) -
     # An allowlist prevents new private tables (drafts, queued payloads,
     # contacts, assistant history, absolute file paths) leaking into selections.
     related = {'todos', 'url_chains', 'briefing_dismissed', 'work_context',
-               'email_tags', 'attachment_text_index', 'mail_identity_cache'}
+               'email_tags', 'attachment_text_index', 'attachment_fulltext_index', 'mail_identity_cache',
+               'mail_relink_pending'}
     keep = related | {'emails', 'mail_tags', 'audit_logs', 'mailbox_sequence'}
     for table in tables - keep:
-        if table.startswith(('sqlite_', 'email_search')):
+        if table.startswith(('sqlite_', 'email_search', 'attachment_fts')):
             continue
         connection.execute('DELETE FROM "' + table.replace('"', '""') + '"')
     for table in related & tables:
         connection.execute(f'DELETE FROM {table} WHERE email_id IS NULL OR email_id NOT IN (SELECT id FROM emails)')
+    if 'attachment_fts' in tables:
+        connection.execute('DELETE FROM attachment_fts WHERE email_id IS NULL OR email_id NOT IN (SELECT id FROM emails)')
     if 'mail_tags' in tables:
         connection.execute("DELETE FROM mail_tags WHERE id NOT IN (SELECT tag_id FROM email_tags)")
     connection.execute("UPDATE audit_logs SET email_id=NULL,action='redacted',meta='{}',reason=NULL,"
@@ -413,6 +416,10 @@ def restore_current(source: str, *, password: str = "", since: str = "", until: 
             if smallest <= 0 or max(0, ceiling) + largest > 2**63 - 1:
                 raise ValueError("迁移包邮件编号无效")
             if not merging:
+                # These copies can overlap the target server until its first
+                # complete scan. Preserve pending IDs across a second migration.
+                connection.execute("INSERT OR IGNORE INTO mail_relink_pending(email_id) "
+                                   "SELECT id FROM emails WHERE is_local_archive=0 AND remote_missing=0")
                 connection.execute("UPDATE emails SET uid=?+id WHERE uid<0", (max(0, ceiling),))
                 connection.execute("UPDATE emails SET uid=-id,is_local_archive=1,remote_missing=0")
             for email_id, reference in connection.execute("SELECT id,raw_path FROM emails NOT INDEXED WHERE raw_path IS NOT NULL"):

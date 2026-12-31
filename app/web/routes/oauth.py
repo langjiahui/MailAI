@@ -1,7 +1,7 @@
 """Configuration and native OAuth session control. Tokens never leave the server."""
 
 from fastapi import APIRouter, HTTPException
-from ... import oauth_mail
+from ... import mail_bootstrap, oauth_mail, system_settings
 
 router = APIRouter()
 
@@ -46,15 +46,5 @@ def cancel(payload: dict):
 @router.post("/api/oauth/complete")
 def complete(payload: dict):
     result = checked(oauth_mail.complete, payload.get("state") or "")
-    from ...account_guard import start_account_thread
-    from ... import pipeline
-    from ..helpers import complete_mailbox_initialization
-
-    def initialize():
-        if result.get("initialization_needed"):
-            complete_mailbox_initialization()
-        else:
-            pipeline.poll_once()
-
-    start_account_thread(initialize, name="mailai-oauth-initialize")
-    return result
+    result.update(mail_bootstrap.start(result, defer=payload.get("defer_initialization") is True))
+    return {**result, "config": system_settings.login_config()}

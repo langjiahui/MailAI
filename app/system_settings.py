@@ -1,6 +1,7 @@
 """系统连接配置、敏感字段掩码与邮箱账号级数据隔离。"""
 import hashlib
 import json
+import logging
 import os
 import shutil
 import ssl
@@ -16,12 +17,11 @@ from datetime import datetime
 from pathlib import Path
 
 from dotenv import set_key
-from imapclient import IMAPClient
 
 from . import config, db, credential_store, smtp_client, incremental_backup
 from .mail_providers import discover
 from .mail_time import LOCAL_DAY
-from .mail_connection import issue_kind
+from .mail_connection import IMAPClient, issue_kind
 from .llm import client as llm_client
 from .llm import vision_service
 from .llm.providers import KEYLESS_PLACEHOLDER, KEYLESS_PROVIDERS, PRESETS, completion_url, stored_vision_model, validate_extra
@@ -35,6 +35,7 @@ _session_credentials = {}
 _verified_model_fingerprints = set()
 _vision_checks = {}
 SESSION_CREDENTIAL_NOTICE = "系统凭据库保存失败，授权码仅在本次运行中使用；退出软件后需要重新登录。"
+log = logging.getLogger(__name__)
 
 
 def account_password(account_id):
@@ -48,18 +49,6 @@ def account_password(account_id):
     if account.get("credential_storage") == "session":
         return ""
     return credential_store.load(account_id)
-
-
-def _save_account_password(account_id, password):
-    saved = credential_store.save(account_id, password)
-    if saved:
-        _session_credentials.pop(account_id, None)
-    else:
-        _session_credentials[account_id] = password
-    registry = _load_registry()
-    registry["accounts"][account_id]["credential_storage"] = "vault" if saved else "session"
-    _save_registry(registry)
-    return saved
 
 
 @contextmanager
@@ -96,35 +85,64 @@ def _mask(value: str) -> str:
     return value[:3] + "••••••••" + value[-3:]
 
 
-def _load_registry() -> dict:
+def _load_registry(*, strict=False) -> dict:
     try:
         with open(REGISTRY_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, json.JSONDecodeError):
-        return {"accounts": {}, "last_account": ""}
+            registry = json.load(f)
+        if (not isinstance(registry, dict) or not isinstance(registry.get("accounts"), dict)
+                or not all(isinstance(item, dict) for item in registry["accounts"].values())):
+            raise ValueError("invalid account registry")
+        return registry
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError):
+        if strict:
+            raise
+    return {"accounts": {}, "last_account": ""}
 
 
 def _save_registry(registry: dict):
-    os.makedirs(config.DATA_DIR, exist_ok=True)
-    tmp = REGISTRY_PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(registry, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, REGISTRY_PATH)
+    Path(REGISTRY_PATH).parent.mkdir(parents=True, exist_ok=True)
+    with _atomic_file(REGISTRY_PATH) as staged:
+        staged.write_text(json.dumps(registry, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def _account_key(host: str, user: str) -> str:
     return hashlib.sha256(f"{host.lower()}|{user.lower()}".encode()).hexdigest()[:16]
 
 
+@contextmanager
+def _atomic_file(path):
+    with tempfile.NamedTemporaryFile(dir=Path(path).parent, delete=False) as tmp:
+        staged = Path(tmp.name)
+    try:
+        yield staged
+        os.replace(staged, path)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
 def _persist(updates: dict[str, object]):
-    Path(ENV_PATH).touch(exist_ok=True)
-    for key, value in updates.items():
-        set_key(ENV_PATH, key, str(value).lower() if isinstance(value, bool) else str(value), quote_mode="auto")
+    # dotenv rewrites one key at a time. Publish only a complete set of changes.
+    with _atomic_file(ENV_PATH) as staged:
+        if Path(ENV_PATH).exists():
+            shutil.copyfile(ENV_PATH, staged)
+        for key, value in updates.items():
+            set_key(str(staged), key, str(value).lower() if isinstance(value, bool) else str(value), quote_mode="auto")
 
 
 def initialize_current_account():
     """恢复默认账号；无已保存账号时保持未登录，由前端进入登录页。"""
-    registry = _load_registry()
+    try:
+        _restore_current_account(_load_registry(strict=True))
+    except (OSError, sqlite3.Error, KeyError, ValueError, TypeError, RuntimeError) as exc:
+        # A damaged mailbox must not prevent the login and recovery UI from
+        # opening or authenticate requests against the default database.
+        config.IMAP_PASSWORD = ""
+        log.warning("恢复邮箱失败，等待重新连接 (%s)", type(exc).__name__)
+
+
+def _restore_current_account(registry):
     # Installed builds intentionally persist an empty password and recover it
     # from the credential vault. Always honor the server-side preferred account
     # in that case; browser localStorage may be reset by an app reinstall.
@@ -142,33 +160,14 @@ def initialize_current_account():
             if password:
                 selected = (key, item, password)
                 break
-        if not selected:
-            if not config.IMAP_USER:
-                return
-        else:
+        if selected:
             account_id, account, password = selected
-            fallback = discover(account.get("user", ""))
-            config.IMAP_HOST = account.get("host") or fallback["imap_host"]
-            config.IMAP_PORT = int(account.get("port") or fallback["imap_port"])
-            config.IMAP_USER, config.IMAP_PASSWORD = account.get("user", ""), password
-            config.IMAP_SSL = bool(account.get("ssl", fallback["imap_ssl"]))
-            config.IMAP_VERIFY_SSL = bool(account.get("verify_ssl", True))
-            config.SMTP_HOST = account.get("smtp_host") or fallback["smtp_host"]
-            config.SMTP_PORT = int(account.get("smtp_port") or fallback["smtp_port"])
-            config.SMTP_SSL = bool(account.get("smtp_ssl", fallback["smtp_ssl"]))
-            config.SMTP_STARTTLS = bool(account.get("smtp_starttls", fallback["smtp_starttls"]))
-            config.SMTP_VERIFY_SSL = bool(account.get("smtp_verify_ssl", True))
-            config.SMTP_USER, config.SMTP_PASSWORD = "", ""
-            config.SMTP_USE_IMAP_CREDENTIALS = True
+            _prepare_account(account_id, account, password)
             registry["last_account"] = account_id
-            _save_registry(registry)
-            _activate_storage(account)
-            _persist({"IMAP_HOST": config.IMAP_HOST, "IMAP_PORT": config.IMAP_PORT,
-                      "IMAP_USER": config.IMAP_USER, "IMAP_PASSWORD": "", "IMAP_SSL": config.IMAP_SSL,
-                      "IMAP_VERIFY_SSL": config.IMAP_VERIFY_SSL, "SMTP_HOST": config.SMTP_HOST,
-                      "SMTP_PORT": config.SMTP_PORT, "SMTP_SSL": config.SMTP_SSL,
-                      "SMTP_STARTTLS": config.SMTP_STARTTLS, "SMTP_VERIFY_SSL": config.SMTP_VERIFY_SSL,
-                      "SMTP_USE_IMAP_CREDENTIALS": True, "SMTP_SENT_IMAP_HOST": config.IMAP_HOST})
+            _publish_account(registry, account_id, password)
+            return
+        if not config.IMAP_USER or registry["accounts"]:
+            # A canceled unlock must never revive an older .env selection.
             return
 
     account_id = _account_key(config.IMAP_HOST, config.IMAP_USER)
@@ -184,22 +183,18 @@ def initialize_current_account():
             "db_path": LEGACY_DB_PATH,
             "raw_dir": LEGACY_RAW_DIR,
         }
+    # Preserve independently configured SMTP credentials for legacy .env users.
+    account = registry["accounts"][account_id]
     registry["last_account"] = account_id
-    _save_registry(registry)
-    _activate_storage(registry["accounts"][account_id])
     stored = account_password(account_id)
-    if stored:
-        config.IMAP_PASSWORD = stored
-        _persist({"IMAP_PASSWORD": ""})
-    elif config.IMAP_PASSWORD:
-        _save_account_password(account_id, config.IMAP_PASSWORD)
-        _persist({"IMAP_PASSWORD": ""})
+    password = stored or config.IMAP_PASSWORD
+    _prepare_account(account_id, account, password)
+    _publish_account(registry, account_id, password, legacy=True,
+                     replace=bool(password and not stored and account.get("auth_type") != "oauth2"))
 
 
 def _activate_storage(account: dict):
-    config.DB_PATH = account["db_path"]
-    config.RAW_DIR = account["raw_dir"]
-    os.makedirs(config.RAW_DIR, exist_ok=True)
+    os.makedirs(account["raw_dir"], exist_ok=True)
     db.init_db()
 
 
@@ -225,10 +220,28 @@ def unread_inbox_count() -> int:
     return total
 
 
+def _connection_settings(account: dict) -> dict:
+    """Return only public server settings, including defaults for older registries."""
+    fallback = discover(account.get("user", ""))
+    return {
+        "host": account.get("host") or fallback["imap_host"],
+        "port": int(account.get("port") or fallback["imap_port"]),
+        "ssl": bool(account.get("ssl", fallback["imap_ssl"])),
+        "verify_ssl": bool(account.get("verify_ssl", True)),
+        "smtp_host": account.get("smtp_host") or fallback["smtp_host"],
+        "smtp_port": int(account.get("smtp_port") or fallback["smtp_port"]),
+        "smtp_ssl": bool(account.get("smtp_ssl", fallback["smtp_ssl"])),
+        "smtp_starttls": bool(account.get("smtp_starttls", fallback["smtp_starttls"])),
+        "smtp_verify_ssl": bool(account.get("smtp_verify_ssl", True)),
+        "smtp_verified": bool(account.get("smtp_verified", True)),
+    }
+
+
 @credential_store.quiet
 def public_config() -> dict:
     from . import pipeline
     registry = _load_registry()
+    logged_in = bool(config.IMAP_USER and config.IMAP_PASSWORD)
     def local_counts(item: dict) -> dict:
         path = item.get("db_path") or ""
         if not path or not os.path.isfile(path):
@@ -240,7 +253,8 @@ def public_config() -> dict:
                     f"SELECT COUNT(*) AS inbox, SUM(CASE WHEN {unread} THEN 1 ELSE 0 END) AS unread "
                     "FROM emails WHERE remote_missing=0 AND status='inbox'", args
                 ).fetchone()
-                job = connection.execute("SELECT status,message,error,updated_at FROM sync_jobs WHERE job_key='mailbox'").fetchone()
+                connection.row_factory = sqlite3.Row
+                job = db.visible_sync_job(connection)
                 last = connection.execute("SELECT value FROM runtime_settings WHERE key='last_sync_success'").fetchone()
                 oversized = connection.execute("SELECT value FROM runtime_settings WHERE key='oversized_mail_count'").fetchone()
                 retry_table = connection.execute(
@@ -255,9 +269,10 @@ def public_config() -> dict:
                     "SELECT uid,error,size FROM mail_fetch_retries ORDER BY size>?,due_at,uid LIMIT 1",
                     (256 * 1024 * 1024,),
                 ).fetchone() if retry_table else None
-            live = pipeline.get_live_fetch_state(path)
+            live = pipeline.apply_sync_checkpoint(pipeline.get_live_fetch_state(path), job)
             # A persisted running record is a checkpoint, not proof of a live worker.
-            status = 'running' if live['running'] else ('interrupted' if job and job[0] in ('running', 'pending') else job[0] if job else 'idle')
+            saved_status = job['status'] if job else 'idle'
+            status = 'running' if live['running'] else ('interrupted' if saved_status in ('running', 'pending') else saved_status)
             return {"inbox": int(row[0] or 0), "unread": int(row[1] or 0),
                     'oversized_mail_count': int(oversized[0] or 0) if oversized else 0,
                     'sync_deferred_count': int(deferred[0] or 0) - int(deferred[2] or 0),
@@ -266,9 +281,9 @@ def public_config() -> dict:
                     'sync_deferred_detail': {'uid': deferred_first[0], 'error': deferred_first[1],
                                              'size': deferred_first[2]} if deferred_first else None,
                     'sync_status': status,
-                    'sync_message': live['message'] if live['running'] else '上次同步中断，可重新同步' if status == 'interrupted' else job[1] if job else '',
-                    'sync_error': live['error'] if live['running'] else job[2] if job else '',
-                    'sync_issue_kind': issue_kind(live['error'] if live['running'] else job[2] if job else ''),
+                    'sync_message': live['message'] if live['running'] or live.get('resumable') else job['message'] if job else '',
+                    'sync_error': live['error'],
+                    'sync_issue_kind': issue_kind(live['error']),
                     'sync_operation': live['operation'], 'sync_phase': live['phase'],
                     'sync_processed': live['processed'], 'sync_total': live['total'],
                     'sync_elapsed_seconds': live['elapsed_seconds'], 'sync_quiet_seconds': live['quiet_seconds'],
@@ -295,9 +310,9 @@ def public_config() -> dict:
             profile['vision_service'] = vision_service.public(profile['vision_service'])
     return {
         "mail": {
-            "logged_in": bool(config.IMAP_USER and config.IMAP_PASSWORD),
+            "logged_in": logged_in,
             "host": config.IMAP_HOST, "port": config.IMAP_PORT,
-            "user": config.IMAP_USER, "password_masked": _mask(config.IMAP_PASSWORD),
+            "user": config.IMAP_USER, "password_masked": "••••••••" if config.IMAP_PASSWORD else "",
             "ssl": config.IMAP_SSL, "verify_ssl": config.IMAP_VERIFY_SSL,
             "inbox_folder": config.INBOX_FOLDER,
         },
@@ -319,14 +334,14 @@ def public_config() -> dict:
             "configured": smtp_client.configured(),
             "verified": current_smtp_verified(),
             "host": config.SMTP_HOST, "port": config.SMTP_PORT,
-            "user": config.SMTP_USER, "password_masked": _mask(config.SMTP_PASSWORD),
+            "user": config.SMTP_USER, "password_masked": "••••••••" if config.SMTP_PASSWORD else "",
             "ssl": config.SMTP_SSL, "starttls": config.SMTP_STARTTLS,
             "verify_ssl": config.SMTP_VERIFY_SSL,
         },
         "accounts": [
-            {"id": account_id, "user": item.get("user", ""), "host": item.get("host", ""),
-             "active": bool(account_password(account_id)) and account_id == registry.get("last_account"),
-             "credential_available": bool(account_password(account_id)),
+            {"id": account_id, "user": item.get("user", ""), **_connection_settings(item),
+             "credential_available": (available := bool(account_password(account_id))),
+             "active": logged_in and available and account_id == registry.get("last_account"),
              "credential_authorization_required": credential_store.authorization_required(
                  'oauth:' + account_id if item.get('auth_type') == 'oauth2' else account_id),
              "credential_migrated": credential_store.is_migrated(
@@ -343,9 +358,20 @@ def public_config() -> dict:
 
 def current_smtp_verified() -> bool:
     registry = _load_registry()
-    account = registry.get('accounts', {}).get(registry.get('last_account', ''), {})
+    # The UI preference may point at a different mailbox than this request.
+    account_id = getattr(config, 'ACCOUNT_ID', '') or _account_key(config.IMAP_HOST, config.IMAP_USER)
+    account = registry.get('accounts', {}).get(account_id, {})
     # Existing accounts predate this marker and retain their previous behavior.
     return bool(account.get('smtp_verified', True))
+
+
+def login_config():
+    """A failed view refresh must not turn a committed login into a rejection."""
+    try:
+        return public_config()
+    except Exception as exc:
+        log.warning("登录后刷新配置失败 (%s)", type(exc).__name__)
+        return None
 
 
 def _check_unified_list_schema(connection, columns):
@@ -489,31 +515,117 @@ def test_mail_connection(values: dict) -> dict:
             pass
 
 
-def login_mail(values: dict):
+@contextmanager
+def _rollback_file(path):
+    """Prepare a same-volume rollback before mutating a configuration file."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        try:
+            yield
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        backup = Path(tmp.name)
+    try:
+        shutil.copyfile(path, backup)
+        try:
+            yield
+        except BaseException:
+            os.replace(backup, path)
+            raise
+    finally:
+        try:
+            backup.unlink(missing_ok=True)
+        except OSError as exc:
+            log.warning("清理旧配置副本失败 (%s)", type(exc).__name__)
+
+
+def _mail_config(account, password):
+    values = _connection_settings(account)
+    return {
+        "IMAP_HOST": values["host"], "IMAP_PORT": values["port"],
+        "IMAP_USER": account["user"], "IMAP_PASSWORD": password,
+        "IMAP_SSL": values["ssl"], "IMAP_VERIFY_SSL": values["verify_ssl"],
+        "SMTP_HOST": values["smtp_host"], "SMTP_PORT": values["smtp_port"],
+        "SMTP_SSL": values["smtp_ssl"], "SMTP_STARTTLS": values["smtp_starttls"],
+        "SMTP_VERIFY_SSL": values["smtp_verify_ssl"], "SMTP_USE_IMAP_CREDENTIALS": True,
+        "SMTP_USER": "", "SMTP_PASSWORD": "", "SMTP_SENT_IMAP_HOST": values["host"],
+    }
+
+
+def _prepare_account(account_id, account, password, *, new_account=None):
+    # All migrations, recovery and reads run against an isolated candidate.
+    # No global IMAP, SMTP, DB or raw directory changes until commit succeeds.
+    from . import account_context
+    with account_context.use(dict(_mail_config(account, password), ACCOUNT_ID=account_id,
+                                  DB_PATH=account["db_path"], RAW_DIR=account["raw_dir"])):
+        _activate_storage(account)
+        if new_account is None:
+            return
+        from . import mail_bootstrap
+        with db.conn() as connection:
+            has_local_mail = connection.execute("SELECT 1 FROM emails LIMIT 1").fetchone() is not None
+        return mail_bootstrap.needed(new_account, has_local_mail)
+
+
+def _publish_account(registry, account_id, password, *, active=True, replace=False,
+                     allow_session_fallback=True, save_oauth=None, legacy=False):
+    """Commit files before replacing a secret, then publish the runtime values."""
+    account = registry["accounts"][account_id]
+    if active:
+        settings = {"IMAP_PASSWORD": password} if legacy else _mail_config(account, password)
+        paths = {"DB_PATH": account["db_path"], "RAW_DIR": account["raw_dir"]}
+    stored = True
+    with ExitStack() as changes:
+        if active:
+            changes.enter_context(_rollback_file(ENV_PATH))
+            _persist({**settings, "IMAP_PASSWORD": ""})
+        if replace:
+            account["credential_storage"] = "vault"
+        changes.enter_context(_rollback_file(REGISTRY_PATH))
+        _save_registry(registry)
+        if replace:
+            if save_oauth:
+                save_oauth(account_id)
+            else:
+                with credential_store.replacing(account_id):
+                    stored = credential_store.save(account_id, password)
+                    if not stored:
+                        if not allow_session_fallback:
+                            raise MailConnectionError("vault", RuntimeError("vault unavailable"))
+                        account["credential_storage"] = "session"
+                        _save_registry(registry)
+            if stored:
+                _session_credentials.pop(account_id, None)
+            else:
+                _session_credentials[account_id] = password
+    if active:
+        vars(config).update(settings, **paths)
+    return stored
+
+
+def _verify_mailbox(values, *, require_smtp, check_active=None):
     try:
         test_result = test_mail_connection(values)
     except Exception as exc:
         raise MailConnectionError("imap", exc) from exc
+    if check_active:
+        check_active()
     try:
         smtp_result = smtp_client.test_connection(values)
-        smtp_warning = ""
-    except Exception:
+    except Exception as exc:
+        if require_smtp:
+            raise MailConnectionError("smtp", exc) from exc
         smtp_result = {"ok": False}
-        smtp_warning = "收件邮箱已连接，但发件服务验证失败。你可以先阅读邮件，稍后在“邮箱账号”中修复发件设置。"
-    host, user = values["host"].strip(), values["user"].strip()
-    registry = _load_registry()
-    account_id = _account_key(host, user)
-    is_new_account = account_id not in registry["accounts"]
-    if is_new_account:
-        root = os.path.join(ACCOUNTS_DIR, account_id)
-        registry["accounts"][account_id] = {
-            "user": user, "host": host,
-            "db_path": os.path.join(root, "mailai.db"),
-            "raw_dir": os.path.join(root, "raw"),
-        }
-    registry["accounts"][account_id].update({
-        "user": user, "host": host, "port": int(values["port"]),
-        "visible": True,
+    return test_result, smtp_result
+
+
+def _update_servers(account, values, smtp_result):
+    account.update({
+        "port": int(values["port"]),
         "ssl": bool(values.get("ssl", True)), "verify_ssl": bool(values.get("verify_ssl", True)),
         "smtp_host": str(values.get("smtp_host") or "").strip(),
         "smtp_port": int(values.get("smtp_port") or 465),
@@ -521,98 +633,88 @@ def login_mail(values: dict):
         "smtp_starttls": bool(values.get("smtp_starttls", False)),
         "smtp_verify_ssl": bool(values.get("smtp_verify_ssl", values.get("verify_ssl", True))),
         "smtp_verified": bool(smtp_result.get("ok")),
-        "auth_type": values.get('auth_type', 'password'),
     })
-    registry["last_account"] = account_id
-    _save_registry(registry)
-    config.IMAP_HOST, config.IMAP_PORT = host, int(values["port"])
-    config.IMAP_USER, config.IMAP_PASSWORD = user, values["password"]
-    config.IMAP_SSL, config.IMAP_VERIFY_SSL = bool(values.get("ssl", True)), bool(values.get("verify_ssl", True))
-    _activate_storage(registry["accounts"][account_id])
-    with db.conn() as connection:
-        has_local_mail = connection.execute("SELECT 1 FROM emails LIMIT 1").fetchone() is not None
-    if values.get('auth_type') == 'oauth2':
-        stored_securely = True
-    else:
-        stored_securely = _save_account_password(account_id, values["password"])
-    _persist({"IMAP_HOST": host, "IMAP_PORT": config.IMAP_PORT, "IMAP_USER": user,
-              "IMAP_PASSWORD": "", "IMAP_SSL": config.IMAP_SSL,
-              "IMAP_VERIFY_SSL": config.IMAP_VERIFY_SSL})
-    config.SMTP_HOST = str(values.get("smtp_host") or "").strip()
-    config.SMTP_PORT = int(values.get("smtp_port") or 465)
-    config.SMTP_SSL = bool(values.get("smtp_ssl", True))
-    config.SMTP_STARTTLS = bool(values.get("smtp_starttls", False))
-    config.SMTP_VERIFY_SSL = bool(values.get("smtp_verify_ssl", values.get("verify_ssl", True)))
-    config.SMTP_USER, config.SMTP_PASSWORD = "", ""
-    config.SMTP_USE_IMAP_CREDENTIALS = True
-    _persist({"SMTP_HOST": config.SMTP_HOST, "SMTP_PORT": config.SMTP_PORT,
-              "SMTP_USER": "", "SMTP_PASSWORD": "", "SMTP_SSL": config.SMTP_SSL,
-              "SMTP_STARTTLS": config.SMTP_STARTTLS, "SMTP_VERIFY_SSL": config.SMTP_VERIFY_SSL,
-              "SMTP_USE_IMAP_CREDENTIALS": True, "SMTP_SENT_IMAP_HOST": host})
-    db.add_audit_log(None, action="mail_account_login", actor="user", reason=f"登录邮箱 {user}")
-    sync_job = db.get_sync_job()
-    initialization_incomplete = bool(sync_job and sync_job.get("status") in
-                                     ("running", "pending", "failed", "canceled"))
+
+
+def _account_audit(action, reason):
+    try:
+        db.add_audit_log(None, action, actor="user", reason=reason)
+    except Exception as exc:
+        # The vault has already committed. Do not ask for credentials again.
+        log.warning("邮箱操作日志写入失败 (%s)", type(exc).__name__)
+
+
+def login_mail(values: dict, *, save_oauth=None, check_active=None):
+    test_result, smtp_result = _verify_mailbox(values, require_smtp=False, check_active=check_active)
+    if check_active:
+        check_active()
+    smtp_warning = "" if smtp_result.get("ok") else (
+        "收件邮箱已连接，但发件服务验证失败。你可以先阅读邮件，稍后在“邮箱账号”中修复发件设置。")
+    host, user = values["host"].strip(), values["user"].strip()
+    account_id = _account_key(host, user)
+    try:
+        registry = _load_registry(strict=True)
+        is_new_account = account_id not in registry["accounts"]
+        if is_new_account:
+            root = os.path.join(ACCOUNTS_DIR, account_id)
+            registry["accounts"][account_id] = {
+                "db_path": os.path.join(root, "mailai.db"),
+                "raw_dir": os.path.join(root, "raw"),
+            }
+        account = registry["accounts"][account_id]
+        account.update(user=user, host=host, visible=True,
+                       auth_type="oauth2" if save_oauth else "password")
+        _update_servers(account, values, smtp_result)
+        registry["last_account"] = account_id
+        needed = _prepare_account(account_id, account, values["password"], new_account=is_new_account)
+        if check_active:
+            check_active()
+        stored = _publish_account(registry, account_id, values["password"], replace=True,
+                                  allow_session_fallback=values.get("allow_session_fallback", True),
+                                  save_oauth=save_oauth)
+    except MailConnectionError:
+        raise
+    except Exception as exc:
+        raise MailConnectionError("storage", exc) from exc
+    _account_audit("mail_account_login", f"登录邮箱 {user}")
     return {**test_result, "smtp": smtp_result, "smtp_warning": smtp_warning,
             "account_id": account_id, "new_account": is_new_account,
-            "credential_warning": "" if stored_securely else SESSION_CREDENTIAL_NOTICE,
-            "initialization_needed": is_new_account or not has_local_mail or initialization_incomplete}
+            "credential_warning": "" if stored else SESSION_CREDENTIAL_NOTICE,
+            "auto_sync_paused": bool(account.get("auto_sync_paused", False)),
+            "initialization_needed": needed}
 
 
 def update_mail_account(account_id: str, values: dict) -> dict:
     """更新已保存账号的连接信息，不改变当前正在使用的邮箱。"""
-    registry = _load_registry()
+    registry = _load_registry(strict=True)
     account = registry.get("accounts", {}).get(account_id)
     if not account:
         raise KeyError("账号不存在")
     host, user = values["host"].strip(), values["user"].strip()
     if _account_key(host, user) != account_id:
         raise ValueError("邮箱账号和 IMAP 服务器不可修改；如需更换，请新增邮箱")
+    test_result, smtp_result = _verify_mailbox(values, require_smtp=True)
+    active = _account_key(config.IMAP_HOST, config.IMAP_USER) == account_id
+    account["auth_type"] = "password"
+    _update_servers(account, values, smtp_result)
     try:
-        test_result = test_mail_connection(values)
+        stored = _publish_account(registry, account_id, values["password"], replace=True, active=active,
+                                  allow_session_fallback=values.get("allow_session_fallback", True))
+    except MailConnectionError:
+        raise
     except Exception as exc:
-        raise MailConnectionError("imap", exc) from exc
-    try:
-        smtp_result = smtp_client.test_connection(values)
-    except Exception as exc:
-        raise MailConnectionError("smtp", exc) from exc
-    active = registry.get("last_account") == account_id and config.IMAP_USER.lower() == user.lower()
-    stored_securely = _save_account_password(account_id, values["password"])
-    account["credential_storage"] = "vault" if stored_securely else "session"
-    account.update({
-        'auth_type': 'password',
-        "port": int(values["port"]), "ssl": bool(values.get("ssl", True)),
-        "verify_ssl": bool(values.get("verify_ssl", True)),
-        "smtp_host": str(values.get("smtp_host") or "").strip(),
-        "smtp_port": int(values.get("smtp_port") or 465),
-        "smtp_ssl": bool(values.get("smtp_ssl", True)),
-        "smtp_starttls": bool(values.get("smtp_starttls", False)),
-        "smtp_verify_ssl": bool(values.get("smtp_verify_ssl", values.get("verify_ssl", True))),
-        "smtp_verified": bool(smtp_result.get("ok")),
-    })
-    _save_registry(registry)
-    if active:
-        config.IMAP_PORT = account["port"]
-        config.IMAP_PASSWORD = values["password"]
-        config.IMAP_SSL, config.IMAP_VERIFY_SSL = account["ssl"], account["verify_ssl"]
-        config.SMTP_HOST, config.SMTP_PORT = account["smtp_host"], account["smtp_port"]
-        config.SMTP_SSL, config.SMTP_STARTTLS = account["smtp_ssl"], account["smtp_starttls"]
-        config.SMTP_VERIFY_SSL = account["smtp_verify_ssl"]
-        _persist({"IMAP_PORT": config.IMAP_PORT, "IMAP_PASSWORD": "",
-                  "IMAP_SSL": config.IMAP_SSL, "IMAP_VERIFY_SSL": config.IMAP_VERIFY_SSL,
-                  "SMTP_HOST": config.SMTP_HOST, "SMTP_PORT": config.SMTP_PORT,
-                  "SMTP_SSL": config.SMTP_SSL, "SMTP_STARTTLS": config.SMTP_STARTTLS,
-                  "SMTP_VERIFY_SSL": config.SMTP_VERIFY_SSL})
+        raise MailConnectionError("storage", exc) from exc
     return {"ok": True, "account_id": account_id, "user": user,
             "imap": test_result, "smtp": smtp_result, "active_unchanged": active,
-            "credential_warning": "" if stored_securely else SESSION_CREDENTIAL_NOTICE}
+            "credential_warning": "" if stored else SESSION_CREDENTIAL_NOTICE}
 
 
 def switch_mail_account(account_id: str) -> dict:
     """使用系统凭据库中的授权码即时切换；网络校验交给随后的后台同步。"""
-    registry = _load_registry()
+    first = not (config.IMAP_USER and config.IMAP_PASSWORD)
+    registry = _load_registry(strict=True)
     account = registry.get("accounts", {}).get(account_id)
-    if not account:
+    if not account or not account.get("visible", True):
         raise KeyError("账号不存在")
     password = account_password(account_id)
     if not password:
@@ -620,36 +722,18 @@ def switch_mail_account(account_id: str) -> dict:
         if credential_store.authorization_required(key):
             raise RuntimeError('凭据仍待解锁或安全迁移，请再次点击解锁；现有数据保留')
         raise RuntimeError("该账号的授权码不在系统凭据库中，请重新登录")
-    fallback = discover(account.get("user", ""))
-    values = {
-        "host": account.get("host") or fallback["imap_host"],
-        "port": int(account.get("port") or fallback["imap_port"]),
-        "ssl": bool(account.get("ssl", fallback["imap_ssl"])),
-        "verify_ssl": bool(account.get("verify_ssl", True)),
-        "user": account.get("user", ""), "password": password,
-        "smtp_host": account.get("smtp_host") or fallback["smtp_host"],
-        "smtp_port": int(account.get("smtp_port") or fallback["smtp_port"]),
-        "smtp_ssl": bool(account.get("smtp_ssl", fallback["smtp_ssl"])),
-        "smtp_starttls": bool(account.get("smtp_starttls", fallback["smtp_starttls"])),
-        "smtp_verify_ssl": bool(account.get("smtp_verify_ssl", True)),
-    }
-    config.IMAP_HOST, config.IMAP_PORT = values["host"], values["port"]
-    config.IMAP_USER, config.IMAP_PASSWORD = values["user"], password
-    config.IMAP_SSL, config.IMAP_VERIFY_SSL = values["ssl"], values["verify_ssl"]
-    config.SMTP_HOST, config.SMTP_PORT = values["smtp_host"], values["smtp_port"]
-    config.SMTP_SSL, config.SMTP_STARTTLS = values["smtp_ssl"], values["smtp_starttls"]
-    config.SMTP_VERIFY_SSL, config.SMTP_USE_IMAP_CREDENTIALS = values["smtp_verify_ssl"], True
     registry["last_account"] = account_id
-    _save_registry(registry)
-    _activate_storage(account)
-    _persist({"IMAP_HOST": config.IMAP_HOST, "IMAP_PORT": config.IMAP_PORT,
-              "IMAP_USER": config.IMAP_USER, "IMAP_PASSWORD": "", "IMAP_SSL": config.IMAP_SSL,
-              "IMAP_VERIFY_SSL": config.IMAP_VERIFY_SSL, "SMTP_HOST": config.SMTP_HOST,
-              "SMTP_PORT": config.SMTP_PORT, "SMTP_SSL": config.SMTP_SSL,
-              "SMTP_STARTTLS": config.SMTP_STARTTLS, "SMTP_VERIFY_SSL": config.SMTP_VERIFY_SSL,
-              "SMTP_USE_IMAP_CREDENTIALS": True, "SMTP_SENT_IMAP_HOST": config.IMAP_HOST})
-    db.add_audit_log(None, "mail_account_switch", actor="user", reason=f"切换邮箱 {config.IMAP_USER}")
-    return {"ok": True, "account_id": account_id, "user": config.IMAP_USER}
+    try:
+        needed = _prepare_account(account_id, account, password, new_account=False if first else None)
+        _publish_account(registry, account_id, password)
+    except Exception as exc:
+        raise MailConnectionError("storage", exc) from exc
+    _account_audit("mail_account_switch", f"切换邮箱 {config.IMAP_USER}")
+    result = {"ok": True, "account_id": account_id, "user": config.IMAP_USER}
+    if first:
+        result.update(new_account=False, initialization_needed=needed,
+                      auto_sync_paused=bool(account.get("auto_sync_paused", False)))
+    return result
 
 
 def remember_mail_account(account_id: str) -> dict:
@@ -1147,12 +1231,14 @@ def diagnostics(lang: str = "zh", progress=None) -> dict:
             add(name, status, detail, probe="live", issue=issue, check_id=live_ids[name],emit_result=False)
 
     begin('init')
-    job = db.get_sync_job()
+    with db.conn() as connection:
+        job = db.visible_sync_job(connection)
     if job:
         job_status = job.get("status")
-        status = "pass" if job_status == "completed" else "warning" if job_status in ("running", "pending") else "fail"
+        status = "pass" if job_status == "completed" else "fail" if job_status == "failed" else "warning"
         labels = {"completed": t("已完成", "Completed"), "running": t("进行中", "Running"),
                   "pending": t("等待中", "Pending"), "failed": t("失败", "Failed"),
+                  "deferred": t("等待恢复备份", "Awaiting restore"),
                   "canceled": t("已暂停", "Paused")}
         operation = job.get('operation') or ''
         check_name = t("增量收信", "New mail sync") if operation == 'poll' else t("历史邮件初始化", "Initial mail import")
@@ -1671,6 +1757,7 @@ def _install_restored(staged_db, staged_raw, companion, *, ranged=False):
     from .db import core
     with core.initialization_lock():
         _recover_interrupted_restore()
+        pending = db.get_sync_job()
         raw = Path(config.RAW_DIR)
         if raw.is_symlink():
             raise ValueError('恢复目录不能是符号链接')
@@ -1705,6 +1792,10 @@ def _install_restored(staged_db, staged_raw, companion, *, ranged=False):
                 os.replace(staged_raw, raw)
             _copy_database(staged_db, config.DB_PATH)
             core._initialize_db()
+            # Preserve the destination's restore intent across replacement.
+            # Portable archives deliberately contain no source machine jobs.
+            if pending and pending["status"] == "deferred":
+                db.save_sync_job("fetch_all", status="deferred", message=pending["message"])
             if os.path.isfile(companion):
                 from . import companion_growth
                 companion_growth.import_store(companion)

@@ -15,14 +15,14 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 .mail-login-address-form label span { color:var(--muted); font-size:11px; font-weight:400; }
 .mail-login-address-row { display:flex; gap:8px; }
 .mail-login-address-row input { min-width:0; flex:1; }
-.mail-login-address-row button { flex:none; border:1px solid var(--border); border-radius:9px; padding:0 16px; color:var(--text); background:var(--surface-soft); }
+.mail-login-address-row button { display:inline-flex; gap:6px; align-items:center; flex:none; border:1px solid var(--border); border-radius:9px; padding:0 16px; color:var(--text); background:var(--surface-soft); }
 .mail-login-address-row button:enabled { color:var(--primary-deep); border-color:var(--primary); background:var(--primary-soft); }
 #mail-login-address-hint { color:var(--muted); font-size:11px; line-height:1.6; margin:8px 0 0; }
 #mail-login-address-hint:empty { display:none; }
 .mail-login-providers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.mail-login-providers button { position:relative; display:flex; align-items:center; gap:12px; min-height:88px; padding:15px; text-align:left; border:1px solid var(--border); border-radius:13px; background:var(--surface); color:var(--text); transition:background .15s,border-color .15s; }
-.mail-login-providers button:hover { background:var(--surface-soft); border-color:var(--primary); }
-.mail-login-dialog button:focus-visible, .mail-login-dialog input:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.mail-login-providers button { position:relative; display:flex; align-items:center; gap:12px; min-height:88px; padding:15px; text-align:left; border:1px solid var(--border); border-radius:13px; background:var(--surface); color:var(--text); transition:background var(--icon-settle),border-color var(--icon-settle); }
+.mail-login-providers button:enabled:is(:hover,:focus-visible) { transition-duration:var(--icon-enter); background:var(--surface-soft); border-color:var(--primary); }
+.mail-login-dialog :is(button,a,input,summary):focus-visible, .mail-login-confirm input:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
 .mail-login-providers button>span:nth-child(2) { min-width:0; display:grid; gap:6px; }
 .mail-login-providers button[data-recommended="true"] { border-color:var(--primary); background:var(--primary-soft); }
 .mail-login-provider-badge { position:absolute; top:7px; right:10px; font-size:9px; color:var(--primary-deep); }
@@ -50,7 +50,7 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 #mail-login-status[aria-busy="true"]::before { content:''; flex:none; width:12px; height:12px; margin-top:4px; border:2px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:mailLoginSpin .8s linear infinite; }
 #mail-login-cancel-auth { display:block; margin:12px auto 0; border:0; color:var(--muted); background:transparent; padding:5px 10px; }
 #mail-login-cancel-auth[hidden] { display:none; }
-#mail-login-cancel-auth:hover { color:var(--text); }
+#mail-login-cancel-auth:enabled:is(:hover,:focus-visible) { color:var(--text); }
 #mail-login-status[data-error="true"] { color:var(--danger-deep); }
 .mail-login-admin { margin-top:24px; padding-top:16px; border-top:1px solid var(--border); }
 .mail-login-admin summary { cursor:pointer; font-size:12px; color:var(--muted); }
@@ -71,16 +71,25 @@ html[data-theme="light"] .mail-login-dialog { --surface:#fff; --surface-soft:#f4
 .mail-login-credential-heading button { padding:3px 0; border:0; background:transparent; color:var(--primary-deep); font:inherit; cursor:pointer; font-size:12px; }
 .mail-login-credential-guide summary { cursor:pointer; font-size:12px; color:var(--muted); }
 .mail-login-credential-guide p { font-size:12px; line-height:1.8; color:var(--muted); margin:12px 0; }
+.mail-login-credential-heading button:enabled:is(:hover,:focus-visible), #mail-login-configure:enabled:is(:hover,:focus-visible) { text-decoration:underline; }
 .mail-login-credential-guide a, .mail-login-dialog a { color:var(--primary-deep); font-size:12px; }
 .mail-login-credential-error { color:var(--danger-deep); font-size:12px; line-height:1.7; margin:12px 0 0; }
-.mail-login-credential-error[hidden] { display:none; }
+.mail-login-credential-error[hidden],
+:is(#mail-add-panel,#onboarding-form) .mail-login-confirm[hidden] { display:none; }
+:is(#mail-add-panel,#onboarding-form) label.mail-login-confirm {
+  grid-column:1/-1; display:flex; gap:9px; align-items:baseline; min-width:0;
+  line-height:1.6; font-weight:500; color:var(--text); cursor:pointer;
+}
+:is(#mail-add-panel,#onboarding-form) .mail-login-confirm input { flex:none; }
+:is(#mail-add-panel,#onboarding-form) .mail-login-confirm.unsafe { color:var(--danger-deep); }
+:is(#mail-add-panel,#onboarding-form) :is(.provider-hint,.mail-login-credential-error) { overflow-wrap:anywhere; }
 .mail-login-password-wrap { position:relative; display:flex; align-items:center; width:100%; min-width:0; }
 .mail-login-password-wrap input { flex:1 1 auto; width:100%; min-width:0; box-sizing:border-box; padding-right:48px!important; }
 /* WebView2 supplies its own reveal control; keep only the accessible app button. */
 .mail-login-password-wrap input::-ms-reveal,
 .mail-login-password-wrap input::-ms-clear { display:none; }
 .mail-login-password-toggle { position:absolute; top:50%; right:5px; transform:translateY(-50%); display:grid; place-items:center; width:34px; height:34px; padding:0; border:0; border-radius:7px; color:var(--muted); background:transparent; cursor:pointer; }
-.mail-login-password-toggle:is(:hover,:focus-visible) { background:var(--primary-soft); color:var(--primary-deep); }
+.mail-login-password-toggle:enabled:is(:hover,:focus-visible) { background:var(--primary-soft); color:var(--primary-deep); }
 .mail-login-password-toggle svg { width:18px; height:18px; }
 .mail-login-address-error { display:block; margin:7px 0 0; color:var(--danger-deep); font-size:11px; line-height:1.5; }
 .mail-login-address-error[hidden] { display:none; }
@@ -127,6 +136,8 @@ html[data-theme] body #onboarding-form .onboarding-alternatives button:is(:hover
 html[data-theme="dark"] .mail-login-primary { color:#10271d; }
 html[data-theme="dark"] .account-detail #mail-add-panel[data-login-provider],html[data-theme="dark"] .account-detail #mail-add-panel[data-login-provider] .provider-hint { background:transparent!important; box-shadow:none!important; border:0!important; }
 @keyframes mailLoginSpin { to { transform:rotate(360deg); } }
+html[data-ui-motion-paused] #mail-login-status[aria-busy="true"]::before { animation:none; }
+html[data-ui-motion-paused] .mail-login-providers button { transition:none; }
 @media(prefers-reduced-motion:reduce) { #mail-login-status[aria-busy="true"]::before { animation:none; } .mail-login-providers button { transition:none; } }
 @media(max-width:1240px) {
   .account-detail #mail-add-panel[data-login-provider] { grid-template-columns:minmax(0,1fr); gap:18px; }

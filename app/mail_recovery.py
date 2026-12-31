@@ -8,7 +8,7 @@ import uuid
 
 from . import config, db, pipeline
 from .account_guard import start_account_thread
-from .imap_client import BODY_CHUNK_BYTES, MailClient, mailbox_role
+from .imap_client import BODY_CHUNK_BYTES, MailClient, mailbox_role, message_flags
 from .mail_headers import decode_header_text
 
 MAX_MANUAL_BYTES = 256 * 1024**2
@@ -67,8 +67,7 @@ def recover_large(mail, folder, uid, size, *, history=False):
         email_id = existing['id'] if existing else db.upsert_email(parsed)
         if email_id and not existing:
             path = None  # Only a committed row can own the downloaded file.
-            db.sync_mail_flags(email_id, is_read=b'\\Seen' in flags or '\\Seen' in flags,
-                               is_starred=b'\\Flagged' in flags or '\\Flagged' in flags)
+            pipeline._sync_flags(email_id, flags)
             if history:
                 with db.conn() as c:
                     c.execute('UPDATE emails SET notification_sent=1 WHERE id=?', (email_id,))
@@ -159,7 +158,7 @@ def download(mail, row, path, progress):
             target.write(raw)
             received += len(raw)
             progress(received, size)
-    return data.get(b'FLAGS') or ()
+    return message_flags(data)
 
 
 def start(folder, uid):
@@ -207,9 +206,10 @@ def start(folder, uid):
                 email_id = db.upsert_email(parsed)
                 if not email_id:
                     raise ValueError('此邮件已在本机删除，未重新恢复；请核对已删除邮件')
-                with db.conn() as c:
-                    c.execute('UPDATE emails SET is_read=?,notification_sent=1 WHERE id=?', (int(b'\\Seen' in flags or '\\Seen' in flags), email_id))
                 path = None  # The committed email now owns the raw file.
+                pipeline._sync_flags(email_id, flags)
+                with db.conn() as c:
+                    c.execute('UPDATE emails SET notification_sent=1 WHERE id=?', (email_id,))
             db.clear_mail_fetch_retry(folder, uid)
             db.set_runtime_setting('oversized_mail_count', str(db.mail_fetch_retry_summary(config.INBOX_FOLDER)['oversized']))
             db.add_audit_log(email_id, 'manual_mail_download', actor='user', reason='单封补下载完成，原邮件和已读状态保持不变')

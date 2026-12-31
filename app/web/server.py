@@ -10,10 +10,12 @@ import json
 import time
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .. import config, db, pipeline, system_settings
+from .. import config, db, mail_bootstrap, pipeline, system_settings
 from .. import smtp_client, outgoing_guard  # noqa: F401  供测试 patch server.smtp_client / server.outgoing_guard
 from ..imap_client import MailClient, mailbox_role  # noqa: F401  供测试 patch server.MailClient
 from ..account_guard import AccountGuardMiddleware, start_account_thread
@@ -36,6 +38,17 @@ log = logging.getLogger(__name__)
 app = FastAPI(title="MailAI", docs_url=None, redoc_url=None)
 app.add_middleware(AccountGuardMiddleware)
 app.add_middleware(LocalOriginMiddleware)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # For a missing field Pydantic's "input" may be the entire login body.
+    if request.url.path in ("/api/system/mail/login", "/api/system/mail/account/update") or request.url.path.startswith("/api/oauth/"):
+        exc = RequestValidationError([
+            {key: error[key] for key in ("loc", "type", "msg") if key in error}
+            for error in exc.errors()
+        ])
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.middleware('http')
@@ -73,13 +86,16 @@ def startup_init():
         system_settings.initialize_current_account()
         job = db.get_sync_job()
     if config.IMAP_USER and config.IMAP_PASSWORD:
-        start_account_thread(pipeline.repair_local_mail_data,
-                             name="mailai-repair-local-data")
         account_id = system_settings._account_key(config.IMAP_HOST, config.IMAP_USER)
         account = system_settings._load_registry().get("accounts", {}).get(account_id, {})
-        paused_history = bool(job and job.get("operation") == "poll" and db.get_sync_job("paused"))
-        if job and job.get("status") in ("running", "pending", "failed") and not paused_history and not account.get("auto_sync_paused", False):
-            start_account_thread(helpers.complete_mailbox_initialization, name="mailai-resume-sync")
+        if job and job.get("status") == "deferred":
+            return
+        if job and job.get("operation") == "poll":
+            job = db.get_sync_job("paused") or db.get_sync_job("initialization")
+        if mail_bootstrap.interrupted(job) and not account.get("auto_sync_paused", False):
+            mail_bootstrap.recover(job, launch=start_account_thread)
+        else:
+            start_account_thread(pipeline.repair_local_mail_data, name="mailai-repair-local-data")
 
 
 @app.get("/")

@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from ...ui_copy import ui_text
-from ... import document_tasks, assistant_library, assistant_actions, assistant_plans, assistant_runs, assistant_continuity, config, db, mail_assistant, native_documents
+from ... import document_tasks, assistant_library, assistant_actions, assistant_mail_context, assistant_plans, assistant_runs, assistant_continuity, config, db, mail_assistant, native_documents
 from ...agent import approvals, instruction, reports, skill_chat
 from ..helpers import prepare_assistant_images, prepare_assistant_materials
 from ..schemas import AssistantRequest, DocumentReplyPlanRequest, DocumentReplyPrepareRequest, DocumentReplyValuesRequest
@@ -111,7 +111,8 @@ def api_assistant_alerts_seen(payload: dict | None = None):
 
 
 def _skip_mail_reading(payload):
-    return bool(mail_assistant._direct_answer(payload.question) or
+    return bool(not mail_assistant.files_allowed(payload.question, payload.include_mail_attachments) or
+                mail_assistant._direct_answer(payload.question) or
                 (not payload.images and assistant_actions.is_mail_command(payload.question)))
 
 
@@ -143,23 +144,33 @@ def _references(payload):
         raise HTTPException(400, str(exc)) from exc
 
 
-def _resolve(payload, document):
+def _capture_exclusions(payload):
+    chosen = payload.mail_context
+    if chosen and any(ref.email_id == chosen.email_id and ref.index in chosen.excluded
+                      for ref in payload.attachments):
+        raise HTTPException(400, '同一附件同时被选中和排除，请重新选择。')
+    return assistant_mail_context.exclusions(payload)
+
+
+def _resolve(payload, document, excluded):
     from ... import assistant_context
     if document:
         return native_documents.resolve(payload, document)
     if payload.library_refs:
-        return payload, None
+        return (payload.model_copy(update={'history': []}) if excluded else payload), None
     return assistant_context.resolve(payload)
 
 
-def _materials(payload, images, defer=False, *, document=None):
-    from ... import assistant_mail_context
+def _materials(payload, images, defer=False, *, document=None, excluded):
     # Natural language routing may have changed the scope after validation.
     quote = getattr(payload, 'mail_quote', None)
     if quote and (payload.search_mode or payload.email_ids != [quote.email_id]):
         raise assistant_runs.quote_scope_error()
     try:
-        context = assistant_mail_context.resolve(payload)
+        # A document follow-up may have restored references after the user chose the scope.
+        if any(ref.index in excluded.get(ref.email_id, ()) for ref in payload.attachments):
+            raise ValueError('历史附件已被排除，请重新选择。')
+        context = assistant_mail_context.resolve(payload, excluded=excluded)
     except ValueError as exc:
         if quote:
             raise assistant_runs.quote_scope_error() from exc
@@ -175,6 +186,25 @@ def _materials(payload, images, defer=False, *, document=None):
         raise HTTPException(400, str(exc)) from exc
 
 
+def _ask_options(payload, images, materials, search_context, quote_args, excluded):
+    """Ordinary and streamed replies must use the same one-turn file scope."""
+    options = dict(quote_args, open_email_id=payload.open_email_id,
+                   include_mail_attachments=payload.include_mail_attachments)
+    if not payload.search_mode:
+        excluded = assistant_mail_context.in_scope(excluded, payload.email_ids)
+    if excluded:
+        options['excluded'] = excluded
+    if images:
+        options['images'] = images
+    if materials:
+        options['materials'] = materials
+    if payload.search_mode:
+        options['search_mode'] = True
+    if search_context:
+        options['search_context'] = search_context
+    return options
+
+
 def _report_link(context):
     # Only resolve() can establish a link after verifying the saved scope. A single
     # source can also have an automatically prepared mail/attachment context.
@@ -186,6 +216,7 @@ def _report_link(context):
 def api_assistant_ask(payload: AssistantRequest):
     from ... import assistant_vision, assistant_attachments, assistant_context
     quote_args = _quote_args(payload)
+    excluded = _capture_exclusions(payload)
     references = _references(payload)
     if payload.task_ref:
         raise HTTPException(400, "请从持续任务打开分析")
@@ -195,9 +226,10 @@ def api_assistant_ask(payload: AssistantRequest):
     if payload.skill_only:
         raise HTTPException(412, '请先配置并验证模型')
     document = native_documents.route(payload)
-    payload, context = _resolve(payload, document)
+    payload, context = _resolve(payload, document, excluded)
     images = prepare_assistant_images(payload)
-    materials, mail_context = _materials(payload, images, defer=bool(document and document.check_date), document=document)
+    materials, mail_context = _materials(payload, images, defer=bool(document and document.check_date),
+                                         document=document, excluded=excluded)
     materials = [*materials, *references]
     search_context = _search_context(payload, context)
     try:
@@ -221,7 +253,10 @@ def api_assistant_ask(payload: AssistantRequest):
                     report_meta['document_plan'] = document.plan
         else:
             native_documents.attach_receipt(payload, materials)
-            result = mail_assistant.ask(payload.question, payload.history, payload.email_ids, **quote_args, **({'images': images} if images else {}), **({'materials':materials} if materials else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
+            result = mail_assistant.ask(
+                payload.question, payload.history, payload.email_ids,
+                **_ask_options(payload, images, materials, search_context, quote_args, excluded),
+            )
         if not document and not result.get('artifacts'):
             result['answer'] = document_tasks.safe_chat(result['answer'])
         if result.get('action'):
@@ -230,7 +265,8 @@ def api_assistant_ask(payload: AssistantRequest):
             if plan and plan.get('token'):
                 report_meta = {**(report_meta or {}), 'mail_plan_token': plan['token']}
         snapshot = result.pop('search',None)
-        message_id = db.add_assistant_message(conversation_id, "assistant", result["answer"], result.get("sources") or [], harness_meta=report_meta)
+        message_id = db.add_assistant_message(conversation_id, "assistant", result["answer"], result.get("sources") or [],
+                                              harness_meta=assistant_mail_context.selection_meta(payload, report_meta, excluded))
         if snapshot:
             from ... import assistant_search
             run = assistant_search.create(conversation_id,snapshot)
@@ -301,6 +337,7 @@ def _prepare_stream(payload, run):
 
     from ... import assistant_vision, assistant_attachments, assistant_context
     quote_args = _quote_args(payload)
+    excluded = _capture_exclusions(payload)
     references = _references(payload)
     ref = payload.task_ref
     if ref and (not payload.email_ids or payload.skill_ref or payload.images or payload.attachments
@@ -320,9 +357,9 @@ def _prepare_stream(payload, run):
             raise HTTPException(409, str(exc)) from exc
         context, images, materials, mail_context = None, [], [], None
     else:
-        payload, context = _resolve(payload, document)
+        payload, context = _resolve(payload, document, excluded)
         images = prepare_assistant_images(payload)
-        materials, mail_context = _materials(payload, images, defer=True, document=document)
+        materials, mail_context = _materials(payload, images, defer=True, document=document, excluded=excluded)
     search_context = _search_context(payload, context)
     conversation_id = payload.conversation_id
     if not conversation_id or not db.assistant_conversation_exists(conversation_id):
@@ -365,14 +402,13 @@ def _prepare_stream(payload, run):
                                and assistant_harness.should_use_harness(payload, context))
             body_evidence = []
             if investigate and any(i.get('body_kind') for i in mail_context['items']):
-                from ... import assistant_mail_context
                 body_evidence = assistant_mail_context.prepare(mail_context, images, body_only=True, question=payload.question)
                 for event, value in assistant_mail_context.read(payload.question, body_evidence, body_evidence[0]['_connection']):
                     yield json.dumps(dict(type=event, **value),ensure_ascii=False)+'\n'
                 yield json.dumps(dict(type='materials',items=assistant_mail_context.coverage(body_evidence)),ensure_ascii=False)+'\n'
             if (mail_context and not investigate and not (document and document.check_date)
+                    and mail_assistant.files_allowed(payload.question, payload.include_mail_attachments)
                     and (references or document or not _skip_mail_reading(payload))):
-                from ... import assistant_mail_context
                 prepared = [*assistant_mail_context.prepare(mail_context, images, question=payload.question), *references]
             direct_pref = (None if (document or images or prepared or mail_context or payload.search_action or payload.search_mode or payload.email_ids is not None)
                            else assistant_harness.try_direct_ui_preference(payload.question))
@@ -391,17 +427,19 @@ def _prepare_stream(payload, run):
                 stream_iter = _direct_pref_iter(direct_pref)
             elif use_harness:
                 try:
+                    expanded = not quote_args and len(payload.email_ids or []) == 1 and cross_mail(payload.question)
+                    active = excluded if expanded else assistant_mail_context.in_scope(excluded, payload.email_ids)
                     harness_events = assistant_harness.run_stream(
                         payload.question, payload.history,
                         open_email_id=payload.open_email_id, email_ids=payload.email_ids,
                         include_files=payload.include_mail_attachments,
                         **({"control":run} if run and run.editable else {}),
                         **({"body_evidence":body_evidence} if body_evidence else {}),
-                        excluded={mail_context["email_id"]:mail_context["excluded"]} if mail_context else {},
+                        **({"excluded": active} if active else {}),
                         **quote_args,
                     )
                     first_event = next(harness_events)
-                    if not quote_args and len(payload.email_ids or [])==1 and cross_mail(payload.question):
+                    if expanded:
                         yield json.dumps(dict(type="scope", expanded=True, label="当前账号 · 已扩展至历史邮件进行比较"),ensure_ascii=False)+"\n"
                     def _chain_harness(first, rest):
                         yield first
@@ -410,12 +448,14 @@ def _prepare_stream(payload, run):
                 except (assistant_harness.HarnessFallback, StopIteration):
                     stream_iter = None
             if stream_iter is None:
-                if investigate:
-                    from ... import assistant_mail_context
+                if investigate and mail_assistant.files_allowed(payload.question, payload.include_mail_attachments):
                     remaining = {**mail_context, 'items':[i for i in mail_context['items'] if not i.get('body_kind')]}
                     prepared = assistant_mail_context.prepare(remaining, images, question=payload.question) + body_evidence
                 native_documents.attach_receipt(payload, prepared)
-                stream_iter = mail_assistant.ask_stream(payload.question, payload.history, payload.email_ids, **quote_args, **({'images': images} if images else {}), **({'materials':prepared} if prepared else {}), **({'search_mode':True} if payload.search_mode else {}), **({'search_context':search_context} if search_context else {}))
+                stream_iter = mail_assistant.ask_stream(
+                    payload.question, payload.history, payload.email_ids,
+                    **_ask_options(payload, images, prepared, search_context, quote_args, excluded),
+                )
             if not document and not (ref or payload.skill_ref or payload.skill_only):
                 stream_iter = document_tasks.guard_stream(stream_iter)
             for event, value in stream_iter:
@@ -481,7 +521,8 @@ def _prepare_stream(payload, run):
                 harness_meta = {**(harness_meta or {}), 'mail_plan_token': plan_token}
             if point:
                 harness_meta = assistant_runs.linked(payload, point.mid, harness_meta, failed=failed)
-            message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
+            message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources,
+                                                  harness_meta=assistant_mail_context.selection_meta(payload, harness_meta, excluded))
             if document_files:
                 yield json.dumps({"type": "delta", "content": answer}, ensure_ascii=False) + "\n"
             if point:
@@ -513,7 +554,8 @@ def _prepare_stream(payload, run):
                 harness_meta = {'tool_steps': list(tool_steps_by_id.values()), 'artifacts': artifacts}
             if point:
                 harness_meta = assistant_runs.linked(payload, point.mid, harness_meta, failed=True)
-            message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources, harness_meta=harness_meta)
+            message_id = db.add_assistant_message(conversation_id, "assistant", answer, sources,
+                                                  harness_meta=assistant_mail_context.selection_meta(payload, harness_meta, excluded))
             if point:
                 point.fail(message_id)
             if search_run:
@@ -545,7 +587,7 @@ def _prepare_stream(payload, run):
                         previous_ids = payload.email_ids
                         payload, _ = native_documents.resolve(payload, document)
                         if previous_ids != payload.email_ids:
-                            prepared, mail_context = _materials(payload, images, defer=True, document=document)
+                            prepared, mail_context = _materials(payload, images, defer=True, document=document, excluded=excluded)
                             materials = [*prepared, *references]
                             db.set_assistant_mail_context(conversation_id, mail_context)
                     mid=db.add_assistant_message(conversation_id, 'user', text)
@@ -898,7 +940,6 @@ def api_assistant_conversation(conversation_id: int):
             attachments.append(assistant_documents.reference(**ref))
         except (ValueError, TypeError, KeyError):
             attachments.append({**ref, 'unavailable':True, 'name':'来源附件已不可用，请重新选择'})
-    from ... import assistant_mail_context
     context = db.get_assistant_mail_context(conversation_id)
     if context:
         try:
@@ -980,7 +1021,6 @@ def api_assistant_attachment_refs(conversation_id:int, payload:dict):
 
 @router.get('/api/emails/{email_id}/assistant-context')
 def api_assistant_mail_context(email_id:int):
-    from ... import assistant_mail_context
     from ...db.assistant import latest_assistant_mail_conversation
     try:
         context = assistant_mail_context.describe(email_id)
@@ -992,7 +1032,6 @@ def api_assistant_mail_context(email_id:int):
 
 @router.put('/api/assistant/conversations/{conversation_id}/mail-context')
 def api_assistant_mail_context_update(conversation_id:int, payload:dict):
-    from ... import assistant_mail_context
     from ..schemas import AssistantMailContext
     if not db.assistant_conversation_exists(conversation_id):
         raise HTTPException(404,'会话不存在')

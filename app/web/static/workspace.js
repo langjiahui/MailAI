@@ -505,16 +505,21 @@ function taskSyncNeedsAttention(sync) {
   return !sync.running && !sync.canceled && Boolean(sync.error || sync.resumable);
 }
 
+function syncRetryPath(sync) {
+  if (sync.operation === 'sync_folder' && sync.folder) {
+    return '/api/mail/folders/sync?' + new URLSearchParams({folder:sync.folder, limit:sync.folder_limit || 0, resume:true});
+  }
+  if (['sync_folders','sync_folder','fetch_all'].includes(sync.operation)) return '/api/fetch_all?resume=true';
+  return sync.operation === 'fetch_more' ? '/api/fetch_more' : '/api/poll';
+}
+
 function renderTaskSync(sync, account) {
   if (!(sync.running || sync.canceled || taskSyncNeedsAttention(sync))) return '';
   const attention = taskSyncNeedsAttention(sync);
   const folders = Array.isArray(sync.folder_progress) ? sync.folder_progress : [];
   const otherFolders = sync.operation === 'sync_folders';
   const singleFolder = sync.operation === 'sync_folder';
-  const retryPath = singleFolder && sync.folder
-    ? '/api/mail/folders/sync?' + new URLSearchParams({folder:sync.folder, limit:sync.folder_limit || 0, resume:true})
-    : otherFolders || singleFolder || sync.operation === 'fetch_all' ? '/api/fetch_all'
-      : sync.operation === 'fetch_more' ? '/api/fetch_more' : '/api/poll';
+  const retryPath = syncRetryPath(sync);
   const pauseQuery = new URLSearchParams({operation:sync.operation || '', folder:sync.folder || ''});
   const needsLogin = attention && (sync.issue_kind === 'credentials' || account?.credential_available === false);
   const heading = attention ? mailaiText('需要处理') : sync.running ? mailaiText('进行中的任务') : mailaiText('已暂停的任务');
@@ -1632,14 +1637,16 @@ function initializeWorkspace() {
       }
       if (node.hasAttribute('data-task-sync-pause')) {
         await api('/api/cancel_fetch?' + node.dataset.taskSyncPause, {accountId, method:'POST'});
+        if (accountId === activeMailAccount()?.id) startFetchMonitor();
       }
       if (node.dataset.syncRetry) {
         const request = api(node.dataset.syncRetry, {accountId, method:'POST'});
         if (node.dataset.syncRetry.startsWith('/api/mail/folders/sync?')) {
           scheduleTaskCenterRefresh(true);
         }
-        await request;
-        if (accountId === activeMailAccount()?.id) startFetchMonitor();
+        const result = await request;
+        if (accountId === activeMailAccount()?.id) monitorMailboxLogin({account_id:accountId,
+          initialization_needed:['fetch_all','sync_folders'].includes(result.operation)});
       }
       if (node.dataset.outboxDraft) {
         const draft = await api(`/api/drafts/${node.dataset.outboxDraft}`, {accountId});

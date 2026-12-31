@@ -83,6 +83,9 @@ selection-glass.js
 productivity.js
 compose-selection.js
 mail-login.js
+mail-landscape.js
+mail-start.js
+example-mailbox.js
 mail-reading-folds.js
 
 diagnostics-progress.js

@@ -162,7 +162,11 @@ document.getElementById('portable-backup-file').addEventListener('change', async
   const since = document.getElementById('portable-export-since').value;
   const until = document.getElementById('portable-export-until').value;
   if (since && until && since > until) { toast(mailaiText('请选择有效日期，开始日期不能晚于结束日期'), 'warn'); return; }
-  const button = document.getElementById('btn-import-portable'); setLoading(button, true, mailaiText('检查中…'));
+  const button = document.getElementById('btn-import-portable');
+  if (button.disabled) return;
+  const deferred = activeMailAccount()?.sync_phase === 'deferred' ||
+    Boolean(accountId && window.mailaiStart?.pendingRestore === accountId);
+  setLoading(button, true, mailaiText('检查中…'));
   try {
     const {file, encrypted, multipart} = await readMigrationSet(files);
     const password = encrypted ? await askMigrationPassword('import') : '';
@@ -176,7 +180,7 @@ document.getElementById('portable-backup-file').addEventListener('change', async
     }
     const content = preview.content || {}, account = preview.account || {};
     if (!preview.current_account_matches) {
-      await api(`/api/system/portable-backups/import/${encodeURIComponent(preview.import_token)}`, {method:'DELETE'}).catch(()=>{});
+      await api(`/api/system/portable-backups/import/${encodeURIComponent(preview.import_token)}`, {method:'DELETE',accountId}).catch(()=>{});
       throw new Error(mailaiTemplate`迁移包属于 ${account.email || mailaiText('未知账号')}，请先切换或登录该邮箱后再导入`);
     }
     const sourceDate = preview.created_at ? new Date(preview.created_at).toLocaleString(currentI18nLanguage()) : mailaiText('未知时间');
@@ -187,18 +191,38 @@ document.getElementById('portable-backup-file').addEventListener('change', async
     const confirmed = merging
       ? window.confirm(mailaiTemplate`合并邮件至 ${account.email}\n日期范围 ${start} — ${end}\n包内共 ${content.emails || 0} 封邮件。${missing}\n\n只添加缺少的邮件，保留现有邮件和设置。继续吗？`)
       : window.confirm(mailaiTemplate`迁移包检查通过\n\n账号：${account.email}\n来源：${preview.source_platform || mailaiText('未知系统')}\n导出时间：${sourceDate}\n内容：${content.emails || 0} 封邮件，${rawState}\n文件大小：${formatFileSize(preview.source_size || file.size)}${missing}\n\n导入会替换当前账号的本地数据，并先自动创建安全备份。服务器邮件不会被删除或修改。继续吗？`);
-    if (!confirmed) { await api(`/api/system/portable-backups/import/${encodeURIComponent(preview.import_token)}`, {method:'DELETE'}).catch(()=>{}); return; }
-    setLoading(button, true, mailaiText('导入中…'));
-    const result = await postWithAccountGuardRetry('/api/system/portable-backups/restore', {accountId,method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({import_token:preview.import_token,password,since,until})});
-    if (result.mode === 'merge') {
-      toast(mailaiTemplate`已新增 ${result.emails} 封，跳过重复邮件 ${result.duplicates} 封`, 'success');
-      await loadData(); await loadBackups();
+    if (!confirmed || accountId !== (activeMailAccount()?.id || '')) {
+      await api(`/api/system/portable-backups/import/${encodeURIComponent(preview.import_token)}`, {method:'DELETE',accountId}).catch(()=>{});
       return;
     }
-    if (window.confirm(mailaiTemplate`已导入 ${result.emails || 0} 封邮件。\n\n是否现在重新同步邮箱，以建立新设备的服务器关联？邮件较多时可能需要较长时间。`)) {
-      await api('/api/fetch_all', {method:'POST'});
+    setLoading(button, true, mailaiText('导入中…'));
+    // Restoration holds the account's exclusive lease. Do not report an
+    // expected refusal of background reads as a connection failure.
+    window.mailaiRestoringMailbox = true;
+    let result;
+    try {
+      result = await postWithAccountGuardRetry('/api/system/portable-backups/restore', {accountId,method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({import_token:preview.import_token,password,since,until})});
+    } finally {
+      window.mailaiRestoringMailbox = false;
     }
-    window.location.reload();
+    if (accountId !== (activeMailAccount()?.id || '')) return;
+    const merged = result.mode === 'merge';
+    const question = merged
+      ? mailaiTemplate`已新增 ${result.emails} 封，跳过重复邮件 ${result.duplicates} 封` + '\n\n' + mailaiT('backup.mergeSyncConfirm')
+      : mailaiTemplate`已导入 ${result.emails || 0} 封邮件。\n\n是否现在重新同步邮箱，以建立新设备的服务器关联？邮件较多时可能需要较长时间。`;
+    if (window.confirm(question)) {
+      try {
+        await api(deferred ? '/api/fetch_all?resume=true' : '/api/fetch_all', {accountId,method:'POST'});
+        if (merged && !deferred && accountId === activeMailAccount()?.id) startFetchMonitor();
+      } catch (_) {
+        // The import has already committed. A failed sync is safe to resume
+        // separately, and must never repeat the destructive replacement.
+        if (accountId === activeMailAccount()?.id) window.alert(mailaiT('backup.syncFailed'));
+      }
+    }
+    if (accountId !== (activeMailAccount()?.id || '')) return;
+    if (deferred || !merged) window.location.reload();
+    else { await loadData(); await loadBackups(); }
   } catch (err) { toast(mailaiSystemMessage(err.message), 'error'); } finally { setLoading(button, false); }
 });
 

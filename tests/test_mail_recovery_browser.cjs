@@ -135,6 +135,21 @@ const browserType=require('playwright')[process.env.MAILAI_BROWSER || 'chromium'
   sync = {running:false,error:''};
   await dialog.getByText('问题邮件队列已清空。').waitFor();
   assert(calls.slice(automatic).every(row=>row.method==='GET'),'Status refresh must never create an extra retry');
+  // Resume this account's interrupted history even while a different mailbox
+  // is visible. An ordinary poll would only check for new mail.
+  sync = {operation:'sync_folders',running:false,canceled:true,resumable:true,phase:'paused'};
+  await page.route('**/api/fetch_all**',async route=>{
+   const request=route.request(),url=new URL(request.url());
+   calls.push({pathname:url.pathname+url.search,method:request.method(),account:request.headers()['x-mailai-account']});
+   sync={operation:'sync_folders',running:true};
+   await route.fulfill({json:{ok:true,operation:'sync_folders'}});
+  });
+  await dialog.locator('[data-recovery-refresh]').click();
+  await dialog.getByRole('button',{name:'继续同步',exact:true}).evaluate(button=>{button.click();button.click();});
+  await dialog.getByText('正在同步，请稍候…').waitFor();
+  assert.deepEqual(calls.slice(automatic).filter(row=>row.method!=='GET'),
+   [{pathname:'/api/fetch_all?resume=true',method:'POST',account:target.id}]);
+  assert.equal(await page.evaluate(()=>activeMailAccount().id),active);
   assert.deepEqual(errors,[]);
   console.log('Sync recovery UI: clickable warnings, account pinning, safe metadata, retry locking, persistent task entry, no hidden polling, oversized guidance, English/dark/mobile and management closure passed');
  }finally{await browser.close();}

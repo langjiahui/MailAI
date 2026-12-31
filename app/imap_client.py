@@ -5,9 +5,8 @@ import ssl
 import time
 import certifi
 
-from imapclient import IMAPClient
-
 from . import config, db
+from .mail_connection import IMAPClient
 
 log = logging.getLogger(__name__)
 MAX_AUTOMATIC_MESSAGE_BYTES = 50 * 1024 * 1024
@@ -24,16 +23,46 @@ class MailTransportError(RuntimeError):
     """The mailbox connection itself is unavailable; stop this poll."""
 
 
+def message_flags(item):
+    """FLAGS () clears both flags. An omitted field carries no such instruction."""
+    values = item.get(b'FLAGS', item.get('FLAGS'))
+    if not isinstance(values, (tuple, list, set, frozenset)):
+        return None
+    return [value.decode(errors='replace') if isinstance(value, bytes) else str(value)
+            for value in values]
+
+
+def refresh_inbox_flags(mail, uids):
+    """Backfill existing inbox rows in bounded batches without touching bodies."""
+    from . import pipeline
+    folder = config.INBOX_FOLDER
+    for offset in range(0, len(uids), 250):
+        if pipeline._is_canceled():
+            return False
+        batch = uids[offset:offset + 250]
+        data = mail.client.fetch(batch, ['FLAGS'])
+        rows = []
+        for uid in batch:
+            flags = message_flags(data.get(uid, {}))
+            if flags is not None:
+                rows.append((uid, '\\Seen' in flags, '\\Flagged' in flags))
+        db.sync_folder_flags(folder, rows)
+    return True
+
+
 class RawMessageBatch:
     """Sized UID plan, with at most one body download in flight."""
     def __init__(self, client, folder, uids, *, tolerate_missing=False, fetcher=None,
-                 retries=(), resolve_retries=None):
+                 retries=(), resolve_retries=None, history_uid=None, skip_processed=False):
         self.client, self.folder, self._uids = client, folder, list(uids)
         self._retries = retries
         self._resolve_retries = resolve_retries
         self.tolerate_missing = tolerate_missing
         self.fetcher = fetcher
         self.on_start = None
+        self.history_uid = history_uid
+        self.skip_processed = skip_processed
+        self.flags = None
 
     def __len__(self):
         # Progress is an upper bound until the server confirms older UIDs.
@@ -62,6 +91,11 @@ class RawMessageBatch:
 
     def __iter__(self):
         for idx, uid in enumerate(self._ordered_uids(), 1):
+            self.flags = None
+            if self.skip_processed and db.already_processed(self.folder, uid):
+                # Yield the UID so the caller can advance the cursor in order.
+                yield uid, None
+                continue
             if self.on_start:
                 self.on_start(uid, idx, len(self))
             if self.fetcher is not None:
@@ -76,12 +110,12 @@ class RawMessageBatch:
             # Processing the previous message may have selected a quarantine or
             # spam folder. UIDs are folder-scoped, so always reselect the source.
             self.client.select_folder(self.folder, readonly=True)
-            data = self.client.fetch([uid], ['BODY.PEEK[]'])
+            data = self.client.fetch([uid], ['BODY.PEEK[]', 'FLAGS'])
             raw = data.get(uid, {}).get(b'BODY[]')
             if raw is None:
                 # A successful FETCH may omit a body temporarily. Only an
                 # explicitly vanished UID is safe to skip across the cursor.
-                data = self.client.fetch([uid], ['BODY.PEEK[]'])
+                data = self.client.fetch([uid], ['BODY.PEEK[]', 'FLAGS'])
                 raw = data.get(uid, {}).get(b'BODY[]')
                 if raw is None and uid in self.client.search(['UID', str(uid)]):
                     if self.tolerate_missing:
@@ -89,6 +123,7 @@ class RawMessageBatch:
                         continue
                     raise RuntimeError(f'邮件 {uid} 正文暂未返回，将在下次同步重试')
             if raw is not None:
+                self.flags = message_flags(data[uid])
                 yield uid, raw
 
 
@@ -177,6 +212,7 @@ class MailClient:
         self.__enter__()
 
     def _fetch_uid_bounded_once(self, uid: int, folder: str, deadline: float) -> bytes:
+        self.fetched_flags = None
         if time.monotonic() >= deadline:
             raise TimeoutError(f'邮件 {uid} 下载超过 120 秒')
         self.select_folder(folder, readonly=True)
@@ -186,7 +222,8 @@ class MailClient:
             raise OversizedMessageError(uid, size)
         if size <= 0:
             # Some servers omit RFC822.SIZE. A single read remains capped.
-            data = self.client.fetch([uid], ['BODY.PEEK[]']).get(uid, {})
+            data = self.client.fetch([uid], ['BODY.PEEK[]', 'FLAGS']).get(uid, {})
+            self.fetched_flags = message_flags(data)
             raw = data.get(b'BODY[]')
             if raw is None:
                 raise RuntimeError(f'邮件 {uid} 正文暂未返回')
@@ -202,7 +239,12 @@ class MailClient:
                 raise TimeoutError(f'邮件 {uid} 下载超过 120 秒')
             length = min(BODY_CHUNK_BYTES, size - received) if received < size else min(
                 BODY_CHUNK_BYTES, MAX_AUTOMATIC_MESSAGE_BYTES - received + 1)
-            data = self.client.fetch([uid], [f'BODY.PEEK[]<{received}.{length}>']).get(uid, {})
+            fields = [f'BODY.PEEK[]<{received}.{length}>']
+            if received == 0:
+                fields.append('FLAGS')
+            data = self.client.fetch([uid], fields).get(uid, {})
+            if received == 0:
+                self.fetched_flags = message_flags(data)
             raw = data.get(f'BODY[]<{received}>'.encode())
             if raw is None and received == 0:
                 raw = data.get(b'BODY[]')
@@ -660,25 +702,50 @@ class MailClient:
                     self.client.select_folder(folder, readonly=True)
                     item = self.client.fetch([uid], ["BODY.PEEK[]", "FLAGS"]).get(uid, {})
                 raw = None if already_local else item.get(b"BODY[]")
-                flags = [self._text(flag) for flag in item.get(b"FLAGS", [])]
+                flags = message_flags(item)
                 # raw=None means the local copy is current and only flags changed.
-                if already_local or raw is not None:
-                    yield uid, raw, flags
+                if not already_local and raw is None:
+                    if uid not in self.client.search(['UID', str(uid)]):
+                        continue
+                    raise RuntimeError("服务器未返回邮件正文，请稍后重试同步文件夹")
+                yield uid, raw, flags
 
     def fetch_new(self, limit: int | None = None):
         """先按 UID 处理新邮件，再补下载之前失败的邮件。"""
-        self.select_folder(config.INBOX_FOLDER, readonly=True, reset_generation=True)
+        folder = config.INBOX_FOLDER
+        self.select_folder(folder, readonly=True, reset_generation=True)
         from .mail_recovery import discover_legacy
         discover_legacy(self)
-        last = db.get_last_uid(config.INBOX_FOLDER)
-        if last:
+        last = db.get_last_uid(folder)
+        boundary = db.history_uid(folder)
+        if boundary is None:
+            # Older builds skipped FLAGS on inbox import and left the cursor
+            # at zero. Repair these rows once before the next incremental read.
+            # A legacy pause may only have a "paused" checkpoint. Its latest
+            # history batch can be newer than the last incremental cursor.
+            job = db.get_sync_job('initialization') or db.get_sync_job('paused')
+            suspended = bool(job and job['operation'] == 'fetch_all')
+            known = db.folder_uids(folder, processed_only=True)
+            if known or last:
+                if not refresh_inbox_flags(self, sorted(known)):
+                    return []
+                boundary = db.legacy_inbox_boundary(folder) or max(known, default=last)
+                db.begin_inbox_history(folder, boundary)
+                last = boundary
+        if last or boundary == 0:
             uids = self.client.search(["UID", f"{last + 1}:*"])
             uids = [u for u in uids if u > last]  # 部分服务器对越界 UID 区间会返回最后一封
         else:
-            uids = self.client.search(["ALL"])
+            uids = sorted(self.client.search(["ALL"]))
+            if boundary is None:
+                # Pausing before the first SEARCH must not cause the next
+                # timer tick to import a window of historical mail as new.
+                boundary = max(uids, default=0)
+                db.begin_inbox_history(folder, boundary, advance=suspended)
+                if suspended:
+                    uids = []
             if limit:
                 uids = uids[-limit:]
-        folder = config.INBOX_FOLDER
         fresh = set(uids)
         due = sorted(set(db.due_mail_fetch_retries(folder)) - fresh)
         if not fresh and not due:
@@ -698,7 +765,8 @@ class MailClient:
 
         return RawMessageBatch(self.client, folder, sorted(fresh),
                                tolerate_missing=True, fetcher=self.fetch_uid_bounded,
-                               retries=due, resolve_retries=resolve_retries)
+                               retries=due, resolve_retries=resolve_retries,
+                               history_uid=boundary, skip_processed=True)
 
     def fetch_older(self, before_uid: int, limit: int = 20):
         """拉取早于 before_uid 的邮件，按 UID 降序取 limit 封。"""

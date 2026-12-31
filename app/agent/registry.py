@@ -93,15 +93,50 @@ TOOLS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "read_attachment",
-            "description": "读取指定邮件的本地附件文本内容（支持 Excel、Word、PDF、CSV、纯文本等）。",
+            "description": "读取指定邮件的本地附件内容。支持 Excel/CSV（传 query/filters/group_by/sort_by 全表精确筛行与分组求和）、长 PDF（传 query 扫描最多 300 页并按页召回）、Word(.docx 保留表格行列、批注与修订)、PPT(.pptx 按页与表格检索)、OFD 电子发票、嵌套 .eml 邮件及单层 .zip 压缩包。",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "email_id": {"type": "integer", "description": "邮件 ID"},
-                    "offset": {"type": "integer", "minimum": 0, "description": "阅读长附件下一段的字符位置"},
+                    "offset": {"type": "integer", "minimum": 0, "description": "阅读长文本附件下一段的字符位置"},
                     "attachment_index": {
                         "type": "integer",
                         "description": "附件序号（从 0 开始，见 read_email 返回的 attachments）",
+                    },
+                    "query": {
+                        "type": "string",
+                        "description": "可选，在表格、PDF、Word、PPT、OFD、EML 或 ZIP 中按关键词全量检索（多个词可用空格或逗号分隔）",
+                    },
+                    "sheet": {
+                        "type": "string",
+                        "description": "可选，仅筛选名称包含该词的工作表（仅表格附件有效）",
+                    },
+                    "row_offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "可选，表格命中行较多时的行翻页偏移",
+                    },
+                    "page_offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "可选，长 PDF 命中页较多时的翻页偏移",
+                    },
+                    "filters": {
+                        "type": "array",
+                        "items": {"type": "object"},
+                        "description": "可选，表格结构化条件数组，如 [{\"column\":\"合计\",\"op\":\"gt\",\"value\":3000}]，op 支持 eq/neq/gt/gte/lt/lte/contains/not_contains/between",
+                    },
+                    "group_by": {
+                        "type": "string",
+                        "description": "可选，表格按指定列名分组统计行数与各数值列精确求和",
+                    },
+                    "sort_by": {
+                        "type": "object",
+                        "description": "可选，排序规则 {\"column\":\"合计\",\"order\":\"desc\"}",
+                    },
+                    "include_comments_revisions": {
+                        "type": "boolean",
+                        "description": "可选，读取 Word(.docx) 时是否提取批注与修订记录（默认 true）",
                     },
                 },
                 "required": ["email_id", "attachment_index"],
@@ -264,10 +299,83 @@ def register(name, labels, description, properties, required=()):
 register(
     "read_sent_attachment",
     ("读取本地发件附件", "Reading a local sent attachment"),
-    "仅限 search_emails 返回的 kind=sent 本地发件附件。使用 record_id 和附件 index，不可用作 email_id。",
+    "仅限 search_emails 返回的 kind=sent 本地发件附件。使用 record_id 和附件 index，不可用作 email_id。表格附件可传 query 全表检索。",
     {"record_id": {"type": "integer"}, "attachment_index": {"type": "integer", "minimum": 0},
-     "offset": {"type": "integer", "minimum": 0}},
+     "offset": {"type": "integer", "minimum": 0},
+     "query": {"type": "string"}, "sheet": {"type": "string"},
+     "row_offset": {"type": "integer", "minimum": 0}},
     ("record_id", "attachment_index"),
+)
+register(
+    "query_spreadsheets",
+    ("检索表格明细", "Querying spreadsheet rows"),
+    "跨一封或多封邮件（最多 12 封，自动穿透单层 ZIP 压缩包）在 Excel/CSV 附件中按关键词、结构化条件（filters）或分组聚合（group_by/sort_by）全表精准查数，自动识别多级表头、纵向合并单元格和日期格式，并返回真实行号与本地精确数值列求和。",
+    {
+        "email_ids": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "description": "要扫描的邮件 ID 列表（1-12 封）",
+        },
+        "queries": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "可选，检索关键词列表（如姓名、工号、项目号，最多 6 个；可与 filters/group_by 单独或组合使用）",
+        },
+        "filters": {
+            "type": "array",
+            "items": {"type": "object"},
+            "description": "可选，结构化过滤条件数组，如 [{\"column\":\"合计\",\"op\":\"gt\",\"value\":3000}]",
+        },
+        "group_by": {
+            "type": "string",
+            "description": "可选，按指定列名分组统计行数与数值列求和",
+        },
+        "sort_by": {
+            "type": "object",
+            "description": "可选，排序规则 {\"column\":\"合计\",\"order\":\"desc\"}",
+        },
+        "match_mode": {
+            "type": "string",
+            "enum": ["any", "all"],
+            "description": "any 命中任一词（默认，适合姓名+工号），all 同时命中所有词",
+        },
+        "filename": {
+            "type": "string",
+            "description": "可选，仅扫描附件文件名包含该词的表格或压缩包",
+        },
+    },
+    ("email_ids",),
+)
+register(
+    "diff_spreadsheets",
+    ("比对表格差异", "Comparing spreadsheets"),
+    "按主键列（可指定或自动识别）精确比对两份 Excel/CSV 表格附件的新增行、删除行、单元格变动及数值列差额，适合对比不同版本报价单或不同月份明细表。",
+    {
+        "base_email_id": {"type": "integer", "description": "基准（旧版）邮件 ID"},
+        "base_attachment_index": {"type": "integer", "minimum": 0, "description": "基准邮件中的附件序号"},
+        "target_email_id": {"type": "integer", "description": "目标（新版）邮件 ID"},
+        "target_attachment_index": {"type": "integer", "minimum": 0, "description": "目标邮件中的附件序号"},
+        "key_columns": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "可选，用于对齐行的主键列名列表（如 [\"工号\",\"项目编号\"]）；省略时自动识别",
+        },
+        "sheet": {"type": "string", "description": "可选，仅比对名称包含该词的工作表"},
+    },
+    ("base_email_id", "base_attachment_index", "target_email_id", "target_attachment_index"),
+)
+register(
+    "search_attachments",
+    ("穿透检索附件全文", "Searching attachment contents"),
+    "跨当前账号已同步邮件的附件全文索引（含 Excel 全表、长 PDF、Word 表格/批注、PPT、OFD 发票、嵌套 EML 与 ZIP）直接搜索关键词。当关键词只出现在附件内部而不在邮件主题/正文时优先使用。",
+    {
+        "query": {"type": "string", "description": "要在附件全文中检索的关键词（如项目编号、姓名、条款词、发票号）"},
+        "filename": {"type": "string", "description": "可选，限定附件文件名关键词"},
+        "after": {"type": "string", "description": "可选，邮件开始日期 YYYY-MM-DD"},
+        "before": {"type": "string", "description": "可选，邮件结束日期 YYYY-MM-DD"},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 20, "description": "返回数量上限（默认 12）"},
+    },
+    ("query",),
 )
 register(
     "read_local",
@@ -297,6 +405,17 @@ register(
     {"keyword": {"type": "string", "description": "任务主题关键词，可省略"}},
 )
 REGISTRY = {t["function"]["name"]: t for t in TOOLS}
+FILE_TOOLS = frozenset({
+    "read_attachment", "read_sent_attachment", "query_spreadsheets", "diff_spreadsheets", "search_attachments",
+})
+
+
+def source_ids(args):
+    """Only call after validating the tool schema. Local record IDs are a separate namespace."""
+    keys = ("email_id", "reply_to_email_id", "base_email_id", "target_email_id")
+    return set(args.get("email_ids", ())).union(args[k] for k in keys if k in args)
+
+
 ACCOUNT_ONLY = {
     "task_progress",
     "lookup_contact",
@@ -321,13 +440,13 @@ def valid(name, args):
     schema = REGISTRY[name]["function"]["parameters"]
     if not isinstance(args, dict) or any(k not in args for k in schema.get("required", [])):
         return False
-    types = {"string": str, "integer": int, "boolean": bool, "array": list}
+    types = {"string": str, "integer": int, "boolean": bool, "array": list, "object": dict}
     for key, value in args.items():
         spec = schema["properties"].get(key)
         if not spec or type(value) is not types[spec["type"]]:
             return False
         if type(value) is int and not spec.get(
-            "minimum", 0 if key == "attachment_index" else 1
+            "minimum", 0 if key in ("attachment_index", "base_attachment_index", "target_attachment_index") else 1
         ) <= value <= spec.get("maximum", 2**63 - 1):
             return False
         if "enum" in spec and value not in spec["enum"]:

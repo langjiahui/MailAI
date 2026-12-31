@@ -7,10 +7,9 @@ import sqlite3
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
-from ... import config, db, mail_assistant, mail_providers, pipeline, release_update, system_settings
+from ... import config, db, mail_assistant, mail_bootstrap, mail_providers, pipeline, release_update, system_settings
 from ...account_guard import start_account_thread
-from ..helpers import (annotate_list_identity, complete_mailbox_initialization,
-                       mail_connection_detail)
+from ..helpers import annotate_list_identity, mail_connection_detail, mail_connection_kind
 from ..schemas import (AccountSwitchRequest, CleanupAutomationRequest, CleanupExecuteRequest, CleanupPreviewRequest,
                        MailAccountUpdateRequest, MailLoginRequest, MailLogoutRequest,
                        ModelConfigRequest, PortableExportRequest, PortableImportRequest,
@@ -76,6 +75,17 @@ def api_mail_discover(email: str = ""):
     return mail_providers.discover(email)
 
 
+def _login_error(exc):
+    kind = mail_connection_kind(exc)
+    log.warning("邮箱连接失败: %s (%s)", kind, type(getattr(exc, "cause", exc)).__name__)
+    headers = {}
+    if kind == "credentials":
+        headers["X-MailAI-Credential-Rejected"] = "1"
+    elif kind == "vault":
+        headers["X-MailAI-Credential-Storage-Failed"] = "1"
+    return HTTPException(400, mail_connection_detail(exc), headers=headers)
+
+
 @router.post("/api/system/mail/login")
 def api_mail_login(payload: MailLoginRequest):
     if pipeline.is_fetch_running():
@@ -85,21 +95,9 @@ def api_mail_login(payload: MailLoginRequest):
     try:
         result = system_settings.login_mail(payload.model_dump())
     except Exception as exc:
-        log.warning("邮箱登录失败: %s: %s", type(exc).__name__, str(exc)[:160])
-        raise HTTPException(400, mail_connection_detail(exc))
-    # 新账号首次登录后自动在后台完成全量初始化；旧账号只增量同步。
-    def _initialize_mailbox():
-        try:
-            pipeline.repair_local_mail_data()
-            if result.get("initialization_needed"):
-                complete_mailbox_initialization()
-            else:
-                pipeline.poll_once()
-        except Exception:
-            log.exception("邮箱后台初始化失败")
-    start_account_thread(_initialize_mailbox, name="mailai-bootstrap")
-    return {"ok": True, **result, "initialization_started": True,
-            "config": system_settings.public_config()}
+        raise _login_error(exc) from exc
+    result.update(mail_bootstrap.start(result, defer=payload.defer_initialization))
+    return {"ok": True, **result, "config": system_settings.login_config()}
 
 
 @router.post("/api/system/mail/logout")
@@ -123,14 +121,23 @@ def api_mail_switch(payload: AccountSwitchRequest):
         result = system_settings.switch_mail_account(payload.account_id)
     except KeyError:
         raise HTTPException(404, "邮箱账号不存在")
+    except system_settings.MailConnectionError as exc:
+        raise _login_error(exc) from exc
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         log.warning("切换邮箱失败: %s", type(exc).__name__)
-        raise HTTPException(400, str(exc) or "邮箱切换失败，请重新登录")
-    from ...mailbox_jobs import poll_all
-    account = system_settings._load_registry().get('accounts', {}).get(payload.account_id, {})
-    if not account.get('auto_sync_paused', False):
-        poll_all(force=True, account_id=payload.account_id)
-    return {**result, "config": system_settings.public_config()}
+        raise HTTPException(400, "邮箱切换失败，请重新登录")
+    if "initialization_needed" in result:
+        # Unlocking the first account is a login. Restore the interrupted or
+        # deferred job instead of starting a competing incremental poll.
+        result.update(mail_bootstrap.start(result))
+    else:
+        from ...mailbox_jobs import poll_all
+        account = system_settings._load_registry().get('accounts', {}).get(payload.account_id, {})
+        if not account.get('auto_sync_paused', False):
+            poll_all(force=True, account_id=payload.account_id)
+    return {**result, "config": system_settings.login_config()}
 
 
 @router.post('/api/system/mail/preferred')
@@ -155,12 +162,11 @@ def api_mail_account_update(payload: MailAccountUpdateRequest):
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except system_settings.MailConnectionError as exc:
-        log.warning("更新邮箱账号连接验证失败: %s (%s)", exc.stage, type(exc.cause).__name__)
-        raise HTTPException(400, mail_connection_detail(exc))
+        raise _login_error(exc) from exc
     except Exception as exc:
         log.warning("更新邮箱账号失败: %s", type(exc).__name__)
         raise HTTPException(400, "账号更新失败，请稍后重试")
-    return {**result, "config": system_settings.public_config()}
+    return {**result, "config": system_settings.login_config()}
 
 
 @router.get("/api/system/mail/unified-inbox")

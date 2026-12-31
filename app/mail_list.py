@@ -47,6 +47,20 @@ def initialize(c):
                 UPDATE mailbox_sequence SET value=value+1 WHERE id=1; END''')
 
 
+def pending_relinks(connection):
+    """Counts already included in local archives, possibly also on the server."""
+    # Unified views can include an older mailbox before its first activation.
+    if not connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mail_relink_pending'").fetchone():
+        return {}
+    # Drive the join from pending IDs. In normal operation the table is empty.
+    return dict(connection.execute("""
+        SELECT e.status, count(*) FROM mail_relink_pending p
+        CROSS JOIN main.emails e ON e.id=p.email_id
+        WHERE e.remote_missing=0 AND e.is_local_archive=1 GROUP BY e.status
+    """))
+
+
 def validate(value):
     if not isinstance(value, dict):
         raise ValueError('无效的列表筛选条件')
@@ -272,7 +286,7 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
             float(position['key'][0]);int(position['key'][1]);str(position['key'][2])
         except (ValueError,TypeError,KeyError,UnicodeError) as exc:raise ValueError('无效的列表分页位置') from exc
     items=[];stamps={};facets={'risk':{},'categories':{},'tags':{}};total=0;domains=set()
-    counts={'totals':{},'local':{},'all':0}
+    counts={'totals':{},'local':{},'pending_relinks':{},'all':0}
     inbox_by_account = {}
     sort_expr='COALESCE(score,0)' if q['sort']=='score-desc' else DATE
     ascending=q['sort']=='date-asc';direction='ASC' if ascending else 'DESC'
@@ -326,6 +340,9 @@ def page(filters, *, cursor='', limit=200, refresh=False, around_id=0, cancelled
                 if status == 'inbox':
                     inbox['inbox'] += count
                     inbox['unread'] += unread_count
+            for status, count in pending_relinks(c).items():
+                pending = counts['pending_relinks']
+                pending[status] = pending.get(status, 0) + count
             receipts=c.execute("""SELECT COUNT(*) FROM sent_messages s
                 WHERE s.local_deleted_at IS NULL AND (trim(COALESCE(s.message_id,''))='' OR lower(trim(s.message_id)) NOT IN (
                     SELECT lower(trim(message_id)) FROM main.emails WHERE trim(COALESCE(message_id,''))<>''

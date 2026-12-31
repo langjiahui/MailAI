@@ -58,6 +58,15 @@ async def check_logged_out_privacy():
         assert await invoke('/api/system/mail/login') == 200
         assert await invoke('/api/system/mail/switch') == 200
         assert calls == ['/api/system/config', '/api/system/mail/login', '/api/system/mail/switch']
+        assert guard.acquire(True)
+        try:
+            # A slow OAuth verification may still be canceled and observed.
+            assert await invoke('/api/oauth/status') == 200
+            assert await invoke('/api/oauth/cancel') == 200
+            for path in ('/api/oauth/complete', '/api/oauth/start', '/api/system/mail/login'):
+                assert await invoke(path) == 409
+        finally:
+            guard.release(True)
 
 
 def main():

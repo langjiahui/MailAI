@@ -128,7 +128,7 @@ UPDATE_MANIFEST_URL = os.getenv(
 
 # ===== 自动处置策略 =====
 # observe: 仅记录建议；review: 高风险进入待人工确认；auto: 满足条件时自动移动
-ACTION_MODE = os.getenv("ACTION_MODE", "auto").strip().lower()
+ACTION_MODE = os.getenv("ACTION_MODE", "observe").strip().lower()
 if ACTION_MODE not in ("observe", "review", "auto"):
     ACTION_MODE = "observe"
 AUTO_ACTION_MAX_PER_RUN = _i("AUTO_ACTION_MAX_PER_RUN", 10)

@@ -52,7 +52,7 @@
   }
   async function refresh() {
     const accountId = owner();
-    if (!accountId || reading || document.hidden ||
+    if (!accountId || reading || document.hidden || window.mailaiRestoringMailbox ||
         !document.getElementById('task-center')?.classList.contains('hidden')) return;
     reading = true;
     const revision = revisions.get(accountId) || 0;
@@ -61,9 +61,20 @@
       const results = await Promise.allSettled([
         '/api/mail/outbox', '/api/fetch_status', '/api/mail/action-sync', '/api/trash/purge/status',
       ].map(path => api(path, {accountId})));
-      if (revision !== (revisions.get(accountId) || 0)) return;
+      if (revision !== (revisions.get(accountId) || 0) || window.mailaiRestoringMailbox) return;
       const [rows, sync, actions, purge] = results.map(result => result.status === 'fulfilled' ? result.value : {});
-      if (results[1].status === 'fulfilled' && previousSync === syncStates.get(accountId)) setSync(accountId, sync);
+      if (results[1].status === 'fulfilled' && previousSync === syncStates.get(accountId)) {
+        setSync(accountId, sync);
+        // An automatic new-mail poll may temporarily cover a paused import on
+        // cold start. Reuse the existing status read once the poll finishes.
+        if (accountId === owner() && !_fetchPollTimer && !window.mailaiStart?.visible &&
+            sync.operation && !sync.running && !sync.queued &&
+            (sync.resumable || activeMailAccount()?.sync_status === 'running')) {
+          const previous = activeMailAccount()?.sync_status;
+          mergeAccountSyncState(accountId, sync);
+          if (previous !== activeMailAccount()?.sync_status) renderSidebarAccounts();
+        }
+      }
       update(accountId, {...counts(rows || [], actions || {}, purge || {}),
         unknown:results.some(result => result.status === 'rejected')});
     } finally {

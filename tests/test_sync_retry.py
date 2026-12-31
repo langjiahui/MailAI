@@ -41,17 +41,22 @@ def main():
         assert selected[-1] == config.INBOX_FOLDER
         return {uid: {b'BODY[]': b'mail'} for uid in uids}
     mail.client.fetch.side_effect = fetch
-    def moved(*args):
+    def moved(*args, flags):
+        assert flags is None
         selected.append('Quarantine')
         return {'status': 'quarantine'}
     with patch('app.pipeline.MailClient', return_value=mail), \
          patch('app.pipeline._set_fetch_state'), patch('app.pipeline._reset_action_guard'), \
-         patch('app.pipeline.db.already_processed', return_value=False), \
+         patch('app.pipeline.db.folder_uids', return_value=set()), \
+         patch('app.pipeline.db.history_uid', return_value=None), \
+         patch('app.pipeline.db.legacy_inbox_boundary', return_value=0), \
+         patch('app.pipeline.db.begin_inbox_history') as begin, \
          patch('app.pipeline.db.count_history_imported', return_value=0), \
          patch('app.pipeline.db.reconcile_folder') as reconcile, \
          patch('app.pipeline.db.set_runtime_setting'), \
          patch('app.pipeline.process_message', side_effect=moved):
         assert pipeline.fetch_all(batch=1)['fetched'] == 2
+        begin.assert_called_once_with(config.INBOX_FOLDER, 2)
         reconcile.assert_called_once_with(config.INBOX_FOLDER, [1, 2])
     print('Incremental retry, descending history retry and batch folder reselection passed')
 
@@ -65,7 +70,10 @@ def test_oversized_mail_is_reported_without_infinite_retry_status():
          patch('app.pipeline._set_fetch_state') as set_state, \
          patch('app.pipeline._reset_action_guard'), \
          patch('app.pipeline._InboxPriority') as priority, \
-         patch('app.pipeline.db.already_processed', return_value=False), \
+         patch('app.pipeline.db.folder_uids', return_value=set()), \
+         patch('app.pipeline.db.history_uid', return_value=None), \
+         patch('app.pipeline.db.legacy_inbox_boundary', return_value=0), \
+         patch('app.pipeline.db.begin_inbox_history'), \
          patch('app.pipeline.db.count_history_imported', return_value=0), \
          patch('app.pipeline.db.set_runtime_setting') as setting, \
          patch('app.pipeline.db.defer_mail_fetch') as deferred, \

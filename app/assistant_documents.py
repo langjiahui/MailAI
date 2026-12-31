@@ -7,8 +7,9 @@ import base64
 import hashlib
 import io
 from pathlib import Path
+import re
 
-from . import config, db, parser, assistant_vision, assistant_attachments as legacy
+from . import config, db, parser, assistant_vision, assistant_attachments as legacy, spreadsheet_query
 from .preview_worker import preview_isolated
 from .llm import vision_service
 
@@ -174,15 +175,54 @@ def prepare(refs, context=None, *, allow_partial=False):
     return result
 
 
+def _prepare_rich_text(value, raw_doc, *, include_comments_revisions=True):
+    from . import document_query
+
+    result = document_query.query_document_text(
+        raw_doc, max_chars=MAX_SOURCE_TEXT, include_comments_revisions=include_comments_revisions,
+    )
+    text = result['text']
+    value.update(text=text, note=result['note'], truncated=result['truncated'])
+    if result['truncated']:
+        value.update(reading='partial', reading_reason=result['note'])
+    else:
+        value.pop('reading', None)
+        value.pop('reading_reason', None)
+    value.pop('chunks', None)
+    if len(text) > TEXT_CHUNK:
+        chunks = []
+        start = 0
+        while start < len(text):
+            end = min(start + TEXT_CHUNK, len(text))
+            if end < len(text):
+                # Prefer paragraph/row boundaries without creating lots of tiny chunks.
+                boundary = text.rfind('\n', start + TEXT_CHUNK // 2, end)
+                if boundary >= 0:
+                    end = boundary + 1
+            chunks.append(text[start:end])
+            start = end
+        value['chunks'] = chunks
+
+
 def _prepare_one(item, ref, fingerprint, context):
-    if legacy.kind(item['name']) != 'pdf':
+    ext = legacy.kind(item['name'])
+    if ext in ('docx', 'pptx', 'ofd', 'eml'):
+        # Query-tool excerpts are sampled. Feed the bounded text to the same
+        # segment reader as other attachments, even for ZIP-compressed XML.
+        raw_doc = {'name': item['name'], 'payload': item['payload']}
+        value = dict(email_id=ref['email_id'], index=ref['index'], digest=fingerprint,
+                     name=str(item['name'])[:240], size=len(item['payload']), image=None)
+        _prepare_rich_text(value, raw_doc)
+        if ext in ('docx', 'eml'):
+            value['_rich_doc_item'] = raw_doc
+        return value
+    if ext != 'pdf':
         value = legacy.extract_content(item, ref['email_id'], ref['index'], fingerprint, include_lookup=True)
         text = value.get('lookup_text') or value['text']
         value['text'] = text
         value['chunks'] = [text[i:i+TEXT_CHUNK] for i in range(0, len(text), TEXT_CHUNK)] or ['']
-        ext = legacy.kind(item['name'])
         value['note'] = value.pop('lookup_note', value['note'])
-        if ext in ('docx','xlsx','xls'):
+        if ext in ('xlsx','xls'):
             value['truncated'] = True
             value['note'] += ' 结构化读取受工作表、行列及 30 万字符范围限制，不保证全文覆盖。'
         elif ext in legacy.OFFICE_FORMATS:
@@ -191,6 +231,12 @@ def _prepare_one(item, ref, fingerprint, context):
             value['truncated'] = len(text) >= MAX_SOURCE_TEXT
             value['note'] = (f'已提供全部可解码文字，共 {len(text)} 字符。' if not value['truncated'] else
                              '已提供前 30 万字符，后续文字未读取。') + ' 文本和 CSV 不执行公式。'
+        if ext in spreadsheet_query.SPREADSHEET_FORMATS:
+            value['_spreadsheet_item'] = {
+                'name': item['name'],
+                'payload': item['payload'],
+                'content_type': item.get('content_type') or '',
+            }
         return value
     reading = mode(context)
     info = _inspect(item, 'text' if reading == 'text' else 'metadata')
@@ -386,10 +432,32 @@ def _recover_pdf_text(item, number, visual_text, missing, reason):
     return '\n\n'.join(part for part in [visual_text, *recovered] if part)
 
 
+def spreadsheet_coverage(result, *, count_only):
+    """Row pagination does not limit a completed count, but missing groups do."""
+    if count_only:
+        note = result['note'].partition('；column_sums ')[0]
+        partial = result.get('scan_incomplete') or any(
+            sheet.get('total_groups', 0) > len(sheet.get('groups', ())) for sheet in result['sheets'])
+        return note, bool(partial)
+    partial = result['truncated'] or result.get('scan_incomplete') or any(
+        sheet.get('ambiguous_group_columns') for sheet in result['sheets'])
+    return result['note'], bool(partial)
+
+
 def read_for_question(question, materials, context=None, start=1):
     """Read the requested segments, preserving usable evidence after visual failures."""
     context = context or connection_snapshot()
     for number, item in enumerate(materials, start):
+        raw_doc = item.pop('_rich_doc_item', None)
+        if raw_doc and re.search(
+            r'(?:不要|不用|不含|不看|忽略|排除|关闭|不显示|跳过|不包括|不读取|隐藏|去掉|不需要)'
+            r'(?:查看|显示|读取|参考|包含|保留|看|读)?(?:批注|修订|修改痕迹|删除内容)|'
+            r'(?:仅|只)(?:看|要|读|显示)(?:最终|现行|定稿)(?:正文|内容|版本)|'
+            r'(?:without|ignore|exclude|hide)\s+(?:comments|revisions|tracked changes)',
+            question or '', re.I,
+        ):
+            yield _reading_status(number, item, '正在读取不含批注和修订痕迹的正文', 'Reading final text without markup')
+            _prepare_rich_text(item, raw_doc, include_comments_revisions=False)
         if item.get('_pdf'):
             findings, missing, reason = yield from _pdf_page_findings(question, item, number, context)
             try:
@@ -400,6 +468,45 @@ def read_for_question(question, materials, context=None, start=1):
                 reason = 'PDF 图文阅读记录未能完成汇总。'
             if missing:
                 item['text'] = yield from _recover_pdf_text(item, number, item['text'], missing, reason)
+        elif item.get('_spreadsheet_item'):
+            raw_item = item.pop('_spreadsheet_item', None)
+            ext = legacy.kind(item.get('name') or '')
+            raw_text = str(item.get('text') or '')
+            is_large = (
+                len(item.get('chunks') or []) > 1
+                or (ext in ('xlsx', 'xls') and (len(raw_text) >= 2000 or raw_text.count('\n') >= 15))
+                or (ext in ('csv', 'tsv') and (len(raw_text) >= 8000 or raw_text.count('\n') >= 50))
+            )
+            options = spreadsheet_query.question_options(question)
+            filtered = bool(options["queries"] or options.get("filters"))
+            counting = spreadsheet_query.wants_row_count(question)
+            if raw_item and (is_large or options["sort_by"] or options["group_by"] or options.get("filters") or counting
+                             or re.search(r'汇总|求和|合计|总金额|金额合计|一共多少钱', question or '')):
+                yield _reading_status(
+                    number,
+                    item,
+                    '正在全表扫描工作表并按问题筛选明细行' if filtered else '正在扫描工作表结构与汇总信息',
+                    'Scanning full spreadsheet for matching rows' if filtered else 'Scanning spreadsheet structure',
+                )
+                res = spreadsheet_query.query_attachment_bytes(raw_item, **options)
+                if options["queries"] and not res["total_matched_rows"]:
+                    if counting or options["group_by"] or options.get("filters"):
+                        # Keep the original conditions. Unfiltered counts or a
+                        # sample of unrelated rows cannot answer this question.
+                        res["note"] += " 自动提取的关键词未命中，请核对筛选条件，不能据此断定没有相关记录。"
+                    elif raw_text:
+                        item['note'] += ' 自动筛选未命中，保留原始表格摘录，不能据此断定没有相关记录。'
+                        item['text'] = raw_text[:TEXT_CHUNK]
+                        item['truncated'] = item.get('truncated', False) or len(raw_text) > TEXT_CHUNK
+                        item.pop('chunks', None)
+                        continue
+                count_only = spreadsheet_query.count_only(question, options)
+                item['text'] = spreadsheet_query.format_query_result_text(res, max_chars=22000, count_only=count_only)
+                item['note'], partial = spreadsheet_coverage(res, count_only=count_only)
+                item['truncated'] = partial or len(item['text']) > 22000
+                for key in ('_pdf', 'chunks', 'lookup_text'):
+                    item.pop(key, None)
+            continue
         elif len(item.get('chunks') or []) > 1 and not item.get('image'):
             chunks = item['chunks']
             findings = []
@@ -412,7 +519,7 @@ def read_for_question(question, materials, context=None, start=1):
             item['text'] = _compact_findings(question, number, findings, context)
         else:
             continue
-        for key in ('_pdf','chunks','lookup_text'):
+        for key in ('_pdf','_spreadsheet_item','_rich_doc_item','chunks','lookup_text'):
             item.pop(key,None)
         if item.get('reading') != 'partial':
             item['note'] += ' 以下是各区段针对本次问题的阅读记录，最终回答应据此综合，不得伪称重新查看未提供的原文。'

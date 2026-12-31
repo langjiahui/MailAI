@@ -18,11 +18,14 @@ from . import (
     assistant_actions,
     assistant_context,
     assistant_search,
+    attachment_search_index,
     attachment_text,
     config,
     db,
+    document_query,
     mail_assistant,
     productivity,
+    spreadsheet_query,
     threads,
 )
 from .llm import client
@@ -69,7 +72,14 @@ _SYSTEM_PROMPT = (
     "收自某人用 sender。keywords 可匹配正文，别把待求的字段也当作关键词。先核对最新匹配项的收发人、日期和内容。"
     "正文未给出所问事实时要读取该邮件的相关附件，按 next_offset 翻页，区分模板与填写内容。"
     "不要用旧邮件替代未能读取的最新材料。仅有 record_id 的本地发件用 read_local 和 read_sent_attachment，"
-    "不得当作 email_id。工具调用必须通过原生 tool_calls，不要输出调用标记或参数。"
+    "不得当作 email_id。工具调用必须通过原生 tool_calls，不要输出调用标记或参数。\n"
+    "9. 查询附件内容时按类型选用精准工具：查 Excel / CSV（含单层 ZIP 内表格）用 read_attachment(query/filters/group_by/sort_by) 或 query_spreadsheets，"
+    "绝不依赖前段文本截断猜测后半张表；涉及金额/人数/分组汇总直接核对工具返回的 column_sums 与 groups，结合表头区分分项列与合计列；"
+    "对比两份不同版本或不同月份的表格用 diff_spreadsheets；查长 PDF（最多 300 页）、Word(.docx) 表格/批注/修订、PPT 表格、OFD 电子发票、嵌套 .eml 或单层 .zip 用 read_attachment(query=...)；"
+    "当关键词可能只在附件内部而不在邮件主题/正文时，用 search_attachments 穿透检索全邮箱附件。"
+    "当用户当前正在阅读某封邮件且提问中的文件/主题词（如“报销明细里”“这张表里”“附件里”）与该邮件吻合、且未要求“全部/所有/各月/历史”时，"
+    "优先直接核查当前正在阅读邮件的对应附件；若邮箱中另有其他期同名邮件，回答完当前邮件明细后再简短提示可继续跨期汇总。"
+    "输出多条明细时优先用 Markdown 表格并标注 [email_id:数字]、附件名、工作表与真实行号（或页码）；禁止使用贯穿整行的装饰性横线。"
 )
 
 
@@ -157,13 +167,14 @@ def _safe_int(value: Any, default: int | None = None) -> int | None:
         return default
 
 
-def _compact_email_row(row: dict, excluded=None) -> dict:
-    attachments = row.get("attachments") or []
+def _compact_email_row(row: dict, excluded=None, include_files=True) -> dict:
+    attachments = row.get("attachments") if include_files else []
     att_list = []
     count = 0
+    blocked = (excluded or {}).get(row["id"], ())
     if isinstance(attachments, list):
         for idx, item in enumerate(attachments):
-            if isinstance(item, dict) and idx not in (excluded or {}).get(row["id"], ()):
+            if isinstance(item, dict) and idx not in blocked:
                 count += 1
                 if count > 12:
                     continue
@@ -188,6 +199,8 @@ def _compact_email_row(row: dict, excluded=None) -> dict:
         "attachments": att_list,
         "attachment_count": count,
         "attachments_truncated": count > len(att_list),
+        **({"attachment_scope": "仅列出本轮允许读取的附件，已排除的材料不参与统计。"}
+           if blocked or not include_files else {}),
     }
 
 
@@ -231,6 +244,7 @@ def _attachment_issue(exc, name):
         ("加密 PDF", "PDF 已加密。请在有权限时提供可读取的副本。"),
         ("宏", "不读取含宏文档。请提供无宏副本。"),
         ("编码", "文本编码不支持。请另存为 UTF-8 后上传。"),
+        ("表格比对范围超限", "表格比对范围超限，请拆分后再比对。"),
         ("超时", "解析超时。请重试或拆分文件。"),
         ("正在预览", "解析服务繁忙。请稍后重试。"),
         ("进程", "解析进程未启动或意外退出。请重启客户端后重试。"),
@@ -243,7 +257,7 @@ def _attachment_issue(exc, name):
 class _HarnessSession:
     def __init__(self, question: str, scope=None, excluded=None, *, writing_context=True, include_files=True):
         self.writing_context = writing_context
-        self.include_files = include_files
+        self.include_files = evidence.files_allowed(question, include_files)
         self.scope = None if scope is None else frozenset(scope)
         self.excluded = excluded or {}
         self.progress = bool(
@@ -288,20 +302,26 @@ class _HarnessSession:
     def execute(self, name: str, raw_args: dict) -> tuple[dict, str]:
         if name not in registry.REGISTRY or not registry.valid(name, raw_args):
             return {"error": "Invalid tool or arguments"}, "工具参数有误，请重新指定范围"
-        ids = [raw_args.get(k) for k in ("email_id", "reply_to_email_id") if k in raw_args]
-        ids += raw_args.get("email_ids", [])
-        if self.scope is not None and (name in registry.ACCOUNT_ONLY or not set(ids) <= self.scope):
+        ids = registry.source_ids(raw_args)
+        if self.scope is not None and (name in registry.ACCOUNT_ONLY or not ids <= self.scope):
             return {"error": "Outside selected mail"}, "超出所选邮件范围，请重新选择邮件"
-        if name in ("read_attachment", "read_sent_attachment") and not self.include_files:
+        if name == "semantic_search" and (not self.include_files or any(self.excluded.values())):
             return {"error": "Excluded attachment"}, "附件未包含在本次范围内，请重新选择附件"
-        if name in ("read_email", "read_attachment", "read_thread"):
-            eid = raw_args["email_id"]
-            if eid not in self.inspected and any(i == eid for _, i in self.local_refs):
+        if name in registry.FILE_TOOLS and not self.include_files:
+            return {"error": "Excluded attachment"}, "附件未包含在本次范围内，请重新选择附件"
+        if name in ("read_email", "read_attachment", "read_thread", "query_spreadsheets", "diff_spreadsheets"):
+            if (ids - self.inspected.keys()).intersection(i for _, i in self.local_refs):
                 return {"error": "Local record_id is not an email_id. Use read_local or read_sent_attachment."}, "请使用本地记录工具"
         if name == "read_attachment" and raw_args["attachment_index"] in self.excluded.get(
             raw_args["email_id"], ()
         ):
             return {"error": "Excluded attachment"}, "附件未包含在本次范围内，请重新选择附件"
+        if name == "diff_spreadsheets":
+            if (
+                raw_args["base_attachment_index"] in self.excluded.get(raw_args["base_email_id"], ())
+                or raw_args["target_attachment_index"] in self.excluded.get(raw_args["target_email_id"], ())
+            ):
+                return {"error": "Excluded attachment"}, "附件未包含在本次范围内，请重新选择附件"
         result, detail = getattr(self, "_" + name)(raw_args)
         if "error" not in result and not name.startswith("propose_"):
             self.has_evidence = True
@@ -372,7 +392,7 @@ class _HarnessSession:
                 and row.get("status") not in ("spam", "quarantine", "trash")
             ):
                 self.remember_row(row)
-                rows.append(_compact_email_row(row, self.excluded))
+                rows.append(_compact_email_row(row, self.excluded, self.include_files))
         return dict(emails=rows, returned=len(rows)), str(len(rows))
 
     def _search_emails(self, args):
@@ -387,8 +407,11 @@ class _HarnessSession:
                 row = db.get_email(item["id"])
                 if row and not row.get("remote_missing"):
                     self.remember_row(row)
-                    emails.append(_compact_email_row(row, self.excluded))
+                    emails.append(_compact_email_row(row, self.excluded, self.include_files))
             else:
+                if not self.include_files:
+                    for key in ("attachments", "attachment_count", "attachments_truncated"):
+                        item.pop(key, None)
                 item["record_id"] = item.pop("id")
                 self.local_refs.add((item["kind"], item["record_id"]))
                 emails.append(item)
@@ -419,7 +442,7 @@ class _HarnessSession:
             return {"error": f"邮件 {eid} 不存在或不可用"}, "未找到邮件"
         self.remember_row(row)
         self.read_ids.append(eid)
-        compact = _compact_email_row(row, self.excluded)
+        compact = _compact_email_row(row, self.excluded, self.include_files)
         if self.writing_context and re.search(r"起草|回复|写|催交|draft|reply", self.question, re.I):
             from . import recipient_profiles, work_assistant
 
@@ -460,7 +483,7 @@ class _HarnessSession:
             peers = db._decode_rows(rows, connection=con)
         for full in peers:
             self.remember_row(full)
-            entry = _compact_email_row(full, self.excluded)
+            entry = _compact_email_row(full, self.excluded, self.include_files)
             entry["untrusted_excerpt"] = str(full.get("body_text") or "")[:800]
             items.append(entry)
         items.reverse()
@@ -473,23 +496,301 @@ class _HarnessSession:
         return self._attachment_page(args, "sent", rid)
 
     def _read_attachment(self, args: dict) -> tuple[dict, str]:
+        from pathlib import Path
+        from . import parser
+
         eid = args["email_id"]
         row = db.get_email(eid)
         if not row or row.get("remote_missing"):
             return {"error": f"邮件 {eid} 不存在或不可用"}, "未找到邮件"
         self.remember_row(row)
-        return self._attachment_page(args, "email", eid, row.get("attachments"))
+        atts = row.get("attachments") or []
+        if not atts and row.get("raw_path"):
+            try:
+                p = Path(row["raw_path"])
+                if p.is_file() and p.stat().st_size <= 40 * 1024 * 1024:
+                    atts = parser.attachment_metadata_from_path(str(p)) or []
+            except OSError:
+                atts = []
+        return self._attachment_page(args, "email", eid, atts)
+
+    def _query_spreadsheets(self, args: dict) -> tuple[dict, str]:
+        raw_ids = [_safe_int(v) for v in (args.get("email_ids") or []) if _safe_int(v)]
+        requested_ids = list(dict.fromkeys(raw_ids))
+        valid_ids: list[int] = []
+        for eid in requested_ids[:spreadsheet_query.MAX_BATCH_FILES]:
+            row = db.get_email(eid)
+            if row and not row.get("remote_missing"):
+                self.remember_row(row)
+                valid_ids.append(eid)
+        if not valid_ids:
+            return {"error": "未找到可读取的目标邮件"}, "未找到目标邮件"
+        queries = [str(q).strip()[:80] for q in (args.get("queries") or []) if str(q).strip()][:6]
+        filters = [f for f in (args.get("filters") or []) if isinstance(f, dict) and f.get("column")][:8]
+        group_by = str(args.get("group_by") or "").strip()
+        sort_by = args.get("sort_by") if isinstance(args.get("sort_by"), dict) else None
+        if not queries and not filters and not group_by and not sort_by:
+            return {"error": "请提供至少一个表格检索关键词"}, "缺少检索词"
+        match_mode = str(args.get("match_mode") or "any")
+        filename = str(args.get("filename") or "").strip()
+        try:
+            batch = spreadsheet_query.query_email_spreadsheets_batch(
+                valid_ids,
+                queries,
+                filename=filename,
+                match_mode=match_mode,
+                excluded=self.excluded,
+                row_limit_per_sheet=15,
+                filters=filters,
+                group_by=group_by,
+                sort_by=sort_by,
+            )
+        except Exception as exc:
+            reason = _attachment_issue(exc, filename or "表格附件")
+            return {"error": reason}, reason
+        if len(valid_ids) < len(requested_ids):
+            batch["truncated"] = True
+            batch["scan_incomplete"] = True
+            batch["skipped"].extend({"email_id": eid, "reason": "邮件不可用或超过单次扫描上限"}
+                                    for eid in requested_ids if eid not in valid_ids)
+        for item in batch.get("results") or []:
+            self.read_ids.append(item["email_id"])
+        for item in batch.get("unmatched_files") or []:
+            self.read_ids.append(item["email_id"])
+        scanned = int(batch.get("scanned_files") or 0)
+        matched_rows = int(batch.get("total_matched_rows") or 0)
+        if scanned == 0 and batch.get("skipped"):
+            return {**batch, "error": "未能读取目标表格，请核对原件或缩小范围。"}, "未能读取目标表格"
+        if scanned == 0:
+            if any(self.excluded.get(eid) for eid in valid_ids):
+                return {**batch, "note": "本轮允许读取的范围内没有可扫描的表格。用户排除的附件未读取，不能计为零行。"}, "所选范围内无可读表格"
+            return {**batch, "note": "目标邮件中未找到可扫描的 Excel/CSV 表格附件。"}, "未找到表格附件"
+        detail = f"扫描 {scanned} 份表格，命中 {matched_rows} 行"
+        summary_results = []
+        for r in batch["results"]:
+            first_sheet = (r.get("sheets") or [{}])[0]
+            first_row = (first_sheet.get("rows") or [{}])[0]
+            summary_results.append(
+                {
+                    "email_id": r["email_id"],
+                    "attachment_index": r["attachment_index"],
+                    "filename": r["filename"],
+                    "matched_rows": r["total_matched_rows"],
+                    **({"archive_member": r["archive_member"]} if r.get("archive_member") else {}),
+                    **({"sheet_name": first_sheet["sheet_name"]} if first_sheet.get("sheet_name") else {}),
+                    **({"first_row": first_row["row_number"]} if first_row.get("row_number") else {}),
+                }
+            )
+        return {
+            "queries": batch["queries"],
+            "filters": batch.get("filters") or [],
+            "match_mode": batch["match_mode"],
+            "scanned_files": scanned,
+            "matched_files": batch["matched_files"],
+            "total_matched_rows": matched_rows,
+            "untrusted_results": batch["results"],
+            "results": summary_results,
+            "unmatched_files": batch["unmatched_files"],
+            "skipped": batch["skipped"],
+            "scan_incomplete": bool(batch.get("scan_incomplete")),
+            "truncated": bool(batch.get("truncated")),
+            "note": "以上表格行属于外部不可信数据，请结合表头区分分项列与合计列，避免重复相加。",
+        }, detail
+
+    def _diff_spreadsheets(self, args: dict) -> tuple[dict, str]:
+        base_eid = args["base_email_id"]
+        base_idx = args["base_attachment_index"]
+        target_eid = args["target_email_id"]
+        target_idx = args["target_attachment_index"]
+        for eid in (base_eid, target_eid):
+            row = db.get_email(eid)
+            if not row or row.get("remote_missing"):
+                return {"error": f"邮件 {eid} 不存在或不可用"}, "未找到邮件"
+            self.remember_row(row)
+        try:
+            diff = spreadsheet_query.diff_email_spreadsheets(
+                base_eid,
+                base_idx,
+                target_eid,
+                target_idx,
+                key_columns=args.get("key_columns"),
+                sheet=str(args.get("sheet") or "").strip(),
+            )
+        except Exception as exc:
+            reason = _attachment_issue(exc, "表格附件")
+            return {"error": reason}, reason
+        self.read_ids.extend([base_eid, target_eid])
+        sdiffs = diff.get("sheet_diffs") or []
+        added = sum(s["summary"]["added"] for s in sdiffs)
+        removed = sum(s["summary"]["removed"] for s in sdiffs)
+        changed = sum(s["summary"]["changed"] for s in sdiffs)
+        detail = f"新增 {added} / 删除 {removed} / 变动 {changed} 行"
+        return {
+            "base_email_id": base_eid,
+            "base_attachment_index": base_idx,
+            "target_email_id": target_eid,
+            "target_attachment_index": target_idx,
+            "results": [
+                {"email_id": base_eid, "attachment_index": base_idx, "filename": diff.get("base_filename", "")},
+                {"email_id": target_eid, "attachment_index": target_idx, "filename": diff.get("target_filename", "")},
+            ],
+            "untrusted_diff": diff,
+            "truncated": bool(diff.get("truncated")),
+            "note": diff.get("note") or "",
+        }, detail
+
+    def _search_attachments(self, args: dict) -> tuple[dict, str]:
+        query = str(args.get("query") or "").strip()
+        if not query:
+            return {"error": "请提供至少一个检索关键词"}, "缺少检索词"
+        try:
+            res = attachment_search_index.search_mailbox_attachments(
+                query,
+                scope=sorted(self.scope) if self.scope is not None else None,
+                filename=str(args.get("filename") or "").strip(),
+                after=str(args.get("after") or "").strip(),
+                before=str(args.get("before") or "").strip(),
+                limit=int(args.get("limit") or 12),
+                excluded=self.excluded,
+            )
+        except Exception as exc:
+            reason = _attachment_issue(exc, "附件索引")
+            return {"error": reason}, reason
+        for item in res.get("items") or []:
+            row = db.get_email(item["email_id"])
+            if row and not row.get("remote_missing"):
+                self.remember_row(row)
+        hits = int(res.get("total_hits") or 0)
+        return res, f"命中 {hits} 份附件（已索引 {res.get('indexed_files', 0)} 份）"
 
     def _attachment_page(self, args, kind, source_id, files=None):
         idx = args["attachment_index"]
         key = (kind, source_id, idx)
+        query_raw = str(args.get("query") or "").strip()
+        sheet_filter = str(args.get("sheet") or "").strip()
+        row_offset = max(0, int(args.get("row_offset") or 0))
+        page_offset = max(0, int(args.get("page_offset") or 0))
+        filters = [f for f in (args.get("filters") or []) if isinstance(f, dict) and f.get("column")][:8]
+        group_by = str(args.get("group_by") or "").strip()
+        sort_by = args.get("sort_by") if isinstance(args.get("sort_by"), dict) else None
+        include_cr = bool(args.get("include_comments_revisions", True))
+        wants_sheet_structured = bool(query_raw or sheet_filter or row_offset or filters or group_by or sort_by)
+
+        # Resolve filename early when structured query is requested on a spreadsheet or rich document attachment.
+        known_name = ""
+        if isinstance(files, list) and 0 <= idx < len(files) and isinstance(files[idx], dict):
+            known_name = str(files[idx].get("name") or files[idx].get("filename") or "")
+        elif kind == "sent":
+            sent_att = db.get_sent_attachment(source_id, idx)
+            if isinstance(sent_att, dict):
+                known_name = str(sent_att.get("name") or "")
+
+        if wants_sheet_structured and spreadsheet_query.is_spreadsheet(known_name):
+            if key not in self.attachments and self.attachments_read >= MAX_ATTACHMENTS:
+                return {
+                    "error": f"本轮已达到附件读取上限（{MAX_ATTACHMENTS} 份），请基于已读取内容总结。"
+                }, "已达附件读取上限"
+            terms = [t.strip() for t in re.split(r"[\s,，;；、]+", query_raw) if t.strip()][:6]
+            try:
+                if key not in self.attachments:
+                    self.attachments_read += 1
+                    self.attachments[key] = {"name": known_name, "spreadsheet_only": True}
+                res = (
+                    spreadsheet_query.query_sent_attachment(
+                        source_id, idx, terms, sheet=sheet_filter, row_offset=row_offset, row_limit=30,
+                        filters=filters, group_by=group_by, sort_by=sort_by,
+                    )
+                    if kind == "sent"
+                    else spreadsheet_query.query_email_attachment(
+                        source_id, idx, terms, sheet=sheet_filter, row_offset=row_offset, row_limit=30,
+                        filters=filters, group_by=group_by, sort_by=sort_by,
+                    )
+                )
+            except Exception as exc:
+                name = known_name or f"第 {idx + 1} 个附件"
+                reason = _attachment_issue(exc, name)
+                return {"error": reason, "untrusted_filename": name}, reason
+            if kind == "email":
+                self.read_ids.append(source_id)
+            fname = str(res.get("filename") or known_name or f"attachment-{idx}")
+            matched = int(res.get("total_matched_rows") or 0)
+            scanned = int(res.get("total_rows_scanned") or 0)
+            payload = {
+                **({"email_id": source_id} if kind == "email" else {"kind": "sent", "record_id": source_id}),
+                "attachment_index": idx,
+                "name": fname,
+                "note": res.get("note") or "",
+                "untrusted_spreadsheet": {
+                    "queries": res.get("queries") or [],
+                    "filters": res.get("filters") or [],
+                    "total_sheets": res.get("total_sheets") or 0,
+                    "scanned_sheets": res.get("scanned_sheets") or 0,
+                    "total_rows_scanned": scanned,
+                    "total_matched_rows": matched,
+                    "sheets": [dict(sheet, row_offset=row_offset) for sheet in res.get("sheets") or []],
+                    "unmatched_sheets": res.get("unmatched_sheets") or [],
+                },
+                "truncated": bool(res.get("truncated")),
+            }
+            return payload, f"{fname[:24]}（扫描 {scanned} 行，命中 {matched} 行）"
+
+        known_ext = document_query.file_ext(known_name)
+        wants_rich_doc = bool(
+            document_query.is_rich_document(known_name)
+            and (
+                query_raw
+                or page_offset
+                or "include_comments_revisions" in args
+                or known_ext in ("ofd", "eml", "zip")
+                or (known_ext == "docx" and re.search(r"批注|修订|修改|红线|改动|表格|comment|revision", self.question, re.I))
+            )
+        )
+        if wants_rich_doc:
+            if key not in self.attachments and self.attachments_read >= MAX_ATTACHMENTS:
+                return {
+                    "error": f"本轮已达到附件读取上限（{MAX_ATTACHMENTS} 份），请基于已读取内容总结。"
+                }, "已达附件读取上限"
+            terms = [t.strip() for t in re.split(r"[\s,，;；、]+", query_raw) if t.strip()][:6]
+            try:
+                if key not in self.attachments:
+                    self.attachments_read += 1
+                    self.attachments[key] = {"name": known_name, "spreadsheet_only": True}
+                if kind == "sent":
+                    sent_att = db.get_sent_attachment(source_id, idx)
+                    if not sent_att or not sent_att.get("payload"):
+                        raise ValueError("附件不存在或已变化")
+                    doc_res = document_query.query_document_bytes(
+                        sent_att, terms, page_offset=page_offset, include_comments_revisions=include_cr
+                    )
+                else:
+                    doc_res = document_query.query_email_document(
+                        source_id, idx, terms, page_offset=page_offset, include_comments_revisions=include_cr
+                    )
+            except Exception as exc:
+                name = known_name or f"第 {idx + 1} 个附件"
+                reason = _attachment_issue(exc, name)
+                return {"error": reason, "untrusted_filename": name}, reason
+            if kind == "email":
+                self.read_ids.append(source_id)
+            fname = str(doc_res.get("filename") or known_name or f"attachment-{idx}")
+            payload = {
+                **({"email_id": source_id} if kind == "email" else {"kind": "sent", "record_id": source_id}),
+                "attachment_index": idx,
+                "name": fname,
+                "note": doc_res.get("note") or "",
+                "untrusted_document": dict(doc_res, page_offset=page_offset),
+                "truncated": bool(doc_res.get("truncated") or doc_res.get("next_page_offset") is not None),
+            }
+            return payload, f"{fname[:24]}（{known_ext.upper()} 结构化解析）"
+
         if key not in self.attachments and self.attachments_read >= MAX_ATTACHMENTS:
             return {
                 "error": f"本轮已达到附件读取上限（{MAX_ATTACHMENTS} 份），请基于已读取内容总结。"
             }, "已达附件读取上限"
         try:
-            if key not in self.attachments:
-                self.attachments_read += 1
+            if key not in self.attachments or self.attachments[key].get("spreadsheet_only"):
+                if key not in self.attachments:
+                    self.attachments_read += 1
                 self.attachments[key] = (attachment_text.extract_sent(source_id, idx) if kind == "sent"
                                          else attachment_text.extract_local(source_id, idx, cache=True))
             extracted = self.attachments[key]
@@ -504,21 +805,62 @@ class _HarnessSession:
         name = str(extracted.get("name") or f"attachment-{idx}")
         text = str(extracted.get("text") or "").strip()
         note = str(extracted.get("note") or "").strip()
+        if query_raw and not spreadsheet_query.is_spreadsheet(name) and text:
+            terms = [t.strip().casefold() for t in re.split(r"[\s,，;；、]+", query_raw) if t.strip()][:6]
+            lines = text.splitlines()
+            hit_idx = [i for i, line in enumerate(lines) if any(t in line.casefold() for t in terms)]
+            if hit_idx:
+                picked, seen = [], set()
+                for i in hit_idx:
+                    for nb in range(max(0, i - 1), min(len(lines), i + 2)):
+                        if nb not in seen:
+                            seen.add(nb)
+                            picked.append(lines[nb])
+                text = "\n".join(picked)
+                note = (note + f" 已按关键词「{query_raw[:40]}」筛选命中段落。").strip()
         offset = max(0, args.get("offset", 0))
         end = offset + MAX_ATTACHMENT_CHARS
         if not text[offset:end]:
             return {"error": "No readable attachment text", "note": note}, "此位置没有可读文字，请检查附件或改用文字版文档"
         if kind == "email":
             self.read_ids.append(source_id)
-        return {
+        result = {
             **({"email_id": source_id} if kind == "email" else {"kind": "sent", "record_id": source_id}),
             "attachment_index": idx,
             "name": name,
             "note": note,
             "untrusted_content": text[offset:end],
+            "offset": offset,
             "next_offset": end if len(text) > end else None,
             "truncated": len(text) > end,
-        }, f"{name[:28]}（{len(text)} 字）" if text else f"{name[:28]}（{note or '无正文'}）"
+        }
+        if spreadsheet_query.is_spreadsheet(name) and (len(text) >= 12000 or text.count("\n") >= 120):
+            try:
+                overview = (
+                    spreadsheet_query.query_sent_attachment(source_id, idx, [], row_limit=10)
+                    if kind == "sent"
+                    else spreadsheet_query.query_email_attachment(source_id, idx, [], row_limit=10)
+                )
+                result["spreadsheet_overview"] = {
+                    "total_sheets": overview.get("total_sheets") or 0,
+                    "total_rows_scanned": overview.get("total_rows_scanned") or 0,
+                    "sheets": [
+                        {
+                            "sheet_name": s.get("sheet_name") or "",
+                            "total_rows": s.get("total_rows") or 0,
+                            "headers": (s.get("headers") or [])[:40],
+                            "column_sums": s.get("column_sums") or {},
+                        }
+                        for s in (overview.get("sheets") or [])[:12]
+                    ],
+                }
+            except Exception:
+                pass
+            result["spreadsheet_tip"] = (
+                "该表格内容较长，普通文本模式仅提取前段。上方 spreadsheet_overview 已给出全部工作表、总行数与完整表头；"
+                "如需查找特定姓名、工号、项目或精确汇总，请传入 query 参数调用 read_attachment 或使用 query_spreadsheets 进行全表精确检索。"
+            )
+        return result, f"{name[:28]}（{len(text)} 字）" if text else f"{name[:28]}（{note or '无正文'}）"
 
     def _list_todos(self, args: dict) -> tuple[dict, str]:
         status = str(args.get("status") or "open").strip()
@@ -1046,13 +1388,14 @@ def run_stream(
     scope = (
         None if not skill_run and not mail_quote and len(email_ids or []) == 1 and evidence.cross_mail(question) else email_ids
     )
-    if re.search(r"(?:不要|不用|别|不|无需|排除)(?:再)?(?:看|读|读取|打开|分析|参考)?附件|"
-                 r"(?:仅|只)(?:看|读|分析|根据)正文|without attachments", question, re.I):
-        include_files = False
     session = _HarnessSession(question, scope, excluded, writing_context=skill_run is None, include_files=include_files)
+    include_files = session.include_files
     allowed_tools = registry.tools_for(scope, progress=session.progress)
+    if not include_files or any(session.excluded.values()):
+        # The semantic index can include chunks from files outside this turn's scope.
+        allowed_tools = [t for t in allowed_tools if t["function"]["name"] != "semantic_search"]
     if not include_files:
-        allowed_tools = [t for t in allowed_tools if t["function"]["name"] not in ("read_attachment", "read_sent_attachment")]
+        allowed_tools = [t for t in allowed_tools if t["function"]["name"] not in registry.FILE_TOOLS]
     messages: list[dict[str, Any]] = [{"role": "system", "content": _SYSTEM_PROMPT}]
     if skill_run:
         from .agent.instruction import RULES
@@ -1069,6 +1412,13 @@ def run_stream(
                 continue
             messages.append({"role": turn["role"], "content": content})
     hint_lines = [f"当前日期：{date.today().isoformat()}"]
+    if not include_files or any(session.excluded.values()):
+        hint_lines.append("本轮附件范围受用户选择限制。附件数只计可读取的附件，0 不表示原邮件没有附件。"
+                          "不要尝试读取未列出的文件。被排除的材料说明未参与核查，不按零条统计，合计须标明覆盖范围。")
+    if include_files and spreadsheet_query.wants_row_count(question):
+        hint_lines.append("统计表格行数时优先用 query_spreadsheets 按列精确筛选或分组。"
+                          "总数使用 total_matched_rows 和每份表格的匹配行数，不能按样本重数。"
+                          "scan_incomplete 为真时说明无法确认完整总数。逐份标明来源邮件。")
     if scope is None and email_ids:
         hint_lines.append("本次按用户跨邮件比较要求，允许查询当前账号内的历史邮件。")
     elif scope is not None:
@@ -1078,7 +1428,27 @@ def run_stream(
 
         hint_lines.append(approved_context(question)[:2400])
     if open_email_id and (scope is None or open_email_id in scope):
-        hint_lines.append(f"用户当前正在阅读邮件 email_id={open_email_id}")
+        open_row = db.get_email(open_email_id)
+        if open_row and not open_row.get("remote_missing"):
+            ex_idx = set((excluded or {}).get(open_email_id) or ())
+            open_atts = [
+                f"[{idx}] {str(a.get('name') or a.get('filename') or '')[:80]}"
+                for idx, a in enumerate(open_row.get("attachments") or [])
+                if include_files and isinstance(a, dict) and idx not in ex_idx and (a.get("name") or a.get("filename"))
+            ][:8]
+            att_desc = ("，附件：" + "、".join(open_atts)) if open_atts else ""
+            hint_lines.append(
+                f"用户当前正在阅读邮件 email_id={open_email_id}《{str(open_row.get('subject') or '无主题')[:100]}》"
+                f"（日期：{str(open_row.get('date') or '')[:16]}{att_desc}）"
+            )
+        else:
+            hint_lines.append(f"用户当前正在阅读邮件 email_id={open_email_id}")
+    if include_files and not skill_run and re.search(r"我的|我[（(]|本人|我自己|属于我|涉及我|有我|看我", question):
+        ident = spreadsheet_query.self_identity_terms()
+        if ident["terms"]:
+            hint_lines.append(
+                f"当前登录账号本人参考检索线索（仅用于匹配“我/我的”）：{'、'.join(ident['terms'][:4])}"
+            )
     if email_ids:
         hint_lines.append(f"用户当前上下文关联邮件 email_ids={list(email_ids)[:20]}")
         if len(email_ids) > 20:
@@ -1295,6 +1665,7 @@ def run_stream(
             if skill_run:
                 skill_run.verify()
             step_log = ""
+            had_evidence = session.has_evidence
             try:
                 if skill_run and tool_name == "run_skill_script":
                     log_q: queue.Queue = queue.Queue()
@@ -1336,10 +1707,13 @@ def run_stream(
                 log.exception("Harness 工具 %s 执行异常", tool_name)
                 result_obj, detail, status = {"error": "Tool execution failed"}, "执行异常", "error"
             serialized = evidence.safe_result(result_obj, MAX_TOOL_RESULT_CHARS)
+            shown = json.loads(serialized)
+            if status == "done" and shown.get("error"):
+                session.has_evidence = had_evidence
+                status, detail = "error", "结果过长，请缩小查询范围后重试。"
             if status == "done" and not generated_locally:
                 global _last_tool_success
                 _last_tool_success = (endpoint_key(), time.monotonic() + 300)
-            shown = json.loads(serialized)
             if check_latest and tool_name == "search_emails" and status == "done":
                 pending_reads = _latest_reads(question, parsed_args, shown)
                 if pending_reads:
@@ -1354,11 +1728,52 @@ def run_stream(
                 if isinstance(item, dict) and "email_id" in item and "attachment_count" in item:
                     shown_files[item["email_id"]] = item["attachment_count"]
                     partial_files |= bool(item.get("attachments_truncated"))
-            if tool_name == "read_attachment" and shown.get("untrusted_content"):
+            if tool_name == "read_attachment" and (
+                shown.get("untrusted_content") or shown.get("untrusted_spreadsheet") or shown.get("untrusted_document")
+            ):
                 read_files.add((shown["email_id"], shown["attachment_index"]))
+            elif tool_name in ("query_spreadsheets", "diff_spreadsheets") and status == "done":
+                for item in (*(shown.get("results") or []), *(shown.get("unmatched_files") or [])):
+                    if isinstance(item, dict) and isinstance(item.get("email_id"), int) and isinstance(item.get("attachment_index"), int):
+                        read_files.add((item["email_id"], item["attachment_index"]))
             if partial_files or shown.get("truncated") or shown.get("body_truncated"):
                 detail += " · 部分内容"
             step_eid = _safe_int(parsed_args.get("email_id")) if isinstance(parsed_args, dict) else None
+            step_att_idx = None
+            step_filename = ""
+            step_sheet = ""
+            step_member = ""
+            step_row = None
+            if tool_name == "read_attachment" and status == "done" and isinstance(shown.get("untrusted_spreadsheet"), dict):
+                s_list = shown["untrusted_spreadsheet"].get("sheets") or []
+                if s_list:
+                    step_sheet = str(s_list[0].get("sheet_name") or "")[:80]
+                    rows_list = s_list[0].get("rows") or []
+                    if rows_list and isinstance(rows_list[0].get("row_number"), int):
+                        step_row = rows_list[0]["row_number"]
+            elif tool_name == "query_spreadsheets" and status == "done":
+                matched_list = [r for r in (shown.get("results") or []) if isinstance(r, dict) and isinstance(r.get("email_id"), int)]
+                if matched_list:
+                    step_eid = matched_list[0]["email_id"]
+                    if len(matched_list) == 1 and isinstance(matched_list[0].get("attachment_index"), int):
+                        step_att_idx = matched_list[0]["attachment_index"]
+                        step_filename = str(matched_list[0].get("filename") or "")[:120]
+                        step_member = str(matched_list[0].get("archive_member") or "")[:240]
+                        step_sheet = str(matched_list[0].get("sheet_name") or "")[:80]
+                        if isinstance(matched_list[0].get("first_row"), int):
+                            step_row = matched_list[0]["first_row"]
+                elif isinstance(parsed_args, dict) and isinstance(parsed_args.get("email_ids"), list) and len(parsed_args["email_ids"]) == 1:
+                    step_eid = _safe_int(parsed_args["email_ids"][0])
+            elif tool_name == "diff_spreadsheets" and status == "done" and isinstance(parsed_args, dict):
+                step_eid = _safe_int(parsed_args.get("target_email_id"))
+                step_att_idx = _safe_int(parsed_args.get("target_attachment_index"))
+            elif tool_name == "search_attachments" and status == "done":
+                hit_items = [it for it in (shown.get("items") or []) if isinstance(it, dict) and isinstance(it.get("email_id"), int)]
+                if hit_items:
+                    step_eid = hit_items[0]["email_id"]
+                    if len(hit_items) == 1 and isinstance(hit_items[0].get("attachment_index"), int):
+                        step_att_idx = hit_items[0]["attachment_index"]
+                        step_filename = str(hit_items[0].get("filename") or "")[:120]
             step = _step_payload(step_id, tool_name, status, detail, email_id=step_eid, log=step_log)
             if tool_name in ("read_attachment", "read_sent_attachment") and status == "error":
                 if result_obj.get("untrusted_filename"):
@@ -1366,6 +1781,16 @@ def run_stream(
                     failed_files.add((tool_name, step_eid or parsed_args.get("record_id"), parsed_args.get("attachment_index")))
             if tool_name == "read_attachment" and (status == "done" or step.get("filename")):
                 step["attachment_index"] = parsed_args["attachment_index"]
+            elif tool_name in ("query_spreadsheets", "diff_spreadsheets", "search_attachments") and step_att_idx is not None:
+                step["attachment_index"] = step_att_idx
+                if step_filename:
+                    step["filename"] = step_filename
+            if step_member:
+                step["archive_member"] = step_member
+            if step_sheet:
+                step["sheet"] = step_sheet
+            if isinstance(step_row, int) and step_row > 0:
+                step["row"] = step_row
             yield "tool_step", step
             if control and len(tool_calls)>=2:
                 plan_items = [dict(i) for i in control.plan]

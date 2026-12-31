@@ -8,10 +8,13 @@ from urllib.error import HTTPError
 from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import oauth_mail as oauth, system_settings
+from app import config, oauth_mail as oauth, system_settings
 
 
 def main():
+    from fastapi.testclient import TestClient
+    from app.web.server import app
+    http = TestClient(app, base_url="http://127.0.0.1")
     with tempfile.TemporaryDirectory() as root:
         vault = {}
         exchange = []
@@ -30,6 +33,10 @@ def main():
 
         with (
             patch.object(oauth, "USER_DIR", Path(root)),
+            patch.multiple(config, **{key:getattr(config, key) for key in dir(config) if key.isupper()}),
+            patch.multiple(system_settings, ENV_PATH=str(Path(root)/".env"),
+                           REGISTRY_PATH=str(Path(root)/"accounts.json"),
+                           ACCOUNTS_DIR=str(Path(root)/"accounts")),
             patch.object(oauth.credential_store, "save", side_effect=save),
             patch.object(
                 oauth.credential_store,
@@ -47,6 +54,14 @@ def main():
             oauth._flows.clear()
             oauth.save_client("google", "client-id", "test-secret")
             assert "test-secret" not in (Path(root) / "oauth-clients.json").read_text()
+            with patch.object(oauth.credential_store, "save", return_value=False):
+                try:
+                    oauth.save_client("google", "candidate-id", "candidate-secret")
+                    assert False
+                except ValueError:
+                    pass
+            assert oauth.clients() == {"google": {"client_id": "client-id"}}
+            assert vault["oauth-client:google"] == "test-secret"
             flow = oauth.begin("google", "me@example.test")
             fields = parse_qs(urlsplit(flow["url"]).query)
             assert (
@@ -73,24 +88,114 @@ def main():
                 and exchange[0][1]["client_secret"] == "test-secret"
             )
             assert "access_token" not in json.dumps(oauth.status(flow["state"]))
-            fake_result = {"ok": True, "account_id": "oauth-account"}
             with (
                 patch.object(
                     system_settings, "test_mail_connection", return_value={"ok": True}
-                ),
-                patch.object(system_settings, "login_mail", return_value=fake_result),
+                ) as verify,
+                patch.object(system_settings.smtp_client, "test_connection", return_value={"ok": True}) as send,
                 patch.object(system_settings, "public_config", return_value={}),
                 patch.object(
                     system_settings, "_account_key", return_value="oauth-account"
                 ),
             ):
-                assert oauth.complete(flow["state"])["ok"]
+                def saving(key, value):
+                    # Once the OS save is in flight, cancellation must report
+                    # the real pending status and never claim it was stopped.
+                    pending = http.post("/api/oauth/cancel", json={"state": flow["state"]})
+                    assert pending.json()["status"] == "committing"
+                    return save(key, value)
+                with patch.object(oauth.credential_store, "save", side_effect=saving), \
+                     patch("app.mail_bootstrap.start", return_value={"initialization_deferred": True}) as start:
+                    response = http.post("/api/oauth/complete", json={
+                        "state": flow["state"], "defer_initialization": True})
+                    assert response.json()["ok"] and response.json()["initialization_deferred"]
+                    assert response.json()["config"] == {}
+                    assert "test-access" not in response.text and "test-refresh" not in response.text
+                    assert start.call_args.kwargs["defer"] is True
+                verify.assert_called_once()
+                send.assert_called_once()
+                assert verify.call_args.args[0]["oauth_token"] == "test-access"
+                assert send.call_args.args[0]["oauth_token"] == "test-access"
                 assert oauth.status(flow["state"])["status"] == "complete"
+                assert oauth.cancel(flow["state"])["account_id"] == "oauth-account"
+                assert oauth.status(flow["state"])["status"] == "complete"
+                assert "tokens" not in oauth._flows[flow["state"]]
+                assert "test-access" not in Path(system_settings.ENV_PATH).read_text()
+                assert "test-refresh" not in Path(system_settings.REGISTRY_PATH).read_text()
                 try:
                     oauth.complete(flow["state"])
                     assert False
                 except ValueError:
                     pass
+
+                # Cancellation/expiration during the callback may race either
+                # the provider's success or an exception returned late.
+                def callback(session):
+                    urlopen(session["redirect_uri"] + "?" + urlencode(
+                        {"state": session["state"], "code": "fixture"}), timeout=5).read()
+
+                for terminal in ("canceled", "expired", "late-error"):
+                    pending = oauth.begin("google", "me@example.test")
+                    pending_state = pending["state"]
+                    entry = oauth._flows[pending_state]
+                    def late_exchange(provider, fields):
+                        if terminal == "expired":
+                            entry["created"] -= 601
+                        else:
+                            assert oauth.cancel(pending_state)["status"] == "canceled"
+                        if terminal == "late-error":
+                            raise ValueError("fixture")
+                        return fake_exchange(provider, fields)
+                    with patch.object(oauth, "_exchange", side_effect=late_exchange):
+                        callback(pending)
+                    assert oauth.status(pending_state)["status"] == ("expired" if terminal == "expired" else "canceled")
+                    assert "tokens" not in entry
+
+                # Login failure must leave the previous token, mailbox and
+                # startup files intact, including when reconnecting this account.
+                vault_before = dict(vault)
+                cached_before = dict(oauth._tokens["oauth-account"])
+                files = [Path(system_settings.REGISTRY_PATH), Path(system_settings.ENV_PATH)]
+                files_before = [p.read_bytes() for p in files]
+                for failure in ("cancel", "expire", "db", "vault", "registry"):
+                    pending = oauth.begin("google", "me@example.test")
+                    callback(pending)
+                    state = pending["state"]
+                    entry = oauth._flows[state]
+                    entry["tokens"]["access_token"] = "candidate"
+                    before_smtp = send.call_count
+                    if failure == "cancel":
+                        simulate = patch.object(system_settings, "test_mail_connection",
+                                                side_effect=lambda values: oauth.cancel(state))
+                    elif failure == "expire":
+                        simulate = patch.object(system_settings, "test_mail_connection",
+                                                side_effect=lambda values: entry.update(created=time.time()-601) or {"ok": True})
+                    elif failure == "vault":
+                        simulate = patch.object(oauth.credential_store, "save", return_value=False)
+                    elif failure == "registry":
+                        simulate = patch.object(system_settings, "_save_registry", side_effect=OSError("fixture"))
+                    else:
+                        simulate = patch.object(system_settings.db, "init_db", side_effect=OSError("fixture"))
+                    with simulate:
+                        try:
+                            oauth.complete(state)
+                            assert False
+                        except ValueError as exc:
+                            assert "candidate" not in str(exc)
+                    assert oauth.status(state)["status"] == {"cancel":"canceled","expire":"expired"}.get(failure, "failed")
+                    if failure in ("cancel", "expire"):
+                        assert send.call_count == before_smtp
+                    assert "tokens" not in entry
+                    assert vault == vault_before
+                    assert oauth._tokens["oauth-account"] == cached_before
+                    assert [p.read_bytes() for p in files] == files_before
+                pending = oauth.begin("google", "me@example.test")
+                callback(pending)
+                state = pending["state"]
+                entry = oauth._flows[state]
+                entry["timer"].cancel()
+                oauth._expire_ready(state)
+                assert "tokens" not in entry and oauth.status(state)["status"] == "expired"
             assert oauth.access_token("oauth-account") == "test-access"
             oauth._tokens["oauth-account"]["expires_at"] = 0
             outputs = []

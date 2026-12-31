@@ -9,15 +9,23 @@ MAX_BYTES = 20 * 1024 * 1024
 MAX_TEXT = 150000
 
 
-def preview_attachment(att, page=0):
+def preview_attachment(att, page=0, *, sheet='', row=0, member=''):
     if len(att['payload']) > MAX_BYTES:
         return {'name': att.get('name') or '附件', 'size': len(att['payload']),
                 'kind': 'unsupported', 'message': '文件超过 20 MB，请下载后查看'}
     from .preview_worker import preview_isolated
-    return preview_isolated(att, page)
+    arg = ({'page': page, 'sheet': str(sheet or ''), 'row': int(row or 0), 'member': str(member or '')[:240]}
+           if sheet or row or member else page)
+    return preview_isolated(att, arg)
 
 
 def _preview_attachment(att, page=0):
+    sheet_target, row_target, member = '', 0, ''
+    if isinstance(page, dict):
+        sheet_target = str(page.get('sheet') or '')
+        row_target = int(page.get('row') or 0)
+        member = page.get('member') or ''
+        page = int(page.get('page') or 0)
     payload = att['payload']
     name = att.get('name') or '附件'
     result = {'name': name, 'size': len(payload), 'kind': 'unsupported'}
@@ -25,9 +33,30 @@ def _preview_attachment(att, page=0):
         return {**result, 'message': '文件超过 20 MB，请下载后查看'}
     suffix = Path(name).suffix.lower()
     try:
+        if member:
+            from .spreadsheet_query import iter_zip_spreadsheets
+            # Keep expansion inside the preview worker, using the query's single-level limits.
+            if suffix != '.zip' or len(member) >= 240:
+                raise ValueError('Invalid spreadsheet reference')
+            matches = [item for item in iter_zip_spreadsheets(payload, filename_filter=member)
+                       if item['member'] == member]
+            if len(matches) != 1:
+                raise ValueError('Missing or ambiguous spreadsheet reference')
+            name = matches[0]['name']
+            payload = matches[0]['payload']
+            suffix = Path(name).suffix.lower()
+            result['name'] += ' / ' + member
+        if suffix in {'.csv', '.tsv'} and (member or sheet_target or row_target):
+            from .spreadsheet_preview import preview_delimited
+            return {**result, **preview_delimited(payload, suffix, row_target)}
         if suffix in {'.xlsx', '.xls'}:
             from .spreadsheet_preview import preview_workbook
-            return {**result, **preview_workbook(payload, suffix)}
+            return {**result, **preview_workbook(payload, suffix, target_sheet=sheet_target, target_row=row_target)}
+        if suffix in {'.ofd', '.eml'}:
+            from .document_query import scan_document_bytes, format_document_result_text
+            doc = scan_document_bytes(name, payload, [])
+            text = format_document_result_text(doc, max_chars=MAX_TEXT)
+            return {**result, 'kind': 'text', 'text': text, 'message': doc.get('note') or ''}
         if suffix in {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'}:
             from PIL import Image
             with Image.open(io.BytesIO(payload)) as source:
@@ -43,7 +72,7 @@ def _preview_attachment(att, page=0):
         if suffix in {'.doc', '.docx'}:
             from .document_preview import word_preview
             return {**result, **word_preview(payload, suffix)}
-        if suffix in {'.txt', '.csv', '.md', '.log', '.json', '.xml'}:
+        if suffix in {'.txt', '.csv', '.tsv', '.md', '.log', '.json', '.xml'}:
             text = None
             for encoding in ('utf-8-sig', 'utf-16', 'gb18030'):
                 try:

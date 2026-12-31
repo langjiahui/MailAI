@@ -22,7 +22,7 @@
     })();
   </script>
   <link rel="icon" type="image/svg+xml" href="/static/assets/mailai-mark.svg?v=glass-green-baowu-1" />
-  <link rel="stylesheet" href="/static/bundle.css?v=7a130887cd19" />
+  <link rel="stylesheet" href="/static/bundle.css?v=b8a92a819b79" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -486,9 +486,15 @@
               <label><span data-i18n="acct.passwordLabel">密码或客户端授权码</span><input id="mail-password" type="password" required autocomplete="current-password" placeholder="请输入密码或客户端授权码" data-i18n-placeholder="acct.passwordPh"></label>
               <div id="mail-provider-hint" class="provider-hint" data-i18n="acct.providerHint">输入邮箱地址后自动识别收发服务器</div>
               <details class="mail-advanced"><summary data-i18n="acct.advancedSummary">服务器高级设置</summary>
-                <div class="form-row host-row"><label><span data-i18n="acct.imapLabel">IMAP 服务器</span><input id="mail-host" required placeholder="imap.example.com"></label><label><span data-i18n="acct.port">端口</span><input id="mail-port" type="number" value="993" required></label></div>
-                <div class="form-row host-row"><label><span data-i18n="acct.smtpLabel">SMTP 服务器</span><input id="mail-smtp-host" required placeholder="smtp.example.com"></label><label><span data-i18n="acct.port">端口</span><input id="mail-smtp-port" type="number" value="465" required></label></div>
-                <div class="form-row checks"><label class="check-row"><input id="mail-ssl" type="checkbox" checked>IMAP SSL</label><label class="check-row"><input id="mail-smtp-ssl" type="checkbox" checked>SMTP SSL</label><label class="check-row"><input id="mail-smtp-starttls" type="checkbox">SMTP STARTTLS</label><label class="check-row"><input id="mail-verify-ssl" type="checkbox" checked><span data-i18n="acct.verifySsl">校验证书</span></label></div>
+                <div class="form-row host-row"><label><span data-i18n="acct.imapLabel">IMAP 服务器</span><input id="mail-host" required placeholder="imap.example.com"></label><label><span data-i18n="acct.port">端口</span><input id="mail-port" type="number" min="1" max="65535" value="993" required></label></div>
+                <div class="form-row host-row"><label><span data-i18n="acct.smtpLabel">SMTP 服务器</span><input id="mail-smtp-host" required placeholder="smtp.example.com"></label><label><span data-i18n="acct.port">端口</span><input id="mail-smtp-port" type="number" min="1" max="65535" value="465" required></label></div>
+                <div class="first-security">
+                  <label><span data-i18n="first.inSecurity">收件加密</span><select id="mail-imap-security"><option value="tls">SSL/TLS</option><option value="plain" data-i18n="first.plain">不加密</option></select></label>
+                  <label><span data-i18n="first.outSecurity">发件加密</span><select id="mail-smtp-security"><option value="tls">SSL/TLS</option><option value="starttls">STARTTLS</option><option value="plain" data-i18n="first.plain">不加密</option></select></label>
+                  <label class="check-row"><input id="mail-verify-ssl" type="checkbox" checked><span data-i18n="first.imapCert">校验 IMAP 证书</span></label>
+                  <label class="check-row"><input id="mail-smtp-verify-ssl" type="checkbox" checked><span data-i18n="first.smtpCert">校验 SMTP 证书</span></label>
+                </div>
+                <label class="check-row"><input id="mail-session" type="checkbox"><span data-i18n="first.session">如果无法安全保存授权码，允许仅在本次运行中使用</span></label>
               </details>
               <div class="connection-actions"><button id="btn-connect-mail" type="submit" class="action-btn action-primary"><svg class="desktop-icon" data-icon="plus" aria-hidden="true"></svg><span data-i18n="acct.submit">新增邮箱</span></button></div>
             </section>
@@ -1728,34 +1734,81 @@
     </div>
 
     <!-- 邮箱连接与模型启用分别完成 -->
-    <div id="onboarding-overlay" class="onboarding-overlay hidden">
-      <section class="onboarding-card" aria-labelledby="onboarding-title">
-        <div class="onboarding-brand"><span data-brand-mark aria-hidden="true"></span><span>MailAI</span></div>
-        <div class="onboarding-step" data-i18n="ob.step">开始使用 · 连接邮箱</div>
-        <h2 id="onboarding-title" data-i18n="ob.title">欢迎使用 MailAI</h2>
-        <p data-i18n="inboxUx.start">先连接邮箱，随时可以导入旧邮件。无需配置 AI。</p>
-        <form id="onboarding-form">
-          <label><span data-i18n="ob.emailLabel">邮箱账号</span><input id="onboarding-user" type="email" autocomplete="username" required placeholder="name@example.com"></label>
-          <label><span data-i18n="ob.passwordLabel">客户端授权密码</span><input id="onboarding-password" type="password" autocomplete="current-password" required placeholder="请输入邮箱授权码" data-i18n-placeholder="ob.passwordPh"></label>
-          <div id="onboarding-provider-hint" class="provider-hint" data-i18n="ob.providerHint">输入邮箱地址后自动识别收发服务器</div>
-          <details class="onboarding-help"><summary data-i18n="ob.helpSummary">如何获取客户端授权码？</summary><p data-i18n="ob.helpCopy">在邮箱网页版的设置中查找“客户端 / IMAP / SMTP”，开启客户端服务并生成授权码。企业邮箱如无此入口，请向管理员获取连接方式。授权码与模型 API Key 不同。</p></details>
-          <details class="onboarding-advanced">
-            <summary data-i18n="ob.advancedSummary">服务器高级设置</summary>
-            <div class="form-row host-row"><label><span data-i18n="ob.imapLabel">IMAP 服务器</span><input id="onboarding-host" placeholder="例如 imap.example.com" data-i18n-placeholder="ob.imapPh" required></label><label><span data-i18n="ob.port">端口</span><input id="onboarding-port" type="number" value="993" required></label></div>
-            <div class="form-row host-row"><label><span data-i18n="ob.smtpLabel">SMTP 服务器</span><input id="onboarding-smtp-host" placeholder="例如 smtp.example.com" data-i18n-placeholder="ob.smtpPh" required></label><label><span data-i18n="ob.port">端口</span><input id="onboarding-smtp-port" type="number" value="465" required></label></div>
-            <div class="form-row checks"><label class="check-row"><input id="onboarding-smtp-ssl" type="checkbox" checked>SMTP SSL</label><label class="check-row"><input id="onboarding-smtp-starttls" type="checkbox">SMTP STARTTLS</label></div>
-            <label class="check-row"><input id="onboarding-verify-ssl" type="checkbox" checked><span data-i18n="ob.verifySsl">校验 SSL 证书</span></label>
-          </details>
-          <div id="onboarding-error" class="onboarding-error hidden"></div>
-          <button id="onboarding-submit" type="submit" class="onboarding-submit"><span data-i18n="ob.submit">连接邮箱</span><svg class="desktop-icon" data-icon="forward" aria-hidden="true"></svg></button>
-          <div class="onboarding-alternatives">
-            <button id="onboarding-later" type="button" class="onboarding-manage" data-i18n="ob.later">稍后连接，先看看</button>
-            <button id="onboarding-restore" type="button" class="onboarding-manage" data-i18n="inboxUx.move">从备份恢复</button>
+    <div id="onboarding-overlay" class="onboarding-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+      <section class="onboarding-card" id="first-card">
+        <aside class="first-intro">
+          <div class="onboarding-brand"><span data-brand-mark aria-hidden="true"></span><span>MailAI</span></div>
+          <button id="first-bird" type="button" class="companion-avatar" aria-label="和小邮打招呼" data-i18n-aria="first.greet"></button>
+          <div class="first-intro-copy">
+            <strong data-i18n="first.hello">你好，我是小邮</strong>
+            <p id="first-speech" role="status"></p>
           </div>
-          <button id="onboarding-manage-accounts" type="button" class="onboarding-manage hidden" data-i18n="ob.manage">管理已保存账号</button>
-        </form>
-        <small data-i18n="ob.footNote">账号数据仅保存在当前电脑；不同邮箱使用独立本地数据空间。</small>
+        </aside>
+        <div id="first-login">
+          <div class="first-welcome">
+            <h2 id="onboarding-title" data-i18n="ob.title">欢迎使用 MailAI</h2>
+            <p data-i18n="first.welcome">连接邮箱就能收发邮件。小邮的 AI 功能可以稍后开启。</p>
+          </div>
+          <div id="first-restore" hidden>
+            <h2 id="first-restore-title" data-i18n="inboxUx.move">从备份恢复</h2>
+            <p data-i18n="first.restoreHint">先连接备份所属的邮箱，再选择迁移包。核对账号和导入范围后，由你确认恢复。首次同步会暂缓。</p>
+            <button class="first-link" type="button" id="first-restore-cancel" data-i18n="first.stopRestore">取消恢复</button>
+          </div>
+          <form id="first-address-form">
+            <label for="first-address" data-i18n="ob.emailLabel">邮箱账号</label>
+            <div class="first-input">
+              <svg class="desktop-icon" data-icon="mail" aria-hidden="true"></svg>
+              <input id="first-address" autocomplete="username" placeholder="name@example.com" type="email" required aria-describedby="first-privacy" spellcheck="false" autocapitalize="none">
+            </div>
+            <small id="first-privacy"><svg class="desktop-icon" data-icon="shield" aria-hidden="true"></svg><span data-i18n="first.privacy">先确认连接方式，再授权。各邮箱的本地数据独立保存。</span></small>
+            <button class="onboarding-submit" type="submit" id="first-next"><span data-i18n="first.continue">继续</span><svg class="desktop-icon" data-icon="forward" aria-hidden="true"></svg></button>
+          </form>
+          <button type="button" class="first-link" id="onboarding-back"><svg class="desktop-icon" data-icon="back" aria-hidden="true"></svg><span data-i18n="first.back">返回邮箱地址</span></button>
+          <form id="onboarding-form">
+            <div class="first-fields">
+              <label><span data-i18n="ob.emailLabel">邮箱账号</span><input id="onboarding-user" type="email" autocomplete="username" required placeholder="name@example.com"></label>
+              <label><span data-i18n="ob.passwordLabel">客户端授权密码</span><input id="onboarding-password" type="password" autocomplete="current-password" required placeholder="请输入邮箱授权码" data-i18n-placeholder="ob.passwordPh"></label>
+              <div id="onboarding-provider-hint" class="provider-hint" data-i18n="ob.providerHint">输入邮箱地址后自动识别收发服务器</div>
+              <details class="onboarding-help"><summary data-i18n="ob.helpSummary">如何获取客户端授权码？</summary><p data-i18n="ob.helpCopy">在邮箱网页版的设置中查找“客户端 / IMAP / SMTP”，开启客户端服务并生成授权码。企业邮箱如无此入口，请向管理员获取连接方式。授权码与模型 API Key 不同。</p></details>
+              <details class="onboarding-advanced">
+                <summary data-i18n="ob.advancedSummary">服务器高级设置</summary>
+                <div class="form-row host-row"><label><span data-i18n="ob.imapLabel">IMAP 服务器</span><input id="onboarding-host" placeholder="例如 imap.example.com" data-i18n-placeholder="ob.imapPh" required></label><label><span data-i18n="ob.port">端口</span><input id="onboarding-port" type="number" min="1" max="65535" value="993" required></label></div>
+                <div class="form-row host-row"><label><span data-i18n="ob.smtpLabel">SMTP 服务器</span><input id="onboarding-smtp-host" placeholder="例如 smtp.example.com" data-i18n-placeholder="ob.smtpPh" required></label><label><span data-i18n="ob.port">端口</span><input id="onboarding-smtp-port" type="number" min="1" max="65535" value="465" required></label></div>
+                <div class="first-security">
+                  <label><span data-i18n="first.inSecurity">收件加密</span><select id="onboarding-imap-security"><option value="tls">SSL/TLS</option><option value="plain" data-i18n="first.plain">不加密</option></select></label>
+                  <label><span data-i18n="first.outSecurity">发件加密</span><select id="onboarding-smtp-security"><option value="tls">SSL/TLS</option><option value="starttls">STARTTLS</option><option value="plain" data-i18n="first.plain">不加密</option></select></label>
+                  <label class="check-row"><input id="onboarding-verify-ssl" type="checkbox" checked><span data-i18n="first.imapCert">校验 IMAP 证书</span></label>
+                  <label class="check-row"><input id="onboarding-smtp-verify-ssl" type="checkbox" checked><span data-i18n="first.smtpCert">校验 SMTP 证书</span></label>
+                </div>
+                <label class="check-row"><input id="onboarding-session" type="checkbox"><span data-i18n="first.session">如果无法安全保存授权码，允许仅在本次运行中使用</span></label>
+              </details>
+            </div>
+            <div id="onboarding-error" role="alert" class="onboarding-error hidden"></div>
+            <div class="first-submit-row">
+              <button id="first-review" class="first-link" type="button" aria-controls="onboarding-host" data-i18n="first.review">核对服务器设置</button>
+              <button id="onboarding-submit" type="submit" class="onboarding-submit"><span data-i18n="ob.submit">连接邮箱</span><svg class="desktop-icon" data-icon="forward" aria-hidden="true"></svg></button>
+            </div>
+            <div class="onboarding-alternatives">
+              <button id="first-try" type="button" class="onboarding-manage"><svg class="desktop-icon" data-icon="inbox" aria-hidden="true"></svg><span data-i18n="first.try">体验示例邮箱</span></button>
+              <button id="onboarding-later" type="button" class="onboarding-manage" data-i18n="ob.later">稍后连接，先看看</button>
+              <button id="onboarding-restore" type="button" class="onboarding-manage" data-i18n="inboxUx.move">从备份恢复</button>
+            </div>
+            <button id="onboarding-manage-accounts" type="button" class="onboarding-manage hidden" data-i18n="ob.manage">管理已保存账号</button>
+          </form>
+        </div>
+        <div id="first-stage" hidden>
+          <h2 id="first-title" tabindex="-1"></h2>
+          <p id="first-detail" role="status"></p>
+          <div id="first-capabilities" hidden>
+            <div><svg class="desktop-icon" data-icon="complete" aria-hidden="true"></svg><span data-i18n="first.receive">收件已验证</span></div>
+            <div id="first-send"></div>
+            <div id="first-storage"></div>
+          </div>
+          <div id="first-progress" role="status" aria-atomic="true"></div>
+          <div id="first-actions"></div>
+        </div>
       </section>
+      <section id="example-mailbox" hidden></section>
     </div>
 
     <dialog id="diagnostics-drawer" class="diagnostics-drawer" aria-labelledby="diagnostics-drawer-title">
@@ -1775,7 +1828,7 @@
       </form>
     </dialog>
   </div>
-  <script src="/static/bundle.js?v=7affb46f0d60"></script>
+  <script src="/static/bundle.js?v=2a073b94db54"></script>
   <script src="/static/settings-scroll.js?v=5"></script>
   <script type="module" src="/static/author-logo.js?v=13"></script>
 </body>

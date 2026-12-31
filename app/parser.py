@@ -6,7 +6,6 @@ import html as html_mod
 from html.parser import HTMLParser
 import os
 import re
-import hashlib
 from functools import lru_cache
 from urllib.parse import unquote
 
@@ -14,6 +13,7 @@ import mailparser
 
 from . import config
 from .mail_headers import address_header_pairs, decode_header_text
+from .mail_originals import save_original
 
 _URL_RE = re.compile(r'https?://[^\s<>"\'\]\)）】]+', re.I)
 _HREF_RE = re.compile(r'href=["\'](https?://[^"\']+)["\']', re.I)
@@ -471,14 +471,7 @@ def parse_message(uid: int, raw: bytes, save_raw: bool = True, folder: str = "IN
 
     attachments = attachment_metadata(raw)
 
-    raw_path = ""
-    if save_raw:
-        folder_key = hashlib.sha1((folder or "INBOX").encode("utf-8")).hexdigest()[:10]
-        raw_folder = config.RAW_DIR if folder == config.INBOX_FOLDER else os.path.join(config.RAW_DIR, folder_key)
-        os.makedirs(raw_folder, exist_ok=True)
-        raw_path = os.path.join(raw_folder, f"{uid}.eml")
-        with open(raw_path, "wb") as f:
-            f.write(raw)
+    raw_path = save_original(uid, raw, folder) if save_raw else ""
 
     date_str = mail.date.isoformat(sep=" ", timespec="seconds") if mail.date else ""
 
